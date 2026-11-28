@@ -563,12 +563,13 @@
 
   // ── hbars: labelled horizontal bars ──────────────────────────────────────────
 
-  /* rows: [{label, value, text, tip, alt, whole}]. opts: width, rowHeight, labelWidth, fitLabels, valueWidth, max, pips, label.
+  /* rows: [{label, value, text, tip, alt, whole, name}]. opts: width, rowHeight, labelWidth, fitLabels, valueWidth, max, pips, label.
    * `text` is the right-hand value; `tip` is the tooltip and the accessible name; `alt` uses the second colour.
    * A label too wide for its column is cut in its middle (fitLabel: a data name, whole in the row's tip). With fitLabels,
    * labelWidth is the least the label column takes: it grows to the widest label, so none is cut (the month labels, which
    * a language can write longer than English's: fr-CA "JUILL. 26"). A `whole` row (the page's own words, from the
-   * catalog: "2 other built-in tools") is never cut either: the column grows to it, the other rows' names keep the cut. */
+   * catalog: "2 other built-in tools") is never cut either: the column grows to it, the other rows' names keep the cut. A `name`
+   * row's label is a name as written (a model, a tool, an effort level), marked translate="no" (the page sets it off English). */
   function hbars(rows, opts) {
     opts = opts || {};
     rows = rows || [];
@@ -596,7 +597,7 @@
       var mark = r.alt ? "mon-mark-2" : "mon-mark";
       out += "<g" + item("mon-row", tip, i, i === 0) + ">";
       out += '<rect class="mon-hit" x="0" y="' + f1(y) + '" width="' + f1(w) + '" height="' + f1(rowH) + '"/>';
-      out += '<text class="mon-t" x="0" y="' + f1(cy + 4) + '">' + esc(fitLabel(r.label, labelW - 2, "mon-hbars")) + "</text>";
+      out += '<text class="mon-t"' + (r.name ? ' translate="no"' : "") + ' x="0" y="' + f1(cy + 4) + '">' + esc(fitLabel(r.label, labelW - 2, "mon-hbars")) + "</text>";
       var bx = labelW + gap, by = cy - barH / 2;
       if (pips) {
         var exact = frac * cells, full = Math.floor(exact), part = exact - full;

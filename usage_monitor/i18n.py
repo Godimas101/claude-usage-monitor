@@ -53,7 +53,7 @@ PLURAL_CATEGORIES: Mapping[str, tuple[str, ...]] = {
     "en": ("one", "other"), "tr": ("one", "other"), "fr": ("one", "many", "other"), "es": ("one", "many", "other"),
 }
 # The commands the app shows. A catalog string never holds one: commands are placeholders, inserted as they are (#87).
-COMMANDS: tuple[str, ...] = ("claude", "claude update", "/login", "/mcp")
+COMMANDS: tuple[str, ...] = ("claude", "claude update", "/login", "/mcp", "/compact")
 # pywebview's own rule for a Save dialog's filter labels (webview/util.py, parse_file_type), which raises on anything
 # else: letters, digits and spaces, then " (*.ext)". Catalog keys ending in ".filter" are such labels.
 FILE_FILTER = re.compile(r"^([\w ]+)\((\*(?:\.(?:\w+|\*))*(?:;\*(?:\.(?:\w+|\*))*)*)\)$")

@@ -263,6 +263,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-table.nm-fixed .c-num { width: 104px; }
 .nm-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nm-table td.nm-trunc { max-width: 0; }
+/* Words the page writes in natural case (#99) that this look sets in capitals: a window's row label and its "Not open" in the
+   windows table (the top sessions table's lead cells are titles: data), the pipeline card's rows but its last error (the
+   monitor's own text, shown as it came: nm-data), and the "None" of a list of model ids (the ids are data). */
+.nm-card[data-card="windows"] .nm-table td.lead, .nm-card[data-card="windows"] .nm-table td.nm-closed { text-transform: uppercase; }
+.nm-card[data-card="pipeline"] .nm-kv span, .nm-card[data-card="pipeline"] .nm-kv b:not(.nm-data) { text-transform: uppercase; }
 .nm-table tr.is-today td { color: var(--hot); }
 .nm-table-wrap { overflow-x: auto; }
 .nm-stack { display: flex; height: 16px; gap: 2px; }
@@ -328,6 +333,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-supp { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 14px; list-style: none; }
 .nm-supp li { font: 400 12px/1.5 var(--f-body); color: var(--main); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nm-supp li::before { content: "> "; color: var(--label); }
+.nm-supp li.nm-none { text-transform: uppercase; }
 .nm-hero-big { font: 400 88px/.8 var(--f-read); color: var(--hot); text-shadow: 0 0 2px var(--glow), 0 0 14px var(--glow-soft); }
 
 /* ── boot: typed log once per session, click or Esc to skip, tube collapses ───── */

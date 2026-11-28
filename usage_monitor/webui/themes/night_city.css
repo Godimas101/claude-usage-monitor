@@ -468,6 +468,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-table.nm-fixed .c-num { width: 104px; }
 .nm-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nm-table td.nm-trunc { max-width: 0; }
+/* Words the page writes in natural case (#99) that this look sets in capitals: a window's row label and its "Not open" in the
+   windows table (the top sessions table's lead cells are titles: data), and the "None" of a list of model ids (the ids are
+   data). The pipeline card's rows are in capitals by .nm-kv's own rules. */
+.nm-card[data-card="windows"] .nm-table td.lead, .nm-card[data-card="windows"] .nm-table td.nm-closed { text-transform: uppercase; }
+.nm-kv b.nm-data { text-transform: uppercase; }        /* the monitor's own text too, in capitals as Night City always set it */
 .nm-table tr.is-today td, .nm-table tr.is-today th { color: var(--nc-fg-hi); }
 .nm-table tr.is-today td.lead, .nm-table tr.is-today th.lead { color: var(--nc-fg-hi); box-shadow: inset 2px 0 0 var(--nc-signal), inset 0 -1px 0 var(--nc-hair); padding-left: 8px; }
 .nm-table-wrap { overflow-x: auto; }
@@ -551,6 +556,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-supp { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 14px; list-style: none; }
 .nm-supp li { font: 500 13px/1.5 var(--f-label); color: var(--nc-fg); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nm-supp li::before { content: "// "; color: var(--nc-signal); font-weight: 700; }
+.nm-supp li.nm-none { text-transform: uppercase; }
 
 /* stat tiles: a figure and its one-line explanation (shown in the tooltip on hover or focus) */
 .nm-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px 16px; align-content: start; }

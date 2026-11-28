@@ -73,7 +73,10 @@
  *             .nm-why.nm-sr: the one-line explanation, also shown in #tip on hover or focus. A figure
  *             carries style="--n:<characters>" so a theme can size it to its tile (Nostromo does).
  * Tables      .nm-table-wrap > table.nm-table (.nm-fixed, .nm-tokens; th.r / td.r right-aligned, td.v a value,
- *             td.lead a row label, tr.is-today a highlighted row, .nm-trunc truncates).
+ *             td.lead a row label, tr.is-today a highlighted row, .nm-trunc truncates). The windows table's row
+ *             labels and td.nm-closed (a window not open yet) are words in natural case that Nostromo and Night City set in
+ *             capitals; .nm-kv b.nm-data is text that came as it is (the pipeline's last error), and .nm-supp li.nm-none
+ *             the word in place of a list's names: a theme that sets its neighbours in capitals decides their case too.
  * Controls    .nm-seg > button[.on][aria-pressed] (segmented), .nm-btn (.solid), .nm-toggle > input + .box +
  *             .lbl, .nm-select, .nm-input (.is-time; aria-invalid), .nm-set > .nm-row-set (.is-stack; .t title,
  *             .d description), .nm-actions, .nm-status (.is-err), .nm-path (a command or a path: lang="en" translate="no", never changed case),
@@ -219,15 +222,33 @@
     live: { ok: true }, loading: { ok: false }, stale: { ok: false }, offline: { ok: false }, rate_limited: { ok: false },
     no_credentials: { ok: false }, paused: { ok: false }
   };
+  // The report windows of Cost & value and Efficiency, by the ids the server knows (analytics.WINDOW_NAMES), and their words
+  // (#99): a row of the windows table, a segment of the toolbars, and the phrase a toolbar's note opens with. One literal key a
+  // line (the UPDATE_REFUSED pattern), so the catalog check reads them all.
   var WINDOW_ORDER = ["session", "today", "week", "month", "cycle", "all"];
   var WINDOW_LABEL = {
-    session: "SESSION (5 H)", today: "TODAY", week: "7 DAYS", month: "THIS MONTH",
-    cycle: "BILLING CYCLE", all: "ALL TIME"
+    session: function () { return tLine("window.session.label"); },
+    today: function () { return tLine("window.today.label"); },
+    week: function () { return tLine("window.week.label"); },
+    month: function () { return tLine("window.month.label"); },
+    cycle: function () { return tLine("window.cycle.label"); },
+    all: function () { return tLine("window.all.label"); }
   };
-  var WINDOW_SEG = [["session", "SESSION"], ["today", "TODAY"], ["week", "7 DAYS"], ["month", "MONTH"], ["cycle", "CYCLE"], ["all", "ALL"]];
+  var WINDOW_SEG = [
+    ["session", function () { return tLine("window.session.segment"); }],
+    ["today", function () { return tLine("window.today.segment"); }],
+    ["week", function () { return tLine("window.week.segment"); }],
+    ["month", function () { return tLine("window.month.segment"); }],
+    ["cycle", function () { return tLine("window.cycle.segment"); }],
+    ["all", function () { return tLine("window.all.segment"); }]
+  ];
   var WINDOW_PHRASE = {
-    session: "this session", today: "today", week: "the last 7 days", month: "this month",
-    cycle: "this billing cycle", all: "all time"
+    session: function () { return tLine("window.session.phrase"); },
+    today: function () { return tLine("window.today.phrase"); },
+    week: function () { return tLine("window.week.phrase"); },
+    month: function () { return tLine("window.month.phrase"); },
+    cycle: function () { return tLine("window.cycle.phrase"); },
+    all: function () { return tLine("window.all.phrase"); }
   };
   // The weekdays and months in the page's capitals (#91): English's MON and JAN, else the language's own short names,
   // cased by its rule (Turkish NİS, EKİ). WEEKDAYS_MON is Monday first; DAYS is Sunday first, as Date.getDay() counts.
@@ -276,14 +297,12 @@
   var CHECK_WAIT_MS = 15000;
   var COPY_MS = 3000;
   var COPY_SELECT_MS = 8000;
-  // The pages that count Claude Code's records, on a PC that has none (#28): someone who uses Claude on the web or in the app.
   var CLAUDE_CODE = "Claude Code";               // a name, as written: never translated (tName)
-  var NO_ACTIVITY = "No Claude Code activity on this PC";
-  var NO_ACTIVITY_WHY = "These pages count the work Claude Code records on this PC. Claude on the web and in the Claude app keeps no records here, so there is nothing to count. Your limits, pace and alerts work as usual.";
+  var HAIKU = "Haiku";                           // the model Cost & value counts apart: a name, as written
+  var COMPACT_COMMAND = "/compact";              // Claude Code's command: a placeholder of the catalog, inserted as it is (#87)
+  // The About page's cost sentence (#100's); Cost & value's own words are the catalog's (#99), and the skeletons' basis field
+  // is never shown.
   var BASIS = "API-equivalent at list prices";
-  // The Fast mode card's note. It is the same words before the report, with no fast-mode request and with some, so the card is
-  // as tall in all three and only its tone changes (a note that said something else per state wrapped to another line count).
-  var FAST_NOTE = "Fast mode on Pro and Max plans is billed to your usage credits, not to your plan&rsquo;s limits.";
   // Points of the clock within which a limit counts as on pace. The same number as windows.PACE_BAND_POINTS on the
   // Python side (the widgets and the pacing report use it), which tests/test_webui.py checks.
   var PACE_BAND = 10;
@@ -324,52 +343,53 @@
   var UPDATING_DELAY_MS = 600;
   var COMPARE_MS = 8000;
 
-  // One line each: what a figure means. Shown on hover or focus, and read by aria-describedby.
+  // One line each: what a figure means. Shown on hover or focus, and read by aria-describedby. By the figure's id (statTile's
+  // key), one literal key a line (#99).
   var WHY = {
-    "cache-hit": "How much of what Claude read came from the cache instead of being sent fresh. Higher means cheaper and faster.",
-    "cache-saved": "What the same tokens would have cost with no caching, minus what they cost. List prices, not a bill.",
-    "cache-fresh": "Input tokens sent fresh, with no cache involved. This is the expensive kind of input.",
-    "cache-read": "Tokens read back from the cache, billed at a small fraction of the normal input price.",
-    "cache-write-5m": "Tokens stored in the 5-minute cache. Writing costs 25% more than normal input.",
-    "cache-write-1h": "Tokens stored in the 1-hour cache. Writing costs twice the normal input price.",
-    "thinking-share": "The part of Claude's output that was extended thinking rather than visible text. Thinking is billed as output.",
-    "thinking-tokens": "Output tokens Claude spent on extended thinking.",
-    "output-tokens": "Everything Claude wrote back to you, thinking included.",
-    "ctx-avg": "The average size of a request: everything Claude read, fresh and cached together.",
-    "ctx-p50": "Half of your requests carried less context than this.",
-    "ctx-p95": "Nineteen in twenty requests carried less than this. High values mean long sessions close to the context limit.",
-    "ctx-max": "The largest single request in this window, by the API's own token count. Claude Code counts a compaction itself, so the two can differ.",
-    "compactions": "Times Claude Code summarised the conversation to make room. Auto means it ran out of space; manual means you ran /compact.",
-    "compactions-day": "Compactions per day you used Claude Code. Fewer usually means shorter, more focused sessions.",
-    "compact-pre": "The average conversation size just before a compaction, by Claude Code's own count. The API's request counts can differ.",
-    "active-days": "Local days with at least one request in this window.",
-    "tool-total": "Tool calls Claude made: reading and editing files, running commands, calling MCP servers.",
-    "tool-errors": "Tool calls that came back with an error. Some are normal, like a failing test or a file that is not there.",
-    "tool-rate": "Errors divided by tool calls. A rate that keeps climbing can mean Claude is fighting your setup.",
-    "lines-added": "Lines Claude added to files through its edit and write tools.",
-    "lines-removed": "Lines Claude removed from files through its edit tools.",
-    "files-created": "New files Claude created with its write tool.",
-    "commits": "Git commits Claude ran from the shell in this window. A failed commit is not counted.",
-    "pushes": "Git pushes Claude ran from the shell in this window.",
-    "prs": "Pull requests Claude opened in this window.",
-    "cost-pr": "API-equivalent cost of this window divided by the pull requests opened in it.",
-    "cost-100": "API-equivalent cost per 100 changed lines (added plus removed).",
-    "api-errors": "Times the API itself failed a request, such as overloaded or rate limited. Not tool errors.",
-    "web-searches": "Web searches Claude ran for you.",
-    "web-fetches": "Web pages Claude fetched for you.",
-    "streak-current": "Days in a row, ending today (or yesterday if you have not started today), with at least one request.",
-    "streak-longest": "The longest run of days in a row with at least one request.",
-    "busiest-day": "The day with the highest API-equivalent cost, across all time.",
-    "first-use": "The first request this monitor has seen.",
-    "history-active": "Days with at least one request, across all time.",
-    "haiku-share": "Haiku is the small, cheap model Claude Code uses for background work. A high share usually means subagents are doing a lot of the work.",
-    "haiku-main": "Haiku work in the conversations you drive yourself.",
-    "haiku-sub": "Haiku work done by subagents that Claude started on its own.",
-    "thread-main": "Work in the conversations you drive yourself.",
-    "thread-sub": "Work done by subagents that Claude started on its own.",
-    "fast-mode": "Fast mode answers quicker at a higher price. On Pro and Max plans it is paid from usage credits, not from your plan limits.",
-    "tool-mix": "Which tools Claude reached for. MCP tools are grouped by the server that provides them.",
-    "effort-mix": "How hard Claude was set to think on each request. Higher effort costs more tokens."
+    "cache-hit": function () { return tLine("efficiency.why.cache_hit"); },
+    "cache-saved": function () { return tLine("efficiency.why.cache_saved"); },
+    "cache-fresh": function () { return tLine("efficiency.why.cache_fresh"); },
+    "cache-read": function () { return tLine("efficiency.why.cache_read"); },
+    "cache-write-5m": function () { return tLine("efficiency.why.cache_write_5m"); },
+    "cache-write-1h": function () { return tLine("efficiency.why.cache_write_1h"); },
+    "thinking-share": function () { return tLine("efficiency.why.thinking_share"); },
+    "thinking-tokens": function () { return tLine("efficiency.why.thinking_tokens"); },
+    "output-tokens": function () { return tLine("efficiency.why.output_tokens"); },
+    "ctx-avg": function () { return tLine("efficiency.why.ctx_avg"); },
+    "ctx-p50": function () { return tLine("efficiency.why.ctx_p50"); },
+    "ctx-p95": function () { return tLine("efficiency.why.ctx_p95"); },
+    "ctx-max": function () { return tLine("efficiency.why.ctx_max", { product: CLAUDE_CODE }); },
+    "compactions": function () { return tLine("efficiency.why.compactions", { product: CLAUDE_CODE, command: COMPACT_COMMAND }); },
+    "compactions-day": function () { return tLine("efficiency.why.compactions_day", { product: CLAUDE_CODE }); },
+    "compact-pre": function () { return tLine("efficiency.why.compact_pre", { product: CLAUDE_CODE }); },
+    "active-days": function () { return tLine("efficiency.why.active_days"); },
+    "tool-total": function () { return tLine("efficiency.why.tool_total"); },
+    "tool-errors": function () { return tLine("efficiency.why.tool_errors"); },
+    "tool-rate": function () { return tLine("efficiency.why.tool_rate"); },
+    "lines-added": function () { return tLine("efficiency.why.lines_added"); },
+    "lines-removed": function () { return tLine("efficiency.why.lines_removed"); },
+    "files-created": function () { return tLine("efficiency.why.files_created"); },
+    "commits": function () { return tLine("efficiency.why.commits"); },
+    "pushes": function () { return tLine("efficiency.why.pushes"); },
+    "prs": function () { return tLine("efficiency.why.prs"); },
+    "cost-pr": function () { return tLine("efficiency.why.cost_pr"); },
+    "cost-100": function () { return tLine("efficiency.why.cost_100"); },
+    "api-errors": function () { return tLine("efficiency.why.api_errors"); },
+    "web-searches": function () { return tLine("efficiency.why.web_searches"); },
+    "web-fetches": function () { return tLine("efficiency.why.web_fetches"); },
+    "streak-current": function () { return tLine("history.why.streak_current"); },
+    "streak-longest": function () { return tLine("history.why.streak_longest"); },
+    "busiest-day": function () { return tLine("history.why.busiest_day"); },
+    "first-use": function () { return tLine("history.why.first_use"); },
+    "history-active": function () { return tLine("history.why.history_active"); },
+    "haiku-share": function () { return tLine("cost.why.haiku_share", { model: HAIKU, product: CLAUDE_CODE }); },
+    "haiku-main": function () { return tLine("cost.why.haiku_main", { model: HAIKU }); },
+    "haiku-sub": function () { return tLine("cost.why.haiku_sub", { model: HAIKU }); },
+    "thread-main": function () { return tLine("cost.why.thread_main"); },
+    "thread-sub": function () { return tLine("cost.why.thread_sub"); },
+    "fast-mode": function () { return tLine("cost.why.fast_mode"); },
+    "tool-mix": function () { return tLine("efficiency.why.tool_mix"); },
+    "effort-mix": function () { return tLine("efficiency.why.effort_mix"); }
   };
 
   var S = {
@@ -403,7 +423,7 @@
     skipped: "",             // the version the user skipped in this window, so its banner goes at once
     chartCard: "",           // the card whose markup is being built, and how many charts it has drawn so far
     chartN: 0,
-    exportStatus: { text: "", path: "", error: false },
+    exportStatus: { html: "", lang: "", error: false },     // the export card's line: its markup, the language of its words
     guard: null,             // the last /api/guard answer: { guard, told, waiting, setup }
     guardAt: 0,              // when it was asked for (ms), so the Settings page asks again after GUARD_POLL_MS
     guardFlight: false,
@@ -551,6 +571,35 @@
       all[name] = values[name];
     });
     return fillText(found.value[category] || found.value.other || "", all);
+  }
+
+  /* tPlural's form for count, as tHtml makes HTML of it: escaped, a value inserted as is only when it is markup() (the count in
+   * bold: values.count), and wrapped in lang="en" when it is English on another language's page. {count} is count unless
+   * values gives it. */
+  function tHtmlPlural(key, count, values) {
+    var found = lookupText(key);
+    if (!found || !found.value || typeof found.value !== "object") {
+      return esc(key);
+    }
+    var all = { count: count };
+    Object.keys(values || {}).forEach(function (name) {
+      all[name] = values[name];
+    });
+    var text = found.value[pluralCategory(found.lang, count)] || found.value.other || "";
+    var out = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) {
+      if (!Object.prototype.hasOwnProperty.call(all, name)) {
+        return whole;
+      }
+      return isMarkup(all[name]) ? all[name].html : esc(all[name]);
+    });
+    return found.lang !== I18N.language ? '<span lang="en">' + out + "</span>" : out;
+  }
+
+  /* The whole number a plural form is chosen by, for a figure shown with fmtInt (which rounds it): English's old plural()
+   * rule, "1 request" only where the figure reads 1. None (other) for a figure that is not there ("--"). */
+  function countOf(value) {
+    var n = num(value);
+    return n === null ? null : Math.round(n);
   }
 
   /* The text for key in its language's capitals, its placeholders filled after, so a value keeps its own case ("1,2 k$"): for
@@ -1011,6 +1060,18 @@
   /* The text of a line, or a plain string as it is. */
   function lineText(line) {
     return line && typeof line === "object" ? line.text : line;
+  }
+
+  /* A line that holds the words of other lines (a window's phrase in a toolbar's note): English, for its element's mark, when
+   * any of them is English on another language's page (#99). */
+  function lineWith(line, parts) {
+    var lang = line.lang;
+    parts.forEach(function (part) {
+      if (part && part.lang && part.lang !== I18N.language) {
+        lang = part.lang;
+      }
+    });
+    return { text: line.text, lang: lang };
   }
 
   /* Whether the page is in the Gates look: the server writes data-theme into the first paint, applyTheme on a change. */
@@ -1832,27 +1893,41 @@
       '<span class="nm-cur" aria-hidden="true"></span></h1><p class="nm-sub"' + lineLangAttr(head.sub.lang) + ">" + esc(head.sub.text) + "</p></div>";
   }
 
-  /* A segmented control: options [[value, label]]. Clicks are handled by the page's one listener. */
+  /* A segmented control: options [[value, line]]; label is what a screen reader calls it. The label and each button's words
+   * may be lines (tLine): an English button on another language's page is marked on the button. Clicks are handled by the
+   * page's one listener. */
   function seg(name, label, options, current) {
-    return '<span class="nm-seg" role="group" aria-label="' + esc(label) + '">' + options.map(function (o) {
+    return '<span class="nm-seg" role="group" aria-label="' + esc(lineText(label)) + '">' + options.map(function (o) {
       var on = o[0] === current;
       return '<button type="button" data-seg="' + name + '" data-value="' + esc(o[0]) + '" data-fid="seg-' + name + "-" + esc(o[0]) + '"' +
-        (on ? ' class="on"' : "") + ' aria-pressed="' + (on ? "true" : "false") + '">' + esc(o[1]) + "</button>";
+        (on ? ' class="on"' : "") + ' aria-pressed="' + (on ? "true" : "false") + '"' + lineAttrs(o[1]) + ">" + esc(lineText(o[1])) + "</button>";
     }).join("") + "</span>";
   }
 
-  /* One figure with its one-line explanation. key picks the text in WHY and makes the ids unique on a page.
-   * o: {sub, big, text (a date or a word, in a smaller face), bar (0..100 for a cells bar), cls}. */
+  /* The segments of a code table of lines ([[value, function]], WINDOW_SEG), as seg() takes them. */
+  function segLines(table) {
+    return table.map(function (o) { return [o[0], o[1]()]; });
+  }
+
+  /* A figure's explanation (WHY), as a line; none for a key WHY does not name. */
+  function whyLine(key) {
+    return Object.prototype.hasOwnProperty.call(WHY, key) ? WHY[key]() : bareLine("");
+  }
+
+  /* One figure with its one-line explanation. key picks the text in WHY and makes the ids unique on a page. label, value and
+   * o.sub may be lines (tLine, bareLine): each marks its own element, never a span inside it (the value is the element a theme's
+   * entrance rolls or types). o: {sub, big, text (a date or a word, in a smaller face), bar (0..100 for a cells bar), cls}. */
   function statTile(key, label, value, o) {
     o = o || {};
-    var why = WHY[key] || "";
-    return '<div class="nm-stat' + (o.cls ? " " + o.cls : "") + '" role="group" tabindex="0" data-fid="stat-' + key + '" data-tip="' + esc(why) +
-      '" title="' + esc(why) + '" aria-labelledby="stat-k-' + key + '" aria-describedby="why-' + key + '">' +
-      '<div class="nm-stat-k" id="stat-k-' + key + '">' + esc(label) + "</div>" +
-      '<div class="nm-stat-v' + (o.big ? " is-big" : "") + (o.text ? " is-text" : "") + '" style="--n:' + String(value).length + '">' + esc(value) + "</div>" +
-      (o.sub ? '<div class="nm-stat-s">' + esc(o.sub) + "</div>" : "") +
+    var why = whyLine(key);
+    var shown = String(lineText(value));
+    return '<div class="nm-stat' + (o.cls ? " " + o.cls : "") + '" role="group" tabindex="0" data-fid="stat-' + key + '" data-tip="' + esc(why.text) +
+      '" title="' + esc(why.text) + '" aria-labelledby="stat-k-' + key + '" aria-describedby="why-' + key + '">' +
+      '<div class="nm-stat-k" id="stat-k-' + key + '"' + lineAttrs(label) + ">" + esc(lineText(label)) + "</div>" +
+      '<div class="nm-stat-v' + (o.big ? " is-big" : "") + (o.text ? " is-text" : "") + '" style="--n:' + shown.length + '"' + lineAttrs(value) + ">" + esc(shown) + "</div>" +
+      (lineText(o.sub) ? '<div class="nm-stat-s"' + lineAttrs(o.sub) + ">" + esc(lineText(o.sub)) + "</div>" : "") +
       (o.bar !== undefined && o.bar !== null ? '<div class="nm-cells" aria-hidden="true">' + cellsHTML(20, o.bar) + "</div>" : "") +
-      '<span class="nm-why nm-sr" id="why-' + key + '">' + esc(why) + "</span></div>";
+      '<span class="nm-why nm-sr" id="why-' + key + '"' + lineAttrs(why) + ">" + esc(why.text) + "</span></div>";
   }
 
   /* A chart that is drawn after the page is in the DOM, at the width of the place it sits in.
@@ -2490,7 +2565,9 @@
   /* Cost & value, Efficiency and History on such a PC: one card that says why there is nothing, in place of cards full of zeros. */
   function noActivityPage(key) {
     var cards = [cardPart("none", "ready", [], function () {
-      return card({ key: "none", title: NO_ACTIVITY, cls: "wide", body: '<p class="nm-lede">' + esc(NO_ACTIVITY_WHY) + "</p>" });
+      // the product's name plain in the title, which a theme's entrance types (no span inside it)
+      return card({ key: "none", title: tLine("stats.no_activity.title", { product: CLAUDE_CODE }), cls: "wide",
+        body: '<p class="nm-lede">' + tHtml("stats.no_activity.why", { product: nameInLine(CLAUDE_CODE) }) + "</p>" });
     })];
     return pageModel(key, "nm-pgrid", cards);
   }
@@ -2602,12 +2679,13 @@
     return out;
   }
 
+  /* Two days as a span, each in the page's capitals: "OCT 1 - NOV 1" (format.span); "" when either is not a time. */
   function rangeText(startIso, endIso) {
     var a = parseTime(startIso), b = parseTime(endIso);
     if (a === null || b === null) {
       return "";
     }
-    return FMT.upper(FMT.monthDay(new Date(a))) + " - " + FMT.upper(FMT.monthDay(new Date(b)));
+    return t("format.span", { start: FMT.upper(FMT.monthDay(new Date(a))), end: FMT.upper(FMT.monthDay(new Date(b))) });
   }
 
   /* The last 30 days of cost as columns (one pip is a round dollar amount), with the average as a dashed line. */
@@ -2846,13 +2924,14 @@
   var SESSION_TONE = { LIMITED: "alert", AT_RISK: "warn", SAFE: "ok" };
   var WEEKLY_TONE = { AHEAD: "warn", ON_PACE: "ok", BEHIND: "ok" };
 
-  /* Rows of a label and a value: [[label, value, pending, title]]. A row marked pending shows a placeholder where its value will
-   * be; a title is the label's tooltip (the full text of a name that is shown short). The label and the value may be lines
-   * (tLine): the value is its element's own text, which a theme's entrance types. */
+  /* Rows of a label and a value: [[label, value, pending, title, valueClass]]. A row marked pending shows a placeholder where its
+   * value will be; a title is the label's tooltip (the full text of a name that is shown short); valueClass is a class of the
+   * value's element (nm-data: text that came as it is, which a theme keeps in its own case, #99). The label and the value may
+   * be lines (tLine): the value is its element's own text, which a theme's entrance types. */
   function kvGrid(pairs, cls) {
     return '<div class="nm-kv-grid' + (cls ? " " + cls : "") + '">' + pairs.map(function (row) {
       return '<div class="nm-kv"><span' + (row[3] ? ' title="' + esc(row[3]) + '"' : "") + lineAttrs(row[0]) + ">" + esc(lineText(row[0])) + "</span><b" +
-        (row[2] ? ' data-pending="" aria-hidden="true"' : "") + lineAttrs(row[1]) + ">" + esc(lineText(row[1])) + "</b></div>";
+        (row[4] ? ' class="' + esc(row[4]) + '"' : "") + (row[2] ? ' data-pending="" aria-hidden="true"' : "") + lineAttrs(row[1]) + ">" + esc(lineText(row[1])) + "</b></div>";
     }).join("") + "</div>";
   }
 
@@ -3188,17 +3267,28 @@
     return prompt > 0 ? t.cache_read / prompt : null;
   }
 
+  /* A row of the windows table: the window's words (Nostromo and Night City set them in capitals, #99's rule) and, in their
+   * title, its times. */
   function windowRow(name, w) {
-    var label = WINDOW_LABEL[name] || FMT.upper(name, "en");
-    var title = w.start ? stampText(parseTime(w.start)) + " to " + (w.end ? stampText(parseTime(w.end)) : "now") : "since the first request";
+    var label = Object.prototype.hasOwnProperty.call(WINDOW_LABEL, name) ? WINDOW_LABEL[name]() : bareLine(FMT.upper(name, "en"));
+    var title = !w.start ? t("cost.windows.since_start")
+      : w.end ? t("format.range", { start: stampText(parseTime(w.start)), end: stampText(parseTime(w.end)) })
+      : t("cost.windows.to_now", { start: stampText(parseTime(w.start)) });
+    var lead = '<td class="lead"' + lineAttrs(label) + ' title="' + esc(title) + '">' + esc(label.text) + "</td>";
     if (w.start && w.end && w.start === w.end) {
-      return '<tr><td class="lead" title="' + esc(title) + '">' + esc(label) + '</td><td colspan="5" class="r">NOT OPEN</td></tr>';
+      var closed = tLine("cost.windows.not_open");
+      return "<tr>" + lead + '<td colspan="5" class="r nm-closed"' + lineAttrs(closed) + ">" + esc(closed.text) + "</td></tr>";
     }
-    var t = w.tokens || {};
+    var tk = w.tokens || {};
     var saved = Math.max(0, (num(w.nocache_cost_usd) || 0) - (num(w.cost_usd) || 0));
-    return '<tr class="' + (name === "cycle" ? "is-today" : "") + '"><td class="lead" title="' + esc(title) + '">' + esc(label) + '</td><td class="r">' + esc(fmtInt(w.requests)) +
-      '</td><td class="r">' + esc(fmtCount(t.total)) + '</td><td class="r">' + esc(fmtRate(cacheHitOf(t))) +
+    return '<tr class="' + (name === "cycle" ? "is-today" : "") + '">' + lead + '<td class="r">' + esc(fmtInt(w.requests)) +
+      '</td><td class="r">' + esc(fmtCount(tk.total)) + '</td><td class="r">' + esc(fmtRate(cacheHitOf(tk))) +
       '</td><td class="r">' + esc(fmtUsd(saved)) + '</td><td class="r v">' + esc(fmtUsd(w.cost_usd)) + "</td></tr>";
+  }
+
+  /* "N requests" under a figure, as a line. */
+  function requestsLine(count) {
+    return { text: tPlural("cost.requests", countOf(count), { count: fmtInt(count) }), lang: tLang("cost.requests") };
   }
 
   function valueCard(d) {
@@ -3208,21 +3298,32 @@
     var projected = num(v.projected_cycle_cost_usd);
     var body;
     if (price === null) {
-      body = '<div class="nm-big-row"><div class="nm-big h">' + esc(fmtUsd(v.cycle_cost_usd)) + '</div><div class="nm-facts"><span>THIS CYCLE</span><span>PLAN PRICE UNKNOWN</span></div></div>' +
-        '<p class="nm-note">Set the plan price in <a href="#settings">Settings</a> to see how many times over the plan pays for itself.</p>';
+      // the link's word is the sidebar's; marked with its own language where it is not the sentence's
+      var linkLang = tLang("shell.nav.settings");
+      var link = markup('<a href="#settings"' + (linkLang !== tLang("cost.value.set_price") ? ' lang="' + esc(linkLang) + '"' : "") + ">" + esc(t("shell.nav.settings")) + "</a>");
+      body = '<div class="nm-big-row"><div class="nm-big h">' + esc(fmtUsd(v.cycle_cost_usd)) + '</div><div class="nm-facts"><span>' + tHtml("cost.value.this_cycle") + "</span><span>" +
+        tHtml("overview.cost.price_unknown") + "</span></div></div>" +
+        '<p class="nm-note">' + tHtml("cost.value.set_price", { settings: link }) + "</p>";
     } else {
-      body = '<div class="nm-big-row"><div class="nm-big h">' + esc(fmtMult(mult)) + '</div><div class="nm-facts"><span>THIS CYCLE</span><span>YOUR PLAN</span></div></div>' +
-        (mult === null ? "" : ratioCells(mult, fmtMult(mult) + " months of the plan", d.skeleton ? 12 : 0)) +
-        '<p class="nm-note">' + esc(ratioNote(mult, plan.name)) + " (" + esc(fmtPlanPrice(price)) + " a month, " + esc(plan.price_source === "override" ? "your override" : "detected") + ")</p>" +
+      // the note under the bar: what a cell stands for (#98's ratio note, the plan by planWords), then where the price came from
+      var scale = ratioNoteLine(mult, planWords(plan));
+      var priceNote = lineWith(plan.price_source === "override"
+        ? tLine("cost.value.note_override", { scale: scale.text, price: fmtPlanPrice(price) })
+        : tLine("cost.value.note_detected", { scale: scale.text, price: fmtPlanPrice(price) }), [scale, planUnknown(plan) ? tLine("plan.unknown") : null]);
+      body = '<div class="nm-big-row"><div class="nm-big h">' + esc(fmtMult(mult)) + '</div><div class="nm-facts"><span>' + tHtml("cost.value.this_cycle") + "</span><span>" +
+        tHtml("overview.cost.your_plan") + "</span></div></div>" +
+        (mult === null ? "" : ratioCells(mult, t("overview.cost.ratio_label", { multiple: fmtMult(mult) }), d.skeleton ? 12 : 0)) +
+        '<p class="nm-note"' + lineAttrs(priceNote) + ">" + esc(priceNote.text) + "</p>" +
         kvGrid([
-          ["Cycle so far", fmtUsd(v.cycle_cost_usd)],
-          ["Projected", projected === null ? "needs an hour of data" : fmtUsd(projected) + " (" + fmtMult(projected / price) + ")"],
-          ["Cycle", rangeText(v.cycle_start, v.cycle_end)],
-          ["Plan", fmtPlanPrice(price) + " / month"]
+          [tLine("cost.value.cycle_so_far"), fmtUsd(v.cycle_cost_usd)],
+          [tLine("cost.value.projected"), projected === null ? tLine("cost.value.needs_hour")
+            : tLine("cost.value.projected_value", { amount: fmtUsd(projected), multiple: fmtMult(projected / price) })],
+          [tLine("cost.value.cycle"), rangeText(v.cycle_start, v.cycle_end)],
+          [tLine("cost.value.plan"), tLine("cost.value.per_month", { price: fmtPlanPrice(price) })]
         ], "is-one");
     }
-    return card({ key: "value", title: "Value of your plan", meta: "this cycle", cls: "span-5", id: "value",
-      body: body + '<p class="nm-note nm-disc">' + BASIS + ", not amounts billed to your plan.</p>" });
+    return card({ key: "value", title: tLine("cost.value.title"), meta: tLine("cost.value.meta"), cls: "span-5", id: "value",
+      body: body + '<p class="nm-note nm-disc">' + tHtml("overview.cost.basis") + "</p>" });
   }
 
   function monthLabel(ym) {
@@ -3234,26 +3335,36 @@
     var rows = (d.monthly || []).map(function (m, i, all) {
       var last = i === all.length - 1;
       var mult = num(m.multiplier);
-      var tip = monthLabel(m.month) + (last ? " (so far)" : "") + ": " + fmtUsdExact(m.cost_usd) + " API-equivalent" +
-        (mult === null ? "" : ", " + fmtMult(mult) + " the plan") + ", " + plural(m.requests, "request") + ", " + fmtCount(m.tokens) + " tokens";
+      var month = last ? t("cost.monthly.so_far", { month: monthLabel(m.month) }) : monthLabel(m.month);
+      var tip = mult === null
+        ? tPlural("cost.monthly.tip_no_plan", countOf(m.requests), { month: month, cost: fmtUsdExact(m.cost_usd), count: fmtInt(m.requests), tokens: fmtCount(m.tokens) })
+        : tPlural("cost.monthly.tip", countOf(m.requests), { month: month, cost: fmtUsdExact(m.cost_usd), multiple: fmtMult(mult), count: fmtInt(m.requests),
+          tokens: fmtCount(m.tokens) });
       return { label: monthLabel(m.month), value: num(m.cost_usd) || 0, text: fmtUsdShort(m.cost_usd) + (mult === null ? "" : " · " + fmtMult(mult)), tip: tip, alt: last };
     });
     var body = rows.length
       ? chartHost(function (w) {
-        return CHARTS.hbars(rows, { width: w, labelWidth: 64, fitLabels: true, valueWidth: 118, label: "API-equivalent cost by month" });
-      }, [e.digest, "monthly"], "nm-hbars") + '<p class="nm-note">The bar is the month&rsquo;s API-equivalent cost; the multiple is against the plan price.</p>'
-      : '<p class="nm-empty">No monthly history yet.</p>';
-    return card({ key: "monthly", title: "Month by month", meta: "API-equivalent, with the plan multiple", cls: "span-7", body: body });
+        return CHARTS.hbars(rows, { width: w, labelWidth: 64, fitLabels: true, valueWidth: 118, label: t("cost.monthly.label") });
+      }, [e.digest, "monthly"], "nm-hbars") + '<p class="nm-note">' + tHtml("cost.monthly.note") + "</p>"
+      : '<p class="nm-empty">' + tHtml("cost.monthly.none") + "</p>";
+    return card({ key: "monthly", title: tLine("cost.monthly.title"), meta: tLine("cost.monthly.meta"), cls: "span-7", body: body });
   }
 
+  /* A breakdown's rows for the bar chart: a name (a model, a folder: data, as written, marked as a name off English) or the
+   * page's own word for a row with none, its cost and share, and its tip. */
   function breakdownList(rows, key, noun) {
     var list = rows.slice(0, 12).map(function (r) {
       var share = (num(r.share) || 0) * 100;
       var where = r.folder || r.project || "";
+      var name = r.name || r.model || "";
       return {
-        label: r.name || r.model || "(unknown)", value: num(r.cost_usd) || 0, text: fmtUsd(r.cost_usd) + " · " + fmtPct(share),
-        tip: (r.name || r.model || "") + ": " + fmtUsdExact(r.cost_usd) + " (" + fmtPct(share, 1) + " of cost), " + plural(r.requests, "request") + ", " +
-          fmtCount(r.tokens) + " tokens" + (where && noun === "folder" ? ". " + where : "")
+        label: name || t("cost.breakdown.unknown"), value: num(r.cost_usd) || 0, text: fmtUsd(r.cost_usd) + " · " + fmtPct(share),
+        tip: where && noun === "folder"
+          ? tPlural("cost.breakdown.tip_where", countOf(r.requests), { name: name, cost: fmtUsdExact(r.cost_usd), share: fmtPct(share, 1), count: fmtInt(r.requests),
+            tokens: fmtCount(r.tokens), where: where })
+          : tPlural("cost.breakdown.tip", countOf(r.requests), { name: name, cost: fmtUsdExact(r.cost_usd), share: fmtPct(share, 1), count: fmtInt(r.requests),
+            tokens: fmtCount(r.tokens) }),
+        name: !!name && I18N.language !== "en"
       };
     });
     return { list: list, more: Math.max(0, rows.length - list.length) };
@@ -3264,28 +3375,36 @@
     var body = b.list.length
       ? chartHost(function (w) {
         return CHARTS.hbars(b.list, { width: w, valueWidth: 124, label: title });
-      }, [e.digest, key], "nm-hbars") + (b.more ? '<p class="nm-note">' + esc("and " + b.more + " more, smaller") + "</p>" : "")
-      : '<p class="nm-empty">No usage in this window.</p>';
+      }, [e.digest, key], "nm-hbars") + (b.more ? '<p class="nm-note">' + tHtmlPlural("cost.breakdown.more", b.more, { count: fmtInt(b.more) }) + "</p>" : "")
+      : '<p class="nm-empty">' + tHtml("cost.breakdown.none") + "</p>";
     return body + (extraHtml || "");
   }
 
   function sessionsTable(list) {
     if (!list.length) {
-      return '<p class="nm-empty">No sessions this week yet.</p>';
+      return '<p class="nm-empty">' + tHtml("cost.sessions.none") + "</p>";
     }
     var rows = list.slice(0, 5);
     // The folder column is as wide as the longest folder name needs (a column of a fixed table takes its width in percent: a
     // character is about 1.3 % of the 600 px a table has at its narrowest), up to 40 %, so a name is cut with an ellipsis only
-    // when the table really has no room; the session title takes what is left.
+    // when the table really has no room; the session title takes what is left. Titles and folders are data: marked as names
+    // off English (translate="no"); English keeps its markup.
     var longest = rows.reduce(function (n, r) { return Math.max(n, String(r.project_name || r.project || "").length); }, 0);
     var folderPct = clamp(Math.ceil((longest + 2) * 1.3), 14, 40);
-    return '<div class="nm-table-wrap"><table class="nm-table nm-fixed"><caption class="nm-sr">The five most expensive sessions this week</caption>' +
+    var mark = lineAttrs(nameLine(""));
+    return '<div class="nm-table-wrap"><table class="nm-table nm-fixed"><caption class="nm-sr">' + tHtml("cost.sessions.caption") + "</caption>" +
       '<colgroup><col class="c-rank"><col class="c-title"><col class="c-folder" style="width:' + folderPct + '%"><col class="c-num"><col class="c-num"></colgroup>' +
-      '<thead><tr><th scope="col">#</th><th scope="col">Session</th><th scope="col">Folder</th><th scope="col" class="r">API-equiv.</th><th scope="col" class="r">Requests</th></tr></thead><tbody>' +
+      '<thead><tr><th scope="col">#</th><th scope="col">' + tHtml("cost.head.session") + '</th><th scope="col">' + tHtml("cost.head.folder") + '</th><th scope="col" class="r">' +
+      tHtml("cost.head.api_equiv") + '</th><th scope="col" class="r">' + tHtml("cost.head.requests") + "</th></tr></thead><tbody>" +
       rows.map(function (r, i) {
-        var title = r.title || "Untitled session";
-        var tip = title + " · " + (r.models || []).join(", ") + (r.prs ? " · " + plural(r.prs, "pull request") : "") + " · subagents " + fmtUsd(r.subagent_cost_usd);
-        return "<tr><td>" + (i + 1) + '</td><td class="lead nm-trunc" title="' + esc(tip) + '">' + esc(title) + '</td><td class="nm-trunc" title="' + esc(r.project || "") + '">' + esc(r.project_name || r.project || "") +
+        var title = r.title || t("cost.sessions.untitled");
+        var models = (r.models || []).join(", ");
+        var tip = r.prs
+          ? tPlural("cost.sessions.tip_prs", countOf(r.prs), { title: title, models: models, count: fmtInt(r.prs), cost: fmtUsd(r.subagent_cost_usd) })
+          : t("cost.sessions.tip", { title: title, models: models, cost: fmtUsd(r.subagent_cost_usd) });
+        var titleMark = r.title ? mark : lineLangAttr(tLang("cost.sessions.untitled"));
+        return "<tr><td>" + (i + 1) + '</td><td class="lead nm-trunc"' + titleMark + ' title="' + esc(tip) + '">' + esc(title) + '</td><td class="nm-trunc"' + mark +
+          ' title="' + esc(r.project || "") + '">' + esc(r.project_name || r.project || "") +
           '</td><td class="r v">' + esc(fmtUsd(r.cost_usd)) + '</td><td class="r">' + esc(fmtInt(r.requests)) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }
@@ -3296,9 +3415,13 @@
   function costToolbar(pick, winCost, failed) {
     var gone = failed && winCost === null;
     var waiting = winCost === null && !gone;
-    return '<div class="nm-toolbar wide"><span class="nm-toolbar-k">Breakdowns for</span>' + seg("cost-window", "Window for the breakdowns", WINDOW_SEG, pick) +
-      '<span class="nm-toolbar-n"' + (waiting ? ' data-pending="" aria-hidden="true"' : "") + ">" +
-      esc(gone ? WINDOW_PHRASE[pick] + ", not loaded" : WINDOW_PHRASE[pick] + ", " + (waiting ? COST_NOTE_PLACEHOLDER : fmtUsd(winCost)) + " " + FMT.lower(BASIS, "en")) + "</span></div>";
+    var phrase = entryOf(WINDOW_PHRASE, pick, "cycle")();
+    var note = lineWith(gone ? tLine("window.not_loaded", { window: phrase.text })
+      : tLine("cost.toolbar.note", { window: phrase.text, amount: waiting ? COST_NOTE_PLACEHOLDER : fmtUsd(winCost) }), [phrase]);
+    var lead = tLine("cost.toolbar.lead");
+    return '<div class="nm-toolbar wide"><span class="nm-toolbar-k"' + lineAttrs(lead) + ">" + esc(lead.text) + "</span>" +
+      seg("cost-window", tLine("cost.toolbar.label"), segLines(WINDOW_SEG), pick) +
+      '<span class="nm-toolbar-n"' + (waiting ? ' data-pending="" aria-hidden="true"' : "") + lineAttrs(note) + ">" + esc(note.text) + "</span></div>";
   }
 
   function costPage() {
@@ -3323,39 +3446,48 @@
     cards.push(cardPart("monthly", whole, [e], function () { return monthlyCard(base, src || e); }));
     cards.push(cardPart("windows", whole, [e], function () {
       return card({
-        key: "windows", title: "Windows", meta: "requests, tokens and cost by window", cls: "wide",
-        body: '<div class="nm-table-wrap"><table class="nm-table"><caption class="nm-sr">Cost by time window, API-equivalent at list prices</caption><thead><tr><th scope="col">Window</th><th scope="col" class="r">Requests</th><th scope="col" class="r">Tokens</th>' +
-          '<th scope="col" class="r">Cache hit</th><th scope="col" class="r">Saved by cache</th><th scope="col" class="r">API-equiv.</th></tr></thead><tbody>' +
+        key: "windows", title: tLine("cost.windows.title"), meta: tLine("cost.windows.meta"), cls: "wide",
+        body: '<div class="nm-table-wrap"><table class="nm-table"><caption class="nm-sr">' + tHtml("cost.windows.caption") + '</caption><thead><tr><th scope="col">' +
+          tHtml("cost.head.window") + '</th><th scope="col" class="r">' + tHtml("cost.head.requests") + '</th><th scope="col" class="r">' + tHtml("cost.head.tokens") + "</th>" +
+          '<th scope="col" class="r">' + tHtml("cost.head.cache_hit") + '</th><th scope="col" class="r">' + tHtml("cost.head.saved") + '</th><th scope="col" class="r">' +
+          tHtml("cost.head.api_equiv") + "</th></tr></thead><tbody>" +
           WINDOW_ORDER.map(function (name) { return windowRow(name, base.windows[name]); }).join("") + "</tbody></table></div>"
       });
     }));
     var winCost = src ? num(base.windows[pick] && base.windows[pick].cost_usd) : null;
     cards.push(part("toolbar", costToolbar(pick, winCost, whole === "error")));
     cards.push(cardPart("by-model", broken, [e], function () {
-      return card({ key: "by-model", title: "By model", meta: "share of cost", cls: "span-6", body: breakdownCard("By model", "", b.by_model, e, "model", "model") });
+      return card({ key: "by-model", title: tLine("cost.by_model.title"), meta: tLine("cost.by_model.meta"), cls: "span-6",
+        body: breakdownCard(t("cost.by_model.title"), "", b.by_model, e, "model", "model") });
     }));
     var launch = S.ui.folderMode === "launch";
     cards.push(cardPart("by-folder", broken, [e], function () {
+      var title = launch ? tLine("cost.by_launch.title") : tLine("cost.by_folder.title");
       return card({
-        key: "by-folder", title: launch ? "By launch folder" : "By folder", cls: "span-6",
-        metaHtml: seg("folder-mode", "Group by", [["folder", "FOLDER"], ["launch", "LAUNCH FOLDER"]], S.ui.folderMode),
-        body: breakdownCard(launch ? "By launch folder" : "By folder", "", launch ? b.by_project : b.by_folder, e, launch ? "launch" : "folder", launch ? "launch" : "folder",
-          '<p class="nm-note">' + (launch ? "Where Claude Code was started. One launch folder can hold work from many repositories." : "Where the work happened: the repository the files live in. Worktrees count toward their repository.") + "</p>")
+        key: "by-folder", title: title, cls: "span-6",
+        metaHtml: seg("folder-mode", tLine("cost.folder_mode.label"), [["folder", tLine("cost.folder_mode.folder")], ["launch", tLine("cost.folder_mode.launch")]],
+          S.ui.folderMode),
+        body: breakdownCard(title.text, "", launch ? b.by_project : b.by_folder, e, launch ? "launch" : "folder", launch ? "launch" : "folder",
+          '<p class="nm-note">' + (launch ? tHtml("cost.by_launch.note", { product: nameInLine(CLAUDE_CODE) }) : tHtml("cost.by_folder.note")) + "</p>")
       });
     }));
     var main = b.by_thread.main, sub = b.by_thread.subagent;
     var threadTotal = (num(main.cost_usd) || 0) + (num(sub.cost_usd) || 0);
     var share = function (v) { return threadTotal > 0 ? (num(v) || 0) / threadTotal * 100 : 0; };
+    var threadShare = function (half) {
+      return { text: tPlural("cost.threads.share", countOf(half.requests), { percent: fmtPct(share(half.cost_usd)), count: fmtInt(half.requests) }),
+        lang: tLang("cost.threads.share") };
+    };
     cards.push(cardPart("threads", broken, [e], function () {
       return card({
-        key: "threads", title: "Main and subagents", meta: "cost split", cls: "span-4",
+        key: "threads", title: tLine("cost.threads.title"), meta: tLine("cost.threads.meta"), cls: "span-4",
         body: CHARTS.stackedBar([
-          { value: num(main.cost_usd) || 0, cls: "main", tip: "Main threads: " + fmtUsdExact(main.cost_usd) },
-          { value: num(sub.cost_usd) || 0, cls: "alt", tip: "Subagents: " + fmtUsdExact(sub.cost_usd) }
-        ], { width: 300, height: 14, label: "Cost split between main threads and subagents" }) +
+          { value: num(main.cost_usd) || 0, cls: "main", tip: t("cost.threads.tip_main", { cost: fmtUsdExact(main.cost_usd) }) },
+          { value: num(sub.cost_usd) || 0, cls: "alt", tip: t("cost.threads.tip_sub", { cost: fmtUsdExact(sub.cost_usd) }) }
+        ], { width: 300, height: 14, label: t("cost.threads.label") }) +
           '<div class="nm-stats">' +
-          statTile("thread-main", "Main threads", fmtUsd(main.cost_usd), { sub: fmtPct(share(main.cost_usd)) + " · " + plural(main.requests, "request") }) +
-          statTile("thread-sub", "Subagents", fmtUsd(sub.cost_usd), { sub: fmtPct(share(sub.cost_usd)) + " · " + plural(sub.requests, "request") }) + "</div>"
+          statTile("thread-main", tLine("cost.threads.main"), fmtUsd(main.cost_usd), { sub: threadShare(main) }) +
+          statTile("thread-sub", tLine("cost.threads.sub"), fmtUsd(sub.cost_usd), { sub: threadShare(sub) }) + "</div>"
       });
     }));
     var haikuCost = (num(b.haiku.main.cost_usd) || 0) + (num(b.haiku.subagent.cost_usd) || 0);
@@ -3363,35 +3495,41 @@
     var chosenCost = d ? num(d.windows[pick] && d.windows[pick].cost_usd) : null;
     var haikuShare = skel ? 0 : chosenCost > 0 ? haikuCost / chosenCost * 100 : null;
     cards.push(cardPart("haiku", broken, [e], function () {
+      // the model's name plain in the title, which a theme's entrance types (no span inside it)
       return card({
-        key: "haiku", title: "Haiku share", meta: "of cost", cls: "span-4",
-        body: '<div class="nm-stats">' + statTile("haiku-share", "Haiku share of cost", haikuShare === null ? "--" : fmtPct(haikuShare, 1), {
-          big: true, bar: haikuShare, sub: plural(haikuReq, "request"), cls: "is-wide"
-        }) + statTile("haiku-main", "Main threads", fmtUsd(b.haiku.main.cost_usd), { sub: plural(b.haiku.main.requests, "request") }) +
-          statTile("haiku-sub", "Subagents", fmtUsd(b.haiku.subagent.cost_usd), { sub: plural(b.haiku.subagent.requests, "request") }) + "</div>"
+        key: "haiku", title: tLine("cost.haiku.title", { model: HAIKU }), meta: tLine("cost.haiku.meta"), cls: "span-4",
+        body: '<div class="nm-stats">' + statTile("haiku-share", tLine("cost.haiku.share", { model: HAIKU }), haikuShare === null ? "--" : fmtPct(haikuShare, 1), {
+          big: true, bar: haikuShare, sub: requestsLine(haikuReq), cls: "is-wide"
+        }) + statTile("haiku-main", tLine("cost.threads.main"), fmtUsd(b.haiku.main.cost_usd), { sub: requestsLine(b.haiku.main.requests) }) +
+          statTile("haiku-sub", tLine("cost.threads.sub"), fmtUsd(b.haiku.subagent.cost_usd), { sub: requestsLine(b.haiku.subagent.requests) }) + "</div>"
       });
     }));
     var fast = b.fast || { requests: 0, cost_usd: 0 };
     cards.push(cardPart("fast", broken, [e], function () {
+      // The note is the same words before the report, with no fast-mode request and with some, so the card is as tall in all
+      // three and only its tone changes (a note that said something else per state wrapped to another line count).
       return card({
-        key: "fast", title: "Fast mode", meta: "paid from usage credits", cls: "span-4" + (fast.requests > 0 ? " is-warn" : ""),
-        body: '<div class="nm-stats">' + statTile("fast-mode", "Fast-mode requests", fmtInt(fast.requests), { big: true, sub: fmtUsd(fast.cost_usd) + " API-equivalent", cls: "is-wide" }) + "</div>" +
-          '<div class="nm-callout' + (fast.requests > 0 ? " is-warn" : "") + '" role="note"' + (skel ? ' data-pending=""' : "") + "><b>Heads up.</b> " + FAST_NOTE + "</div>"
+        key: "fast", title: tLine("cost.fast.title"), meta: tLine("cost.fast.meta"), cls: "span-4" + (fast.requests > 0 ? " is-warn" : ""),
+        body: '<div class="nm-stats">' + statTile("fast-mode", tLine("cost.fast.requests"), fmtInt(fast.requests), {
+          big: true, sub: tLine("cost.api_equivalent", { amount: fmtUsd(fast.cost_usd) }), cls: "is-wide" }) + "</div>" +
+          '<div class="nm-callout' + (fast.requests > 0 ? " is-warn" : "") + '" role="note"' + (skel ? ' data-pending=""' : "") + ">" +
+          tHtml("cost.fast.note", { lead: boldLead(tHtml("cost.fast.heads_up")) }) + "</div>"
       });
     }));
     cards.push(cardPart("sessions", whole, [e], function () {
-      return card({ key: "sessions", title: "Top sessions this week", meta: "by API-equivalent cost", cls: "span-8", body: sessionsTable(base.top_sessions_week || []) });
+      return card({ key: "sessions", title: tLine("cost.sessions.title"), meta: tLine("cost.sessions.meta"), cls: "span-8", body: sessionsTable(base.top_sessions_week || []) });
     }));
     var spend = (base.spend && !base.skeleton) ? base.spend : (u && u.spend);
     cards.push(cardPart("credits", s ? "ready" : "pending", [], function () {
       return card({
-        key: "credits", title: "Usage credits", meta: "real money", cls: "span-4 is-real",
-        body: spendCardBody(spend, !!(u && u.skeleton)) + '<p class="nm-note nm-disc">Only this card is real money. Every other figure on this page is ' + BASIS + ".</p>"
+        key: "credits", title: tLine("limits.credits.title"), meta: tLine("limits.credits.meta"), cls: "span-4 is-real",
+        body: spendCardBody(spend, !!(u && u.skeleton)) + '<p class="nm-note nm-disc">' + tHtml("cost.credits.only_real") + "</p>"
       });
     }));
     if (s && s.unpriced_models && s.unpriced_models.length) {
       cards.push(cardPart("unpriced", "ready", [], function () {
-        return card({ key: "unpriced", title: "Not priced yet", meta: "excluded from cost", cls: "wide", body: '<ul class="nm-supp">' + s.unpriced_models.map(function (id) { return "<li>" + esc(id) + "</li>"; }).join("") + "</ul>" });
+        return card({ key: "unpriced", title: tLine("cost.unpriced.title"), meta: tLine("cost.unpriced.meta"), cls: "wide",
+          body: '<ul class="nm-supp">' + s.unpriced_models.map(function (id) { return "<li" + lineAttrs(nameLine(id)) + ">" + esc(id) + "</li>"; }).join("") + "</ul>" });
       }));
     }
     return pageModel("cost", "nm-pgrid", cards, { problem: problemBanner([e]), stale: staleBanner([e]) });
@@ -3399,12 +3537,12 @@
 
   // ── Efficiency ──────────────────────────────────────────────────────────────────
 
-  /* A block of any content (a chart, a table) with one explanation, like a stat tile. */
+  /* A block of any content (a chart, a table) with one explanation, like a stat tile. label may be a line. */
   function statBlock(key, label, inner) {
-    var why = WHY[key] || "";
-    return '<div class="nm-stat is-block" role="group" tabindex="0" data-fid="stat-' + key + '" data-tip="' + esc(why) + '" title="' + esc(why) +
-      '" aria-labelledby="stat-k-' + key + '" aria-describedby="why-' + key + '"><div class="nm-stat-k" id="stat-k-' + key + '">' + esc(label) + "</div>" + inner +
-      '<span class="nm-why nm-sr" id="why-' + key + '">' + esc(why) + "</span></div>";
+    var why = whyLine(key);
+    return '<div class="nm-stat is-block" role="group" tabindex="0" data-fid="stat-' + key + '" data-tip="' + esc(why.text) + '" title="' + esc(why.text) +
+      '" aria-labelledby="stat-k-' + key + '" aria-describedby="why-' + key + '"><div class="nm-stat-k" id="stat-k-' + key + '"' + lineAttrs(label) + ">" +
+      esc(lineText(label)) + "</div>" + inner + '<span class="nm-why nm-sr" id="why-' + key + '"' + lineAttrs(why) + ">" + esc(why.text) + "</span></div>";
   }
 
   function pct100(ratio) {
@@ -3412,187 +3550,221 @@
     return n === null ? null : n * 100;
   }
 
-  function toolRows(list, otherLabel) {
+  /* The built-in tools' rows: the ten most used by their names (data, marked as names off English), the rest in one row of the
+   * page's own words ("2 other built-in tools"), which is never cut (whole) and keeps the catalog's case (a theme's CSS sets the
+   * chart's capitals, #99's critic 10). */
+  function toolRows(list) {
     var shown = list.slice(0, 10);
     var rest = list.slice(10);
-    var rows = shown.map(function (t) {
-      return { label: t.name, value: t.count, text: fmtInt(t.count), tip: t.name + ": " + plural(t.count, "call") };
+    var named = I18N.language !== "en";
+    var rows = shown.map(function (tool) {
+      return { label: tool.name, value: tool.count, text: fmtInt(tool.count), name: named,
+        tip: tPlural("efficiency.tool_mix.calls", countOf(tool.count), { name: tool.name, count: fmtInt(tool.count) }) };
     });
     if (rest.length) {
-      var sum = rest.reduce(function (a, t) { return a + t.count; }, 0);
-      rows.push({ label: rest.length + " " + otherLabel, value: sum, text: fmtInt(sum), tip: rest.length + " " + otherLabel + ": " + plural(sum, "call"), alt: true });
+      var sum = rest.reduce(function (a, tool) { return a + tool.count; }, 0);
+      var other = tPlural("efficiency.tool_mix.other", rest.length, { count: fmtInt(rest.length) });
+      rows.push({ label: other, value: sum, text: fmtInt(sum), alt: true, whole: true,
+        tip: tPlural("efficiency.tool_mix.calls", countOf(sum), { name: other, count: fmtInt(sum) }) });
     }
     return rows;
   }
 
   /* The Efficiency page's cards, one part each. state is how the report is doing; d is the report, or the placeholder shape. */
   function efficiencyCards(d, e, state) {
-    var c = d.cache, th = d.thinking, cx = d.context, cp = d.compactions, t = d.tools, pr = d.productivity, w = d.web;
+    var c = d.cache, th = d.thinking, cx = d.context, cp = d.compactions, tools = d.tools, pr = d.productivity, w = d.web;
     var cards = [];
     var prompt = (c.fresh_input_tokens || 0) + (c.read_tokens || 0) + (c.write_tokens || 0);
+    var named = I18N.language !== "en";
     function add(key, build) {
       cards.push(cardPart(key, state, [e], build));
     }
     add("cache", function () {
       return card({
-        key: "cache", title: "Cache", meta: "prompt tokens from cache", cls: "span-4",
+        key: "cache", title: tLine("efficiency.cache.title"), meta: tLine("efficiency.cache.meta"), cls: "span-4",
         body: '<div class="nm-stats">' +
-          statTile("cache-hit", "Cache hit rate", fmtRate(c.hit_rate), { big: true, bar: pct100(c.hit_rate), cls: "is-wide" }) +
-          statTile("cache-saved", "Caching saved", fmtUsd(c.saved_usd), { big: true, sub: "list prices", cls: "is-wide" }) +
-          statTile("cache-read", "Cache reads", fmtCount(c.read_tokens), { sub: fmtInt(c.read_tokens) }) +
-          statTile("cache-fresh", "Fresh input", fmtCount(c.fresh_input_tokens), { sub: fmtInt(c.fresh_input_tokens) }) +
-          statTile("cache-write-5m", "Writes, 5 min", fmtCount(c.write_5m_tokens), { sub: fmtInt(c.write_5m_tokens) }) +
-          statTile("cache-write-1h", "Writes, 1 hour", fmtCount(c.write_1h_tokens), { sub: fmtInt(c.write_1h_tokens) }) + "</div>" +
+          statTile("cache-hit", tLine("efficiency.cache.hit"), fmtRate(c.hit_rate), { big: true, bar: pct100(c.hit_rate), cls: "is-wide" }) +
+          statTile("cache-saved", tLine("efficiency.cache.saved"), fmtUsd(c.saved_usd), { big: true, sub: tLine("efficiency.cache.list_prices"), cls: "is-wide" }) +
+          statTile("cache-read", tLine("efficiency.cache.reads"), fmtCount(c.read_tokens), { sub: fmtInt(c.read_tokens) }) +
+          statTile("cache-fresh", tLine("efficiency.cache.fresh"), fmtCount(c.fresh_input_tokens), { sub: fmtInt(c.fresh_input_tokens) }) +
+          statTile("cache-write-5m", tLine("efficiency.cache.writes_5m"), fmtCount(c.write_5m_tokens), { sub: fmtInt(c.write_5m_tokens) }) +
+          statTile("cache-write-1h", tLine("efficiency.cache.writes_1h"), fmtCount(c.write_1h_tokens), { sub: fmtInt(c.write_1h_tokens) }) + "</div>" +
           (prompt > 0 ? CHARTS.stackedBar([
-            { value: c.read_tokens, cls: "main", tip: "Read from cache: " + fmtInt(c.read_tokens) },
-            { value: c.write_tokens, cls: "alt", tip: "Written to cache: " + fmtInt(c.write_tokens) },
-            { value: c.fresh_input_tokens, cls: "dim", tip: "Fresh input: " + fmtInt(c.fresh_input_tokens) }
-          ], { width: 300, height: 12, label: "Where prompt tokens came from: cache reads, cache writes, fresh input" }) +
-          '<p class="nm-note">Prompt tokens: cache reads, cache writes, fresh input</p>' : "")
+            { value: c.read_tokens, cls: "main", tip: t("efficiency.cache.tip_read", { tokens: fmtInt(c.read_tokens) }) },
+            { value: c.write_tokens, cls: "alt", tip: t("efficiency.cache.tip_written", { tokens: fmtInt(c.write_tokens) }) },
+            { value: c.fresh_input_tokens, cls: "dim", tip: t("efficiency.cache.tip_fresh", { tokens: fmtInt(c.fresh_input_tokens) }) }
+          ], { width: 300, height: 12, label: t("efficiency.cache.label") }) +
+          '<p class="nm-note">' + tHtml("efficiency.cache.note") + "</p>" : "")
       });
     });
     add("thinking", function () {
       return card({
-        key: "thinking", title: "Thinking", meta: "share of output", cls: "span-4",
+        key: "thinking", title: tLine("efficiency.thinking.title"), meta: tLine("efficiency.thinking.meta"), cls: "span-4",
         body: '<div class="nm-stats">' +
-          statTile("thinking-share", "Thinking share", fmtRate(th.share), { big: true, bar: pct100(th.share), cls: "is-wide" }) +
-          statTile("thinking-tokens", "Thinking tokens", fmtCount(th.thinking_tokens), { sub: fmtInt(th.thinking_tokens) }) +
-          statTile("output-tokens", "Output tokens", fmtCount(th.output_tokens), { sub: fmtInt(th.output_tokens) }) + "</div>"
+          statTile("thinking-share", tLine("efficiency.thinking.share"), fmtRate(th.share), { big: true, bar: pct100(th.share), cls: "is-wide" }) +
+          statTile("thinking-tokens", tLine("efficiency.thinking.tokens"), fmtCount(th.thinking_tokens), { sub: fmtInt(th.thinking_tokens) }) +
+          statTile("output-tokens", tLine("efficiency.thinking.output"), fmtCount(th.output_tokens), { sub: fmtInt(th.output_tokens) }) + "</div>"
       });
     });
     add("compactions", function () {
       return card({
-        key: "compactions", title: "Compactions", meta: "conversation summaries", cls: "span-4",
+        key: "compactions", title: tLine("efficiency.compactions.title"), meta: tLine("efficiency.compactions.meta"), cls: "span-4",
         body: '<div class="nm-stats">' +
-          statTile("compactions", "Compactions", fmtInt(cp.count), { big: true, sub: fmtInt(cp.auto) + " auto · " + fmtInt(cp.manual) + " manual", cls: "is-wide" }) +
-          statTile("compactions-day", "Per active day", num(cp.per_active_day) === null ? "--" : FMT.number(cp.per_active_day.toFixed(2), NO_GROUP)) +
-          statTile("active-days", "Active days", fmtInt(d.active_days)) +
+          statTile("compactions", tLine("efficiency.compactions.total"), fmtInt(cp.count), {
+            big: true, sub: tLine("efficiency.compactions.split", { auto: fmtInt(cp.auto), manual: fmtInt(cp.manual) }), cls: "is-wide" }) +
+          statTile("compactions-day", tLine("efficiency.compactions.per_day"), num(cp.per_active_day) === null ? "--" : FMT.number(cp.per_active_day.toFixed(2), NO_GROUP)) +
+          statTile("active-days", tLine("efficiency.compactions.active_days"), fmtInt(d.active_days)) +
           // Claude Code's own count when it compacted, not the API's per-request count under Context size: the two can differ.
-          statTile("compact-pre", "Size at compaction", cp.avg_pre_tokens === null ? "--" : fmtCount(cp.avg_pre_tokens), { sub: "tokens, average, Claude Code's own count" }) + "</div>"
+          statTile("compact-pre", tLine("efficiency.compactions.size"), cp.avg_pre_tokens === null ? "--" : fmtCount(cp.avg_pre_tokens), {
+            sub: tLine("efficiency.compactions.size_note", { product: CLAUDE_CODE }) }) + "</div>"
       });
     });
     var cmax = num(cx.max) || 0;
     var ctxBar = function (v) { return cmax > 0 && num(v) !== null ? v / cmax * 100 : 0; };
     add("context", function () {
       return card({
-        key: "context", title: "Context size", meta: "prompt tokens per request, API count", cls: "span-6",
+        key: "context", title: tLine("efficiency.context.title"), meta: tLine("efficiency.context.meta"), cls: "span-6",
         body: '<div class="nm-stats is-quad">' +
-          statTile("ctx-avg", "Average", cx.avg === null ? "--" : fmtCount(cx.avg), { big: true, bar: ctxBar(cx.avg) }) +
-          statTile("ctx-p50", "Median (p50)", cx.p50 === null ? "--" : fmtCount(cx.p50), { big: true, bar: ctxBar(cx.p50) }) +
-          statTile("ctx-p95", "p95", cx.p95 === null ? "--" : fmtCount(cx.p95), { big: true, bar: ctxBar(cx.p95) }) +
-          statTile("ctx-max", "Largest request", cx.max === null ? "--" : fmtCount(cx.max), { big: true, bar: cx.max === null ? 0 : 100 }) + "</div>" +
-          '<p class="nm-note">' + esc(fmtInt(cx.requests)) + " requests measured, by the API&rsquo;s token counts. The size at compaction is Claude Code&rsquo;s own count, so the two can differ.</p>"
+          statTile("ctx-avg", tLine("efficiency.context.avg"), cx.avg === null ? "--" : fmtCount(cx.avg), { big: true, bar: ctxBar(cx.avg) }) +
+          statTile("ctx-p50", tLine("efficiency.context.p50"), cx.p50 === null ? "--" : fmtCount(cx.p50), { big: true, bar: ctxBar(cx.p50) }) +
+          statTile("ctx-p95", tLine("efficiency.context.p95"), cx.p95 === null ? "--" : fmtCount(cx.p95), { big: true, bar: ctxBar(cx.p95) }) +
+          statTile("ctx-max", tLine("efficiency.context.max"), cx.max === null ? "--" : fmtCount(cx.max), { big: true, bar: cx.max === null ? 0 : 100 }) + "</div>" +
+          '<p class="nm-note">' + tHtmlPlural("efficiency.context.note", countOf(cx.requests), { count: fmtInt(cx.requests), product: nameInLine(CLAUDE_CODE) }) + "</p>"
       });
     });
     add("tools", function () {
       return card({
-        key: "tools", title: "Tool health", meta: "calls and errors", cls: "span-6",
+        key: "tools", title: tLine("efficiency.tools.title"), meta: tLine("efficiency.tools.meta"), cls: "span-6",
         body: '<div class="nm-stats">' +
-          statTile("tool-total", "Tool calls", fmtInt(t.total), { big: true }) +
-          statTile("tool-errors", "Tool errors", fmtInt(t.errors), { big: true }) +
-          statTile("tool-rate", "Error rate", t.error_rate === null ? "--" : fmtRate(t.error_rate, 1), { big: true, bar: pct100(t.error_rate) }) + "</div>"
+          statTile("tool-total", tLine("efficiency.tools.total"), fmtInt(tools.total), { big: true }) +
+          statTile("tool-errors", tLine("efficiency.tools.errors"), fmtInt(tools.errors), { big: true }) +
+          statTile("tool-rate", tLine("efficiency.tools.rate"), tools.error_rate === null ? "--" : fmtRate(tools.error_rate, 1), { big: true, bar: pct100(tools.error_rate) }) + "</div>"
       });
     });
-    var builtin = toolRows(t.builtin || [], "other built-in tools");
-    var mcp = (t.mcp || []).map(function (m) {
-      return { label: m.server, value: m.count, text: fmtInt(m.count), alt: true, tip: m.server + " (MCP server): " + plural(m.count, "call") + " across " + plural(m.tools, "tool") };
+    var builtin = toolRows(tools.builtin || []);
+    var mcp = (tools.mcp || []).map(function (m) {
+      return { label: m.server, value: m.count, text: fmtInt(m.count), alt: true, name: named,
+        tip: t("efficiency.mcp.tip", { server: m.server, calls: tPlural("efficiency.mcp.calls", countOf(m.count), { count: fmtInt(m.count) }),
+          tools: tPlural("efficiency.mcp.tools", countOf(m.tools), { count: fmtInt(m.tools) }) }) };
     });
     add("tool-mix", function () {
       return card({
-        key: "tool-mix", title: "Tool mix: built-in", meta: "calls by tool", cls: "span-7",
-        body: builtin.length ? statBlock("tool-mix", "Calls by tool", chartHost(function (width) {
-          return CHARTS.hbars(builtin, { width: width, valueWidth: 70, label: "Built-in tool calls" });
-        }, [e.digest, "builtin"], "nm-hbars")) : '<p class="nm-empty">No tool calls in this window.</p>'
+        key: "tool-mix", title: tLine("efficiency.tool_mix.title"), meta: tLine("efficiency.tool_mix.meta"), cls: "span-7",
+        body: builtin.length ? statBlock("tool-mix", tLine("efficiency.tool_mix.block"), chartHost(function (width) {
+          return CHARTS.hbars(builtin, { width: width, valueWidth: 70, label: t("efficiency.tool_mix.label") });
+        }, [e.digest, "builtin"], "nm-hbars")) : '<p class="nm-empty">' + tHtml("efficiency.tool_mix.none") + "</p>"
       });
     });
     add("mcp-mix", function () {
       return card({
-        key: "mcp-mix", title: "Tool mix: MCP", meta: "calls by server", cls: "span-5",
+        key: "mcp-mix", title: tLine("efficiency.mcp.title"), meta: tLine("efficiency.mcp.meta"), cls: "span-5",
         body: mcp.length ? chartHost(function (width) {
-          return CHARTS.hbars(mcp, { width: width, valueWidth: 70, label: "MCP server calls" });
-        }, [e.digest, "mcp"], "nm-hbars") + '<p class="nm-note">MCP tools are grouped by the server that provides them.</p>' : '<p class="nm-empty">No MCP servers were called.</p>'
+          return CHARTS.hbars(mcp, { width: width, valueWidth: 70, label: t("efficiency.mcp.label") });
+        }, [e.digest, "mcp"], "nm-hbars") + '<p class="nm-note">' + tHtml("efficiency.mcp.note") + "</p>" : '<p class="nm-empty">' + tHtml("efficiency.mcp.none") + "</p>"
       });
     });
     add("productivity", function () {
       return card({
-        key: "productivity", title: "Productivity", meta: "what the tokens produced", cls: "span-8",
+        key: "productivity", title: tLine("efficiency.productivity.title"), meta: tLine("efficiency.productivity.meta"), cls: "span-8",
         body: '<div class="nm-stats is-quad">' +
-          statTile("lines-added", "Lines added", (pr.lines_added > 0 ? "+" : "") + fmtInt(pr.lines_added), { big: true }) +
-          statTile("lines-removed", "Lines removed", (pr.lines_removed > 0 ? "-" : "") + fmtInt(pr.lines_removed), { big: true }) +
-          statTile("files-created", "Files created", fmtInt(pr.files_created), { big: true }) +
-          statTile("commits", "Commits", fmtInt(pr.commits), { big: true }) +
-          statTile("pushes", "Pushes", fmtInt(pr.pushes), { big: true }) +
-          statTile("prs", "Pull requests", fmtInt(pr.prs), { big: true }) +
-          statTile("cost-pr", "Cost per PR", pr.cost_per_pr_usd === null ? "--" : fmtUsd(pr.cost_per_pr_usd), { big: true, sub: "API-equivalent" }) +
-          statTile("cost-100", "Per 100 changed lines", pr.cost_per_100_lines_usd === null ? "--" : fmtUsd(pr.cost_per_100_lines_usd), { big: true, sub: "API-equivalent" }) + "</div>"
+          statTile("lines-added", tLine("efficiency.productivity.lines_added"), (pr.lines_added > 0 ? "+" : "") + fmtInt(pr.lines_added), { big: true }) +
+          statTile("lines-removed", tLine("efficiency.productivity.lines_removed"), (pr.lines_removed > 0 ? "-" : "") + fmtInt(pr.lines_removed), { big: true }) +
+          statTile("files-created", tLine("efficiency.productivity.files_created"), fmtInt(pr.files_created), { big: true }) +
+          statTile("commits", tLine("efficiency.productivity.commits"), fmtInt(pr.commits), { big: true }) +
+          statTile("pushes", tLine("efficiency.productivity.pushes"), fmtInt(pr.pushes), { big: true }) +
+          statTile("prs", tLine("efficiency.productivity.prs"), fmtInt(pr.prs), { big: true }) +
+          statTile("cost-pr", tLine("efficiency.productivity.cost_pr"), pr.cost_per_pr_usd === null ? "--" : fmtUsd(pr.cost_per_pr_usd), {
+            big: true, sub: tLine("efficiency.productivity.api_equivalent") }) +
+          statTile("cost-100", tLine("efficiency.productivity.cost_100"), pr.cost_per_100_lines_usd === null ? "--" : fmtUsd(pr.cost_per_100_lines_usd), {
+            big: true, sub: tLine("efficiency.productivity.api_equivalent") }) + "</div>"
       });
     });
+    // The effort levels as Claude Code names them, its setting's own values (low, medium, high, xhigh): names, as written, marked
+    // as names off English (#99's owner question 1, its default).
     var effort = (d.effort || []).map(function (x) {
-      return { label: x.effort, value: num(x.cost_usd) || 0, text: fmtUsd(x.cost_usd), tip: x.effort + ": " + fmtUsdExact(x.cost_usd) + " API-equivalent, " + plural(x.requests, "request") };
+      return { label: x.effort, value: num(x.cost_usd) || 0, text: fmtUsd(x.cost_usd), name: named,
+        tip: tPlural("efficiency.effort.tip", countOf(x.requests), { effort: x.effort, cost: fmtUsdExact(x.cost_usd), count: fmtInt(x.requests) }) };
     });
     add("effort", function () {
       return card({
-        key: "effort", title: "Effort mix", meta: "cost by effort level", cls: "span-4",
-        body: effort.length ? statBlock("effort-mix", "Cost by effort", chartHost(function (width) {
-          return CHARTS.hbars(effort, { width: width, valueWidth: 80, label: "Cost by effort level" });
-        }, [e.digest, "effort"], "nm-hbars")) : '<p class="nm-empty">No requests in this window.</p>'
+        key: "effort", title: tLine("efficiency.effort.title"), meta: tLine("efficiency.effort.meta"), cls: "span-4",
+        body: effort.length ? statBlock("effort-mix", tLine("efficiency.effort.block"), chartHost(function (width) {
+          return CHARTS.hbars(effort, { width: width, valueWidth: 80, label: t("efficiency.effort.label") });
+        }, [e.digest, "effort"], "nm-hbars")) : '<p class="nm-empty">' + tHtml("efficiency.effort.none") + "</p>"
       });
     });
     var tokenRows = [
-      ["Fresh input", c.fresh_input_tokens], ["Output", th.output_tokens], ["Cache reads", c.read_tokens],
-      ["Writes, 5 min", c.write_5m_tokens], ["Writes, 1 hour", c.write_1h_tokens],
-      ["Thinking", th.thinking_tokens],
-      ["Total", (c.fresh_input_tokens || 0) + (th.output_tokens || 0) + (c.read_tokens || 0) + (c.write_tokens || 0), "total"]
+      [tLine("efficiency.cache.fresh"), c.fresh_input_tokens], [tLine("efficiency.tokens.output"), th.output_tokens], [tLine("efficiency.cache.reads"), c.read_tokens],
+      [tLine("efficiency.cache.writes_5m"), c.write_5m_tokens], [tLine("efficiency.cache.writes_1h"), c.write_1h_tokens],
+      [tLine("efficiency.tokens.thinking"), th.thinking_tokens],
+      [tLine("efficiency.tokens.total"), (c.fresh_input_tokens || 0) + (th.output_tokens || 0) + (c.read_tokens || 0) + (c.write_tokens || 0), "total"]
     ];
     add("tokens", function () {
       return card({
-        key: "tokens", title: "Exact token counts", meta: "this window", cls: "span-4",
-        body: '<div class="nm-table-wrap"><table class="nm-table nm-tokens"><caption class="nm-sr">Exact token counts for the chosen window</caption><tbody>' + tokenRows.map(function (row) {
-          return '<tr class="' + (row[2] === "total" ? "is-today" : "") + '"><th scope="row" class="lead">' + esc(row[0]) + '</th><td class="r v">' + esc(fmtInt(row[1])) + "</td></tr>";
-        }).join("") + "</tbody></table></div>"
+        key: "tokens", title: tLine("efficiency.tokens.title"), meta: tLine("efficiency.tokens.meta"), cls: "span-4",
+        body: '<div class="nm-table-wrap"><table class="nm-table nm-tokens"><caption class="nm-sr">' + tHtml("efficiency.tokens.caption") + "</caption><tbody>" +
+          tokenRows.map(function (row) {
+            return '<tr class="' + (row[2] === "total" ? "is-today" : "") + '"><th scope="row" class="lead"' + lineAttrs(row[0]) + ">" + esc(row[0].text) + '</th><td class="r v">' +
+              esc(fmtInt(row[1])) + "</td></tr>";
+          }).join("") + "</tbody></table></div>"
       });
     });
     add("api-web", function () {
       return card({
-        key: "api-web", title: "API errors and web", meta: "outside the tools", cls: "span-4",
+        key: "api-web", title: tLine("efficiency.api_web.title"), meta: tLine("efficiency.api_web.meta"), cls: "span-4",
         body: '<div class="nm-stats">' +
-          statTile("api-errors", "API errors", fmtInt(d.api_errors), { big: true }) +
-          statTile("web-searches", "Web searches", fmtInt(w.searches), { big: true }) +
-          statTile("web-fetches", "Web fetches", fmtInt(w.fetches), { big: true }) + "</div>"
+          statTile("api-errors", tLine("efficiency.api_web.api_errors"), fmtInt(d.api_errors), { big: true }) +
+          statTile("web-searches", tLine("efficiency.api_web.searches"), fmtInt(w.searches), { big: true }) +
+          statTile("web-fetches", tLine("efficiency.api_web.fetches"), fmtInt(w.fetches), { big: true }) + "</div>"
       });
     });
     return cards;
   }
 
-  /* A line in its language's capitals. */
-  function upperLine(line) {
-    return FMT.upper(line.text, line.lang);
+  /* The pipeline card's plan: the plan's name in the page's capitals, as written (a name, which Gates' script sets in sentence
+   * case), or the catalog's word for a plan whose sign-in names no subscription (planWords). */
+  function pipelinePlan(s) {
+    if (!s || !s.plan || !s.plan.name) {
+      return bareLine("--");
+    }
+    return planUnknown(s.plan) ? tLine("plan.unknown") : nameLine(FMT.upper(String(s.plan.name)));
   }
 
   /* The pipeline card: how the monitor's own data is doing. The plan is named by its plan name ("Max 5x"), never by the
-   * internal tier id the usage API reports. */
+   * internal tier id the usage API reports. Its words are natural case: Nostromo and Night City set the card's rows in capitals
+   * (#99's rule in nostromo.css), all but the last error, which is Python's own text, shown as it came (nm-data; English, and
+   * marked so off English). The link's words are the header's, in Gates its own (linkLine). */
   function pipelineCard(s) {
     var ingest = s && s.ingest ? s.ingest : null;
-    var ingestText = ingest
-      ? (ingest.running ? "RUNNING " + fmtInt(ingest.files_done) + " / " + fmtInt(ingest.files_total) : "IDLE, " + fmtInt(ingest.files_total) + " FILES")
-      : "--";
+    var ingestLine = !ingest ? bareLine("--")
+      : ingest.running ? tLine("efficiency.pipeline.running", { done: fmtInt(ingest.files_done), total: fmtInt(ingest.files_total) })
+      : { text: tPlural("efficiency.pipeline.idle", countOf(ingest.files_total), { count: fmtInt(ingest.files_total) }), lang: tLang("efficiency.pipeline.idle") };
+    var lasted = ingest && ingest.last_duration_s !== null && ingest.last_duration_s !== undefined;
+    var price = effectivePlanPrice();
     var kv = [
-      ["LINK", s ? upperLine(entryOf(LINK_WORDS, s.status, "loading")()) : "--"],
-      ["FETCHED", s && s.usage_fetched_at ? stampText(parseTime(s.usage_fetched_at)) : "--"],
-      ["UPDATED", s && s.updated_at ? stampText(parseTime(s.updated_at)) : "--"],
-      ["INGEST", ingestText],
-      ["LAST INGEST", ingest && ingest.last_duration_s !== null && ingest.last_duration_s !== undefined ? FMT.number(num(ingest.last_duration_s).toFixed(2), NO_GROUP) + " S" : "--"],
-      ["LAST ERROR", ingest && ingest.last_error ? ingest.last_error : "NONE"],
-      ["PLAN", s && s.plan && s.plan.name ? FMT.upper(String(s.plan.name)) : "--"],
-      ["PRICE", effectivePlanPrice() !== null ? fmtPlanPrice(effectivePlanPrice()) + " / MO" : "UNKNOWN"]
+      [tLine("efficiency.pipeline.link"), s ? linkLine(s.status) : bareLine("--")],
+      [tLine("efficiency.pipeline.fetched"), s && s.usage_fetched_at ? stampText(parseTime(s.usage_fetched_at)) : "--"],
+      [tLine("efficiency.pipeline.updated"), s && s.updated_at ? stampText(parseTime(s.updated_at)) : "--"],
+      [tLine("efficiency.pipeline.ingest"), ingestLine],
+      [tLine("efficiency.pipeline.last_ingest"), lasted ? tLine("efficiency.pipeline.seconds", { seconds: FMT.number(num(ingest.last_duration_s).toFixed(2), NO_GROUP) }) : "--"],
+      ingest && ingest.last_error
+        ? [tLine("efficiency.pipeline.last_error"), { text: String(ingest.last_error), lang: "en" }, false, "", "nm-data"]
+        : [tLine("efficiency.pipeline.last_error"), tLine("efficiency.pipeline.none")],
+      [tLine("efficiency.pipeline.plan"), pipelinePlan(s)],
+      [tLine("efficiency.pipeline.price"), price !== null ? tLine("efficiency.pipeline.per_month", { price: fmtPlanPrice(price) }) : tLine("efficiency.pipeline.price_unknown")]
     ];
-    return card({ key: "pipeline", title: "Pipeline", meta: "data health", cls: "span-6", body: kvGrid(kv) });
+    return card({ key: "pipeline", title: tLine("efficiency.pipeline.title"), meta: tLine("efficiency.pipeline.meta"), cls: "span-6", body: kvGrid(kv) });
   }
 
+  /* The models with no price row: their ids (data, marked as names off English), or the catalog's word for none, which
+   * Nostromo and Night City set in capitals (nm-none: the list's ids keep their own case). */
   function notPricedCard(s) {
+    var none = tLine("efficiency.not_priced.none");
     var unpriced = s && s.unpriced_models && s.unpriced_models.length
-      ? s.unpriced_models.map(function (id) { return "<li>" + esc(id) + "</li>"; }).join("") : "<li>NONE</li>";
-    return card({ key: "not-priced", title: "Not priced", meta: "models without a price row", cls: "span-6", body: '<ul class="nm-supp">' + unpriced + "</ul>" });
+      ? s.unpriced_models.map(function (id) { return "<li" + lineAttrs(nameLine(id)) + ">" + esc(id) + "</li>"; }).join("")
+      : '<li class="nm-none"' + lineAttrs(none) + ">" + esc(none.text) + "</li>";
+    return card({ key: "not-priced", title: tLine("efficiency.not_priced.title"), meta: tLine("efficiency.not_priced.meta"), cls: "span-6",
+      body: '<ul class="nm-supp">' + unpriced + "</ul>" });
   }
 
   function efficiencyPage() {
@@ -3606,12 +3778,31 @@
     var state = entryState([e]);
     var base = d || skelEfficiency();
     var gone = !d && state === "error";                // the report failed: the note says so, it is not a placeholder that waits for ever
-    var note = d
-      ? WINDOW_PHRASE[pick] + (d.start && d.end && pick !== "session" && pick !== "today" ? ", " + rangeText(d.start, d.end) : "") + ", " + plural(d.active_days, "active day")
-      : gone ? WINDOW_PHRASE[pick] + ", not loaded"
-      : WINDOW_PHRASE[pick] + (pick !== "session" && pick !== "today" ? ", Oct 00 - Nov 00" : "") + ", 00 active days";      // hidden: it keeps the note's room
-    var toolbar = '<div class="nm-toolbar wide"><span class="nm-toolbar-k">Figures for</span>' + seg("efficiency-window", "Window for the figures", WINDOW_SEG, pick) +
-      '<span class="nm-toolbar-n"' + (d || gone ? "" : ' data-pending="" aria-hidden="true"') + ">" + esc(note) + "</span></div>";
+    var phrase = entryOf(WINDOW_PHRASE, pick, "cycle")();
+    var ranged = pick !== "session" && pick !== "today";
+    var note;
+    if (d) {
+      note = d.start && d.end && ranged
+        ? { text: tPlural("efficiency.toolbar.note_range", countOf(d.active_days), { window: phrase.text, range: rangeText(d.start, d.end), count: fmtInt(d.active_days) }),
+          lang: tLang("efficiency.toolbar.note_range") }
+        : { text: tPlural("efficiency.toolbar.note", countOf(d.active_days), { window: phrase.text, count: fmtInt(d.active_days) }), lang: tLang("efficiency.toolbar.note") };
+    } else if (gone) {
+      note = tLine("window.not_loaded", { window: phrase.text });
+    } else {
+      // Hidden: it keeps the note's room. The real note's words in the form a count of ten takes (the form most counts take in
+      // every language; a zero would pick French's singular, #99's critic 14), and a range as rangeText writes one, its range's
+      // and its count's digits zeroed.
+      var zeroed = function (text) { return text.replace(/\d/g, "0"); };
+      var span = zeroed(rangeText(new Date(2026, 9, 10, 12).toISOString(), new Date(2026, 10, 10, 12).toISOString()));
+      note = ranged
+        ? { text: tPlural("efficiency.toolbar.note_range", 10, { window: phrase.text, range: span, count: zeroed(fmtInt(10)) }), lang: tLang("efficiency.toolbar.note_range") }
+        : { text: tPlural("efficiency.toolbar.note", 10, { window: phrase.text, count: zeroed(fmtInt(10)) }), lang: tLang("efficiency.toolbar.note") };
+    }
+    note = lineWith(note, [phrase]);
+    var lead = tLine("efficiency.toolbar.lead");
+    var toolbar = '<div class="nm-toolbar wide"><span class="nm-toolbar-k"' + lineAttrs(lead) + ">" + esc(lead.text) + "</span>" +
+      seg("efficiency-window", tLine("efficiency.toolbar.label"), segLines(WINDOW_SEG), pick) +
+      '<span class="nm-toolbar-n"' + (d || gone ? "" : ' data-pending="" aria-hidden="true"') + lineAttrs(note) + ">" + esc(note.text) + "</span></div>";
     var cards = [part("toolbar", toolbar)].concat(efficiencyCards(base, e, state));
     var waiting = s ? "ready" : "pending";
     cards.push(cardPart("pipeline", waiting, [], function () { return pipelineCard(s); }));
@@ -3625,10 +3816,11 @@
   function odometerHTML(total, placeholder) {
     var text = placeholder ? ODOMETER_PLACEHOLDER : FMT.number(Math.round(Math.max(0, num(total) || 0)));
     var strip = "0123456789".split("").map(function (n) { return "<i>" + n + "</i>"; }).join("");
-    return '<div class="nm-odo" role="img" aria-label="' + esc(fmtInt(total) + " tokens, all time") + '">' + text.split("").map(function (ch) {
-      return ch === FMT.group ? '<span class="nm-od-sep" aria-hidden="true">' + esc(ch) + "</span>"
-        : '<span class="nm-od-d" aria-hidden="true" data-d="' + ch + '"><span class="strip" style="--d:' + ch + '">' + strip + "</span></span>";
-    }).join("") + "</div>";
+    return '<div class="nm-odo" role="img" aria-label="' + esc(tPlural("history.odometer.label", countOf(total), { count: fmtInt(total) })) + '">' +
+      text.split("").map(function (ch) {
+        return ch === FMT.group ? '<span class="nm-od-sep" aria-hidden="true">' + esc(ch) + "</span>"
+          : '<span class="nm-od-d" aria-hidden="true" data-d="' + ch + '"><span class="strip" style="--d:' + ch + '">' + strip + "</span></span>";
+      }).join("") + "</div>";
   }
 
   function fmtCompare(v) {
@@ -3639,6 +3831,9 @@
     return n >= 100 ? FMT.number(Math.round(n)) : FMT.number(n >= 10 ? n.toFixed(0) : n.toFixed(1), NO_GROUP);
   }
 
+  /* The odometer's comparisons, by the report's keys: { n: the figure, u: its unit, t: a sentence, and the language of each
+   * text, uLang and tLang }. A unit takes the plural form of its figure (a language may make it agree with the number; English's
+   * forms are the same). A key the page does not know shows the report's own label, which is English data (#102's to word). */
   function comparisonList(od) {
     var out = [];
     ((od && od.comparisons) || []).forEach(function (c) {
@@ -3647,13 +3842,19 @@
         return;
       }
       if (c.key === "war_and_peace") {
-        out.push({ n: fmtCompare(v), u: "copies of War and Peace", t: "Everything Claude has written back to you, thinking included, would fill this many copies." });
+        out.push({ n: fmtCompare(v), u: tPlural("history.compare.war_and_peace.unit", v, {}), uLang: tLang("history.compare.war_and_peace.unit"),
+          t: t("history.compare.war_and_peace.text"), tLang: tLang("history.compare.war_and_peace.text") });
       } else if (c.key === "britannica") {
-        out.push({ n: fmtCompare(v), u: "sets of the Encyclopaedia Britannica", t: "Every token you have exchanged, cache reads included, would fill this many complete sets." });
+        out.push({ n: fmtCompare(v), u: tPlural("history.compare.britannica.unit", v, {}), uLang: tLang("history.compare.britannica.unit"),
+          t: t("history.compare.britannica.text"), tLang: tLang("history.compare.britannica.text") });
       } else if (c.key === "page_stack_m") {
-        out.push({ n: FMT.number(v >= 1000 ? (v / 1000).toFixed(1) : v >= 100 ? String(Math.round(v)) : v.toFixed(1), NO_GROUP), u: (v >= 1000 ? "km" : "metres") + " of printed pages", t: "Claude’s output printed at 500 words a page and stacked, 0.1 mm a sheet, would stand this tall." });
+        var km = v >= 1000;
+        out.push({ n: FMT.number(km ? (v / 1000).toFixed(1) : v >= 100 ? String(Math.round(v)) : v.toFixed(1), NO_GROUP),
+          u: km ? tPlural("history.compare.pages.unit_km", v / 1000, {}) : tPlural("history.compare.pages.unit_m", v, {}),
+          uLang: km ? tLang("history.compare.pages.unit_km") : tLang("history.compare.pages.unit_m"),
+          t: t("history.compare.pages.text"), tLang: tLang("history.compare.pages.text") });
       } else {
-        out.push({ n: fmtCompare(v), u: String(c.label || c.key || ""), t: "" });
+        out.push({ n: fmtCompare(v), u: String(c.label || c.key || ""), uLang: "en", t: "", tLang: "" });
       }
     });
     return out;
@@ -3669,19 +3870,23 @@
     }
     var html;
     if (S.cmpList === null) {
-      // The same three parts a real comparison has (the text, and the picker dots, so the box keeps its height), none of them live yet.
-      html = '<div class="nm-cmp-body"><div class="nm-cmp-n" data-pending="" aria-hidden="true">000</div><div class="nm-cmp-u" data-pending="" aria-hidden="true">copies of War and Peace</div>' +
-        '<p class="nm-cmp-t" data-pending="" aria-hidden="true">Everything Claude has written back to you, thinking included, would fill this many copies.</p></div>' +
+      // The same three parts a real comparison has (the text, and the picker dots, so the box keeps its height), none of them live
+      // yet: the first comparison's words, its unit in the form a figure of ten takes.
+      html = '<div class="nm-cmp-body"><div class="nm-cmp-n" data-pending="" aria-hidden="true">000</div><div class="nm-cmp-u" data-pending="" aria-hidden="true"' +
+        lineLangAttr(tLang("history.compare.war_and_peace.unit")) + ">" + esc(tPlural("history.compare.war_and_peace.unit", 10, {})) + "</div>" +
+        '<p class="nm-cmp-t" data-pending="" aria-hidden="true"' + lineLangAttr(tLang("history.compare.war_and_peace.text")) + ">" + esc(t("history.compare.war_and_peace.text")) +
+        "</p></div>" +
         '<div class="nm-dots" aria-hidden="true"><button type="button" tabindex="-1" disabled></button><button type="button" tabindex="-1" disabled></button><button type="button" tabindex="-1" disabled></button></div>';
     } else if (!list.length) {
-      html = '<p class="nm-empty">Nothing to compare yet.</p>';
+      html = '<p class="nm-empty">' + tHtml("history.compare.none") + "</p>";
     } else {
       var i = S.ui.cmp % list.length;
       var c = list[i];
-      html = '<div class="nm-cmp-body' + (reduceMotion() ? "" : " is-in") + '"><div class="nm-cmp-n">' + esc(c.n) + '</div><div class="nm-cmp-u">' + esc(c.u) + "</div>" +
-        (c.t ? '<p class="nm-cmp-t">' + esc(c.t) + "</p>" : "") + "</div>" +
-        (list.length > 1 ? '<div class="nm-dots" role="group" aria-label="Comparisons">' + list.map(function (_, k) {
-          return '<button type="button" data-cmp="' + k + '" data-fid="cmp-' + k + '" aria-pressed="' + (k === i ? "true" : "false") + '" aria-label="Comparison ' + (k + 1) + " of " + list.length + '"></button>';
+      html = '<div class="nm-cmp-body' + (reduceMotion() ? "" : " is-in") + '"><div class="nm-cmp-n">' + esc(c.n) + '</div><div class="nm-cmp-u"' + lineLangAttr(c.uLang) + ">" +
+        esc(c.u) + "</div>" + (c.t ? '<p class="nm-cmp-t"' + lineLangAttr(c.tLang) + ">" + esc(c.t) + "</p>" : "") + "</div>" +
+        (list.length > 1 ? '<div class="nm-dots" role="group" aria-label="' + esc(t("history.compare.group")) + '">' + list.map(function (_, k) {
+          return '<button type="button" data-cmp="' + k + '" data-fid="cmp-' + k + '" aria-pressed="' + (k === i ? "true" : "false") + '" aria-label="' +
+            esc(t("history.compare.pick", { n: fmtInt(k + 1), total: fmtInt(list.length) })) + '"></button>';
         }).join("") + "</div>" : "");
     }
     if (box.__html !== html) {
@@ -3737,9 +3942,14 @@
     }
   }
 
-  /* The hour of a column (0 to 23) and the next, local time: "4 PM to 5 PM". */
+  /* The hour of a column (0 to 23) and the next, local time: "4 PM to 5 PM" (format.range). */
   function hourRange(c) {
-    return hourText(new Date(2026, 0, 1, c).getTime()) + " to " + hourText(new Date(2026, 0, 1, c + 1).getTime());
+    return t("format.range", { start: hourText(new Date(2026, 0, 1, c).getTime()), end: hourText(new Date(2026, 0, 1, c + 1).getTime()) });
+  }
+
+  /* A figure in bold inside one of the odometer's facts. */
+  function boldFigure(text) {
+    return markup("<b>" + esc(text) + "</b>");
   }
 
   function historyPage() {
@@ -3760,28 +3970,36 @@
     S.cmpList = skel ? null : comparisonList(od);
     cards.push(cardPart("odometer", state, [e], function () {
       return card({
-        key: "odometer", title: "All-time odometer", meta: "tokens, everything Claude has read and written", cls: "wide", id: "odometer",
+        key: "odometer", title: tLine("history.odometer.title"), meta: tLine("history.odometer.meta"), cls: "wide", id: "odometer",
         body: '<div class="nm-odo-row"><div class="nm-odo-main">' + odometerHTML(od.total_tokens, skel) +
-          '<div class="nm-odo-facts"><span><b>' + esc(fmtInt(od.requests)) + "</b> requests</span><span><b>" + esc(fmtCount(od.output_tokens)) + "</b> output tokens</span><span><b>" +
-          esc(fmtUsd(od.cost_usd)) + "</b> API-equivalent</span><span><b>" + esc(fmtInt(h.active_days)) + "</b> active days</span></div></div>" +
+          '<div class="nm-odo-facts"><span>' + tHtmlPlural("history.odometer.requests", countOf(od.requests), { count: boldFigure(fmtInt(od.requests)) }) +
+          "</span><span>" + tHtmlPlural("history.odometer.output", countOf(od.output_tokens), { count: boldFigure(fmtCount(od.output_tokens)) }) +
+          "</span><span>" + tHtml("history.odometer.api_equivalent", { amount: boldFigure(fmtUsd(od.cost_usd)) }) +
+          "</span><span>" + tHtmlPlural("history.odometer.active_days", countOf(h.active_days), { count: boldFigure(fmtInt(h.active_days)) }) + "</span></div></div>" +
           '<div class="nm-compare" id="compare" aria-live="off"></div></div>'
       });
     }));
     var metric = S.ui.calMetric;
     var days = h.days.map(function (x) {
       var has = (num(x.requests) || 0) > 0;
+      var day = dayText(x.date, true);
       return {
         date: x.date, value: metric === "cost" ? num(x.cost_usd) || 0 : num(x.tokens) || 0,
-        tip: dayText(x.date, true) + ": " + (has ? fmtUsd(x.cost_usd) + " API-equivalent, " + fmtCount(x.tokens) + " tokens, " + plural(x.requests, "request") : "no activity")
+        tip: has ? tPlural("history.calendar.tip", countOf(x.requests), { day: day, cost: fmtUsd(x.cost_usd), tokens: fmtCount(x.tokens), count: fmtInt(x.requests) })
+          : t("history.calendar.tip_none", { day: day })
       };
     });
     cards.push(cardPart("calendar", state, [e], function () {
+      // the legend's words are charts.js's own (chart.calendar.*), in the language's capitals
       return card({
-        key: "calendar", title: "Every day", cls: "wide", metaHtml: seg("cal-metric", "Colour each day by", [["cost", "COST"], ["tokens", "TOKENS"]], metric),
+        key: "calendar", title: tLine("history.calendar.title"), cls: "wide",
+        metaHtml: seg("cal-metric", tLine("history.calendar.seg"), [["cost", tLine("history.metric.cost")], ["tokens", tLine("history.metric.tokens")]], metric),
         body: chartHost(function (w) {
-          return CHARTS.calendar(days, { width: w, maxCell: 22, label: "Daily " + (metric === "cost" ? "cost" : "token") + " heatmap, " + days.length + " days", legend: ["LESS", "MORE"] });
+          return CHARTS.calendar(days, { width: w, maxCell: 22, label: metric === "cost"
+            ? tPlural("history.calendar.label_cost", days.length, { count: fmtInt(days.length) })
+            : tPlural("history.calendar.label_tokens", days.length, { count: fmtInt(days.length) }) });
         }, [e.digest, metric, CHARTS.pips()], "nm-calendar") +
-          '<p class="nm-note">A stronger colour is more ' + (metric === "cost" ? "API-equivalent cost" : "tokens") + ". Today is outlined. Arrow keys move between days.</p>"
+          '<p class="nm-note">' + (metric === "cost" ? tHtml("history.calendar.note_cost") : tHtml("history.calendar.note_tokens")) + "</p>"
       });
     }));
     var mm = S.ui.matrixMetric;
@@ -3792,38 +4010,51 @@
     }
     cards.push(cardPart("matrix", state, [e], function () {
       return card({
-        key: "matrix", title: "When you work", cls: "span-8", metaHtml: seg("matrix-metric", "Colour each hour by", [["cost", "COST"], ["requests", "REQUESTS"]], mm),
+        key: "matrix", title: tLine("history.matrix.title"), cls: "span-8",
+        metaHtml: seg("matrix-metric", tLine("history.matrix.seg"), [["cost", tLine("history.metric.cost")], ["requests", tLine("history.metric.requests")]], mm),
         body: chartHost(function (w) {
           return CHARTS.matrix(grid, {
-            width: w, maxCell: 34, rowLabels: WEEKDAYS_MON, colLabels: colLabels, label: "Activity by weekday and hour of day, local time",
+            width: w, maxCell: 34, rowLabels: WEEKDAYS_MON, colLabels: colLabels, label: t("history.matrix.label"),
             tip: function (r, c, v) {
-              return WEEKDAYS_MON[r] + " " + hourRange(c) + ": " + (num(v) > 0 ? (mm === "cost" ? fmtUsd(v) + " API-equivalent" : plural(v, "request")) : "no activity");
+              var when = t("history.matrix.when", { day: WEEKDAYS_MON[r], hours: hourRange(c) });
+              return !(num(v) > 0) ? t("history.matrix.tip_none", { when: when })
+                : mm === "cost" ? t("history.matrix.tip_cost", { when: when, cost: fmtUsd(v) })
+                : tPlural("history.matrix.tip_requests", countOf(v), { when: when, count: fmtInt(v) });
             }
           });
-        }, [e.digest, mm], "nm-matrix") + '<p class="nm-note">Local time, Monday first, over the last ' + esc(fmtInt(h.days.length)) + " days.</p>"
+        }, [e.digest, mm], "nm-matrix") + '<p class="nm-note">' + tHtmlPlural("history.matrix.note", h.days.length, { count: fmtInt(h.days.length) }) + "</p>"
       });
     }));
     var sk = h.streaks;
     var first = parseTime(h.first_use);
     var sinceFirst = first === null ? null : Math.max(1, Math.round((Date.now() - first) / 86400000));
+    var daysLine = function (n) {
+      return { text: tPlural("history.streaks.days", countOf(n), { count: fmtInt(n) }), lang: tLang("history.streaks.days") };
+    };
     cards.push(cardPart("streaks", state, [e], function () {
       return card({
-        key: "streaks", title: "Streaks and records", meta: "all time", cls: "span-4",
+        key: "streaks", title: tLine("history.streaks.title"), meta: tLine("history.streaks.meta"), cls: "span-4",
         body: '<div class="nm-stats">' +
-          statTile("streak-current", "Current streak", plural(sk.current_days, "day"), { big: true }) +
-          statTile("streak-longest", "Longest streak", plural(sk.longest_days, "day"), { big: true, sub: sk.longest_start ? dayText(sk.longest_start) + " to " + dayText(sk.longest_end) : "" }) +
-          statTile("busiest-day", "Busiest day", h.busiest_day ? dayText(h.busiest_day.date, true) : "--", { text: true, cls: "is-wide", sub: h.busiest_day ? fmtUsd(h.busiest_day.cost_usd) + " · " + fmtCount(h.busiest_day.tokens) + " tokens" : "" }) +
-          statTile("first-use", "First use", first === null ? "--" : dateText(first), { text: true, cls: "is-wide", sub: sinceFirst === null ? "" : plural(sinceFirst, "day") + " ago" }) +
-          statTile("history-active", "Days used", fmtInt(h.active_days), { sub: sinceFirst ? fmtPct(Math.min(100, h.active_days / sinceFirst * 100)) + " of days since first use" : "" }) + "</div>"
+          statTile("streak-current", tLine("history.streaks.current"), daysLine(sk.current_days), { big: true }) +
+          statTile("streak-longest", tLine("history.streaks.longest"), daysLine(sk.longest_days), {
+            big: true, sub: sk.longest_start ? tLine("format.range", { start: dayText(sk.longest_start), end: dayText(sk.longest_end) }) : "" }) +
+          statTile("busiest-day", tLine("history.streaks.busiest"), h.busiest_day ? dayText(h.busiest_day.date, true) : "--", { text: true, cls: "is-wide",
+            sub: h.busiest_day ? tLine("history.streaks.busiest_sub", { cost: fmtUsd(h.busiest_day.cost_usd), tokens: fmtCount(h.busiest_day.tokens) }) : "" }) +
+          statTile("first-use", tLine("history.streaks.first_use"), first === null ? "--" : dateText(first), { text: true, cls: "is-wide",
+            sub: sinceFirst === null ? "" : { text: tPlural("history.streaks.ago", countOf(sinceFirst), { count: fmtInt(sinceFirst) }), lang: tLang("history.streaks.ago") } }) +
+          statTile("history-active", tLine("history.streaks.days_used"), fmtInt(h.active_days), {
+            sub: sinceFirst ? tLine("history.streaks.days_used_sub", { percent: fmtPct(Math.min(100, h.active_days / sinceFirst * 100)) }) : "" }) + "</div>"
       });
     }));
     cards.push(cardPart("export", "ready", [], function () {
+      var csv = tLine("history.export.button", { format: "CSV" }), json = tLine("history.export.button", { format: "JSON" });
+      var x = S.exportStatus;
       return card({
-        key: "export", title: "Export", meta: "daily totals", cls: "wide",
-        body: '<p class="nm-lede">One row for each day you used Claude Code: requests, tokens by kind, and cost (' + BASIS + '). Prompts, replies and code are never included.</p>' +
-          '<div class="nm-actions"><button class="nm-btn" type="button" data-action="export" data-format="csv" data-fid="export-csv">Export CSV</button>' +
-          '<button class="nm-btn" type="button" data-action="export" data-format="json" data-fid="export-json">Export JSON</button></div>' +
-          '<p class="nm-status' + (S.exportStatus.error ? " is-err" : "") + '" id="export-status" role="status" aria-live="polite">' + exportStatusHtml() + "</p>"
+        key: "export", title: tLine("history.export.title"), meta: tLine("history.export.meta"), cls: "wide",
+        body: '<p class="nm-lede">' + tHtml("history.export.lede", { product: nameInLine(CLAUDE_CODE) }) + "</p>" +
+          '<div class="nm-actions"><button class="nm-btn" type="button" data-action="export" data-format="csv" data-fid="export-csv"' + lineAttrs(csv) + ">" + esc(csv.text) + "</button>" +
+          '<button class="nm-btn" type="button" data-action="export" data-format="json" data-fid="export-json"' + lineAttrs(json) + ">" + esc(json.text) + "</button></div>" +
+          '<p class="nm-status' + (x.error ? " is-err" : "") + '" id="export-status" role="status" aria-live="polite"' + lineLangAttr(x.lang) + ">" + x.html + "</p>"
       });
     }));
     return pageModel("history", "nm-pgrid", cards, { problem: problemBanner([e]), stale: staleBanner([e]) });
@@ -5766,28 +5997,36 @@
     return window.pywebview && window.pywebview.api ? window.pywebview.api : null;
   }
 
-  /* The status line: the words in capitals, a file name or path exactly as it is. */
-  function exportStatusHtml() {
-    var x = S.exportStatus;
-    return esc(x.text) + (x.path ? " " + tPath(x.path).html : "");
-  }
-
-  function setExportStatus(text, isError, path) {
-    S.exportStatus = { text: text, path: path || "", error: !!isError };
+  /* The export card's line (S.exportStatus): one sentence of the catalog (line: tHtmlLine's { html, lang }), its file name or
+   * path as it came (tPath), and the language of its words, which marks the line's element (#99). Nostromo and Night City set
+   * the line in capitals; the path's span keeps its own case in every look. */
+  function setExportStatus(line, isError) {
+    S.exportStatus = { html: line.html, lang: line.lang, error: !!isError };
     var el = document.getElementById("export-status");
     if (el) {
-      el.innerHTML = exportStatusHtml();
+      el.innerHTML = line.html;
       el.className = "nm-status" + (isError ? " is-err" : "");
+      markLineLang(el, line.lang);
     }
   }
 
-  /* No bridge (a plain browser): fetch with the token header and hand the file to the browser. */
+  /* A phrase of the page's own where the line has a path or a reason (the file the dialog chose, a reason the page words): the
+   * path's span, so it shows as written in every look, marked with its language where that is not the line's (outer), and never
+   * translate="no": words, not data. */
+  function exportPhrase(line, outer) {
+    return markup('<span class="nm-path"' + (line.lang !== outer ? ' lang="' + esc(line.lang) + '"' : "") + ">" + esc(line.text) + "</span>");
+  }
+
+  /* No bridge (a plain browser): fetch with the token header and hand the file to the browser. A refusal carries the monitor's
+   * status, which exportData words. */
   function downloadExport(fmt) {
     return fetch("/api/export?format=" + encodeURIComponent(fmt), {
       headers: { "X-Monitor-Token": TOKEN }, cache: "no-store", credentials: "omit"
     }).then(function (res) {
       if (!res.ok) {
-        throw new Error("the monitor answered " + res.status);
+        var refused = new Error("HTTP " + res.status);
+        refused.status = res.status;
+        throw refused;
       }
       var named = /filename="([A-Za-z0-9._-]+)"/.exec(res.headers.get("Content-Disposition") || "");
       var name = named ? named[1] : "claude-usage-daily." + fmt;
@@ -5810,7 +6049,7 @@
       return;
     }
     var label = fmt.toUpperCase();
-    setExportStatus("PREPARING " + label + "\u2026", false);
+    setExportStatus(tHtmlLine("history.export.preparing", { format: label }), false);
     var bridge = pywebviewBridge();
     if (bridge && typeof bridge.save_export === "function") {
       var call;
@@ -5821,21 +6060,29 @@
       }
       call.then(function (result) {
         if (result && result.ok) {
-          setExportStatus("SAVED " + label + " TO", false, String(result.path || "the file you chose"));
+          setExportStatus(tHtmlLine("history.export.saved", { format: label,
+            path: result.path ? tPath(String(result.path)) : exportPhrase(tLine("history.export.chosen_file"), tLang("history.export.saved")) }), false);
         } else if (result && !result.error) {
-          setExportStatus("EXPORT CANCELLED", false);
+          setExportStatus(tHtmlLine("history.export.cancelled"), false);
         } else {
-          setExportStatus("NOT SAVED:", true, String(result && result.error ? result.error : "unknown error"));
+          // the save dialog's own error is Python's text (#102's to word): shown as it came, as a path is
+          setExportStatus(tHtmlLine("history.export.failed", { reason: result && result.error ? tPath(String(result.error))
+            : exportPhrase(tLine("history.export.reason_unknown"), tLang("history.export.failed")) }), true);
         }
       }, function () {
-        setExportStatus("NOT SAVED: THE SAVE DIALOG COULD NOT OPEN", true);
+        setExportStatus(tHtmlLine("history.export.no_dialog"), true);
       });
       return;
     }
     downloadExport(fmt).then(function (name) {
-      setExportStatus("DOWNLOADED", false, name);
+      setExportStatus(tHtmlLine("history.export.downloaded", { name: tPath(name) }), false);
     }, function (err) {
-      setExportStatus("NOT SAVED:", true, String(err && err.message ? err.message : "the download failed"));
+      // the monitor's refusal is worded by its status; a request that could not be made gives the browser's own words
+      // ("Failed to fetch" in Chromium and WebView2), shown as they came, as English (#99's decision 6); else the page's
+      var outer = tLang("history.export.failed");
+      var reason = err && err.status ? exportPhrase(tLine("history.export.reason_http", { status: String(err.status) }), outer)
+        : err && err.message ? tPath(String(err.message)) : exportPhrase(tLine("history.export.reason_download"), outer);
+      setExportStatus(tHtmlLine("history.export.failed", { reason: reason }), true);
     });
   }
 
@@ -6542,6 +6789,13 @@
       dayLabel: dayLabel, monthLabel: monthLabel, whoWords: whoWords, workWords: workWords, surfaceCard: surfaceCard,
       // and #91's review: the alert levels, the pending money notes and the month-by-month chart
       syncAlerts: syncAlerts, addLevel: addLevel, costToolbar: costToolbar, monthlyCard: monthlyCard,
+      // the statistics pages' words (#99)
+      tHtmlPlural: tHtmlPlural, countOf: countOf, lineWith: lineWith, seg: seg, statTile: statTile, statBlock: statBlock,
+      whyLine: whyLine, WHY: WHY, WINDOW_LABEL: WINDOW_LABEL, WINDOW_PHRASE: WINDOW_PHRASE, WINDOW_SEG: WINDOW_SEG,
+      noActivityPage: noActivityPage, windowRow: windowRow, valueCard: valueCard, breakdownList: breakdownList,
+      breakdownCard: breakdownCard, toolRows: toolRows, notPricedCard: notPricedCard, efficiencyPage: efficiencyPage,
+      costPage: costPage, historyPage: historyPage, updateCompare: updateCompare, exportData: exportData,
+      setExportStatus: setExportStatus, kvGrid: kvGrid,
       // and the update's progress (#58)
       progressView: progressView, progressParts: progressParts, progressHtml: progressHtml, patchUpdateBlock: patchUpdateBlock,
       syncUpdateProgress: syncUpdateProgress, askUpdateStatus: askUpdateStatus, takeUpdateStatus: takeUpdateStatus,

@@ -371,6 +371,8 @@ html[data-g-icons] .nm-card-t:not(.nm-chart-t) > .nm-ttl::before, html[data-g-ic
 .nm-table.nm-fixed .c-num { width: 104px; }
 .nm-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nm-table td.nm-trunc { max-width: 0; }
+/* The words Nostromo and Night City set in capitals (#99): Gates shows them as written, as the rest of its text. */
+.nm-table td.nm-closed, .nm-supp li.nm-none, .nm-kv b.nm-data { text-transform: none; }
 .nm-table tr.is-today td, .nm-table tr.is-today th { background: var(--accent-tint); }
 .nm-table tr.is-today td:first-child, .nm-table tr.is-today th:first-child { box-shadow: inset 3px 0 0 var(--g-fill-accent); padding-left: 8px; }
 .nm-tokens { table-layout: fixed; }

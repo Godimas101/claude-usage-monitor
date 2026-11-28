@@ -390,7 +390,8 @@ def test_the_dashboard_half_takes_out_the_pages_format_words_and_the_names_its_s
                                                                        "AUG", "SEP", "OCT", "NOV", "DEC")
     assert set(english_left.dashboard_format_words()) == {*days, *months, *(w.title() for w in days + months), "AM", "PM"}
     names = english_left.dashboard_names()
-    assert set(names) == {"Max 5x", "MAX 5X", "Fable", "FABLE", "Claude Code", "CLAUDE CODE", "Chats", "CHATS", "Cowork", "COWORK"}
+    assert set(names) == {"Max 5x", "MAX 5X", "Fable", "FABLE", "Claude Code", "CLAUDE CODE", "Chats", "CHATS", "Cowork", "COWORK",
+                          *english_left.dashboard_report_names()}
     words = english_left.dashboard_format_words()
     every = (PRODUCT, *DASHBOARD_MARKS, *names)
     tip = P("{day}: {cost} API-equivalent, {count} requests").replace("{day}", "FRI, NOV 3").replace("{cost}", "$1.20")
@@ -409,16 +410,29 @@ def test_the_dashboard_half_takes_out_the_pages_format_words_and_the_names_its_s
     assert scan_english(page) == {}
 
 
-def test_the_cost_pages_plan_note_keeps_only_its_own_english() -> None:
-    """#98 moved the ratio note's words (ratio.note) into the catalog. On the Cost & value page the note shares its line with
-    that page's own English (its price's "a month, detected", #99's), so the record holds those lines with the note in the
-    pseudo-locale: the English in them is the Cost page's alone."""
-    lines = [line for line in english_left.recorded()["dashboard"] if "a month, detected)" in line or "a month, your override)" in line]
+def test_the_statistics_pages_names_are_the_dev_servers_report_names() -> None:
+    """#99: the statistics pages put the reports' data beside the catalog's words: the models by their report names, the
+    tools, the MCP servers, the folders and their paths, the session titles, the model with no price and the effort levels
+    (Claude Code's own setting values, names as written: owner question 1), with the words the page inserts as they are
+    (the export's formats, /compact). The report's own "default" effort is not a name: #102 words it."""
+    names = english_left.dashboard_report_names()
+    for name in ("Opus 5.5", "Haiku 4.5", "Haiku", "Bash", "WebSearch", "github", "n8n-mcp", "atlas-web", r"C:\Demo\atlas-web",
+                 "Investigate the flaky integration tests", "claude-opus-6-preview", "low", "medium", "high", "xhigh", "CSV", "JSON",
+                 "/compact"):
+        assert name in names, name
+    assert "default" not in names and not any(name.startswith("mcp__") for name in names)
+    assert "/compact" in i18n.COMMANDS
+
+
+def test_the_effort_mix_keeps_only_102s_default_as_english() -> None:
+    """#99 moved the effort mix's tip into the catalog (efficiency.effort.tip): its levels are names, but the report names the
+    requests with no level "default", the report's own English, which #102 words. So the record holds those tips with the tip
+    in the pseudo-locale: the English in them is that one word alone."""
+    lines = [line for line in english_left.recorded()["dashboard"] if line.startswith("[default: ")]
     assert lines
+    names = (PRODUCT, *english_left.dashboard_names())
     for line in lines:
-        note, _, rest = line.partition("] (")
-        names = (PRODUCT, *(entry(name) for name in english_left.dashboard_names()))     # a record's entry folds its digits
-        assert note.startswith("[") and english([note + "]"], names) == set(), line
+        assert english([line], names) == {line} and english([line.replace("default", " ", 1)], names) == set(), line
 
 
 def test_the_widget_half_draws_in_the_pseudo_locale_and_reads_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:

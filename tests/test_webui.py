@@ -107,8 +107,16 @@ APP_DOC = APP[:APP.index("(function () {")]           # the markup contract for 
 
 
 def why_table() -> dict[str, str]:
+    """Each figure's explanation by its id: app.js's WHY names the catalog key (#99), one literal key a line; the text is
+    en.json's, its names filled in as the page fills them."""
     block = APP[APP.index("  var WHY = {"):APP.index("  var S = {")]
-    return dict(re.findall(r'^    "([a-z0-9-]+)": "([^"\n]*)",?$', block, re.M))
+    english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    names = {"product": "Claude Code", "model": "Haiku", "command": "/compact"}
+    rows = re.findall(r'^    "([a-z0-9-]+)": function \(\) \{ return tLine\("((?:cost|efficiency|history)\.why\.[a-z0-9_]+)"(?:, \{[^}]*\})?\); \},?$',
+                      block, re.M)
+    assert len(rows) == block.count("function ()"), "a line of WHY the scan cannot read"
+    assert all(key.endswith(".why." + fid.replace("-", "_")) for fid, key in rows), rows
+    return {fid: re.sub(r"\{(\w+)\}", lambda m: names[m.group(1)], english[key]) for fid, key in rows}
 
 
 # ── The pages and the statistics they read ────────────────────────────────────────
@@ -142,13 +150,18 @@ def test_every_statistics_report_is_read_through_its_real_route() -> None:
 
 
 def test_the_windows_are_the_ones_the_server_knows() -> None:
+    """The report windows are the server's, in its order, and each of their three tables (#99) gives every one of them its own
+    literal key of the catalog: window.<id>.label, .segment and .phrase."""
     order = re.search(r"var WINDOW_ORDER = \[([^\]]*)\]", APP_CODE).group(1)
     assert tuple(re.findall(r'"(\w+)"', order)) == analytics.WINDOW_NAMES
-    seg = re.search(r"var WINDOW_SEG = \[(.*?)\];", APP_CODE, re.S).group(1)
-    assert tuple(re.findall(r'\["(\w+)", "', seg)) == analytics.WINDOW_NAMES
-    for table in ("WINDOW_LABEL", "WINDOW_PHRASE"):
+    windows = [(name, name) for name in analytics.WINDOW_NAMES]
+    seg = re.search(r"var WINDOW_SEG = \[(.*?)\n  \];", APP_CODE, re.S).group(1)
+    assert re.findall(r'\["(\w+)", function \(\) \{ return tLine\("window\.(\w+)\.segment"\); \}\]', seg) == windows
+    for table, part in (("WINDOW_LABEL", "label"), ("WINDOW_PHRASE", "phrase")):
         body = re.search(rf"var {table} = \{{(.*?)\}};", APP_CODE, re.S).group(1)
-        assert set(re.findall(r"(\w+): \"", body)) == set(analytics.WINDOW_NAMES), table
+        assert re.findall(r'(\w+): function \(\) \{ return tLine\("window\.(\w+)\.' + part + r'"\); \}', body) == windows, table
+    for name in analytics.WINDOW_NAMES:
+        assert all(f"window.{name}.{part}" in ENGLISH_CATALOG for part in ("label", "segment", "phrase")), name
 
 
 def test_export_goes_through_the_bridge_and_falls_back_to_the_route() -> None:
@@ -170,10 +183,14 @@ def test_the_history_page_has_both_heatmaps_the_odometer_and_the_streaks() -> No
 
 
 def test_money_is_labelled_apart_from_list_price_cost() -> None:
+    """The one card of real money says so, and every other figure is API-equivalent at list prices; the Fast mode card says
+    fast-mode use is paid from usage credits (#99: the words are the catalog's)."""
     cost = function_body(APP_CODE, "costPage")
-    assert "is-real" in cost and "real money" in cost
-    assert "BASIS" in cost                       # "API-equivalent at list prices"
-    assert "Fast mode" in cost and "usage credits" in cost
+    en = ENGLISH_CATALOG
+    assert "is-real" in cost and 'tLine("limits.credits.meta")' in cost and en["limits.credits.meta"] == "real money"
+    assert 'tHtml("cost.credits.only_real")' in cost and en["cost.credits.only_real"].endswith(" API-equivalent at list prices.")
+    assert 'tLine("cost.fast.title")' in cost and en["cost.fast.title"] == "Fast mode"
+    assert 'tLine("cost.fast.meta")' in cost and "usage credits" in en["cost.fast.meta"] and "usage credits" in en["cost.fast.note"]
     assert "fast.requests > 0" in cost           # the callout only when there is fast-mode use
 
 
@@ -423,10 +440,13 @@ def test_the_page_stops_its_own_animation_for_reduced_motion() -> None:
 # ── Theme-neutral wording and the cost figure's fit ───────────────────────────────
 
 def test_notes_do_not_describe_colours_in_terms_a_theme_may_invert() -> None:
-    """Nostromo lights the busy days, a light theme darkens them: the page says only "stronger"."""
+    """Nostromo lights the busy days, a light theme darkens them: the page says only "stronger" (its words are the catalog's,
+    #99)."""
     code = strip_comments(APP_CODE)
-    assert not re.search(r"\b(darker|brighter|lighter|dimmer)\b", code, re.I)
-    assert "A stronger colour is more" in code
+    words = json.dumps(ENGLISH_CATALOG)
+    assert not re.search(r"\b(darker|brighter|lighter|dimmer)\b", code + words, re.I)
+    assert all(ENGLISH_CATALOG[f"history.calendar.note_{metric}"].startswith("A stronger colour is more ") for metric in ("cost", "tokens"))
+    assert 'tHtml("history.calendar.note_cost")' in code and 'tHtml("history.calendar.note_tokens")' in code
 
 
 def test_the_cost_figure_tells_the_theme_its_length_and_nostromo_fits_it() -> None:
@@ -438,8 +458,10 @@ def test_the_cost_figure_tells_the_theme_its_length_and_nostromo_fits_it() -> No
 
 
 def test_stat_figures_tell_the_theme_their_length_and_nostromo_fits_them_to_the_tile() -> None:
-    """A seven-digit figure wrapped in a narrow tile ("+70,71" over "9") until the tile sized the figure."""
-    assert "style=\"--n:' + String(value).length" in function_body(APP_CODE, "statTile")
+    """A seven-digit figure wrapped in a narrow tile ("+70,71" over "9") until the tile sized the figure. The figure may be a
+    line (#99): its length is its text's."""
+    tile = function_body(APP_CODE, "statTile")
+    assert "var shown = String(lineText(value));" in tile and "style=\"--n:' + shown.length" in tile
     assert APP_DOC.count("--n:<characters>") == 2             # the cost figure and the stat figures
     assert re.search(r"\.nm-stat \{[^}]*container-type: inline-size", CSS)
     assert re.search(r"\.nm-stat-v\.is-big:not\(\.is-text\) \{ font-size: clamp\(24px, calc\(100cqw", CSS)
@@ -1178,7 +1200,7 @@ def test_the_price_override_wins_where_a_price_is_used_and_the_detected_price_st
     assert price["detected"] == [100, 100]
     assert price["override"] == [50, 100]            # the settings hint reads the detected one, the reports the override
     assert price["overrideFallback"] == 50
-    assert "<span>PRICE</span><b>$50 / MO</b>" in price["pipeline"]
+    assert "<span>Price</span><b>$50 / mo</b>" in price["pipeline"]      # natural case: Nostromo and Night City's CSS sets the capitals (#99)
     assert price["cleared"] == [100, 100]
 
 
@@ -1431,11 +1453,11 @@ def literal_names(text: str) -> set[str] | None:
 
 
 def i18n_calls(code: str) -> list[tuple[str, str, set[str] | None]]:
-    """Every t, tHtml, tHtmlLine, tLang, tPlural, tLine and tUpper call with a literal key: (function, key, the placeholders
-    it fills). The placeholders are None when the scan cannot read them: a key built from parts, values not written in the
+    """Every t, tHtml, tHtmlLine, tLang, tPlural, tHtmlPlural, tLine and tUpper call with a literal key: (function, key, the
+    placeholders it fills). The placeholders are None when the scan cannot read them: a key built from parts, values not written in the
     call as an object literal, or arguments the function does not take."""
     calls = []
-    for m in re.finditer(r'(?<![\w.$])(t|tHtml|tHtmlLine|tLang|tPlural|tLine|tUpper)\("([^"]+)"', code):
+    for m in re.finditer(r'(?<![\w.$])(t|tHtml|tHtmlLine|tLang|tPlural|tHtmlPlural|tLine|tUpper)\("([^"]+)"', code):
         name, key = m.group(1), m.group(2)
         first, *rest = split_top(call_tail(code, m.end()))
         given: set[str] | None
@@ -1443,7 +1465,7 @@ def i18n_calls(code: str) -> list[tuple[str, str, set[str] | None]]:
             given = None
         elif name == "tLang":
             given = set() if not rest else None
-        elif name == "tPlural":
+        elif name in ("tPlural", "tHtmlPlural"):
             names = literal_names(rest[1]) if len(rest) == 2 else set() if len(rest) == 1 else None
             given = None if names is None else names | {"count"}
         else:
@@ -1461,6 +1483,8 @@ def test_the_key_scan_reads_every_shape_of_call() -> None:
         ('tHtml("k", { n })', ("tHtml", "k", {"n"})),
         ('tPlural("p", n, { a: [1, 2], b: "x, y" })', ("tPlural", "p", {"count", "a", "b"})),
         ('tPlural("p", count)', ("tPlural", "p", {"count"})),
+        ('tHtmlPlural("p", n, { count: markup(b), x: 1 })', ("tHtmlPlural", "p", {"count", "x"})),
+        ('tHtmlPlural("p", n)', ("tHtmlPlural", "p", {"count"})),
         ('tLang("k")', ("tLang", "k", set())),
         ('tLine("k", { status: status })', ("tLine", "k", {"status"})),
         ('tLine("k")', ("tLine", "k", set())),
@@ -1475,13 +1499,19 @@ def test_the_key_scan_reads_every_shape_of_call() -> None:
         assert i18n_calls(code) == [expected], code
 
 
+# Plural entries chosen by a figure their text does not show (#99's critic 15): the odometer comparison's unit, which a language
+# may make agree with the figure shown above it, in another element.
+UNSHOWN_COUNT = {"history.compare.war_and_peace.unit", "history.compare.britannica.unit", "history.compare.pages.unit_km",
+                 "history.compare.pages.unit_m"}
+
+
 def test_every_key_the_page_and_the_shell_use_is_in_english_with_its_placeholders() -> None:
     """en.json is the source of truth (#87): each key app.js or index.html asks for is there, and a call names exactly
     the placeholders its text has. Keys are literal strings and values are object literals written in the call, so
     this scan (and a translator's tools) can read them."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     code = strip_comments(APP_CODE)
-    assert not re.findall(r'(?<![\w.$])(?<!function )(?:t|tHtml|tHtmlLine|tLang|tPlural|tLine|tUpper)\((?!")', code), "a key that is not a literal"
+    assert not re.findall(r'(?<![\w.$])(?<!function )(?:t|tHtml|tHtmlLine|tLang|tPlural|tHtmlPlural|tLine|tUpper)\((?!")', code), "a key that is not a literal"
     calls = i18n_calls(code)
     shell = re.findall(r'\sdata-i18n(?:-[a-z-]+)?="([^"]+)"', INDEX)
     assert calls and shell
@@ -1493,7 +1523,12 @@ def test_every_key_the_page_and_the_shell_use_is_in_english_with_its_placeholder
             continue                                          # it asks only which language the text comes from
         forms = list(english[key].values()) if isinstance(english[key], dict) else [english[key]]
         wanted = set().union(*(re.findall(r"\{([A-Za-z_]\w*)\}", form) for form in forms))
+        if key in UNSHOWN_COUNT:
+            # a plural form chosen by a figure the text does not show: the call gives {count}, the text has none
+            assert name == "tPlural" and "count" not in wanted and given == wanted | {"count"}, (key, given, wanted)
+            continue
         assert given == wanted, (key, given, wanted)
+    assert UNSHOWN_COUNT <= {key for _, key, _ in calls}
 
 
 def test_the_page_formats_in_the_monitors_locale_only() -> None:
@@ -1533,9 +1568,9 @@ def test_the_pages_english_formats_record_is_whole() -> None:
 
 # The entries whose words moved into the catalog in natural case (#98), held to the record through the capitals a theme
 # shows them in: the health box's and the limit cards' forecast lines and the daily chart's meta, which Nostromo and Night
-# City set in capitals by CSS (Gates through gates.js before). Markup is compared as a browser shows it: the tags as they are,
+# City set in capitals by CSS (Gates through gates.js before), and the Efficiency page's pipeline card (#99). Markup is compared as a browser shows it: the tags as they are,
 # the text between them in English's capitals with its entities read ("&middot;" is the "·" the catalog writes).
-SHOWN_IN_CAPITALS = {"health", "weeklyForecast", "dailyChart"}
+SHOWN_IN_CAPITALS = {"health", "weeklyForecast", "dailyChart", "pipelineCard"}
 
 
 def in_capitals(value: Any) -> Any:
@@ -1726,7 +1761,7 @@ def test_a_pending_money_note_takes_the_locales_shape(checks: dict[str, Any]) ->
     """#91's review: the daily chart's "TOP $00.00" and the cost toolbar's "$000.00", shown until their figure comes, are
     the locale's money with zeros for digits, so the note keeps its shape when the figure lands (English as it was)."""
     pending = checks["review"]["pending"]
-    note = "the last 7 days, {} api-equivalent at list prices"
+    note = "the last 7 days, {} API-equivalent at list prices"      # the catalog's case since #99 (shown the same: CSS, gates.js)
     assert pending["en-US"] == ["Top $00.00", note.format("$000.00"), note.format("$123.45")]   # overview.daily.top (#98)
     assert pending["fr-FR"] == [f"Top 00,00{NB}$", note.format(f"000,00{NB}$"), note.format(f"123,45{NB}$")]
     assert pending["tr-TR"] == ["Top $00,00", note.format("$000,00"), note.format("$123,45")]
@@ -2217,7 +2252,7 @@ def test_the_two_compaction_and_context_figures_say_they_are_different_counters(
 @ui_only
 def test_the_plan_is_named_by_its_plan_name_never_by_the_internal_tier(checks: dict[str, Any]) -> None:
     pipeline = checks["pipeline"]
-    assert "<span>PLAN</span><b>MAX 5X</b>" in pipeline
+    assert "<span>Plan</span><b>MAX 5X</b>" in pipeline        # the label natural case (#99), the name in the page's capitals as before
     assert "DEFAULT" not in pipeline.upper() and "TIER" not in pipeline.upper()
 
 
@@ -3826,7 +3861,12 @@ def test_the_help_and_the_no_activity_pages_say_what_they_were_given_to_say() ->
     assert re.search(r"var COPY_TITLES = \{ install: \"([^\"]*)\", start: \"([^\"]*)\" \};", APP_CODE).groups() == tuple(COPY_TITLES.values())
     assert js_string("SIGNIN_WHY") == SIGNIN_WHY and js_string("SIGNIN_RENEWS") == SIGNIN_RENEWS
     assert (js_string("CHECK_NONE"), js_string("CHECK_STALE"), js_string("CHECK_FAILED")) == (CHECK_NONE, CHECK_STALE, CHECK_FAILED)
-    assert js_string("NO_ACTIVITY") == NO_ACTIVITY and js_string("NO_ACTIVITY_WHY") == NO_ACTIVITY_WHY
+    # the pages with no Claude Code records: the catalog's words since #99, the product's name filled in as written
+    assert ENGLISH_CATALOG["stats.no_activity.title"].replace("{product}", "Claude Code") == NO_ACTIVITY
+    assert ENGLISH_CATALOG["stats.no_activity.why"].replace("{product}", "Claude Code") == NO_ACTIVITY_WHY
+    no_activity = function_body(APP_CODE, "noActivityPage")
+    assert 'tLine("stats.no_activity.title", { product: CLAUDE_CODE })' in no_activity                 # plain in the typed title
+    assert 'tHtml("stats.no_activity.why", { product: nameInLine(CLAUDE_CODE) })' in no_activity
     links = re.search(r"var LINKS = \{(.*?)\};", APP_CODE, re.S).group(1)
     assert f'readme: "{README_WEB_AND_APP}"' in links
     body = function_body(APP_CODE, "signInHelp")
@@ -5101,14 +5141,39 @@ def test_the_statistics_pages_show_todays_english_in_every_look(stats_words: dic
     """#99: Cost & value, Efficiency and History read as they did before their words moved into the catalog, byte for byte,
     in every look and every case of the record: each region's text as drawn (the look's CSS capitals, and in Gates what
     gates.js makes of it), every attribute people read (titles, labels, tips, the charts' labels and their text) and the
-    export card's lines. The page met no error on the way."""
+    export card's lines. The page met no error on the way.
+
+    Gates before its first state is held as #98's record holds it (critic 11): its theme script comes with the state, and
+    before #99 the page wrote these pages' words in capitals, which the script then set in sentence case; their words are the
+    catalog's natural case now, as Gates shows them. So there each region's attributes and its text once gates.js has run
+    are the record's, byte for byte, and its first text is the record's letter for letter, only some of them in another case
+    (the page's old capitals; and the hidden range under Efficiency's toolbar, "OCT 00 - NOV 00" as the real one is written
+    now, where it was a literal "Oct 00 - Nov 00")."""
     assert stats_words["problems"] == []
     now = page_views(stats_words)
     assert list(now) == list(STATS_THEN)
-    differences = [f"{key} {name}:\n  then {json.dumps(then.get(name), ensure_ascii=False)[:600]}\n"
-                   f"  now  {json.dumps(now[key].get(name), ensure_ascii=False)[:600]}"
-                   for key, then in STATS_THEN.items() for name in sorted(set(then) | set(now[key])) if then.get(name) != now[key].get(name)]
+    differences, first_frames = [], 0
+    for key, then in STATS_THEN.items():
+        for name in sorted(set(then) | set(now[key])):
+            was, shown = then.get(name), now[key].get(name)
+            if gates_first_frame(key) and was and shown:
+                same = was["attrs"] == shown["attrs"] and was["gates"] == shown["gates"]
+                if was["text"] != shown["text"]:
+                    first_frames += 1
+                    same = same and recased_alike(was["text"], shown["text"])
+            else:
+                same = was == shown
+            if not same:
+                differences.append(f"{key} {name}:\n  then {json.dumps(was, ensure_ascii=False)[:600]}\n"
+                                   f"  now  {json.dumps(shown, ensure_ascii=False)[:600]}")
     assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
+    assert first_frames == 36          # 9 regions of the three pages, before the state and after a first poll that failed, two Gates looks
+
+
+def recased_alike(then: str, now: str) -> bool:
+    """Two texts with the same characters but for the case of some letters: the only change Gates' first frame shows on the
+    statistics pages (#99)."""
+    return len(then) == len(now) and then != now and all(a == b or (a.isalpha() and a.lower() == b.lower()) for a, b in zip(then, now))
 
 
 @ui_only

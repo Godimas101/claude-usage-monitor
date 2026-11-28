@@ -388,7 +388,8 @@ def dashboard_names() -> tuple[str, ...]:
     """The dev server's data names that the page puts beside the catalog's words (#98), as given and in capitals: each
     scenario's plan name (ratio.note), where the sign-in names a subscription ("Unknown plan" is English the page words
     itself), each scoped limit's model or surface (limit.name.scoped, limits.meta.scoped), and the surfaces of the week's
-    split (the Limits page's bar names them in its tips, "Chats: 12%")."""
+    split (the Limits page's bar names them in its tips, "Chats: 12%"). Then the statistics pages' own (#99,
+    dashboard_report_names), as given."""
     from usage_monitor.data.identity import scope_name
     from usage_monitor.ui import devserver
 
@@ -402,7 +403,30 @@ def dashboard_names() -> tuple[str, ...]:
             if limit.kind == "weekly_scoped" and name:
                 found.append(name)
         found += [row.name for row in state.usage.breakdown if row.name] if state.usage is not None else []
-    return tuple(dict.fromkeys([*found, *(name.upper() for name in found)]))
+    return tuple(dict.fromkeys([*found, *(name.upper() for name in found), *dashboard_report_names()]))
+
+
+def dashboard_report_names() -> tuple[str, ...]:
+    """The names the statistics pages (#99) put beside the catalog's words, from the dev server's invented history: the
+    models by the names the reports give them (Opus 5.5), the model Cost & value counts apart (Haiku), the built-in tools
+    and the MCP servers, the folders by name and by path, the session titles, the model with no price, and the effort levels,
+    Claude Code's own setting values (#99's owner question 1: names, as written); and the words the page inserts as they
+    are: the export's formats (CSV, JSON) and Claude Code's /compact. The report's own effort id "default" is not one of
+    them: #102 words it."""
+    from usage_monitor.data import analytics, pricing
+    from usage_monitor.ui import devserver
+
+    prices = pricing.Pricing.load()
+    models = [model for model, _ in (*devserver._RECENT_MODELS, *devserver._OLDER_MODELS)] + [*devserver._SUBAGENT_MODELS,
+                                                                                            *devserver._MONTH_MODELS]
+    tools = [name for name, _ in devserver._TOOLS]
+    folders = [folder for folder, _ in devserver._FOLDERS]
+    unpriced = [model for scenario in devserver.SCENARIOS for model in devserver.fake_state(scenario, SCAN_NOW).unpriced_models]
+    found = [*(prices.display_name(model) for model in models), "Haiku",
+             *(name for name in tools if not name.startswith("mcp__")), *(name.split("__")[1] for name in tools if name.startswith("mcp__")),
+             *(analytics.project_name(folder, folder) for folder in folders), *folders, *devserver._TITLES, *unpriced,
+             *(effort for effort, _ in devserver._EFFORTS if effort), "CSV", "JSON", "/compact"]
+    return tuple(dict.fromkeys(found))
 
 
 # ── The widgets ──────────────────────────────────────────────────────────────────────────────────────────────────
