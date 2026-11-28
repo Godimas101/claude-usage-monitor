@@ -4634,6 +4634,311 @@ def test_english_on_a_french_page_is_marked_on_overview_and_limits(page_words: d
         assert not words, (key, words)
 
 
+# ── The statistics pages' English and the charts' (#99) ───────────────────────────
+
+# Cost & value, Efficiency and History before #99 moved their words into the catalog, as a person sees them in each of the
+# five looks: tests/page_words.js --record-stats on the code at 12245c9 (tests/fixtures/page_words_english_stats.json), from
+# the same frozen answers as #98's records. And every chart as charts.js drew it there: tests/webui_charts.js --record
+# (tests/fixtures/charts_english.json). Neither is ever re-recorded: each is held to the sha256 it was made with (the
+# recorder's own LF form, whatever line ends the checkout gave the file).
+FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
+RECORDS_99 = {"page_words_english_stats.json": "3417b82dedfec949f597301ec0114f1fae8d28a9c6e5222420a8720c5fec15d4",
+              "charts_english.json": "d207affdc20fd0be633bcd95040a1de102a957bc6ff49320bdcd452bc22f22fa"}
+STATS_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "page_words_english_stats.json").read_text(encoding="utf-8"))
+STATS_THEN = page_views(STATS_RECORD)
+CHARTS_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "charts_english.json").read_text(encoding="utf-8"))
+CHARTS_JS_RECORDER = Path(__file__).resolve().parent / "webui_charts.js"
+STATS_PAGES = ["cost", "efficiency", "history"]
+# Every card each statistics page draws once its reports are in (Cost's unpriced card only when a model has no price)
+STATS_CARDS = {
+    "cost": ["value", "monthly", "windows", "toolbar", "by-model", "by-folder", "threads", "haiku", "fast", "sessions", "credits"],
+    "efficiency": ["toolbar", "cache", "thinking", "compactions", "context", "tools", "tool-mix", "mcp-mix", "productivity", "effort",
+                   "tokens", "api-web", "pipeline", "not-priced"],
+    "history": ["odometer", "calendar", "matrix", "streaks", "export"],
+}
+# The English words of the three pages and their shared tables at 12245c9 (app.js's display literals, each piece of markup
+# apart, entities read): every one is in some view of the record, so moving it into the catalog is held by the record.
+STATS_LITERALS = (
+    "SESSION (5 H", "TODAY", "7 DAYS", "THIS MONTH", "BILLING CYCLE", "ALL TIME", "SESSION", "MONTH", "CYCLE",
+    "ALL", "this session", "the last 7 days", "this month", "this billing cycle", "all time", "Claude Code",
+    "No Claude Code activity on this PC",
+    "These pages count the work Claude Code records on this PC. Claude on the web and in the Claude app keeps no records here, so there is nothing to count. Your limits, pace and alerts work as usual",
+    "API-equivalent at list prices",
+    "Fast mode on Pro and Max plans is billed to your usage credits, not to your plan’s limits",
+    "How much of what Claude read came from the cache instead of being sent fresh. Higher means cheaper and faster",
+    "What the same tokens would have cost with no caching, minus what they cost. List prices, not a bill",
+    "Input tokens sent fresh, with no cache involved. This is the expensive kind of input",
+    "Tokens read back from the cache, billed at a small fraction of the normal input price",
+    "Tokens stored in the 5-minute cache. Writing costs 25% more than normal input",
+    "Tokens stored in the 1-hour cache. Writing costs twice the normal input price",
+    "The part of Claude's output that was extended thinking rather than visible text. Thinking is billed as output",
+    "Output tokens Claude spent on extended thinking", "Everything Claude wrote back to you, thinking included",
+    "The average size of a request: everything Claude read, fresh and cached together",
+    "Half of your requests carried less context than this",
+    "Nineteen in twenty requests carried less than this. High values mean long sessions close to the context limit",
+    "The largest single request in this window, by the API's own token count. Claude Code counts a compaction itself, so the two can differ",
+    "Times Claude Code summarised the conversation to make room. Auto means it ran out of space; manual means you ran /compact",
+    "Compactions per day you used Claude Code. Fewer usually means shorter, more focused sessions",
+    "The average conversation size just before a compaction, by Claude Code's own count. The API's request counts can differ",
+    "Local days with at least one request in this window",
+    "Tool calls Claude made: reading and editing files, running commands, calling MCP servers",
+    "Tool calls that came back with an error. Some are normal, like a failing test or a file that is not there",
+    "Errors divided by tool calls. A rate that keeps climbing can mean Claude is fighting your setup",
+    "Lines Claude added to files through its edit and write tools",
+    "Lines Claude removed from files through its edit tools", "New files Claude created with its write tool",
+    "Git commits Claude ran from the shell in this window. A failed commit is not counted",
+    "Git pushes Claude ran from the shell in this window", "Pull requests Claude opened in this window",
+    "API-equivalent cost of this window divided by the pull requests opened in it",
+    "API-equivalent cost per 100 changed lines (added plus removed",
+    "Times the API itself failed a request, such as overloaded or rate limited. Not tool errors",
+    "Web searches Claude ran for you", "Web pages Claude fetched for you",
+    "Days in a row, ending today (or yesterday if you have not started today), with at least one request",
+    "The longest run of days in a row with at least one request",
+    "The day with the highest API-equivalent cost, across all time", "The first request this monitor has seen",
+    "Days with at least one request, across all time",
+    "Haiku is the small, cheap model Claude Code uses for background work. A high share usually means subagents are doing a lot of the work",
+    "Haiku work in the conversations you drive yourself",
+    "Haiku work done by subagents that Claude started on its own", "Work in the conversations you drive yourself",
+    "Work done by subagents that Claude started on its own",
+    "Fast mode answers quicker at a higher price. On Pro and Max plans it is paid from usage credits, not from your plan limits",
+    "Which tools Claude reached for. MCP tools are grouped by the server that provides them",
+    "How hard Claude was set to think on each request. Higher effort costs more tokens", "since the first request",
+    "NOT OPEN", "THIS CYCLE", "PLAN PRICE UNKNOWN", "Set the plan price in", "Settings",
+    "to see how many times over the plan pays for itself", "YOUR PLAN", "months of the plan", "a month",
+    "your override", "Cycle so far", "Projected", "needs an hour of data", "Cycle", "Plan", "/ month",
+    "Value of your plan", "this cycle", "not amounts billed to your plan", "so far", "API-equivalent", "the plan",
+    "tokens", "API-equivalent cost by month",
+    "The bar is the month’s API-equivalent cost; the multiple is against the plan price", "No monthly history yet",
+    "Month by month", "API-equivalent, with the plan multiple", "unknown", "of cost", "and", "more, smaller",
+    "No usage in this window", "No sessions this week yet", "The five most expensive sessions this week",
+    "Session", "Folder", "API-equiv", "Requests", "Untitled session", "pull request", "subagents",
+    "Breakdowns for", "Window for the breakdowns", "not loaded", "Windows", "requests, tokens and cost by window",
+    "Cost by time window, API-equivalent at list prices", "Window", "Tokens", "Cache hit", "Saved by cache",
+    "By model", "share of cost", "By launch folder", "By folder", "Group by", "FOLDER", "LAUNCH FOLDER",
+    "Where Claude Code was started. One launch folder can hold work from many repositories",
+    "Where the work happened: the repository the files live in. Worktrees count toward their repository",
+    "Main and subagents", "cost split", "Main threads", "Subagents",
+    "Cost split between main threads and subagents", "Haiku share", "Haiku share of cost", "Fast mode",
+    "paid from usage credits", "Fast-mode requests", "Heads up", "Top sessions this week",
+    "by API-equivalent cost", "Usage credits", "real money",
+    "Only this card is real money. Every other figure on this page is", "Not priced yet", "excluded from cost",
+    "Cache", "prompt tokens from cache", "Cache hit rate", "Caching saved", "list prices", "Cache reads",
+    "Fresh input", "Writes, 5 min", "Writes, 1 hour", "Read from cache", "Written to cache",
+    "Where prompt tokens came from: cache reads, cache writes, fresh input",
+    "Prompt tokens: cache reads, cache writes, fresh input", "Thinking", "share of output", "Thinking share",
+    "Thinking tokens", "Output tokens", "Compactions", "conversation summaries", "auto", "manual",
+    "Per active day", "Active days", "Size at compaction", "tokens, average, Claude Code's own count",
+    "Context size", "prompt tokens per request, API count", "Average", "Median (p50", "Largest request",
+    "requests measured, by the API’s token counts. The size at compaction is Claude Code’s own count, so the two can differ",
+    "Tool health", "calls and errors", "Tool calls", "Tool errors", "Error rate", "other built-in tools",
+    "MCP server", "across", "Tool mix: built-in", "calls by tool", "Calls by tool", "Built-in tool calls",
+    "No tool calls in this window", "Tool mix: MCP", "calls by server", "MCP server calls",
+    "MCP tools are grouped by the server that provides them", "No MCP servers were called", "Productivity",
+    "what the tokens produced", "Lines added", "Lines removed", "Files created", "Commits", "Pushes",
+    "Pull requests", "Cost per PR", "Per 100 changed lines", "Effort mix", "cost by effort level",
+    "Cost by effort", "Cost by effort level", "No requests in this window", "Output", "Total",
+    "Exact token counts", "this window", "Exact token counts for the chosen window", "API errors and web",
+    "outside the tools", "API errors", "Web searches", "Web fetches", "RUNNING", "IDLE", "FILES", "LINK",
+    "FETCHED", "UPDATED", "INGEST", "LAST INGEST", "LAST ERROR", "NONE", "PLAN", "PRICE", "UNKNOWN", "Pipeline",
+    "data health", "Not priced", "models without a price row", "active day", "Oct 00 - Nov 00", "00 active days",
+    "Figures for", "Window for the figures", "tokens, all time", "copies of War and Peace",
+    "Everything Claude has written back to you, thinking included, would fill this many copies",
+    "sets of the Encyclopaedia Britannica",
+    "Every token you have exchanged, cache reads included, would fill this many complete sets", "of printed pages",
+    "Claude’s output printed at 500 words a page and stacked, 0.1 mm a sheet, would stand this tall",
+    "Nothing to compare yet", "All-time odometer", "tokens, everything Claude has read and written", "requests",
+    "output tokens", "active days", "no activity", "Every day", "Colour each day by", "COST", "TOKENS", "Daily",
+    "heatmap", "days", "LESS", "MORE", "A stronger colour is more", "API-equivalent cost",
+    "Today is outlined. Arrow keys move between days", "When you work", "Colour each hour by", "REQUESTS",
+    "Activity by weekday and hour of day, local time", "Local time, Monday first, over the last",
+    "Streaks and records", "Current streak", "Longest streak", "Busiest day", "First use", "ago", "Days used",
+    "of days since first use", "Export", "daily totals",
+    "One row for each day you used Claude Code: requests, tokens by kind, and cost",
+    "Prompts, replies and code are never included", "Export CSV", "Export JSON", "the monitor answered",
+    "PREPARING", "SAVED", "the file you chose", "EXPORT CANCELLED", "NOT SAVED", "unknown error",
+    "NOT SAVED: THE SAVE DIALOG COULD NOT OPEN", "DOWNLOADED", "the download failed",
+)
+# The English with no singular today (#99's critic 4): a count of one reads as any other count, and the record holds it
+COUNTS_OF_ONE = ["1 requests measured", "1 other built-in tools", "Daily cost heatmap, 1 days", "Daily token heatmap, 1 days",
+                 "over the last 1 days.", "1 tokens, all time", "1 requests", "1 output tokens", "1 active days", "IDLE, 1 FILES",
+                 "and 1 more, smaller", "1 other built-in tools: 1 call", "github (MCP server): 1 call across 1 tool",
+                 "1 pull request", "1 day ago", "1 active day"]
+
+
+def stats_texts(record: dict[str, Any]) -> str:
+    """Every text and attribute a record holds, entities read, in one string."""
+    return unescape("\n".join(record["strings"]))
+
+
+def test_the_statistics_and_chart_records_are_as_their_recorders_made_them() -> None:
+    """#99's two records are never re-recorded or edited: each file is, byte for byte, what its recorder wrote on the code at
+    12245c9 (in the recorder's LF form, whatever line ends the checkout gave it)."""
+    for name, sha in RECORDS_99.items():
+        data = (FIXTURES_DIR / name).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(data).hexdigest() == sha, f"{name} is not the file its recorder made"
+
+
+def test_the_statistics_record_is_whole() -> None:
+    """The second record of #99 covers what #99 moves: every card of Cost & value, Efficiency and History and the parts above
+    them, in all five looks, with each attribute people read and the charts' text. Its cases reach each window of both
+    toolbars, both folder groupings and both metrics, a window's report on its way (the hidden notes), every answer a report
+    can get, the page before its first state, no Claude Code activity, every link state (the pipeline card), the plan's price
+    known, unknown and overridden, an ingest running, failed and never run, unpriced models, credits on, the cost report's
+    long and empty lists, a window that is not open and one open to now, more than ten tools, none, no MCP server, every
+    count of one (critic 4), the history's sparse streaks, each comparison (metres and km, an unknown one, none), and every
+    line the export card can show (the save dialog's answers and the download's). Every English literal of the three pages
+    at 12245c9 is in some view."""
+    record = STATS_RECORD
+    assert record["looks"] == PAGE_LOOKS and record["_about"][0].startswith("The statistics pages' English before #99")
+    assert len(record["strings"]) == len(set(record["strings"]))
+    keys = [c["name"] + "|" + look["name"] + "|" + page for c in record["cases"] for look in PAGE_LOOKS for page in c["pages"]]
+    assert list(STATS_THEN) == keys
+    names = [c["name"] for c in record["cases"]]
+    assert len(names) == len(set(names))
+    windows = ("session", "today", "week", "month", "all")
+    wanted = {"live", "cost-launch-folder", "history-tokens-requests", "cost-window-week-pending", "efficiency-window-session-pending",
+              "efficiency-window-week-pending", "reports-pending", "reports-503-busy", "reports-503-closed", "reports-501",
+              "reports-500", "reports-400", "reports-401", "reports-404", "reports-502", "reports-lost", "reports-stale",
+              "reports-stale-seconds", "before-state", "first-poll-failed", "no-activity", "link-lost", "plan-unknown",
+              "plan-override-unknown", "plan-unknown-named", "plan-override-detected", "ingest-running", "ingest-error",
+              "ingest-never", "unpriced", "credits-on", "fast-none", "breakdowns-long", "breakdowns-none", "windows-closed-and-open",
+              "tools-many", "tools-none", "counts-one", "counts-one-other-metrics", "history-sparse", "compare-britannica",
+              "compare-pages-metres", "compare-pages-km", "compare-unknown", "compare-none", "export-preparing", "export-saved",
+              "export-saved-unnamed", "export-cancelled", "export-error", "export-no-answer", "export-throws", "export-rejects",
+              "export-download-preparing", "export-downloaded", "export-downloaded-unnamed", "export-http-404",
+              "export-network-failure", "export-download-failed"}
+    wanted |= {f"cost-window-{w}" for w in windows} | {f"efficiency-window-{w}" for w in windows}
+    wanted |= {f"status-{code}" for code in ("loading", "stale", "offline", "rate-limited", "no-credentials", "paused", "unknown")}
+    assert wanted <= set(names), sorted(wanted - set(names))
+    pages_of = {c["name"]: c["pages"] for c in record["cases"]}
+    assert all(pages_of[name] == STATS_PAGES for name in ("live", "reports-pending", "before-state", "no-activity", "counts-one"))
+    for c in record["cases"]:
+        assert c["pages"] and set(c["pages"]) <= set(STATS_PAGES), c
+        for look in PAGE_LOOKS:
+            for page in c["pages"]:
+                view = STATS_THEN[c["name"] + "|" + look["name"] + "|" + page]
+                assert "top:head" in view and not any(r.startswith("chrome:") for r in view), (c, page)
+                cards = [r[5:] for r in view if r.startswith("card:")]
+                if c["name"] == "no-activity":
+                    assert cards == ["none"], (look, page)
+                else:
+                    assert [card for card in cards if card != "unpriced"] == STATS_CARDS[page], (c, look, page)
+                    assert ("unpriced" in cards) == (c["name"] == "unpriced" and page == "cost"), (c, page)
+                gated = look["theme"] == "gates" and c["name"] in BEFORE_STATE
+                assert all(("gates" in r) == gated for r in view.values()), (c, look, page)
+    texts = stats_texts(record)
+    folded = texts.casefold()
+    missing = [literal for literal in STATS_LITERALS if literal.casefold() not in folded]
+    assert not missing, missing
+    for words in COUNTS_OF_ONE:
+        assert words in texts, words
+    # the export card's every line, in Nostromo's capitals where the page writes them and the path or reason as it came
+    lines = words_of(STATS_THEN, "export-*", "card:export")
+    for line in ("PREPARING CSV\u2026", "PREPARING JSON\u2026", "SAVED CSV TO C:\\Users\\demo\\Documents\\claude-usage-daily-2026-10-21.csv",
+                 "SAVED JSON TO the file you chose", "EXPORT CANCELLED", "NOT SAVED: [Errno 13] Permission denied",
+                 "NOT SAVED: unknown error", "NOT SAVED: THE SAVE DIALOG COULD NOT OPEN", "DOWNLOADED claude-usage-daily-2026-10-21.csv",
+                 "DOWNLOADED claude-usage-daily.json", "NOT SAVED: the monitor answered 404", "NOT SAVED: Failed to fetch",
+                 "NOT SAVED: the download failed"):
+        assert line in lines, line
+    # each window's toolbar note, and the hidden ones that hold a note's room while its report is on its way
+    notes = words_of(STATS_THEN, "*-window-*", "card:toolbar") + words_of(STATS_THEN, "live", "card:toolbar")
+    for phrase in ("this session", "today", "the last 7 days", "this month", "this billing cycle", "all time"):
+        assert phrase in notes.casefold(), phrase
+    assert "Oct 00 - Nov 00, 00 active days" in words_of(STATS_THEN, "efficiency-window-week-pending", "card:toolbar", "gates-dark")
+
+
+def words_of(views: dict[str, dict[str, dict[str, Any]]], case: str, region: str, look: str = "nostromo") -> str:
+    """Every text a record holds for a region in one look, for the cases a name or a pattern (* for any part) picks."""
+    pattern = re.compile("^" + ".*".join(re.escape(part) for part in case.split("*")) + "$")
+    return "\n".join(r["text"] + "\n" + "\n".join(value for _, value in r["attrs"]) for key, view in views.items()
+                     if pattern.match(key.split("|")[0]) and key.split("|")[1] == look for name, r in view.items() if name == region)
+
+
+@pytest.fixture(scope="module")
+def stats_words() -> dict[str, Any]:
+    """What tests/page_words.js --stats reads off the three statistics pages now (one node run for the module, the record's TZ)."""
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--stats"], capture_output=True, text=True, timeout=600,
+                         check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+@ui_only
+def test_the_statistics_pages_show_todays_english_in_every_look(stats_words: dict[str, Any]) -> None:
+    """#99: Cost & value, Efficiency and History read as they did before their words moved into the catalog, byte for byte,
+    in every look and every case of the record: each region's text as drawn (the look's CSS capitals, and in Gates what
+    gates.js makes of it), every attribute people read (titles, labels, tips, the charts' labels and their text) and the
+    export card's lines. The page met no error on the way."""
+    assert stats_words["problems"] == []
+    now = page_views(stats_words)
+    assert list(now) == list(STATS_THEN)
+    differences = [f"{key} {name}:\n  then {json.dumps(then.get(name), ensure_ascii=False)[:600]}\n"
+                   f"  now  {json.dumps(now[key].get(name), ensure_ascii=False)[:600]}"
+                   for key, then in STATS_THEN.items() for name in sorted(set(then) | set(now[key])) if then.get(name) != now[key].get(name)]
+    assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
+
+
+@ui_only
+def test_charts_draw_todays_english() -> None:
+    """#99: charts.js draws every chart as it did before its words moved into the catalog and its gutters were measured, byte
+    for byte (by each SVG's sha256): test_webui.py's bounds grid and the pages' own shapes at a card's widths, each builder's
+    own label, the ring and the old heatmap; alone (no formats, no catalog), with English formats, with the English catalog,
+    and on a page that measures its text."""
+    run = subprocess.run([node_binary(), str(CHARTS_JS_RECORDER), str(WEBUI)], capture_output=True, text=True, timeout=120, check=False,
+                         encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    drawn = json.loads(run.stdout)
+    record = CHARTS_RECORD
+    assert list(drawn) == record["settings"] == ["alone", "formats", "catalog", "measured"]
+    differences = []
+    for setting, cases in record["charts"].items():
+        assert list(drawn[setting]) == list(cases), setting
+        for name, index in cases.items():
+            then, svg = record["svgs"][index], drawn[setting][name]
+            if hashlib.sha256(svg.encode("utf-8")).hexdigest() == then["sha256"]:
+                continue
+            texts = re.findall(r"<text\b[^>]*>[^<]*</text>", svg)
+            head = svg[:svg.index(">") + 1]
+            changed = [(a, b) for a, b in zip(then["texts"], texts) if a != b][:2]
+            differences.append(f"{setting} {name}: {len(svg)} characters (then {then['length']})" +
+                               (f"\n  then {then['head']}\n  now  {head}" if head != then["head"] else "") +
+                               "".join(f"\n  then {a}\n  now  {b}" for a, b in changed) +
+                               (f"\n  {len(then['texts'])} texts then, {len(texts)} now" if len(texts) != len(then["texts"]) else ""))
+    assert not differences, f"{len(differences)} charts differ:\n" + "\n".join(differences[:12])
+
+
+def test_the_chart_record_is_whole() -> None:
+    """The chart record holds every chart builder and the shapes the pages draw, in each of its four settings, each SVG
+    once; the small ones whole, every one with its texts. In the record English draws the same chart alone, with its formats
+    and with its catalog (the words are the same), and the calendar's own legend is today's LESS and MORE."""
+    record = CHARTS_RECORD
+    assert record["settings"] == ["alone", "formats", "catalog", "measured"]
+    assert record["_about"][0].startswith("The charts' English before #99")
+    cases = list(record["charts"]["alone"])
+    assert all(list(record["charts"][setting]) == cases for setting in record["settings"])
+    hashes = [entry["sha256"] for entry in record["svgs"]]
+    assert len(hashes) == len(set(hashes)) == len(record["svgs"])
+    used = {index for setting in record["charts"].values() for index in setting.values()}
+    assert used == set(range(len(record["svgs"])))
+    for prefix in ("bounds columns ", "bounds line ", "bounds hbars ", "bounds calendar ", "bounds matrix ", "overview daily ", "overview burn",
+                   "overview surfaces", "limits session ", "limits weekly ", "limits pending ", "cost monthly ", "cost by model ",
+                   "cost by folder ", "efficiency tool mix ", "efficiency mcp ", "efficiency effort ", "cost threads", "efficiency cache",
+                   "history calendar ", "history calendar own legend ", "history matrix ", "own sparkline", "own line", "own columns",
+                   "own bars", "own hbars", "own stack", "own heatmap", "own calendar", "own matrix", "ring "):
+        assert any(name.startswith(prefix) for name in cases), prefix
+    alone, formats, catalog = (record["charts"][s] for s in ("alone", "formats", "catalog"))
+    assert alone == formats == catalog
+    for entry in record["svgs"]:
+        assert entry["head"].startswith("<svg ") and entry["length"] > 0
+        if "svg" in entry:
+            assert hashlib.sha256(entry["svg"].encode("utf-8")).hexdigest() == entry["sha256"] and len(entry["svg"]) == entry["length"]
+    own = record["svgs"][alone["history calendar own legend 1000"]]["texts"]
+    assert own[-2].endswith(">LESS</text>") and own[-1].endswith(">MORE</text>")
+    ring = record["svgs"][alone["ring 34.5"]]
+    assert 'aria-label="34.5 percent"' in ring["svg"]
+    assert 'aria-label="line chart"' in record["svgs"][alone["own line"]]["head"]
+
+
 MINI_DOM_JS = Path(__file__).resolve().parent / "mini_dom.js"
 MINI_DOM_OBSERVED = r"""
 const D = require(process.argv[1]);

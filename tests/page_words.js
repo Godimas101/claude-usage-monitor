@@ -11,6 +11,11 @@
  *   node tests/page_words.js <webui folder> --worlds a,b     prints each named case's world (what its small server answers)
  *                                                            and steps, for tests/browser/page_probe.js to answer a real
  *                                                            browser the same way
+ *   node tests/page_words.js <webui folder> --stats          prints the statistics pages' views (#99): STATS_CASES, every card
+ *                                                            of Cost & value, Efficiency and History with their top parts
+ *   node tests/page_words.js <webui folder> --record-stats   writes tests/fixtures/page_words_english_stats.json from them, on
+ *                                                            the code at 12245c9 (a copy of it: git archive), refused once it
+ *                                                            exists
  *
  * Both records have since gained one deliberate change, derived from them and never re-recorded (Chris on #98, 2026-11-27):
  * every Overview card subtitle carries its full text in a title. test_webui.py's
@@ -46,8 +51,11 @@ const webui = process.argv[2];
 const RECORD = process.argv.includes("--record");
 const RECORD_MORE = process.argv.includes("--record-more");
 const WORLDS = process.argv.includes("--worlds") ? process.argv[process.argv.indexOf("--worlds") + 1].split(",") : null;
+const STATS = process.argv.includes("--stats");
+const RECORD_STATS = process.argv.includes("--record-stats");
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
 const MORE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_more.json");
+const STATS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_stats.json");
 const INPUTS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "page_words_inputs.json"), "utf8"));
 const NOW = Date.parse(INPUTS.now);
 const WIDTH = 1184;
@@ -70,6 +78,9 @@ const MODEL_PAGES = ["overview", "limits", "cost", "efficiency", "history"];    
 const STAT_PAGES = ["overview", "limits"];
 // The cards each page's view keeps, besides its top parts ("*": every card).
 const KEPT_CARDS = { overview: "*", limits: "*", cost: ["value", "credits"], efficiency: ["pipeline"] };
+// The statistics pages (#99) and the cards their views keep: all of them.
+const STATS_PAGES = ["cost", "efficiency", "history"];
+const STATS_CARDS = { cost: "*", efficiency: "*", history: "*" };
 const TEXT_ATTRS = ["title", "aria-label", "data-tip", "alt", "placeholder"];
 const CHROME = [["brand", ".nm-brand"], ["uplink", "#uplink"], ["age", "#data-age"], ["refresh", "#refresh"], ["nav", "nav.nm-nav"]];
 
@@ -86,6 +97,9 @@ function world() {
     state: clone(INPUTS.state), themes: clone(INPUTS.themes), stateAnswer: undefined, serial: 1,
     reports: { pacing: clone(INPUTS.pacing), cost: clone(INPUTS.cost), history: clone(INPUTS.history), efficiency: clone(INPUTS.efficiency) },
     answers: { pacing: undefined, cost: undefined, history: undefined, efficiency: undefined },
+    // the export route (#99): undefined, the file with its name; "unnamed", the file with no name; "hang", "fail" or
+    // {status}, as a report's; "blob-fail", the file's body cannot be read
+    exportAnswer: undefined,
   };
 }
 const st = (w) => w.state.state;
@@ -258,6 +272,187 @@ const MORE_CASES = [
   }, pages: ["overview", "cost"] },
 ];
 
+/* The statistics pages (#99): Cost & value, Efficiency and History, every card, in every state their words depend on, recorded
+ * into page_words_english_stats.json from the code at 12245c9 before #99 moved their words into the catalog. A case's
+ * `bridge` is the save dialog the app's window offers (pywebview's save_export): its answer, "hang" (never answered),
+ * "throw" or "reject"; without one the page downloads through the export route (the world's exportAnswer). */
+const caseOf = (name) => CASES.concat(MORE_CASES).filter((c) => c.name === name)[0];
+const seg = (name, value) => ({ click: 'button[data-seg="' + name + '"][data-value="' + value + '"]' });
+const OTHER_WINDOWS = ["session", "today", "week", "month", "all"];       // the cycle is the page's own first choice
+const DAY = 24 * HOUR;
+function rows(n, make) { return Array.from({ length: n }, (_, i) => make(i)); }
+function breakdownRows(n, kind) {
+  return rows(n, (i) => {
+    const row = { name: kind + "-" + (i + 1), requests: 40 - i, tokens: 1000000 * (40 - i), cost_usd: 50 - i * 3, share: (50 - i * 3) / 600 };
+    if (kind === "folder") { row.folder = "C:\\Demo\\" + kind + "-" + (i + 1); } else if (kind === "launch") { row.project = "C--Demo-" + kind + "-" + (i + 1); }
+    else { row.model = "claude-" + kind + "-" + (i + 1); }
+    return row;
+  });
+}
+/* Every count the statistics pages show at one: a file, a request, a tool past the ten the chart names, a day of history. */
+function countsOfOne(w) {
+  st(w).ingest.files_done = 1; st(w).ingest.files_total = 1;
+  const c = w.reports.cost;
+  c.monthly = [{ month: "2026-10", requests: 1, tokens: 1, cost_usd: 0.01, multiplier: 0.0001 }];
+  c.breakdowns.by_model = [{ model: "claude-opus-5-5", name: "Opus 5.5", requests: 1, tokens: 1, cost_usd: 0.01, share: 1 }];
+  c.breakdowns.by_folder = breakdownRows(13, "folder");      // one more than the chart shows
+  c.breakdowns.by_thread = { main: { requests: 1, tokens: 1, cost_usd: 0.01 }, subagent: { requests: 1, tokens: 1, cost_usd: 0.01 } };
+  c.breakdowns.haiku = { main: { requests: 1, tokens: 1, cost_usd: 0.01 }, subagent: { requests: 0, tokens: 0, cost_usd: 0 } };
+  c.breakdowns.fast = { requests: 1, cost_usd: 0.01 };
+  c.top_sessions_week = [Object.assign(clone(c.top_sessions_week[0]), { requests: 1, prs: 1, models: ["Opus 5.5"] })];
+  const e = w.reports.efficiency;
+  e.active_days = 1;
+  e.context.requests = 1;
+  Object.assign(e.compactions, { count: 1, auto: 1, manual: 1 });
+  e.tools.builtin = rows(11, (i) => ({ name: ["Bash", "Read", "Edit", "Grep", "Glob", "TodoWrite", "Write", "Task", "WebSearch", "WebFetch", "MultiEdit"][i], count: i === 0 ? 1 : 200 - i * 10 }));
+  e.tools.builtin[10].count = 1;                             // eleven tools: the one past ten is "other", and has one call
+  e.tools.mcp = [{ server: "github", count: 1, tools: 1 }];
+  e.effort = [{ effort: "high", requests: 1, cost_usd: 0.01 }];
+  const h = w.reports.history;
+  const today = h.days[h.days.length - 1].date;
+  h.days = [{ date: today, requests: 1, tokens: 1, output_tokens: 1, cost_usd: 0.01 }];
+  h.hour_weekday = { requests: rows(7, (r) => rows(24, (c) => (r === 2 && c === 16 ? 1 : 0))), cost_usd: rows(7, (r) => rows(24, (c) => (r === 2 && c === 16 ? 0.01 : 0))) };
+  h.streaks = { current_days: 1, longest_days: 1, longest_start: today, longest_end: today };
+  h.busiest_day = { date: today, cost_usd: 0.01, tokens: 1 };
+  h.first_use = iso(NOW - DAY);
+  h.active_days = 1;
+  Object.assign(h.odometer, { total_tokens: 1, output_tokens: 1, requests: 1, cost_usd: 0.01 });
+}
+const STATS_CASES = [
+  { name: "live", pages: STATS_PAGES },
+  // the windows and the toggles
+  ...OTHER_WINDOWS.map((v) => ({ name: "cost-window-" + v, steps: [seg("cost-window", v)], pages: ["cost"] })),
+  { name: "cost-launch-folder", steps: [seg("folder-mode", "launch")], pages: ["cost"] },
+  ...OTHER_WINDOWS.map((v) => ({ name: "efficiency-window-" + v, steps: [seg("efficiency-window", v)], pages: ["efficiency"] })),
+  { name: "history-tokens-requests", steps: [seg("cal-metric", "tokens"), seg("matrix-metric", "requests")], pages: ["history"] },
+  // another window's report on its way: the notes hold their room with hidden text
+  { name: "cost-window-week-pending", steps: [{ answers: { cost: "hang" } }, seg("cost-window", "week")], pages: ["cost"] },
+  { name: "efficiency-window-session-pending", steps: [{ answers: { efficiency: "hang" } }, seg("efficiency-window", "session")], pages: ["efficiency"] },
+  { name: "efficiency-window-week-pending", steps: [{ answers: { efficiency: "hang" } }, seg("efficiency-window", "week")], pages: ["efficiency"] },
+  // the reports' answers
+  { name: "reports-pending", world: (w) => allReports(w, "hang"), pages: STATS_PAGES },
+  { name: "reports-503-busy", world: failWith(503, "statistics are not available right now"), pages: STATS_PAGES },
+  { name: "reports-503-closed", world: failWith(503, "the statistics database could not be opened"), pages: STATS_PAGES },
+  { name: "reports-501", world: failWith(501, "statistics are not available"), pages: STATS_PAGES },
+  { name: "reports-500", world: failWith(500, "internal error"), pages: STATS_PAGES },
+  { name: "reports-400", world: failWith(400, "invalid days: expected a whole number from 7 to 800"), pages: STATS_PAGES },
+  { name: "reports-401", world: failWith(401, "missing or wrong token"), pages: STATS_PAGES },
+  { name: "reports-404", world: failWith(404, "unknown report"), pages: STATS_PAGES },
+  { name: "reports-502", world: failWith(502), pages: STATS_PAGES },
+  { name: "reports-lost", world: (w) => allReports(w, "fail"), pages: STATS_PAGES },
+  { name: "reports-stale", steps: caseOf("reports-stale").steps, pages: STATS_PAGES },
+  { name: "reports-stale-seconds", steps: caseOf("reports-stale-seconds").steps, pages: STATS_PAGES },
+  { name: "cost-pending", world: caseOf("cost-pending").world, pages: ["cost"] },
+  { name: "cost-failed", world: caseOf("cost-failed").world, pages: ["cost"] },
+  { name: "efficiency-failed", world: (w) => { w.answers.efficiency = { status: 500, body: { error: "internal error" } }; }, pages: ["efficiency"] },
+  { name: "history-failed", world: caseOf("history-failed").world, pages: ["history"] },
+  { name: "before-state", world: caseOf("before-state").world, pages: STATS_PAGES },
+  { name: "first-poll-failed", world: caseOf("first-poll-failed").world, steps: caseOf("first-poll-failed").steps, pages: STATS_PAGES },
+  { name: "no-activity", world: caseOf("no-activity").world, pages: STATS_PAGES },
+  // the link, in the pipeline card
+  ...["loading", "stale", "offline", "rate-limited", "no-credentials", "paused", "unknown"].map((code) => ({
+    name: "status-" + code, world: caseOf("status-" + code).world, pages: ["efficiency"] })),
+  { name: "link-lost", steps: caseOf("link-lost").steps, pages: ["efficiency"] },
+  // the plan
+  ...["plan-unknown", "plan-override-unknown", "plan-unknown-named", "cost-pending-no-plan"].map((name) => ({
+    name, world: caseOf(name).world, pages: ["cost", "efficiency"] })),
+  { name: "plan-unknown-named-pending", world: caseOf("plan-unknown-named-pending").world, pages: ["cost"] },
+  { name: "plan-override-detected", world: (w) => {
+    w.state.settings.plan_price_override = 50;
+    Object.assign(w.reports.cost.plan, { price_usd: 50, price_source: "override" });
+    w.reports.cost.value.multiplier = w.reports.cost.value.cycle_cost_usd / 50;
+  }, pages: ["cost", "efficiency"] },
+  { name: "plan-no-projection", world: (w) => { w.reports.cost.value.projected_cycle_cost_usd = null; }, pages: ["cost"] },
+  // the monitor's own data
+  { name: "ingest-running", world: caseOf("ingest-running").world, pages: ["efficiency"] },
+  { name: "ingest-error", world: (w) => { st(w).ingest.last_error = "database is locked"; }, pages: ["efficiency"] },
+  { name: "ingest-never", world: (w) => { Object.assign(st(w).ingest, { last_duration_s: null }); }, pages: ["efficiency"] },
+  { name: "unpriced", world: caseOf("unpriced").world, pages: ["cost", "efficiency"] },
+  { name: "credits-on", world: caseOf("credits-on").world, pages: ["cost"] },
+  // the cost report's other shapes
+  { name: "fast-none", world: (w) => { w.reports.cost.breakdowns.fast = { requests: 0, cost_usd: 0 }; }, pages: ["cost"] },
+  { name: "breakdowns-long", world: (w) => {
+    const b = w.reports.cost.breakdowns;
+    b.by_model = breakdownRows(13, "model");                  // one more than the chart shows
+    b.by_model[12] = { requests: 3, tokens: 9000, cost_usd: 0.5, share: 0.001 };     // no name and no model
+    b.by_folder = breakdownRows(14, "folder");                // two more
+    b.by_project = breakdownRows(15, "launch");               // three more
+  }, pages: ["cost"] },
+  { name: "breakdowns-long-launch", world: (w) => { w.reports.cost.breakdowns.by_project = breakdownRows(15, "launch"); },
+    steps: [seg("folder-mode", "launch")], pages: ["cost"] },
+  { name: "breakdowns-none", world: (w) => {
+    Object.assign(w.reports.cost.breakdowns, { by_model: [], by_folder: [], by_project: [] });
+    w.reports.cost.monthly = [];
+    w.reports.cost.top_sessions_week = [];
+  }, pages: ["cost"] },
+  { name: "windows-closed-and-open", world: (w) => {
+    const win = w.reports.cost.windows;
+    win.session.end = win.session.start;                      // not open
+    win.week.end = null;                                      // open to now
+    w.reports.cost.monthly.forEach((m) => { m.multiplier = null; });        // no plan multiple for a month
+  }, pages: ["cost"] },
+  // the efficiency report's other shapes
+  { name: "tools-many", world: (w) => {
+    const t = w.reports.efficiency.tools;
+    t.builtin = rows(12, (i) => ({ name: ["Bash", "Read", "Edit", "Grep", "Glob", "TodoWrite", "Write", "Task", "WebSearch", "WebFetch", "MultiEdit", "NotebookEdit"][i], count: 1000 - i * 80 }));
+    t.mcp = [];
+    w.reports.efficiency.effort = [];
+  }, pages: ["efficiency"] },
+  { name: "tools-none", world: (w) => {
+    const e = w.reports.efficiency;
+    Object.assign(e.tools, { total: 0, errors: 0, error_rate: null, builtin: [], mcp: [] });
+    Object.assign(e.cache, { fresh_input_tokens: 0, read_tokens: 0, write_tokens: 0, hit_rate: null });
+    Object.assign(e.compactions, { count: 0, auto: 0, manual: 0, per_active_day: null, avg_pre_tokens: null });
+    Object.assign(e.context, { requests: 0, avg: null, p50: null, p95: null, max: null });
+    Object.assign(e.productivity, { lines_added: 0, lines_removed: 0, files_created: 0, commits: 0, pushes: 0, prs: 0, cost_per_pr_usd: null,
+      cost_per_100_lines_usd: null });
+    e.start = null; e.end = null;
+  }, pages: ["efficiency"] },
+  // every count of one (#99's critic 4): the English that has no singular today shows it ("1 requests measured")
+  { name: "counts-one", world: countsOfOne, pages: STATS_PAGES },
+  { name: "counts-one-other-metrics", world: countsOfOne, steps: [seg("cal-metric", "tokens"), seg("matrix-metric", "requests")],
+    pages: ["history"] },
+  // the history report's other shapes
+  { name: "history-sparse", world: (w) => {
+    const h = w.reports.history;
+    h.streaks = { current_days: 0, longest_days: 0, longest_start: null, longest_end: null };
+    h.busiest_day = null;
+    h.first_use = null;
+  }, pages: ["history"] },
+  { name: "compare-britannica", steps: [{ click: 'button[data-cmp="1"]' }], pages: ["history"] },
+  { name: "compare-pages-metres", steps: [{ click: 'button[data-cmp="2"]' }], pages: ["history"] },
+  { name: "compare-pages-km", world: (w) => {
+    w.reports.history.odometer.comparisons = [{ key: "page_stack_m", label: "Stack of printed pages (m)", value: 1234.5 },
+      { key: "war_and_peace", label: "War and Peace (copies)", value: 12.5 }, { key: "britannica", label: "Encyclopaedia Britannica (sets)", value: 3.25 }];
+  }, pages: ["history"] },
+  { name: "compare-unknown", world: (w) => {
+    w.reports.history.odometer.comparisons = [{ key: "moon_trips", label: "Trips to the Moon and back", value: 4.2 }];
+  }, pages: ["history"] },
+  { name: "compare-none", world: (w) => { w.reports.history.odometer.comparisons = [{ key: "war_and_peace", label: "War and Peace (copies)", value: 0 }]; },
+    pages: ["history"] },
+  // the export card's line: the app's save dialog (the bridge) and a plain browser's download (the export route)
+  { name: "export-preparing", bridge: "hang", steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+  { name: "export-saved", bridge: { ok: true, path: "C:\\Users\\demo\\Documents\\claude-usage-daily-2026-10-21.csv" },
+    steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+  { name: "export-saved-json-redrawn", bridge: { ok: true, path: "C:\\Users\\demo\\Documents\\claude-usage-daily-2026-10-21.json" },
+    steps: [{ click: 'button[data-format="json"]' }, { advance: 2000 }], pages: ["history"] },
+  { name: "export-saved-unnamed", bridge: { ok: true }, steps: [{ click: 'button[data-format="json"]' }], pages: ["history"] },
+  { name: "export-cancelled", bridge: { ok: false }, steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+  { name: "export-error", bridge: { ok: false, error: "[Errno 13] Permission denied: 'C:\\\\Users\\\\demo\\\\x.csv'" },
+    steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+  { name: "export-no-answer", bridge: null, steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+  { name: "export-throws", bridge: "throw", steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+  { name: "export-rejects", bridge: "reject", steps: [{ click: 'button[data-format="json"]' }], pages: ["history"] },
+  { name: "export-download-preparing", world: (w) => { w.exportAnswer = "hang"; }, steps: [{ click: 'button[data-format="json"]' }], pages: ["history"] },
+  { name: "export-downloaded", steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+  { name: "export-downloaded-unnamed", world: (w) => { w.exportAnswer = "unnamed"; }, steps: [{ click: 'button[data-format="json"]' }], pages: ["history"] },
+  { name: "export-http-404", world: (w) => { w.exportAnswer = { status: 404, body: { error: "not found" } }; },
+    steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+  // the browser's own words when the request cannot be made (Chromium and WebView2: "Failed to fetch"), shown as they come
+  { name: "export-network-failure", world: (w) => { w.exportAnswer = "fail"; }, steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+  { name: "export-download-failed", world: (w) => { w.exportAnswer = "blob-fail"; }, steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
+];
+
 // ── the page ─────────────────────────────────────────────────────────────────────
 
 // read with LF endings: a checkout may have CRLF, and the page does not depend on it
@@ -296,10 +491,13 @@ function shell(w, look) {
     .replace(/<link id="theme-css"[^>]*>/, '<link id="theme-css" rel="stylesheet" href="/static/themes/' + look.theme + '.css" data-theme="' + look.theme + '">');
 }
 
-function response(status, body, etag) {
-  const text = body === null || body === undefined ? "" : JSON.stringify(body);
-  return { status, ok: status >= 200 && status < 300, headers: { get: (name) => (name.toLowerCase() === "etag" ? etag || null : null) },
-    text: () => Promise.resolve(text), json: () => Promise.resolve(JSON.parse(text)) };
+function response(status, body, etag, disposition) {
+  const text = body === null || body === undefined ? "" : typeof body === "string" ? body : JSON.stringify(body);
+  const headers = { etag: etag || null, "content-disposition": disposition || null };
+  return { status, ok: status >= 200 && status < 300, headers: { get: (name) => headers[name.toLowerCase()] || null },
+    text: () => Promise.resolve(text), json: () => Promise.resolve(JSON.parse(text)),
+    // the file a download hands the browser: blob-fail's body cannot be read (an error with no message of its own)
+    blob: () => (body === "blob-fail" ? Promise.reject(new Error("")) : Promise.resolve({ size: text.length, type: "text/plain" })) };
 }
 
 /* What the small server answers a request: a promise of a response, a rejected one, or one never settled. The state carries
@@ -328,6 +526,15 @@ function answer(w, url, method, headers) {
   }
   if (route === "/api/refresh" && method === "POST") {
     return give(undefined, { ok: true });
+  }
+  if (route === "/api/export") {
+    // the monitor's daily totals as a file (ui/server.py names it by the local day)
+    const fmt = url.searchParams.get("format");
+    const spec = w.exportAnswer;
+    if (spec === "unnamed") { return Promise.resolve(response(200, "date,requests\n")); }
+    if (spec === "blob-fail") { return Promise.resolve(response(200, "blob-fail", null, 'attachment; filename="claude-usage-daily-2026-10-21.' + fmt + '"')); }
+    if (spec !== undefined) { return give(spec); }
+    return Promise.resolve(response(200, "date,requests\n", null, 'attachment; filename="claude-usage-daily-2026-10-21.' + fmt + '"'));
   }
   return Promise.resolve(response(404, { error: "not found" }));
 }
@@ -372,6 +579,8 @@ function load(w, look, problems, opts) {
     setInterval: (fn, ms) => { timers.push({ id: ++timerId, at: clock.now + Number(ms), fn, every: Number(ms) }); return timerId; },
     clearInterval: (id) => { drop(id); },
     open: () => null, scrollTo() {}, focus() {},
+    // a download's link to the file (downloadExport, #99's export line)
+    URL: { createObjectURL: () => "blob:page-words", revokeObjectURL() {} },
   };
   function drop(id) {
     const at = timers.findIndex((t) => t.id === id);
@@ -454,6 +663,7 @@ async function advance(view, ms) {
 async function step(view, s) {
   if (s.state !== undefined) { view.world.stateAnswer = s.state; }
   if (s.reports !== undefined) { allReports(view.world, s.reports); }
+  if (s.answers !== undefined) { Object.assign(view.world.answers, s.answers); }
   if (s.click) { view.doc.querySelector(s.click).click(); await settle(view); }
   if (s.advance) { await advance(view, s.advance); }
 }
@@ -491,11 +701,12 @@ function region(root, rules, memo) {
   return { text, attrs };
 }
 
-/* The page's parts in #main by the keys app.js gives them, or for the two form pages (Settings, About) by their place. */
-function mainParts(doc, page) {
+/* The page's parts in #main by the keys app.js gives them, or for the two form pages (Settings, About) by their place. cards:
+ * the cards each page keeps (KEPT_CARDS, or the statistics record's STATS_CARDS). */
+function mainParts(doc, page, cards) {
   const main = doc.getElementById("main");
   const parts = [];
-  const kept = KEPT_CARDS[page];
+  const kept = (cards || KEPT_CARDS)[page];
   main.children.forEach((el) => {
     if (el.__key === "grid") {
       el.children.forEach((c) => { if (kept === "*" || (kept && kept.indexOf(c.__key) >= 0)) { parts.push(["card:" + c.__key, c]); } });
@@ -508,26 +719,41 @@ function mainParts(doc, page) {
   return parts;
 }
 
-function readView(view, page, withChrome) {
+function readView(view, page, withChrome, cards) {
   const rules = rulesOf(view.look.theme);
   const memo = new Map();
   const out = {};
   if (withChrome) {
     CHROME.forEach(([name, sel]) => { out["chrome:" + name] = region(view.doc.querySelector(sel), rules, memo); });
   }
-  mainParts(view.doc, page).forEach(([name, el]) => { out[name] = region(el, rules, memo); });
+  mainParts(view.doc, page, cards).forEach(([name, el]) => { out[name] = region(el, rules, memo); });
   return out;
 }
 
 /* Gates before its first state: the same view once gates.js has run over it (it comes with the state's theme in the app). */
-async function gatesOver(view, page, withChrome) {
+async function gatesOver(view, page, withChrome, cards) {
   script("themes/gates.js").runInContext(view.box);
   view.box.USAGE_MONITOR_THEME_FX.gates.start();
   await settle(view);
-  return readView(view, page, withChrome);
+  return readView(view, page, withChrome, cards);
 }
 
-async function run(cases) {
+/* The save dialog of the app's window (pywebview's js_api), answering save_export as a case's bridge says. */
+function bridgeOf(answer) {
+  return { api: { save_export: () => {
+    if (answer === "hang") { return new Promise(() => {}); }
+    if (answer === "throw") { throw new Error("the window is closing"); }
+    if (answer === "reject") { return Promise.reject(new Error("the window is closing")); }
+    return Promise.resolve(answer);
+  } } };
+}
+
+/* Each case in each look, each of its pages a fresh page. opts.cards: the cards each page keeps (KEPT_CARDS by default);
+ * opts.chrome: whether a case's first page gives the header and the sidebar too (#98's records; the statistics record leaves
+ * them to those). */
+async function run(cases, opts) {
+  opts = opts || {};
+  const withChrome = opts.chrome !== false;
   const views = {};
   const problems = [];
   const marked = [];
@@ -544,16 +770,17 @@ async function run(cases) {
         const view = load(w, look, seen);
         await settle(view);
         await open(view, page);
+        if (Object.prototype.hasOwnProperty.call(c, "bridge")) { view.box.pywebview = bridgeOf(c.bridge); }
         for (const s of c.steps || []) { await step(view, s); }
         const key = c.name + "|" + look.name + "|" + page;
-        const shown = readView(view, page, i === 0);
+        const shown = readView(view, page, withChrome && i === 0, opts.cards);
         if (look.theme === "gates" && !view.box.USAGE_MONITOR_THEME_FX) {
-          const after = await gatesOver(view, page, i === 0);
+          const after = await gatesOver(view, page, withChrome && i === 0, opts.cards);
           Object.keys(shown).forEach((name) => { shown[name].gates = after[name] ? after[name].text : null; });
         }
         views[key] = shown;
         // a card holding an element marked translate (a name's span): English's cards had none before #98
-        mainParts(view.doc, page).forEach(([name, el]) => {
+        mainParts(view.doc, page, opts.cards).forEach(([name, el]) => {
           if (name.startsWith("card:") && el.querySelectorAll("*").some((d) => d.hasAttribute("translate"))) { marked.push(key + " " + name); }
         });
         seen.forEach((p) => problems.push(key + ": " + p));
@@ -698,14 +925,40 @@ async function main() {
   if (WORLDS) {
     const out = {};
     for (const name of WORLDS) {
-      const c = CASES.concat(MORE_CASES).filter((x) => x.name === name)[0];
+      // a statistics case named as one of #98's ("live", "reports-pending") has its world: only its pages differ
+      const c = CASES.concat(MORE_CASES, STATS_CASES).filter((x) => x.name === name)[0];
       if (!c) { throw new Error("no case " + name); }
       const w = world();
       if (c.world) { c.world(w); }
       out[name] = { state: w.state, reports: w.reports, answers: w.answers, stateAnswer: w.stateAnswer === undefined ? null : w.stateAnswer,
         steps: c.steps || [], pages: c.pages, now: INPUTS.now };
+      if (w.exportAnswer !== undefined) { out[name].exportAnswer = w.exportAnswer; }
+      if (Object.prototype.hasOwnProperty.call(c, "bridge")) { out[name].bridge = c.bridge; }
     }
     process.stdout.write(JSON.stringify(out));
+    return;
+  }
+  if (STATS || RECORD_STATS) {
+    const { views, problems, marked } = await run(STATS_CASES, { cards: STATS_CARDS, chrome: false });
+    const stats = {
+      _about: ["The statistics pages' English before #99 moved their words into the catalog: Cost & value, Efficiency and History, " +
+        "every card and the parts above them, in every look. tests/page_words.js's STATS_CASES (--record-stats) on the code at " +
+        "12245c9 (a copy of it), with TZ=UTC, as the first record. Each view is case|look|page; each region [text, attributes] " +
+        "(and, in Gates before the first state, the text once gates.js has run), as indexes into strings. Never re-recorded."],
+      looks: LOOKS, cases: STATS_CASES.map((c) => ({ name: c.name, pages: c.pages })), ...pack(views),
+    };
+    if (RECORD_STATS) {
+      if (fs.existsSync(STATS_FIXTURE)) {
+        throw new Error(STATS_FIXTURE + " exists: the record is made once, from the code before the change");
+      }
+      if (problems.length) {
+        throw new Error("the page met problems; nothing recorded:\n" + problems.slice(0, 20).join("\n"));
+      }
+      fs.writeFileSync(STATS_FIXTURE, format(stats));
+      process.stdout.write(JSON.stringify({ recorded: STATS_FIXTURE, views: Object.keys(views).length, strings: stats.strings.length }) + "\n");
+      return;
+    }
+    process.stdout.write(JSON.stringify({ ...stats, problems, marked }));
     return;
   }
   if (RECORD_MORE) {
