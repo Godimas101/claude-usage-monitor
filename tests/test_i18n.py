@@ -402,6 +402,21 @@ def test_braces_commands_and_keys_are_held_to_their_rules(tmp_path: Path) -> Non
     assert "cmd.capital: holds a command (commands are placeholders)" in errors
 
 
+def test_commands_are_placeholders(tmp_path: Path) -> None:
+    """#99: Claude Code's /compact, which the Efficiency page's compactions explanation names, is one of the commands the app
+    shows (i18n.COMMANDS): the page inserts it as {command}, and a catalog string that writes it fails the check, at the end
+    of a sentence too ("you ran /compact."). A word that only contains it is not one."""
+    assert "/compact" in i18n.COMMANDS
+    app = (i18n.CATALOG_DIR.parent / "app.js").read_text(encoding="utf-8")
+    assert 'var COMPACT_COMMAND = "/compact";' in app and "command: COMPACT_COMMAND" in app
+    english = json.loads((i18n.CATALOG_DIR / "en.json").read_text(encoding="utf-8"))
+    assert english["efficiency.why.compactions"].endswith("manual means you ran {command}.")
+    held = {"cmd.compact": "Manual means you ran /compact.", "cmd.compact_mid": "Run /compact now"}
+    free = {"ok.compacted": "The /compacted log", "ok.path": "See docs/compact.md", "ok.word": "A compact view"}
+    errors = i18n.check_catalog("en", write_catalogs(tmp_path / "i18n", en={**held, **free})).errors
+    assert sorted({e.split(":")[0] for e in errors}) == sorted(held), errors
+
+
 def test_the_save_dialog_labels_the_app_passes_pass_pywebviews_rule() -> None:
     """The labels are literals in dashboard.py today; the catalog rule covers them once they move to keys ending
     in ".filter"."""

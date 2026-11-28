@@ -5415,3 +5415,167 @@ def test_the_case_check_knows_the_browsers_reset_of_buttons_and_fields(tmp_path:
     assert run.returncode == 0, run.stderr[-2000:]
     assert json.loads(run.stdout) == {"s": "uppercase", "b": "none", "bs": "none", "u": "uppercase", "i": "none", "sel": "none",
                                       "ta": "none", "shown": "REFRESH"}
+
+
+# ── The statistics pages' words (#99): marks, plurals, hidden text, the export line, the capitals ──────────────────────
+
+@ui_only
+def test_names_on_the_statistics_pages_are_marked_outside_english(checks: dict[str, Any]) -> None:
+    """#99: on a French page whose catalog has none of these words, a name is marked translate="no" on its own element (a
+    session's title and folder, a model id, the plan's name, a chart's row of a tool, a model or an effort level) and the
+    monitor's own text is marked as English (the pipeline's last error, nm-data only while it is shown); the page's words for
+    a missing name are English words, not names (Untitled session, None, the row with no name). English keeps the markup it
+    had: no translate mark anywhere."""
+    en, fr = checks["stats99"]["marks"]["en"], checks["stats99"]["marks"]["fr"]
+    assert f'<td class="lead nm-trunc" translate="no" title="Fix the login loop · Opus 5.5 · 1 pull request · subagents 1,00{NB}$">Fix the login loop</td>' in fr["sessions"]
+    assert '<td class="nm-trunc" translate="no" title="C:\\Demo\\atlas-web">atlas-web</td>' in fr["sessions"]
+    assert f'<td class="lead nm-trunc" lang="en" title="Untitled session ·  · subagents 0,00{NB}$">Untitled session</td>' in fr["sessions"]
+    assert '<li translate="no">claude-next-1</li>' in fr["unpriced"] and '<li class="nm-none" lang="en">None</li>' in fr["none"]
+    assert '<b translate="no">MAX 5X</b>' in fr["pipeline"] and '<b lang="en">None</b>' in fr["pipeline"] and "nm-data" not in fr["pipeline"]
+    assert '<b class="nm-data" lang="en">database is locked</b>' in fr["pipelineError"]
+    assert '<td colspan="5" class="r nm-closed" lang="en">Not open</td>' in fr["windowClosed"]
+    assert all(named for label, named, whole in fr["named"][:10]) and fr["named"][10] == ["1 other built-in tools", False, True]
+    assert fr["tools"].count('translate="no"') == 10 and fr["breakdown"] == [["Opus 5.5", True], ["(unknown)", False]]
+    assert fr["effort"].count('<text class="mon-t" translate="no"') == 1
+    # English: as before, no mark of either kind on a name; the last error's class only while it is shown
+    for name, html in en.items():
+        assert "translate=" not in json.dumps(html), name
+    assert '<td class="lead nm-trunc" title="Fix the login loop · Opus 5.5 · 1 pull request · subagents $1.00">Fix the login loop</td>' in en["sessions"]
+    assert "<li>claude-next-1</li>" in en["unpriced"] and '<li class="nm-none">None</li>' in en["none"]
+    assert "<b>MAX 5X</b>" in en["pipeline"] and "<b>None</b>" in en["pipeline"] and '<b class="nm-data">database is locked</b>' in en["pipelineError"]
+    assert not any(named for _, named, _ in en["named"]) and en["breakdown"] == [["Opus 5.5", False], ["(unknown)", False]]
+
+
+@ui_only
+def test_the_statistics_plurals_follow_the_languages_rules(checks: dict[str, Any]) -> None:
+    """#99: each plural sentence of the three pages takes the form its language's rules give the figure as shown: English
+    "1 request" and "2 requests" (and "1 requests" where English always wrote the one form, critic 4); French one for 0, 1
+    and 1.5 (the comparison's unit, whose figure is not rounded), many for a million; Spanish one only for 1; Turkish one and
+    other. The calendar's tooltip, the MCP tooltip's two counts (each its own), the odometer's facts and the comparison's unit
+    are the catalog's forms, never English's in another language."""
+    p = checks["stats99"]["plurals"]
+    en = p["en"]
+    assert en["1"]["tip"] == "WED, OCT 21, 2026: $1.00 API-equivalent, 5 tokens, 1 request"
+    assert en["2"]["tip"] == "WED, OCT 21, 2026: $1.00 API-equivalent, 5 tokens, 2 requests"
+    assert en["0"]["tip"] == "WED, OCT 21, 2026: no activity"
+    assert en["1"]["mcp"] == "github (MCP server): 1 call across 2 tools" and en["2"]["mcp"] == "github (MCP server): 2 calls across 1 tool"
+    assert en["1"]["odometer"] == "<span><b>1</b> requests</span><span><b>0</b> output tokens</span><span><b>$0.00</b> API-equivalent</span><span><b>1</b> active days</span>"
+    assert en["1"]["unit"] == en["2"]["unit"] == "copies of War and Peace"
+    fr = p["fr"]
+    assert fr["0"]["tip"].endswith(": no activity")                                   # no request: the catalog's other sentence
+    assert fr["1"]["tip"].startswith("TIP-ONE ") and fr["2"]["tip"].startswith("TIP-OTHER ") and fr["1000000"]["tip"].startswith("TIP-MANY ")
+    assert fr["1.5"]["tip"].startswith("TIP-OTHER ") and fr["1.5"]["tip"].endswith(" 2")          # shown as 2: rounded, like the figure
+    assert "CALLS-ONE 1" in fr["1"]["mcp"] and "TOOLS-OTHER 2" in fr["1"]["mcp"] and "CALLS-OTHER 2" in fr["2"]["mcp"] and "TOOLS-ONE 1" in fr["2"]["mcp"]
+    assert "REQ-ONE <b>0</b>" in fr["0"]["odometer"] and "DAYS-ONE <b>0</b>" in fr["0"]["odometer"] and "REQ-MANY <b>1" in fr["1000000"]["odometer"]
+    assert (fr["1"]["unit"], fr["1.5"]["unit"], fr["2"]["unit"], fr["1000000"]["unit"]) == ("UNIT-ONE", "UNIT-ONE", "UNIT-OTHER", "UNIT-MANY")
+    es, tr = p["es"], p["tr"]
+    assert es["1"]["tip"].startswith("TIP-ONE ") and es["2"]["tip"].startswith("TIP-OTHER ") and es["1000000"]["tip"].startswith("TIP-MANY ")
+    assert tr["1"]["tip"].startswith("TIP-ONE ") and tr["2"]["tip"].startswith("TIP-OTHER ") and "CALLS-ONE 1" in tr["1"]["mcp"]
+    assert checks["stats99"]["countOf"] == [1, 2, None, 2]
+
+
+@ui_only
+def test_hidden_sizing_text_uses_the_catalogs_words(checks: dict[str, Any]) -> None:
+    """#99: the text that holds a note's room while its report is on its way is the real note's: Efficiency's toolbar note in
+    the form a count of ten takes (the form most counts take; French reads 0 as one, critic 14) over a range as the page
+    writes one, the range's and the count's digits zeroed and the window's own words as they are; the cost toolbar's
+    cost.toolbar.note over the locale's money zeroed; the comparison's the first comparison's words, its unit in the form of
+    ten. In English, the pseudo-locale and French, and on a French page with English's words (marked lang="en")."""
+    h = checks["stats99"]["hidden"]
+    pending = ' data-pending="" aria-hidden="true"'
+    assert h["en"]["efficiency-week"] == [pending, "the last 7 days, OCT 00 - NOV 00, 00 active days"]
+    assert h["en"]["efficiency-session"] == [pending, "this session, 00 active days"]
+    assert h["en"]["cost"] == [pending, "the last 7 days, $000.00 API-equivalent at list prices"]
+    assert ('<div class="nm-cmp-u" data-pending="" aria-hidden="true">copies of War and Peace</div><p class="nm-cmp-t" data-pending="" '
+            'aria-hidden="true">Everything Claude has written back to you, thinking included, would fill this many copies.</p>') in h["en"]["compare"]
+    # the pseudo-locale's own forms around English's window words (its catalog here has only the notes): marked as English
+    assert h["pseudo"]["efficiency-week"] == [pending + ' lang="en"', "[OTHER the last 7 days, OCT 00 - NOV 00, 00]"]
+    assert h["pseudo"]["efficiency-session"] == [pending + ' lang="en"', "[OTHER this session, 00]"]
+    fr = h["fr"]
+    assert fr["efficiency-week"] == [pending, f"OTHER les 7 derniers jours, 00 OCT. - 00 NOV., 00"]
+    assert fr["efficiency-session"] == [pending, "OTHER cette session, 00"]
+    assert fr["cost"] == [pending, f"les 7 derniers jours : 000,00{NB}$ en équivalent API"]
+    assert ">exemplaires de Guerre et Paix</div>" in fr["compare"] and ">Tout ce que Claude vous a répondu remplirait autant d&#39;exemplaires.</p>" in fr["compare"]
+    english = h["frEnglish"]
+    assert english["efficiency-week"] == [pending + ' lang="en"', "the last 7 days, 00 OCT. - 00 NOV., 00 active days"]
+    assert ' lang="en">copies of War and Peace</div>' in english["compare"]
+
+
+@ui_only
+def test_the_export_line_is_one_sentence_each_time(checks: dict[str, Any]) -> None:
+    """#99: the export card's line is one catalog sentence for each thing that can happen, in natural case (Nostromo and Night
+    City set the capitals; English shows as before, the record holds it): the file's path, the name of a download and the save
+    dialog's own error (Python's, #102's) as they came in the path's span (lang="en" translate="no"); a reason the page words
+    (the file you chose, unknown error, the monitor's refusal by its status, a download that failed) in the same span as
+    words: no translate mark, and its language marked only where it is not the line's; the browser's own text when the
+    request could not be made ("Failed to fetch", #99's decision 6) as it came, as English. The line's element is marked with
+    the language of its words."""
+    en = checks["stats99"]["exportLines"]["en"]
+    path = '<span class="nm-path" lang="en" translate="no">'
+    assert en["preparing-saved"] == ["Preparing CSV\u2026", "en"]
+    assert en["saved"] == [f"Saved CSV to {path}C:\\Users\\demo\\x.csv</span>", "en", False, True, None]
+    assert en["chosen"][:3] == ['Saved CSV to <span class="nm-path">the file you chose</span>', "en", False]
+    assert en["cancelled"][:3] == ["Export cancelled", "en", False]
+    assert en["error"][:3] == [f"Not saved: {path}[Errno 13] Permission denied</span>", "en", True]
+    assert en["unknown"][:3] == ['Not saved: <span class="nm-path">unknown error</span>', "en", True]
+    assert en["throws"][:3] == en["rejects"][:3] == ["Not saved: the save dialog could not open", "en", True]
+    assert en["downloaded"] == [f"Downloaded {path}claude-usage-daily-2026-10-21.json</span>", "en", False]
+    assert en["refused"] == ['Not saved: <span class="nm-path">the monitor answered 404</span>', "en", True]
+    assert en["network"] == [f"Not saved: {path}Failed to fetch</span>", "en", True]
+    assert en["unreadable"] == ['Not saved: <span class="nm-path">the download failed</span>', "en", True]
+    english = ENGLISH_CATALOG
+    for key in ("preparing", "saved", "chosen_file", "cancelled", "failed", "no_dialog", "downloaded", "reason_unknown", "reason_http", "reason_download"):
+        text = english["history.export." + key]
+        assert text[:1].islower() or text == text[:1] + text[1:].lower().replace("csv", "CSV") or "{" in text, key   # natural case, not capitals
+    # a French page with English's words: the line's element is marked, the phrase inside it is not (it is the line's language)
+    fr = checks["stats99"]["exportLines"]["fr"]
+    assert fr["saved"][1:] == ["en", False, True, "en"] and fr["chosen"][0] == en["chosen"][0] and fr["refused"] == en["refused"]
+    # the French line, an English reason: the reason's span says so, and is still never translate="no"
+    own = checks["stats99"]["exportLines"]["frOwn"]
+    assert own["refused"] == ['Non enregistré : <span class="nm-path" lang="en">the monitor answered 404</span>', "fr", True]
+    assert own["chosen"][:2] == ['CSV enregistré dans <span class="nm-path" lang="en">the file you chose</span>', "fr"]
+    assert own["error"][0] == f"Non enregistré : {path}[Errno 13] Permission denied</span>" and own["error"][4] is None
+    for lines in (en, fr, own):
+        for name, line in lines.items():
+            assert line[0].count('translate="no"') == (name in ("saved", "error", "downloaded", "network")), name
+
+
+@ui_only
+def test_the_new_capitals_come_from_css_on_the_statistics_pages(checks: dict[str, Any]) -> None:
+    """#99 (plan 1.6): the words the page wrote in capitals and now writes in natural case get their capitals from the looks'
+    stylesheets, by classes, attributes and :not() only (tests/css_case.js reads them): the windows table's row labels and its
+    "Not open", the pipeline card's rows (Nostromo's new rule; Night City sets every row's value in capitals already) and a
+    model list's "None", in Nostromo, Night City and Edgerun; Gates shows them as written. A session's title stays data in its
+    own case everywhere, and the pipeline's last error (the monitor's own text, nm-data) stays as it came in Nostromo, as it
+    did, and in capitals in Night City, as it was."""
+    caps = checks["stats99"]["caps"]
+    assert set(caps) == {"nostromo", "night_city", "edgerun", "gates-dark", "gates-light"}
+    for look, found in caps.items():
+        gates = look.startswith("gates")
+        up = "none" if gates else "uppercase"
+        assert found["windowLabel"] == [up, "Today"] and found["notOpen"] == [up, "Not open"], look
+        assert found["pipelineLabel"] == [up, "Link"] and found["pipelineLink"] == [up, "Uplink live"], look
+        assert found["pipelineNone"] == [up, "None", None] and found["none"] == [up, "None"], look
+        assert found["sessionTitle"] == ["none", "Fix the login loop"], look
+        error = "none" if look in ("nostromo", "gates-dark", "gates-light") else "uppercase"
+        assert found["pipelineError"] == [error, "database is locked"], look
+    rules = [line for theme in ("nostromo", "night_city", "gates") for line in THEME_CSS[theme].splitlines()
+             if re.search(r"nm-closed|nm-none|nm-data|data-card=\"(?:windows|pipeline)\"\] \.nm-(?:table|kv)", line) and "text-transform" in line]
+    assert len(rules) == 7, rules                       # Nostromo's three, Night City's three, Gates' one
+    assert not any(re.search(r":(?!not\()[a-z-]+", line.split("{")[0]) for line in rules), rules     # classes, attributes and :not() alone
+
+
+@ui_only
+def test_english_on_a_french_page_is_marked_on_the_statistics_pages(page_words: dict[str, Any]) -> None:
+    """#99: on a French page whose catalog has none of these words, every English word of Cost & value, Efficiency and History
+    sits in an element marked lang="en" (a name in one marked translate="no"), live, in Nostromo and Night City; what has no
+    mark is the page's own French figures, dates and durations. Charts' SVG text is left out (its labels are formats and
+    names)."""
+    unmarked = page_words["entrance"]["unmarkedStats"]
+    assert set(unmarked) == {f"{look}|fr|live|{page}" for look in ("nostromo", "night_city") for page in ("cost", "efficiency", "history")}
+    texts = [value for value in ENGLISH_CATALOG.values() for value in (value.values() if isinstance(value, dict) else [value])]
+    english = {word.lower() for text in texts for word in re.findall(r"[A-Za-z]{4,}", text)}
+    for key, found in unmarked.items():
+        assert found, key                                                   # the figures are there to read
+        words = [text for text in found if {word.lower() for word in re.findall(r"[A-Za-z]{4,}", text)} & english]
+        assert not words, (key, words)

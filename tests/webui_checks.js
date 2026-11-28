@@ -2768,4 +2768,245 @@ function gatesWords(page, theme) {
   };
 }
 
-failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });
+// ── the statistics pages' words (#99) ──────────────────────────────────────────────────────────────────────────────────
+// Cost & value, Efficiency and History on an English page and on a French one (fr-FR) whose catalog has none of their words, or
+// a test catalog's: the marks of names and of English, the plural forms by each language's rules, the hidden sizing text, the
+// export card's line, and the case each look's stylesheets give the words the page writes in natural case.
+const STATS_FRENCH = { setting: "fr", language: "fr", system: "fr", format: "fr-FR", clock: 24, offered: ["en", "fr"] };
+const statsMeta = (locale) => (sel) => (sel === 'meta[name="monitor-locale"]' ? { getAttribute: (k) => (k === "content" ? JSON.stringify(locale) : null) } : null);
+// a page in a language: its locale, and a catalog with the given strings (English's behind them)
+function statsPage(locale, strings, query) {
+  const meta = statsMeta(locale);
+  const loaded = load((sel) => meta(sel) || (query ? query(sel) : null), { MonitorI18n: { language: locale.language, strings: strings || {}, fallback: EN_CATALOG.fallback } });
+  loaded.api.S.nextCharts = {};
+  return loaded;
+}
+// every chart a page part asked for, drawn at 600 px: its svg markup
+function drawnCharts(P) {
+  const svgs = Object.keys(P.S.nextCharts).map((id) => P.S.nextCharts[id].build(600));
+  P.S.nextCharts = {};
+  return svgs;
+}
+const ariaLabels = (svg) => (svg.match(/aria-label="[^"]*"/g) || []).map((a) => a.slice(12, -1));
+const STATS_STATE = (extra) => Object.assign({
+  status: "live", usage_fetched_at: "2026-10-21T16:10:05Z", updated_at: "2026-10-21T16:12:00Z",
+  ingest: { running: false, files_done: 4210, files_total: 4210, last_duration_s: 0.42, last_error: null },
+  plan: { name: "Max 5x", monthly_price_usd: 100, subscription_type: "max" }, unpriced_models: [], windows: {},
+}, extra || {});
+const SESSIONS = [
+  { title: "Fix the login loop", project: "C:\\Demo\\atlas-web", project_name: "atlas-web", cost_usd: 12, requests: 3, models: ["Opus 5.5"], prs: 1, subagent_cost_usd: 1 },
+  { title: null, project: "C:\\Demo\\atlas-api", project_name: "atlas-api", cost_usd: 1, requests: 1, models: [], prs: 0, subagent_cost_usd: 0 },
+];
+const TOOLS = ["Bash", "Read", "Edit", "Grep", "Glob", "Write", "TodoWrite", "Task", "WebSearch", "WebFetch", "MultiEdit"]
+  .map((name, i) => ({ name, count: 100 - i }));
+
+async function stats99() {
+  const result = {};
+  const english = statsPage({ setting: "en", language: "en", system: "en", format: "en-US", clock: 12, offered: ["en"] });
+  const french = statsPage(STATS_FRENCH);
+
+  // ── the marks: names (translate="no") and English (lang="en") on the French page; English's markup as it was ──
+  const marks = (L) => {
+    const P = L.api;
+    P.S.data = { state: STATS_STATE(), settings: {} };
+    const out = {
+      sessions: P.sessionsTable(SESSIONS),
+      unpriced: P.notPricedCard({ unpriced_models: ["claude-next-1"] }),
+      none: P.notPricedCard({ unpriced_models: [] }),
+      pipeline: P.pipelineCard(STATS_STATE()),
+      pipelineError: P.pipelineCard(STATS_STATE({ ingest: { running: false, files_done: 1, files_total: 1, last_duration_s: 1, last_error: "database is locked" } })),
+      windowClosed: P.windowRow("session", { start: "2026-10-21T16:00:00Z", end: "2026-10-21T16:00:00Z" }),
+      tools: L.charts.hbars(P.toolRows(TOOLS), { width: 400, label: "t" }),
+      named: P.toolRows(TOOLS).map((r) => [r.label, !!r.name, !!r.whole]),
+      breakdown: P.breakdownList([{ name: "Opus 5.5", model: "claude-opus-5-5", cost_usd: 1, share: 1, requests: 1, tokens: 1 },
+        { cost_usd: 1, share: 0, requests: 1, tokens: 1 }], "model", "model").list.map((r) => [r.label, !!r.name]),
+    };
+    const d = P.skelEfficiency();
+    d.effort = [{ effort: "high", requests: 2, cost_usd: 1 }];
+    const e = P.statEntry("efficiency", { window: "cycle" });
+    P.efficiencyCards(d, e, "ready");
+    out.effort = drawnCharts(P).filter((svg) => svg.indexOf("Cost by effort level") >= 0)[0] || "";
+    P.S.data = null;
+    return out;
+  };
+  result.marks = { en: marks(english), fr: marks(french) };
+
+  // ── the plural forms: each language's own rules pick the form, by the figure as it is shown ──
+  const forms = (prefix, categories) => {
+    const out = {};
+    categories.forEach((c) => { out[c] = prefix + "-" + c.toUpperCase() + " {count}"; });
+    return out;
+  };
+  const pluralStrings = (categories) => ({
+    "history.calendar.tip": Object.fromEntries(categories.map((c) => [c, "TIP-" + c.toUpperCase() + " {day} {cost} {tokens} {count}"])),
+    "efficiency.mcp.calls": forms("CALLS", categories), "efficiency.mcp.tools": forms("TOOLS", categories),
+    "history.odometer.requests": forms("REQ", categories), "history.odometer.active_days": forms("DAYS", categories),
+    "history.compare.war_and_peace.unit": Object.fromEntries(categories.map((c) => [c, "UNIT-" + c.toUpperCase()])),
+  });
+  const plurals = (L, counts) => {
+    const P = L.api;
+    const out = {};
+    for (const n of counts) {
+      const h = P.skelHistory();
+      h.days = [{ date: "2026-10-21", requests: n, tokens: 5, cost_usd: 1 }];
+      h.odometer.requests = n;
+      h.active_days = n;
+      h.odometer.comparisons = [{ key: "war_and_peace", value: n, label: "x" }];
+      const he = P.statEntry("history");
+      he.data = h;
+      P.S.nextCharts = {};
+      const page = P.historyPage();
+      const odometer = page.cards.filter((p) => p.key === "odometer")[0].html;
+      const tips = drawnCharts(P).map(ariaLabels).reduce((a, b) => a.concat(b), []);
+      const d = P.skelEfficiency();
+      d.tools.mcp = [{ server: "github", count: n, tools: n === 1 ? 2 : 1 }];
+      P.efficiencyCards(d, P.statEntry("efficiency", { window: "cycle" }), "ready");
+      const mcp = drawnCharts(P).map(ariaLabels).reduce((a, b) => a.concat(b), []).filter((t) => t.indexOf("github") === 0);
+      out[String(n)] = {
+        tip: tips.filter((t) => t.indexOf("2026") >= 0)[0] || "",
+        odometer: (odometer.match(/<div class="nm-odo-facts">(.*?)<\/div>/) || [])[1] || "",
+        mcp: mcp[0] || "", unit: P.comparisonList(h.odometer).map((c) => c.u)[0] || "",
+      };
+      he.data = null;
+    }
+    return out;
+  };
+  result.plurals = {
+    en: plurals(english, [0, 1, 2]),
+    fr: plurals(statsPage(STATS_FRENCH, pluralStrings(["one", "many", "other"])), [0, 1, 1.5, 2, 1000000]),
+    es: plurals(statsPage({ setting: "es", language: "es", system: "es", format: "es-ES", clock: 24, offered: ["en", "es"] },
+      pluralStrings(["one", "many", "other"])), [1, 2, 1000000]),
+    tr: plurals(statsPage({ setting: "tr", language: "tr", system: "tr", format: "tr-TR", clock: 24, offered: ["en", "tr"] },
+      pluralStrings(["one", "other"])), [1, 2]),
+  };
+  result.countOf = [english.api.countOf(1.4), english.api.countOf(1.5), english.api.countOf(null), english.api.countOf("2")];
+
+  // ── the hidden sizing text: the real note's words and formats, its range's and count's digits zeroed ──
+  const hidden = (L) => {
+    const P = L.api;
+    const out = {};
+    for (const pick of ["week", "session"]) {
+      P.S.ui.efficiencyWindow = pick;
+      P.S.stats = {};
+      const toolbar = P.efficiencyPage().cards.filter((p) => p.key === "toolbar")[0].html;
+      out["efficiency-" + pick] = (toolbar.match(/<span class="nm-toolbar-n"([^>]*)>([^<]*)</) || []).slice(1);
+    }
+    P.S.ui.efficiencyWindow = "cycle";
+    out.cost = (P.costToolbar("week", null, false).match(/<span class="nm-toolbar-n"([^>]*)>([^<]*)</) || []).slice(1);
+    P.S.cmpList = null;
+    P.updateCompare();
+    out.compare = L.elements.compare ? L.elements.compare.innerHTML : "";
+    return out;
+  };
+  const compareHost = (L) => {
+    L.elements.compare = element("compare");
+    L.elements.compare.contains = () => false;
+    return L;
+  };
+  const withCompare = (locale, strings) => {
+    let host = null;
+    const L = statsPage(locale, strings, (sel) => (sel === "#compare" ? host : null));
+    host = compareHost(L).elements.compare;
+    return L;
+  };
+  const fakeForms = {
+    "efficiency.toolbar.note_range": { one: "ONE {window}, {range}, {count}", many: "MANY {window}, {range}, {count}", other: "OTHER {window}, {range}, {count}" },
+    "efficiency.toolbar.note": { one: "ONE {window}, {count}", many: "MANY {window}, {count}", other: "OTHER {window}, {count}" },
+    "window.week.phrase": "les 7 derniers jours", "window.session.phrase": "cette session",
+    "cost.toolbar.note": "{window} : {amount} en équivalent API",
+    "history.compare.war_and_peace.unit": { one: "exemplaire de Guerre et Paix", many: "d'exemplaires de Guerre et Paix", other: "exemplaires de Guerre et Paix" },
+    "history.compare.war_and_peace.text": "Tout ce que Claude vous a répondu remplirait autant d'exemplaires.",
+  };
+  const pseudoForms = {
+    "efficiency.toolbar.note_range": { one: "[ONE {window}, {range}, {count}]", other: "[OTHER {window}, {range}, {count}]" },
+    "efficiency.toolbar.note": { one: "[ONE {window}, {count}]", other: "[OTHER {window}, {count}]" },
+  };
+  result.hidden = {
+    en: hidden(withCompare({ setting: "en", language: "en", system: "en", format: "en-US", clock: 12, offered: ["en"] })),
+    pseudo: hidden(withCompare({ setting: "system", language: "pseudo", system: "en", format: "en-US", clock: 12, offered: ["en"] }, pseudoForms)),
+    fr: hidden(withCompare(STATS_FRENCH, fakeForms)),
+    frEnglish: hidden(withCompare(STATS_FRENCH)),
+  };
+
+  // ── the export card's line: one catalog sentence each time, the path or Python's error as it came, a page phrase as words ──
+  const exportLines = async (L) => {
+    const P = L.api;
+    const b = L.box;
+    const status = element("export-status");
+    L.elements["export-status"] = status;
+    b.URL = { createObjectURL: () => "blob:x", revokeObjectURL: () => {} };
+    b.document.createElement = (tag) => Object.assign(element(tag), { click() {}, remove() {} });
+    b.document.body.appendChild = () => {};
+    const out = {};
+    const bridges = {
+      saved: () => Promise.resolve({ ok: true, path: "C:\\Users\\demo\\x.csv" }), chosen: () => Promise.resolve({ ok: true }),
+      cancelled: () => Promise.resolve({ ok: false }), error: () => Promise.resolve({ ok: false, error: "[Errno 13] Permission denied" }),
+      unknown: () => Promise.resolve(null), throws: () => { throw new Error("closing"); }, rejects: () => Promise.reject(new Error("closing")),
+    };
+    for (const [name, save] of Object.entries(bridges)) {
+      b.pywebview = { api: { save_export: save } };
+      P.exportData("csv");
+      out["preparing-" + name] = [P.S.exportStatus.html, P.S.exportStatus.lang];
+      await settle();
+      out[name] = [P.S.exportStatus.html, P.S.exportStatus.lang, P.S.exportStatus.error, status.innerHTML === P.S.exportStatus.html,
+        status.getAttribute("lang")];
+    }
+    b.pywebview = undefined;
+    const downloads = {
+      downloaded: () => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'attachment; filename="claude-usage-daily-2026-10-21.json"' },
+        blob: () => Promise.resolve({}) }),
+      refused: () => Promise.resolve({ ok: false, status: 404, headers: { get: () => null } }),
+      network: () => Promise.reject(new TypeError("Failed to fetch")),
+      unreadable: () => Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, blob: () => Promise.reject(new Error("")) }),
+    };
+    for (const [name, fetch] of Object.entries(downloads)) {
+      b.fetch = fetch;
+      P.exportData("json");
+      await settle();
+      out[name] = [P.S.exportStatus.html, P.S.exportStatus.lang, P.S.exportStatus.error];
+    }
+    return out;
+  };
+  result.exportLines = {
+    en: await exportLines(statsPage({ setting: "en", language: "en", system: "en", format: "en-US", clock: 12, offered: ["en"] })),
+    fr: await exportLines(statsPage(STATS_FRENCH)),
+    frOwn: await exportLines(statsPage(STATS_FRENCH, { "history.export.failed": "Non enregistré : {reason}", "history.export.saved": "{format} enregistré dans {path}" })),
+  };
+
+  // ── the case each look gives the words written in natural case (the four rules), from the page's own markup ──
+  const shell = fs.readFileSync(path.join(webui, "index.html"), "utf8");
+  const P = english.api;
+  P.S.data = { state: STATS_STATE(), settings: {} };
+  const cardOf = (key, body) => '<section class="nm-card" data-card="' + key + '"><div class="nm-card-in">' + body + "</div></section>";
+  const markup = cardOf("windows", '<table class="nm-table"><tbody>' + P.windowRow("today", { start: "2026-10-21T00:00:00Z", end: null, tokens: {} }) +
+      P.windowRow("session", { start: "2026-10-21T16:00:00Z", end: "2026-10-21T16:00:00Z" }) + "</tbody></table>") +
+    P.pipelineCard(STATS_STATE()) +
+    P.pipelineCard(STATS_STATE({ ingest: { running: false, files_done: 1, files_total: 1, last_duration_s: 1, last_error: "database is locked" } }))
+      .replace('data-card="pipeline"', 'data-card="pipeline" id="pipeline-error"') +
+    P.notPricedCard({ unpriced_models: [] }) + cardOf("sessions", P.sessionsTable(SESSIONS));
+  P.S.data = null;
+  const targets = {
+    windowLabel: '[data-card="windows"] td.lead', notOpen: '[data-card="windows"] td.nm-closed', pipelineLabel: '[data-card="pipeline"] .nm-kv span',
+    pipelineError: "#pipeline-error .nm-kv b.nm-data",
+    pipelineLink: '[data-card="pipeline"] .nm-kv b', none: ".nm-supp li.nm-none", sessionTitle: '[data-card="sessions"] td.lead.nm-trunc',
+  };
+  result.caps = {};
+  for (const [look, set] of Object.entries(CASE_LOOKS)) {
+    const rules = caseRules(set.theme);
+    const doc = DOM.createDocument(shell);
+    doc.documentElement.setAttribute("data-theme", set.theme);
+    doc.documentElement.setAttribute("data-variant", set.variant);
+    doc.querySelector("#main").innerHTML = markup;
+    result.caps[look] = {};
+    for (const [name, selector] of Object.entries(targets)) {
+      const el = doc.querySelector(selector);
+      result.caps[look][name] = el ? [caseOf(el, rules).value, el.textContent] : null;
+    }
+    // the last error's value with no error: the sixth row of the first pipeline card
+    const none = doc.querySelector('[data-card="pipeline"]').querySelectorAll(".nm-kv b")[5];
+    result.caps[look].pipelineNone = none ? [caseOf(none, rules).value, none.textContent, none.getAttribute("class")] : null;
+  }
+  out.stats99 = result;
+}
+
+failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });

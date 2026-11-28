@@ -857,9 +857,10 @@ const norm = (text) => String(text || "").replace(/\s+/g, " ").trim();
  * English and on a French page with English's words. Nostromo's typer types an element's first text node
  * (FX.text.firstText), Night City's decoder its own text nodes (FX.text.directText): words that sit in a child instead (a span
  * for a name or a language) show at once while the rest moves. Gives what was checked, each element whose animated text
- * is not all of its text, and on the French page's Overview and Limits the text that carries no mark (unmarkedText). */
+ * is not all of its text, and on the French page's Overview and Limits the text that carries no mark (unmarkedText), and
+ * live on Cost & value, Efficiency and History (#99) the same, apart (unmarkedStats). */
 async function entrance(problems) {
-  const out = { checked: {}, untyped: [], unmarked: {} };
+  const out = { checked: {}, untyped: [], unmarked: {}, unmarkedStats: {} };
   const runs = [];
   for (const lang of ["en", "fr"]) {
     ALL_PAGES.forEach((page) => runs.push({ lang, caseName: "live", page }));
@@ -896,6 +897,9 @@ async function entrance(problems) {
       }
       if (r.lang === "fr" && STAT_PAGES.indexOf(r.page) >= 0) {
         out.unmarked[key] = unmarkedText(main);
+      }
+      if (r.lang === "fr" && r.caseName === "live" && STATS_PAGES.indexOf(r.page) >= 0) {
+        out.unmarkedStats[key] = unmarkedText(main);           // #99's pages
       }
     }
   }
