@@ -26,6 +26,13 @@
  * mon-cell (mon-l0 .. mon-l4 heat levels, is-today) mon-pip mon-col mon-row mon-seg (mon-s-main, mon-s-alt,
  * mon-s-dim) mon-item (anything that takes a tooltip and keyboard focus) mon-hit (invisible hit area).
  *
+ * Words: the page passes every chart's label, rows, ticks and legend in its language. charts.js's own words, used only
+ * where the page gives none (a builder's name, a ring's, a row's "{label}: {value}", the calendar's legend), come from the
+ * catalog (window.MonitorI18n, the chart.* keys, #99), English's where the page's language has none, and English as
+ * written here on a page with no catalog. The calendar's weekday column, the matrix's row labels and the line chart's y
+ * labels take the width their labels need (at least what English always had), and outside English a line chart leaves
+ * out an x label that would overlap another. English draws every chart as it did before (tests/fixtures/charts_english.json).
+ *
  * Accessibility: an item is `.mon-item` with an aria-label (the tooltip text) and a roving tabindex, so
  * one Tab stop enters a chart and the arrow keys move between its items; the tooltip shows on hover and
  * on focus. bind() wires the tooltip and the arrow keys once for a whole container.
@@ -41,6 +48,11 @@
   var MONTHS = FORMATS ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return FORMATS.upper(FORMATS.month(i)); }) :
     ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
   var ROW_DAYS = FORMATS ? [0, 2, 4].map(function (i) { return FORMATS.upper(FORMATS.weekday(i)); }) : ["MON", "WED", "FRI"];
+  // A page in English's formats (or none: the script tests; the pseudo-locale's are English's too). It keeps the code it
+  // had before #99 where another language's labels need more (the line chart's x labels).
+  var ENGLISH = !FORMATS || !!FORMATS.english;
+  // The catalog (/static/i18n/<lang>.js, loaded before this file, #87): the words charts.js writes itself (#99).
+  var I18N = root.MonitorI18n || null;
   // One character of chart text in px, generously: a theme may uppercase and space it (Nostromo's is 7.7). Only the
   // estimate: textWidth() asks the page for the real width and falls back to this where there is no page to ask.
   var CHAR_W = 7.9;
@@ -116,6 +128,34 @@
     });
   }
 
+  // ── words ─────────────────────────────────────────────────────────────────────
+
+  function own(obj, key) {
+    return !!obj && Object.prototype.hasOwnProperty.call(obj, key) && typeof obj[key] === "string";
+  }
+
+  /* charts.js's own words for key, as { text, lang }: the page's language, else English's (en.json, through the catalog's
+   * fallback), else `english`, the same English, for a page with no catalog (the script tests). The words a page passes
+   * (a chart's label, its rows, a legend) always come first: these are the fallbacks. */
+  function word(key, english) {
+    if (I18N && I18N.language !== "en" && own(I18N.strings, key)) {
+      return { text: I18N.strings[key], lang: I18N.language };
+    }
+    return { text: I18N && own(I18N.fallback, key) ? I18N.fallback[key] : english, lang: "en" };
+  }
+
+  /* A word in the capitals of the language it comes from (as app.js's tUpper: a chart's label). */
+  function capitals(w) {
+    return FORMATS ? FORMATS.upper(w.text, w.lang) : String(w.text).toUpperCase();
+  }
+
+  /* text with its {named} placeholders filled from values. */
+  function fill(text, values) {
+    return String(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) {
+      return Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : whole;
+    });
+  }
+
   // ── measuring text ────────────────────────────────────────────────────────────
 
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -158,6 +198,11 @@
     } catch (e) {
       return -1;
     }
+  }
+
+  /* The px width of the widest of texts, as textWidth() measures each. */
+  function widest(texts, chart) {
+    return (texts || []).reduce(function (a, s) { return Math.max(a, textWidth(s, chart, false)); }, 0);
   }
 
   /* A label cut to at most `maxPx` wide. A label that does not fit loses its middle, not its end: the end is
@@ -217,7 +262,7 @@
   function open(cls, w, h, label, o) {
     o = o || {};
     return '<svg class="mon-chart ' + cls + '" viewBox="0 0 ' + f1(w) + " " + f1(h) + '" preserveAspectRatio="' + (o.par || "xMinYMin meet") +
-      '" role="' + (o.role || "img") + '" aria-label="' + esc(label || "chart") + '"' + (o.nav ? ' data-nav="' + o.nav + '"' : "") +
+      '" role="' + (o.role || "img") + '" aria-label="' + esc(label || word("chart.label.chart", "chart").text) + '"' + (o.nav ? ' data-nav="' + o.nav + '"' : "") +
       (o.cols ? ' data-cols="' + o.cols + '"' : "") + ">";
   }
 
@@ -267,7 +312,7 @@
       return [x, y];
     });
     var tips = opts.tips || null;
-    var out = open("mon-spark", w, h, opts.label || "trend", { par: "none", role: tips ? "group" : "img", nav: tips ? "list" : "" });
+    var out = open("mon-spark", w, h, opts.label || word("chart.label.trend", "trend").text, { par: "none", role: tips ? "group" : "img", nav: tips ? "list" : "" });
     [top, (top + base) / 2, base].forEach(function (y) {
       out += '<line class="mon-grid" x1="0" x2="' + f1(w) + '" y1="' + f1(y) + '" y2="' + f1(y) + '" vector-effect="non-scaling-stroke"/>';
     });
@@ -287,6 +332,32 @@
 
   // ── line: time series with markers, a forecast and a "now" line ──────────────
 
+  /* Which x labels a line chart draws, one boolean a tick. English draws every one, as it always has (its labels fit
+   * the page's fonts). Another language's can be wider (French "DIM." "LUN."): the first and the last are kept, and
+   * each label between, in order, is drawn only when it does not overlap one already kept (touching is fine); its grid
+   * line stays. X gives a tick's x; the first label starts there, the last ends there, the others are centred. */
+  function xLabelsShown(ticks, X) {
+    var shown = ticks.map(function () { return true; });
+    if (ENGLISH || ticks.length < 3) {
+      return shown;
+    }
+    var last = ticks.length - 1;
+    var box = function (t, i) {
+      var tw = textWidth(t.label, "mon-linechart", false), x = X(t.t);
+      var l = i === 0 ? x : i === last ? x - tw : x - tw / 2;
+      return { l: l, r: l + tw };
+    };
+    var kept = [box(ticks[0], 0), box(ticks[last], last)];
+    for (var i = 1; i < last; i++) {
+      var b = box(ticks[i], i);
+      shown[i] = kept.every(function (k) { return b.l >= k.r || b.r <= k.l; });
+      if (shown[i]) {
+        kept.push(b);
+      }
+    }
+    return shown;
+  }
+
   /* opts: width, height, label, xMin, xMax, yMin, yMax,
    *   yTicks [{v, label, limit}], xTicks [{t, label}], marks [{t, label}],
    *   series [{kind: "actual" | "forecast" | "ideal", points: [[t, v], ...], tips: [..] or marks: [{i, tip}], markers,
@@ -296,7 +367,10 @@
   function line(opts) {
     opts = opts || {};
     var w = Math.max(200, num(opts.width, 560)), h = Math.max(90, num(opts.height, 170));
-    var left = opts.yTicks && opts.yTicks.length ? 44 : 12, right = 14, top = 14, bottom = opts.xTicks && opts.xTicks.length ? 26 : 10;
+    // the y labels end 8 px left of the plot: 44 px, or more for a wider label (French "100 %"); English's fit in 44
+    var yLabels = (opts.yTicks || []).map(function (t) { return t.label; });
+    var left = yLabels.length ? Math.max(44, Math.ceil(widest(yLabels, "mon-linechart")) + 8) : 12;
+    var right = 14, top = 14, bottom = opts.xTicks && opts.xTicks.length ? 26 : 10;
     var pw = w - left - right, ph = h - top - bottom;
     var x0 = num(opts.xMin, 0), x1 = num(opts.xMax, 1);
     if (x1 <= x0) {
@@ -310,18 +384,19 @@
     function Y(v) { return top + ph - clamp((num(v) - y0) / (y1 - y0), 0, 1) * ph; }
     var series = opts.series || [];
     var hasItems = series.some(function (s) { return (s.tips && s.tips.length) || (s.marks && s.marks.length) || s.endTip; });
-    var out = open("mon-linechart", w, h, opts.label || "line chart", { role: hasItems ? "group" : "img", nav: hasItems ? "list" : "" });
+    var out = open("mon-linechart", w, h, opts.label || word("chart.label.line", "line chart").text, { role: hasItems ? "group" : "img", nav: hasItems ? "list" : "" });
     (opts.yTicks || []).forEach(function (t) {
       var y = Y(t.v);
       out += '<line class="mon-grid' + (t.limit ? " is-limit" : "") + '" x1="' + f1(left) + '" x2="' + f1(w - right) + '" y1="' + f1(y) + '" y2="' + f1(y) + '"/>' +
         '<text class="mon-t is-end" x="' + f1(left - 8) + '" y="' + f1(y + 4) + '">' + esc(t.label) + "</text>";
     });
     var ticks = opts.xTicks || [];
+    var shown = xLabelsShown(ticks, X);
     ticks.forEach(function (t, i) {
       var x = X(t.t);
       var anchor = i === 0 ? "" : i === ticks.length - 1 ? " is-end" : " is-mid";
       out += '<line class="mon-grid" x1="' + f1(x) + '" x2="' + f1(x) + '" y1="' + f1(top) + '" y2="' + f1(top + ph) + '"/>' +
-        '<text class="mon-t' + anchor + '" x="' + f1(x) + '" y="' + f1(h - 8) + '">' + esc(t.label) + "</text>";
+        (shown[i] ? '<text class="mon-t' + anchor + '" x="' + f1(x) + '" y="' + f1(h - 8) + '">' + esc(t.label) + "</text>" : "");
     });
     function pathOf(points) {
       return points.map(function (p) { return f1(X(p[0])) + "," + f1(Y(p[1])); }).join(" ");
@@ -421,7 +496,7 @@
     var vpitch = ph / rows;
     var tips = opts.tips || [];
     var current = opts.current === undefined ? n - 1 : opts.current;
-    var out = open("mon-columns", w, h, opts.label || "columns", { role: tips.length ? "group" : "img", nav: tips.length ? "list" : "" });
+    var out = open("mon-columns", w, h, opts.label || word("chart.label.columns", "columns").text, { role: tips.length ? "group" : "img", nav: tips.length ? "list" : "" });
     list.forEach(function (v, i) {
       var x = i * pitch + gap / 2;
       var tip = tips[i];
@@ -488,19 +563,21 @@
 
   // ── hbars: labelled horizontal bars ──────────────────────────────────────────
 
-  /* rows: [{label, value, text, tip, alt}]. opts: width, rowHeight, labelWidth, fitLabels, valueWidth, max, pips, label.
+  /* rows: [{label, value, text, tip, alt, whole}]. opts: width, rowHeight, labelWidth, fitLabels, valueWidth, max, pips, label.
    * `text` is the right-hand value; `tip` is the tooltip and the accessible name; `alt` uses the second colour.
-   * With fitLabels, labelWidth is the least the label column takes: it grows to the widest label, so none is cut (the
-   * month labels, which a language can write longer than English's: fr-CA "JUILL. 26"). */
+   * A label too wide for its column is cut in its middle (fitLabel: a data name, whole in the row's tip). With fitLabels,
+   * labelWidth is the least the label column takes: it grows to the widest label, so none is cut (the month labels, which
+   * a language can write longer than English's: fr-CA "JUILL. 26"). A `whole` row (the page's own words, from the
+   * catalog: "2 other built-in tools") is never cut either: the column grows to it, the other rows' names keep the cut. */
   function hbars(rows, opts) {
     opts = opts || {};
     rows = rows || [];
     var w = Math.max(220, num(opts.width, 560)), rowH = num(opts.rowHeight, 24), barH = num(opts.barHeight, 10);
     var longest = rows.reduce(function (a, r) { return Math.max(a, textWidth(r.text || "", "mon-hbars", true)); }, 0);
     var labelW = num(opts.labelWidth, clamp(Math.round(w * 0.34), 96, 230)), gap = 10;
-    if (opts.fitLabels) {
-      var widest = rows.reduce(function (a, r) { return Math.max(a, textWidth(r.label, "mon-hbars", false)); }, 0);
-      labelW = Math.max(labelW, Math.ceil(widest) + 2);              // fitLabel cuts a label wider than labelW - 2
+    var fitted = rows.filter(function (r) { return opts.fitLabels || r.whole; }).map(function (r) { return r.label; });
+    if (fitted.length) {
+      labelW = Math.max(labelW, Math.ceil(widest(fitted, "mon-hbars")) + 2);      // fitLabel cuts a label wider than labelW - 2
     }
     var valueW = Math.max(num(opts.valueWidth, 84), Math.ceil(longest) + 2);             // the value text never runs into the bar
     var barW = Math.max(24, w - labelW - valueW - gap * 2);
@@ -509,13 +586,14 @@
     var pips = opts.pips === undefined ? pipsOn : !!opts.pips;
     var pipW = 6, pipGap = 2;
     var cells = Math.max(4, Math.floor((barW + pipGap) / (pipW + pipGap)));
-    var out = open("mon-hbars", w, h, opts.label || "bars", { role: rows.length ? "group" : "img", nav: rows.length ? "list" : "" });
+    var out = open("mon-hbars", w, h, opts.label || word("chart.label.bars", "bars").text, { role: rows.length ? "group" : "img", nav: rows.length ? "list" : "" });
+    var rowWords = word("chart.row", "{label}: {value}").text;
     rows.forEach(function (r, i) {
       var y = i * rowH + 1, cy = y + rowH / 2;
       var v = Math.max(0, num(r.value, 0));
       var frac = max > 0 ? Math.min(1, v / max) : 0;
-      var tip = r.tip || (r.label + (r.text ? ": " + r.text : ""));
-      var fill = r.alt ? "mon-mark-2" : "mon-mark";
+      var tip = r.tip || (r.text ? fill(rowWords, { label: r.label, value: r.text }) : r.label + "");
+      var mark = r.alt ? "mon-mark-2" : "mon-mark";
       out += "<g" + item("mon-row", tip, i, i === 0) + ">";
       out += '<rect class="mon-hit" x="0" y="' + f1(y) + '" width="' + f1(w) + '" height="' + f1(rowH) + '"/>';
       out += '<text class="mon-t" x="0" y="' + f1(cy + 4) + '">' + esc(fitLabel(r.label, labelW - 2, "mon-hbars")) + "</text>";
@@ -525,10 +603,10 @@
         for (var k = 0; k < cells; k++) {
           var px = bx + k * (pipW + pipGap);
           if (k < full) {
-            out += '<rect class="' + fill + '" x="' + f1(px) + '" y="' + f1(by) + '" width="' + pipW + '" height="' + barH + '"/>';
+            out += '<rect class="' + mark + '" x="' + f1(px) + '" y="' + f1(by) + '" width="' + pipW + '" height="' + barH + '"/>';
           } else if (k === full && part > 0.04) {
             out += '<rect class="mon-track" x="' + f1(px) + '" y="' + f1(by) + '" width="' + pipW + '" height="' + barH + '"/>' +
-              '<rect class="' + fill + '" x="' + f1(px) + '" y="' + f1(by) + '" width="' + f1(pipW * part) + '" height="' + barH + '"/>';
+              '<rect class="' + mark + '" x="' + f1(px) + '" y="' + f1(by) + '" width="' + f1(pipW * part) + '" height="' + barH + '"/>';
           } else {
             out += '<rect class="mon-track" x="' + f1(px) + '" y="' + f1(by) + '" width="' + pipW + '" height="' + barH + '"/>';
           }
@@ -536,7 +614,7 @@
       } else {
         out += '<rect class="mon-track" x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(barW) + '" height="' + barH + '"/>';
         if (frac > 0) {
-          out += '<rect class="' + fill + '" x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(Math.max(1.5, barW * frac)) + '" height="' + barH + '"/>';
+          out += '<rect class="' + mark + '" x="' + f1(bx) + '" y="' + f1(by) + '" width="' + f1(Math.max(1.5, barW * frac)) + '" height="' + barH + '"/>';
         }
       }
       out += '<text class="mon-t is-end is-strong" x="' + f1(w) + '" y="' + f1(cy + 4) + '">' + esc(r.text || "") + "</text>";
@@ -556,7 +634,7 @@
     var scale = total > 0 ? total : 1;
     var usable = w - gap * Math.max(0, list.length - 1);
     var tipped = list.some(function (p) { return p.tip; });
-    var out = open("mon-stack", w, h, opts.label || "share", { par: "none", role: tipped ? "group" : "img", nav: tipped ? "list" : "" });
+    var out = open("mon-stack", w, h, opts.label || word("chart.label.share", "share").text, { par: "none", role: tipped ? "group" : "img", nav: tipped ? "list" : "" });
     out += '<rect class="mon-track" x="0" y="0" width="' + f1(w) + '" height="' + f1(h) + '" opacity=".4"/>';
     var x = 0;
     list.forEach(function (p, i) {
@@ -578,7 +656,8 @@
     var angle = p / 100 * Math.PI * 2;
     var x = c + r * Math.sin(angle), y = c - r * Math.cos(angle);
     var large = p > 50 ? 1 : 0;
-    var out = '<svg class="mon-chart mon-ring" viewBox="0 0 ' + size + " " + size + '" role="img" aria-label="' + f1(p) + ' percent">';
+    var out = '<svg class="mon-chart mon-ring" viewBox="0 0 ' + size + " " + size + '" role="img" aria-label="' +
+      esc(fill(word("chart.ring", "{percent} percent").text, { percent: FORMATS ? FORMATS.number(f1(p), { group: false }) : f1(p) })) + '">';
     out += '<circle cx="' + c + '" cy="' + c + '" r="' + f1(r) + '" fill="none" stroke-width="' + stroke + '" class="mon-grid" style="stroke-dasharray:none"/>';
     if (p > 0) {
       var d = p >= 100
@@ -598,7 +677,7 @@
     var rows = grid || [];
     var cols = rows.reduce(function (a, r) { return Math.max(a, r.length); }, 0);
     var w = cols * (cell + gap) - gap, h = rows.length * (cell + gap) - gap;
-    var out = '<svg class="mon-chart mon-heat" viewBox="0 0 ' + Math.max(w, 1) + " " + Math.max(h, 1) + '" role="img" aria-label="' + esc(opts.label || "heatmap") + '">';
+    var out = '<svg class="mon-chart mon-heat" viewBox="0 0 ' + Math.max(w, 1) + " " + Math.max(h, 1) + '" role="img" aria-label="' + esc(opts.label || word("chart.label.heatmap", "heatmap").text) + '">';
     rows.forEach(function (row, y) {
       row.forEach(function (v, x) {
         var a = clamp(num(v, 0), 0, 1);
@@ -610,15 +689,17 @@
   }
 
   /* Calendar heatmap (weeks in columns, Monday first) from consecutive local days.
-   * days: [{date: "YYYY-MM-DD", value, tip}]. opts: width, gap, maxCell, label, legend ("less" / "more" captions). */
+   * days: [{date: "YYYY-MM-DD", value, tip}]. opts: width, gap, maxCell, label, legend ("less" / "more" captions, as drawn;
+   * the catalog's chart.calendar.less and .more in their language's capitals without it). */
   function calendar(days, opts) {
     opts = opts || {};
     days = days || [];
     var first = days.length ? parseYmd(days[0].date) : null;
     if (!first) {
-      return open("mon-calendar", 200, 40, opts.label || "calendar") + "</svg>";
+      return open("mon-calendar", 200, 40, opts.label || word("chart.label.calendar", "calendar").text) + "</svg>";
     }
-    var gap = num(opts.gap, 3), gutter = 34, top = 20;
+    // the weekday labels end 8 px left of the cells: 34 px, or more for a language's wider names (French "LUN.")
+    var gap = num(opts.gap, 3), gutter = Math.max(34, Math.ceil(widest(ROW_DAYS, "mon-calendar")) + 8), top = 20;
     var dow0 = (first.getDay() + 6) % 7;
     var cols = Math.ceil((dow0 + days.length) / 7);
     var W = Math.max(260, num(opts.width, 900));
@@ -628,7 +709,7 @@
     var legendH = 26;
     var height = top + 7 * pitch - gap + legendH;
     var lv = levels(days.map(function (d) { return num(d.value, 0); }));
-    var out = open("mon-calendar", width, height, opts.label || "calendar heatmap", { role: "group", nav: "grid", cols: cols });
+    var out = open("mon-calendar", width, height, opts.label || word("chart.label.calendar_heatmap", "calendar heatmap").text, { role: "group", nav: "grid", cols: cols });
     var marks = [];
     days.forEach(function (d, i) {
       var dt = parseYmd(d.date);
@@ -662,9 +743,13 @@
       out += "<rect" + item("mon-cell mon-l" + lv[i] + (today ? " is-today" : ""), d.tip || d.date, i, i === startAt, row, col) +
         ' x="' + (gutter + col * pitch) + '" y="' + (top + row * pitch) + '" width="' + cell + '" height="' + cell + '"/>';
     });
+    // the legend: the page's words, else the catalog's in their language's capitals; the shades move left for a "more"
+    // wider than its 74 px (the word and 4 px to the edge)
+    var lessText = (opts.legend && opts.legend[0]) || capitals(word("chart.calendar.less", "LESS"));
+    var moreText = (opts.legend && opts.legend[1]) || capitals(word("chart.calendar.more", "MORE"));
+    var moreRoom = Math.max(74, Math.ceil(textWidth(moreText, "mon-calendar", false)) + 4);
     var ly = top + 7 * pitch - gap + 8;
-    var lx = width - (5 * pitch + 78);
-    var lessText = (opts.legend && opts.legend[0]) || "LESS", moreText = (opts.legend && opts.legend[1]) || "MORE";
+    var lx = width - (5 * pitch + 4 + moreRoom);
     out += '<text class="mon-t is-end" x="' + f1(lx - 6) + '" y="' + f1(ly + cell - 1) + '">' + esc(lessText) + "</text>";
     for (var k = 0; k < 5; k++) {
       out += '<rect class="mon-cell mon-l' + k + '" x="' + f1(lx + k * pitch) + '" y="' + f1(ly) + '" width="' + cell + '" height="' + cell + '"/>';
@@ -679,7 +764,8 @@
     opts = opts || {};
     grid = grid || [];
     var rows = grid.length, cols = grid.reduce(function (a, r) { return Math.max(a, r.length); }, 0);
-    var gap = num(opts.gap, 3), gutter = 40, top = 20;
+    // the row labels end 8 px left of the cells: 40 px, or more for wider ones
+    var gap = num(opts.gap, 3), gutter = Math.max(40, Math.ceil(widest(opts.rowLabels, "mon-matrix")) + 8), top = 20;
     var W = Math.max(260, num(opts.width, 700));
     var cw = clamp(Math.floor((W - gutter + gap) / Math.max(cols, 1)) - gap, 8, num(opts.maxCell, 40));
     var ch = clamp(Math.round(cw * 0.75), 8, 26);
@@ -687,7 +773,7 @@
     var flat = [];
     grid.forEach(function (row) { row.forEach(function (v) { flat.push(num(v, 0)); }); });
     var lv = levels(flat);
-    var out = open("mon-matrix", width, height, opts.label || "matrix heatmap", { role: "group", nav: "grid", cols: cols });
+    var out = open("mon-matrix", width, height, opts.label || word("chart.label.matrix_heatmap", "matrix heatmap").text, { role: "group", nav: "grid", cols: cols });
     (opts.colLabels || []).forEach(function (l) {
       out += '<text class="mon-t is-mid" x="' + f1(gutter + l.c * (cw + gap) + cw / 2) + '" y="12">' + esc(l.text) + "</text>";
     });

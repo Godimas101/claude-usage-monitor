@@ -657,18 +657,38 @@ def test_the_time_left_bar_keeps_both_texts_readable_over_the_fill_and_the_track
 # ── JavaScript (child processes: only with USAGE_MONITOR_UI_TESTS=1) ────────────────────────
 
 # Loads charts.js in node (no DOM needed to build a string) and looks for text or marks drawn outside the
-# chart's own width, and for text drawn over text. Text is taken as 7.9 px a character, as charts.js itself does.
+# chart's own width, and for text drawn over text. Text is taken as 7.9 px a character, as charts.js itself does. First
+# charts.js alone, in English as the script tests have it; then as a page in French, Spanish, Turkish and the
+# pseudo-locale (#99): the month, weekday and percent labels formats.js writes in each, charts.js's own legend from the
+# catalog (English's where the language has none), a weekly line chart's seven weekdays, a bar chart's whole row; and once
+# with French formats and long words (a long legend, a matrix's full weekday names).
 CHART_BOUNDS_JS = r"""
 const fs = require('fs'), vm = require('vm');
-const box = {}; box.window = box; vm.createContext(box);
-vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), box);
-const C = box.MonitorCharts, CHAR = 7.9, problems = [];
+const [chartsPath, formatsPath, enPath] = process.argv.slice(1);
+const CHAR = 7.9, problems = [];
+const en = JSON.parse(fs.readFileSync(enPath, 'utf8')), EN = {};
+Object.keys(en).filter((k) => !k.startsWith('_')).forEach((k) => { EN[k] = en[k]; });
+function chartsIn(language, format, strings) {
+  const box = {};
+  box.window = box;
+  if (language) {
+    const locale = JSON.stringify({ setting: language, language, system: language, format, clock: 24, offered: ['en', language] });
+    const meta = { getAttribute: (k) => (k === 'content' ? locale : null) };
+    box.document = { querySelector: (sel) => (sel === 'meta[name="monitor-locale"]' ? meta : null), getElementById: () => ({}) };
+    box.MonitorI18n = { language, strings: strings || {}, fallback: EN };
+  }
+  vm.createContext(box);
+  if (language) { vm.runInContext(fs.readFileSync(formatsPath, 'utf8'), box); }
+  vm.runInContext(fs.readFileSync(chartsPath, 'utf8'), box);
+  return { C: box.MonitorCharts, F: language ? box.MonitorFormats.active() : null };
+}
 function check(name, svg) {
   const W = +svg.match(/viewBox="0 0 ([\d.]+) /)[1], texts = [];
   for (const m of svg.matchAll(/<text class="([^"]*)" x="([-\d.]+)" y="([-\d.]+)">([^<]*)<\/text>/g)) {
-    const w = m[4].length * CHAR, x = +m[2];
+    const text = m[4].replace(/&(amp|lt|gt|quot|#39);/g, (e, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[n]);
+    const w = text.length * CHAR, x = +m[2];
     const l = m[1].includes('is-end') ? x - w : m[1].includes('is-mid') ? x - w / 2 : x;
-    texts.push({ label: m[4], l: l, r: l + w, y: +m[3] });
+    texts.push({ label: text, l: l, r: l + w, y: +m[3] });
   }
   texts.forEach((t) => { if (t.l < -0.5 || t.r > W + 0.5) problems.push(name + ': text "' + t.label + '" leaves the chart'); });
   for (const m of svg.matchAll(/<rect[^>]* x="([-\d.]+)" y="[-\d.]+" width="([\d.]+)"/g)) {
@@ -679,24 +699,6 @@ function check(name, svg) {
     if (Math.abs(a.y - b.y) < 9 && a.l < b.r - 0.5 && b.l < a.r - 0.5) problems.push(name + ': "' + a.label + '" overlaps "' + b.label + '"');
   }
 }
-for (const w of [180, 220, 260, 300, 340, 400, 500, 700, 1000]) {
-  for (const label of ['AVG $26', 'AVG $9.87', 'AVG $1.2K', 'AVG $123']) {
-    const costs = Array.from({ length: 30 }, (_, i) => (i * 7) % 23);
-    check('columns ' + w + ' ' + label, C.columns(costs, { width: w, height: 132, gutterRight: 68, step: 5, pips: true, current: 29,
-      tips: costs.map(String), avg: { value: 9.87, label: label },
-      labels: [{ i: 29, text: 'TODAY' }, { i: 21, text: 'OCT 1' }, { i: 0, text: 'SEP 22' }] }));
-  }
-  check('line ' + w, C.line({ width: w, height: 190, xMin: 0, xMax: 100, yMin: 0, yMax: 100,
-    yTicks: [0, 25, 50, 75, 100].map((v) => ({ v: v, label: v + '%', limit: v === 100 })),
-    xTicks: [{ t: 0, label: 'MON' }, { t: 50, label: 'THU' }, { t: 100, label: 'SUN' }],
-    marks: [{ t: 99, label: 'NOW' }, { t: 3, label: 'NOW' }],
-    series: [{ kind: 'actual', points: [[0, 0], [50, 30], [99, 41]], tips: ['a', 'b', 'c'] }, { kind: 'forecast', points: [[99, 41], [100, 55]] }] }));
-}
-for (const w of [300, 340, 400, 500, 700, 1000]) {
-  const rows = ['atlas-web', 'a-very-long-folder-name-for-a-project', 'x', 'home-automation'].map((l, i) => ({ label: l, value: 10 - i, text: '$12,345.67 \u00b7 100%' }));
-  check('hbars ' + w, C.hbars(rows, { width: w }));
-  check('hbars valueWidth ' + w, C.hbars(rows, { width: w, valueWidth: 70 }));
-}
 function yearOf(end) {      // 371 consecutive days up to and including `end`
   return Array.from({ length: 371 }, (_, i) => {
     const d = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 370 + i);
@@ -705,12 +707,49 @@ function yearOf(end) {      // 371 consecutive days up to and including `end`
 }
 const grid = Array.from({ length: 7 }, (_, r) => Array.from({ length: 24 }, (_, c) => (r * c) % 9));
 const colLabels = [0, 3, 6, 9, 12, 15, 18, 21].map((h) => ({ c: h, text: String(h).padStart(2, '0') }));
-for (const w of [260, 340, 500, 700, 1000]) {
-  // the last column holds the first days of a month on some end dates: its name must be pulled back inside
-  for (const end of [new Date(2026, 9, 1), new Date(2026, 9, 3), new Date(2026, 9, 7), new Date(2026, 0, 2), new Date(2026, 9, 22)]) {
-    check('calendar ' + w + ' ' + end.toDateString(), C.calendar(yearOf(end), { width: w, maxCell: 22, legend: ['LESS', 'MORE'] }));
+const LONG = { 'chart.calendar.less': "Moins d'activité", 'chart.calendar.more': "Bien plus d'activité" };
+for (const [pass, language, format, strings] of [['en'], ['fr', 'fr', 'fr-FR'], ['es', 'es', 'es-ES'], ['tr', 'tr', 'tr-TR'],
+  ['pseudo', 'pseudo', 'en-US'], ['long', 'fr', 'fr-FR', LONG]]) {
+  const { C, F } = chartsIn(language, format, strings);
+  const day = (i) => (F ? F.upper(F.weekday(i)) : ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'][i]);
+  const pct = (v) => (F ? F.percent(String(v)) : v + '%');
+  const rowLabels = pass === 'long' ? ['LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI', 'DIMANCHE'] : [0, 1, 2, 3, 4, 5, 6].map(day);
+  const name = (n) => (pass === 'en' ? n : pass + ' ' + n);
+  for (const w of [180, 220, 260, 300, 340, 400, 500, 700, 1000]) {
+    for (const label of ['AVG $26', 'AVG $9.87', 'AVG $1.2K', 'AVG $123']) {
+      const costs = Array.from({ length: 30 }, (_, i) => (i * 7) % 23);
+      check(name('columns ' + w + ' ' + label), C.columns(costs, { width: w, height: 132, gutterRight: 68, step: 5, pips: true, current: 29,
+        tips: costs.map(String), avg: { value: 9.87, label: label },
+        labels: [{ i: 29, text: 'TODAY' }, { i: 21, text: 'OCT 1' }, { i: 0, text: 'SEP 22' }] }));
+    }
+    check(name('line ' + w), C.line({ width: w, height: 190, xMin: 0, xMax: 100, yMin: 0, yMax: 100,
+      yTicks: [0, 25, 50, 75, 100].map((v) => ({ v: v, label: pct(v), limit: v === 100 })),
+      xTicks: [{ t: 0, label: day(0) }, { t: 50, label: day(3) }, { t: 100, label: day(6) }],
+      marks: [{ t: 99, label: 'NOW' }, { t: 3, label: 'NOW' }],
+      series: [{ kind: 'actual', points: [[0, 0], [50, 30], [99, 41]], tips: ['a', 'b', 'c'] }, { kind: 'forecast', points: [[99, 41], [100, 55]] }] }));
+    if (pass !== 'en' && pass !== 'pseudo') {   // a weekly window: a weekday at each midnight (English's, the pseudo-locale's
+      // too, keep today's code: their own fonts fit them, this estimate does not)
+      check(name('weekly line ' + w), C.line({ width: w, height: 176, xMin: 0, xMax: 168, yMin: 0, yMax: 120,
+        yTicks: [0, 25, 50, 75, 100, 120].map((v) => ({ v: v, label: pct(v), limit: v === 100 })),
+        xTicks: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ t: 9 + 24 * i, label: day((6 + i) % 7) })) }));
+    }
   }
-  check('matrix ' + w, C.matrix(grid, { width: w, rowLabels: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'], colLabels: colLabels }));
+  for (const w of [300, 340, 400, 500, 700, 1000]) {
+    const rows = ['atlas-web', 'a-very-long-folder-name-for-a-project', 'x', 'home-automation'].map((l, i) => ({ label: l, value: 10 - i, text: '$12,345.67 · 100%' }));
+    check(name('hbars ' + w), C.hbars(rows, { width: w }));
+    check(name('hbars valueWidth ' + w), C.hbars(rows, { width: w, valueWidth: 70 }));
+    if (pass !== 'en') {   // the tool mix: ten tools and a whole row of the catalog's words, never cut
+      const tools = ['Bash', 'Read', 'Edit', 'Grep', 'Glob', 'TodoWrite', 'Write', 'Task', 'WebSearch', 'WebFetch'].map((l, i) => ({ label: l, value: 1019 - i * 90, text: String(1019 - i * 90) }));
+      check(name('hbars whole ' + w), C.hbars(tools.concat([{ label: '12 autres outils intégrés', value: 31, text: '31', whole: true }]), { width: w, valueWidth: 70 }));
+    }
+  }
+  for (const w of [260, 340, 500, 700, 1000]) {
+    // the last column holds the first days of a month on some end dates: its name must be pulled back inside
+    for (const end of [new Date(2026, 9, 1), new Date(2026, 9, 3), new Date(2026, 9, 7), new Date(2026, 0, 2), new Date(2026, 9, 22)]) {
+      check(name('calendar ' + w + ' ' + end.toDateString()), C.calendar(yearOf(end), { width: w, maxCell: 22, legend: pass === 'en' ? ['LESS', 'MORE'] : undefined }));
+    }
+    check(name('matrix ' + w), C.matrix(grid, { width: w, rowLabels: rowLabels, colLabels: colLabels }));
+  }
 }
 console.log(JSON.stringify(Array.from(new Set(problems))));
 """
@@ -737,10 +776,204 @@ def test_scripts_parse(name: str) -> None:
 
 @ui_only
 def test_chart_text_and_marks_stay_inside_their_chart() -> None:
-    run = subprocess.run([node_binary(), "-e", CHART_BOUNDS_JS, str(WEBUI / "charts.js")], capture_output=True,
-                         text=True, timeout=60, check=False, creationflags=NO_WINDOW)
+    """No chart's text or mark leaves the chart and no text lies on another (CHART_BOUNDS_JS): in English as the script tests
+    have it, and as a page in French, Spanish, Turkish and the pseudo-locale (#99), whose weekdays, months and percents are
+    the language's, with charts.js's own legend from the catalog, and with long words (a legend, a matrix's full weekday
+    names). The calendar's weekday column, the matrix's row labels, the line chart's y labels and the legend take the room
+    their words need; a weekly line chart outside English leaves out an x label that would overlap; a whole row's words
+    are never cut."""
+    run = subprocess.run([node_binary(), "-e", CHART_BOUNDS_JS, str(WEBUI / "charts.js"), str(WEBUI / "formats.js"),
+                          str(WEBUI / "i18n" / "en.json")], capture_output=True, text=True, timeout=60, check=False, encoding="utf-8",
+                         env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
     assert run.returncode == 0, run.stderr[-400:]
     assert json.loads(run.stdout) == []
+
+
+# charts.js in a language (#99): its own words from the catalog, the x labels a line chart drops outside English, and the
+# rows of a bar chart that are never cut. Prints one JSON object, which the chart_words fixture below reads.
+CHART_LOCALE_JS = r"""
+const fs = require('fs'), vm = require('vm');
+const [chartsPath, formatsPath, enPath] = process.argv.slice(1);
+const en = JSON.parse(fs.readFileSync(enPath, 'utf8'));
+const EN = {};
+Object.keys(en).filter((k) => !k.startsWith('_')).forEach((k) => { EN[k] = en[k]; });
+// charts.js as a page in language (formats of the tag, the catalog's own strings, English behind them); none: charts.js alone
+function chartsIn(language, format, strings) {
+  const box = {};
+  box.window = box;
+  if (language) {
+    const locale = JSON.stringify({ setting: language, language, system: language, format, clock: 24, offered: ['en', language] });
+    const meta = { getAttribute: (k) => (k === 'content' ? locale : null) };
+    box.document = { querySelector: (sel) => (sel === 'meta[name="monitor-locale"]' ? meta : null), getElementById: () => ({}) };
+    box.MonitorI18n = { language, strings: strings || {}, fallback: EN };
+  }
+  vm.createContext(box);
+  if (language) { vm.runInContext(fs.readFileSync(formatsPath, 'utf8'), box); }
+  vm.runInContext(fs.readFileSync(chartsPath, 'utf8'), box);
+  return { C: box.MonitorCharts, F: language ? box.MonitorFormats.active() : null };
+}
+const texts = (svg) => [...svg.matchAll(/<text class="([^"]*)" x="([-\d.]+)" y="([-\d.]+)">([^<]*)<\/text>/g)].map((m) => ({ cls: m[1], x: +m[2], y: +m[3], text: m[4] }));
+const head = (svg) => (svg.match(/^<svg [^>]*aria-label="([^"]*)"/) || [])[1];
+const DAY = 86400000;
+const days = Array.from({ length: 60 }, (_, i) => {
+  const d = new Date(2026, 7, 23 + i);
+  return { date: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), value: i % 7, tip: 't' };
+});
+// the words: each builder's own name, the ring, a bar's row and the calendar's legend
+function words(C) {
+  return {
+    trend: head(C.sparkline([1, 2, 3])), line: head(C.line({ width: 300 })), columns: head(C.columns([1, 2, 3], { width: 300 })),
+    bars: head(C.hbars([{ label: 'Bash', value: 3, text: '3' }], { width: 400 })), share: head(C.stackedBar([{ value: 2 }, { value: 1 }])),
+    heatmap: head(C.heatmap([[0, 1]])), calendar: head(C.calendar([], {})), calendarHeatmap: head(C.calendar(days, { width: 700 })),
+    matrix: head(C.matrix([[1, 2], [3, 4]], { width: 400 })), ring: head(C.ring(34.5)), ringWhole: head(C.ring(100)),
+    row: (C.hbars([{ label: 'Bash', value: 3, text: '3' }], { width: 400 }).match(/<g class="mon-row[^"]*"[^>]*aria-label="([^"]*)"/) || [])[1],
+    legend: texts(C.calendar(days, { width: 700 })).slice(-2).map((t) => t.text),
+    given: texts(C.calendar(days, { width: 700, legend: ['FEW', 'MANY'] })).slice(-2).map((t) => t.text),
+  };
+}
+const FRENCH = { 'chart.label.trend': 'tendance', 'chart.label.line': 'courbe', 'chart.label.columns': 'colonnes', 'chart.label.bars': 'barres',
+  'chart.label.share': 'parts', 'chart.label.heatmap': 'carte de chaleur', 'chart.label.calendar': 'calendrier',
+  'chart.label.calendar_heatmap': 'calendrier de chaleur', 'chart.label.matrix_heatmap': 'grille de chaleur', 'chart.ring': '{percent} pour cent',
+  'chart.row': '{label} : {value}', 'chart.calendar.less': 'moins', 'chart.calendar.more': 'plus' };
+const out = { words: {
+  alone: words(chartsIn(null).C), english: words(chartsIn('en', 'en-US').C), french: words(chartsIn('fr', 'fr-FR', FRENCH).C),
+  frenchFallback: words(chartsIn('fr', 'fr-FR').C),
+  turkish: words(chartsIn('tr', 'tr-TR', { 'chart.calendar.less': 'daha az', 'chart.calendar.more': 'daha çok iş' }).C),
+} };
+// the x labels of a weekly line chart (a weekday at each midnight) in each language, at a card's widths
+out.drop = {};
+for (const [name, language, format] of [['en', 'en', 'en-US'], ['pseudo', 'pseudo', 'en-US'], ['fr', 'fr', 'fr-FR'], ['es', 'es', 'es-ES'], ['tr', 'tr', 'tr-TR'], ['alone', null, null]]) {
+  const { C, F } = chartsIn(language, format);
+  out.drop[name] = {};
+  for (const w of [200, 260, 300, 340, 400, 500, 1000]) {
+    const t0 = Date.UTC(2026, 9, 17, 15, 12);
+    const ticks = Array.from({ length: 7 }, (_, i) => ({ t: Date.UTC(2026, 9, 18 + i), label: F ? F.upper(F.weekday((6 + i) % 7)) : ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][i] }));
+    const svg = C.line({ width: w, height: 176, xMin: t0, xMax: t0 + 7 * DAY, yMin: 0, yMax: 100, xTicks: ticks,
+      yTicks: [0, 25, 50, 75, 100].map((v) => ({ v, label: F ? F.percent(String(v)) : v + '%', limit: v === 100 })) });
+    // each tick's label where it would be (the first starts at its grid line, the last ends there, the others centred;
+    // 7.9 px a character, as charts.js measures without a page) and whether it is drawn
+    const xs = texts(svg).filter((t) => t.y === 168);
+    const gridX = [...svg.matchAll(/<line class="mon-grid" x1="([\d.]+)" x2="\1" /g)].map((m) => +m[1]);
+    out.drop[name][w] = { ticks: ticks.map((t) => t.label), drawn: xs.map((t) => t.text), grid: gridX.length,
+      boxes: ticks.map((t, i) => {
+        const tw = t.label.length * 7.9, x = gridX[i];
+        const l = i === 0 ? x : i === ticks.length - 1 ? x - tw : x - tw / 2;
+        return [l, l + tw, xs.some((d) => d.text === t.label && Math.abs(d.x - x) < 0.06)];
+      }) };
+  }
+}
+// a bar chart's rows: a data name too long for its column is cut in its middle (its row's label keeps it whole); a row
+// of the catalog's words (whole) is never cut, its column grown to it; a whole row that fits changes nothing
+{
+  const { C } = chartsIn('fr', 'fr-FR');
+  const name = 'atlas-web-packages-design-system-and-tokens';
+  const rows = [{ label: name, value: 5, text: '1,00 $', tip: name + ' : 1,00 $' }, { label: '12 autres outils intégrés de Claude Code', value: 3, text: '3', whole: true, alt: true }];
+  const svg = C.hbars(rows, { width: 500, valueWidth: 70 });
+  const plain = C.hbars(rows.map((r) => Object.assign({}, r, { whole: false })), { width: 500, valueWidth: 70 });
+  const fits = [{ label: 'Bash', value: 5, text: '5' }, { label: '2 other built-in tools', value: 3, text: '3', alt: true }];
+  out.rows = {
+    labels: texts(svg).filter((t) => t.x === 0).map((t) => t.text),
+    rowLabels: [...svg.matchAll(/<g class="mon-row[^"]*"[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]),
+    bar: +(svg.match(/<rect class="mon-(?:track|mark)[^"]*" x="([\d.]+)"/) || [])[1],
+    plainBar: +(plain.match(/<rect class="mon-(?:track|mark)[^"]*" x="([\d.]+)"/) || [])[1],
+    plainLabels: texts(plain).filter((t) => t.x === 0).map((t) => t.text),
+    fitsSame: C.hbars(fits.map((r, i) => Object.assign({ whole: i === 1 }, r)), { width: 700, valueWidth: 70 }) === C.hbars(fits, { width: 700, valueWidth: 70 }),
+  };
+}
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.fixture(scope="module")
+def chart_words() -> dict[str, Any]:
+    """What CHART_LOCALE_JS found: charts.js's words, a weekly chart's x labels and a bar chart's rows, by language."""
+    run = subprocess.run([node_binary(), "-e", CHART_LOCALE_JS, str(WEBUI / "charts.js"), str(WEBUI / "formats.js"), str(WEBUI / "i18n" / "en.json")],
+                         capture_output=True, text=True, timeout=60, check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"},
+                         creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-800:]
+    return json.loads(run.stdout)
+
+
+@ui_only
+def test_charts_take_their_words_from_the_catalog(chart_words: dict[str, Any]) -> None:
+    """#99: charts.js writes its own words from the catalog: each builder's name when the page gives none, the ring's, a
+    bar's row when it has no tip of its own ({label}: {value}) and the calendar's legend, the legend in the capitals of the
+    language its words come from (Turkish DAHA ÇOK İŞ), the ring's number in the page's format (34,5). A French page whose
+    catalog lacks them shows English's (LESS, MORE), and a legend the page passes is drawn as given. charts.js alone (no
+    formats, no catalog: the script tests) and with English's catalog writes today's English."""
+    words = chart_words["words"]
+    english = {"trend": "trend", "line": "line chart", "columns": "columns", "bars": "bars", "share": "share", "heatmap": "heatmap",
+               "calendar": "calendar", "calendarHeatmap": "calendar heatmap", "matrix": "matrix heatmap", "ring": "34.5 percent",
+               "ringWhole": "100 percent", "row": "Bash: 3", "legend": ["LESS", "MORE"], "given": ["FEW", "MANY"]}
+    assert words["alone"] == english
+    assert words["english"] == english
+    assert words["french"] == {"trend": "tendance", "line": "courbe", "columns": "colonnes", "bars": "barres", "share": "parts",
+                               "heatmap": "carte de chaleur", "calendar": "calendrier", "calendarHeatmap": "calendrier de chaleur",
+                               "matrix": "grille de chaleur", "ring": "34,5 pour cent", "ringWhole": "100 pour cent", "row": "Bash : 3",
+                               "legend": ["MOINS", "PLUS"], "given": ["FEW", "MANY"]}
+    assert words["frenchFallback"] == dict(english, ring="34,5 percent")
+    assert words["turkish"]["legend"] == ["DAHA AZ", "DAHA ÇOK İŞ"]
+
+
+@ui_only
+def test_the_line_chart_drops_an_x_label_rather_than_overlap(chart_words: dict[str, Any]) -> None:
+    """#99 (decision 2 of the build): outside English, a line chart's x label that would overlap one already placed (a gap
+    under 0) is left out, the first and the last kept and every tick's grid line still drawn: French weekdays at 300 px
+    (DIM. LUN. MAR. ...) overlapped. English (and the pseudo-locale, whose weekdays are English's) takes today's code: every
+    label drawn at every width, overlapping or not (its own fonts are narrower than this test's 7.9 px a character)."""
+    drop = chart_words["drop"]
+    for name, widths in drop.items():
+        for width, seen in widths.items():
+            assert seen["grid"] == 7, (name, width)
+            if name in ("en", "pseudo", "alone"):
+                assert seen["drawn"] == seen["ticks"], (name, width)
+                continue
+            assert seen["drawn"][0] == seen["ticks"][0] and seen["drawn"][-1] == seen["ticks"][-1], (name, width)
+            assert [t for t in seen["ticks"] if t in seen["drawn"]] == seen["drawn"], (name, width)       # in order, none new
+            drawn = [(l, r) for l, r, shown in seen["boxes"] if shown]
+            assert len(drawn) == len(seen["drawn"]), (name, width)
+            # no two drawn labels overlap (touching is fine), and each one left out overlapped a label that is drawn
+            assert all(a[1] <= b[0] for a, b in zip(sorted(drawn), sorted(drawn)[1:])), (name, width, seen["drawn"])
+            for l, r, shown in seen["boxes"]:
+                assert shown or any(l < dr and r > dl for dl, dr in drawn), (name, width, seen["drawn"], l, r)
+    assert len(drop["fr"]["300"]["drawn"]) < 7 and drop["fr"]["1000"]["drawn"] == drop["fr"]["1000"]["ticks"]
+    assert drop["en"]["300"]["ticks"] == ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+    assert drop["fr"]["300"]["ticks"][:2] == ["DIM.", "LUN."]
+
+
+@ui_only
+def test_a_whole_row_is_never_cut_and_names_still_are(chart_words: dict[str, Any]) -> None:
+    """#99: a bar chart's row of the catalog's words (whole: Efficiency's "N other built-in tools") is drawn whole, its label
+    column grown to it, so a translation is never cut; a data name too long for the column (a folder, a model) is still cut
+    in its middle, its row's label holding it whole. A whole row that fits draws the chart as before, byte for byte."""
+    rows = chart_words["rows"]
+    name = "atlas-web-packages-design-system-and-tokens"
+    assert rows["labels"][1] == "12 autres outils intégrés de Claude Code"
+    assert "…" in rows["labels"][0] and rows["labels"][0] != name
+    assert rows["rowLabels"][0] == name + " : 1,00 $"
+    assert rows["bar"] > rows["plainBar"]
+    assert "…" in rows["plainLabels"][1]                          # the same row not marked whole is cut
+    assert rows["fitsSame"] is True
+
+
+def test_every_key_charts_js_uses_is_in_english() -> None:
+    """#99: charts.js asks the catalog for its words with word("key", "English"): each key a literal that en.json has, its
+    literal (the words with no catalog: the script tests) English's text as charts.js shows it (the legend's in capitals),
+    and every chart.* key of en.json asked for, so none is left over."""
+    english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    code = strip_comments(CHARTS)
+    calls = re.findall(r'(?<![\w.$])(?<!function )word\(([^,)]*)(?:,\s*([^)]*))?\)', code)
+    assert calls
+    used = set()
+    for key, literal in calls:
+        assert re.fullmatch(r'"[a-z_.]+"', key), ("a key that is not a literal", key)
+        key = key.strip('"')
+        assert key in english, key
+        assert re.fullmatch(r'"[^"]*"', literal.strip()), (key, literal)
+        text = literal.strip()[1:-1]
+        assert text in (english[key], casing.upper(english[key], "en")), (key, text, english[key])
+        used.add(key)
+    assert used == {key for key in english if key.startswith("chart.")}, sorted({key for key in english if key.startswith("chart.")} ^ used)
 
 
 class Markup(HTMLParser):
