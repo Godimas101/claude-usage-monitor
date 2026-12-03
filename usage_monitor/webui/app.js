@@ -1285,7 +1285,8 @@
   // ── Statistics reports ──────────────────────────────────────────────────────────
 
   /* The cache cell for a report and its parameters. Pages ask for what they need; a report is fetched when
-   * it is missing or older than its TTL, shown stale while the next one loads, and retried after a failure. */
+   * it is missing, older than its TTL or marked due (Refresh, a saved billing day or plan price), shown stale while the
+   * next one loads, and retried after a failure. at is when the figures it holds were fetched. */
   function statEntry(name, params) {
     var query = Object.keys(params || {}).sort().map(function (k) {
       return k + "=" + encodeURIComponent(params[k]);
@@ -1295,7 +1296,7 @@
     if (!e) {
       e = S.stats[key] = {
         key: key, name: name, url: "/api/analytics/" + key, data: null, digest: "", error: "", sent: "", status: 0,
-        at: 0, errAt: 0, pending: false
+        at: 0, errAt: 0, due: false, pending: false
       };
     }
     return e;
@@ -1306,7 +1307,7 @@
       return;
     }
     var now = Date.now();
-    var fresh = e.data && now - e.at < (STAT_TTL[e.name] || 30000);
+    var fresh = e.data && !e.due && now - e.at < (STAT_TTL[e.name] || 30000);
     var cooling = e.error && now - e.errAt < STAT_RETRY_MS;
     if (!force && (fresh || cooling)) {
       return;
@@ -1338,6 +1339,7 @@
         e.sent = "";
         e.status = 200;
         e.at = Date.now();
+        e.due = false;
       } else {
         e.error = errorText(res);
         // the monitor's own text, apart from errorText's "HTTP n" for an answer that has none (statReason)
@@ -1396,10 +1398,11 @@
     });
   }
 
-  /* Marks every report old so the next look refetches it (a settings change that moves the numbers). */
+  /* Marks every report due, so the next look fetches it again whatever its age (Refresh; a settings change that moves the
+   * numbers). Its at stays: the figures on screen are still from then, and the stale banner counts from it (#116). */
   function invalidateStats() {
     Object.keys(S.stats).forEach(function (k) {
-      S.stats[k].at = 0;
+      S.stats[k].due = true;
       S.stats[k].errAt = 0;
     });
     ensureStats();

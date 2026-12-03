@@ -16,6 +16,9 @@
  *   node tests/page_words.js <webui folder> --record-stats   writes tests/fixtures/page_words_english_stats.json from them, on
  *                                                            the code at 12245c9 (a copy of it: git archive), refused once it
  *                                                            exists
+ *   node tests/page_words.js <webui folder> --refresh        prints the pages after the header's Refresh failed (#116):
+ *                                                            REFRESH_CASES, the parts above each page's cards and every
+ *                                                            request the page made; not a record
  *
  * Both records have since gained one deliberate change, derived from them and never re-recorded (Chris on #98, 2026-11-27):
  * every Overview card subtitle carries its full text in a title. test_webui.py's
@@ -53,6 +56,7 @@ const RECORD_MORE = process.argv.includes("--record-more");
 const WORLDS = process.argv.includes("--worlds") ? process.argv[process.argv.indexOf("--worlds") + 1].split(",") : null;
 const STATS = process.argv.includes("--stats");
 const RECORD_STATS = process.argv.includes("--record-stats");
+const REFRESH = process.argv.includes("--refresh");
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
 const MORE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_more.json");
 const STATS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_stats.json");
@@ -453,6 +457,16 @@ const STATS_CASES = [
   { name: "export-download-failed", world: (w) => { w.exportAnswer = "blob-fail"; }, steps: [{ click: 'button[data-format="csv"]' }], pages: ["history"] },
 ];
 
+/* The header's Refresh pressed through its own listener while every report fails (#116). The reports came as the page opened;
+ * 15 s on, inside every report's TTL, Refresh asks for each of them again and gets reports-stale's failure. Not a record:
+ * test_webui.py holds each banner to that case's recorded one, its age apart. */
+const REFRESH_STEPS = [{ advance: 15000 }, { reports: caseOf("reports-stale").steps[0].reports }, { click: "#refresh" }];
+const REFRESH_CASES = [
+  { name: "refresh-failed", steps: REFRESH_STEPS, pages: MODEL_PAGES },
+  // 6 s on: each report was asked for again once its retry wait (5 s) was over, and failed again
+  { name: "refresh-failed-again", steps: REFRESH_STEPS.concat([{ advance: 6000 }]), pages: MODEL_PAGES },
+];
+
 // ── the page ─────────────────────────────────────────────────────────────────────
 
 // read with LF endings: a checkout may have CRLF, and the page does not depend on it
@@ -544,7 +558,8 @@ const FRENCH = { setting: "fr", language: "fr", system: "fr", format: "fr-FR", c
 const FRENCH_CATALOG = { language: "fr", strings: {}, fallback: EN_CATALOG.fallback };
 
 /* A fresh page for one case in one look. opts.lang "fr": the French page above. opts.motion: motion.js and every theme script
- * run too, and each theme's entrance (its FX.director settings) is kept in box.__directors, by theme. */
+ * run too, and each theme's entrance (its FX.director settings) is kept in box.__directors, by theme. opts.requests: a list
+ * that gets every request the page makes, as [ms since the page opened, "METHOD /path?query"]. */
 function load(w, look, problems, opts) {
   opts = opts || {};
   if (opts.lang === "fr") { w.state.locale = clone(FRENCH); }
@@ -590,8 +605,12 @@ function load(w, look, problems, opts) {
   box.window = box;
   box.self = box;
   doc.defaultView = box;
-  box.fetch = (url, options) => answer(w, new URL(String(url), box.location.href), String((options && options.method) || "GET").toUpperCase(),
-    options && options.headers);
+  box.fetch = (url, options) => {
+    const where = new URL(String(url), box.location.href);
+    const method = String((options && options.method) || "GET").toUpperCase();
+    if (opts.requests) { opts.requests.push([clock.now - NOW, method + " " + where.pathname + where.search]); }
+    return answer(w, where, method, options && options.headers);
+  };
   vm.createContext(box);
   vm.runInContext("(function (clock) { var Real = Date;" +
     " class Still extends Real { constructor(...a) { super(...(a.length ? a : [clock.now])); } static now() { return clock.now; } }" +
@@ -750,13 +769,14 @@ function bridgeOf(answer) {
 
 /* Each case in each look, each of its pages a fresh page. opts.cards: the cards each page keeps (KEPT_CARDS by default);
  * opts.chrome: whether a case's first page gives the header and the sidebar too (#98's records; the statistics record leaves
- * them to those). */
+ * them to those); opts.requests: each view's requests too (load's opts.requests). */
 async function run(cases, opts) {
   opts = opts || {};
   const withChrome = opts.chrome !== false;
   const views = {};
   const problems = [];
   const marked = [];
+  const requests = {};
   for (const c of cases) {
     for (const look of LOOKS) {
       for (const [i, page] of c.pages.entries()) {
@@ -767,12 +787,12 @@ async function run(cases, opts) {
         Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
         if (c.world) { c.world(w); }
         const seen = [];
-        const view = load(w, look, seen);
+        const key = c.name + "|" + look.name + "|" + page;
+        const view = opts.requests ? load(w, look, seen, { requests: (requests[key] = []) }) : load(w, look, seen);
         await settle(view);
         await open(view, page);
         if (Object.prototype.hasOwnProperty.call(c, "bridge")) { view.box.pywebview = bridgeOf(c.bridge); }
         for (const s of c.steps || []) { await step(view, s); }
-        const key = c.name + "|" + look.name + "|" + page;
         const shown = readView(view, page, withChrome && i === 0, opts.cards);
         if (look.theme === "gates" && !view.box.USAGE_MONITOR_THEME_FX) {
           const after = await gatesOver(view, page, withChrome && i === 0, opts.cards);
@@ -787,7 +807,7 @@ async function run(cases, opts) {
       }
     }
   }
-  return { views, problems, marked };
+  return { views, problems, marked, requests };
 }
 
 /* The record: every distinct text once, each view's regions as [text, attributes] indexes. */
@@ -940,6 +960,12 @@ async function main() {
       if (Object.prototype.hasOwnProperty.call(c, "bridge")) { out[name].bridge = c.bridge; }
     }
     process.stdout.write(JSON.stringify(out));
+    return;
+  }
+  if (REFRESH) {
+    const { views, problems, requests } = await run(REFRESH_CASES, { cards: {}, chrome: false, requests: true });
+    process.stdout.write(JSON.stringify({ looks: LOOKS, cases: REFRESH_CASES.map((c) => ({ name: c.name, pages: c.pages })), views,
+      requests, problems }));
     return;
   }
   if (STATS || RECORD_STATS) {

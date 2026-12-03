@@ -4976,6 +4976,64 @@ def test_refresh_asks_again_for_each_report_once_and_a_failed_one_after_the_retr
                                "answered": reports, "bannerAfter": "", "afterAnswer": []}, page
 
 
+@pytest.fixture(scope="module")
+def refresh_words() -> dict[str, Any]:
+    """What tests/page_words.js --refresh reads off the pages after the header's Refresh (one node run for the module, the
+    records' TZ)."""
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--refresh"], capture_output=True, text=True, timeout=600,
+                         check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+@ui_only
+def test_refresh_then_a_failed_report_dates_the_figures_from_when_they_were_fetched(refresh_words: dict[str, Any]) -> None:
+    """#116: the header's Refresh, pressed through its own listener 15 s after the reports came, while every report fails.
+    Each page with statistics keeps its figures and says they are from 15 s ago (before the fix, 20747 d: the days since
+    1970), and 6 s on, once each report was asked for again after its retry wait and failed again, from 20 s ago. In every
+    look the banner is the record's stale banner for the same failure (reports-stale) with only its age changed: the same
+    words, capitals and attributes. The click asked the monitor to read the usage, then for the state and for each of the
+    page's reports, once; no report was asked for between the page's first look and the click."""
+    assert refresh_words["problems"] == []
+    assert refresh_words["looks"] == PAGE_LOOKS
+    views, requests = refresh_words["views"], refresh_words["requests"]
+    for case, age in (("refresh-failed", 15), ("refresh-failed-again", 20)):
+        for look in PAGE_LOOKS:
+            for page, reports in PAGE_REPORTS.items():
+                key = f"{case}|{look['name']}|{page}"
+                then = THEN[f"reports-stale|{look['name']}|{page}"]["top:stale"]
+                text = then["text"].replace(" 2 M AGO.", f" {age} S AGO.").replace(" 2 m ago.", f" {age} s ago.")
+                assert text != then["text"], key
+                assert views[key].get("top:stale") == {"text": text, "attrs": then["attrs"]}, key
+                assert "top:problem" not in views[key], key                     # the figures stay on screen
+                made = requests[key]
+                assert [r for t, r in made if t >= 15000][:2] == ["POST /api/refresh", "GET /api/state"], key
+                asked = [[t, r.removeprefix("GET /api/analytics/")] for t, r in made if t > 0 and "/api/analytics/" in r]
+                again = [[20000, r] for r in reports] if case == "refresh-failed-again" else []
+                assert asked == [[15000, r] for r in reports] + again, key
+
+
+@ui_only
+def test_after_refresh_the_newest_report_stands_in_for_a_window_on_its_way(checks: dict[str, Any]) -> None:
+    """#116: Cost's report for the cycle came first and the week's 10 s later; Refresh marks both and asks again for the
+    week's, which fails. A window whose report has not come yet shows the window-free parts of the newest report of the
+    kind (lastGoodEntry): the week's. Refresh used to wipe the time each was fetched, and the first in the cache won."""
+    stale = checks["refreshStale"]
+    assert stale["lastGoodAsked"] == ["cost?window=week"]
+    assert stale["lastGood"] == "cost?window=week"
+
+
+@ui_only
+def test_a_saved_billing_day_or_plan_price_keeps_the_age_of_the_figures_on_screen(checks: dict[str, Any]) -> None:
+    """#116: a saved billing day or plan price marks the reports as Refresh does (saveSettings calls invalidateStats): the
+    page's report is asked for again at once, and when that fails the banner counts from when the figures on screen were
+    fetched, 15 s before."""
+    stale = checks["refreshStale"]
+    assert stale["settingsAsked"] == ["cost?window=cycle"]
+    assert stale["settingsBanner"] == ('<div class="nm-msg" role="status"><b>Statistics old</b>The latest refresh failed '
+                                       "(statistics are not available right now). These figures are from 15 s ago.</div>")
+
+
 # ── The statistics pages' English and the charts' (#99) ───────────────────────────
 
 # Cost & value, Efficiency and History before #99 moved their words into the catalog, as a person sees them in each of the

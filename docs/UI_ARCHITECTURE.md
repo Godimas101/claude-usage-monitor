@@ -1190,7 +1190,10 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   before #98). Its other outputs feed the gated tests: the first chrome (before the first
   state, after the 1 s tick and after a failed first poll), the entrances (`motion.js` and every theme script under
   reduced motion, each director's settings kept: every element a director animates holds its words as its own text, in
-  English and on a French page) and the French page's unmarked English. The small DOM has a `MutationObserver` (its
+  English and on a French page) and the French page's unmarked English. `--refresh` (#116) is no record: it presses the
+  header's Refresh through its own listener while every report fails, on the five pages with statistics in each look, and
+  gives each page's top parts and every request it made; `test_webui.py` holds the stale banner there to the record's, its
+  age apart. The small DOM has a `MutationObserver` (its
   records delivered level by level, where a browser delivers them per task) and a tree walker, for `gates.js`.
   In a real browser, `tests/browser/page_probe.js` (Playwright for node with an installed Chromium, not part of pytest)
   is the headless stand-in for the real-web-view tests below. It runs dev servers of its own on 127.0.0.1 with throwaway
@@ -1712,7 +1715,10 @@ default browser instead, and the exit code says so (below).
   new or changed in the last paint, `data-fresh`. A failed report replaces only its own cards' contents with one `.nm-error`
   line (and settles the toolbar note beside the window buttons, which is outside any card); `data-updating` marks a card whose
   numbers are on screen and are being fetched again, only after 600 ms. The last good report of each page and window is kept
-  in memory (never persisted), so a revisit shows the old numbers at once and refreshes behind them. At 1280 px the card boxes
+  in memory (never persisted), so a revisit shows the old numbers at once and refreshes behind them. Refresh, and a saved
+  billing day or plan price, mark every report due (`invalidateStats`): each is fetched again at its next look whatever its
+  TTL, and keeps the time its figures were fetched (`at`), which the stale banner counts their age from (#116).
+  At 1280 px the card boxes
   are identical before and after the data lands in all three themes; a user with more or fewer rows than the placeholder shape
   (13 months, 9 built-in tools, 2 MCP servers, one scoped limit) sees a card resize when the data arrives. The Cost page is held
   to the same standard at 1200x780 and 1000x700, where no row of a taller card hides a jump: its Fast mode card says the same
