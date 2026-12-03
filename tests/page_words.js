@@ -19,6 +19,12 @@
  *   node tests/page_words.js <webui folder> --refresh        prints the pages after the header's Refresh failed (#116):
  *                                                            REFRESH_CASES, the parts above each page's cards and every
  *                                                            request the page made; not a record
+ *   node tests/page_words.js <webui folder> --forms          prints the form pages' views (#100): FORMS_CASES, every card of
+ *                                                            Settings and About, the status line, and the sign-in help on
+ *                                                            Overview
+ *   node tests/page_words.js <webui folder> --record-forms   writes tests/fixtures/page_words_english_forms.json from them, on
+ *                                                            the code at 70a1783 (a copy of it: git archive), refused once it
+ *                                                            exists
  *
  * Both records have since gained one deliberate change, derived from them and never re-recorded (Chris on #98, 2026-11-27):
  * every Overview card subtitle carries its full text in a title. test_webui.py's
@@ -57,9 +63,12 @@ const WORLDS = process.argv.includes("--worlds") ? process.argv[process.argv.ind
 const STATS = process.argv.includes("--stats");
 const RECORD_STATS = process.argv.includes("--record-stats");
 const REFRESH = process.argv.includes("--refresh");
+const FORMS = process.argv.includes("--forms");
+const RECORD_FORMS = process.argv.includes("--record-forms");
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
 const MORE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_more.json");
 const STATS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_stats.json");
+const FORMS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_forms.json");
 const INPUTS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "page_words_inputs.json"), "utf8"));
 const NOW = Date.parse(INPUTS.now);
 const WIDTH = 1184;
@@ -104,6 +113,14 @@ function world() {
     // the export route (#99): undefined, the file with its name; "unnamed", the file with no name; "hang", "fail" or
     // {status}, as a report's; "blob-fail", the file's body cannot be read
     exportAnswer: undefined,
+    // the form pages' routes (#100), answered only in a world that has them (forms: true; elsewhere they are a 404 as
+    // before): /api/guard's body and answer, the answers of POST /api/settings (undefined: the settings with the change),
+    // /api/guard/resume and /api/guard/setup (its body: setupResult), /api/supporters' body and answer; and for every
+    // world /api/refresh's and /api/themes' answers (undefined: as before) and the clipboard (undefined: it takes the
+    // text; "refuse", "throw" or "none")
+    forms: false, guard: undefined, guardAnswer: undefined, settingsAnswer: undefined, resumeAnswer: undefined,
+    setupResult: undefined, setupAnswer: undefined, supporters: undefined, supportersAnswer: undefined,
+    refreshAnswer: undefined, themesAnswer: undefined, clipboard: undefined,
   };
 }
 const st = (w) => w.state.state;
@@ -467,6 +484,302 @@ const REFRESH_CASES = [
   { name: "refresh-failed-again", steps: REFRESH_STEPS.concat([{ advance: 6000 }]), pages: MODEL_PAGES },
 ];
 
+/* The form pages (#100): Settings (every card, the guard card and the theme picker among them, and the status line under
+ * them), About (every card and the update slot), and the sign-in help on Overview, in every state their words depend on.
+ * Recorded into page_words_english_forms.json from the code at 70a1783 before #100 moved their words into the catalog. Each
+ * case's world starts from formsWorld: the guard armed with two caps and its setup not done yet, the made-up supporters
+ * list of the dev server (devserver.DEV_SUPPORTERS, as /api/supporters gives it), and the routes a click on the pages
+ * sends answered as the monitor answers them. */
+const FORMS_CARDS = { settings: "*", about: "*", overview: [] };      // Overview: the parts above its cards (the help)
+const SETTINGS = ["settings"];
+const ABOUT = ["about"];
+const HELP = ["overview"];
+const MIN = 60000;
+const at = (ms) => iso(NOW + ms);
+const FORMS_POLICY = { enabled: true, enabled_at: at(-2 * HOUR), session_cap: 95, weekly_cap: 90, scoped_cap: null, stagger_s: 120 };
+// where setup stands (agent/setup.py's status): nothing set up yet, a supported Claude Code found
+const FORMS_SETUP = {
+  available: true, can_remove: true, reason: null, manual: "docs/AGENT_HOOK.md",
+  exe: "C:\\Users\\demo\\AppData\\Local\\Programs\\ClaudeUsageMonitor\\ClaudeUsageMonitor.exe",
+  settings_path: "C:\\Users\\demo\\.claude\\settings.json", errors: [],
+  hooks: { state: "missing", installed: 0, total: 3, events: { SessionStart: "missing", UserPromptSubmit: "missing", PostToolUse: "missing" } },
+  mcp: { state: "missing" },
+  claude: { found: true, path: "C:\\Users\\demo\\.local\\bin\\claude.exe", version: "2.1.316", min_version: "2.1.287", supported: true,
+    command: "claude" },
+};
+const FORMS_SUPPORTERS = { supporters: ["Avery Example", "Rowan Sample", "Mira Placeholder"],
+  tiers: [{ tier: "Example tier one", names: ["Avery Example", "Rowan Sample"] }, { tier: "Example tier two", names: ["Mira Placeholder"] }],
+  error: null, cached: false };
+const setupWith = (patch) => Object.assign(clone(FORMS_SETUP), patch);
+const claudeWith = (patch) => Object.assign(clone(FORMS_SETUP.claude), patch);
+// /api/guard's answer: the guard block of the state, who was told, who waits, who is watched, and where setup stands
+const guardBody = (guard, more) => Object.assign({ guard, told: [], waiting: [], watching: [], setup: clone(FORMS_SETUP) }, more || {});
+const armed = (policy) => ({ state: "armed", over: [], resume_at: null, policy: Object.assign(clone(FORMS_POLICY), policy || {}) });
+const RESUMES = at(3 * HOUR + 27 * MIN);
+const holding = (over, more) => Object.assign({ state: "holding", over, resume_at: RESUMES, policy: clone(FORMS_POLICY) }, more || {});
+const SESSION_OVER = { name: "session", label: "session", percent: 96, cap: 95, resets_at: RESUMES };
+const WEEKLY_OVER = { name: "weekly", label: "weekly", percent: 91.5, cap: 90, resets_at: at(50 * HOUR) };
+const MODEL_OVER = { name: "Fable", label: "Fable weekly", percent: 84, cap: 80, resets_at: at(50 * HOUR) };
+const SURFACE_OVER = { name: "CLAUDE CODE WEEKLY", label: "claude code weekly", percent: 81, cap: 80, resets_at: at(50 * HOUR) };
+const hexId = (base, i, rest) => (base + i).toString(16) + rest;
+// who was told (agent/sessions.py's told): by default each session's main conversation, none of its agents
+const toldOf = (n, who) => rows(n, (i) => Object.assign({ session_id: hexId(0x3f9a1c20, i, "-7b2d-4c1a-9e55-0a1b2c3d4e5f"),
+  told_at: at(-(40 - 4 * i) * MIN) }, who || { main: true, agents: 0 }));
+const FOLDERS = ["atlas-web", "billing-api", "docs-site", "infra", "mobile-app", "data-pipeline", "design-system"];
+const waiterOf = (i) => ({ pid: 4100 + i, session_id: hexId(0x77b0aa10, i, "-9d3e-4f2a-8b1c-5d6e7f809a1b"), since: at(-(18 - i) * MIN),
+  cwd: "C:\\Users\\demo\\code\\" + FOLDERS[i % FOLDERS.length] });
+const watcherOf = (i, work) => ({ pid: 5100 + i, session_id: hexId(0x5d2b7e40, i, "-1c2d-4e5f-a6b7-c8d9e0f1a2b3"), since: at(-(25 - i) * MIN), work });
+const ALL_WORK = (n) => ({ workflow: n, agent: n, teammate: n, "cloud session": n });      // agent/cli.py's SPENDING words
+// what an Install or a Remove answers (agent/setup.py's result)
+const result = (patch) => Object.assign({ ok: true, action: "install", changed: [], unchanged: [], backup: null, warnings: [], errors: [],
+  manual: null, settings_path: "C:\\Users\\demo\\.claude\\settings.json" }, patch);
+const VSCODE_WARNING = "This card checks only the claude command. Claude Code in VS Code has its own version: in VS Code, check under " +
+  "Extensions that it is 2.1.287 or newer.";
+const HOOKS_ADDED = ["Added the SessionStart hook.", "Added the UserPromptSubmit hook.", "Added the PostToolUse hook."];
+const BACKUP = "C:\\Users\\demo\\.claude\\settings.json.usage-monitor-backup-20261021-161200";
+const MANUAL_MCP = 'claude mcp add --transport stdio --scope user claude-usage -- "C:\\Users\\demo\\AppData\\Local\\Programs\\' +
+  'ClaudeUsageMonitor\\ClaudeUsageMonitor.exe" --mcp';
+const TOO_OLD = "Claude Code 2.1.94 (the claude at C:\\Users\\demo\\AppData\\Roaming\\npm\\claude.cmd) is older than 2.1.287, which " +
+  "the hooks need. Update it with claude update, then try again.";
+
+function formsWorld(w) {
+  w.forms = true;
+  w.state.settings.guard_enabled = true;
+  w.guard = guardBody(armed());
+  w.supporters = clone(FORMS_SUPPORTERS);
+}
+const guardIs = (guard, more) => (w) => { w.guard = guardBody(guard, more); };
+const setupIs = (setup) => (w) => { w.guard.setup = setup; };
+const settingsAre = (patch) => (w) => { Object.assign(w.state.settings, patch); };
+const both = (...fns) => (w) => fns.forEach((fn) => fn(w));
+// a change the page hears: a field's new value, or a switch's ("flip": the other way from how it is drawn)
+const flip = (key) => ({ change: { sel: 'input[data-key="' + key + '"]', checked: "flip" } });
+const pick = (key, value) => ({ change: { sel: '[data-key="' + key + '"]', value } });
+const press = (action) => ({ click: 'button[data-action="' + action + '"]' });
+const TOGGLES = ["show_floating", "show_taskbar", "float_transparent_bg", "float_text_fx", "taskbar_transparent_bg", "taskbar_text_fx",
+  "hide_floating_in_fullscreen", "reduce_motion", "alerts_enabled", "alert_on_threshold", "alert_on_reset", "alert_on_credits",
+  "guard_enabled", "launch_on_startup", "check_updates"];
+const FIELDS = [["show_scoped_rows", "always"], ["poll_interval_ms", "300000"], ["billing_day", "5"], ["plan_price_override", "25"],
+  ["guard_session_cap", "80"], ["guard_weekly_cap", "85"], ["guard_scoped_cap", "70"], ["guard_resume_stagger_s", "60"]];
+const QUIET_ON = settingsAre({ alert_quiet_hours: { start: "22:00", end: "07:00" } });
+const FIVE_LEVELS = settingsAre({ alert_thresholds: [50, 60, 70, 80, 90] });
+const addLevel = (value) => [{ fill: { sel: "#alert-add", value } }, press("alert-add")];
+const NO_SIGNIN = caseOf("status-no-credentials").world;
+const STALE = caseOf("status-stale").world;
+const REFUSED = caseOf("status-stale-refused").world;
+const copy = (which) => ({ click: 'button[data-command="' + which + '"]' });
+
+const FORMS_CASES = [
+  { name: "live", pages: ["settings", "about"] },
+  { name: "before-state", world: caseOf("before-state").world, pages: ["settings", "about"] },
+  { name: "first-poll-failed", world: caseOf("first-poll-failed").world, steps: caseOf("first-poll-failed").steps, pages: ["settings", "about"] },
+  { name: "dev-instance", world: (w) => { w.state.dev = true; }, pages: ["settings", "about"] },
+  // Settings: what the state shows
+  { name: "themes-pending", world: (w) => { w.themesAnswer = "hang"; }, pages: SETTINGS },
+  { name: "plan-unknown", world: (w) => { st(w).plan = null; }, pages: SETTINGS },
+  { name: "plan-no-price", world: (w) => { st(w).plan.monthly_price_usd = null; }, pages: SETTINGS },
+  { name: "plan-override", world: settingsAre({ plan_price_override: 50 }), pages: SETTINGS },
+  { name: "billing-day-set", world: settingsAre({ billing_day: 15 }), pages: SETTINGS },
+  { name: "poll-odd", world: settingsAre({ poll_interval_ms: 120000 }), pages: SETTINGS },
+  { name: "switches-flipped", world: (w) => {
+    TOGGLES.forEach((key) => { w.state.settings[key] = !w.state.settings[key]; });
+    w.state.settings.alerts_enabled = true;                  // the alert switches stay live
+  }, pages: SETTINGS },
+  { name: "quiet-on", world: QUIET_ON, pages: SETTINGS },
+  { name: "alerts-off", world: settingsAre({ alerts_enabled: false }), pages: SETTINGS },
+  { name: "levels-none", world: settingsAre({ alert_thresholds: [] }), pages: SETTINGS },
+  { name: "levels-five", world: FIVE_LEVELS, pages: SETTINGS },
+  // the guard's status
+  { name: "guard-pending", world: (w) => { w.guardAnswer = "hang"; }, pages: SETTINGS },
+  { name: "guard-lost", world: (w) => { w.guardAnswer = "fail"; }, pages: SETTINGS },
+  { name: "guard-refused", world: (w) => { w.guardAnswer = { status: 500, body: { error: "internal error" } }; }, pages: SETTINGS },
+  { name: "guard-before-cycle", world: guardIs({}, { setup: null }), pages: SETTINGS },
+  { name: "guard-unknown-state", world: guardIs({ state: "paused", over: [], resume_at: null, policy: clone(FORMS_POLICY) }), pages: SETTINGS },
+  { name: "guard-off", world: both(settingsAre({ guard_enabled: false }),
+    guardIs({ state: "off", over: [], resume_at: null, policy: Object.assign(clone(FORMS_POLICY), { enabled: false }) })), pages: SETTINGS },
+  { name: "guard-armed-one-cap", world: both(settingsAre({ guard_session_cap: null }), guardIs(armed({ session_cap: null }))), pages: SETTINGS },
+  { name: "guard-armed-three-caps", world: both(settingsAre({ guard_scoped_cap: 80 }), guardIs(armed({ scoped_cap: 80 }), {
+    setup: setupWith({ hooks: { state: "installed", installed: 3, total: 3, events: {} }, mcp: { state: "registered" } }) })), pages: SETTINGS },
+  { name: "guard-armed-no-caps", world: both(settingsAre({ guard_session_cap: null, guard_weekly_cap: null }),
+    guardIs(armed({ session_cap: null, weekly_cap: null }), { setup: setupWith({ hooks: { state: "partial", installed: 2, total: 3, events: {} },
+      mcp: { state: "other" } }) })), pages: SETTINGS },
+  { name: "guard-armed-waiting", world: guardIs(armed(), { waiting: [waiterOf(0)] }), pages: SETTINGS },
+  { name: "guard-watching-one", world: guardIs(armed(), { watching: [watcherOf(0, ALL_WORK(1))] }), pages: SETTINGS },
+  { name: "guard-watching-two", world: guardIs(armed(), { watching: [watcherOf(0, ALL_WORK(2)), watcherOf(1, {})] }), pages: SETTINGS },
+  // a word the page does not know, a count that is not whole, one of none, and a watch that names no session or time
+  { name: "guard-watching-odd", world: guardIs(armed(), { watching: [watcherOf(0, { monitor: 1, workflow: 1.6, agent: 0 }),
+    { pid: 5200, session_id: null, since: null, work: null }] }), pages: SETTINGS },
+  { name: "guard-watching-many", world: guardIs(armed(), { watching: rows(7, (i) => watcherOf(i, { agent: i + 1 })) }), pages: SETTINGS },
+  { name: "guard-holding", world: guardIs(holding([SESSION_OVER, MODEL_OVER]), { told: toldOf(7), waiting: rows(7, waiterOf),
+    watching: [watcherOf(0, { agent: 1 })] }), pages: SETTINGS },
+  { name: "guard-holding-weekly", world: guardIs(holding([WEEKLY_OVER, SURFACE_OVER], { resume_at: at(50 * HOUR) }),
+    { told: toldOf(1, { main: true, agents: 1 }), waiting: [waiterOf(2)] }), pages: SETTINGS },
+  { name: "guard-holding-agents", world: guardIs(holding([SESSION_OVER], { resume_at: null }), { told: [
+    Object.assign(toldOf(1)[0], { main: false, agents: 3 }), toldOf(2)[1], Object.assign(toldOf(3)[2], { agents: 2 })] }), pages: SETTINGS },
+  { name: "guard-holding-agents-two", world: guardIs(holding([SESSION_OVER]), { told: toldOf(2, { main: false, agents: 2 }) }), pages: SETTINGS },
+  { name: "guard-holding-sessions", world: guardIs(holding([SESSION_OVER]), { told: toldOf(2, { main: false, agents: 0 }) }), pages: SETTINGS },
+  { name: "guard-holding-one-session", world: guardIs(holding([SESSION_OVER]), { told: toldOf(1, { main: false, agents: 0 }),
+    waiting: [waiterOf(0)], watching: [watcherOf(0, { workflow: 1 })] }), pages: SETTINGS },
+  // told before #41's fields: each counts as its conversation
+  { name: "guard-holding-old-told", world: guardIs(holding([SESSION_OVER]), { told: toldOf(2, {}) }), pages: SETTINGS },
+  { name: "guard-holding-moment", world: guardIs(holding([SESSION_OVER], { resume_at: at(30000) }), { told: toldOf(1) }), pages: SETTINGS },
+  { name: "guard-holding-nobody", world: guardIs(holding([SESSION_OVER])), pages: SETTINGS },
+  // odd data: an over limit with no label or no name at all, told and waiting entries with no session or folder
+  { name: "guard-holding-odd", world: guardIs(holding([{ name: "weekly", percent: 92, cap: 90 }, { percent: 97, cap: 95 }]), {
+    told: [{ told_at: at(-5 * MIN) }], waiting: [{ pid: 4300, session_id: null, since: at(-3 * MIN), cwd: null },
+      { pid: 4301, session_id: hexId(0x77b0aa10, 9, "-9d3e"), since: at(-2 * MIN), cwd: "" }] }), pages: SETTINGS },
+  // Resume now
+  { name: "guard-resume", world: guardIs(holding([SESSION_OVER]), { told: toldOf(1), waiting: [waiterOf(0)] }),
+    steps: [press("guard-resume")], pages: SETTINGS },
+  { name: "guard-resuming", world: both(guardIs(holding([SESSION_OVER]), { waiting: [waiterOf(0)] }), (w) => { w.resumeAnswer = "hang"; }),
+    steps: [press("guard-resume")], pages: SETTINGS },
+  { name: "guard-resume-failed", world: both(guardIs(holding([SESSION_OVER]), { waiting: [waiterOf(0)] }), (w) => {
+    w.resumeAnswer = { status: 500, body: { error: "could not record the resume request" } };
+  }), steps: [press("guard-resume")], pages: SETTINGS },
+  { name: "guard-resume-failed-http", world: both(guardIs(holding([SESSION_OVER]), { waiting: [waiterOf(0)] }), (w) => {
+    w.resumeAnswer = { status: 502, body: null };
+  }), steps: [press("guard-resume")], pages: SETTINGS },
+  { name: "guard-resume-lost", world: both(guardIs(holding([SESSION_OVER]), { waiting: [waiterOf(0)] }), (w) => { w.resumeAnswer = "fail"; }),
+    steps: [press("guard-resume")], pages: SETTINGS },
+  // where the one-click setup stands
+  { name: "setup-installed", world: setupIs(setupWith({ hooks: { state: "installed", installed: 3, total: 3, events: {} },
+    mcp: { state: "registered" } })), pages: SETTINGS },
+  { name: "setup-partial", world: setupIs(setupWith({ hooks: { state: "partial", installed: 2, total: 3, events: {} }, mcp: { state: "other" } })),
+    pages: SETTINGS },
+  { name: "setup-unknown", world: setupIs(setupWith({ hooks: { state: "unknown", installed: 0, total: 3, events: {} }, mcp: { state: "unknown" } })),
+    pages: SETTINGS },
+  { name: "setup-no-hooks-field", world: (w) => { w.guard.setup = setupWith({}); delete w.guard.setup.hooks; delete w.guard.setup.mcp; },
+    pages: SETTINGS },
+  { name: "setup-too-old", world: setupIs(setupWith({ claude: claudeWith({ version: "2.1.94", supported: false,
+    path: "C:\\Users\\demo\\AppData\\Roaming\\npm\\claude.cmd" }) })), pages: SETTINGS },
+  { name: "setup-too-old-no-path", world: setupIs(setupWith({ claude: claudeWith({ version: "2.1.94", supported: false, path: null,
+    command: null }) })), pages: SETTINGS },
+  { name: "setup-too-old-command", world: setupIs(setupWith({ claude: claudeWith({ version: "2.1.94", supported: false,
+    command: '& "C:\\Users\\demo\\.local\\bin\\claude.exe"' }) })), pages: SETTINGS },
+  { name: "setup-version-unknown", world: setupIs(setupWith({ claude: claudeWith({ version: null, supported: null }) })), pages: SETTINGS },
+  { name: "setup-not-found", world: setupIs(setupWith({ available: false, can_remove: true, mcp: { state: "unknown" },
+    reason: "Claude Code was not found on this PC: there is no claude command on the PATH. The copy inside the VS Code extension is not " +
+      "on it; install Claude Code itself (see the README).",
+    claude: { found: false, path: null, version: null, min_version: "2.1.287", supported: null } })), pages: SETTINGS },
+  { name: "setup-from-source", world: setupIs({ available: false, can_remove: false,
+    reason: "One-click setup works in the installed app. This copy runs from source.", manual: "docs/AGENT_HOOK.md", exe: null,
+    settings_path: null, errors: [], hooks: { state: "unknown", installed: 0, total: 3, events: {} }, mcp: { state: "unknown" },
+    claude: { found: false, path: null, version: null, min_version: "2.1.287", supported: null } }), pages: SETTINGS },
+  { name: "setup-no-reason", world: setupIs(setupWith({ available: false, can_remove: undefined, reason: null })), pages: SETTINGS },
+  { name: "setup-unreadable", world: setupIs(setupWith({ hooks: { state: "unknown", installed: 0, total: 3, events: {} },
+    errors: ["The Claude Code settings file is not valid JSON, so setup left it alone. Fix it or move it aside, then try again."] })),
+    pages: SETTINGS },
+  // Install and Remove
+  { name: "setup-installing", world: (w) => { w.setupAnswer = "hang"; }, steps: [press("guard-install")], pages: SETTINGS },
+  { name: "setup-removing", world: both(setupIs(setupWith({ hooks: { state: "installed", installed: 3, total: 3, events: {} } })),
+    (w) => { w.setupAnswer = "hang"; }), steps: [press("guard-remove")], pages: SETTINGS },
+  { name: "setup-done-installed", world: (w) => {
+    w.setupResult = result({ changed: HOOKS_ADDED.concat(["Registered the claude-usage MCP tool."]), backup: BACKUP, warnings: [VSCODE_WARNING] });
+  }, steps: [press("guard-install")], pages: SETTINGS },
+  { name: "setup-done-nothing", world: (w) => {
+    w.setupResult = result({ unchanged: ["The hooks were already in place.", "The claude-usage MCP tool was already registered."],
+      warnings: [VSCODE_WARNING] });
+  }, steps: [press("guard-install")], pages: SETTINGS },
+  { name: "setup-done-removed", world: (w) => {
+    w.setupResult = result({ action: "remove", changed: ["Removed the SessionStart hook.", "Removed the UserPromptSubmit hook.",
+      "Removed the PostToolUse hook.", "Removed the claude-usage MCP tool."], backup: BACKUP });
+  }, steps: [press("guard-remove")], pages: SETTINGS },
+  { name: "setup-done-refused", world: (w) => { w.setupResult = result({ ok: false, errors: [TOO_OLD] }); },
+    steps: [press("guard-install")], pages: SETTINGS },
+  { name: "setup-done-partly", world: (w) => {
+    w.setupResult = result({ ok: false, changed: HOOKS_ADDED, backup: BACKUP, manual: MANUAL_MCP, errors: ["A claude-usage MCP tool that " +
+      "starts another program is registered and could not be removed (exit code 1). Remove it with: claude mcp remove claude-usage -s user"] });
+  }, steps: [press("guard-install")], pages: SETTINGS },
+  { name: "setup-done-by-hand", world: (w) => {
+    w.setupResult = result({ changed: HOOKS_ADDED, backup: BACKUP, manual: MANUAL_MCP, warnings: ["The MCP tool was not registered: " +
+      "claude here is an npm script that Windows runs through cmd.exe, and this app's path has characters cmd.exe would misread. " +
+      "Register it by hand with the command below.", VSCODE_WARNING] });
+  }, steps: [press("guard-install")], pages: SETTINGS },
+  { name: "setup-done-http-500", world: (w) => { w.setupAnswer = { status: 500, body: { error: "setup install failed" } }; },
+    steps: [press("guard-install")], pages: SETTINGS },
+  { name: "setup-done-http-502", world: (w) => { w.setupAnswer = { status: 502, body: null }; }, steps: [press("guard-install")], pages: SETTINGS },
+  { name: "setup-done-lost", world: (w) => { w.setupAnswer = "fail"; }, steps: [press("guard-remove")], pages: SETTINGS },
+  // each setting saved: the status line names it
+  ...TOGGLES.map((key) => ({ name: "saved-" + key, steps: [flip(key)], pages: SETTINGS })),
+  ...FIELDS.map(([key, value]) => ({ name: "saved-" + key, steps: [pick(key, value)], pages: SETTINGS })),
+  { name: "saved-quiet-hours-on", steps: [{ change: { sel: 'input[data-quiet="on"]', checked: true } }], pages: SETTINGS },
+  { name: "saved-quiet-hours-off", world: QUIET_ON, steps: [{ change: { sel: 'input[data-quiet="on"]', checked: false } }], pages: SETTINGS },
+  { name: "saved-quiet-hours-changed", world: QUIET_ON, steps: [{ change: { sel: "#quiet-start", value: "23:30" } }], pages: SETTINGS },
+  { name: "saved-level-added", steps: addLevel("95"), pages: SETTINGS },
+  { name: "saved-level-removed", steps: [{ click: 'button[data-action="alert-remove"][data-level="80"]' }], pages: SETTINGS },
+  { name: "saved-language", world: (w) => { w.state.locale = Object.assign(clone(w.state.locale), { offered: ["en", "fr"] }); },
+    steps: [{ change: { sel: "#set-language", value: "fr" } }, press("language-apply")], pages: SETTINGS },
+  // a theme card, each accent button (the look's own, by place) and Gates' modes
+  ...["nostromo", "night_city", "gates"].map((id) => ({ name: "saved-theme-" + id, steps: [{ click: 'button[data-theme-id="' + id + '"]' }],
+    pages: SETTINGS })),
+  ...[0, 1, 2, 3, 4, 5, 6].map((i) => ({ name: "saved-accent-" + (i + 1), steps: [{ click: "#set-accents button", nth: i }], pages: SETTINGS })),
+  ...["system", "dark", "light"].map((mode) => ({ name: "saved-mode-" + mode, steps: [{ click: 'button[data-mode="' + mode + '"]', optional: true }],
+    pages: SETTINGS })),
+  // the status line while a change is on its way, and when it was not saved (under the field too, where it has a line)
+  { name: "saving", world: (w) => { w.settingsAnswer = "hang"; }, steps: [flip("float_transparent_bg")], pages: SETTINGS },
+  { name: "not-saved", world: (w) => { w.settingsAnswer = { status: 400, body: { error: "invalid value for billing_day" } }; },
+    steps: [pick("billing_day", "5")], pages: SETTINGS },
+  // a reason with capitals of its own (settings.py's _describe)
+  { name: "not-saved-capitals", world: (w) => {
+    w.settingsAnswer = { status: 400, body: { error: "invalid value for setting 'show_floating': NoneType None" } };
+  }, steps: [flip("show_floating")], pages: SETTINGS },
+  { name: "not-saved-http", world: (w) => { w.settingsAnswer = { status: 502, body: null }; }, steps: [pick("plan_price_override", "25")],
+    pages: SETTINGS },
+  { name: "not-saved-lost", world: (w) => { w.settingsAnswer = "fail"; }, steps: [pick("guard_session_cap", "80")], pages: SETTINGS },
+  // Refresh now
+  { name: "refresh-requested", steps: [press("refresh")], pages: SETTINGS },
+  { name: "refresh-failed", world: (w) => { w.refreshAnswer = { status: 500, body: { error: "internal error" } }; }, steps: [press("refresh")],
+    pages: SETTINGS },
+  { name: "refresh-failed-501", world: (w) => { w.refreshAnswer = { status: 501, body: { error: "refresh is not available" } }; },
+    steps: [press("refresh")], pages: SETTINGS },
+  { name: "refresh-failed-http", world: (w) => { w.refreshAnswer = { status: 502, body: null }; }, steps: [press("refresh")], pages: SETTINGS },
+  { name: "refresh-lost", world: (w) => { w.refreshAnswer = "fail"; }, steps: [press("refresh")], pages: SETTINGS },
+  // the lines under a field the page checks itself
+  { name: "field-price-negative", steps: [pick("plan_price_override", "-3")], pages: SETTINGS },
+  { name: "field-price-high", steps: [pick("plan_price_override", "20000")], pages: SETTINGS },
+  { name: "field-cap-high", steps: [pick("guard_session_cap", "101")], pages: SETTINGS },
+  { name: "field-cap-zero", steps: [pick("guard_weekly_cap", "0")], pages: SETTINGS },
+  { name: "field-stagger", steps: [pick("guard_resume_stagger_s", "700")], pages: SETTINGS },
+  { name: "field-quiet-times", world: QUIET_ON, steps: [{ change: { sel: "#quiet-start", value: "" } }], pages: SETTINGS },
+  { name: "field-level-bad", steps: addLevel("0"), pages: SETTINGS },
+  { name: "field-level-duplicate", steps: addLevel("90"), pages: SETTINGS },
+  { name: "field-level-six", world: FIVE_LEVELS, steps: addLevel("95"), pages: SETTINGS },
+  { name: "field-level-last", world: settingsAre({ alert_thresholds: [80] }),
+    steps: [{ click: 'button[data-action="alert-remove"][data-level="80"]' }], pages: SETTINGS },
+  // About: the version and the supporters list
+  { name: "about-no-version", world: (w) => { delete w.state.version; }, pages: ABOUT },
+  { name: "about-flat", world: (w) => { w.supporters = { supporters: ["Avery Example", "Rowan Sample"], tiers: [], error: null, cached: false }; },
+    pages: ABOUT },
+  { name: "about-none", world: (w) => { w.supporters = { supporters: [], tiers: [], error: null, cached: false }; }, pages: ABOUT },
+  { name: "about-loading", world: (w) => { w.supportersAnswer = "hang"; }, pages: ABOUT },
+  // the monitor could not read the list (ui/server.py's _Supporters: an empty list and the reason)
+  { name: "about-unavailable", world: (w) => {
+    w.supporters = { supporters: [], tiers: [], error: "URLError: <urlopen error timed out>", cached: false };
+  }, pages: ABOUT },
+  { name: "about-http-500", world: (w) => { w.supportersAnswer = { status: 500, body: { error: "internal error" } }; }, pages: ABOUT },
+  { name: "about-http-502", world: (w) => { w.supportersAnswer = { status: 502, body: null }; }, pages: ABOUT },
+  { name: "about-lost", world: (w) => { w.supportersAnswer = "fail"; }, pages: ABOUT },
+  // the sign-in help (Overview's status banner): each state, the copy buttons and Check again
+  { name: "signin-none", world: NO_SIGNIN, pages: HELP },
+  { name: "signin-stale", world: STALE, pages: HELP },
+  { name: "signin-stale-no-detail", world: both(STALE, (w) => { st(w).status_detail = ""; }), pages: HELP },
+  { name: "signin-refused", world: REFUSED, pages: HELP },
+  { name: "signin-copy-install", world: NO_SIGNIN, steps: [copy("install")], pages: HELP },
+  { name: "signin-copy-start", world: NO_SIGNIN, steps: [copy("start")], pages: HELP },
+  { name: "signin-copy-stale", world: STALE, steps: [copy("start")], pages: HELP },
+  { name: "signin-copy-refused", world: both(NO_SIGNIN, (w) => { w.clipboard = "refuse"; }), steps: [copy("install")], pages: HELP },
+  { name: "signin-copy-throws", world: both(NO_SIGNIN, (w) => { w.clipboard = "throw"; }), steps: [copy("start")], pages: HELP },
+  { name: "signin-copy-none", world: both(NO_SIGNIN, (w) => { w.clipboard = "none"; }), steps: [copy("install")], pages: HELP },
+  { name: "signin-copy-over", world: NO_SIGNIN, steps: [copy("install"), { advance: 3000 }], pages: HELP },
+  { name: "signin-check-busy", world: NO_SIGNIN, steps: [press("check-again")], pages: HELP },
+  { name: "signin-check-still", world: NO_SIGNIN, steps: [press("check-again"), { advance: 16000 }], pages: HELP },
+  { name: "signin-check-still-stale", world: STALE, steps: [press("check-again"), { advance: 16000 }], pages: HELP },
+  { name: "signin-check-still-refused", world: REFUSED, steps: [press("check-again"), { advance: 16000 }], pages: HELP },
+  { name: "signin-check-failed", world: both(NO_SIGNIN, (w) => { w.refreshAnswer = { status: 500, body: { error: "internal error" } }; }),
+    steps: [press("check-again")], pages: HELP },
+  { name: "signin-check-lost", world: both(STALE, (w) => { w.refreshAnswer = "fail"; }), steps: [press("check-again")], pages: HELP },
+];
+
 // ── the page ─────────────────────────────────────────────────────────────────────
 
 // read with LF endings: a checkout may have CRLF, and the page does not depend on it
@@ -516,7 +829,7 @@ function response(status, body, etag, disposition) {
 
 /* What the small server answers a request: a promise of a response, a rejected one, or one never settled. The state carries
  * an ETag and an unchanged one is answered 304, as ui/server.py does. */
-function answer(w, url, method, headers) {
+function answer(w, url, method, headers, body) {
   const route = url.pathname;
   const give = (spec, body) => {
     if (spec === "hang") { return new Promise(() => {}); }
@@ -532,14 +845,34 @@ function answer(w, url, method, headers) {
     return w.stateAnswer === undefined ? Promise.resolve(response(200, w.state, etag)) : give(w.stateAnswer, w.state);
   }
   if (route === "/api/themes") {
-    return give(undefined, { themes: w.themes });
+    return give(w.themesAnswer, { themes: w.themes });
   }
   if (route.startsWith("/api/analytics/")) {
     const name = route.slice("/api/analytics/".length);
     return give(w.answers[name], w.reports[name]);
   }
   if (route === "/api/refresh" && method === "POST") {
-    return give(undefined, { ok: true });
+    return give(w.refreshAnswer, { ok: true });
+  }
+  if (w.forms && route === "/api/guard") {
+    return give(w.guardAnswer, w.guard);
+  }
+  if (w.forms && route === "/api/guard/resume" && method === "POST") {
+    return give(w.resumeAnswer, { ok: true });
+  }
+  if (w.forms && route === "/api/guard/setup" && method === "POST") {
+    return give(w.setupAnswer, w.setupResult);
+  }
+  if (w.forms && route === "/api/supporters") {
+    return give(w.supportersAnswer, w.supporters);
+  }
+  if (w.forms && route === "/api/settings" && method === "POST") {
+    if (w.settingsAnswer !== undefined) { return give(w.settingsAnswer); }
+    // as ui/server.py: what was applied, and the settings with it; the next state carries them too (a new ETag)
+    const patch = JSON.parse(body);
+    Object.assign(w.state.settings, patch);
+    w.serial += 1;
+    return give(undefined, { ok: true, applied: patch, settings: clone(w.state.settings) });
   }
   if (route === "/api/export") {
     // the monitor's daily totals as a file (ui/server.py names it by the local day)
@@ -580,7 +913,7 @@ function load(w, look, problems, opts) {
     location: { href: "http://127.0.0.1:1/#overview", origin: "http://127.0.0.1:1", protocol: "http:", host: "127.0.0.1:1", pathname: "/",
       search: "", hash: "#overview", reload: () => problems.push("the page reloaded"), assign() {}, replace() {} },
     history: { replaceState: (_s, _t, url) => { if (typeof url === "string" && url[0] === "#") { box.location.hash = url; } }, pushState() {} },
-    navigator: { userAgent: "node (tests/page_words.js)", language: "en-US", clipboard: { writeText: () => Promise.resolve() } },
+    navigator: { userAgent: "node (tests/page_words.js)", language: "en-US", clipboard: clipboardOf(w.clipboard) },
     // with the motion layer, motion is reduced: the clock stands still, so a boot or an entrance would never end; the
     // directors are made either way
     matchMedia: (media) => ({ media, matches: !!opts.motion && /prefers-reduced-motion:\s*reduce/.test(media), addEventListener() {},
@@ -609,7 +942,7 @@ function load(w, look, problems, opts) {
     const where = new URL(String(url), box.location.href);
     const method = String((options && options.method) || "GET").toUpperCase();
     if (opts.requests) { opts.requests.push([clock.now - NOW, method + " " + where.pathname + where.search]); }
-    return answer(w, where, method, options && options.headers);
+    return answer(w, where, method, options && options.headers, options && options.body);
   };
   vm.createContext(box);
   vm.runInContext("(function (clock) { var Real = Date;" +
@@ -652,6 +985,14 @@ function load(w, look, problems, opts) {
 
 const describe = (e) => String((e && e.stack) || e).split("\n").slice(0, 3).join(" | ");
 
+/* The clipboard a world's page gets: one that takes the text (undefined), refuses it, throws, or none at all. */
+function clipboardOf(kind) {
+  if (kind === "none") { return undefined; }
+  if (kind === "refuse") { return { writeText: () => Promise.reject(new Error("Write permission denied.")) }; }
+  if (kind === "throw") { return { writeText: () => { throw new Error("Document is not focused."); } }; }
+  return { writeText: () => Promise.resolve() };
+}
+
 async function settle(view) {
   for (let idle = 0, round = 0; idle < 3; round++) {
     if (round > 5000) {
@@ -679,12 +1020,34 @@ async function advance(view, ms) {
   await settle(view);
 }
 
+/* One step of a case: another answer from the small server, a field's value set (fill), a change the page hears (change: a
+ * value, or checked; "flip" turns a switch the other way), a click (nth: the nth of the elements the selector finds, counted
+ * round when there are fewer; optional: nothing when there is none), and time moved on. */
 async function step(view, s) {
   if (s.state !== undefined) { view.world.stateAnswer = s.state; }
   if (s.reports !== undefined) { allReports(view.world, s.reports); }
   if (s.answers !== undefined) { Object.assign(view.world.answers, s.answers); }
-  if (s.click) { view.doc.querySelector(s.click).click(); await settle(view); }
+  if (s.fill) { found(view, s.fill.sel).value = s.fill.value; }
+  if (s.change) {
+    const el = found(view, s.change.sel);
+    if (s.change.checked === undefined) { el.value = s.change.value; } else { el.checked = s.change.checked === "flip" ? !el.checked : s.change.checked; }
+    el.dispatchEvent(new D.Event("change", { bubbles: true }));
+    await settle(view);
+  }
+  if (s.click && s.nth === undefined && !s.optional) { view.doc.querySelector(s.click).click(); await settle(view); }
+  if (s.click && (s.nth !== undefined || s.optional)) {
+    const all = view.doc.querySelectorAll(s.click);
+    if (!all.length && !s.optional) { throw new Error("nothing matches " + s.click); }
+    if (all.length) { all[(s.nth || 0) % all.length].click(); }
+    await settle(view);
+  }
   if (s.advance) { await advance(view, s.advance); }
+}
+
+function found(view, sel) {
+  const el = view.doc.querySelector(sel);
+  if (!el) { throw new Error("nothing matches " + sel); }
+  return el;
 }
 
 async function open(view, key) {
@@ -721,7 +1084,8 @@ function region(root, rules, memo) {
 }
 
 /* The page's parts in #main by the keys app.js gives them, or for the two form pages (Settings, About) by their place. cards:
- * the cards each page keeps (KEPT_CARDS, or the statistics record's STATS_CARDS). */
+ * the cards each page keeps (KEPT_CARDS, or the statistics record's STATS_CARDS, or the forms record's FORMS_CARDS, which
+ * keeps the form pages' cards by their data-card). */
 function mainParts(doc, page, cards) {
   const main = doc.getElementById("main");
   const parts = [];
@@ -729,6 +1093,11 @@ function mainParts(doc, page, cards) {
   main.children.forEach((el) => {
     if (el.__key === "grid") {
       el.children.forEach((c) => { if (kept === "*" || (kept && kept.indexOf(c.__key) >= 0)) { parts.push(["card:" + c.__key, c]); } });
+    } else if (kept && !el.__key && el.classList.contains("nm-pgrid")) {
+      el.children.forEach((c) => {
+        const card = c.getAttribute("data-card");
+        if (card && (kept === "*" || kept.indexOf(card) >= 0)) { parts.push(["card:" + card, c]); }
+      });
     } else if (el.__key) {
       parts.push(["top:" + el.__key, el]);
     } else if (!el.classList.contains("nm-pgrid") && !el.classList.contains("nm-grid")) {
@@ -769,7 +1138,8 @@ function bridgeOf(answer) {
 
 /* Each case in each look, each of its pages a fresh page. opts.cards: the cards each page keeps (KEPT_CARDS by default);
  * opts.chrome: whether a case's first page gives the header and the sidebar too (#98's records; the statistics record leaves
- * them to those); opts.requests: each view's requests too (load's opts.requests). */
+ * them to those); opts.requests: each view's requests too (load's opts.requests); opts.world: what every case's world starts
+ * from, before the case's own (the forms record's formsWorld). */
 async function run(cases, opts) {
   opts = opts || {};
   const withChrome = opts.chrome !== false;
@@ -785,6 +1155,7 @@ async function run(cases, opts) {
         const w = world();
         w.state.theme = themeView(w, look);
         Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
+        if (opts.world) { opts.world(w); }
         if (c.world) { c.world(w); }
         const seen = [];
         const key = c.name + "|" + look.name + "|" + page;
@@ -989,6 +1360,30 @@ async function main() {
       return;
     }
     process.stdout.write(JSON.stringify({ ...stats, problems, marked }));
+    return;
+  }
+  if (FORMS || RECORD_FORMS) {
+    const { views, problems, marked } = await run(FORMS_CASES, { cards: FORMS_CARDS, chrome: false, world: formsWorld });
+    const forms = {
+      _about: ["The form pages' English before #100 moved their words into the catalog: every card of Settings (the guard card and " +
+        "the theme picker among them) and the status line under them, every card of About, and the sign-in help on Overview, in " +
+        "every look. tests/page_words.js's FORMS_CASES (--record-forms) on the code at 70a1783 (a copy of it), with TZ=UTC. Each view " +
+        "is case|look|page; each region [text, attributes] (and, in Gates before the first state, the text once gates.js has run), " +
+        "as indexes into strings. Never re-recorded."],
+      looks: LOOKS, cases: FORMS_CASES.map((c) => ({ name: c.name, pages: c.pages })), ...pack(views),
+    };
+    if (RECORD_FORMS) {
+      if (fs.existsSync(FORMS_FIXTURE)) {
+        throw new Error(FORMS_FIXTURE + " exists: the record is made once, from the code before the change");
+      }
+      if (problems.length) {
+        throw new Error("the page met problems; nothing recorded:\n" + problems.slice(0, 20).join("\n"));
+      }
+      fs.writeFileSync(FORMS_FIXTURE, format(forms));
+      process.stdout.write(JSON.stringify({ recorded: FORMS_FIXTURE, views: Object.keys(views).length, strings: forms.strings.length }) + "\n");
+      return;
+    }
+    process.stdout.write(JSON.stringify({ ...forms, problems, marked }));
     return;
   }
   if (RECORD_MORE) {

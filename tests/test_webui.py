@@ -5395,6 +5395,305 @@ def test_the_chart_record_is_whole() -> None:
     assert 'aria-label="line chart"' in record["svgs"][alone["own line"]]["head"]
 
 
+# ── The form pages' English (#100) ────────────────────────────────────────────────
+
+# Settings (every card, the theme picker and the guard card among them, and the status line under them), About and the
+# sign-in help before #100 moved their words into the catalog, as a person sees them in each of the five looks:
+# tests/page_words.js --record-forms on the code at 70a1783 (tests/fixtures/page_words_english_forms.json), from the same
+# frozen answers as #98's and #99's records. Never re-recorded: held to the sha256 it was made with (the recorder's LF form).
+FORMS_RECORD_SHA = "5ace4add459d9c807a852329a15c634b3e70183042fb76ae0b384c2a48541681"
+FORMS_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "page_words_english_forms.json").read_text(encoding="utf-8"))
+FORMS_THEN = page_views(FORMS_RECORD)
+# The regions each page's view holds: Settings' and About's cards by their data-card, and the parts above Overview's cards
+# (the sign-in help is its status banner)
+FORMS_REGIONS = {
+    "settings": ["top:head", "card:theme", "card:widgets", "card:data-plan", "card:alerts", "card:guard", "card:system", "top:set-status"],
+    "about": ["top:head", "top:about-update", "card:about-app", "card:about-links", "card:about-credits", "card:about-fonts",
+              "card:about-supporters"],
+    "overview": ["top:hazard", "top:head", "top:status"],
+}
+# What the status line says once each change is saved (labelFor, a theme's or an accent's name, the mode), by case, in
+# Nostromo; in Gates the theme picker's own words (its accents and modes) and the Night City card's line (#100's start
+# comment: Gates writes it as today until #101)
+FORMS_TOGGLES = ("show_floating", "show_taskbar", "float_transparent_bg", "float_text_fx", "taskbar_transparent_bg", "taskbar_text_fx",
+                 "hide_floating_in_fullscreen", "reduce_motion", "alerts_enabled", "alert_on_threshold", "alert_on_reset",
+                 "alert_on_credits", "guard_enabled", "launch_on_startup", "check_updates")
+FORMS_FIELDS = ("show_scoped_rows", "poll_interval_ms", "billing_day", "plan_price_override", "guard_session_cap", "guard_weekly_cap",
+                "guard_scoped_cap", "guard_resume_stagger_s")
+FORMS_GUARD_WORDS = {"guard_enabled": "USAGE GUARD", "guard_session_cap": "SESSION CAP", "guard_weekly_cap": "WEEKLY CAP",
+                     "guard_scoped_cap": "MODEL WEEKLY CAP", "guard_resume_stagger_s": "STAGGER"}
+FORMS_SAVED = {
+    **{("saved-" + key, "nostromo"): "SAVED " + FORMS_GUARD_WORDS.get(key, key.replace("_", " ").upper())
+       for key in FORMS_TOGGLES + FORMS_FIELDS},
+    ("saved-quiet-hours-on", "nostromo"): "SAVED QUIET HOURS", ("saved-quiet-hours-off", "nostromo"): "SAVED QUIET HOURS",
+    ("saved-quiet-hours-changed", "nostromo"): "SAVED QUIET HOURS", ("saved-level-added", "nostromo"): "SAVED ALERT LEVELS",
+    ("saved-level-removed", "nostromo"): "SAVED ALERT LEVELS", ("saved-language", "nostromo"): "SAVED LANGUAGE",
+    ("saved-theme-nostromo", "nostromo"): "SAVED NOSTROMO", ("saved-theme-night_city", "nostromo"): "SAVED NIGHT CITY",
+    ("saved-theme-gates", "nostromo"): "SAVED GATES", ("saved-theme-night_city", "gates-dark"): "Saved night city",
+    **{(f"saved-accent-{i + 1}", "nostromo"): "SAVED " + name
+       for i, name in enumerate(["RAY TUBE", "TERMINAL", "STATIC", "ALERT", "CRYO", "PLASMA"])},
+    **{(f"saved-accent-{i + 1}", "night_city"): "SAVED " + name for i, name in enumerate(["BLACKWALL", "RELIC", "EDGERUN", "MOX"])},
+    **{(f"saved-accent-{i + 1}", "gates-dark"): "Saved " + name
+       for i, name in enumerate(["system", "blue", "teal", "purple", "rose", "orange", "green"])},
+    **{(f"saved-mode-{mode}", "gates-light"): "Saved mode " + mode for mode in ("system", "dark", "light")},
+    ("saving", "nostromo"): "SAVING FLOAT TRANSPARENT BG\u2026", ("not-saved", "nostromo"): "NOT SAVED: INVALID VALUE FOR BILLING_DAY",
+    ("not-saved-capitals", "nostromo"): "NOT SAVED: INVALID VALUE FOR SETTING 'SHOW_FLOATING': NONETYPE NONE",
+    ("not-saved-capitals", "gates-dark"): "Not saved: invalid value for setting 'show_floating': nonetype none",
+    ("not-saved-http", "nostromo"): "NOT SAVED: HTTP 502", ("not-saved-lost", "nostromo"): "NOT SAVED: THE DASHBOARD LOST ITS LINK",
+    ("refresh-requested", "nostromo"): "REFRESH REQUESTED", ("refresh-failed", "nostromo"): "REFRESH FAILED: INTERNAL ERROR",
+    ("refresh-failed-501", "nostromo"): "REFRESH FAILED: REFRESH IS NOT AVAILABLE",
+    ("refresh-failed-http", "nostromo"): "REFRESH FAILED: HTTP 502", ("refresh-lost", "nostromo"): "REFRESH FAILED: THE DASHBOARD LOST ITS LINK",
+    ("guard-resume", "nostromo"): "RESUME REQUESTED", ("guard-resume-failed", "nostromo"): "RESUME FAILED: COULD NOT RECORD THE RESUME REQUEST",
+    ("guard-resume-failed-http", "nostromo"): "RESUME FAILED: HTTP 502",
+    ("guard-resume-lost", "nostromo"): "RESUME FAILED: THE DASHBOARD LOST ITS LINK",
+}
+# The English words of Settings, the guard card, the theme picker, the sign-in help and About and their shared tables at
+# 70a1783 (app.js's display literals, each piece of markup apart, entities read; the attributes people read among them;
+# four are a literal with its number: DAY 1, DAY 31, 2 MIN and a level's remove button): every one is in some view of the
+# record, so moving it into the catalog is held by the record.
+FORMS_LITERALS = (
+    # the shared tables and constants (the select's minutes, the guard's words, the sign-in help's, About's basis)
+    "1 MIN", "5 MIN", "10 MIN", "15 MIN", "30 MIN", "60 MIN",
+    "When plan usage reaches a cap, working Claude sessions are told to wrap up, and sessions that wait are woken when every limit is under its cap again. Nothing is blocked.",
+    "Adds a quick check after each tool call (about a quarter of a second).",
+    "USAGE GUARD", "SESSION CAP", "WEEKLY CAP", "MODEL WEEKLY CAP", "STAGGER",
+    "INSTALLED", "PARTLY INSTALLED", "NOT INSTALLED", "UNKNOWN", "REGISTERED", "NOT REGISTERED", "A DIFFERENT PROGRAM",
+    "irm https://claude.ai/install.ps1 | iex", '& "$env:USERPROFILE\\.local\\bin\\claude.exe"',
+    "Copy the install command", "Copy the command that starts Claude Code", "NO CLAUDE SIGN-IN YET",
+    "The monitor reads your plan's limits through the sign-in that Claude Code saves on this PC. Signing in to Claude Code once is enough, even if you use Claude on the web or in the Claude app. Claude Code needs a paid plan such as Pro or Max.",
+    "Claude Code renews the sign-in when you use it. If the monitor later says the sign-in has expired, send Claude Code a message.",
+    "Still no sign-in found.", "Still no working sign-in.", "Could not check just now. Try again.", "Claude Code",
+    "API-equivalent at list prices", "HTTP",
+    # Settings: the cards, the rows, the hints and the switches
+    "OFF", "ON", "Alerts", "Windows notifications from the tray",
+    "Show a Windows notice when a limit reaches a level or starts over. Off silences every alert below.", "Levels",
+    "A notice appears the first time a limit reaches each level in its window. One to five levels, each from 1 to 100.",
+    "Alert levels", "New level, percent", "Add level", "Level reached", "Notify when a limit reaches one of the levels above.",
+    "Limit reset", "Notify when a limit window starts over.", "Usage credits in use",
+    "Notify, at most once a day, when usage credits start being spent. That is real money.", "Quiet hours",
+    "No notices between these times. They may cross midnight.", "Quiet hours start", "to", "Quiet hours end", "Theme",
+    "Widgets and display", "Widgets & display", "floating and taskbar", "Floating widget", "Show the always-on-top widget on the desktop.",
+    "Taskbar strip", "Show the strip beside the clock.", "Transparent widget", "No plate behind the floating widget.",
+    "Widget text effects", "Glow and flicker on the floating widget.", "Transparent strip", "No plate behind the taskbar strip.",
+    "Strip text effects", "Glow on the taskbar strip.", "Hide in fullscreen", "Hide the floating widget while an app is fullscreen.",
+    "Scoped rows", "Show rows for scoped limits on the widget.", "AUTO", "ALWAYS", "NEVER", "Reduce motion",
+    "Stop the boot sequences, page entrances, hover effects (here and on the desktop widgets), flicker, blinking and the rotating comparison.",
+    "Data and plan", "Data & plan", "how often, and what you pay", "Fetch usage every",
+    "How often the usage API is asked. The minimum is one minute.", "Billing day",
+    "The day of the month your billing cycle starts. Blank uses the calendar month.", "CALENDAR MONTH", "DAY 1", "DAY 31",
+    "Plan price override", "Refresh now", "System", "start-up and updates", "Start with Windows", "2 MIN", "a month",
+    "no price known", "USD a month. Blank uses the detected price (", "Dev instance: this is not saved to Windows.",
+    "Run the monitor when you sign in.", "Remove the 80 percent level", "No levels set",
+    # the guard card
+    "Usage guard", "tells working sessions to wrap up", "Arm the guard", "Session cap",
+    "Percent of the 5-hour session limit, 1 to 100. Blank leaves it unwatched.", "Weekly cap",
+    "Percent of the weekly limit, 1 to 100. Blank leaves it unwatched.", "Model weekly cap",
+    "Percent of a model\u2019s own weekly limit, such as Fable\u2019s, 1 to 100. Blank leaves it unwatched.", "Stagger",
+    "Seconds between waking the sessions that wait, so they do not all start at once. 0 to 600.", "Status", "One-click setup",
+    "Adds the hooks and the MCP tool to Claude Code for you. Your other settings keep their values, a backup is kept, and the file is saved in a standard layout.",
+    "the session limit", "the weekly limit", "each model\u2019s weekly limit", "ARMED",
+    "Watching the session limit at 95% and the weekly limit at 90%. Every watched limit is under its cap.", "Resume now",
+    "CONVERSATION +", "CONVERSATION", "ONLY", "SESSION", "The dashboard could not get the guard\u2019s status from the monitor.",
+    "The guard is off. Nothing is watched, and no session is told anything.", "Watching", ". Every watched limit is under its cap.",
+    "No cap is set, so no limit is watched. Set at least one cap above.", "HOLDING",
+    "A cap was reached. Working sessions are told once to wrap up, and sessions that wait wake when every watched limit is under its cap again.",
+    "The hooks are not all installed, so sessions may not be told: press Install below.", "OF A", "CAP", "RESUMES",
+    "NO RESET TIME KNOWN", "\u00b7 IN", "\u00b7 NOW", "TOLD THIS EPISODE", "NONE YET", "unknown session", "AND", "MORE", "NOT TOLD",
+    "1 CONVERSATION: ITS AGENTS WERE", ": THEIR AGENTS WERE", "WATCHING", "SINCE", "WAITING", "NONE", "unknown folder",
+    "Resuming\u2026", "PARTLY INSTALLED (", "OF", "NOT FOUND", "VERSION UNKNOWN", "\u00b7 NEEDS", "OR NEWER", "Removed.", "Installed.",
+    "Nothing to change.", "Partly done.", "Backup:", "To do it by hand, run:", "HOOKS", "MCP TOOL", "CLAUDE CODE",
+    "Setup is not available here.", "Set it up by hand instead:", "docs/AGENT_HOOK.md", "is older than",
+    ", which the hooks need. Update it with", "Installing\u2026", "Install", "Removing\u2026", "Remove", "RESUME REQUESTED",
+    "RESUME FAILED", "RESUME FAILED: THE DASHBOARD LOST ITS LINK", "The monitor could not run setup (",
+    "The dashboard lost its link to the monitor.",
+    # the theme picker
+    "Themes load with the dashboard.", "MODE",
+    # the sign-in help
+    "Claude sign-in", "Copied", "Press Ctrl+C", "Copy", "Copied to the clipboard", "Press Ctrl+C to copy the selected command",
+    "Open PowerShell: press Start and type PowerShell.", "Install Claude Code:",
+    "If it warns that a folder is not in your PATH, carry on. The next step does not need it.", "Start Claude Code:",
+    "Then sign in with your Claude account in the browser that opens.", "Come back here and press Check again.",
+    "Only a new sign-in fixes this. Run", "in PowerShell, type", "/login", "and sign in, then press Check again.",
+    "Claude Code renews the sign-in when you use it. Send it a message, or run", "in PowerShell, then press Check again.",
+    "If PowerShell says", "is not recognized, or the Claude app opens instead, run this:", "Checking\u2026", "Check again",
+    "More in the README",
+    # About
+    "Nostromo", "Michroma", "IBM Plex Mono", "VT323", "Night City", "Chakra Petch", "Rajdhani", "Share Tech Mono",
+    "Gates uses fonts from your own Windows install (Segoe UI Variable, Segoe Fluent Icons and Cascadia Mono, with Segoe UI and Consolas as fallbacks) and bundles none.",
+    "The licence text of each bundled font sits beside it in the app\u2019s fonts folder.", "Claude Usage Monitor",
+    "A local monitor for Claude Code plan limits. It reads the usage API with your existing Claude Code sign-in,",
+    "and your own transcripts. It never sends a model request.", "Free and open source, under the MIT licence.",
+    "Cost figures are", ": what the same tokens would cost at the published API prices.",
+    "They are not amounts billed to your plan. Only the usage credits card shows real money.", "Links", "opens in your browser",
+    "Repository on GitHub", "Issues: report a bug", "Support on Patreon", "Credits", "built with Claude Code", "AUTHORS",
+    "CHRIS CARPENTER, WITH CLAUDE", "Version 2 was built with Claude Code: Claude Opus 5.5, with Sonnet 5.5 and Haiku 5.5 subagents.",
+    "Version 1 was built with Claude Sonnet 4.6.", "Fonts", "SIL Open Font License 1.1", "Supporters", "Thank You",
+    "Loading the supporters list\u2026", "VERSION", "\u00b7 DEV", "VERSION --", "the dashboard lost its link", "Reason:",
+    "The supporters list is unavailable right now.", "No supporters listed yet.", "List unavailable",
+    # the status line and the lines under a field
+    "SAVING", "SAVED", "NOT SAVED:", "Not saved:", "NOT SAVED: THE DASHBOARD LOST ITS LINK",
+    "Not saved: the dashboard lost its link to the monitor.", "QUIET HOURS", "Enter both times as hours and minutes.",
+    "Enter a whole number from 1 to 100.", "is already a level.", "At most five levels. Remove one first.", "ALERT LEVELS",
+    "At least one level is needed. Turn \u201cLevel reached\u201d off to stop these alerts.",
+    "Enter a price above 0 and up to 10,000, or leave it blank to use the detected price.",
+    "Enter a whole number from 1 to 100, or leave it blank to stop watching this limit.",
+    "Enter a whole number of seconds from 0 to 600.", "REFRESH REQUESTED", "REFRESH FAILED",
+    "REFRESH FAILED: THE DASHBOARD LOST ITS LINK", "LANGUAGE",
+)
+# Lines the page joins from fragments today, each as Nostromo shows it (its capitals where the page writes them, a session
+# id, a path or a reason as it came): the record holds every one, so a line rebuilt from a catalog sentence is held whole.
+FORMS_JOINED = (
+    # the guard's rows
+    "SESSION96% OF A 95% CAP", "FABLE WEEKLY84% OF A 80% CAP", "WEEKLY91.5% OF A 90% CAP", "CLAUDE CODE WEEKLY81% OF A 80% CAP",
+    "WEEKLY92% OF A 90% CAP", "LIMIT97% OF A 95% CAP", "RESUMES7:39 PM \u00b7 IN 3 H 27 M", "RESUMESFRI 6:12 PM \u00b7 IN 2 D 2 H",
+    "RESUMES4:12 PM \u00b7 NOW", "RESUMESNO RESET TIME KNOWN", "TOLD THIS EPISODE7 CONVERSATIONS", "TOLD THIS EPISODE1 CONVERSATION, 1 AGENT",
+    "TOLD THIS EPISODE2 CONVERSATIONS, 5 AGENTS", "TOLD THIS EPISODE4 AGENTS", "TOLD THIS EPISODE2 SESSIONS", "TOLD THIS EPISODE1 SESSION",
+    "TOLD THIS EPISODENONE YET", "3f9a1c203:32 PM \u00b7 CONVERSATION + 1 AGENT", "3f9a1c203:32 PM \u00b7 3 AGENTS ONLY",
+    "3f9a1c223:40 PM \u00b7 CONVERSATION + 2 AGENTS", "3f9a1c203:32 PM \u00b7 SESSION", "AND 2 MORE", "NOT TOLD1 CONVERSATION: ITS AGENTS WERE",
+    "NOT TOLD2 CONVERSATIONS: THEIR AGENTS WERE",
+    "WATCHING1 CONVERSATION5d2b7e40SINCE 3:47 PM \u00b7 1 WORKFLOW, 1 AGENT, 1 TEAMMATE, 1 CLOUD SESSION",
+    "WATCHING2 CONVERSATIONS5d2b7e40SINCE 3:47 PM \u00b7 2 WORKFLOWS, 2 AGENTS, 2 TEAMMATES, 2 CLOUD SESSIONS5d2b7e41SINCE 3:48 PM",
+    "SINCE 3:47 PM \u00b7 1 MONITOR, 2 WORKFLOWSunknown sessionSINCE --", "WATCHING7 CONVERSATIONS", "WAITING7 SESSIONS",
+    "WAITING1 SESSIONatlas-web \u00b7 77b0aa10SINCE 3:54 PM", "unknown folderSINCE 4:09 PMunknown folder \u00b7 77b0aa19SINCE 4:10 PM",
+    "unknown session4:07 PM \u00b7 CONVERSATION", "WAITINGNONE",
+    # the guard's setup
+    "HOOKSPARTLY INSTALLED (2 OF 3)MCP TOOLA DIFFERENT PROGRAM", "HOOKSUNKNOWNMCP TOOLUNKNOWN", "HOOKSINSTALLEDMCP TOOLREGISTERED",
+    "CLAUDE CODE2.1.94 \u00b7 NEEDS 2.1.287 OR NEWER", "CLAUDE CODEVERSION UNKNOWN", "CLAUDE CODENOT FOUND",
+    "HOOKSNOT INSTALLEDMCP TOOLNOT REGISTEREDCLAUDE CODE2.1.160",
+    "Claude Code 2.1.94 (C:\\Users\\demo\\AppData\\Roaming\\npm\\claude.cmd) is older than 2.1.287, which the hooks need. Update it with claude update first.",
+    "Claude Code 2.1.94 is older than 2.1.287, which the hooks need. Update it with claude update first.",
+    'Update it with & "C:\\Users\\demo\\.local\\bin\\claude.exe" update first.',
+    "Setup is not available here. One-click setup works in the installed app. This copy runs from source. Set it up by hand instead: docs/AGENT_HOOK.md.",
+    "Setup is not available here.  Set it up by hand instead: docs/AGENT_HOOK.md.",
+    "Installed. Added the SessionStart hook. Added the UserPromptSubmit hook. Added the PostToolUse hook. Registered the claude-usage MCP tool.",
+    "Nothing to change. The hooks were already in place. The claude-usage MCP tool was already registered.",
+    "Removed. Removed the SessionStart hook.", "Partly done. Added the SessionStart hook.",
+    "Backup: C:\\Users\\demo\\.claude\\settings.json.usage-monitor-backup-20261021-161200",
+    "To do it by hand, run: claude mcp add --transport stdio", "The monitor could not run setup (setup install failed).",
+    "The monitor could not run setup (HTTP 502).", "INSTALLING\u2026", "REMOVING\u2026", "RESUMING\u2026",
+    # Settings'
+    "USD a month. Blank uses the detected price (Max 5x, $100 a month).", "USD a month. Blank uses the detected price (no price known).",
+    "60 MIN2 MIN", "CALENDAR MONTHDAY 1DAY 2", "80%\u00d790%\u00d7100%\u00d7", "Not saved: invalid value for billing_day.", "Not saved: HTTP 502.",
+    "90% is already a level.",
+    # About's
+    "VERSION 2.3.0", "VERSION 2.3.0 \u00b7 DEV", "VERSION --",
+    "Cost figures are API-equivalent at list prices: what the same tokens would cost at the published API prices.",
+    "Reason: URLError: <urlopen error timed out>", "Reason: internal error", "Reason: HTTP 502", "Reason: the dashboard lost its link",
+    # the sign-in help's
+    "Only a new sign-in fixes this. Run claude in PowerShell, type /login and sign in, then press Check again.",
+    "Claude Code renews the sign-in when you use it. Send it a message, or run claude in PowerShell, then press Check again.",
+    "If PowerShell says claude is not recognized, or the Claude app opens instead, run this:",
+)
+
+
+def test_the_forms_record_is_as_its_recorder_made_it() -> None:
+    """#100's record is never re-recorded or edited: the file is, byte for byte, what tests/page_words.js --record-forms wrote
+    on the code at 70a1783 (in the recorder's LF form, whatever line ends the checkout gave it)."""
+    data = (FIXTURES_DIR / "page_words_english_forms.json").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == FORMS_RECORD_SHA, "page_words_english_forms.json is not the file its recorder made"
+
+
+def test_the_forms_record_is_whole() -> None:
+    """The record of #100 covers what #100 moves: every card of Settings and the status line under them, every card of About
+    and its update slot, and the sign-in help on Overview, in all five looks, with each attribute people read (placeholders
+    among them). Its cases reach the page before its first state and after a first poll that failed; a dev instance; the
+    themes not loaded; the plan's price known, unknown and overridden; a billing day, an odd poll value, every switch both
+    ways, quiet hours, alerts off and no, three and five levels; every state of the guard (pending, lost, refused, before its
+    first cycle, an unknown state, off, armed with one, two, three and no caps, watching each kind of work at one and two,
+    seven watched, holding with each kind of limit, seven told and seven waiting, agents only, sessions, no reset time, a
+    moment left, nobody, odd data) and of Resume now; every state of the one-click setup and every answer to Install and
+    Remove; each setting saved (the status line names it), a theme, every accent and Gates' modes; saving, not saved (a
+    reason, one with capitals, none, a lost link), Refresh now's lines and every line under a field; About's version and
+    supporters list in each state; and the sign-in help in each state, with the copy buttons' and Check again's answers.
+    Every English literal of these pages at 70a1783 and every line they join from fragments is in some view, and the status
+    line says each setting's words."""
+    record = FORMS_RECORD
+    assert record["looks"] == PAGE_LOOKS and record["_about"][0].startswith("The form pages' English before #100")
+    assert len(record["strings"]) == len(set(record["strings"]))
+    keys = [c["name"] + "|" + look["name"] + "|" + page for c in record["cases"] for look in PAGE_LOOKS for page in c["pages"]]
+    assert list(FORMS_THEN) == keys
+    names = [c["name"] for c in record["cases"]]
+    assert len(names) == len(set(names))
+    wanted = {"live", "before-state", "first-poll-failed", "dev-instance", "themes-pending", "plan-unknown", "plan-no-price", "plan-override",
+              "billing-day-set", "poll-odd", "switches-flipped", "quiet-on", "alerts-off", "levels-none", "levels-five",
+              "guard-pending", "guard-lost", "guard-refused", "guard-before-cycle", "guard-unknown-state", "guard-off",
+              "guard-armed-one-cap", "guard-armed-three-caps", "guard-armed-no-caps", "guard-armed-waiting", "guard-watching-one",
+              "guard-watching-two", "guard-watching-odd", "guard-watching-many", "guard-holding", "guard-holding-weekly",
+              "guard-holding-agents", "guard-holding-agents-two", "guard-holding-sessions", "guard-holding-one-session",
+              "guard-holding-old-told", "guard-holding-moment", "guard-holding-nobody", "guard-holding-odd", "guard-resume",
+              "guard-resuming", "guard-resume-failed", "guard-resume-failed-http", "guard-resume-lost", "setup-installed",
+              "setup-partial", "setup-unknown", "setup-no-hooks-field", "setup-too-old", "setup-too-old-no-path", "setup-too-old-command",
+              "setup-version-unknown", "setup-not-found", "setup-from-source", "setup-no-reason", "setup-unreadable", "setup-installing",
+              "setup-removing", "setup-done-installed", "setup-done-nothing", "setup-done-removed", "setup-done-refused",
+              "setup-done-partly", "setup-done-by-hand", "setup-done-http-500", "setup-done-http-502", "setup-done-lost", "saving",
+              "not-saved", "not-saved-capitals", "not-saved-http", "not-saved-lost", "refresh-requested", "refresh-failed",
+              "refresh-failed-501", "refresh-failed-http", "refresh-lost", "field-price-negative", "field-price-high", "field-cap-high",
+              "field-cap-zero", "field-stagger", "field-quiet-times", "field-level-bad", "field-level-duplicate", "field-level-six",
+              "field-level-last", "about-no-version", "about-flat", "about-none", "about-loading", "about-unavailable",
+              "about-http-500", "about-http-502", "about-lost", "signin-none", "signin-stale", "signin-stale-no-detail",
+              "signin-refused", "signin-copy-install", "signin-copy-start", "signin-copy-stale", "signin-copy-refused",
+              "signin-copy-throws", "signin-copy-none", "signin-copy-over", "signin-check-busy", "signin-check-still",
+              "signin-check-still-stale", "signin-check-still-refused", "signin-check-failed", "signin-check-lost"}
+    wanted |= {case for case, _ in FORMS_SAVED}
+    assert wanted <= set(names), sorted(wanted - set(names))
+    pages_of = {c["name"]: c["pages"] for c in record["cases"]}
+    assert all(pages_of[name] == ["settings", "about"] for name in ("live", "before-state", "first-poll-failed", "dev-instance"))
+    for c in record["cases"]:
+        assert c["pages"] and set(c["pages"]) <= set(FORMS_REGIONS), c
+        for look in PAGE_LOOKS:
+            for page in c["pages"]:
+                view = FORMS_THEN[c["name"] + "|" + look["name"] + "|" + page]
+                assert list(view) == FORMS_REGIONS[page], (c, look, page)
+                gated = look["theme"] == "gates" and c["name"] in BEFORE_STATE
+                assert all(("gates" in r) == gated for r in view.values()), (c, look, page)
+    assert all(pages_of[name] == ["overview"] for name in names if name.startswith("signin-"))
+    assert all("about" in pages_of[name] for name in names if name.startswith("about-"))
+    texts = stats_texts(record)
+    folded = texts.casefold()
+    missing = [literal for literal in FORMS_LITERALS if literal.casefold() not in folded]
+    assert not missing, missing
+    nostromo = unescape("\n".join(r["text"] for key, view in FORMS_THEN.items() if key.split("|")[1] == "nostromo" for r in view.values()))
+    missing = [line for line in FORMS_JOINED if line not in nostromo]
+    assert not missing, missing
+    # the status line once each change is saved, as each look said it
+    said = {(case, look): FORMS_THEN[f"{case}|{look}|settings"]["top:set-status"]["text"] for case, look in FORMS_SAVED}
+    assert said == FORMS_SAVED
+    # Gates' placeholders: gates.js sets them in sentence case once the state has come (#100's critic 1)
+    placeholders = [value for r in FORMS_THEN["live|gates-dark|settings"].values() for name, value in r["attrs"] if name == "placeholder"]
+    assert placeholders == ["Auto", "95", "Off", "Off", "Off", "120"]
+    placeholders = [value for r in FORMS_THEN["live|nostromo|settings"].values() for name, value in r["attrs"] if name == "placeholder"]
+    assert placeholders == ["AUTO", "95", "OFF", "OFF", "OFF", "120"]
+
+
+@pytest.fixture(scope="module")
+def forms_words() -> dict[str, Any]:
+    """What tests/page_words.js --forms reads off Settings, About and the sign-in help now (one node run for the module, the
+    record's TZ)."""
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--forms"], capture_output=True, text=True, timeout=600,
+                         check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+@ui_only
+def test_settings_about_and_the_help_show_todays_english_in_every_look(forms_words: dict[str, Any]) -> None:
+    """#100: Settings (every card and the status line), About and the sign-in help read as they did before their words moved
+    into the catalog, byte for byte, in every look and every case of the record: each region's text as drawn (the look's CSS
+    capitals, and in Gates what gates.js makes of it, and before the first state what it makes of it once it has run) and
+    every attribute people read (titles, labels, placeholders). The page met no error on the way."""
+    assert forms_words["problems"] == []
+    now = page_views(forms_words)
+    assert list(now) == list(FORMS_THEN)
+    differences = []
+    for key, then in FORMS_THEN.items():
+        for name in sorted(set(then) | set(now[key])):
+            was, shown = then.get(name), now[key].get(name)
+            if was != shown:
+                differences.append(f"{key} {name}:\n  then {json.dumps(was, ensure_ascii=False)[:600]}\n"
+                                   f"  now  {json.dumps(shown, ensure_ascii=False)[:600]}")
+    assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
+
+
 MINI_DOM_JS = Path(__file__).resolve().parent / "mini_dom.js"
 MINI_DOM_OBSERVED = r"""
 const D = require(process.argv[1]);
