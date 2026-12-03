@@ -11,7 +11,7 @@ They start node, so they need USAGE_MONITOR_UI_TESTS=1 like every test that star
 
 What the motion looks like in a real browser (frames, boots, performance) is checked by hand with Playwright; see
 docs/UI_ARCHITECTURE.md, "Motion". The hover rule has a probe of its own that drives a real Chromium against the dev server:
-tests/browser/hover_probe.js (not part of pytest).
+tests/browser/hover_probe.js, and reduced motion under the pointer another, tests/browser/still_probe.js (neither part of pytest).
 """
 from __future__ import annotations
 

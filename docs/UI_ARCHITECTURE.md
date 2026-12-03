@@ -2010,7 +2010,20 @@ entry either.
 `motion.js` also listens to the OS preference (`FX.onReduced`): when either turns on in the middle of an entrance or a boot, the
 entrance, the boot overlay and the noise end within 0.5 s at their final state. Placeholders are static ones, no hover
 animation starts, and `html[data-reduce-motion="1"]` and `@media (prefers-reduced-motion: reduce)` switch off any animation and
-transition in `motion.css`.
+transition in `motion.css` (each theme's base sheet repeats the two rules). That leaves a plain move jumping instead of easing,
+so a rule on a pointer state (`:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `[data-fx-hot]`,
+`[data-fx-play]`) that moves or resizes anything (a transform, translate, scale or rotate, a zoom, a position or inset, a size,
+a margin or padding, a font or its size or weight, letter spacing, line height, a border's width, or a custom property that one
+of those reads) sits behind both guards (#120): `:not([data-reduce-motion="1"])` on its root compound, as the setting reaches
+CSS only as that attribute, and an `@media` that holds only with `(prefers-reduced-motion: no-preference)`, as the system's
+preference reaches it only as the media query. Only the moving declarations wait: the rule's look (colour, border, shadow,
+filter) and its transitions stay where they were, so under reduced motion the look still follows the pointer, at once, and
+`motion.js` still sets `data-fx-hot`. With motion the moves are what they were: in `gates` the card and stat tile lifts, the
+menu nudge, the swatch growth and the presses, and the switch's knob growing from 12 to 14 px; in `nostromo` the 1 px menu
+nudge. The hover and press blocks keep the same specificity and order, so a press still wins over a lift. The `gates` accent
+swatches (sidebar) and accent tiles (Settings) answer the pointer only by their size, so under reduced motion they take the
+buttons' hover and press colours instead, mixed into their own. The desktop widgets drop their whole hover response under
+reduced motion (`ui/widgets.py`, `_motion_ok`).
 
 **Tests.** `tests/test_motion.py` has static checks of the scripts and sheets (the budgets, the properties animated, the
 hygiene `tests/test_webui.py` keeps for the other scripts) and node checks that run `motion.js` on a minimal fake DOM and each
@@ -2031,3 +2044,15 @@ a return after the cool-down) and a rest across a data refresh; every hover effe
 three themes (it exits 1 and prints `VERDICT: FAIL` otherwise; `--reduced` runs the reduced-motion check the other way round:
 nothing may play, and the card must still be marked hot). Run it after any change to a hover rule or to the hover code in
 `motion.js`.
+
+Reduced motion under the pointer is held the same two ways. The static checks (`test_motion.py`, "Reduced motion under the
+pointer") read every sheet and the CSS the scripts inject (`charts.js`'s style, `app.js`'s `BASE_CSS`, `gates.js`'s accent rule)
+and fail a pointer move without both guards, a look behind a guard, a move with motion that is not what it was, and the `gates`
+swatches and accent tiles without their still colours; a check on copies of the sheets in memory proves they find each kind of
+unguarded move. `tests/browser/still_probe.js` (the same `NODE_PATH`; `--port`, `--looks`, `--modes`, `--shots`, `--out`,
+`CHROMIUM_PATH`) starts the dev server on a throwaway settings folder and, in five looks, with motion, with the setting and with
+the system's preference, hovers and presses a card, a menu link, Refresh, an accent swatch, a stat tile, a button, a switch and
+an accent tile (a press is released on the brand, so nothing is clicked). It exits 1 and prints `VERDICT: FAIL` when anything
+moves or resizes under reduced motion, a look stops following the pointer, a move with motion is not what it was, a hover target
+has no `data-fx-hot`, or a press changed the page, the look or a setting. Run it after touching a pointer rule that moves
+anything.

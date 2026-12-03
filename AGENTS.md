@@ -130,8 +130,9 @@ python main.py            (console: Ctrl+C quits, errors print)     or    launch
   tests that hold them: `docs/UI_ARCHITECTURE.md`, "Languages".
 - **Hover effects play once per entry of the pointer.** A hover rule that animates, moves or clips its own target must not
   hang on `:hover` alone (it restarts itself under a pointer resting at the target's edge); it hangs on `[data-fx-play]`
-  (a one-shot) or `[data-fx-hot]` (a state), which `motion.js` sets from `pointerenter`. After touching a hover rule or that
-  code, run `tests/browser/hover_probe.js` (Playwright for node, not part of pytest; see `docs/UI_ARCHITECTURE.md`, "Motion").
+  (a one-shot) or `[data-fx-hot]` (a state), which `motion.js` sets from `pointerenter`. A hover or press rule that moves or
+  resizes anything (or sets a variable a move reads) sits behind both reduced-motion guards. After touching one or that code,
+  run `tests/browser/hover_probe.js` and `still_probe.js` (Playwright, not in pytest; `docs/UI_ARCHITECTURE.md`, "Motion").
 - **No test opens a console window.** A console program started by a process that has no console (pytest run from an
   editor, a task runner or an agent) gets a visible terminal window of its own. A test that starts `git`, `node`,
   `python`, `cmd` or anything else passes `creationflags=subprocess.CREATE_NO_WINDOW`; `os.system` and `os.popen` are
