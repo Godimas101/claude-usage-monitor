@@ -5299,6 +5299,10 @@ DESIGNED_CUTS = [
 ]
 BAR_FLOOR = 96                                                       # outside English a meter's bar keeps at least this many px
 CHART_TOLERANCE = 0.5                                                # chart text past its chart or card, or over another (#99)
+# The CSS_CAPS selectors a page may show none of (page_checks.js's CAPS_STATE_BOUND, and on the statistics pages
+# CAPS_STATE_BOUND_STATS too: what they draw only in some states); a capitals judge fails a page with no element of any other.
+CAPS_STATE_BOUND = r"nm-msg|nm-remain|nm-chip|nm-tile|\.fc|nm-pace"
+CAPS_STATE_BOUND_STATS = r"nm-tag|nm-closed|nm-none"
 
 
 def held_webui(folder: Path, moment: datetime = NOW) -> Path:
@@ -5418,7 +5422,7 @@ def probe(window):
                 settled = open_page(window, page)
                 sels = json.dumps([sel for sel, where in ask(window, "CSS_CAPS") if where in ("*", page)])
                 result = {"page": page, "settled": settled, "regions": ask(window, "regions(%s)" % json.dumps([page, False, "*", True])),
-                          "caps": ask(window, "readCaps(%s)" % sels)}
+                          "sels": json.loads(sels), "caps": ask(window, "readCaps(%s)" % sels)}
                 if page == "history":
                     lines = ask(window, "exportLines()") or []
                     result["export"] = {"lines": lines, "said": ask(window, "writeLines(%s)" % json.dumps(
@@ -5594,14 +5598,17 @@ def overflow_problems(look: str, lang: str, results: list[dict[str, Any]]) -> li
 
 def test_the_designed_cuts_are_page_checks_own() -> None:
     """DESIGNED_CUTS, BAR_FLOOR and CHART_TOLERANCE here are tests/browser/page_checks.js's, which measure() and chartText()
-    read in the page (the stand-in and the real web view): each cut names its elements, the looks that cut them (by the
-    records' names) and why. #98's two are words, in the looks that set them in capitals; #99's data cut (critic 17) is a
-    table's data cell, in every look, the one cut marked data."""
+    read in the page (the stand-in and the real web view), and so are CAPS_STATE_BOUND and CAPS_STATE_BOUND_STATS, the
+    selectors the stand-in's caps step and stats_caps_problems let a page show none of: each cut names its elements, the
+    looks that cut them (by the records' names) and why. #98's two are words, in the looks that set them in capitals; #99's
+    data cut (critic 17) is a table's data cell, in every look, the one cut marked data."""
     source = PAGE_CHECKS.read_text(encoding="utf-8")
     listed = re.search(r"^var DESIGNED_CUTS = (\[.*?^\]);$", source, re.S | re.M)
     assert listed and json.loads(listed.group(1)) == DESIGNED_CUTS
     assert re.search(r"^var BAR_FLOOR = (\d+);$", source, re.M).group(1) == str(BAR_FLOOR)
     assert re.search(r"^var CHART_TOLERANCE = ([\d.]+);$", source, re.M).group(1) == str(CHART_TOLERANCE)
+    assert json.loads(re.search(r'^var CAPS_STATE_BOUND = ("[^"]*");$', source, re.M).group(1)) == CAPS_STATE_BOUND
+    assert json.loads(re.search(r'^var CAPS_STATE_BOUND_STATS = ("[^"]*");$', source, re.M).group(1)) == CAPS_STATE_BOUND_STATS
     for cut in DESIGNED_CUTS:
         if cut.get("data"):
             assert set(cut) == {"id", "sel", "looks", "why", "data"} and cut["looks"] == list(LOOKS_98), cut
@@ -6085,11 +6092,13 @@ def stats_region_problem(name: str, got: dict[str, Any] | None, text: str, attrs
 
 def stats_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
     """What the statistics pages show in ``look`` (English) that is not today's English (#99): each page's regions that hang
-    on no time zone (all but STATS_ZONE_BOUND's) against the statistics record's live view; each element that has its capitals from CSS
-    (CSS_CAPS: the pages' own since #99, and every page's) shown in capitals over natural-case text in Nostromo, Night City and
-    Edgerun, as stored in Gates; and the export card's lines written into its line: each stored as the catalog words it,
-    which must be the record's natural English (Gates' text of its case ends with it, critic 19: a line stored in capitals
-    fails in every look), shown in capitals where the look sets them and as stored in Gates."""
+    on no time zone (all but STATS_ZONE_BOUND's) against the statistics record's live view; each element that has its
+    capitals from CSS (CSS_CAPS: the pages' own since #99, and every page's) shown in capitals over natural-case text in
+    Nostromo, Night City and Edgerun, as stored in Gates, every selector asked for read and each found on its page but those
+    a page draws only in some states (CAPS_STATE_BOUND, CAPS_STATE_BOUND_STATS: as the stand-in's caps step); and the export
+    card's lines written into its line: each stored as the catalog words it, which must be the record's natural English
+    (Gates' text of its case ends with it, critic 19: a line stored in capitals fails in every look), shown in capitals
+    where the look sets them and as stored in Gates."""
     record = json.loads(STATS_RECORD.read_text(encoding="utf-8"))
     strings = record["strings"]
     caps = look in CAPS_LOOKS
@@ -6107,6 +6116,13 @@ def stats_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
             why = stats_region_problem(name, (result["regions"] or {}).get(name), strings[want[name][0]], strings[want[name][1]])
             if why:
                 problems.append(f"{page}: {why}")
+        # every selector asked read, and each one a page always draws found (hidden or not, as the stand-in's capsLook counts)
+        sels, found = result.get("sels") or [], result.get("caps")
+        if not sels or found is None or len(found) != len(sels):
+            problems.append(f"{page}: the capitals of {0 if found is None else len(found)} of {len(sels)} CSS_CAPS selectors read")
+        else:
+            problems += [f"{page}: no {sel} on the page" for sel, items in zip(sels, found)
+                         if not items and not re.search(CAPS_STATE_BOUND, sel) and not re.search(CAPS_STATE_BOUND_STATS, sel)]
         for item in (i for found in result["caps"] or [] for i in found if not i["hidden"]):
             shown, stored = flat(item["shown"]), flat(item["stored"])
             wrong = (item["tt"] != "uppercase" or shown != stored.upper()) if caps else (item["tt"] != "none" or shown != stored)
@@ -6130,15 +6146,29 @@ def stats_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
     return problems
 
 
+def page_checks_css_caps() -> list[list[str]]:
+    """tests/browser/page_checks.js's CSS_CAPS: [selector, its page ("*": every page)]."""
+    source = PAGE_CHECKS.read_text(encoding="utf-8")
+    return json.loads(re.search(r"^var CSS_CAPS = (\[.*?^\]);$", source, re.S | re.M).group(1))
+
+
 def test_the_statistics_capitals_judge_holds_the_record_the_css_and_the_export_lines() -> None:
-    """stats_caps_problems, without a window (#99): today's English passes in a look that sets capitals and in Gates; a region
-    that is not the record's, one that differs only in a chart's text (passes), an element without its capitals, an export
-    line stored in capitals (in Nostromo too: critic 19) and one shown in natural case fail, each once."""
+    """stats_caps_problems, without a window (#99): today's English passes in a look that sets capitals and in Gates (every
+    CSS_CAPS selector of a page read, those a page draws only in some states found or not); a region that is not the
+    record's, one that differs only in a chart's text (passes), an element without its capitals, an export line stored in
+    capitals (in Nostromo too: critic 19) and one shown in natural case fail, each once. A selector a page always draws with
+    no element on it fails by name (a hidden one counts as found, as in the stand-in's caps step), and so do capitals read
+    for fewer selectors than asked, or not read at all."""
     record = json.loads(STATS_RECORD.read_text(encoding="utf-8"))
     strings = record["strings"]
     english = json.loads((Path(__file__).resolve().parents[1] / "usage_monitor" / "webui" / "i18n" / "en.json").read_text(encoding="utf-8"))
     lines = [{"case": "export-cancelled", "text": english["history.export.cancelled"]},
              {"case": "export-network-failure", "text": english["history.export.failed"].replace("{reason}", "Failed to fetch")}]
+
+    css_caps = page_checks_css_caps()
+
+    def state_bound(sel: str) -> bool:
+        return bool(re.search(CAPS_STATE_BOUND, sel) or re.search(CAPS_STATE_BOUND_STATS, sel))
 
     def results(look: str) -> list[dict[str, Any]]:
         upper = look in CAPS_LOOKS
@@ -6147,9 +6177,11 @@ def test_the_statistics_capitals_judge_holds_the_record_the_css_and_the_export_l
             view = record["views"][f"live|{look}|{page}"]
             regions = {name: {"text": strings[view[name][0]], "attrs": json.loads(strings[view[name][1]]), "parts": [strings[view[name][0]]]}
                        for name in view if name not in STATS_ZONE_BOUND[page]}
-            caps = [[{"sel": "#main .nm-seg button", "shown": "COST" if upper else "Cost", "stored": "Cost",
-                      "tt": "uppercase" if upper else "none", "hidden": False}]]
-            out.append({"page": page, "settled": True, "regions": regions, "caps": caps})
+            sels = [sel for sel, where in css_caps if where in ("*", page)]
+            # one element for each selector a page always draws, none for those it draws only in some states
+            caps = [[] if state_bound(sel) else [{"sel": sel, "shown": "COST" if upper else "Cost", "stored": "Cost",
+                                                  "tt": "uppercase" if upper else "none", "hidden": False}] for sel in sels]
+            out.append({"page": page, "settled": True, "regions": regions, "sels": sels, "caps": caps})
         out[-1]["export"] = {"lines": lines, "said": [{"stored": line["text"], "shown": line["text"].upper() if upper else line["text"]}
                                                       for line in lines]}
         return out
@@ -6172,6 +6204,23 @@ def test_the_statistics_capitals_judge_holds_the_record_the_css_and_the_export_l
     gates[2]["export"] = {"lines": capitals, "said": [{"stored": line["text"], "shown": line["text"]} for line in capitals]}
     found = stats_caps_problems("gates-dark", gates)
     assert len(found) == 1 and "natural English" in found[0], found
+    # a selector a page always draws with no element on it (a class renamed): named; hidden ones count as found
+    required = {page: [sel for sel, where in css_caps if where in ("*", page) and not state_bound(sel)] for page in STATS_PAGES}
+    assert all(len(sels) >= 10 for sels in required.values()) and any(state_bound(sel) for sel, _ in css_caps), required
+    empty = results("nostromo")
+    empty[0]["caps"] = [[] for _ in empty[0]["sels"]]
+    empty[1]["caps"][0][0]["hidden"] = True
+    assert stats_caps_problems("nostromo", empty) == [f"cost: no {sel} on the page" for sel in required["cost"]]
+    gone = results("gates-light")
+    gone[2]["caps"][gone[2]["sels"].index("#export-status")] = []
+    assert stats_caps_problems("gates-light", gone) == ["history: no #export-status on the page"]
+    # capitals not read, or read for fewer selectors than asked
+    unread = results("gates-dark")
+    unread[1]["caps"] = None
+    unread[2]["caps"] = unread[2]["caps"][:-1]
+    n1, n2 = len(unread[1]["sels"]), len(unread[2]["sels"])
+    assert stats_caps_problems("gates-dark", unread) == [f"efficiency: the capitals of 0 of {n1} CSS_CAPS selectors read",
+                                                         f"history: the capitals of {n2 - 1} of {n2} CSS_CAPS selectors read"]
     # a region that differs only in a chart's own text passes
     text = "Cost by window" + "APR 26" + "API-equivalent"
     got = {"text": "Cost by window" + "APR 2" + "API-equivalent", "attrs": [], "parts": ["Cost by window", {"chart": "APR 2"}, "API-equivalent"]}

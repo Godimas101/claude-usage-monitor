@@ -215,9 +215,9 @@
   "chart.ring": "{percent} percent",
   "_note.chart.row": "What a screen reader reads, and the tooltip, for a row of a bar chart when the page gives the row no words of its own: {label} is the row's name (a model, a folder, a tool), {value} its figure as the row shows it ($12.50 · 34%). The page words every row it draws, so this is only a fallback. As written.",
   "chart.row": "{label}: {value}",
-  "_note.chart.calendar.less": "History, Every day: the word of the calendar heatmap's legend before its five shades, from the lightest (less activity) to the strongest. charts.js writes it in the language's capitals itself (a chart's label) in every theme; Gates shows it in sentence case. One short word: it stands left of the shades, which keep their place.",
+  "_note.chart.calendar.less": "History, Every day: the word of the calendar heatmap's legend before its five shades, from the lightest (less activity) to the strongest. charts.js writes it in the language's capitals itself (a chart's label) in every theme. Gates turns only the English words back into sentence case; a translation stays in capitals there until #101 changes Gates' casing. One short word: it stands left of the shades, which keep their place.",
   "chart.calendar.less": "Less",
-  "_note.chart.calendar.more": "History, Every day: the word of the calendar heatmap's legend after its five shades, the strongest (more activity). charts.js writes it in the language's capitals itself (a chart's label) in every theme; Gates shows it in sentence case. One short word, room about 70 px, about 9 capitals (the chart's own px; Nostromo's capitals are the widest): the chart moves the shades left to make room for a longer one.",
+  "_note.chart.calendar.more": "History, Every day: the word of the calendar heatmap's legend after its five shades, the strongest (more activity). charts.js writes it in the language's capitals itself (a chart's label) in every theme. Gates turns only the English words back into sentence case; a translation stays in capitals there until #101 changes Gates' casing. One short word, room about 70 px, about 9 capitals (the chart's own px; Nostromo's capitals are the widest): the chart moves the shades left to make room for a longer one.",
   "chart.calendar.more": "More",
   "_note.limit.name.session": "The tag of the 5-hour session limit's card on Overview and Limits. English shows the limit's own label from the usage API instead, but on a card that waits for its first reading. Nostromo and Night City set it in capitals. Short: it shares the card's top line with the card's meta.",
   "limit.name.session": "Session",
@@ -927,7 +927,7 @@
     "one": "{name}: {count} call",
     "other": "{name}: {count} calls"
   },
-  "_note.efficiency.tool_mix.other": "Efficiency, the built-in tool mix chart: the bar of the tools past the ten it names, {count} of them. English writes the same words for one (today's English); a language uses its own forms. A chart's row label: Nostromo and Night City set it in capitals. The chart's label column gives it room about 228 px, about 28 capitals; the chart widens the column for a longer one, so it is never cut.",
+  "_note.efficiency.tool_mix.other": "Efficiency, the built-in tool mix chart: the bar of the tools past the ten it names, {count} of them. English writes the same words for one (today's English); a language uses its own forms. A chart's row label: Nostromo and Night City set it in capitals. At the narrowest window the chart's label column gives it room about 206 px, about 25 capitals; the chart widens the column for a longer translation, so it is never cut.",
   "efficiency.tool_mix.other": {
     "one": "{count} other built-in tools",
     "other": "{count} other built-in tools"

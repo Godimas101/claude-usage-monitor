@@ -29,9 +29,12 @@
  * Words: the page passes every chart's label, rows, ticks and legend in its language. charts.js's own words, used only
  * where the page gives none (a builder's name, a ring's, a row's "{label}: {value}", the calendar's legend), come from the
  * catalog (window.MonitorI18n, the chart.* keys, #99), English's where the page's language has none, and English as
- * written here on a page with no catalog. The calendar's weekday column, the matrix's row labels and the line chart's y
- * labels take the width their labels need (at least what English always had), and outside English a line chart leaves
- * out an x label that would overlap another. English draws every chart as it did before (tests/fixtures/charts_english.json).
+ * written here on a page with no catalog. A text of charts.js's own words (the calendar's legend, a ring's name) or a bar
+ * chart's row the page marks with a language (row.lang) carries lang="<its language>" where that is not the page's, so a
+ * look's CSS capitals take the words' own rules (English's I, not Turkish's İ); a page's own words carry none. The
+ * calendar's weekday column, the matrix's row labels and the line chart's y labels take the width their labels need (at
+ * least what English always had), and outside English a line chart leaves out an x label that would overlap another.
+ * English draws every chart as it did before (tests/fixtures/charts_english.json).
  *
  * Accessibility: an item is `.mon-item` with an aria-label (the tooltip text) and a roving tabindex, so
  * one Tab stop enters a chart and the arrow keys move between its items; the tooltip shows on hover and
@@ -144,6 +147,18 @@
     return { text: I18N && own(I18N.fallback, key) ? I18N.fallback[key] : english, lang: "en" };
   }
 
+  /* The language of a text whose words are not the page's (English behind a catalog that lacks them), else "": app.js's
+   * lineLangAttr's rule. A page with no catalog (the script tests) has no language to differ from. */
+  function otherLang(lang) {
+    return lang && I18N && lang !== I18N.language ? String(lang) : "";
+  }
+
+  /* ' lang="…"' for a text in otherLang(lang), else nothing. */
+  function langAttr(lang) {
+    var other = otherLang(lang);
+    return other ? ' lang="' + esc(other) + '"' : "";
+  }
+
   /* A word in the capitals of the language it comes from (as app.js's tUpper: a chart's label). */
   function capitals(w) {
     return FORMATS ? FORMATS.upper(w.text, w.lang) : String(w.text).toUpperCase();
@@ -160,24 +175,26 @@
 
   var SVG_NS = "http://www.w3.org/2000/svg";
   var probe = null;
+  var probeLang = "";
   var measured = {};
 
   /* The px width of one chart text as the page draws it (this theme's font, size, spacing and case). It asks an
    * invisible <text> inside an <svg> of the chart's own class, so the theme's rules for that chart apply to it.
    * `chart` is the SVG's chart class ("mon-hbars", "mon-columns", "mon-calendar") and `strong` says the text is a
-   * value (mon-t is-strong). Without a page to ask (the script tests, no <body> yet) the answer is the estimate,
-   * CHAR_W a character. Answers are kept until refresh(), which the page calls before every render pass. */
-  function textWidth(text, chart, strong) {
+   * value (mon-t is-strong). `lang` (otherLang's: words not in the page's language) measures the text marked so, in that
+   * language's case (a look's CSS capitals). Without a page to ask (the script tests, no <body> yet) the answer is the
+   * estimate, CHAR_W a character. Answers are kept until refresh(), which the page calls before every render pass. */
+  function textWidth(text, chart, strong, lang) {
     var s = String(text === null || text === undefined ? "" : text);
-    var key = chart + "|" + (strong ? "s" : "n") + "|" + s;
+    var key = (lang ? lang + "|" : "") + chart + "|" + (strong ? "s" : "n") + "|" + s;
     if (measured[key] === undefined) {
-      var w = s ? ask(s, chart, strong) : 0;
+      var w = s ? ask(s, chart, strong, lang || "") : 0;
       measured[key] = w >= 0 ? w : s.length * CHAR_W;
     }
     return measured[key];
   }
 
-  function ask(text, chart, strong) {
+  function ask(text, chart, strong, lang) {
     if (!doc || !doc.body || typeof doc.createElementNS !== "function") {
       return -1;
     }
@@ -192,6 +209,14 @@
       }
       probe.parentNode.setAttribute("class", "mon-chart " + chart);
       probe.setAttribute("class", strong ? "mon-t is-strong" : "mon-t");
+      if (lang !== probeLang) {                       // only a text marked with another language touches it
+        if (lang) {
+          probe.setAttribute("lang", lang);
+        } else {
+          probe.removeAttribute("lang");
+        }
+        probeLang = lang;
+      }
       probe.textContent = text;
       var w = probe.getComputedTextLength();
       return w > 0 ? w : -1;
@@ -200,22 +225,22 @@
     }
   }
 
-  /* The px width of the widest of texts, as textWidth() measures each. */
-  function widest(texts, chart) {
-    return (texts || []).reduce(function (a, s) { return Math.max(a, textWidth(s, chart, false)); }, 0);
+  /* The px width of the widest of texts, as textWidth() measures each; langs[i], where given, is texts[i]'s otherLang. */
+  function widest(texts, chart, langs) {
+    return (texts || []).reduce(function (a, s, i) { return Math.max(a, textWidth(s, chart, false, langs && langs[i])); }, 0);
   }
 
   /* A label cut to at most `maxPx` wide. A label that does not fit loses its middle, not its end: the end is
-   * the part that tells "se-infolcd-apex-a" from "se-infolcd-apex-u". */
-  function fitLabel(text, maxPx, chart) {
+   * the part that tells "se-infolcd-apex-a" from "se-infolcd-apex-u". `lang`: as textWidth's. */
+  function fitLabel(text, maxPx, chart, lang) {
     var s = String(text === null || text === undefined ? "" : text);
-    if (s.length < 3 || textWidth(s, chart, false) <= maxPx) {
+    if (s.length < 3 || textWidth(s, chart, false, lang) <= maxPx) {
       return s;
     }
     var lo = 1, hi = s.length - 2, best = 1;
     while (lo <= hi) {
       var mid = (lo + hi) >> 1;
-      if (textWidth(middleCut(s, mid), chart, false) <= maxPx) {
+      if (textWidth(middleCut(s, mid), chart, false, lang) <= maxPx) {
         best = mid;
         lo = mid + 1;
       } else {
@@ -563,22 +588,25 @@
 
   // ── hbars: labelled horizontal bars ──────────────────────────────────────────
 
-  /* rows: [{label, value, text, tip, alt, whole, name}]. opts: width, rowHeight, labelWidth, fitLabels, valueWidth, max, pips, label.
+  /* rows: [{label, value, text, tip, alt, whole, name, lang}]. opts: width, rowHeight, labelWidth, fitLabels, valueWidth, max, pips, label.
    * `text` is the right-hand value; `tip` is the tooltip and the accessible name; `alt` uses the second colour.
    * A label too wide for its column is cut in its middle (fitLabel: a data name, whole in the row's tip). With fitLabels,
    * labelWidth is the least the label column takes: it grows to the widest label, so none is cut (the month labels, which
    * a language can write longer than English's: fr-CA "JUILL. 26"). A `whole` row (the page's own words, from the
-   * catalog: "2 other built-in tools") is never cut either: the column grows to it, the other rows' names keep the cut. A `name`
-   * row's label is a name as written (a model, a tool, an effort level), marked translate="no" (the page sets it off English). */
+   * catalog: "2 other built-in tools") is never cut either: the column grows to it, the other rows' names keep the cut. The
+   * page sets whole outside English only (app.js's toolRows): English's row keeps the cut it always had. A `name` row's
+   * label is a name as written (a model, a tool, an effort level), marked translate="no" (the page sets it off English). A
+   * row's `lang` is its label's language: written on the label (and measured in it) where it is not the page's. */
   function hbars(rows, opts) {
     opts = opts || {};
     rows = rows || [];
     var w = Math.max(220, num(opts.width, 560)), rowH = num(opts.rowHeight, 24), barH = num(opts.barHeight, 10);
     var longest = rows.reduce(function (a, r) { return Math.max(a, textWidth(r.text || "", "mon-hbars", true)); }, 0);
     var labelW = num(opts.labelWidth, clamp(Math.round(w * 0.34), 96, 230)), gap = 10;
-    var fitted = rows.filter(function (r) { return opts.fitLabels || r.whole; }).map(function (r) { return r.label; });
-    if (fitted.length) {
-      labelW = Math.max(labelW, Math.ceil(widest(fitted, "mon-hbars")) + 2);      // fitLabel cuts a label wider than labelW - 2
+    var fitted = rows.filter(function (r) { return opts.fitLabels || r.whole; });
+    if (fitted.length) {                                                          // fitLabel cuts a label wider than labelW - 2
+      labelW = Math.max(labelW, Math.ceil(widest(fitted.map(function (r) { return r.label; }), "mon-hbars",
+        fitted.map(function (r) { return otherLang(r.lang); }))) + 2);
     }
     var valueW = Math.max(num(opts.valueWidth, 84), Math.ceil(longest) + 2);             // the value text never runs into the bar
     var barW = Math.max(24, w - labelW - valueW - gap * 2);
@@ -597,7 +625,8 @@
       var mark = r.alt ? "mon-mark-2" : "mon-mark";
       out += "<g" + item("mon-row", tip, i, i === 0) + ">";
       out += '<rect class="mon-hit" x="0" y="' + f1(y) + '" width="' + f1(w) + '" height="' + f1(rowH) + '"/>';
-      out += '<text class="mon-t"' + (r.name ? ' translate="no"' : "") + ' x="0" y="' + f1(cy + 4) + '">' + esc(fitLabel(r.label, labelW - 2, "mon-hbars")) + "</text>";
+      out += '<text class="mon-t"' + (r.name ? ' translate="no"' : "") + langAttr(r.lang) + ' x="0" y="' + f1(cy + 4) + '">' +
+        esc(fitLabel(r.label, labelW - 2, "mon-hbars", otherLang(r.lang))) + "</text>";
       var bx = labelW + gap, by = cy - barH / 2;
       if (pips) {
         var exact = frac * cells, full = Math.floor(exact), part = exact - full;
@@ -657,8 +686,9 @@
     var angle = p / 100 * Math.PI * 2;
     var x = c + r * Math.sin(angle), y = c - r * Math.cos(angle);
     var large = p > 50 ? 1 : 0;
-    var out = '<svg class="mon-chart mon-ring" viewBox="0 0 ' + size + " " + size + '" role="img" aria-label="' +
-      esc(fill(word("chart.ring", "{percent} percent").text, { percent: FORMATS ? FORMATS.number(f1(p), { group: false }) : f1(p) })) + '">';
+    var name = word("chart.ring", "{percent} percent");                // its only words: the svg carries their language
+    var out = '<svg class="mon-chart mon-ring" viewBox="0 0 ' + size + " " + size + '" role="img"' + langAttr(name.lang) + ' aria-label="' +
+      esc(fill(name.text, { percent: FORMATS ? FORMATS.number(f1(p), { group: false }) : f1(p) })) + '">';
     out += '<circle cx="' + c + '" cy="' + c + '" r="' + f1(r) + '" fill="none" stroke-width="' + stroke + '" class="mon-grid" style="stroke-dasharray:none"/>';
     if (p > 0) {
       var d = p >= 100
@@ -691,7 +721,8 @@
 
   /* Calendar heatmap (weeks in columns, Monday first) from consecutive local days.
    * days: [{date: "YYYY-MM-DD", value, tip}]. opts: width, gap, maxCell, label, legend ("less" / "more" captions, as drawn;
-   * the catalog's chart.calendar.less and .more in their language's capitals without it). */
+   * the catalog's chart.calendar.less and .more in their language's capitals without it), legendLang (the language of the
+   * legend the page gives, where it is not the page's). */
   function calendar(days, opts) {
     opts = opts || {};
     days = days || [];
@@ -744,18 +775,21 @@
       out += "<rect" + item("mon-cell mon-l" + lv[i] + (today ? " is-today" : ""), d.tip || d.date, i, i === startAt, row, col) +
         ' x="' + (gutter + col * pitch) + '" y="' + (top + row * pitch) + '" width="' + cell + '" height="' + cell + '"/>';
     });
-    // the legend: the page's words, else the catalog's in their language's capitals; the shades move left for a "more"
-    // wider than its 74 px (the word and 4 px to the edge)
-    var lessText = (opts.legend && opts.legend[0]) || capitals(word("chart.calendar.less", "LESS"));
-    var moreText = (opts.legend && opts.legend[1]) || capitals(word("chart.calendar.more", "MORE"));
-    var moreRoom = Math.max(74, Math.ceil(textWidth(moreText, "mon-calendar", false)) + 4);
+    // the legend: the page's words (in opts.legendLang, where it gives one), else the catalog's in their language's capitals,
+    // each marked with its language where that is not the page's; the shades move left for a "more" wider than its 74 px
+    // (the word and 4 px to the edge)
+    var less = opts.legend && opts.legend[0] ? { text: opts.legend[0], lang: opts.legendLang } : word("chart.calendar.less", "LESS");
+    var more = opts.legend && opts.legend[1] ? { text: opts.legend[1], lang: opts.legendLang } : word("chart.calendar.more", "MORE");
+    var lessText = opts.legend && opts.legend[0] ? less.text : capitals(less);
+    var moreText = opts.legend && opts.legend[1] ? more.text : capitals(more);
+    var moreRoom = Math.max(74, Math.ceil(textWidth(moreText, "mon-calendar", false, otherLang(more.lang))) + 4);
     var ly = top + 7 * pitch - gap + 8;
     var lx = width - (5 * pitch + 4 + moreRoom);
-    out += '<text class="mon-t is-end" x="' + f1(lx - 6) + '" y="' + f1(ly + cell - 1) + '">' + esc(lessText) + "</text>";
+    out += '<text class="mon-t is-end"' + langAttr(less.lang) + ' x="' + f1(lx - 6) + '" y="' + f1(ly + cell - 1) + '">' + esc(lessText) + "</text>";
     for (var k = 0; k < 5; k++) {
       out += '<rect class="mon-cell mon-l' + k + '" x="' + f1(lx + k * pitch) + '" y="' + f1(ly) + '" width="' + cell + '" height="' + cell + '"/>';
     }
-    out += '<text class="mon-t" x="' + f1(lx + 5 * pitch + 4) + '" y="' + f1(ly + cell - 1) + '">' + esc(moreText) + "</text>";
+    out += '<text class="mon-t"' + langAttr(more.lang) + ' x="' + f1(lx + 5 * pitch + 4) + '" y="' + f1(ly + cell - 1) + '">' + esc(moreText) + "</text>";
     return out + "</svg>";
   }
 

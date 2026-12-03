@@ -129,9 +129,11 @@ const MODEL_ROWS = [["Opus 5.5", 395.99, 75], ["Sonnet 5.5", 74.42, 14], ["Haiku
   label: r[0], value: r[1], text: "$" + r[1].toFixed(2) + " · " + r[2] + "%", tip: r[0] + ": $" + r[1] + " (" + r[2] + "% of cost)" }));
 const FOLDER_ROWS = ["atlas-web", "ledger-tools", "home-automation", "atlas-api", "prototype", "design-system-with-a-long-name", "notes", "dotfiles"]
   .map((name, i) => ({ label: name, value: 160 - i * 18, text: "$" + (160 - i * 18) + ".13 · " + (30 - i * 3) + "%", tip: name + ": $" + (160 - i * 18) }));
+// (as app.js's toolRows gives them in English: no name mark, and the other row not whole, so it is cut as it always was, its
+// language English's; outside English app.js marks it whole, which test_the_tool_mix_draws_englishs_other_row_as_before holds)
 const TOOL_ROWS = ["Bash", "Read", "Edit", "Grep", "Glob", "TodoWrite", "Write", "Task", "WebSearch", "WebFetch"].map((name, i) => ({
-  label: name, value: 1019 - i * 90, text: String(1019 - i * 90), tip: name + ": " + (1019 - i * 90) + " calls" }))
-  .concat([{ label: "2 other built-in tools", value: 31, text: "31", tip: "2 other built-in tools: 31 calls", alt: true }]);
+  label: name, value: 1019 - i * 90, text: String(1019 - i * 90), tip: name + ": " + (1019 - i * 90) + " calls", name: false }))
+  .concat([{ label: "2 other built-in tools", value: 31, text: "31", tip: "2 other built-in tools: 31 calls", alt: true, whole: false, lang: "en" }]);
 const MCP_ROWS = [["github", 140], ["n8n-mcp", 123]].map((r) => ({ label: r[0], value: r[1], text: String(r[1]), alt: true, tip: r[0] + " (MCP server): " + r[1] + " calls" }));
 const EFFORT_ROWS = [["medium", 175.08], ["high", 112.61], ["xhigh", 101.14], ["default", 75.06], ["low", 62.14]].map((r) => ({
   label: r[0], value: r[1], text: "$" + r[1].toFixed(2), tip: r[0] + ": $" + r[1] + " API-equivalent" }));

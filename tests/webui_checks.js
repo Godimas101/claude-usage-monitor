@@ -2817,7 +2817,7 @@ async function stats99() {
       pipelineError: P.pipelineCard(STATS_STATE({ ingest: { running: false, files_done: 1, files_total: 1, last_duration_s: 1, last_error: "database is locked" } })),
       windowClosed: P.windowRow("session", { start: "2026-10-21T16:00:00Z", end: "2026-10-21T16:00:00Z" }),
       tools: L.charts.hbars(P.toolRows(TOOLS), { width: 400, label: "t" }),
-      named: P.toolRows(TOOLS).map((r) => [r.label, !!r.name, !!r.whole]),
+      named: P.toolRows(TOOLS).map((r) => [r.label, !!r.name, !!r.whole, r.lang || null]),
       breakdown: P.breakdownList([{ name: "Opus 5.5", model: "claude-opus-5-5", cost_usd: 1, share: 1, requests: 1, tokens: 1 },
         { cost_usd: 1, share: 0, requests: 1, tokens: 1 }], "model", "model").list.map((r) => [r.label, !!r.name]),
     };
@@ -2830,6 +2830,39 @@ async function stats99() {
     return out;
   };
   result.marks = { en: marks(english), fr: marks(french) };
+
+  // ── the tool mix's other row (#99's review): whole outside English only. English draws the app's rows as it always did, the
+  // row cut in its middle where its column is too narrow (21 tools: "11 other built-in tools", 23 characters) ──
+  const TOOLS21 = TOOLS.map((tool) => tool.name).concat(["NotebookEdit", "BashOutput", "KillShell", "ExitPlanMode", "SlashCommand",
+    "Skill", "AskUserQuestion", "ToolSearch", "LS", "NotebookRead"]).map((name, i) => ({ name, count: 300 - i * 7 }));
+  const toolMix = (L) => {
+    const rows = L.api.toolRows(TOOLS21);
+    const out = { other: [rows[10].label, !!rows[10].whole, rows[10].lang || null], same: {}, labels: {} };
+    for (const w of [300, 340, 380, 420, 460, 500, 523, 540, 560]) {
+      const opts = { width: w, valueWidth: 70, label: "Built-in tool calls" };
+      const svg = L.charts.hbars(rows, opts);
+      out.same[w] = svg === L.charts.hbars(rows.map((r) => { const plain = Object.assign({}, r); delete plain.whole; return plain; }), opts);
+      out.labels[w] = (svg.match(/<text class="mon-t"[^>]* x="0" [^>]*>[^<]*<\/text>/g) || []).slice(-1)[0] || "";
+    }
+    return out;
+  };
+  result.toolMix = { en: toolMix(english), fr: toolMix(french) };
+
+  // ── charts.js's own words on another language's page (#99's review): the calendar legend from the catalog carries the
+  // language it comes from where that is not the page's; a legend the page gives carries its legendLang ──
+  const DAYS = Array.from({ length: 60 }, (_, i) => ({ date: "2026-" + (i < 30 ? "09-" + String(i + 1).padStart(2, "0") : "10-" + String(i - 29).padStart(2, "0")), value: i % 5 }));
+  const legend = (L, opts) => (L.charts.calendar(DAYS, Object.assign({ width: 700, maxCell: 22, label: "c" }, opts || {}))
+    .match(/<text class="mon-t[^"]*"[^>]*>[^<]*<\/text>/g) || []).filter((tag) => />(?:LESS|MORE|MOINS|PLUS|FEW|MANY)</.test(tag));
+  const frOwn = statsPage(STATS_FRENCH, { "chart.calendar.less": "Moins", "chart.calendar.more": "Plus", "chart.ring": "{percent} pour cent" });
+  result.chartLangs = {
+    en: legend(english), fr: legend(french), frOwn: legend(frOwn), frGiven: legend(french, { legend: ["FEW", "MANY"] }),
+    frGivenEnglish: legend(french, { legend: ["FEW", "MANY"], legendLang: "en" }), enGivenEnglish: legend(english, { legend: ["FEW", "MANY"], legendLang: "en" }),
+    ring: { en: english.charts.ring(34.5).slice(0, 120), fr: french.charts.ring(34.5).slice(0, 120), frOwn: frOwn.charts.ring(34.5).slice(0, 120) },
+    rowEn: english.charts.hbars([{ label: "Bash", value: 1, text: "1", tip: "t", lang: "en" }], { width: 400, label: "t" }),
+    rowFr: french.charts.hbars([{ label: "Bash", value: 1, text: "1", tip: "t", lang: "en" }, { label: "x", value: 1, text: "1", tip: "t", lang: "fr" }],
+      { width: 400, label: "t" }),
+  };
+
 
   // ── the plural forms: each language's own rules pick the form, by the figure as it is shown ──
   const forms = (prefix, categories) => {
@@ -2880,6 +2913,24 @@ async function stats99() {
       pluralStrings(["one", "other"])), [1, 2]),
   };
   result.countOf = [english.api.countOf(1.4), english.api.countOf(1.5), english.api.countOf(null), english.api.countOf("2")];
+
+  // ── the comparison's unit (#99's review): the plural form of its figure as shown (rounded), not of the report's value ──
+  const unitForms = (categories) => Object.assign(pluralStrings(categories), {
+    "history.compare.pages.unit_km": Object.fromEntries(categories.map((c) => [c, "KM-" + c.toUpperCase()])),
+    "history.compare.pages.unit_m": Object.fromEntries(categories.map((c) => [c, "M-" + c.toUpperCase()])),
+  });
+  const units = (L, cases) => cases.map(([key, value]) => {
+    const c = L.api.comparisonList({ comparisons: [{ key, value }] })[0];
+    return [key, value, c.n, c.u];
+  });
+  const COMPARE = [["war_and_peace", 0.96], ["war_and_peace", 1.04], ["war_and_peace", 1.5], ["war_and_peace", 1.96], ["war_and_peace", 999999.6],
+    ["britannica", 1.96], ["page_stack_m", 1.96], ["page_stack_m", 150.4], ["page_stack_m", 1990], ["page_stack_m", 1000000]];
+  result.compareUnits = {
+    en: units(english, COMPARE),
+    fr: units(statsPage(STATS_FRENCH, unitForms(["one", "many", "other"])), COMPARE),
+    es: units(statsPage({ setting: "es", language: "es", system: "es", format: "es-ES", clock: 24, offered: ["en", "es"] },
+      unitForms(["one", "many", "other"])), COMPARE),
+  };
 
   // ── the hidden sizing text: the real note's words and formats, its range's and count's digits zeroed ──
   const hidden = (L) => {

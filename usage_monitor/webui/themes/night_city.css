@@ -472,7 +472,10 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
    windows table (the top sessions table's lead cells are titles: data), and the "None" of a list of model ids (the ids are
    data). The pipeline card's rows are in capitals by .nm-kv's own rules. */
 .nm-card[data-card="windows"] .nm-table td.lead, .nm-card[data-card="windows"] .nm-table td.nm-closed { text-transform: uppercase; }
-.nm-kv b.nm-data { text-transform: uppercase; }        /* the monitor's own text too, in capitals as Night City always set it */
+/* The monitor's own text (LAST ERROR's, nm-data) in capitals, as Night City always set it: this repeats .nm-kv b's own rule on
+   purpose, so the marker is styled here (every class the markup uses is styled by every theme) and stays in capitals should
+   .nm-kv b's case ever change. It changes nothing today. */
+.nm-kv b.nm-data { text-transform: uppercase; }
 .nm-table tr.is-today td, .nm-table tr.is-today th { color: var(--nc-fg-hi); }
 .nm-table tr.is-today td.lead, .nm-table tr.is-today th.lead { color: var(--nc-fg-hi); box-shadow: inset 2px 0 0 var(--nc-signal), inset 0 -1px 0 var(--nc-hair); padding-left: 8px; }
 .nm-table-wrap { overflow-x: auto; }

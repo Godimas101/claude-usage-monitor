@@ -114,7 +114,10 @@
 //   charts  Every look and page with a chart, each size, the normal scenario: chartText() finds nothing, in each language;
 //           in English every chart is as the code at 12245c9 drew it in this browser (tests/fixtures/chart_labels_english.json,
 //           made by this step's --record-charts on a copy of that code): its card, class and name, its line chart's x labels
-//           (decision 2: the same set in every look and size) and every text with its x, y and class.
+//           (decision 2: the same set in every look and size) and every text with its x, y and class. #99's review: charts.js's
+//           own words and the tool mix's other row (Efficiency again, with more tools than it names) in the language they come
+//           from (lang="en" where English stands in), none marked in English; Gates' calendar legend "Less" and "More" in
+//           English's words and in capitals in a translation (gates.js re-cases English's words only, #101's).
 //   caps    also the three pages: their CSS_CAPS (Cost's facts, the segments, the windows table's row labels and "Not open",
 //           the pipeline's rows but LAST ERROR's text, the not-priced list's "None", the export line), their heading against
 //           the statistics record's live view, and the export card's lines (EXPORT_LINES, as the catalog words them) written
@@ -125,8 +128,8 @@
 //           text is a part of its own there (the browser lays it out by measured widths: a note where it differs, held by
 //           the charts step instead), the rest of each region and its attributes equal.
 //   rooms   also the statistics pages' constrained keys: Cost's windows table at the narrowest window (its headers, its row
-//           labels, its "Not open" cell), the top sessions table's number headers, the tool mix chart's label column and the
-//           calendar legend's "more" word (both in the chart's own px).
+//           labels, its "Not open" cell), the top sessions table's number headers, the tool mix chart's label column at the
+//           narrowest window and the calendar legend's "more" word (both in the chart's own px).
 //   motion  also the three pages, and the stat values (.nm-stat-v), which both directors take.
 //   shift   English and the pseudo-locale, every look: tests/test_server.py's cost-card height test (Cost, every report held
 //           back 5 s, at 1200 x 780 and 1000 x 700): no card's height moves by more than 1 px when its report lands.
@@ -579,12 +582,63 @@ function judgeChartRecord(where, key, got) {
   });
 }
 
+/* The language of charts.js's own words and of the tool mix's other row as drawn (#99's review), in the page: how many
+ * elements of #main's charts carry a lang attribute, and the calendar legend's two words and the tool mix's other row
+ * (the row of the second colour), each with the language its words come from (the page's, where its catalog has the key;
+ * English's otherwise) and the language it is in (its closest lang). */
+const CHART_LANGS = () => {
+  const I = window.MonitorI18n || {};
+  const from = (key) => (I.language !== 'en' && Object.prototype.hasOwnProperty.call(I.strings || {}, key) ? I.language : 'en');
+  const inLang = (el) => { const marked = el.closest('[lang]'); return marked ? marked.getAttribute('lang') : null; };
+  const out = { marked: document.querySelectorAll('#main svg [lang], #main svg[lang]').length, legend: [], other: [] };
+  const cal = document.querySelector('#main svg.mon-calendar');
+  const texts = cal ? [...cal.querySelectorAll('text.mon-t')] : [];
+  if (texts.length >= 2) {                     // the legend's words are the calendar's last two texts: less, then more
+    [[texts[texts.length - 2], 'chart.calendar.less'], [texts[texts.length - 1], 'chart.calendar.more']].forEach(([el, key]) => {
+      out.legend.push({ key, text: el.textContent, want: from(key), got: inLang(el) });
+    });
+  }
+  document.querySelectorAll('#main [data-card="tool-mix"] svg.mon-hbars g.mon-row').forEach((row) => {
+    const label = row.querySelector('text.mon-t');
+    if (row.querySelector('rect.mon-mark-2') && label) {
+      out.other.push({ key: 'efficiency.tool_mix.other', text: label.textContent, want: from('efficiency.tool_mix.other'), got: inLang(label) });
+    }
+  });
+  return out;
+};
+// More built-in tools than the ten the tool mix names, so it draws its other row (the dev server's report has nine).
+const MORE_TOOLS = ['NotebookEdit', 'MultiEdit', 'BashOutput', 'KillShell', 'ExitPlanMode', 'SlashCommand', 'Skill', 'LS'];
+
+/* charts.js's own words and the tool mix's other row in their language (#99's review): in English no chart element carries a
+ * lang attribute (as 12245c9 drew them); in another language each of these words is in the language it comes from
+ * (lang="en" where English stands in). The calendar legend in Gates: English's words "Less" and "More" on any page
+ * (gates.js re-cases them), a translation still in capitals (gates.js knows English's words only: #101's to change). */
+function judgeChartLangs(where, lang, look, hash, got) {
+  if (lang === 'en' && got.marked) { fail(`${where}: ${got.marked} chart elements carry a lang attribute in English`); }
+  if (hash === 'history' && got.legend.length !== 2) { fail(`${where}: the calendar legend not found`); }
+  if (hash === 'efficiency-other' && got.other.length !== 1) { fail(`${where}: ${got.other.length} tool mix other rows`); }
+  got.legend.concat(got.other).forEach((t) => {
+    if (t.got !== t.want) { fail(`${where}: "${t.text}" (${t.key}) is in ${t.got}, its words are ${t.want}`); }
+  });
+  if (look.startsWith('gates') && got.legend.length) {
+    const texts = got.legend.map((t) => t.text);
+    const english = got.legend.every((t) => t.want === 'en');          // English's words, on any page (a catalog without them)
+    const capitals = texts.every((t) => t === t.toUpperCase() && t !== t.toLowerCase());
+    if (english ? JSON.stringify(texts) !== '["Less","More"]' : !capitals) {
+      fail(`${where}: Gates' calendar legend ${JSON.stringify(texts)} (want ${english ? 'Less, More' : 'capitals, until #101'})`);
+    }
+  }
+  result.chartLangs[where] = got;
+}
+
 /* Every page with a chart, at each size: chartText() finds nothing (every language), and in English each chart is as
- * 12245c9 drew it (its x labels first), or with --record-charts it is written down. */
+ * 12245c9 drew it (its x labels first), or with --record-charts it is written down. Each page's charts' own words in their
+ * language (judgeChartLangs), and Efficiency once more with more tools than the tool mix names. */
 async function chartsLook(browser, server, lang, look) {
   for (const hash of ALL_PAGES) {
     const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0] });
     try {
+      judgeChartLangs(`charts/${lang}/${look}/${hash}`, lang, look, hash, await page.evaluate(CHART_LANGS));
       for (const size of SIZES) {
         await resize(page, size);
         const where = `charts/${lang}/${look}/${hash}/${sizeName(size)}`;
@@ -604,6 +658,25 @@ async function chartsLook(browser, server, lang, look) {
     if (errors.length) { fail(`charts/${lang}/${look}/${hash}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
     await context.close();
   }
+  if (!STATS_PAGES.includes('efficiency')) { return; }
+  const routes = async (page) => {
+    await page.route('**/api/analytics/efficiency*', async (r) => {
+      const answer = await r.fetch();
+      const body = await answer.json();
+      MORE_TOOLS.forEach((name, i) => body.tools.builtin.push({ name, count: 9 - i }));
+      await r.fulfill({ response: answer, body: JSON.stringify(body), headers: Object.assign({}, answer.headers(), { etag: '' }) });
+    });
+  };
+  const where = `charts/${lang}/${look}/efficiency-other`;
+  const { context, page, errors } = await openPage(browser, server, look, 'efficiency', { size: SIZES[0], routes });
+  try {
+    judgeChartLangs(where, lang, look, 'efficiency-other', await page.evaluate(CHART_LANGS));
+    judgeCharts(where, await page.evaluate(CHECKS.chartText, CHECKS.CHART_TOLERANCE));
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
 }
 
 /* --record-charts: English's charts as drawn, every look, page and size. */
@@ -854,8 +927,9 @@ async function capsLook(browser, server, look) {
       const sels = CHECKS.CSS_CAPS.filter(([, p]) => p === '*' || p === hash).map(([s]) => s);
       const found = await page.evaluate(CHECKS.readCaps, sels);
       found.forEach((items, i) => {
-        // (the statistics pages draw no tag, and a window not open or a list with nothing in it only in their own states)
-        if (!items.length && !/nm-msg|nm-remain|nm-chip|nm-tile|\.fc|nm-pace/.test(sels[i]) && !(stats && /nm-tag|nm-closed|nm-none/.test(sels[i]))) {
+        // (CAPS_STATE_BOUND: what a page draws only in some states; the statistics pages draw no tag, and a window not open
+        // or a list with nothing in it only in their own states)
+        if (!items.length && !new RegExp(CHECKS.CAPS_STATE_BOUND).test(sels[i]) && !(stats && new RegExp(CHECKS.CAPS_STATE_BOUND_STATS).test(sels[i]))) {
           fail(`${where}: no ${sels[i]} on the page`);
         }
       });
@@ -1225,8 +1299,9 @@ async function updateLook(browser, server, look) {
 // chip) and meter (a meter's label). #99's, on the statistics pages: windows:* (Cost's windows table at the narrowest
 // window, 720 x 480, where it has least room: its first column's header, its row labels, its "Not open" cell over the
 // other five columns), heads:* (a number column's header, in the windows table at 720 x 480 and, for requests and
-// API-equiv., the top sessions table's 104 px columns too), toolMix (the tool mix chart's label column: a longer row
-// widens it) and calendarMore (the calendar legend's "more" word: a longer one moves the shades left).
+// API-equiv., the top sessions table's 104 px columns too), toolMix (the tool mix chart's label column at the narrowest
+// window, 720 x 480, where the chart is narrowest: a longer row widens it outside English) and calendarMore (the calendar
+// legend's "more" word, the same at every width: a longer one moves the shades left).
 const ROOM_KEYS = {
   nav: ['shell.nav.overview', 'shell.nav.limits', 'shell.nav.cost', 'shell.nav.efficiency', 'shell.nav.history', 'shell.nav.settings', 'shell.nav.about'],
   'meta:limit-session': ['limit.meta.session'],
@@ -1283,7 +1358,10 @@ async function roomsLook(browser, server, look) {
           if (group) { add(group, Object.assign({ table: 'windows', size: sizeName(SIZES[SIZES.length - 1]) }, c)); }
         });
       } else if (hash === 'efficiency') {
-        r.toolMix.forEach((c) => add('toolMix', c));
+        // the tool mix's label column where it has least room: the narrowest window (a third of the chart's width, at most 230)
+        await resize(page, SIZES[SIZES.length - 1]);
+        const narrow = await page.evaluate(CHECKS.rooms);
+        narrow.toolMix.forEach((c) => add('toolMix', Object.assign({ size: sizeName(SIZES[SIZES.length - 1]) }, c)));
       } else if (hash === 'history') {
         r.calendarMore.forEach((c) => add('calendarMore', c));
       }
@@ -1398,7 +1476,7 @@ async function motionLook(browser, server, lang, look) {
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
-  cuts: [], ageGaps: [] };
+  chartLangs: {}, cuts: [], ageGaps: [] };
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});

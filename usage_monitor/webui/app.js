@@ -3552,8 +3552,10 @@
   }
 
   /* The built-in tools' rows: the ten most used by their names (data, marked as names off English), the rest in one row of the
-   * page's own words ("2 other built-in tools"), which is never cut (whole) and keeps the catalog's case (a theme's CSS sets the
-   * chart's capitals, #99's critic 10). */
+   * page's own words ("2 other built-in tools"), which keeps the catalog's case (a theme's CSS sets the chart's capitals, #99's
+   * critic 10) and its language (charts.js marks it lang="en" where English stands in). Outside English that row is never cut
+   * (whole: the label column grows to it, so a translation shows whole); English's is cut in its middle where its column is too
+   * narrow, as it always was (#99's review: English draws as before, byte for byte). */
   function toolRows(list) {
     var shown = list.slice(0, 10);
     var rest = list.slice(10);
@@ -3565,7 +3567,7 @@
     if (rest.length) {
       var sum = rest.reduce(function (a, tool) { return a + tool.count; }, 0);
       var other = tPlural("efficiency.tool_mix.other", rest.length, { count: fmtInt(rest.length) });
-      rows.push({ label: other, value: sum, text: fmtInt(sum), alt: true, whole: true,
+      rows.push({ label: other, value: sum, text: fmtInt(sum), alt: true, whole: I18N.language !== "en", lang: tLang("efficiency.tool_mix.other"),
         tip: tPlural("efficiency.tool_mix.calls", countOf(sum), { name: other, count: fmtInt(sum) }) });
     }
     return rows;
@@ -3824,17 +3826,24 @@
       }).join("") + "</div>";
   }
 
-  function fmtCompare(v) {
+  /* A comparison's figure: { text: as shown, count: the number it shows }. A whole number from 100, none after the point from
+   * 10, one below; its unit's plural form follows count (1.96 shows as 2.0, which takes the form of 2), not the report's value. */
+  function compareFigure(v) {
     var n = num(v);
     if (n === null) {
-      return "--";
+      return { text: "--", count: null };
     }
-    return n >= 100 ? FMT.number(Math.round(n)) : FMT.number(n >= 10 ? n.toFixed(0) : n.toFixed(1), NO_GROUP);
+    var shown = n >= 100 ? String(Math.round(n)) : n >= 10 ? n.toFixed(0) : n.toFixed(1);
+    return { text: n >= 100 ? FMT.number(Math.round(n)) : FMT.number(shown, NO_GROUP), count: Number(shown) };
+  }
+
+  function fmtCompare(v) {
+    return compareFigure(v).text;
   }
 
   /* The odometer's comparisons, by the report's keys: { n: the figure, u: its unit, t: a sentence, and the language of each
-   * text, uLang and tLang }. A unit takes the plural form of its figure (a language may make it agree with the number; English's
-   * forms are the same). A key the page does not know shows the report's own label, which is English data (#102's to word). */
+   * text, uLang and tLang }. A unit takes the plural form of its figure as shown (a language may make it agree with the number;
+   * English's forms are the same). A key the page does not know shows the report's own label, which is English data (#102's to word). */
   function comparisonList(od) {
     var out = [];
     ((od && od.comparisons) || []).forEach(function (c) {
@@ -3842,20 +3851,23 @@
       if (v === null || v <= 0) {
         return;
       }
+      var figure = compareFigure(v);
       if (c.key === "war_and_peace") {
-        out.push({ n: fmtCompare(v), u: tPlural("history.compare.war_and_peace.unit", v, {}), uLang: tLang("history.compare.war_and_peace.unit"),
+        out.push({ n: figure.text, u: tPlural("history.compare.war_and_peace.unit", figure.count, {}), uLang: tLang("history.compare.war_and_peace.unit"),
           t: t("history.compare.war_and_peace.text"), tLang: tLang("history.compare.war_and_peace.text") });
       } else if (c.key === "britannica") {
-        out.push({ n: fmtCompare(v), u: tPlural("history.compare.britannica.unit", v, {}), uLang: tLang("history.compare.britannica.unit"),
+        out.push({ n: figure.text, u: tPlural("history.compare.britannica.unit", figure.count, {}), uLang: tLang("history.compare.britannica.unit"),
           t: t("history.compare.britannica.text"), tLang: tLang("history.compare.britannica.text") });
       } else if (c.key === "page_stack_m") {
+        // metres: one place below 100, none from it; from 1000, kilometres to one place (no step at 10, unlike compareFigure)
         var km = v >= 1000;
-        out.push({ n: FMT.number(km ? (v / 1000).toFixed(1) : v >= 100 ? String(Math.round(v)) : v.toFixed(1), NO_GROUP),
-          u: km ? tPlural("history.compare.pages.unit_km", v / 1000, {}) : tPlural("history.compare.pages.unit_m", v, {}),
+        var height = km ? (v / 1000).toFixed(1) : v >= 100 ? String(Math.round(v)) : v.toFixed(1);
+        out.push({ n: FMT.number(height, NO_GROUP),
+          u: km ? tPlural("history.compare.pages.unit_km", Number(height), {}) : tPlural("history.compare.pages.unit_m", Number(height), {}),
           uLang: km ? tLang("history.compare.pages.unit_km") : tLang("history.compare.pages.unit_m"),
           t: t("history.compare.pages.text"), tLang: tLang("history.compare.pages.text") });
       } else {
-        out.push({ n: fmtCompare(v), u: String(c.label || c.key || ""), uLang: "en", t: "", tLang: "" });
+        out.push({ n: figure.text, u: String(c.label || c.key || ""), uLang: "en", t: "", tLang: "" });
       }
     });
     return out;

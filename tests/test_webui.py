@@ -713,7 +713,7 @@ function chartsIn(language, format, strings) {
 }
 function check(name, svg) {
   const W = +svg.match(/viewBox="0 0 ([\d.]+) /)[1], texts = [];
-  for (const m of svg.matchAll(/<text class="([^"]*)" x="([-\d.]+)" y="([-\d.]+)">([^<]*)<\/text>/g)) {
+  for (const m of svg.matchAll(/<text class="([^"]*)"(?: lang="[^"]*")? x="([-\d.]+)" y="([-\d.]+)">([^<]*)<\/text>/g)) {   // a word's lang, where it is not the page's
     const text = m[4].replace(/&(amp|lt|gt|quot|#39);/g, (e, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[n]);
     const w = text.length * CHAR, x = +m[2];
     const l = m[1].includes('is-end') ? x - w : m[1].includes('is-mid') ? x - w / 2 : x;
@@ -841,7 +841,8 @@ function chartsIn(language, format, strings) {
   vm.runInContext(fs.readFileSync(chartsPath, 'utf8'), box);
   return { C: box.MonitorCharts, F: language ? box.MonitorFormats.active() : null };
 }
-const texts = (svg) => [...svg.matchAll(/<text class="([^"]*)" x="([-\d.]+)" y="([-\d.]+)">([^<]*)<\/text>/g)].map((m) => ({ cls: m[1], x: +m[2], y: +m[3], text: m[4] }));
+const texts = (svg) => [...svg.matchAll(/<text class="([^"]*)"(?: lang="([^"]*)")? x="([-\d.]+)" y="([-\d.]+)">([^<]*)<\/text>/g)]
+  .map((m) => ({ cls: m[1], lang: m[2] || null, x: +m[3], y: +m[4], text: m[5] }));
 const head = (svg) => (svg.match(/^<svg [^>]*aria-label="([^"]*)"/) || [])[1];
 const DAY = 86400000;
 const days = Array.from({ length: 60 }, (_, i) => {
@@ -909,6 +910,31 @@ for (const [name, language, format] of [['en', 'en', 'en-US'], ['pseudo', 'pseud
     fitsSame: C.hbars(fits.map((r, i) => Object.assign({ whole: i === 1 }, r)), { width: 700, valueWidth: 70 }) === C.hbars(fits, { width: 700, valueWidth: 70 }),
   };
 }
+// a page that measures (#99's review): a text's width by its probe's lang, 6 px a character in English and 8 in the page's
+// Turkish, so a whole row marked lang="en" is measured, and its label cut or not, in English's widths
+{
+  const element = (tag) => ({ localName: tag, attributes: {}, parentNode: null, textContent: '',
+    setAttribute(k, v) { this.attributes[k] = String(v); }, removeAttribute(k) { delete this.attributes[k]; },
+    getAttribute(k) { return k in this.attributes ? this.attributes[k] : null; },
+    appendChild(c) { c.parentNode = this; return c; }, insertBefore(c) { c.parentNode = this; return c; },
+    getComputedTextLength() { return String(this.textContent).length * (this.attributes.lang === 'en' ? 6 : 8); } });
+  const locale = JSON.stringify({ setting: 'tr', language: 'tr', system: 'tr', format: 'tr-TR', clock: 24, offered: ['en', 'tr'] });
+  const meta = { getAttribute: (k) => (k === 'content' ? locale : null) };
+  const box = { document: { head: element('head'), body: element('body'), documentElement: element('html'), getElementById: () => null,
+    querySelector: (sel) => (sel === 'meta[name="monitor-locale"]' ? meta : null), createElement: element, createElementNS: (_ns, tag) => element(tag) },
+    MonitorI18n: { language: 'tr', strings: {}, fallback: EN }, getComputedStyle: () => ({ getPropertyValue: () => '' }) };
+  box.window = box;
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(formatsPath, 'utf8'), box);
+  vm.runInContext(fs.readFileSync(chartsPath, 'utf8'), box);
+  const C = box.MonitorCharts;
+  const other = { label: '12 other built-in tools', value: 3, text: '3', whole: true };        // 23 characters: 138 px in English, 184 in Turkish
+  const bar = (svg) => +(svg.match(/<rect class="mon-(?:track|mark)[^"]*" x="([\d.]+)"/) || [])[1];
+  const label = (svg) => texts(svg).filter((t) => t.x === 0).map((t) => [t.text, t.lang]).slice(-1)[0];
+  const draw = (lang, whole) => C.hbars([{ label: 'Bash', value: 5, text: '5' }, Object.assign({}, other, { lang, whole })], { width: 300, valueWidth: 70 });
+  out.measured = { en: [bar(draw('en', true)), label(draw('en', true))], tr: [bar(draw(undefined, true)), label(draw(undefined, true))],
+    enAgain: [bar(draw('en', true)), label(draw('en', true))], enCut: label(draw('en', false)) };
+}
 console.log(JSON.stringify(out));
 """
 
@@ -972,9 +998,11 @@ def test_the_line_chart_drops_an_x_label_rather_than_overlap(chart_words: dict[s
 
 @ui_only
 def test_a_whole_row_is_never_cut_and_names_still_are(chart_words: dict[str, Any]) -> None:
-    """#99: a bar chart's row of the catalog's words (whole: Efficiency's "N other built-in tools") is drawn whole, its label
-    column grown to it, so a translation is never cut; a data name too long for the column (a folder, a model) is still cut
-    in its middle, its row's label holding it whole. A whole row that fits draws the chart as before, byte for byte."""
+    """#99: a bar chart's row of the catalog's words (whole: Efficiency's "N other built-in tools", which app.js marks whole
+    outside English only) is drawn whole, its label column grown to it, so a translation is never cut; a data name too long
+    for the column (a folder, a model) is still cut in its middle, its row's label holding it whole. A whole row that fits
+    draws the chart as before, byte for byte; English's row is not whole, and is cut as it always was
+    (test_the_tool_mix_draws_englishs_other_row_as_before)."""
     rows = chart_words["rows"]
     name = "atlas-web-packages-design-system-and-tokens"
     assert rows["labels"][1] == "12 autres outils intégrés de Claude Code"
@@ -983,6 +1011,12 @@ def test_a_whole_row_is_never_cut_and_names_still_are(chart_words: dict[str, Any
     assert rows["bar"] > rows["plainBar"]
     assert "…" in rows["plainLabels"][1]                          # the same row not marked whole is cut
     assert rows["fitsSame"] is True
+    # measured in its own language (charts.js's probe takes the row's lang): English's 6 px a character on a page whose own
+    # text is 8, so its column is 140 px, not 186, and the row is still whole; without the mark, the page's language's widths
+    measured = chart_words["measured"]
+    assert measured["en"] == measured["enAgain"] == [150, ["12 other built-in tools", "en"]], measured
+    assert measured["tr"] == [196, ["12 other built-in tools", None]], measured
+    assert "…" in measured["enCut"][0] and measured["enCut"][1] == "en"
 
 
 def test_every_key_charts_js_uses_is_in_english() -> None:
@@ -5441,25 +5475,71 @@ def test_names_on_the_statistics_pages_are_marked_outside_english(checks: dict[s
     assert '<b translate="no">MAX 5X</b>' in fr["pipeline"] and '<b lang="en">None</b>' in fr["pipeline"] and "nm-data" not in fr["pipeline"]
     assert '<b class="nm-data" lang="en">database is locked</b>' in fr["pipelineError"]
     assert '<td colspan="5" class="r nm-closed" lang="en">Not open</td>' in fr["windowClosed"]
-    assert all(named for label, named, whole in fr["named"][:10]) and fr["named"][10] == ["1 other built-in tools", False, True]
+    assert all(named for label, named, whole, lang in fr["named"][:10]) and fr["named"][10] == ["1 other built-in tools", False, True, "en"]
+    assert '<text class="mon-t" lang="en" x="0"' in fr["tools"] and fr["tools"].count("lang=") == 1      # the other row, English
     assert fr["tools"].count('translate="no"') == 10 and fr["breakdown"] == [["Opus 5.5", True], ["(unknown)", False]]
     assert fr["effort"].count('<text class="mon-t" translate="no"') == 1
     # English: as before, no mark of either kind on a name; the last error's class only while it is shown
     for name, html in en.items():
-        assert "translate=" not in json.dumps(html), name
+        assert "translate=" not in json.dumps(html) and "lang=" not in json.dumps(html), name
     assert '<td class="lead nm-trunc" title="Fix the login loop · Opus 5.5 · 1 pull request · subagents $1.00">Fix the login loop</td>' in en["sessions"]
     assert "<li>claude-next-1</li>" in en["unpriced"] and '<li class="nm-none">None</li>' in en["none"]
     assert "<b>MAX 5X</b>" in en["pipeline"] and "<b>None</b>" in en["pipeline"] and '<b class="nm-data">database is locked</b>' in en["pipelineError"]
-    assert not any(named for _, named, _ in en["named"]) and en["breakdown"] == [["Opus 5.5", False], ["(unknown)", False]]
+    assert not any(named for _, named, _, _ in en["named"]) and en["breakdown"] == [["Opus 5.5", False], ["(unknown)", False]]
+    assert en["named"][10] == ["1 other built-in tools", False, False, "en"]       # English's row: not whole, as it always was
+
+
+@ui_only
+def test_the_tool_mix_draws_englishs_other_row_as_before(checks: dict[str, Any]) -> None:
+    """#99's review: the tool mix's "N other built-in tools" row is whole (never cut, its label column grown to it) outside
+    English only. In English app.js's own rows (21 tools: "11 other built-in tools") draw every chart width from 300 to 560
+    px byte for byte as the same rows with no whole flag, the row cut in its middle where its column is too narrow, as
+    12245c9 drew it; on a French page whose catalog lacks the words the row is whole (English's words, marked lang="en")
+    and the column grows for it where it is narrow."""
+    mix = checks["stats99"]["toolMix"]
+    en, fr = mix["en"], mix["fr"]
+    assert en["other"] == ["11 other built-in tools", False, "en"]
+    assert all(en["same"].values()) and len(en["same"]) == 9, en["same"]
+    cut = [w for w, label in en["labels"].items() if "…" in label]
+    assert cut and cut == [w for w, label in en["labels"].items() if ">11 other built-in tools<" not in label], en["labels"]
+    assert all('lang=' not in label for label in en["labels"].values())
+    assert fr["other"] == ["11 other built-in tools", True, "en"]
+    assert all(label.endswith(' lang="en" x="0" y="257">11 other built-in tools</text>') for label in fr["labels"].values()), fr["labels"]
+    assert not all(fr["same"].values()) and all(not fr["same"][w] for w in cut), fr["same"]     # grown where English cuts
+
+
+@ui_only
+def test_charts_own_words_carry_their_language_on_another_languages_page(checks: dict[str, Any]) -> None:
+    """#99's review: a text of charts.js's own words that is not in the page's language (English behind a French catalog that
+    lacks the calendar legend) carries lang="en" on its <text>, so a look's CSS capitals take English's rules; the ring's name
+    on its <svg> (its only words). A French catalog's own legend, a legend the page gives (unless it says its legendLang is
+    another) and English's page carry none, as before. A bar chart's row label carries the row's lang where it is not the
+    page's."""
+    langs = checks["stats99"]["chartLangs"]
+    assert [re.sub(r' x="[^"]*" y="[^"]*"', "", tag) for tag in langs["en"]] == ['<text class="mon-t is-end">LESS</text>', '<text class="mon-t">MORE</text>']
+    assert [re.sub(r' x="[^"]*" y="[^"]*"', "", tag) for tag in langs["fr"]] == ['<text class="mon-t is-end" lang="en">LESS</text>',
+                                                                               '<text class="mon-t" lang="en">MORE</text>']
+    assert [re.sub(r' x="[^"]*" y="[^"]*"', "", tag) for tag in langs["frOwn"]] == ['<text class="mon-t is-end">MOINS</text>', '<text class="mon-t">PLUS</text>']
+    assert all("lang=" not in tag for tag in langs["frGiven"] + langs["enGivenEnglish"]) and len(langs["frGiven"]) == 2
+    assert [tag.count(' lang="en"') for tag in langs["frGivenEnglish"]] == [1, 1]
+    ring = langs["ring"]
+    assert ring["en"].startswith('<svg class="mon-chart mon-ring" viewBox="0 0 72 72" role="img" aria-label="34.5 percent">')
+    assert ring["fr"].startswith('<svg class="mon-chart mon-ring" viewBox="0 0 72 72" role="img" lang="en" aria-label="34,5 percent">')
+    assert 'lang=' not in ring["frOwn"] and 'aria-label="34,5 pour cent"' in ring["frOwn"]
+    assert "lang=" not in langs["rowEn"]
+    assert langs["rowFr"].count('lang="en"') == 1 and '<text class="mon-t" lang="en" x="0" y="17">Bash</text>' in langs["rowFr"]
 
 
 @ui_only
 def test_the_statistics_plurals_follow_the_languages_rules(checks: dict[str, Any]) -> None:
     """#99: each plural sentence of the three pages takes the form its language's rules give the figure as shown: English
     "1 request" and "2 requests" (and "1 requests" where English always wrote the one form, critic 4); French one for 0, 1
-    and 1.5 (the comparison's unit, whose figure is not rounded), many for a million; Spanish one only for 1; Turkish one and
-    other. The calendar's tooltip, the MCP tooltip's two counts (each its own), the odometer's facts and the comparison's unit
-    are the catalog's forms, never English's in another language."""
+    and 1.5 (the comparison's unit, whose figure is shown to one place below 10), many for a million; Spanish one only for
+    1; Turkish one and other. A comparison's unit takes the form of its figure as shown, rounded (#99's review): 1.96 shows
+    as 2,0 and takes French other, 0.96 shows as 1,0 and takes Spanish one, 999,999.6 shows as a million and takes many; the
+    metres and kilometres alike (1,990 m shows as 2,0 km). English's units are as they were. The calendar's tooltip, the MCP
+    tooltip's two counts (each its own), the odometer's facts and the comparison's unit are the catalog's forms, never
+    English's in another language."""
     p = checks["stats99"]["plurals"]
     en = p["en"]
     assert en["1"]["tip"] == "WED, OCT 21, 2026: $1.00 API-equivalent, 5 tokens, 1 request"
@@ -5479,6 +5559,16 @@ def test_the_statistics_plurals_follow_the_languages_rules(checks: dict[str, Any
     assert es["1"]["tip"].startswith("TIP-ONE ") and es["2"]["tip"].startswith("TIP-OTHER ") and es["1000000"]["tip"].startswith("TIP-MANY ")
     assert tr["1"]["tip"].startswith("TIP-ONE ") and tr["2"]["tip"].startswith("TIP-OTHER ") and "CALLS-ONE 1" in tr["1"]["mcp"]
     assert checks["stats99"]["countOf"] == [1, 2, None, 2]
+    units = checks["stats99"]["compareUnits"]
+    assert [row[2:] for row in units["en"]] == [
+        ["1.0", "copies of War and Peace"], ["1.0", "copies of War and Peace"], ["1.5", "copies of War and Peace"],
+        ["2.0", "copies of War and Peace"], ["1,000,000", "copies of War and Peace"], ["2.0", "sets of the Encyclopaedia Britannica"],
+        ["2.0", "metres of printed pages"], ["150", "metres of printed pages"], ["2.0", "km of printed pages"],
+        ["1000.0", "km of printed pages"]]
+    assert [row[2:] for row in units["fr"]] == [
+        ["1,0", "UNIT-ONE"], ["1,0", "UNIT-ONE"], ["1,5", "UNIT-ONE"], ["2,0", "UNIT-OTHER"], [f"1{NNB}000{NNB}000", "UNIT-MANY"],
+        ["2,0", "sets of the Encyclopaedia Britannica"], ["2,0", "M-OTHER"], ["150", "M-OTHER"], ["2,0", "KM-OTHER"], ["1000,0", "KM-OTHER"]]
+    assert [row[3] for row in units["es"][:5]] == ["UNIT-ONE", "UNIT-ONE", "UNIT-OTHER", "UNIT-OTHER", "UNIT-MANY"]
 
 
 @ui_only

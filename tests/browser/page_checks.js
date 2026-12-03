@@ -31,6 +31,8 @@
  *                      whether each region also gives its parts: its text in runs, each chart's text a run of its own]
  *   readCaps(sels)     each element of each selector: shown (innerText), stored (textContent), text-transform, hidden
  *   CSS_CAPS           the elements that have their capitals from the look's stylesheet since #98, and their page
+ *   CAPS_STATE_BOUND   the CSS_CAPS selectors a page may show none of (a pattern; CAPS_STATE_BOUND_STATS: the statistics
+ *                      pages' too)
  *   exportLines(lines) the export card's lines (EXPORT_LINES, #99) as the page's catalog words them: [{case, text}]
  *   writeLines(args)   writes each line into an element (its textContent) and reads it back: args [selector, lines]
  *   readUpdate()       Settings' update row and buttons, and the update banner's heading, sentence and buttons
@@ -379,6 +381,14 @@ var CSS_CAPS = [
   ["#main .nm-card[data-card=\"pipeline\"] .nm-kv span", "efficiency"], ["#main .nm-card[data-card=\"pipeline\"] .nm-kv b:not(.nm-data)", "efficiency"],
   ["#main .nm-supp li.nm-none", "efficiency"], ["#export-status", "history"]
 ];
+
+/* The CSS_CAPS selectors a page draws only in some of its states, so a page may show none of them: a banner's message, a
+ * limit's time left, a chip, a tile, a forecast and a pace line on any page (CAPS_STATE_BOUND), and on the statistics pages
+ * also a tag, a window not open and a list with nothing in it (CAPS_STATE_BOUND_STATS). A capitals judge that finds no element
+ * of any other selector on its page fails ("no <sel> on the page"): the stand-in's caps step and tests/test_server.py's
+ * statistics capitals judge (which keeps a copy of both). */
+var CAPS_STATE_BOUND = "nm-msg|nm-remain|nm-chip|nm-tile|\\.fc|nm-pace";
+var CAPS_STATE_BOUND_STATS = "nm-tag|nm-closed|nm-none";
 
 /* Each element of each selector: its text as shown (innerText, which applies text-transform) and as stored (textContent), its
  * text-transform, whether it is hidden (display: none on it or above it), and its language. */
@@ -910,7 +920,8 @@ function rooms() {
 
 if (typeof module !== "undefined") {
   module.exports = { settled: settled, DESIGNED_CUTS: DESIGNED_CUTS, NEVER_CUT: NEVER_CUT, BAR_FLOOR: BAR_FLOOR, measure: measure,
-    regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, writeLines: writeLines, readUpdate: readUpdate, header: header,
+    regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, CAPS_STATE_BOUND: CAPS_STATE_BOUND,
+    CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, writeLines: writeLines, readUpdate: readUpdate, header: header,
     chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, sentenceStress: sentenceStress, rooms: rooms,
     CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels, EXPORT_LINES: EXPORT_LINES, exportLines: exportLines };
 }
