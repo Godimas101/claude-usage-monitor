@@ -70,17 +70,19 @@ def test_the_dashboard_shows_only_the_english_on_record() -> None:
 @ui_only
 def test_the_update_run_passes_reach_every_phase(tmp_path: Path) -> None:
     """#58: each update-run pass offers a release the monitor installs itself (with the check's info, so Settings has one on
-    offer) and answers GET /api/update/status with one state of a run; Settings, opened, shows that state at its first ask.
-    So the scan above sees every text of the update's block, in the pseudo-locale. Lost and gone need three timed asks, and
-    the scan's timers never fire: the page tests hold those."""
+    offer) and answers GET /api/update/status with one state of a run; Settings, opened, shows that state at its first ask,
+    and so does the update banner on Overview and About (#114). So the scan above sees every text of the update's block, in
+    the pseudo-locale, in both places. Lost and gone need three timed asks, and the scan's timers never fire: the page tests
+    hold those."""
     node()
     import update_check
 
     runs = [name for name in english_left.PASSES["normal"] if name.startswith("update-run:")]
     assert runs == [f"update-run:{state}" for state in english_left.UPDATE_RUNS]
     assert {state[len("failed-"):] for state in english_left.UPDATE_RUNS if state.startswith("failed-")} == set(update_check.REASONS)
-    shown = {s["pass"]: s["body"] for s in english_left.scan_dashboard("normal", runs, tmp_path)["snapshots"]
-             if s["step"] == "settings"}
+    snapshots = english_left.scan_dashboard("normal", runs, tmp_path)["snapshots"]
+    shown = {s["pass"]: s["body"] for s in snapshots if s["step"] == "settings"}
+    banners = {(s["pass"], s["step"]): s["body"] for s in snapshots if s["step"] in ("overview", "about")}
     steps = {"downloading": ["now", "next", "next"], "unknown": ["now", "next", "next"], "connecting": ["now", "next", "next"],
              "checking": ["done", "now", "next"], "starting": ["done", "done", "now"], "restarting": ["done", "done", "now"],
              "stalled": ["stalled", "next", "next"]}
@@ -95,6 +97,13 @@ def test_the_update_run_passes_reach_every_phase(tmp_path: Path) -> None:
         assert block.group(1) == ("nm-uprog is-crit" if code else "nm-uprog is-warn" if state == "stalled" else "nm-uprog"), state
         line = re.search(r'data-part="line"[^>]*>(.*?)</p>', body).group(1)
         assert line.startswith("[") and line.endswith("]"), (state, line)              # the pseudo-locale's, not English
+        for page in ("overview", "about"):                                              # the banner's run (#114)
+            other = banners[(f"update-run:{state}", page)]
+            run = re.search(r'<div class="(nm-uprog[^"]*)" id="update-banner-progress"([^>]*)>(.*?)</p></div>', other)
+            assert run and "hidden" not in run.group(2) and 'aria-live="off"' in run.group(2), (state, page)
+            assert run.group(1) == block.group(1), (state, page)
+            assert re.findall(r'data-step="(\w+)"', run.group(3)) == wanted, (state, page)
+            assert re.search(r'data-part="line"[^>]*>(.*?)$', run.group(3)).group(1) == line, (state, page)
     assert "data-pending" in shown["update-run:unknown"] and "data-pending" in shown["update-run:connecting"]
     assert 'class="nm-cells hot"' in shown["update-run:failed-network"]
 

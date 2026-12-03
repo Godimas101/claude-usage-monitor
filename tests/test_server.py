@@ -5363,7 +5363,9 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 # update texts, with each line written into their line elements. "stats" (#99): each statistics page's regions (every card,
 # each chart's text a part of its own) and CSS capitals at the first size, and on History the export card's lines
 # (exportLines()) written into its line. "forms" (#100): Settings' and About's regions (every card, by its data-card) and CSS
-# capitals at the first size, and on Settings the status lines (exportLines(STATUS_LINES)) written into its line.
+# capitals at the first size, and on Settings the status lines (exportLines(STATUS_LINES)) written into its line. "run"
+# (#114): on each page, once the running update's block shows (Settings' or the banner's), the update texts with the run's
+# chips, sizes and line (readUpdate()).
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -5445,6 +5447,13 @@ def probe(window):
                     result["status"] = {"lines": lines, "said": ask(window, "writeLines(%s)" % json.dumps(
                         ["#set-status", [line["text"] for line in lines]]))}
                 results.append(result)
+        elif MODE == "run":
+            for page in PAGES:
+                settled = open_page(window, page)
+                box = "#set-update-progress" if page == "settings" else "#update-banner-progress"
+                shown = wait_for(window, "!!document.querySelector('%s:not([hidden])')" % box, 40)
+                time.sleep(1.0)
+                results.append({"page": page, "settled": settled, "shown": shown, "update": ask(window, "readUpdate()")})
         else:
             for page in PAGES:
                 settled = open_page(window, page)
@@ -6053,6 +6062,88 @@ def test_css_capitals_read_as_todays_english_in_the_real_web_view(tmp_path: Path
         settings.close()
     assert [result["page"] for result in results] == ["overview", "limits", "settings", "banner"]
     problems = caps_problems(look, results)
+    assert not problems, f"{look}: " + "; ".join(problems[:20])
+
+
+def run_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
+    """What a running update shows in ``look`` (English) that is not Settings' own look of it (#114): on Settings and in the
+    update banner on Overview, the block shows; its three chips and its status line are in capitals over natural-case text in
+    Nostromo, Night City and Edgerun and as stored in Gates, its sizes as stored everywhere (#58's owner question 3); and the
+    banner's block reads as Settings' does, shown and stored."""
+    caps = look in CAPS_LOOKS
+    problems: list[str] = []
+    runs: dict[str, Any] = {}
+    for result in results:
+        page = result["page"]
+        run = ((result.get("update") or {}).get("settings" if page == "settings" else "banner") or {}).get("run")
+        if not result.get("shown") or not run:
+            problems.append(f"{page}: the run does not show")
+            continue
+        runs[page] = run
+        if len(run["chips"]) != 3:
+            problems.append(f"{page}: {len(run['chips'])} steps")
+        parts = [(f"step {i + 1}", chip, caps) for i, chip in enumerate(run["chips"])] + [("line", run["line"], caps),
+                                                                                          ("sizes", run["size"], False)]
+        for name, item, upper in parts:
+            if item is None:
+                problems.append(f"{page}: no {name}")
+                continue
+            shown, stored = item["shown"].strip(), item["stored"].strip()
+            if stored == stored.upper() or shown != (stored.upper() if upper else stored):
+                problems.append(f"{page}: the run's {name} shows {shown!r}, stores {stored!r}")
+    if set(runs) == {"settings", "overview"} and runs["settings"] != runs["overview"]:
+        problems.append(f"the banner's run reads {runs['overview']}, Settings' {runs['settings']}")
+    return problems
+
+
+def test_the_run_caps_judge_finds_what_it_should() -> None:
+    """run_caps_problems passes Settings' run and the banner's as each look shows them, and finds a step not in capitals, a
+    line stored in capitals, sizes set in capitals, a banner whose run reads otherwise than Settings' and a run that does not
+    show."""
+    def results(look: str) -> list[dict[str, Any]]:
+        upper = look in CAPS_LOOKS
+
+        def shown(text: str, in_capitals: bool) -> dict[str, str]:
+            return {"stored": text, "shown": text.upper() if in_capitals else text}
+
+        run = {"chips": [shown(word, upper) for word in ("Download", "Check", "Restart")], "size": shown("4.2 of 21.0 MB", False),
+               "line": shown("Downloading version 9.9.9.", upper)}
+        return [{"page": "settings", "shown": True, "update": {"settings": {"run": json.loads(json.dumps(run))}}},
+                {"page": "overview", "shown": True, "update": {"banner": {"run": json.loads(json.dumps(run))}}}]
+
+    for look in LOOKS_98:
+        assert run_caps_problems(look, results(look)) == [], look
+    broken = results("nostromo")
+    broken[0]["update"]["settings"]["run"]["chips"][0]["shown"] = "Download"
+    broken[0]["update"]["settings"]["run"]["line"]["stored"] = "DOWNLOADING VERSION 9.9.9."
+    broken[1]["update"]["banner"]["run"]["size"]["shown"] = "4.2 OF 21.0 MB"
+    assert len(run_caps_problems("nostromo", broken)) == 4                  # three parts, and the two runs differ
+    gone = results("gates-dark")
+    gone[1]["shown"] = False
+    assert run_caps_problems("gates-dark", gone) == ["overview: the run does not show"]
+
+
+@ui_only
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_a_running_update_reads_as_settings_in_the_banner_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                               look: str) -> None:
+    """#114, in WebView2 (the static cascade check runs no browser, and gates.js re-cases at run time only), in English: with
+    a run going (the dev server's update demo, its record held at 4.2 of 21.0 MB of 9.9.9 on a clock that stands still, so it
+    never stalls), Settings' block and the update banner's on Overview show the same steps, sizes and status line, each in
+    the look's case (run_caps_problems). A view of its own: test_css_capitals_read_as_todays_english_in_the_real_web_view
+    keeps its banner without a run, since with one the line it writes into hides under the block."""
+    demo = devserver.UpdateDemo("ok", clock=lambda: 1000.0, spawn=lambda run: None)
+    demo.progress.begin(devserver.DEMO_VERSION)
+    demo.progress.received(4404020, devserver.DEMO_BYTES)
+    server, settings = held_server(tmp_path, monkeypatch, look, "en", update_demo=demo)
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "run", [[1200, 780]], ["settings", "overview"])
+    finally:
+        server.stop()
+        settings.close()
+    assert [result["page"] for result in results] == ["settings", "overview"]
+    problems = run_caps_problems(look, results)
     assert not problems, f"{look}: " + "; ".join(problems[:20])
 
 

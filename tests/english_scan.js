@@ -22,9 +22,10 @@
  *   reports-failed  ... when the request itself fails
  *   lookups-failed  every page when what it looks up besides the state and the reports fails (themes, supporters...)
  *   posts-failed    actions and the update banner when every change the page sends fails
- *   update-run:S    Settings while the monitor installs an update itself, in state S of the run (downloading, unknown,
- *                   connecting, checking, starting, restarting, stalled, or failed-CODE for each failure code): the
- *                   update status route answers that state, and Settings shows it at its first ask (#58)
+ *   update-run:S    Settings, Overview and About while the monitor installs an update itself, in state S of the run
+ *                   (downloading, unknown, connecting, checking, starting, restarting, stalled, or failed-CODE for each
+ *                   failure code): the update status route answers that state, and Settings (#58) and the update banner
+ *                   (#114) show it at their first ask
  *   update-said:A   what each update button says (#97): a release on offer that the monitor installs itself, and every
  *                   POST to /api/update/<check|apply|skip> answered A (found, none, unchecked: the three results of each;
  *                   error, internal, unavailable, token, http: the monitor's refusals; lost: no answer; hang: none yet);
@@ -614,7 +615,10 @@ async function everyAction(pass, key, scope) {
           problems.push("no such update run: " + pass);
           continue;
         }
-        await open(await load(pass), pass, "settings");
+        const view = await load(pass);
+        for (const key of ["settings", "overview", "about"]) {
+          await open(view, pass, key);
+        }
       } else if (pass === "posts-failed") {
         await everyAction(pass, "settings", "#main");
         await everyAction(pass, "about", "#main");

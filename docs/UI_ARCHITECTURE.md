@@ -600,8 +600,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   inserted after any case change, with `tCode()` (a block) or `tPath()` (in a sentence): `lang="en"`, `translate="no"`
   and `.nm-path`'s `text-transform: none`. Names (models, plans, folders, sessions, tools, Claude Code) go in `tName()`:
   `translate="no"` only, with no `lang` of its own, so the theme's capitals reach them by the page's language (Chris's
-  decision on #91: Turkish `HAİKU`). A running update on Settings (#58) takes its words from `settings.update.progress.*`
-  (natural case: Nostromo and Night City set the chips and the status line in capitals in CSS, the sizes line as written);
+  decision on #91: Turkish `HAİKU`). A running update (#58 on Settings, #114 in the update banner) takes its words from
+  `settings.update.progress.*` (natural case: Nostromo and Night City set the chips and the status line in capitals in CSS, the sizes line as written);
   its sizes are the language's numbers inside the catalog's words, and "MB" is a word of the string, for a translator to
   abbreviate as the language does (French `Mo`). The rest of the update flow is #97's: `settings.update.*` (the System
   card's "Check for updates" row, its three buttons and the line under them: `row`, `button`, `offered`, `status`,
@@ -1209,8 +1209,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   release versions). The dashboard runs on a
   small DOM (`tests/mini_dom.js`, `tests/english_scan.js`) through every
   dev-server scenario, as an installed monitor and as a dev instance, and in some scenarios with its actions, its
-  update banner, Settings during an update in each state of its run (the `update-run:*` passes, #58; a lost link and the
-  monitor closing need timed asks the scan does not make, and the page tests hold them), what each update button says
+  update banner, Settings, Overview and About during an update in each state of its run (the `update-run:*` passes, #58,
+  and the banner's run since #114; a lost link and the monitor closing need timed asks the scan does not make, and the page
+  tests hold them), what each update button says
   for every answer the monitor gives (the `update-said:*` passes, #97: Settings' three buttons and the banner's Update
   now and Skip this version, each answered with a result, a refusal by status, no answer or a wait) and its loading and
   failed states. The scan leaves out numbers (the pseudo-locale's U+202F groups and
@@ -1837,8 +1838,8 @@ default browser instead, and the exit code says so (below).
   about, so it never shows against a newer one. The line under the Settings buttons follows the same rule (`updateLine`), and a
   check's words are tied there through `S.update.offered`, which keeps them out of the banner. Without `--update-demo` the dev
   server fakes no update (its `info` callback returns nothing): to see the banner, answer `/api/state` with an `update` block
-  (a Playwright route does it), or start it with `--update-demo` (Dev isolation), which offers a made-up release. The banner
-  keeps its one line after *Update now*; Settings shows the run (below; the banner's turn is #114).
+  (a Playwright route does it), or start it with `--update-demo` (Dev isolation), which offers a made-up release. After
+  *Update now* the banner shows the run as Settings does (below: "A running update in the update banner").
   Its words, the System card's update row, buttons and line, and what each click says are the catalog's since #97
   (`banner.update.*`, `settings.update.*`; "Languages"), stored in natural case: Nostromo sets the banner's heading,
   sentence, buttons and line, Settings' buttons, the row's title and the line under them in capitals, Night City all of
@@ -1859,9 +1860,9 @@ default browser instead, and the exit code says so (below).
   line high when there is nothing to say, so a failure before the first byte does not shrink the block) and a status line.
   An unknown size is a pending bar (`data-pending`, so each theme draws its placeholder bar, which holds still while the
   download stalls), "4.2 MB so far" under it, and before the first byte "Connecting to GitHub…". The page asks every `UPDATE_POLL_MS` (500 ms) while a run shows, every `UPDATE_IDLE_POLL_MS`
-  (3 s, from `tick()`) while Settings is open with a release on offer (the tray can start a run), never while the window is
-  hidden, another page is open or nothing is on offer, and not again after a 404 or a 501 (an older monitor, the dev server
-  without `--update-demo`). A run shows only for the release on offer (a failure whose link named no version too). For
+  (3 s, from `tick()`) while Settings is open, or the update banner shows (#114), with a release on offer (the tray can start
+  a run), never while the window is hidden, the page shows neither or nothing is on offer, and not again after a 404 or a 501
+  (an older monitor, the dev server without `--update-demo`). A run shows only for the release on offer (a failure whose link named no version too). For
   `UPDATE_CLICK_GRACE_MS` (3 s) after *Install update* answered `installer`, a record with no run yet (none, idle, or a
   failure older than the click) shows the run's start; a running record shows as it is. Three asks in a row with no answer
   (`UPDATE_LOST_AFTER`) read as a lost link while the update downloads or is checked, and as the monitor closing once it
@@ -1895,6 +1896,35 @@ default browser instead, and the exit code says so (below).
   its step 5 (#97, `--said-only` runs it alone) clicks each update button with every answer and reads the line, the six
   buttons, the row and the banner's heading as shown (English's capitals in Nostromo, Night City and Edgerun, as stored
   in Gates), and at the narrow width in French and the pseudo-locale finds nothing wider than its card.
+- **A running update in the update banner (#114).** The banner draws the same block as Settings, with the same code and
+  words: its markup (`updateBanner`) ends with an empty, hidden slot after its line, `.nm-uprog#update-banner-progress`
+  with `aria-live="off"`, and `syncUpdateProgress` draws the run into it, so the banner's markup never changes with the run
+  and its part is rebuilt only when its words change. `updateRunHost` finds the page's place for the run: Settings' block,
+  line and *Install update*, or the banner's slot, its own line (`.nm-update > .nm-status`) and *Update now*; the line is
+  hidden while it is the run's own and the button is `aria-disabled` while a run goes, on both. Settings writes its line's
+  words; the banner's are its markup's. The slot comes after the line, so every reader of the banner's line finds it first;
+  an answer given after the run began (a Skip the monitor refused) shows above the block in the banner, under it on
+  Settings. `syncBannerRun` runs after each paint of a page with the banner (`renderPage`, and `aboutPage` after
+  `syncAboutBanner`): a banner rebuilt by its part, or About's slot replaced, has an empty slot, which it fills in the same
+  task, and it makes the page's first ask at once (`askedAt` is 0 until the page has asked; `stopUpdateAsks` sets it back on
+  a page change), since the first state, which brings the offer, comes after the page's first paint. Owner question 1 on
+  #114: every page asks as Settings does while its banner shows (`updateHostOpen`: a release on offer that was not skipped),
+  so the banner also shows a run it did not start, from the tray menu or a failure on record, and never offers *Update now*
+  during one. *Update now* is *Install update*'s twin: `updateAction` sends nothing while `updateRunBusy()`, and calls
+  `installUpdateFromSettings`, so over a shown failure the block stays as the new run's start while the click is answered.
+  *Skip this version* hides the banner at once, run or not; Settings keeps showing the run. Each sheet places the block on a
+  row of its own (`.nm-update > .nm-uprog`: the whole width of the flex row; in Gates the grid's full row) and
+  reaches the banner's line as its child, so the block's own `.nm-status` is drawn as on Settings; until a run shows, the
+  banner's box is unchanged, and while one shows it grows by about 86 to 110 px. Only the block's status line is meant to
+  speak (`role=status`): the slot's `aria-live="off"` is there so the banner's own `role=status` does not read the sizes
+  every half second. Chromium's accessibility tree has the block's line as a polite live region and the slot and the sizes
+  as none of their own (update_probe.js step 6); what a screen reader says is Narrator's to show (#114's QA: if it reads the
+  whole banner at each answer, drop the banner's `role=status` while a run shows). Tested on the small DOM (`tests/page_words.js --update` against
+  `tests/fixtures/page_words_english_update.json`, recorded from the code before the change: each page's English, the
+  banner's being its own followed by Settings' block; the clicks, asks, lost link and gone on About's real path in
+  `tests/webui_checks.js`), in a real browser (`tests/browser/update_probe.js` step 6, `--banner-only` runs it alone) and
+  in WebView2 (`test_a_running_update_reads_as_settings_in_the_banner_in_the_real_web_view`). The Starbase (#66, #67) and
+  Overseer (#80) sheets will need the two child selectors too.
 - **Usage guard card (#27).** The Settings card's two blocks, the live status (`#guard-live`) and the one-click setup
   (`#guard-setup`), are filled by `syncGuard` from `/api/guard`, asked once at a time every `GUARD_POLL_MS` while Settings is
   on screen; a block is rewritten only when its markup changed (`data-sig`), so a poll never drops the focus. The status is
@@ -2030,8 +2060,8 @@ just redrawn and the pointer has not moved since: one-shot hover animations wait
 the hover look itself; `app.js` and the engine both set it and both clear it on the first pointer or wheel movement). On a
 slot: `data-pending` (read by the engine, written by `app.js`; a running update whose size is not known yet is a pending bar
 too, #58, so each theme draws its placeholder bar there and its arrival when the size comes, and nothing else of the update's
-block moves; Gates' and Night City's motion sheets hold that placeholder still under `.nm-uprog.is-warn`, while the
-download stalls), `data-fx-pend="num | text | bar | rail | chart"` (written by the engine for the themes' CSS), `.fx-land` (a bar, rail or chart whose data just arrived plays its fill from its own start, with
+block moves; in the update banner too, #114, where the bar belongs to no card and the engine names its owner `page`; Gates'
+and Night City's motion sheets hold that placeholder still under `.nm-uprog.is-warn`, while the download stalls), `data-fx-pend="num | text | bar | rail | chart"` (written by the engine for the themes' CSS), `.fx-land` (a bar, rail or chart whose data just arrived plays its fill from its own start, with
 no page stagger), and `data-fx` / `data-fx-d` (a figure whose characters the script draws: the ghost text). The orders the CSS
 reads are custom properties the engine writes (`--fx-i` a card's order, clamped to 8 so a long page ends inside its budget,
 `--fx-k` a cell's order in its bar, `--fx-c`, `--fx-p`, `--fx-d`, `--fx-r` for chart columns, pips, dots and rows, `--fx-cn` a

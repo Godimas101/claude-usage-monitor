@@ -37,7 +37,8 @@
  *   exportLines(lines) the export card's lines (EXPORT_LINES, #99) as the page's catalog words them: [{case, text}]; with
  *                      STATUS_LINES (#100), Settings' status lines the same way
  *   writeLines(args)   writes each line into an element (its textContent) and reads it back: args [selector, lines]
- *   readUpdate()       Settings' update row and buttons, and the update banner's heading, sentence and buttons
+ *   readUpdate()       Settings' update row and buttons, and the update banner's heading, sentence and buttons; and the
+ *                      run's chips, sizes and status line where one shows (#58 on Settings, #114 in the banner)
  *   header()           the header bar's row at the window's width: {vw, sw, cw, refresh, ageShown, healthShown, link,
  *                      lines, inBar, cut, overlap}
  *   chips()            each chip in #main (.nm-chip, and .nm-pace > b where a look frames it as one): where its words' ink sits
@@ -501,17 +502,24 @@ function writeLines(args) {
 }
 
 /* Settings' update row (its title and help) and its buttons, and the update banner's heading, sentence and buttons: each as
- * shown and as stored. */
+ * shown and as stored. run: where a running update shows (#58: Settings' block; #114: the banner's, .nm-update > .nm-uprog),
+ * its chips, sizes and status line the same way; null while the block is hidden. */
 function readUpdate() {
   var item = function (el) { return el ? { shown: el.innerText, stored: el.textContent } : null; };
+  var run = function (box) {
+    return box && !box.hidden ? { chips: Array.prototype.map.call(box.querySelectorAll(".nm-chip"), item), size: item(box.querySelector(".nm-story")),
+      line: item(box.querySelector('[data-part="line"]')) } : null;
+  };
   var row = document.querySelector('input[data-key="check_updates"]');
   var label = row ? row.closest("label") : null;
   var banner = document.querySelector(".nm-update");
   return {
     settings: label ? { title: item(label.querySelector(".t")), help: item(label.querySelector(".d")),
-      buttons: Array.prototype.filter.call(document.querySelectorAll("#set-update-actions .nm-btn"), function (b) { return !b.hidden; }).map(item) } : null,
+      buttons: Array.prototype.filter.call(document.querySelectorAll("#set-update-actions .nm-btn"), function (b) { return !b.hidden; }).map(item),
+      run: run(document.getElementById("set-update-progress")) } : null,
     banner: banner ? { title: item(banner.querySelector(".nm-update-t > b")), sentence: item(banner.querySelector(".nm-update-t > span")),
-      buttons: Array.prototype.map.call(banner.querySelectorAll(".nm-btn"), item) } : null
+      buttons: Array.prototype.map.call(banner.querySelectorAll(".nm-btn"), item),
+      run: run(banner.querySelector(".nm-update > .nm-uprog")) } : null
   };
 }
 
