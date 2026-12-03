@@ -38,7 +38,10 @@ every outcome of History's export (EXPORT_ANSWERS). The theme scripts'
 boot texts and the words in the stylesheets are not in it (#101 moves them). Besides the names, the dashboard half takes out
 the page's format words, as whole words (its weekday and month names and AM/PM, English's in the pseudo-locale since #91),
 and the dev server's data names that the catalog's sentences hold (#98: a plan's name, a limit's scope), which a sentence
-holds as plain text (a theme's entrance moves an element's own text).
+holds as plain text (a theme's entrance moves an element's own text). About's supporters list is the dev server's made-up
+one (devserver.DEV_SUPPORTERS, #121), whose tiers and names are data, taken out as names too. The scan never leaves
+127.0.0.1: it runs under tests/net_guard.py, which fails it on any step off loopback, and english_scan.js refuses a request
+off its dev server.
 
 Both halves run in a fresh Python with the time zone pinned (the dev server's clock and the page's are pinned too), so
 a record made here matches one made on CI.
@@ -70,6 +73,7 @@ REPO = Path(__file__).resolve().parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+import net_guard  # noqa: E402   (tests/, beside this file: on sys.path as a script and under pytest)
 import update_check  # noqa: E402
 from usage_monitor import i18n  # noqa: E402
 from usage_monitor.data import details  # noqa: E402
@@ -114,11 +118,6 @@ STATUS_DETAILS: dict[str, str] = {
     "paused": details.english(details.Detail(details.PAUSED)),
     "loading": details.english(details.Detail(details.LOADING)),
 }
-# The supporters list the scan's dev server gives About (#99): the dev server's own fetches the live list from GitHub, so
-# the scan reached the network and its record followed live data (by 2026-12-02 the tier "Mission Control" had gone and
-# "Free" had come). Made-up tiers and names, which About shows as given: data, taken out as names (supporter_names).
-SCAN_SUPPORTERS: dict[str, Any] = {"tiers": [{"tier": "Sample Tier", "members": ["Sample Patron", "Second Patron"]},
-                                             {"tier": "Other Tier", "members": ["Third Patron"]}]}
 # #98's passes besides the statuses: the link lost, the figures old, and the Gates theme (english_scan.js says what each does).
 # Since #99 they and the status passes open Cost & value, Efficiency and History too.
 LOOK_PASSES: tuple[str, ...] = ("link-lost", "reports-stale", "gates")
@@ -406,7 +405,7 @@ def dashboard_names() -> tuple[str, ...]:
     scenario's plan name (ratio.note), where the sign-in names a subscription ("Unknown plan" is English the page words
     itself), each scoped limit's model or surface (limit.name.scoped, limits.meta.scoped), and the surfaces of the week's
     split (the Limits page's bar names them in its tips, "Chats: 12%"). Then the statistics pages' own (#99,
-    dashboard_report_names), as given."""
+    dashboard_report_names), as given, and About's made-up supporters (#121, dashboard_supporter_names)."""
     from usage_monitor.data.identity import scope_name
     from usage_monitor.ui import devserver
 
@@ -420,12 +419,18 @@ def dashboard_names() -> tuple[str, ...]:
             if limit.kind == "weekly_scoped" and name:
                 found.append(name)
         found += [row.name for row in state.usage.breakdown if row.name] if state.usage is not None else []
-    return tuple(dict.fromkeys([*found, *(name.upper() for name in found), *dashboard_report_names(), *supporter_names()]))
+    return tuple(dict.fromkeys([*found, *(name.upper() for name in found), *dashboard_report_names(),
+                                *dashboard_supporter_names()]))
 
 
-def supporter_names() -> tuple[str, ...]:
-    """SCAN_SUPPORTERS' tiers and names, as given and in capitals: About shows them as the list gives them (#99)."""
-    found = [name for tier in SCAN_SUPPORTERS["tiers"] for name in (tier["tier"], *tier["members"])]
+def dashboard_supporter_names() -> tuple[str, ...]:
+    """The tiers and names of the dev server's made-up supporters list (devserver.DEV_SUPPORTERS, #121), as the server
+    serves them (server._supporter_groups) and in capitals. About shows them as the list gives them: data, so the record
+    holds none of them."""
+    from usage_monitor.ui import devserver, server
+
+    found = [name for group in server._supporter_groups(devserver.DEV_SUPPORTERS) for name in (group["tier"], *group["names"])
+             if name]
     return tuple(dict.fromkeys([*found, *(name.upper() for name in found)]))
 
 
@@ -635,22 +640,23 @@ def _widgets_english() -> dict[str, str]:
 
 def scan_server(scenario: str, folder: Path) -> tuple[Any, Any]:
     """The dev server a scan runs against, not started: ``scenario`` under the pseudo-locale, its clock at SCAN_NOW, its
-    settings under ``folder``, About's supporters list SCAN_SUPPORTERS in place of the live one (no network, #99)."""
+    settings under ``folder``, About's supporters list the made-up one (make_server's default, devserver.DEV_SUPPORTERS:
+    never the network, #121)."""
     from usage_monitor.ui import devserver
 
-    server, settings = devserver.make_server(scenario, 0, settings_dir=folder / scenario, lang=i18n.PSEUDO,
-                                             clock=lambda: SCAN_NOW)
-    server._supporters._opener = lambda url, timeout: json.dumps(SCAN_SUPPORTERS).encode("utf-8")
-    return server, settings
+    return devserver.make_server(scenario, 0, settings_dir=folder / scenario, lang=i18n.PSEUDO, clock=lambda: SCAN_NOW)
 
 
 def scan_dashboard(scenario: str, passes: Sequence[str], folder: Path) -> dict[str, Any]:
     """One run of tests/english_scan.js: the dev server's ``scenario`` under the pseudo-locale (its settings under
-    ``folder``), in ``passes`` (scan_server). Raises when the scan failed, or the page met an error or wrote anything to
-    the console."""
+    ``folder``), in ``passes`` (scan_server). Raises when the scan failed, the page met an error or wrote anything to the
+    console, or anything in this process stepped off 127.0.0.1 meanwhile: tests/net_guard.py refuses it, and this installs
+    the guard itself, since the scan's own Python (``--here``) has no conftest (#121)."""
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("node is not installed, so the dashboard cannot be scanned")
+    net_guard.install()
+    mark = len(net_guard.violations)
     server, settings = scan_server(scenario, folder)
     try:
         server.start()
@@ -661,6 +667,9 @@ def scan_dashboard(scenario: str, passes: Sequence[str], folder: Path) -> dict[s
     finally:
         server.stop()
         settings.close()
+    if net_guard.violations[mark:]:
+        raise RuntimeError(f"the English scan must not leave 127.0.0.1 (#121), and on the {scenario} scenario it tried to:\n"
+                           + "\n".join(net_guard.violations[mark:]))
     if run.returncode or run.stderr.strip():
         raise RuntimeError(f"tests/english_scan.js failed on the {scenario} scenario (exit {run.returncode}):\n"
                            f"{run.stderr[-3000:]}")

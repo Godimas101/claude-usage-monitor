@@ -52,6 +52,9 @@
  * Prints {shell, snapshots: [{pass, step, title, theme, body}], problems: [text]}; a problem is an error the page met (a
  * script or a listener that threw, a rejected promise, a console.error) or a step the scan could not take. Nothing
  * here reads a user's data: the dev server's data is made up.
+ *
+ * The scan asks its dev server alone (#121): the page's URL must be on 127.0.0.1, and a request or a script off that
+ * server's origin is a problem and is never made (the page's fetch fails as a browser's does, "Failed to fetch").
  */
 const vm = require("vm");
 const D = require("./mini_dom.js");
@@ -65,6 +68,9 @@ const PASSES = JSON.parse(passesArg || '["installed"]');
 const DETAILS = JSON.parse(detailsArg || "{}");          // each status pass's detail, as the data layer words it
 const flags = { failing: false };                        // reports-stale: the reports fail from the moment this is set
 const page = new URL(pageUrl);
+if (page.hostname !== "127.0.0.1") {
+  throw new Error("the scan runs against a dev server on 127.0.0.1 only (#121), not " + page.href);
+}
 const origin = page.origin;
 const WIDTH = 640;
 const UPDATE = { available: true, version: "9.9.9", url: "https://github.com/example/example/releases/tag/v9.9.9" };
@@ -276,6 +282,10 @@ function window_(doc, pass, waiting, reloads) {
   doc.defaultView = box;
   box.fetch = (url, options) => {
     const target = new URL(String(url), page.href);
+    if (target.origin !== origin) {
+      problems.push(current + ": a request off the dev server: " + target.href);
+      return Promise.reject(new TypeError("Failed to fetch"));
+    }
     const method = String((options && options.method) || "GET").toUpperCase();
     const rule = rules(target, method);
     if (rule === "hang") {
@@ -354,7 +364,12 @@ async function load(pass) {
     if (/\/motion\.js$/.test(src)) {
       continue;
     }
-    const code = await (await fetch(new URL(src, page.href))).text();
+    const at = new URL(src, page.href);
+    if (at.origin !== origin) {
+      problems.push(current + ": a script off the dev server: " + at.href);
+      continue;
+    }
+    const code = await (await fetch(at)).text();
     try {
       vm.runInContext(code, box, { filename: src });
     } catch (e) {

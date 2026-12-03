@@ -414,7 +414,7 @@ catalog key (`i18n._KEY`), which is what a build without its catalog files would
   a dev server when its `dev` flag is set **or** `USAGE_MONITOR_DEV_INSTANCE=1` is in the environment.
 - **Dev server.** `python -m usage_monitor.ui.devserver [--port N] [--scenario
   normal|warning|critical|stale|refused|guard|no_login|limits_only] [--db PATH] [--theme ID[/VARIANT]] [--lang ID]
-  [--update-demo [MODE]]` serves the real webui
+  [--update-demo [MODE]] [--offline]` serves the real webui
   and API from a fake `MonitorState`, with settings in `USAGE_MONITOR_APPDATA_DIR` (or a temporary folder). `stale` and `no_login`
   carry the data layer's own sign-in texts (`usage_api.EXPIRED_DETAIL`, `usage_api.NO_SIGN_IN_DETAIL`). `refused` is a sign-in
   the usage API turned down with HTTP 403 (`signin_refused` 403, #55): its help asks for `/login`, not for a message.
@@ -443,6 +443,9 @@ catalog key (`i18n._KEY`), which is what a build without its catalog files would
   in (a theme without a variant gets its default one). `make_server(..., clock=None)` takes a callable
   that returns the current time; the synthetic history, the fake state and the API's report clock all read
   it, so a test pins the date (the command line uses the time quantised to the minute).
+  About's supporters list (#121): `make_server` serves `DEV_SUPPORTERS`, a made-up list, unless `live_supporters=True`;
+  the command line fetches the live list, as the app does, unless `--offline`. Every test and probe gets the made-up
+  list (the dev servers they start on the command line pass `--offline`), so nothing they start leaves 127.0.0.1.
   `--update-demo [ok|stall|fail|unknown]` (#58; `ok` when no mode is named) offers a made-up release, 9.9.9, that
   installs in place (the banner and Settings → System offer it). *Install update* runs a made-up update
   (`devserver.UpdateDemo`): a timer fills a real `update_check.UpdateProgress` (21 MB in 64 KB blocks over about 12 s) and
@@ -1167,7 +1170,10 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   theme and the shell's). The only English they add is those four details (#102's), recorded with `--allow-new` and held
   by `test_english_left.py`. The dashboard half also takes out, as whole words, the page's weekday and month names and
   AM/PM, and the dev server's plan, scope and surface names (`dashboard_format_words`, `dashboard_names`), which the
-  catalog's sentences hold as plain text.
+  catalog's sentences hold as plain text. About shows the dev server's made-up supporters list, whose tiers and names are
+  data, taken out as names too (`dashboard_supporter_names`, #121). The scan never leaves 127.0.0.1: `scan_dashboard` runs
+  under `tests/net_guard.py` (installing it in the scan's own Python) and fails on any step off loopback, and
+  `english_scan.js` refuses a request or a script off its dev server's origin.
   #98's English guard: `tests/page_words.js` runs the real page (init, the poll loop, the router and the theme scripts it
   loads) on the small DOM against a server of its own that answers from `tests/fixtures/page_words_inputs.json` (the dev
   server's answers at 2026-10-21 16:12 UTC, frozen), with a still clock and a timer queue (TZ=UTC). It reads each region
@@ -1186,7 +1192,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   records delivered level by level, where a browser delivers them per task) and a tree walker, for `gates.js`.
   In a real browser, `tests/browser/page_probe.js` (Playwright for node with an installed Chromium, not part of pytest)
   is the headless stand-in for the real-web-view tests below. It runs dev servers of its own on 127.0.0.1 with throwaway
-  settings, their clock and the page's held at the record's moment, the page in UTC. Its steps: widths (Overview and
+  settings and `make_server`'s made-up supporters list, their clock and the page's held at the record's moment, the page
+  in UTC. Its steps: widths (Overview and
   Limits in English, the pseudo-locale and French, every look, the normal, warning, critical and stale scenarios and four
   states it answers itself, in 1200 x 780, 1060 x 640 and 720 x 480 windows), clip (the clip test's measure at its four
   sizes, in English and the pseudo-locale), header (every language and look, each link word, the lost link too, at page
@@ -2007,7 +2014,8 @@ motion, a touch, the window, a blur and a hidden page). What a real browser does
 placeholders, a failed report) is checked with Playwright against the dev server (`python -m usage_monitor.ui.devserver
 --theme <id>[/<variant>]`), which the tests do not cover. The hover rule is the exception: `tests/browser/hover_probe.js`
 (`NODE_PATH=<folder with node_modules/playwright> node tests/browser/hover_probe.js`, not part of pytest) starts the dev server
-on a throwaway settings folder, enters the "Cache and thinking" card from every side and 1 px inside every edge in three fast
+(`--offline`) on a throwaway settings folder, enters the "Cache and thinking" card from every side and 1 px inside every edge
+in three fast
 steps, holds 2 s, and then enters every kind of target on every page, checks replays (a sweep inside the card, a quick return,
 a return after the cool-down) and a rest across a data refresh; every hover effect must start exactly once per entry, in all
 three themes (it exits 1 and prints `VERDICT: FAIL` otherwise; `--reduced` runs the reduced-motion check the other way round:

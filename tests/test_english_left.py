@@ -13,13 +13,19 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
+import threading
+import types
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 import english_left
+import net_guard
+from conftest import OFF_LOOPBACK
 from english_left import (DASHBOARD_MARKS, PRODUCT, WIDGET_MARKS, english, entry, html_blocks, html_english, html_texts,
                           scan_english)
 from usage_monitor import casing, i18n
@@ -245,23 +251,161 @@ def test_the_statistics_passes_show_only_pseudo_and_102s(tmp_path: Path) -> None
     assert found - four <= recorded, f"English these passes add besides #102's details: {sorted(found - four - recorded)}"
 
 
-def test_the_scan_gives_about_its_own_supporters_list(tmp_path: Path) -> None:
-    """The scan's dev server answers About's supporters with SCAN_SUPPORTERS, never the live list (#99: the dev server
-    fetches it from GitHub, so the scan reached the network and its record followed live data). Its tiers and names are
-    made up, and taken out as names, so the record holds none of them; About's own words stay in the scan."""
-    from usage_monitor.ui import server as server_mod
+def test_the_made_up_supporters_are_names_the_scan_takes_out(tmp_path: Path) -> None:
+    """#121: the scan's dev server shows About the dev server's made-up supporters list (devserver.DEV_SUPPORTERS), never the
+    live one, so the scan stays on 127.0.0.1 and its record does not follow live data. Its tiers and names are data, taken
+    out as names, so the record holds none of them; About's own words stay in the scan. Taking a name out hides any text
+    that holds it, so none of them is page text, a recorded entry or part of another name."""
+    from usage_monitor.ui import devserver
 
+    names = english_left.dashboard_supporter_names()
+    every = english_left.dashboard_names()
+    assert names and set(names) <= set(every)
+    page = "\n".join((english_left.WEBUI / name).read_text(encoding="utf-8").lower()
+                     for name in ("app.js", "index.html", "i18n/en.json"))
+    recorded = english_left.recorded()["dashboard"]
+    others = [name for name in every if name not in names]
+    for name in names:
+        assert name.lower() not in page, name
+        assert not [text for text in recorded if name.lower() in text.lower()], name
+        assert not [other for other in others if name.lower() in other.lower()], name
     server, settings = english_left.scan_server("normal", tmp_path)
     try:
-        assert server._supporters._opener is not server_mod._default_opener
+        assert server._supporters._opener is devserver.dev_supporters
         payload = server._supporters.get()
     finally:
         settings.close()
-    assert payload["error"] is None
-    assert payload["tiers"] == [{"tier": tier["tier"], "names": tier["members"]} for tier in english_left.SCAN_SUPPORTERS["tiers"]]
-    names = english_left.supporter_names()
-    assert {"Sample Tier", "SAMPLE TIER", "Sample Patron", "Third Patron"} <= set(names) <= set(english_left.dashboard_names())
-    assert not set(names) & set(english_left.recorded()["dashboard"])
+    made_up = [name for group in payload["tiers"] for name in (group["tier"], *group["names"])]
+    assert payload["error"] is None and made_up == ["Example tier one", "Avery Example", "Rowan Sample", "Example tier two",
+                                                    "Mira Placeholder"]
+    assert set(names) == {*made_up, *(name.upper() for name in made_up)}
+    assert english(made_up) == set(made_up) and english([" · ".join(made_up)], names) == set()     # English, taken out
+    assert not hasattr(english_left, "SCAN_SUPPORTERS")                          # one made-up list, the dev server's
+
+
+class FakeNode:
+    """tests/english_scan.js in english_left's place: runs ``during`` (with the guard's state then) and answers a clean scan."""
+
+    def __init__(self, during: Any = None) -> None:
+        self.during = during
+        self.runs: list[list[str]] = []
+
+    def run(self, args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        self.runs.append(args)
+        if self.during is not None:
+            self.during()
+        return subprocess.CompletedProcess(args, 0, json.dumps({"shell": "", "snapshots": [], "problems": []}), "")
+
+
+def test_the_scan_fails_when_anything_leaves_loopback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                      guarded: list[str]) -> None:
+    """While the scan runs, a step off 127.0.0.1 in its process (here a lookup of GitHub's raw host, as the live supporters
+    list made) fails the scan, even when what took it swallowed the error: scan_dashboard reads tests/net_guard.py's record."""
+    def lookup() -> None:
+        try:
+            socket.getaddrinfo("raw.githubusercontent.com", 443)
+        except OSError:
+            pass                                                                # swallowed, as the supporters list does
+
+    fake = FakeNode(lookup)
+    monkeypatch.setattr(english_left, "shutil", types.SimpleNamespace(which=lambda name: "node"))
+    monkeypatch.setattr(english_left, "subprocess", types.SimpleNamespace(run=fake.run))
+    with net_guard.refusals() as caught, pytest.raises(RuntimeError, match=r"must not leave 127\.0\.0\.1"):
+        english_left.scan_dashboard("normal", ["dev"], tmp_path)
+    assert len(fake.runs) == 1 and len(caught) == 1 and "raw.githubusercontent.com" in caught[0]
+    assert [call for call in guarded if call.startswith(OFF_LOOPBACK)] == []
+
+
+def test_the_scan_installs_the_guard_itself(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, guarded: list[str]) -> None:
+    """The scan's own Python (``english_left.py --here dashboard``, a fresh child) has no conftest.py: scan_dashboard installs
+    the guard, which is in place while node runs."""
+    seen: list[bool] = []
+    fake = FakeNode(lambda: seen.append(net_guard.installed()))
+    monkeypatch.setattr(english_left, "shutil", types.SimpleNamespace(which=lambda name: "node"))
+    monkeypatch.setattr(english_left, "subprocess", types.SimpleNamespace(run=fake.run))
+    net_guard.uninstall()
+    try:
+        assert not net_guard.installed()
+        english_left.scan_dashboard("normal", ["dev"], tmp_path)
+    finally:
+        net_guard.install()
+    assert seen == [True]
+
+
+@ui_only
+def test_the_scans_about_page_lists_the_made_up_supporters(tmp_path: Path, guarded: list[str]) -> None:
+    """The scan's About, end to end: node asks the scan's dev server for /api/supporters and the card lists every made-up
+    tier and name, with no reason line (a list that failed to load would have one)."""
+    node()
+    from usage_monitor.ui import devserver
+
+    cards = [re.search(r'<section[^>]*data-card="about-supporters".*?</section>', snap["body"], re.S)
+             for snap in english_left.scan_dashboard("normal", ["dev"], tmp_path)["snapshots"] if snap["step"] == "about"]
+    assert len(cards) == 1 and cards[0]
+    card = cards[0].group(0)
+    for group in devserver.DEV_SUPPORTERS["tiers"]:
+        for name in (group["tier"], *(member if isinstance(member, str) else member["name"] for member in group["members"])):
+            assert f">{html.escape(name)}<" in card, name
+    assert "Reason:" not in card
+
+
+class _Counted(BaseHTTPRequestHandler):
+    """A tiny server on 127.0.0.1 for the scan's origin test: answers each path from ``self.server.files`` and counts."""
+
+    def do_GET(self) -> None:  # noqa: N802 (http.server's name)
+        self.server.asked.append(self.path)                                     # type: ignore[attr-defined]
+        body = self.server.files.get(self.path.split("?", 1)[0], "")             # type: ignore[attr-defined]
+        data = body.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8" if body.startswith("<") else "text/javascript")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+
+@ui_only
+def test_the_scan_asks_its_dev_server_alone(tmp_path: Path) -> None:
+    """tests/english_scan.js asks only the server its page came from (#121): a request or a script off that origin is a
+    problem and is never made, and a page that is not on 127.0.0.1 is not scanned at all. Both servers here are on
+    127.0.0.1, so the test itself never leaves the PC."""
+    found = node()
+    servers = []
+    for files in ({}, {}):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _Counted)
+        server.files, server.asked = files, []                                  # type: ignore[attr-defined]
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+    page, other = servers
+    elsewhere = f"http://127.0.0.1:{other.server_port}"
+    page.files.update({                                                         # type: ignore[attr-defined]
+        "/": f'<!DOCTYPE html><html lang="pseudo"><head><title>t</title><script src="/static/x.js"></script>'
+             f'<script src="{elsewhere}/static/y.js"></script></head><body><main id="main"></main></body></html>',
+        "/static/x.js": f'fetch("{elsewhere}/api/state").then(function () {{}}, function () {{}});'})
+
+    def scan(url: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([found, str(english_left.SCAN_JS), str(english_left.WEBUI), url,
+                               str(int(english_left.SCAN_NOW.timestamp() * 1000)), json.dumps(["dev"])],
+                              env={**os.environ, "TZ": english_left.NODE_TZ}, capture_output=True, encoding="utf-8",
+                              timeout=120, check=False, creationflags=english_left.NO_WINDOW)
+
+    try:
+        done = scan(f"http://127.0.0.1:{page.server_port}/")
+        assert done.returncode == 0 and not done.stderr.strip(), done.stderr[-2000:]
+        problems = json.loads(done.stdout)["problems"]
+        assert sorted(problem.split(": ", 1)[1] for problem in problems) == [
+            f"a request off the dev server: {elsewhere}/api/state", f"a script off the dev server: {elsewhere}/static/y.js"], problems
+        assert other.asked == [] and "/static/x.js" in page.asked                # type: ignore[attr-defined]
+        asked = len(page.asked)                                                 # type: ignore[attr-defined]
+        refused = scan(f"http://localhost:{page.server_port}/")
+        assert refused.returncode != 0 and "on 127.0.0.1 only" in refused.stderr, refused.stderr[-2000:]
+        assert len(page.asked) == asked and other.asked == []                   # type: ignore[attr-defined]
+    finally:
+        for server in servers:
+            server.shutdown()
+            server.server_close()
 
 
 def test_the_export_passes_are_the_scans_own() -> None:
@@ -477,7 +621,7 @@ def test_the_dashboard_half_takes_out_the_pages_format_words_and_the_names_its_s
     assert set(english_left.dashboard_format_words()) == {*days, *months, *(w.title() for w in days + months), "AM", "PM"}
     names = english_left.dashboard_names()
     assert set(names) == {"Max 5x", "MAX 5X", "Fable", "FABLE", "Claude Code", "CLAUDE CODE", "Chats", "CHATS", "Cowork", "COWORK",
-                          *english_left.dashboard_report_names(), *english_left.supporter_names()}
+                          *english_left.dashboard_report_names(), *english_left.dashboard_supporter_names()}
     words = english_left.dashboard_format_words()
     every = (PRODUCT, *DASHBOARD_MARKS, *names)
     tip = P("{day}: {cost} API-equivalent, {count} requests").replace("{day}", "FRI, NOV 3").replace("{cost}", "$1.20")

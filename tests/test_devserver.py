@@ -6,6 +6,7 @@ Starting the server as a child process is skipped unless USAGE_MONITOR_UI_TESTS=
 """
 from __future__ import annotations
 
+import ast
 import csv
 import http.client
 import io
@@ -32,6 +33,7 @@ from usage_monitor.data.pricing import Pricing
 from usage_monitor.data.store import Store
 from usage_monitor.settings import Settings
 from usage_monitor.ui import devserver
+from usage_monitor.ui import server as server_mod
 from usage_monitor.ui.server import ApiServer
 
 UI_TESTS = os.environ.get("USAGE_MONITOR_UI_TESTS") == "1"
@@ -394,7 +396,7 @@ def test_the_dev_server_keeps_every_guard_file_in_its_own_folder(started: Callab
 
 
 def test_main_accepts_the_guard_scenario(capsys: pytest.CaptureFixture[str]) -> None:
-    assert devserver.main(["--port", "0", "--scenario", "guard"], wait=interrupted) == 0
+    assert devserver.main(["--port", "0", "--scenario", "guard", "--offline"], wait=interrupted) == 0
     assert capsys.readouterr().out.startswith("devserver scenario=guard url=http://127.0.0.1:")
 
 
@@ -442,7 +444,7 @@ def test_the_refused_scenario_is_a_sign_in_turned_down_with_403(started: Callabl
 
 @pytest.mark.parametrize("scenario", NO_CLAUDE_CODE)
 def test_main_accepts_the_scenarios_of_someone_with_no_claude_code(scenario: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert devserver.main(["--port", "0", "--scenario", scenario], wait=interrupted) == 0
+    assert devserver.main(["--port", "0", "--scenario", scenario, "--offline"], wait=interrupted) == 0
     assert capsys.readouterr().out.startswith(f"devserver scenario={scenario} url=http://127.0.0.1:")
 
 
@@ -858,11 +860,11 @@ def test_main_runs_the_update_demo_when_asked(monkeypatch: pytest.MonkeyPatch, c
         return real(*args, **kwargs)
 
     monkeypatch.setattr(devserver, "make_server", recorded)
-    assert devserver.main(["--port", "0", "--update-demo"], wait=interrupted) == 0
+    assert devserver.main(["--port", "0", "--update-demo", "--offline"], wait=interrupted) == 0
     assert " update-demo=ok url=http://127.0.0.1:" in capsys.readouterr().out
-    assert devserver.main(["--port", "0", "--update-demo", "stall"], wait=interrupted) == 0
+    assert devserver.main(["--port", "0", "--update-demo", "stall", "--offline"], wait=interrupted) == 0
     assert " update-demo=stall url=" in capsys.readouterr().out
-    assert devserver.main(["--port", "0"], wait=interrupted) == 0
+    assert devserver.main(["--port", "0", "--offline"], wait=interrupted) == 0
     assert "update-demo" not in capsys.readouterr().out
     assert built == ["ok", "stall", None]
     with pytest.raises(SystemExit) as caught:
@@ -880,16 +882,16 @@ def interrupted() -> None:
 
 
 def test_main_serves_until_interrupted_and_says_where(capsys: pytest.CaptureFixture[str]) -> None:
-    assert devserver.main(["--port", "0", "--scenario", "warning", "--theme", "night_city/mox"],
+    assert devserver.main(["--port", "0", "--scenario", "warning", "--theme", "night_city/mox", "--offline"],
                           wait=interrupted) == 0
     line = capsys.readouterr().out.strip()
-    assert line.startswith("devserver scenario=warning url=http://127.0.0.1:") and line.endswith("data=synthetic")
+    assert line.startswith("devserver scenario=warning url=http://127.0.0.1:") and line.endswith("data=synthetic supporters=made-up")
 
 
 def test_main_names_the_database_it_serves(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     path = usage_db(tmp_path / "copy.db")
-    assert devserver.main(["--port", "0", "--db", str(path)], wait=interrupted) == 0
-    assert capsys.readouterr().out.strip().endswith(f"data={path}")
+    assert devserver.main(["--port", "0", "--db", str(path), "--offline"], wait=interrupted) == 0
+    assert capsys.readouterr().out.strip().endswith(f"data={path} supporters=made-up")
 
 
 def test_main_refuses_a_database_that_is_not_there_without_creating_one(tmp_path: Path,
@@ -918,6 +920,82 @@ def test_main_still_refuses_an_unknown_scenario(capsys: pytest.CaptureFixture[st
     with pytest.raises(SystemExit) as caught:
         devserver.main(["--scenario", "sunny"])
     assert caught.value.code == 2
+
+
+# ── About's supporters list: made up, unless asked for the live one (#121) ────────
+
+MADE_UP_TIERS = [{"tier": "Example tier one", "names": ["Avery Example", "Rowan Sample"]},
+                 {"tier": "Example tier two", "names": ["Mira Placeholder"]}]
+
+
+def test_a_dev_server_shows_the_made_up_supporters_list(started: Callable[..., ApiServer], guarded: list[str]) -> None:
+    """make_server's default: DEV_SUPPORTERS, never GitHub, so a dev server a test or a probe builds stays on 127.0.0.1 and
+    About shows the same list on every run (the English scan's record holds none of it)."""
+    payload = get_json(started(), "/api/supporters")
+    assert payload["tiers"] == MADE_UP_TIERS and payload["error"] is None
+    assert payload["supporters"] == ["Avery Example", "Rowan Sample", "Mira Placeholder"]
+    assert devserver.dev_supporters(server_mod.SUPPORTERS_URL, 1.0) == json.dumps(devserver.DEV_SUPPORTERS).encode("utf-8")
+
+
+def test_a_dev_server_asked_for_the_live_list_uses_the_servers_opener(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``live_supporters=True`` is the app's own fetch (ui/server.py's _default_opener of SUPPORTERS_URL), here a recorder."""
+    asked: list[str] = []
+    monkeypatch.setattr(server_mod, "_default_opener", lambda url, timeout: asked.append(url) or b'{"supporters": ["Avery Example"]}')
+    server, settings = devserver.make_server("normal", 0, settings_dir=tmp_path / "dev", live_supporters=True)
+    try:
+        payload = server._supporters.get()
+    finally:
+        settings.close()
+    assert asked == [server_mod.SUPPORTERS_URL] and payload["supporters"] == ["Avery Example"] and payload["error"] is None
+
+
+def test_main_fetches_the_live_list_unless_offline(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """A developer's ``python -m usage_monitor.ui.devserver`` shows the live list, as the app does; ``--offline`` (what tests
+    and probes pass) shows the made-up one and says so at the end of its line."""
+    asked: list[Any] = []
+    real = devserver.make_server
+
+    def recorded(*args: Any, **kwargs: Any) -> Any:
+        asked.append(kwargs.get("live_supporters"))
+        return real(*args, **{**kwargs, "live_supporters": False})          # so this test builds no server that fetches
+
+    monkeypatch.setattr(devserver, "make_server", recorded)
+    assert devserver.main(["--port", "0"], wait=interrupted) == 0
+    plain = capsys.readouterr().out.strip()
+    assert devserver.main(["--port", "0", "--offline"], wait=interrupted) == 0
+    offline = capsys.readouterr().out.strip()
+    assert asked == [True, False]
+    assert plain.endswith("data=synthetic") and "supporters=" not in plain
+    assert offline.startswith("devserver scenario=normal url=http://127.0.0.1:") and offline.endswith(
+        "data=synthetic supporters=made-up")
+
+
+def test_every_command_line_dev_server_a_test_or_probe_starts_is_offline() -> None:
+    """A dev server started as a process of its own has no network guard (tests/net_guard.py guards this one), so every
+    start of ``-m`` and the dev server's module in tests/ (Python) and tests/browser/ (the probes) passes --offline. A
+    reading of the source: the run-time half is the two tests above. The module's name is built here, so this test is
+    not a start it finds; a new start fails the count, to be looked at."""
+    module = ".".join(("usage_monitor", "ui", "devserver"))
+    tests = Path(__file__).resolve().parent
+    found: dict[str, list[tuple[int, bool]]] = {}
+    for path in sorted(tests.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, (ast.List, ast.Tuple)):
+                values = [item.value if isinstance(item, ast.Constant) else None for item in node.elts]
+                if any(values[i:i + 2] == ["-m", module] for i in range(len(values))):
+                    found.setdefault(path.relative_to(tests.parent).as_posix(), []).append((node.lineno, "--offline" in values))
+    for path in sorted((tests / "browser").glob("*.js")):
+        source = path.read_text(encoding="utf-8")
+        for match in re.finditer(r"\[([^\[\]]*)\]", source):
+            values = re.findall(r"'([^']*)'|\"([^\"]*)\"", match.group(1))
+            values = [single or double for single, double in values]
+            if any(values[i:i + 2] == ["-m", module] for i in range(len(values))):
+                line = source.count("\n", 0, match.start()) + 1
+                found.setdefault(path.relative_to(tests.parent).as_posix(), []).append((line, "--offline" in values))
+    assert {name: len(starts) for name, starts in found.items()} == {
+        "tests/test_devserver.py": 1, "tests/test_server.py": 1, "tests/browser/hover_probe.js": 1,
+        "tests/browser/update_probe.js": 1}, found
+    assert all(offline for starts in found.values() for _line, offline in starts), found
 
 
 # ── The real thing, as a child process (USAGE_MONITOR_UI_TESTS=1) ───────────────────────────
@@ -958,7 +1036,7 @@ def test_the_devserver_process_serves_a_database_copy_with_a_theme(tmp_path: Pat
     env.pop("USAGE_MONITOR_DEV_INSTANCE", None)
     child = subprocess.Popen(
         [sys.executable, "-m", "usage_monitor.ui.devserver", "--port", str(port), "--db", str(path),
-         "--theme", "gates/blue-light"],
+         "--theme", "gates/blue-light", "--offline"],
         env=env, cwd=str(Path(__file__).resolve().parents[1]), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))        # python is a console program: no window
     try:

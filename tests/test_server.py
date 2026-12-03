@@ -6586,7 +6586,7 @@ def test_devserver_process_answers_on_loopback(tmp_path: Path) -> None:
         port = probe.getsockname()[1]
     env = dict(os.environ, **REAL_PROFILE_ENV, USAGE_MONITOR_APPDATA_DIR=str(tmp_path / "dev"))
     child = subprocess.Popen([sys.executable, "-m", "usage_monitor.ui.devserver", "--port", str(port),
-                              "--scenario", "warning"], env=env, cwd=str(Path(__file__).resolve().parents[1]),
+                              "--scenario", "warning", "--offline"], env=env, cwd=str(Path(__file__).resolve().parents[1]),
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     try:
         page = read_devserver_page(child, port, timeout=20.0)

@@ -1,8 +1,9 @@
 // Real-browser check of the dashboard's hover effects: every one plays once per entry of the pointer and never again by itself.
 //
 // Not part of the pytest run (it needs Playwright for node and a Chromium). It starts the dev server itself, on a throwaway
-// settings folder (USAGE_MONITOR_DEV_INSTANCE=1, USAGE_MONITOR_APPDATA_DIR in the temp folder: never your real settings or data), drives the real
-// dashboard and counts the animation starts of the hover effects.
+// settings folder (USAGE_MONITOR_DEV_INSTANCE=1, USAGE_MONITOR_APPDATA_DIR in the temp folder: never your real settings or data)
+// and with --offline (a made-up supporters list, so it never leaves 127.0.0.1, #121), drives the real dashboard and counts the
+// animation starts of the hover effects.
 //
 //   NODE_PATH=<folder with node_modules/playwright> node tests/browser/hover_probe.js [options]
 //
@@ -68,7 +69,7 @@ const KINDS = [
 function startServer() {
   return new Promise((resolve, reject) => {
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: APPDATA, PYTHONUNBUFFERED: '1' });
-    const child = spawn(process.env.PYTHON || 'python', ['-m', 'usage_monitor.ui.devserver', '--port', '0', '--scenario', 'normal'],
+    const child = spawn(process.env.PYTHON || 'python', ['-m', 'usage_monitor.ui.devserver', '--port', '0', '--scenario', 'normal', '--offline'],
       { cwd: REPO, env, windowsHide: true });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('dev server did not print its address: ' + buf)); }, 60000);

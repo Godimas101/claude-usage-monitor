@@ -5,7 +5,8 @@
 // Not part of the pytest run (it needs Playwright for node and a Chromium). It starts the dev server itself with its update
 // demo (--update-demo: a made-up release 9.9.9 and a made-up run; it never calls the updater, the network or an exit), on a
 // throwaway settings folder (USAGE_MONITOR_DEV_INSTANCE=1, USAGE_MONITOR_APPDATA_DIR under --data: never your real settings or
-// data). Every request the page makes goes to that server on 127.0.0.1.
+// data), and with --offline (a made-up supporters list, #121). Every request the page makes goes to that server on 127.0.0.1,
+// and the server makes none of its own.
 //
 //   NODE_PATH=<folder with node_modules/playwright> node tests/browser/update_probe.js [options]
 //
@@ -132,7 +133,7 @@ function startServer(extra) {
     const data = path.join(DATA, 'server-' + (++serial));
     fs.mkdirSync(data, { recursive: true });
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
-    const child = spawn(process.env.PYTHON || 'python', ['-m', 'usage_monitor.ui.devserver', '--port', '0', '--scenario', 'normal', ...extra],
+    const child = spawn(process.env.PYTHON || 'python', ['-m', 'usage_monitor.ui.devserver', '--port', '0', '--scenario', 'normal', '--offline', ...extra],
       { cwd: REPO, env, windowsHide: true });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('dev server did not print its address: ' + buf)); }, 60000);

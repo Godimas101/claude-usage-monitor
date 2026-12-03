@@ -2,7 +2,7 @@
 
     python -m usage_monitor.ui.devserver --port 8765
         --scenario normal|warning|critical|stale|refused|guard|no_login|limits_only [--db PATH] [--theme ID[/VARIANT]]
-        [--lang ID] [--update-demo [ok|stall|fail|unknown]]
+        [--lang ID] [--update-demo [ok|stall|fail|unknown]] [--offline]
 
 Used for Playwright checks and design review. Settings go to USAGE_MONITOR_APPDATA_DIR (or a temporary
 folder), never to the owner's real app data, and the server is a dev one, so the "Start with
@@ -42,6 +42,10 @@ downloaded or run. ``ok`` ends in "restarting" and stays there (a real monitor w
 see what the page shows once it is gone); ``stall`` stops at 37 % and fails with a timeout after 60 s, as the real
 socket timeout would; ``fail`` fails the SHA-256 check; ``unknown`` is ``ok`` without a Content-Length. A failed run can
 be started again. Without the flag the dev server offers no update and has no update status (501).
+
+About's supporters list (#121): the command line fetches the live list from GitHub, as the app does. ``--offline`` shows
+DEV_SUPPORTERS instead, a made-up list, so the dev server never leaves 127.0.0.1; tests and probes pass it. make_server
+shows the made-up list unless it is asked for the live one (``live_supporters=True``).
 """
 from __future__ import annotations
 
@@ -713,10 +717,25 @@ def theme_settings(spec: str) -> dict[str, str]:
     return {"theme_id": theme.id, "theme_variant": variant or theme.default_variant.id}
 
 
+# The supporters list a dev server shows unless it is asked for the live one (#121): made up, the same on every run, in
+# supporters.json's shape (a member is a name or {"name": ...}). Tests and probes get it, so nothing they start leaves
+# 127.0.0.1 and the English scan's record does not follow the live list. The names are no real person's.
+DEV_SUPPORTERS: dict[str, Any] = {"tiers": [
+    {"tier": "Example tier one", "members": ["Avery Example", {"name": "Rowan Sample"}]},
+    {"tier": "Example tier two", "members": ["Mira Placeholder"]},
+]}
+
+
+def dev_supporters(url: str, timeout: float) -> bytes:
+    """The supporters opener of a dev server not asked for the live list: DEV_SUPPORTERS, never the network."""
+    return json.dumps(DEV_SUPPORTERS).encode("utf-8")
+
+
 def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, db: Path | str | None = None,
                 theme: str | None = None, lang: str | None = None, warm: bool = False,
                 clock: Callable[[], datetime] | None = None,
-                update_demo: UpdateDemo | str | None = None) -> tuple[ApiServer, Settings]:
+                update_demo: UpdateDemo | str | None = None,
+                live_supporters: bool = False) -> tuple[ApiServer, Settings]:
     """A configured ApiServer for ``scenario``. Not started; the caller runs start()/stop().
 
     ``db`` is the usage database the statistics read (a copy; see the module docstring); without it a
@@ -728,6 +747,8 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
     does (#89); ValueError for anything else. Without it the process's own environment decides.
     ``update_demo`` (a mode of UPDATE_DEMOS, or an UpdateDemo) offers the demo release and answers the update status
     from its made-up run; without it there is no update and no update status.
+    ``live_supporters`` fetches About's supporters list from GitHub, as the app does; without it About shows
+    DEV_SUPPORTERS, so a server a test or a probe builds never leaves 127.0.0.1 (#121).
     """
     if lang is not None and lang not in i18n.DEV_LANGUAGES:
         raise ValueError(f"no such language: {lang!r} (one of {', '.join(i18n.DEV_LANGUAGES)})")
@@ -776,6 +797,7 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
             "info": (lambda: None) if demo is None else demo.info,
         },
         update_status=None if demo is None else demo.status,
+        supporters_opener=None if live_supporters else dev_supporters,
         on_settings_applied=lambda applied: log.info("devserver: applied %s", sorted(applied)),
         version=_app_version(),
         dev=True,
@@ -815,19 +837,23 @@ def main(argv: list[str] | None = None, *, wait: Callable[[], Any] | None = None
                         help="show this language, offered or not, or the pseudo-locale (#89)")
     parser.add_argument("--update-demo", choices=UPDATE_DEMOS, nargs="?", const="ok", metavar="|".join(UPDATE_DEMOS),
                         help="offer a made-up release whose Install update runs a made-up update (#58; default ok)")
+    parser.add_argument("--offline", action="store_true",
+                        help="show a made-up supporters list instead of fetching the live one, so the dev server never "
+                             "leaves 127.0.0.1 (tests and probes pass it, #121)")
     args = parser.parse_args(argv)
     if args.db is not None and not args.db.is_file():
         parser.error(f"--db: no such file: {args.db}")
     try:
         server, settings = make_server(args.scenario, args.port, db=args.db, theme=args.theme, lang=args.lang, warm=True,
-                                       update_demo=args.update_demo)
+                                       update_demo=args.update_demo, live_supporters=not args.offline)
     except ValueError as exc:
         parser.error(f"--theme: {exc}")
     try:
         server.start()
         print(f"devserver scenario={args.scenario}{' lang=' + args.lang if args.lang else ''}"
               f"{' update-demo=' + args.update_demo if args.update_demo else ''} url={server.url} "
-              f"data={args.db if args.db is not None else 'synthetic'}", flush=True)
+              f"data={args.db if args.db is not None else 'synthetic'}{' supporters=made-up' if args.offline else ''}",
+              flush=True)
         (wait or threading.Event().wait)()
     except KeyboardInterrupt:
         pass

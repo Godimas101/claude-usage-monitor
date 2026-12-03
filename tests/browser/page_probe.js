@@ -4,11 +4,11 @@
 // cannot run because they open a WebView2 window.
 //
 // Not part of the pytest run (it needs Playwright for node and a Chromium). It starts dev servers itself (ui/devserver.py's
-// make_server, in a Python of their own), on throwaway settings folders (USAGE_MONITOR_DEV_INSTANCE=1,
-// USAGE_MONITOR_APPDATA_DIR under --data: never your real settings or data), their clock held at MOMENT, the record's moment;
-// the page's clock is held there too (Playwright's clock) and its time zone is UTC, so every run draws the same dates. Every
-// request the page makes goes to such a server on 127.0.0.1, or is answered by the probe. What it reads from the page is
-// tests/browser/page_checks.js, which the real-web-view tests evaluate in WebView2 too.
+// make_server, in a Python of their own, with its made-up supporters list, #121), on throwaway settings folders
+// (USAGE_MONITOR_DEV_INSTANCE=1, USAGE_MONITOR_APPDATA_DIR under --data: never your real settings or data), their clock held
+// at MOMENT, the record's moment; the page's clock is held there too (Playwright's clock) and its time zone is UTC, so every
+// run draws the same dates. Every request the page makes goes to such a server on 127.0.0.1, or is answered by the probe.
+// What it reads from the page is tests/browser/page_checks.js, which the real-web-view tests evaluate in WebView2 too.
 //
 //   NODE_PATH=<folder with node_modules/playwright> node tests/browser/page_probe.js [options]
 //
