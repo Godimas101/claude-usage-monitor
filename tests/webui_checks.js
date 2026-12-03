@@ -3060,4 +3060,74 @@ async function stats99() {
   out.stats99 = result;
 }
 
-failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });
+// ── Refresh and the reports (#116): what Refresh asks for again and when, and the time each report's figures stand for ──
+// A page of its own (the blocks above leave theirs as they end), answered from the dev server's frozen answers
+// (fixtures/page_words_inputs.json), its clock held at their moment. A look is what the page does each second: it asks for
+// the reports it draws from (pageStats, loadStat), and a report is fetched only when it is missing, past its TTL or due.
+async function refreshStale() {
+  const L = load();
+  const P = L.api;
+  const INPUTS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "page_words_inputs.json"), "utf8"));
+  const T0 = Date.parse(INPUTS.now);
+  let clock = T0;
+  vm.runInContext("Date", L.box).now = () => clock;
+  L.box.clearTimeout = () => {};
+  const asked = [];
+  let failing = false;
+  L.box.fetch = (url, init) => {
+    const where = String(url);
+    if (where === "/api/refresh" && init && init.method === "POST") { return answer(200, { ok: true })(); }
+    const report = /^\/api\/analytics\/(([a-z]+).*)$/.exec(where);
+    if (!report) { return new Promise(() => {}); }                            // the state: never answered here
+    asked.push(report[1]);
+    return failing ? answer(503, { error: "statistics are not available right now" })() : answer(200, INPUTS[report[2]])();
+  };
+  const start = () => { P.S.stats = {}; P.S.data = JSON.parse(JSON.stringify(INPUTS.state)); P.S.inFlight = false; failing = false; clock = T0; };
+  const during = async (fn) => { asked.length = 0; fn(); await settle(); return asked.slice(); };      // what one step asked for
+  const look = (page) => () => { P.S.page = null; L.box.location.hash = "#" + page; P.pageStats(page).forEach((e) => P.loadStat(e, false)); };
+  const stale = (page) => (P.buildModel(page).top.filter((part) => part.key === "stale")[0] || { html: "" }).html;
+  const result = { pages: {} };
+  for (const page of ["overview", "limits", "cost", "efficiency", "history"]) {
+    start();
+    const r = { first: await during(look(page)) };
+    clock = T0 + 15000;
+    r.insideTtl = await during(look(page));             // inside every report's TTL (pacing's, 20 s, is the shortest)
+    failing = true;
+    r.refresh = await during(P.refreshAll);             // what the header's Refresh runs; every report fails
+    clock += 1000;
+    r.cooling = await during(look(page));               // inside the retry wait (STAT_RETRY_MS, 5 s)
+    clock += 5000;
+    r.retried = await during(look(page));
+    failing = false;
+    clock += 5000;
+    r.answered = await during(look(page));
+    r.bannerAfter = stale(page);
+    clock += 1000;
+    r.afterAnswer = await during(look(page));           // an answer ends the mark: inside the TTL, nothing
+    result.pages[page] = r;
+  }
+  // the newest report of a kind stands in for a window on its way (lastGoodEntry), after Refresh too
+  start();
+  P.S.ui.costWindow = "cycle";
+  await during(look("cost"));                           // the cycle's report, fetched at T0
+  clock = T0 + 10000;
+  P.S.ui.costWindow = "week";
+  await during(look("cost"));                           // the week's, 10 s later
+  clock = T0 + 15000;
+  failing = true;
+  result.lastGoodAsked = await during(P.refreshAll);    // both due; the page's own (the week's) asked again, and failed
+  P.S.ui.costWindow = "month";                          // a window whose report has not come
+  result.lastGood = (P.lastGoodEntry("cost") || { key: null }).key;
+  P.S.ui.costWindow = "cycle";
+  // a saved billing day or plan price (saveSettings) marks the reports due too: the page's report is asked again, and when
+  // it fails its figures keep their age
+  start();
+  await during(look("cost"));
+  clock = T0 + 15000;
+  failing = true;
+  result.settingsAsked = await during(P.invalidateStats);
+  result.settingsBanner = stale("cost");
+  out.refreshStale = result;
+}
+
+failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(refreshStale).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });

@@ -4948,6 +4948,34 @@ def test_english_on_a_french_page_is_marked_on_overview_and_limits(page_words: d
         assert not words, (key, words)
 
 
+# ── Refresh and the reports' age (#116) ───────────────────────────────────────────
+
+# The reports each page with statistics draws from (pageStats), at the windows the page opens with.
+PAGE_REPORTS = {"overview": ["cost?window=cycle", "pacing", "history"], "limits": ["pacing"], "cost": ["cost?window=cycle"],
+                "efficiency": ["efficiency?window=cycle"], "history": ["history"]}
+
+
+def test_the_refresh_button_runs_refresh_all() -> None:
+    """The header's Refresh runs refreshAll (#116), the function tests/webui_checks.js presses: the monitor reads the usage
+    now, then the page asks for the state again and marks every report to be fetched again (invalidateStats)."""
+    assert 'refresh.addEventListener("click", refreshAll);' in APP_CODE
+    body = function_body(APP_CODE, "refreshAll")
+    assert 'api("POST", "/api/refresh")' in body and "poll(true);" in body and "invalidateStats();" in body
+
+
+@ui_only
+def test_refresh_asks_again_for_each_report_once_and_a_failed_one_after_the_retry_wait(checks: dict[str, Any]) -> None:
+    """#116: when the page asks for a report again, which the stale banner's fix leaves as it was. A look inside every
+    report's TTL asks for nothing. Refresh (refreshAll) asks again for each report the page draws from, once, though none
+    is past its TTL. A report that failed is not asked for inside the retry wait (STAT_RETRY_MS, 5 s), and is, once, after
+    it. When it answers, the stale banner goes, and a look inside the TTL after that asks for nothing."""
+    pages = checks["refreshStale"]["pages"]
+    assert list(pages) == list(PAGE_REPORTS)
+    for page, reports in PAGE_REPORTS.items():
+        assert pages[page] == {"first": reports, "insideTtl": [], "refresh": reports, "cooling": [], "retried": reports,
+                               "answered": reports, "bannerAfter": "", "afterAnswer": []}, page
+
+
 # ── The statistics pages' English and the charts' (#99) ───────────────────────────
 
 # Cost & value, Efficiency and History before #99 moved their words into the catalog, as a person sees them in each of the

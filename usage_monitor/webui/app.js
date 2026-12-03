@@ -1388,6 +1388,14 @@
     pageStats(S.page || currentPage()).forEach(function (e) { loadStat(e, false); });
   }
 
+  /* The header's Refresh: the monitor reads the usage now, then the page asks for the state and every report again. */
+  function refreshAll() {
+    api("POST", "/api/refresh").then(function () {
+      poll(true);
+      invalidateStats();
+    });
+  }
+
   /* Marks every report old so the next look refetches it (a settings change that moves the numbers). */
   function invalidateStats() {
     Object.keys(S.stats).forEach(function (k) {
@@ -6656,12 +6664,7 @@
       pushChrome(S.lastTheme);
     });
     if (refresh) {
-      refresh.addEventListener("click", function () {
-        api("POST", "/api/refresh").then(function () {
-          poll(true);
-          invalidateStats();
-        });
-      });
+      refresh.addEventListener("click", refreshAll);
     }
     if (variants) {
       variants.addEventListener("click", function (event) {
@@ -6782,6 +6785,8 @@
       pollGuard: pollGuard, guardTick: guardTick, statusBanner: statusBanner, limitsOnly: limitsOnly, pageStats: pageStats,
       checkAgain: checkAgain, syncCheck: syncCheck, copyCommand: copyCommand, helpAction: helpAction, renderPage: renderPage, poll: poll,
       loadStat: loadStat,
+      // Refresh and the reports it marks (#116)
+      refreshAll: refreshAll, invalidateStats: invalidateStats, lastGoodEntry: lastGoodEntry,
       // the header's, the sidebar's and the headings' words (#98)
       renderChrome: renderChrome, renderAge: renderAge, renderFirstChrome: renderFirstChrome, linkLine: linkLine,
       healthLinkLine: healthLinkLine, ageLine: ageLine, gatesLook: gatesLook, pageHead: pageHead, accentTip: accentTip,
