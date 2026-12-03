@@ -220,10 +220,11 @@ def test_the_forms_apply_the_servers_own_limits() -> None:
     specs = server.SETTING_SPECS
     price = specs["plan_price_override"].check
     assert price(10_000) and not price(10_001) and not price(0) and price(0.01)
-    assert re.search(r"value <= 0 \|\| value > 10000", APP_CODE)       # the form refuses what the server would
+    assert re.search(r"value <= 0 \|\| value > PRICE_MAX", APP_CODE) and "var PRICE_MAX = 10000;" in APP_CODE  # the form refuses what the server would
     levels = specs["alert_thresholds"].check
     assert levels([1, 2, 3, 4, 5]) and not levels([1, 2, 3, 4, 5, 6]) and not levels([0]) and not levels([101])
-    assert "levels.length >= 5" in APP_CODE and re.search(r"\+raw < 1 \|\| \+raw > 100", APP_CODE)
+    assert "levels.length >= LEVELS_MAX" in APP_CODE and re.search(r"\+raw < PERCENT_MIN \|\| \+raw > PERCENT_MAX", APP_CODE)
+    assert "var LEVELS_MAX = 5;" in APP_CODE and "var PERCENT_MIN = 1;" in APP_CODE and "var PERCENT_MAX = 100;" in APP_CODE
     assert specs["billing_day"].check(31) and not specs["billing_day"].check(32)
     assert "{ length: 31 }" in APP_CODE
     quiet = specs["alert_quiet_hours"].check
@@ -1494,11 +1495,11 @@ def literal_names(text: str) -> set[str] | None:
 
 
 def i18n_calls(code: str) -> list[tuple[str, str, set[str] | None]]:
-    """Every t, tHtml, tHtmlLine, tLang, tPlural, tHtmlPlural, tLine and tUpper call with a literal key: (function, key, the
+    """Every t, tHtml, tHtmlLine, tLang, tPlural, tHtmlPlural, tPluralLine, tLine and tUpper call with a literal key: (function, key, the
     placeholders it fills). The placeholders are None when the scan cannot read them: a key built from parts, values not written in the
     call as an object literal, or arguments the function does not take."""
     calls = []
-    for m in re.finditer(r'(?<![\w.$])(t|tHtml|tHtmlLine|tLang|tPlural|tHtmlPlural|tLine|tUpper)\("([^"]+)"', code):
+    for m in re.finditer(r'(?<![\w.$])(t|tHtml|tHtmlLine|tLang|tPlural|tHtmlPlural|tPluralLine|tLine|tUpper)\("([^"]+)"', code):
         name, key = m.group(1), m.group(2)
         first, *rest = split_top(call_tail(code, m.end()))
         given: set[str] | None
@@ -1506,7 +1507,7 @@ def i18n_calls(code: str) -> list[tuple[str, str, set[str] | None]]:
             given = None
         elif name == "tLang":
             given = set() if not rest else None
-        elif name in ("tPlural", "tHtmlPlural"):
+        elif name in ("tPlural", "tHtmlPlural", "tPluralLine"):
             names = literal_names(rest[1]) if len(rest) == 2 else set() if len(rest) == 1 else None
             given = None if names is None else names | {"count"}
         else:
@@ -1526,6 +1527,7 @@ def test_the_key_scan_reads_every_shape_of_call() -> None:
         ('tPlural("p", count)', ("tPlural", "p", {"count"})),
         ('tHtmlPlural("p", n, { count: markup(b), x: 1 })', ("tHtmlPlural", "p", {"count", "x"})),
         ('tHtmlPlural("p", n)', ("tHtmlPlural", "p", {"count"})),
+        ('tPluralLine("p", n, { count: fmtInt(n), kind: w })', ("tPluralLine", "p", {"count", "kind"})),
         ('tLang("k")', ("tLang", "k", set())),
         ('tLine("k", { status: status })', ("tLine", "k", {"status"})),
         ('tLine("k")', ("tLine", "k", set())),
@@ -1552,7 +1554,7 @@ def test_every_key_the_page_and_the_shell_use_is_in_english_with_its_placeholder
     this scan (and a translator's tools) can read them."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     code = strip_comments(APP_CODE)
-    assert not re.findall(r'(?<![\w.$])(?<!function )(?:t|tHtml|tHtmlLine|tLang|tPlural|tHtmlPlural|tLine|tUpper)\((?!")', code), "a key that is not a literal"
+    assert not re.findall(r'(?<![\w.$])(?<!function )(?:t|tHtml|tHtmlLine|tLang|tPlural|tHtmlPlural|tPluralLine|tLine|tUpper)\((?!")', code), "a key that is not a literal"
     calls = i18n_calls(code)
     shell = re.findall(r'\sdata-i18n(?:-[a-z-]+)?="([^"]+)"', INDEX)
     assert calls and shell
@@ -1969,13 +1971,15 @@ def test_lists_keep_englishs_join_and_plurals_their_rules_with_the_locales_numbe
 @ui_only
 def test_names_in_capitals_follow_the_pages_language_and_english_words_englishs(checks: dict[str, Any]) -> None:
     """#91 step 2.7 (D7): a name (a model, a surface) in capitals is cased by the page's language, so Haiku is HAİKU on a
-    Turkish page (Chris's decision); English words in capitals keep English's rule (SESSIONS, never SESSİONS) until their
-    text ticket gives them their catalog's language. formats.js's upper and lower take a language or a tag and never
-    leave a combining dot; tName is translate="no" and no lang of its own, so CSS capitals follow the page."""
+    Turkish page (Chris's decision); English words kept English's rule in capitals (SESSIONS, never SESSİONS) until their text
+    ticket gave them their catalog's language: the guard's rows and a failure's reason (#100) are lines in natural case with
+    the language they came from (lang="en" where it is not the page's), the monitor's reason as it came. formats.js's upper
+    and lower take a language or a tag and never leave a combining dot; tName is translate="no" and no lang of its own, so CSS
+    capitals follow the page."""
     d = checks["pageDates"]
     assert d["trTR"]["named"] == ["HA\u0130KU 4.5", "CLAUDE \u0130N CHROME"]
     assert d["en"]["named"] == d["frFR"]["named"] == ["HAIKU 4.5", "CLAUDE IN CHROME"]
-    english = ["2 AGENTS ONLY", "2 SESSIONS", "CHECK FAILED: SIGNING IS MISSING"]
+    english = [{"text": "4:07 PM · 2 agents only", "lang": "en"}, {"text": "2 teammates", "lang": "en"}, "signing is missing"]
     assert d["trTR"]["english"] == d["en"]["english"] == d["frFR"]["english"] == english
     case = checks["formatsCase"]
     assert case["tr"] == ["\u0130STANBUL ILIK", "istanbul \u0131l\u0131k", "i", "I", "i"]
@@ -2298,9 +2302,10 @@ def test_the_plan_is_named_by_its_plan_name_never_by_the_internal_tier(checks: d
 
 
 def test_the_supporters_label_is_thank_you_and_a_theme_that_wants_capitals_writes_them_in_css() -> None:
-    assert '<span class="nm-meta-t" id="about-supporters-meta">Thank You</span>' in APP_CODE
-    assert 'S.supporters.error ? "List unavailable" : "Thank You"' in APP_CODE
-    assert "thank you" not in APP_CODE and "THANK YOU" not in APP_CODE
+    assert ENGLISH_CATALOG["about.supporters.meta"] == "Thank You" and ENGLISH_CATALOG["about.supporters.meta_unavailable"] == "List unavailable"
+    assert '<span class="nm-meta-t" id="about-supporters-meta"\' + lineAttrs(thanks) + ">" + esc(thanks.text) + "</span>' in APP_CODE
+    assert 'said ? tLine("about.supporters.meta_unavailable") : tLine("about.supporters.meta")' in function_body(APP_CODE, "renderSupporters")
+    assert "thank you" not in APP_CODE.lower()
 
 
 # ── A page is never empty ─────────────────────────────────────────────────────────
@@ -2666,24 +2671,22 @@ def test_the_placeholder_threads_have_a_request_count_as_long_as_a_real_one(chec
 
 
 @ui_only
-def test_a_status_line_in_capitals_is_in_capitals_all_the_way(checks: dict[str, Any]) -> None:
-    """The Gates theme sets a line in sentence case only when all of it is capitals (gates.js isCaps). The refresh line is still
-    written in capitals (#100's) and raises the monitor's lower-case reason ("update apply failed") with it, or Gates would
-    show a shouting prefix over a lower-case tail. The update buttons' lines follow #87's case rule since #97: the catalog's
-    whole sentences in natural case (Nostromo and Night City set them in capitals by CSS, Gates shows them as written),
-    worded by the answer's status, so a 503 that gives a reason is "HTTP 503" (test_each_answer_is_worded_by_its_status)."""
+def test_a_failure_line_is_one_sentence_in_natural_case(checks: dict[str, Any]) -> None:
+    """The refresh line (#100) and the update buttons' lines (#97) follow #87's case rule: the catalog's whole sentences in
+    natural case (Nostromo and Night City set them in capitals by CSS, Gates shows them as written; in Gates' English the status
+    line is written in capitals for gates.js, as before #100, test_the_status_line_is_one_sentence_each_time). The refresh line
+    keeps the monitor's reason as it came ("update apply failed"), or its HTTP status when it gave none; the update buttons'
+    lines are worded by the answer's status, so a 503 that gives a reason is "HTTP 503" (test_each_answer_is_worded_by_its_status)."""
     lines = checks["failureLines"]
     assert lines["reason"] == {
-        "refresh": "REFRESH FAILED: UPDATE APPLY FAILED", "check": "Check failed: HTTP 503",
+        "refresh": "Refresh failed: update apply failed", "check": "Check failed: HTTP 503",
         "install": "Update failed: HTTP 503", "skip": "Could not skip: HTTP 503"}
     assert lines["status"] == {
-        "refresh": "REFRESH FAILED: HTTP 502", "check": "Check failed: HTTP 502",
+        "refresh": "Refresh failed: HTTP 502", "check": "Check failed: HTTP 502",
         "install": "Update failed: HTTP 502", "skip": "Could not skip: HTTP 502"}                # no reason from the monitor: its status
-    assert lines["lost"] == {"refresh": "REFRESH FAILED: THE DASHBOARD LOST ITS LINK", "check": "Check failed: the dashboard lost its link"}
+    assert lines["lost"] == {"refresh": "Refresh failed: the dashboard lost its link", "check": "Check failed: the dashboard lost its link"}
     assert set(lines) == {"reason", "status", "lost"}
-    assert checks["failureLinesCaps"] is True
-    for group in lines.values():
-        assert re.search(r"[A-Z]", group["refresh"]) and not re.search(r"[a-z]", group["refresh"]), group["refresh"]
+    assert checks["failureLinesNatural"] is True
 
 
 @ui_only
@@ -2694,23 +2697,29 @@ def test_check_for_updates_does_not_say_up_to_date_when_it_could_not_look(checks
     assert said["found"] == said["foundBefore"] == "An update is available."          # a release an earlier check found is still on offer
 
 
-def test_every_failure_status_line_goes_through_failed_text() -> None:
-    """The static half of the checks above: no line is built as an upper-case prefix plus the monitor's own reason. Refresh
-    and resume go through failedText (#100's); the update buttons' lines go through updateRefusal since #97, which words
-    the answer's status and reads its error only to tell a 500's rare "internal error" from the step's own failure."""
+def test_every_failure_status_line_goes_through_fail_reason() -> None:
+    """The static half of the checks above: no line is built as a prefix plus the monitor's own reason. Refresh, resume, a
+    change that was not saved, the guard's setup and the supporters list say one catalog sentence each, the reason in it from
+    failReason (#100: the monitor's words as they came, or HTTP and its status); the update buttons' lines go through
+    updateRefusal since #97, which words the answer's status and reads its error only to tell a 500's rare "internal error"
+    from the step's own failure."""
     code = strip_comments(APP_CODE)
-    assert not re.search(r'"[A-Z][A-Z ]*: " \+ errorText\(', code)
-    assert function_body(APP_CODE, "failedText").count('FMT.upper(errorText(res), "en")') == 1      # English's rule (#91)
-    for prefix in ("REFRESH FAILED", "RESUME FAILED"):
-        assert f'failedText("{prefix}", res)' in code, prefix
+    assert not re.search(r'": " \+ (?:FMT\.upper\()?errorText\(', code) and "failedText" not in code
+    reason = strip_comments(function_body(APP_CODE, "failReason"))
+    assert reason.count(".error") == 2 and 'tHtml("settings.status.reason_http", { status: res ? String(res.status) : "?" })' in reason
+    for key in ("settings.status.refresh_failed", "settings.status.resume_failed", "settings.status.not_saved", "settings.field.not_saved",
+                "settings.guard.setup.result.failed"):
+        assert re.search(r'tHtmlLine\("' + re.escape(key) + r'", \{ reason: (?:failReason\(res\)|why) \}\)', code), key
+    assert "var why = failReason(res);" in function_body(APP_CODE, "saveSettings")
+    assert "reason: failReason(res)" in function_body(APP_CODE, "aboutPage")
     for prefix in ("CHECK FAILED", "UPDATE FAILED", "COULD NOT SKIP"):
         assert prefix not in code, prefix
     for name in ("checkUpdateText", "installUpdate", "skipUpdate", "updateRefusal"):
         body = strip_comments(function_body(APP_CODE, name))
-        assert "failedText(" not in body and "errorText(" not in body, name
+        assert "failReason(" not in body and "errorText(" not in body, name
     click = function_body(APP_CODE, "settingsClick")
     check = click[click.index('action === "check-update"'):click.index('action === "install-update"')]
-    assert "failedText(" not in check and "errorText(" not in check
+    assert "failReason(" not in check and "errorText(" not in check
     refusal = strip_comments(function_body(APP_CODE, "updateRefusal"))
     assert refusal.count(".error") == 1 and 'res.data.error === "internal error"' in refusal
 
@@ -3355,9 +3364,9 @@ def test_the_settings_colour_buttons_use_the_names_and_keep_the_colour_as_a_tool
     assert nostromo.text == NOSTROMO_NAMES
     assert [b["title"] for b in nostromo.find("button")] == NOSTROMO_PHOSPHORS
     assert [b["data-accent"] for b in nostromo.find("button") if "solid" in (b["class"] or "")] == ["blue"]
-    assert picker["nostromo"]["meta"] == "NOSTROMO · CRYO"
-    for key, words in (("nightCity", ["BLACKWALL", "RELIC", "EDGERUN", "MOX"]),
-                       ("gates", ["SYSTEM", "BLUE", "TEAL", "PURPLE", "ROSE", "ORANGE", "GREEN"])):
+    assert picker["nostromo"]["meta"] == "nostromo · CRYO"              # the names as given (#100): the capitals are the look's
+    for key, words in (("nightCity", ["Blackwall", "Relic", "Edgerun", "Mox"]),
+                       ("gates", ["System", "Blue", "Teal", "Purple", "Rose", "Orange", "Green"])):
         page = Markup(picker[key]["accents"])
         assert page.text == words, key
         assert all("title" not in b for b in page.find("button")), key                  # the name is the colour: no tooltip
@@ -3366,11 +3375,11 @@ def test_the_settings_colour_buttons_use_the_names_and_keep_the_colour_as_a_tool
 @ui_only
 def test_saving_a_colour_names_it_and_sends_its_id(checks: dict[str, Any]) -> None:
     saves = checks["colourSaves"]
-    assert saves["nostromo"] == {"saving": "SAVING CRYO…", "saved": "SAVED CRYO",
+    assert saves["nostromo"] == {"saving": "Saving CRYO…", "saved": "Saved CRYO",
                                  "posts": ['/api/settings {"theme_variant":"blue"}']}
-    assert saves["gates"] == {"saving": "SAVING TEAL…", "saved": "SAVED TEAL",
+    assert saves["gates"] == {"saving": "Saving teal…", "saved": "Saved teal",                 # Gates' accent by its word, in lower case
                               "posts": ['/api/settings {"theme_variant":"teal"}']}
-    assert saves["sidebar"] == {"saving": "SAVING PLASMA…", "saved": "SAVED PLASMA",
+    assert saves["sidebar"] == {"saving": "Saving PLASMA…", "saved": "Saved PLASMA",
                                 "posts": ['/api/settings {"theme_variant":"purple"}']}
 
 
@@ -3423,6 +3432,8 @@ GUARD_CAPS, GUARD_STAGGER = GUARD_KEYS[1:4], GUARD_KEYS[4]
 GUARD_EXPLANATION = ("When plan usage reaches a cap, working Claude sessions are told to wrap up, and sessions that wait are "
                      "woken when every limit is under its cap again. Nothing is blocked.")
 GUARD_COST = "Adds a quick check after each tool call (about a quarter of a second)."
+GUARD_FUNCTIONS_100 = ("overLine", "sessionLabel", "waiterLabel", "sinceLine", "workLine", "whoLine", "toldCount", "watchingHtml",
+                       "hooksWords", "mcpWords", "claudeWords")
 GUARD_FUNCTIONS = ("capRow", "guardCard", "guardView", "guardLiveHtml", "guardSetupHtml", "guardResultHtml", "syncGuard",
                    "pollGuard", "guardTick", "guardResume", "guardSetup")
 
@@ -3434,9 +3445,11 @@ def js_string(name: str) -> str:
 
 def test_the_guard_card_sits_between_alerts_and_system_and_has_a_control_for_every_guard_setting() -> None:
     page = function_body(APP_CODE, "settingsPage")
-    assert page.index("alertsCard() +") < page.index("guardCard() +") < page.index('aria-label="System"')
+    assert page.index("alertsCard() +") < page.index("guardCard() +") < page.index('data-card="system"')
     card = function_body(APP_CODE, "guardCard")
-    assert 'aria-label="Usage guard"' in card and 'toggleRow("guard_enabled", "Arm the guard", GUARD_EXPLAIN)' in card
+    assert 'aria-label="\' + esc(title.text) + \'" data-card="guard"' in card and 'var title = tLine("settings.guard.title");' in card
+    assert 'toggleRow("guard_enabled", tLine("settings.guard.row.guard_enabled.title"), tLine("settings.guard.row.guard_enabled.help"))' in card
+    assert (ENGLISH_CATALOG["settings.guard.title"], ENGLISH_CATALOG["settings.guard.row.guard_enabled.title"]) == ("Usage guard", "Arm the guard")
     for key in GUARD_CAPS + [GUARD_STAGGER]:
         assert f'capRow("{key}"' in card, key
     assert 'id="guard-live"' in card and 'id="guard-setup"' in card
@@ -3445,8 +3458,9 @@ def test_the_guard_card_sits_between_alerts_and_system_and_has_a_control_for_eve
 
 
 def test_the_guard_says_what_it_does_in_the_words_it_was_given() -> None:
-    assert js_string("GUARD_EXPLAIN") == GUARD_EXPLANATION and js_string("GUARD_COST") == GUARD_COST
-    assert "GUARD_COST" in function_body(APP_CODE, "guardSetupHtml")
+    assert ENGLISH_CATALOG["settings.guard.row.guard_enabled.help"] == GUARD_EXPLANATION
+    assert ENGLISH_CATALOG["settings.guard.setup.cost"] == GUARD_COST
+    assert '\'<p class="nm-lede">\' + tHtml("settings.guard.setup.cost") + "</p>"' in function_body(APP_CODE, "guardSetupHtml")
 
 
 def test_the_guard_fields_apply_the_limits_the_server_and_settings_apply() -> None:
@@ -3458,7 +3472,8 @@ def test_the_guard_fields_apply_the_limits_the_server_and_settings_apply() -> No
     assert stagger(0) and stagger(600) and not stagger(601) and not stagger(-1) and not stagger(None)
     change = function_body(APP_CODE, "settingsChange")
     assert 'key === "guard_session_cap" || key === "guard_weekly_cap" || key === "guard_scoped_cap"' in change
-    assert re.search(r"\+cap < 1 \|\| \+cap > 100", change) and re.search(r"\+stagger > 600", change)
+    assert re.search(r"\+cap < PERCENT_MIN \|\| \+cap > PERCENT_MAX", change) and re.search(r"\+stagger > STAGGER_MAX", change)
+    assert "var STAGGER_MAX = 600;" in APP_CODE
     assert 'value = null;' in change[change.index("guard_session_cap"):]               # a blank cap is "not watched"
 
 
@@ -3469,7 +3484,8 @@ def test_the_guard_talks_to_the_monitor_only_through_its_three_routes() -> None:
     click = function_body(APP_CODE, "settingsClick")
     for action in ("guard-resume", "guard-install", "guard-remove"):
         assert f'"{action}"' in click, action
-    assert 'failedText("RESUME FAILED", res)' in strip_comments(APP_CODE)             # in capitals all the way, like every failure line
+    resume = function_body(APP_CODE, "guardResume")                                     # one sentence each, its reason from failReason
+    assert 'tHtmlLine("settings.status.resume_failed", { reason: failReason(res) })' in resume and 'tHtmlLine("settings.status.resume_lost")' in resume
 
 
 def test_the_guard_asks_again_only_while_the_settings_page_is_on_screen_and_one_ask_at_a_time() -> None:
@@ -3482,8 +3498,9 @@ def test_the_guard_asks_again_only_while_the_settings_page_is_on_screen_and_one_
 
 
 def test_the_guard_has_no_motion_of_its_own_and_never_touches_a_token() -> None:
-    """Whatever moves in the card is the theme's (the entrance, the pending shimmer, the hover), and so it obeys reduce_motion."""
-    for name in GUARD_FUNCTIONS:
+    """Whatever moves in the card is the theme's (the entrance, the pending shimmer, the hover), and so it obeys reduce_motion. The
+    functions that word its rows (#100) too."""
+    for name in GUARD_FUNCTIONS + GUARD_FUNCTIONS_100:
         body = strip_comments(function_body(APP_CODE, name))
         assert not re.search(r"requestAnimationFrame|setTimeout|setInterval|\.animate\(|animation|transition", body), name
         assert not re.search(r"TOKEN|token|credential|Authorization|localStorage|sessionStorage", body, re.I), name
@@ -3492,10 +3509,12 @@ def test_the_guard_has_no_motion_of_its_own_and_never_touches_a_token() -> None:
 def test_the_guard_blocks_are_built_from_the_existing_parts_and_open_as_placeholders() -> None:
     live, setup = function_body(APP_CODE, "guardLivePlaceholder"), function_body(APP_CODE, "guardSetupHtml")
     assert 'data-pending=""' in live and "disabled" in live                             # the shape of the common case, no button live yet
-    assert 'kvGrid([["HOOKS", "NOT INSTALLED", true]' in setup                          # the rows exist from the first frame, pending
+    assert "kvGrid([[hooks, HOOK_WORDS.missing(), true], [mcp, MCP_WORDS.missing(), true]" in setup  # the rows exist from the first frame, pending
     for name in ("guardLiveHtml", "guardSetupHtml", "guardResultHtml"):
-        assert "esc(" in function_body(APP_CODE, name), name                            # everything it was told is escaped
-    assert 'function kvGrid(pairs, cls)' in APP_CODE and 'row[3] ? \' title="\'' in function_body(APP_CODE, "kvGrid")
+        assert "esc(" in function_body(APP_CODE, name) or "englishData(" in function_body(APP_CODE, name), name   # all it was told is escaped
+    assert "markup(I18N.language === \"en\" ? esc(text) :" in function_body(APP_CODE, "englishData")
+    grid = function_body(APP_CODE, "kvGrid")
+    assert 'function kvGrid(pairs, cls)' in APP_CODE and 'row[3] ? \' title="\'' in grid and 'row[5] ? \' class="\'' in grid
 
 
 def test_the_gates_theme_gives_the_guard_card_its_icon_and_the_other_themes_need_none() -> None:
@@ -3564,7 +3583,7 @@ def test_the_guard_card_has_its_toggle_four_fields_and_the_two_blocks_the_page_f
     fields = {attrs["data-key"]: attrs for attrs in card.find("input") if attrs.get("data-key")}
     assert list(fields) == GUARD_KEYS and fields["guard_enabled"]["type"] == "checkbox"
     for key in GUARD_CAPS:
-        assert (fields[key]["type"], fields[key]["min"], fields[key]["max"], fields[key]["placeholder"]) == ("number", "1", "100", "OFF")
+        assert (fields[key]["type"], fields[key]["min"], fields[key]["max"], fields[key]["placeholder"]) == ("number", "1", "100", "OFF")  # the look's
         assert "err-" + key in fields[key]["aria-describedby"]                           # the field says where its refusal is announced
     assert (fields[GUARD_STAGGER]["min"], fields[GUARD_STAGGER]["max"], fields[GUARD_STAGGER]["placeholder"]) == ("0", "600", "120")
     ids = {attrs["id"] for _tag, attrs in card.tags if attrs.get("id")}
@@ -3573,18 +3592,19 @@ def test_the_guard_card_has_its_toggle_four_fields_and_the_two_blocks_the_page_f
     assert GUARD_EXPLANATION in " ".join(card.text)
     for title in ("Session cap", "Weekly cap", "Model weekly cap", "Stagger", "One-click setup"):
         assert title in card.text, title
-    assert checks["guard"]["labels"] == ["USAGE GUARD", "SESSION CAP", "WEEKLY CAP", "MODEL WEEKLY CAP", "STAGGER", "POLL INTERVAL MS"]
+    assert checks["guard"]["labels"] == [{"text": words, "lang": "en"} for words in (
+        "usage guard", "session cap", "weekly cap", "model weekly cap", "stagger", "poll interval ms", "no such setting")]   # an id with no words: its own
 
 
 @ui_only
 def test_the_guard_status_says_off_armed_or_holding(checks: dict[str, Any]) -> None:
     live = checks["guard"]["live"]
-    assert chip(live["off"]) == ("", "OFF") and "The guard is off" in story(live["off"])
-    assert chip(live["armed"]) == (" is-ok", "ARMED")
+    assert chip(live["off"]) == ("", "Off") and "The guard is off" in story(live["off"])
+    assert chip(live["armed"]) == (" is-ok", "Armed")
     assert story(live["armed"]) == "Watching the session limit at 95% and the weekly limit at 90%. Every watched limit is under its cap."
     assert "each model’s weekly limit at 80%" in story(live["armedThree"]) and "the weekly limit at 90% and each" in story(live["armedThree"])
     assert story(live["armedNoCaps"]) == "No cap is set, so no limit is watched. Set at least one cap above."
-    assert chip(live["holding"]) == (" solid is-crit", "HOLDING") and story(live["holding"]).startswith("A cap was reached.")
+    assert chip(live["holding"]) == (" solid is-crit", "Holding") and story(live["holding"]).startswith("A cap was reached.")
     for state in ("off", "armed", "armedThree", "armedNoCaps"):
         assert kv(live[state]) == [], state                                              # nothing but the sentence until something waits
 
@@ -3594,36 +3614,36 @@ def test_the_card_lists_the_conversations_the_stop_hook_watches(checks: dict[str
     """#41: a conversation that waits for its workflow is watched, and woken when the guard holds. The card says which
     are watched, since when and for what work, but not while the guard is off: the watches end with it."""
     live, clock = checks["guard"]["live"], checks["guard"]["clock"]
-    assert kv(live["armedWatching"]) == [("WATCHING", "1 CONVERSATION"),
-                                          ("3f9a1c2e", "SINCE " + clock["watched"] + " · 1 WORKFLOW, 2 AGENTS")]
+    assert kv(live["armedWatching"]) == [("Watching", "1 conversation"),
+                                          ("3f9a1c2e", "Since " + clock["watched"] + " · 1 workflow, 2 agents")]
     assert kv(live["offWatching"]) == []
     many = kv(live["holdingWatchingMany"])
-    at = [label for label, _value in many].index("WATCHING")
-    assert many[at] == ("WATCHING", "7 CONVERSATIONS") and many[at + 1] == ("5d2b7e40", "SINCE " + clock["watched"] + " · 1 AGENT")
-    assert many[at + 6] == ("AND 2 MORE", "")
+    at = [label for label, _value in many].index("Watching")
+    assert many[at] == ("Watching", "7 conversations") and many[at + 1] == ("5d2b7e40", "Since " + clock["watched"] + " · 1 agent")
+    assert many[at + 6] == ("And 2 more", "")
     odd = kv(live["watchingOdd"])                                            # what came back is not trusted
-    assert odd[0] == ("WATCHING", "2 CONVERSATIONS") and odd[1][0] == "unknown session" and " · " not in odd[1][1]
-    assert odd[2][0] == "abc" and odd[2][1].endswith(" · 1 TEAMMATE")
+    assert odd[0] == ("Watching", "2 conversations") and odd[1][0] == "unknown session" and " · " not in odd[1][1]
+    assert odd[2][0] == "abc" and odd[2][1].endswith(" · 1 teammate")
 
 
 @ui_only
 def test_the_card_counts_conversations_and_agents_apart_and_names_a_conversation_not_told(checks: dict[str, Any]) -> None:
     """#41: the card said two sessions were told when only a workflow's agents had heard, and its conversation had not."""
     rows = kv(checks["guard"]["live"]["holdingAgents"])
-    assert rows[2] == ("TOLD THIS EPISODE", "1 CONVERSATION, 3 AGENTS")
-    assert rows[3][0] == "3f9a1c2e" and rows[3][1].endswith(" · 3 AGENTS ONLY")
-    assert rows[4][0] == "5d2b7e41" and rows[4][1].endswith(" · CONVERSATION")
-    assert rows[5] == ("NOT TOLD", "1 CONVERSATION: ITS AGENTS WERE")
+    assert rows[2] == ("Told this episode", "1 conversation, 3 agents")
+    assert rows[3][0] == "3f9a1c2e" and rows[3][1].endswith(" · 3 agents only")
+    assert rows[4][0] == "5d2b7e41" and rows[4][1].endswith(" · conversation")
+    assert rows[5] == ("Not told", "1 conversation: its agents were")
 
 
 @ui_only
 def test_while_holding_it_names_what_is_over_when_it_ends_who_was_told_and_who_waits(checks: dict[str, Any]) -> None:
     rows, clock = kv(checks["guard"]["live"]["holding"]), checks["guard"]["clock"]
-    assert rows[:2] == [("SESSION", "96% OF A 95% CAP"), ("FABLE WEEKLY", "91.5% OF A 90% CAP")]      # percent against cap, as the limit is named
-    assert rows[2] == ("RESUMES", f"{clock['resumes']} · IN 3 H 27 M")                                 # local time and a countdown
-    assert rows[3] == ("TOLD THIS EPISODE", "2 CONVERSATIONS")                            # a list from before #41 counted conversations
-    assert rows[4] == ("3f9a1c2e", clock["told"] + " · CONVERSATION") and rows[5][0] == "3f9a1c2e" and rows[5][1] != rows[4][1]
-    assert rows[6] == ("WAITING", "1 SESSION") and rows[7] == ("atlas-web · 77b0aa10", f"SINCE {clock['since']}")   # the folder, and since when
+    assert rows[:2] == [("Session", "96% of a 95% cap"), ("Fable weekly", "91.5% of a 90% cap")]      # percent against cap, as the limit is named
+    assert rows[2] == ("Resumes", f"{clock['resumes']} · in 3 h 27 m")                                 # local time and a countdown
+    assert rows[3] == ("Told this episode", "2 conversations")                            # a list from before #41 counted conversations
+    assert rows[4] == ("3f9a1c2e", clock["told"] + " · conversation") and rows[5][0] == "3f9a1c2e" and rows[5][1] != rows[4][1]
+    assert rows[6] == ("Waiting", "1 session") and rows[7] == ("atlas-web · 77b0aa10", f"Since {clock['since']}")   # the folder, and since when
     assert 'title="C:\\Demo\\atlas-web"' in checks["guard"]["live"]["holding"]                          # the whole path is one hover away
     assert len(rows) == 8
 
@@ -3651,20 +3671,20 @@ def test_the_status_says_when_no_session_can_hear_the_guard(checks: dict[str, An
 @ui_only
 def test_the_hold_says_so_when_it_does_not_know_when_it_ends_and_when_it_is_about_to(checks: dict[str, Any]) -> None:
     live = checks["guard"]["live"]
-    assert ("RESUMES", "NO RESET TIME KNOWN") in kv(live["holdingNoResetTime"])
-    assert kv(live["holdingAMomentLeft"])[1] == ("RESUMES", f"{checks['guard']['clock']['resumes']} · NOW")
-    assert kv(live["holdingNobody"])[2:] == [("TOLD THIS EPISODE", "NONE YET"), ("WAITING", "NONE")]
-    assert kv(live["armedStillWaiting"])[0] == ("WAITING", "1 SESSION")                  # the hold just ended but a session has not woken yet
+    assert ("Resumes", "No reset time known") in kv(live["holdingNoResetTime"])
+    assert kv(live["holdingAMomentLeft"])[1] == ("Resumes", f"{checks['guard']['clock']['resumes']} · now")
+    assert kv(live["holdingNobody"])[2:] == [("Told this episode", "None yet"), ("Waiting", "None")]
+    assert kv(live["armedStillWaiting"])[0] == ("Waiting", "1 session")                  # the hold just ended but a session has not woken yet
 
 
 @ui_only
 def test_a_long_list_of_sessions_is_cut_and_counted(checks: dict[str, Any]) -> None:
     rows = kv(checks["guard"]["live"]["holdingMany"])
     labels = [label for label, _value in rows]
-    assert rows[labels.index("TOLD THIS EPISODE")][1] == "7 CONVERSATIONS" and rows[labels.index("WAITING")][1] == "7 SESSIONS"
+    assert rows[labels.index("Told this episode")][1] == "7 conversations" and rows[labels.index("Waiting")][1] == "7 sessions"
     # the limit, when it ends, the told header and its five and a "more" row, the waiting header and its five and a "more" row
-    assert labels.count("AND 2 MORE") == 2 and len(rows) == 1 + 1 + 1 + 5 + 1 + 1 + 5 + 1
-    assert [row for row in rows if row[0] == "AND 2 MORE"] == [("AND 2 MORE", "")] * 2
+    assert labels.count("And 2 more") == 2 and len(rows) == 1 + 1 + 1 + 5 + 1 + 1 + 5 + 1
+    assert [row for row in rows if row[0] == "And 2 more"] == [("And 2 more", "")] * 2
 
 
 @ui_only
@@ -3673,7 +3693,7 @@ def test_the_guard_blocks_open_as_placeholders_and_say_so_when_the_monitor_does_
     for html in (live["pending"], live["beforeTheFirstCycle"], live["odd"]):
         assert 'class="nm-chip" data-pending=""' in html and '<p class="nm-story" data-pending=""' in html and resume_disabled(html)
         assert html.count('data-pending=""') == 2 == html.count('data-pending="" aria-hidden="true"')     # nothing to read yet, so nothing is read out
-    assert setup.count('data-pending=""') == 3 == setup.count('data-pending="" aria-hidden="true"') and kv(setup)[0][0] == "HOOKS"
+    assert setup.count('data-pending=""') == 3 == setup.count('data-pending="" aria-hidden="true"') and kv(setup)[0][0] == "Hooks"
     assert 'class="nm-error"' in live["lost"] and "could not get the guard" in live["lost"] and "data-pending" not in live["lost"]
     assert live["pending"] != live["off"]
 
@@ -3687,18 +3707,20 @@ def test_everything_the_card_was_told_is_escaped(checks: dict[str, Any]) -> None
         assert "<img" not in html.lower()
     shown = " ".join(Markup(checks["guard"]["setup"]["hostile"]).text)
     assert shown.count(HOSTILE) == 7                      # the reason, what changed and what did not, the backup, the warning, the error, the command
-    assert HOSTILE.upper() in " ".join(Markup(checks["guard"]["live"]["holdingHostile"]).text)   # a label is shown in capitals, as text
+    assert HOSTILE in " ".join(Markup(checks["guard"]["live"]["holdingHostile"]).text)   # a label is shown as text (the look sets its capitals)
 
 
 @ui_only
 def test_the_setup_status_line_says_hooks_the_tool_and_the_claude_code_version(checks: dict[str, Any]) -> None:
     setup = checks["guard"]["setup"]
-    assert kv(setup["missing"]) == [("HOOKS", "NOT INSTALLED"), ("MCP TOOL", "NOT REGISTERED"), ("CLAUDE CODE", "2.1.160")]
-    assert kv(setup["installed"]) == [("HOOKS", "INSTALLED"), ("MCP TOOL", "REGISTERED"), ("CLAUDE CODE", "2.1.160")]
-    assert kv(setup["partial"]) == [("HOOKS", "PARTLY INSTALLED (2 OF 3)"), ("MCP TOOL", "A DIFFERENT PROGRAM"), ("CLAUDE CODE", "2.1.160")]
-    assert kv(setup["tooOld"])[2] == ("CLAUDE CODE", "2.1.94 · NEEDS 2.1.139 OR NEWER") and "older than 2.1.139" in setup["tooOld"]
-    assert kv(setup["versionUnknown"])[2] == ("CLAUDE CODE", "VERSION UNKNOWN") and kv(setup["noClaude"])[2] == ("CLAUDE CODE", "NOT FOUND")
-    assert kv(setup["fromSource"])[:2] == [("HOOKS", "UNKNOWN"), ("MCP TOOL", "UNKNOWN")]
+    assert kv(setup["missing"]) == [("Hooks", "Not installed"), ("MCP tool", "Not registered"), ("Claude Code", "2.1.160")]
+    assert kv(setup["installed"]) == [("Hooks", "Installed"), ("MCP tool", "Registered"), ("Claude Code", "2.1.160")]
+    assert kv(setup["partial"]) == [("Hooks", "Partly installed (2 of 3)"), ("MCP tool", "A different program"), ("Claude Code", "2.1.160")]
+    assert kv(setup["tooOld"])[2] == ("Claude Code", "2.1.94 · needs 2.1.139 or newer") and "older than 2.1.139" in setup["tooOld"]
+    assert kv(setup["versionUnknown"])[2] == ("Claude Code", "Version unknown") and kv(setup["noClaude"])[2] == ("Claude Code", "Not found")
+    assert kv(setup["fromSource"])[:2] == [("Hooks", "Unknown"), ("MCP tool", "Unknown")]
+    # a bare version is data (nm-data: as written in every look); "needs … or newer" is the catalog's line, in the look's capitals
+    assert '<b class="nm-data">2.1.160</b>' in setup["missing"] and '<b>2.1.94 · needs 2.1.139 or newer</b>' in setup["tooOld"]
     assert "The Claude Code settings file is not valid JSON" in setup["unreadable"]       # what setup would refuse, said before the click
 
 
@@ -3783,12 +3805,12 @@ def test_the_card_asks_for_the_guard_once_the_page_is_up_and_visible_and_it_is_t
 def test_resume_now_posts_once_says_so_and_asks_for_the_new_state(checks: dict[str, Any]) -> None:
     actions = checks["guard"]["actions"]
     assert actions["resume"]["calls"] == ["POST /api/guard/resume", "GET /api/guard"] and actions["resume"]["learned"] is True
-    assert actions["resume"]["status"] == {"text": "RESUME REQUESTED", "error": False} and actions["resume"]["busy"] is False
+    assert actions["resume"]["status"] == {"html": "Resume requested", "lang": "en", "error": False} and actions["resume"]["busy"] is False
     assert actions["resumeTwice"] == []                                                  # a click while one is on its way is ignored
-    for name, text in (("resumeRefused", "RESUME FAILED: COULD NOT RECORD THE RESUME REQUEST"),
-                       ("resumeLost", "RESUME FAILED: THE DASHBOARD LOST ITS LINK")):
-        assert actions[name]["status"] == {"text": text, "error": True} and actions[name]["busy"] is False, name
-        assert re.search(r"[A-Z]", text) and not re.search(r"[a-z]", text)               # capitals all the way: Gates writes it in sentence case
+    for name, text in (("resumeRefused", "Resume failed: could not record the resume request"),
+                       ("resumeLost", "Resume failed: the dashboard lost its link")):
+        # one sentence, the monitor's reason as it came (#100): Gates' English writes the line in capitals (writeHtmlLine)
+        assert actions[name]["status"] == {"html": text, "lang": "en", "error": True} and actions[name]["busy"] is False, name
 
 
 @ui_only
@@ -3801,10 +3823,13 @@ def test_install_and_remove_post_their_action_show_the_result_and_look_again(che
     assert actions["remove"]["calls"] == ['POST /api/guard/setup {"action":"remove"}', "GET /api/guard"]
     assert actions["remove"]["result"]["action"] == "remove"
     assert actions["refusedByTheMonitor"]["result"]["errors"] == ["not valid JSON"]
-    assert actions["serverError"]["result"] == {"ok": False, "action": "install", "changed": [], "unchanged": [], "backup": None,
-                                                "warnings": [], "errors": ["The monitor could not run setup (setup install failed)."],
-                                                "manual": None}
-    assert actions["setupLost"]["result"]["errors"] == ["The dashboard lost its link to the monitor."] and actions["setupLost"]["busy"] == ""
+    # a click the monitor refused or did not hear: no result, the page's own line in its place (#100), under the buttons
+    assert actions["serverError"]["result"] is None
+    assert actions["serverError"]["failure"] == {"html": "The monitor could not run setup (setup install failed).", "lang": "en"}
+    assert '<p class="nm-error" role="alert">The monitor could not run setup (setup install failed).</p>' in actions["serverError"]["shown"]
+    assert actions["serverErrorNoReason"]["failure"] == {"html": "The monitor could not run setup (HTTP 502).", "lang": "en"}
+    assert actions["setupLost"]["result"] is None and actions["setupLost"]["busy"] == ""
+    assert actions["setupLost"]["failure"] == {"html": "The dashboard lost its link to the monitor.", "lang": "en"}
     assert actions["setupLost"]["calls"] == ['POST /api/guard/setup {"action":"remove"}']
     assert actions["setupTwice"] == []                                                   # one at a time
 
@@ -3819,7 +3844,7 @@ def test_a_field_the_server_would_take_is_posted_as_a_whole_number_or_null(check
                                                                           posted: int | None) -> None:
     result = checks["guard"]["actions"]["fields"][label]
     assert result["wrote"] == [{key: posted}] and result["error"] == "" and result["shown"] is False
-    assert result["status"].startswith("SAVED ") and server.SETTING_SPECS[key].check(posted)
+    assert result["status"].startswith("Saved ") and server.SETTING_SPECS[key].check(posted)
 
 
 @ui_only
@@ -3844,7 +3869,7 @@ def test_a_field_the_server_would_refuse_is_refused_in_the_page_under_the_field(
 def test_a_guard_setting_asks_the_guard_for_its_new_status_and_no_other_setting_does(checks: dict[str, Any]) -> None:
     actions = checks["guard"]["actions"]
     assert actions["toggle"]["calls"] == ['POST /api/settings {"guard_enabled":true}', "GET /api/state", "GET /api/guard"]
-    assert actions["toggle"]["status"] == "SAVED USAGE GUARD"
+    assert actions["toggle"]["status"] == "Saved usage guard"
     assert actions["otherSettingDoesNotAskTheGuard"] == []
 
 
@@ -3857,7 +3882,7 @@ INSTALL_COMMAND = "irm https://claude.ai/install.ps1 | iex"
 # Anthropic's installer leaves the PATH alone, so "claude" is not found after it (#42): this runs it from the installer's folder,
 # for any user name
 START_COMMAND = r'& "$env:USERPROFILE\.local\bin\claude.exe"'
-SIGNIN_HEAD = "NO CLAUDE SIGN-IN YET"
+SIGNIN_HEAD = "No Claude sign-in yet"                # natural case (#100): Nostromo and Night City set it in capitals
 SIGNIN_WHY = ("The monitor reads your plan's limits through the sign-in that Claude Code saves on this PC. Signing in to Claude Code "
               "once is enough, even if you use Claude on the web or in the Claude app. Claude Code needs a paid plan such as Pro or Max.")
 SIGNIN_STEPS = ["Open PowerShell: press Start and type PowerShell.", "Install Claude Code:", "Start Claude Code:",
@@ -3894,14 +3919,25 @@ def commands(html: str) -> list[str]:
     return [unescape(c) for c in re.findall(r'<code class="nm-path" lang="en" translate="no">(.*?)</code>', html)]
 
 
+def help_text(key: str) -> str:
+    """A sign-in help text of the catalog as the page fills it in English: the product's name, the commands and the button's words."""
+    return (ENGLISH_CATALOG[key].replace("{product}", "Claude Code").replace("{command}", "claude").replace("{login}", "/login")
+            .replace("{check}", ENGLISH_CATALOG["signin.check"]))
+
+
 def test_the_help_and_the_no_activity_pages_say_what_they_were_given_to_say() -> None:
-    assert js_string("INSTALL_COMMAND") == INSTALL_COMMAND and js_string("SIGNIN_HEAD") == SIGNIN_HEAD
+    assert js_string("INSTALL_COMMAND") == INSTALL_COMMAND and help_text("signin.missing.title") == SIGNIN_HEAD
     # the one command in single quotes (it holds double ones), each backslash written twice
     assert "var START_COMMAND = '" + START_COMMAND.replace("\\", "\\\\") + "';" in APP_CODE
     assert "var COMMANDS = { install: INSTALL_COMMAND, start: START_COMMAND };" in APP_CODE
-    assert re.search(r"var COPY_TITLES = \{ install: \"([^\"]*)\", start: \"([^\"]*)\" \};", APP_CODE).groups() == tuple(COPY_TITLES.values())
-    assert js_string("SIGNIN_WHY") == SIGNIN_WHY and js_string("SIGNIN_RENEWS") == SIGNIN_RENEWS
-    assert (js_string("CHECK_NONE"), js_string("CHECK_STALE"), js_string("CHECK_FAILED")) == (CHECK_NONE, CHECK_STALE, CHECK_FAILED)
+    assert (js_string("CLAUDE_COMMAND"), js_string("LOGIN_COMMAND")) == ("claude", "/login")
+    assert (help_text("signin.copy.title.install"), help_text("signin.copy.title.start")) == tuple(COPY_TITLES.values())
+    assert help_text("signin.missing.why") == SIGNIN_WHY and help_text("signin.missing.renews") == SIGNIN_RENEWS
+    assert (help_text("signin.check_none"), help_text("signin.check_stale"), help_text("signin.check_failed")) == (CHECK_NONE, CHECK_STALE, CHECK_FAILED)
+    assert [help_text("signin.missing.step." + step) for step in ("open", "install", "start", "back")] == SIGNIN_STEPS
+    assert (help_text("signin.missing.step.install_note"), help_text("signin.missing.step.start_note")) == (SIGNIN_PATH_NOTE, SIGNIN_SIGN_IN)
+    assert (help_text("signin.expired.renew"), help_text("signin.expired.refused")) == (SIGNIN_EXPIRED, SIGNIN_REFUSED)
+    assert help_text("signin.expired.not_found") == SIGNIN_NOT_FOUND
     # the pages with no Claude Code records: the catalog's words since #99, the product's name filled in as written
     assert ENGLISH_CATALOG["stats.no_activity.title"].replace("{product}", "Claude Code") == NO_ACTIVITY
     assert ENGLISH_CATALOG["stats.no_activity.why"].replace("{product}", "Claude Code") == NO_ACTIVITY_WHY
@@ -3911,15 +3947,16 @@ def test_the_help_and_the_no_activity_pages_say_what_they_were_given_to_say() ->
     links = re.search(r"var LINKS = \{(.*?)\};", APP_CODE, re.S).group(1)
     assert f'readme: "{README_WEB_AND_APP}"' in links
     body = function_body(APP_CODE, "signInHelp")
-    for step in (SIGNIN_STEPS[0], SIGNIN_STEPS[3], "Claude Code renews the sign-in when you use it. Send it a message, or run "):
-        assert f'esc("{step}")' in body, step
-    assert f'esc("{SIGNIN_STEPS[1]}") + commandRow("install") + esc("{SIGNIN_PATH_NOTE}")' in body  # the installer's note must not stop anyone
-    assert f'esc("{SIGNIN_STEPS[2]}") + commandRow("start") + esc("{SIGNIN_SIGN_IN}")' in body      # no "new window": the PATH does not matter
+    # the installer's note must not stop anyone; no "new window": the PATH does not matter
+    assert ('tHtml("signin.missing.step.install", { product: product }) + commandRow("install") + tHtml("signin.missing.step.install_note")'
+            in body)
+    assert 'tHtml("signin.missing.step.start", { product: product }) + commandRow("start") + tHtml("signin.missing.step.start_note")' in body
+    assert 'var check = t("signin.check");' in body and 'tHtml("signin.missing.step.back", { check: check })' in body
     one_line = re.sub(r"\s+", " ", body)
-    assert ('esc("If PowerShell says ") + codeText("claude") + esc(" is not recognized, or the Claude app opens instead, run this:") + "</p>" + '
-            'commandRow("start")') in one_line
-    # the heading is all capitals, which is what Gates sets in sentence case ("No Claude sign-in yet"; CLAUDE is one of its names)
-    assert SIGNIN_HEAD.isupper() and 'CLAUDE: "Claude"' in THEME_JS["gates"]
+    assert 'tHtml("signin.expired.not_found", { command: tCode(CLAUDE_COMMAND) }) + "</p>" + commandRow("start")' in one_line
+    # the heading in natural case, the capitals Nostromo's and Night City's; Gates shows it as written, as it showed what gates.js
+    # made of the old capitals
+    assert 'var head = missing ? tLine("signin.missing.title") : line;' in body
 
 
 def test_the_help_copy_keeps_jargon_out_of_a_readers_way() -> None:
@@ -3928,6 +3965,9 @@ def test_the_help_copy_keeps_jargon_out_of_a_readers_way() -> None:
                  *COPY_TITLES.values(), CHECK_NONE, CHECK_STALE, CHECK_FAILED, NO_ACTIVITY, NO_ACTIVITY_WHY, "Copy", "Copied", "Press Ctrl+C",
                  "More in the README"):
         assert not re.search(JARGON, text, re.I), text
+    # every text of the help in the catalog (#100), as a translation starts from it
+    for key in [key for key in ENGLISH_CATALOG if key.startswith("signin.")]:
+        assert not re.search(JARGON, help_text(key), re.I), key
 
 
 def test_the_readme_link_is_one_the_dashboard_will_open_and_the_install_command_is_not_a_link() -> None:
@@ -3935,7 +3975,8 @@ def test_the_readme_link_is_one_the_dashboard_will_open_and_the_install_command_
     assert not dashboard._external_allowed("https://claude.ai/install.ps1")
     assert "claude.ai" not in dashboard.EXTERNAL_HOSTS
     body = function_body(APP_CODE, "signInHelp")
-    link = re.search(r'<a href="\' \+ esc\(LINKS\.readme\) \+ \'" data-external="1">More in the README</a>', body)
+    link = re.search(r'<a href="\' \+ esc\(LINKS\.readme\) \+ \'" data-external="1">\' \+ tHtml\("signin\.readme"\) \+ "</a>', body)
+    assert ENGLISH_CATALOG["signin.readme"] == "More in the README"
     assert link, "the README link opens the way the page opens its other external links"
 
 
@@ -5680,18 +5721,36 @@ def test_settings_about_and_the_help_show_todays_english_in_every_look(forms_wor
     """#100: Settings (every card and the status line), About and the sign-in help read as they did before their words moved
     into the catalog, byte for byte, in every look and every case of the record: each region's text as drawn (the look's CSS
     capitals, and in Gates what gates.js makes of it, and before the first state what it makes of it once it has run) and
-    every attribute people read (titles, labels, placeholders). The page met no error on the way."""
+    every attribute people read (titles, labels, placeholders). The page met no error on the way.
+
+    Gates before its first state is held as #98's and #99's records hold it (#98's critic 11): its theme script comes with the
+    state, and before #100 the page wrote these pages' words in capitals (the switches' OFF, the lists' 1 MIN and CALENDAR
+    MONTH, the guard's ARMED and HOOKS, About's VERSION -- and AUTHORS) and the placeholders AUTO and OFF, which the script then
+    set in sentence case; they are the catalog's natural case now, as Gates shows them (the placeholders as stored: #100's
+    critic 1). So there each region's text once gates.js has run is the record's byte for byte, and its first text and its
+    attributes are the record's letter for letter, only some of them in another case."""
     assert forms_words["problems"] == []
     now = page_views(forms_words)
     assert list(now) == list(FORMS_THEN)
-    differences = []
+    differences, first_frames, first_attrs = [], 0, 0
     for key, then in FORMS_THEN.items():
         for name in sorted(set(then) | set(now[key])):
             was, shown = then.get(name), now[key].get(name)
-            if was != shown:
+            if gates_first_frame(key) and was and shown and was != shown:
+                first_frames += 1
+                first_attrs += was["attrs"] != shown["attrs"]
+                same = (was["gates"] == shown["gates"] and (was["text"] == shown["text"] or recased_alike(was["text"], shown["text"])) and
+                        len(was["attrs"]) == len(shown["attrs"]) and all(a[0] == b[0] and (a[1] == b[1] or recased_alike(a[1], b[1]))
+                                                                        for a, b in zip(was["attrs"], shown["attrs"])))
+            else:
+                same = was == shown
+            if not same:
                 differences.append(f"{key} {name}:\n  then {json.dumps(was, ensure_ascii=False)[:600]}\n"
                                    f"  now  {json.dumps(shown, ensure_ascii=False)[:600]}")
     assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
+    # 7 regions (Settings' widgets, data and plan, alerts, guard and system cards; About's product and credits cards), before the
+    # state and after a first poll that failed, two Gates looks; the placeholders' attributes in the data and plan and guard cards
+    assert (first_frames, first_attrs) == (28, 8)
 
 
 MINI_DOM_JS = Path(__file__).resolve().parent / "mini_dom.js"
@@ -6073,7 +6132,8 @@ def test_the_new_capitals_come_from_css_on_the_statistics_pages(checks: dict[str
         error = "none" if look in ("nostromo", "gates-dark", "gates-light") else "uppercase"
         assert found["pipelineError"] == [error, "database is locked"], look
     rules = [line for theme in ("nostromo", "night_city", "gates") for line in THEME_CSS[theme].splitlines()
-             if re.search(r"nm-closed|nm-none|nm-data|data-card=\"(?:windows|pipeline)\"\] \.nm-(?:table|kv)", line) and "text-transform" in line]
+             if re.search(r"nm-closed|nm-none|nm-data|data-card=\"(?:windows|pipeline)\"\] \.nm-(?:table|kv)", line) and "text-transform" in line
+             and 'data-card="guard"' not in line]                # #100's guard rule names nm-data too: its own test holds it
     assert len(rules) == 7, rules                       # Nostromo's three, Night City's three, Gates' one
     assert not any(re.search(r":(?!not\()[a-z-]+", line.split("{")[0]) for line in rules), rules     # classes, attributes and :not() alone
 

@@ -432,12 +432,13 @@ out.fmtUsdUnchanged = [api.fmtUsd(12.5), api.fmtUsd(1234.5)];
         a.ageWords(a.fmtAge(ms), a.AGE_UNIT_IN_SENTENCE)]),
       list: [a.listWords([]), a.listWords(["A"]), a.listWords(["A", "B"]), a.listWords(["A", "B", "C"])],
       plural: [a.plural(1, "session"), a.plural(1234, "request")],
-      // a name in capitals (the model mix, the surfaces), and English words in capitals (whoWords, a status line)
+      // a name in capitals (the model mix, the surfaces), and English words as lines of their language (#100: the guard's rows, a
+      // failure's reason)
       named: [(a.modelMixCard({ models: [{ id: "claude-haiku-4-5", name: "Haiku 4.5", share: 50 }], loaded: true })
         .match(/<span class="k"[^>]*>([^<]*)</) || [])[1],
         (a.surfaceCard({ breakdown: [{ key: "chrome", name: "Claude in Chrome", percent: 50 }] }).match(/<span class="k">([^<]*)</) || [])[1]],
-      english: [a.whoWords({ agents: 2 }), a.workWords({ session: 2 }),
-        a.failedText("CHECK FAILED", { ok: false, data: { error: "signing is missing" } })],
+      english: [a.whoLine("4:07 PM", { main: false, agents: 2 }), a.workLine({ teammate: 2 }),
+        a.failReason({ ok: false, data: { error: "signing is missing" } }).html],
     };
   };
   out.pageDates = {};
@@ -1116,9 +1117,9 @@ monitorState("live", { ingest: ingestOf({ running: true, files_done: 3, files_to
 out.firstIngest = { overview: states("overview"), cost: states("cost"), efficiency: states("efficiency"), history: states("history") };
 forget();
 
-// ── a status line written in capitals is capitals all the way: the Gates theme sets a line in sentence case only when all of it is ──
-// (isCaps is gates.js's own test). The monitor's reason is lower case ("update apply failed"), so the refresh line raises it. The
-// update buttons' lines are the catalog's since #97, in natural case, worded by the answer's status (updateSaid below).
+// ── a failure's line is one sentence of the catalog in natural case (#100; the update buttons' since #97), the monitor's reason in
+// it as it came ("update apply failed"), and worded by the answer's status where it gave none (updateSaid below). isCaps is
+// gates.js's own test: the page never stores a line in capitals (Gates' English writes the status line in capitals, writeHtmlLine).
 const isCaps = (text) => /[A-Z]/.test(text) && !/[a-z]/.test(text);
 const answer = (status, body) => () => Promise.resolve({ ok: status >= 200 && status < 300, status, headers: { get: () => null }, text: () => Promise.resolve(body === undefined ? "" : JSON.stringify(body)) });
 const settle = async () => { for (let i = 0; i < 12; i++) { await new Promise((resolve) => setImmediate(resolve)); } };
@@ -1137,7 +1138,7 @@ async function failures() {
     S.data = { state: { status: "live" }, model_names: {}, update: UPDATE };
     api.settingsClick(click("refresh"));
     await settle();
-    const refresh = S.status.text;
+    const refresh = S.status.html;
     api.settingsClick(click("check-update"));
     await settle();
     const check = S.update.text;
@@ -1155,7 +1156,7 @@ async function failures() {
   S.data = { state: { status: "live" }, model_names: {}, update: UPDATE };
   api.settingsClick(click("refresh"));
   await settle();
-  const lost = { refresh: S.status.text };
+  const lost = { refresh: S.status.html };
   api.settingsClick(click("check-update"));
   await settle();
   lost.check = S.update.text;
@@ -1177,7 +1178,7 @@ async function failures() {
     noResult: await checkText(undefined),
   };
   out.failureLines = lines;
-  out.failureLinesCaps = Object.keys(lines).every((label) => isCaps(lines[label].refresh));
+  out.failureLinesNatural = Object.keys(lines).every((label) => !isCaps(lines[label].refresh));
   box.document.querySelector = savedQuery;
   box.fetch = () => { throw new Error("no network in the script tests"); };
   reset();
@@ -1506,7 +1507,7 @@ out.guard = {
     byHand: setupFor(SETUP_OK, done({ changed: ["Added the SessionStart hook."], warnings: ["The MCP tool was not registered."], manual: "claude mcp add --transport stdio --scope user claude-usage '--' 'C:\\Users\\A&B\\x.exe' --mcp" })),
     hostile: setupFor(setupWith({ available: false, reason: hostile }), done({ ok: false, changed: [hostile], unchanged: [hostile], backup: hostile, warnings: [hostile], errors: [hostile], manual: hostile })),
   },
-  labels: ["guard_enabled", "guard_session_cap", "guard_weekly_cap", "guard_scoped_cap", "guard_resume_stagger_s", "poll_interval_ms"].map((key) => api.labelFor(key)),
+  labels: ["guard_enabled", "guard_session_cap", "guard_weekly_cap", "guard_scoped_cap", "guard_resume_stagger_s", "poll_interval_ms", "no_such_setting"].map((key) => api.settingLine(key)),
 };
 
 // the two blocks are rewritten only when their markup changed, so a poll never drops the focus of someone tabbing through them
@@ -1585,7 +1586,7 @@ async function guardActions() {
     return calls.map((c) => c.key + (c.body ? " " + JSON.stringify(c.body) : ""));
   };
   const GOOD = [200, guardAnswer(holding([SESSION_OVER]), toldN(2), [waiterOf("77b0aa10-9d3e", "C:\\Demo\\atlas-web")], SETUP_OK)];
-  const fresh = () => { reset(); S.page = "settings"; S.formKey = "settings"; S.setup = { busy: "", result: null }; S.guard = null; S.resumeBusy = false; S.guardFlight = false; S.status = { text: "", error: false }; };
+  const fresh = () => { reset(); S.page = "settings"; S.formKey = "settings"; S.setup = { busy: "", result: null, failure: null }; S.guard = null; S.resumeBusy = false; S.guardFlight = false; S.status = { html: "", lang: "", error: false }; };
   const actions = {};
 
   fresh();
@@ -1608,11 +1609,13 @@ async function guardActions() {
   fresh();
   actions.refusedByTheMonitor = { calls: await run({ "POST /api/guard/setup": [200, done({ ok: false, errors: ["not valid JSON"] })], "GET /api/guard": GOOD }, () => api.settingsClick(click("guard-install"))), result: S.setup.result };
   fresh();
-  actions.serverError = { calls: await run({ "POST /api/guard/setup": [500, { error: "setup install failed" }], "GET /api/guard": GOOD }, () => api.settingsClick(click("guard-install"))), result: S.setup.result };
+  actions.serverError = { calls: await run({ "POST /api/guard/setup": [500, { error: "setup install failed" }], "GET /api/guard": GOOD }, () => api.settingsClick(click("guard-install"))), result: S.setup.result, failure: S.setup.failure, shown: setupBox.innerHTML };
   fresh();
-  actions.setupLost = { calls: await run({ "POST /api/guard/setup": "lost" }, () => api.settingsClick(click("guard-remove"))), result: S.setup.result, busy: S.setup.busy };
+  actions.serverErrorNoReason = { calls: await run({ "POST /api/guard/setup": [502, null], "GET /api/guard": GOOD }, () => api.settingsClick(click("guard-install"))), result: S.setup.result, failure: S.setup.failure };
   fresh();
-  S.setup = { busy: "install", result: null };            // one at a time
+  actions.setupLost = { calls: await run({ "POST /api/guard/setup": "lost" }, () => api.settingsClick(click("guard-remove"))), result: S.setup.result, failure: S.setup.failure, busy: S.setup.busy };
+  fresh();
+  S.setup = { busy: "install", result: null, failure: null };            // one at a time
   actions.setupTwice = await run({}, () => api.settingsClick(click("guard-remove")));
   fresh();
 
@@ -1623,7 +1626,7 @@ async function guardActions() {
     elements["err-" + key] = element("err-" + key);
     const lines = await run({ "POST /api/settings": [200, { ok: true, applied: {}, settings: {} }] }, () => api.settingsChange(field(key, value, badInput)));
     const wrote = calls.filter((c) => c.key === "POST /api/settings").map((c) => c.body);
-    return { wrote, error: elements["err-" + key].textContent, shown: elements["err-" + key].hidden === false, status: S.status.text, lines: lines.length };
+    return { wrote, error: elements["err-" + key].textContent, shown: elements["err-" + key].hidden === false, status: S.status.html, lines: lines.length };
   };
   actions.fields = {};
   for (const [label, key, value, bad] of [
@@ -1639,7 +1642,7 @@ async function guardActions() {
   }
   fresh();
   const toggled = { target: { type: "checkbox", checked: true, value: "on", getAttribute: (name) => (name === "data-key" ? "guard_enabled" : name === "data-kind" ? "bool" : null), hasAttribute: () => false } };
-  actions.toggle = { calls: await run({ "POST /api/settings": [200, { ok: true, applied: {}, settings: { guard_enabled: true } }], "GET /api/guard": GOOD }, () => api.settingsChange(toggled)), status: S.status.text };
+  actions.toggle = { calls: await run({ "POST /api/settings": [200, { ok: true, applied: {}, settings: { guard_enabled: true } }], "GET /api/guard": GOOD }, () => api.settingsChange(toggled)), status: S.status.html };
   fresh();
   actions.otherSettingDoesNotAskTheGuard = (await run({ "POST /api/settings": [200, { ok: true, applied: {}, settings: {} }] }, () => api.settingsChange({ target: { type: "checkbox", checked: true, getAttribute: (name) => (name === "data-key" ? "reduce_motion" : null), hasAttribute: () => false } }))).filter((line) => /api\/guard/.test(line));
   out.guard.actions = actions;
@@ -1800,7 +1803,7 @@ async function signInActions() {
   out.signInActions = out2;
 }
 
-// ── saving a colour names it on the status line (SAVED CRYO, not SAVED BLUE) and sends the colour's id ──────────────
+// ── saving a colour names it on the status line (Saved CRYO, not Saved blue) and sends the colour's id ──────────────
 async function colourSaves() {
   const saved = { fetch: box.fetch, clear: box.clearTimeout };
   const posts = [];
@@ -1820,9 +1823,9 @@ async function colourSaves() {
     S.themes = [meta];
     S.data = { state: { status: "live" }, model_names: {}, theme: { id: meta.id, variant } };
     click();
-    const saving = S.status.text;
+    const saving = S.status.html;
     await settle();
-    return { saving, saved: S.status.text, posts: posts.slice() };
+    return { saving, saved: S.status.html, posts: posts.slice() };
   };
   out.colourSaves = {
     nostromo: await saveOf(nostromoMeta, "amber", () => api.settingsClick(accentClick("blue"))),

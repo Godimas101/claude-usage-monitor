@@ -618,7 +618,7 @@ def test_the_dashboard_half_takes_out_the_pages_format_words_and_the_names_its_s
     names, as given and in capitals. It keeps "Unknown plan", English the page words itself, and English beside a name."""
     days, months = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"), ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL",
                                                                        "AUG", "SEP", "OCT", "NOV", "DEC")
-    assert set(english_left.dashboard_format_words()) == {*days, *months, *(w.title() for w in days + months), "AM", "PM"}
+    assert set(english_left.dashboard_format_words()) == {*days, *months, *(w.title() for w in days + months), "AM", "PM", "and"}
     names = english_left.dashboard_names()
     assert set(names) == {"Max 5x", "MAX 5X", "Fable", "FABLE", "Claude Code", "CLAUDE CODE", "Chats", "CHATS", "Cowork", "COWORK",
                           *english_left.dashboard_report_names(), *english_left.dashboard_supporter_names()}
@@ -630,6 +630,9 @@ def test_the_dashboard_half_takes_out_the_pages_format_words_and_the_names_its_s
     tag, scoped = P("{name} weekly").replace("{name}", "Fable"), P("scoped to {name}").replace("{name}", "FABLE")
     assert english([tip, meta, note, tag, scoped], every, words) == set()
     assert english([tip, meta], every) == {entry(tip), entry(meta)}                # the format words are what goes
+    # #100: the guard's watched limits, each the catalog's phrase, joined in a sentence as English's list joins them ("and")
+    story = P("Watching {limits}.").replace("{limits}", P("the session limit at {percent}") + " and " + P("the weekly limit at {percent}"))
+    assert english([story], every, words) == set() and english([story], every) == {entry(story)}
     assert english([note, tag], (PRODUCT,), words) == {entry(note), entry(tag)}     # and the names
     assert english(["Unknown plan", P("1 cell = {count} month of {plan} plan").replace("{plan}", "Unknown plan"), "Maybe",
                     "Max 5x plan", note + " (detected)"], every, words) == {

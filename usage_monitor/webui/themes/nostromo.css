@@ -268,6 +268,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
    monitor's own text, shown as it came: nm-data), and the "None" of a list of model ids (the ids are data). */
 .nm-card[data-card="windows"] .nm-table td.lead, .nm-card[data-card="windows"] .nm-table td.nm-closed { text-transform: uppercase; }
 .nm-card[data-card="pipeline"] .nm-kv span, .nm-card[data-card="pipeline"] .nm-kv b:not(.nm-data) { text-transform: uppercase; }
+/* The same for Settings and About (#100): a switch's On and Off, the usage guard card's rows but the ones that are data (a session id,
+   a folder, Claude Code's version: nm-data, as written), and the authors' line. */
+.nm-toggle .lbl { text-transform: uppercase; }
+.nm-card[data-card="guard"] .nm-kv span:not(.nm-data), .nm-card[data-card="guard"] .nm-kv b:not(.nm-data) { text-transform: uppercase; }
+.nm-authors span, .nm-authors b { text-transform: uppercase; }
 .nm-table tr.is-today td { color: var(--hot); }
 .nm-table-wrap { overflow-x: auto; }
 .nm-stack { display: flex; height: 16px; gap: 2px; }

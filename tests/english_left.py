@@ -388,7 +388,8 @@ def scan_english(run: dict[str, Any], names: Iterable[str] | None = None,
 
 def dashboard_format_words() -> tuple[str, ...]:
     """The page's format words in the pseudo-locale: the weekday and month names webui/formats.js writes for English (#91
-    gives the pseudo-locale English's formats), in capitals as the page shows them and as written, and AM and PM."""
+    gives the pseudo-locale English's formats), in capitals as the page shows them and as written, AM and PM, and the word
+    its English list joins the last item with ("X, Y and Z", #91; the guard's watched limits in a catalog sentence, #100)."""
     source = (WEBUI / "formats.js").read_text(encoding="utf-8")
     names: list[str] = []
     for table, count in (("WEEKDAYS", 7), ("MONTHS", 12)):
@@ -397,7 +398,10 @@ def dashboard_format_words() -> tuple[str, ...]:
         if len(words) != count:
             raise RuntimeError(f"webui/formats.js's {table} is not the {count} names the scan expects: {words}")
         names += words
-    return tuple(dict.fromkeys([*names, *(name.title() for name in names), "AM", "PM"]))
+    join = re.search(r'\+ " ([a-z]+) " \+ items\[items\.length - 1\]', source)
+    if join is None:
+        raise RuntimeError("webui/formats.js's English list join is not the one the scan expects")
+    return tuple(dict.fromkeys([*names, *(name.title() for name in names), "AM", "PM", join.group(1)]))
 
 
 def dashboard_names() -> tuple[str, ...]:

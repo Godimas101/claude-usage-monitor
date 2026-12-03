@@ -490,16 +490,18 @@
     }
 
     /* Words joined as a list: "X, Y and Z" in English (as the page wrote it: no Oxford comma), "X, Y et Z" in French,
-     * "X, Y y Z" in Spanish, "X, Y ve Z" in Turkish. */
-    function list(items) {
+     * "X, Y y Z" in Spanish, "X, Y ve Z" in Turkish. type "unit" (#100) joins amounts that make one whole ("1 workflow, 2 agents"):
+     * English with commas, as the page wrote them; other languages as Intl's unit list does. */
+    function list(items, type) {
+      var unit = type === "unit";
       if (!cldr) {
-        return items.length < 2 ? items.join("") : items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+        return unit || items.length < 2 ? items.join(", ") : items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
       }
       var words = [];
       for (var i = 0; i < items.length; i++) {
         words.push(String(items[i]));
       }
-      return intl(Intl.ListFormat, "l", { type: "conjunction" }).format(words);
+      return intl(Intl.ListFormat, "l", { type: unit ? "unit" : "conjunction" }).format(words);
     }
 
     /* Whether lang (a language or a tag; this locale's language when it is not given) writes Turkish's i. */

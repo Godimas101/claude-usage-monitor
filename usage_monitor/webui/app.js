@@ -19,8 +19,10 @@
  * chart hosts, and the invisible text of a value that has not arrived (see Pending). Everything
  * else, and all of the look, is the theme's. Text is natural case wherever a theme may want a different
  * one (use text-transform). The words of the overview and limits cards and of the banners are the catalog's (#98), and so
- * are Cost & value's, Efficiency's, History's (its export lines too) and the charts' (#99), in natural case: Nostromo and
- * Night City set the cards' approved capitals with text-transform. What stays in capitals in the markup is data and figures:
+ * are Cost & value's, Efficiency's, History's (its export lines too) and the charts' (#99), and Settings', the guard card's, the
+ * sign-in help's and About's (#100), in natural case: Nostromo and Night City set the cards' approved capitals with
+ * text-transform. What CSS cannot case is written in the look's case: a list's choices and a box's placeholder (syncOptions);
+ * in Gates' English the status line is written in capitals, for gates.js. What stays in capitals in the markup is data and figures:
  * English's limit labels (identity strings), names (FMT.upper, #91), dates and the badges' durations. An element a theme's
  * entrance moves (.nm-tag .nm-ttl .nm-meta-t .nm-mrow .k, .nm-kv-grid b, .nm-stat-v) holds its words as its own text.
  * On another language's page the element itself carries lang="en" for English's words and translate="no" for a name, never a
@@ -76,8 +78,9 @@
  * Tables      .nm-table-wrap > table.nm-table (.nm-fixed, .nm-tokens; th.r / td.r right-aligned, td.v a value,
  *             td.lead a row label, tr.is-today a highlighted row, .nm-trunc truncates). The windows table's row
  *             labels and td.nm-closed (a window not open yet) are words in natural case that Nostromo and Night City set in
- *             capitals; .nm-kv b.nm-data is text that came as it is (the pipeline's last error), and .nm-supp li.nm-none
- *             the word in place of a list's names: a theme that sets its neighbours in capitals decides their case too.
+ *             capitals; .nm-kv b.nm-data is text that came as it is (the pipeline's last error, a version), .nm-kv span.nm-data a
+ *             row's label that is data (the guard's session ids and folders), and .nm-supp li.nm-none the word in place of a
+ *             list's names: a theme that sets its neighbours in capitals decides their case too.
  * Controls    .nm-seg > button[.on][aria-pressed] (segmented), .nm-btn (.solid), .nm-toggle > input + .box +
  *             .lbl, .nm-select, .nm-input (.is-time; aria-invalid), .nm-set > .nm-row-set (.is-stack; .t title,
  *             .d description), .nm-actions, .nm-status (.is-err), .nm-path (a command or a path: lang="en" translate="no", never changed case),
@@ -87,7 +90,7 @@
  *             (.nm-set.is-off, Alerts) disables its controls (:disabled); its text is not dimmed.
  * Guard       The usage guard card on the Settings page (section.nm-card[data-card="guard"]) is made of the parts above and
  *             nothing of its own: a toggle, four .nm-input number fields (a blank one is off) and two blocks the page fills in,
- *             #guard-live (.nm-verdict > .nm-chip OFF, ARMED or HOLDING, .nm-story, .nm-kv-grid.is-one, .nm-actions) and
+ *             #guard-live (.nm-verdict > .nm-chip Off, Armed or Holding, .nm-story, .nm-kv-grid.is-one, .nm-actions) and
  *             #guard-setup (the same parts, with .nm-callout for a note or the result of a click, .nm-error for a refusal, .nm-path
  *             for a file path or a command and .nm-lede for what it costs). A value that has not arrived is data-pending there too.
  * States      .nm-empty, .nm-error, .nm-pending, .nm-callout (.is-warn: a boxed note; with data-pending it keeps its room and shows
@@ -263,36 +266,30 @@
     hooks: "https://github.com/Godimas101/claude-usage-monitor/blob/main/docs/AGENT_HOOK.md",
     readme: "https://github.com/Godimas101/claude-usage-monitor#-using-claude-on-the-web-or-in-the-app"
   };
-  var POLL_CHOICES = [
-    [60000, "1 MIN"], [300000, "5 MIN"], [600000, "10 MIN"], [900000, "15 MIN"], [1800000, "30 MIN"], [3600000, "60 MIN"]
-  ];
-  // The usage guard card on the Settings page: how often it asks /api/guard while it is on screen, how many sessions each of its
-  // lists names, and its words.
+  // The Fetch usage every list's choices, in ms. Their words are the catalog's (#100: settings.row.poll_interval_ms.minutes).
+  var POLL_CHOICES = [60000, 300000, 600000, 900000, 1800000, 3600000];
+  // The ranges the Settings fields take, as ui/server.py's SETTING_SPECS take them: the page checks a value against them, and the
+  // line under a field names them (#100).
+  var PRICE_MAX = 10000;                         // a plan price: above 0, up to this
+  var PERCENT_MIN = 1;                           // an alert level and a guard cap: a whole percent from 1 to 100
+  var PERCENT_MAX = 100;
+  var LEVELS_MAX = 5;                            // the alert levels: one to five
+  var STAGGER_MAX = 600;                         // the guard's stagger: 0 to 600 seconds
+  // The usage guard card on the Settings page: how often it asks /api/guard while it is on screen and how many sessions each of
+  // its lists names. Its words are the catalog's (#100: settings.guard.*).
   var GUARD_POLL_MS = 3000;
   var GUARD_LISTED = 5;
-  var GUARD_EXPLAIN = "When plan usage reaches a cap, working Claude sessions are told to wrap up, and sessions that wait are woken when every limit is under its cap again. Nothing is blocked.";
-  var GUARD_COST = "Adds a quick check after each tool call (about a quarter of a second).";
-  var GUARD_LABELS = {
-    guard_enabled: "USAGE GUARD", guard_session_cap: "SESSION CAP", guard_weekly_cap: "WEEKLY CAP",
-    guard_scoped_cap: "MODEL WEEKLY CAP", guard_resume_stagger_s: "STAGGER"
-  };
-  var HOOK_WORDS = { installed: "INSTALLED", partial: "PARTLY INSTALLED", missing: "NOT INSTALLED", unknown: "UNKNOWN" };
-  var MCP_WORDS = { registered: "REGISTERED", missing: "NOT REGISTERED", other: "A DIFFERENT PROGRAM", unknown: "UNKNOWN" };
+  var GUARD_MODEL = "Fable";                     // the model the scoped cap's line names as an example: a name, as written
   // The sign-in help (#28): what the status banner says when there is no sign-in or it has expired, and the commands it shows.
   // The commands are text for the user to run in PowerShell; the page never fetches or links them. Anthropic's installer leaves
   // the PATH alone, so "claude" on its own is not found after it: START_COMMAND runs Claude Code from the folder the installer
-  // puts it in, whatever the PATH holds (#42). The heading is in capitals like the other banners' (the Gates theme sets it in
-  // sentence case).
+  // puts it in, whatever the PATH holds (#42). Its words are the catalog's (#100: signin.*), in natural case: Nostromo and Night
+  // City set the heading in capitals.
   var INSTALL_COMMAND = "irm https://claude.ai/install.ps1 | iex";
   var START_COMMAND = '& "$env:USERPROFILE\\.local\\bin\\claude.exe"';
   var COMMANDS = { install: INSTALL_COMMAND, start: START_COMMAND };
-  var COPY_TITLES = { install: "Copy the install command", start: "Copy the command that starts Claude Code" };
-  var SIGNIN_HEAD = "NO CLAUDE SIGN-IN YET";
-  var SIGNIN_WHY = "The monitor reads your plan's limits through the sign-in that Claude Code saves on this PC. Signing in to Claude Code once is enough, even if you use Claude on the web or in the Claude app. Claude Code needs a paid plan such as Pro or Max.";
-  var SIGNIN_RENEWS = "Claude Code renews the sign-in when you use it. If the monitor later says the sign-in has expired, send Claude Code a message.";
-  var CHECK_NONE = "Still no sign-in found.";
-  var CHECK_STALE = "Still no working sign-in.";
-  var CHECK_FAILED = "Could not check just now. Try again.";
+  var CLAUDE_COMMAND = "claude";                 // the commands the expired help names in its sentences: placeholders (#87)
+  var LOGIN_COMMAND = "/login";
   // How long "Check again" waits for the monitor to publish the cycle it asked for, and how long the copy button's answer stays
   // ("Copied", or "Press Ctrl+C" with the command selected, which needs a moment longer to read and act on).
   var CHECK_WAIT_MS = 15000;
@@ -301,8 +298,7 @@
   var CLAUDE_CODE = "Claude Code";               // a name, as written: never translated (tName)
   var HAIKU = "Haiku";                           // the model Cost & value counts apart: a name, as written
   var COMPACT_COMMAND = "/compact";              // Claude Code's command: a placeholder of the catalog, inserted as it is (#87)
-  // The About page's cost sentence (#100's); Cost & value's own words are the catalog's (#99), and the skeletons' basis field
-  // is never shown.
+  // The skeletons' basis field (never shown): the words of the cost figures' basis are the catalog's (#99, and About's #100).
   var BASIS = "API-equivalent at list prices";
   // Points of the clock within which a limit counts as on pace. The same number as windows.PACE_BAND_POINTS on the
   // Python side (the widgets and the pacing report use it), which tests/test_webui.py checks.
@@ -430,7 +426,8 @@
     guardFlight: false,
     guardLost: false,        // the last ask got no answer
     resumeBusy: false,       // "Resume now" is being sent
-    setup: { busy: "", result: null },   // "install" or "remove" while a click runs; the result of the last click
+    setup: { busy: "", result: null, failure: null },   // "install" or "remove" while a click runs; the result of the last click, or
+                                                         // the line that says it could not run
     progress: updateProgressState(),     // what the page knows of a running update (#58; see "The update's progress")
     check: { busy: false, sent: false, from: "", at: 0, still: false, failed: false },   // "Check again" on the sign-in help (see checkAgain)
     copy: "",                // the copy button's answer for a moment: "copied" or "select"
@@ -939,12 +936,66 @@
     return res && res.data && res.data.error ? res.data.error : "HTTP " + (res ? res.status : "?");
   }
 
-  /* A status line written in capitals ("REFRESH FAILED: …"): the monitor's reason is lower case, and the Gates theme sets a
-   * line in sentence case only when all of it is capitals, so a reason left as it came would be shouted in Nostromo and Night
-   * City (which upper-case it in CSS) and left half and half in Gates. Refresh and resume (#100's); the update buttons' lines
-   * are the catalog's since #97 (updateRefusal). */
-  function failedText(prefix, res) {
-    return prefix + ": " + FMT.upper(errorText(res), "en");
+  /* The reason in a line that says the monitor refused something (#100: a change, Refresh now, Resume now, the guard's setup,
+   * the supporters list): the monitor's own words as they came (Python's English, #102's to word), or settings.status.reason_http
+   * when it gave none. Markup, for a placeholder: on another language's page the monitor's English is in a span marked lang="en".
+   * #102 may give these answers a code: it changes this function only. */
+  function failReason(res) {
+    var said = res && res.data && res.data.error ? String(res.data.error) : "";
+    return said ? englishData(said) : markup(tHtml("settings.status.reason_http", { status: res ? String(res.status) : "?" }));
+  }
+
+  /* Text that came as it is, in English (the monitor's reason, a setup result's sentences, a status detail), inside a sentence:
+   * escaped, and on another language's page in a span marked lang="en". */
+  function englishData(text) {
+    return markup(I18N.language === "en" ? esc(text) : '<span lang="en">' + esc(text) + "</span>");
+  }
+
+  /* A line inside another line's markup: on an English page its text as it is; elsewhere a name in tName's span
+   * (translate="no") and English in a span marked lang="en". */
+  function inLine(line) {
+    if (I18N.language === "en") {
+      return markup(esc(line.text));
+    }
+    if (line.name) {
+      return tName(line.text);
+    }
+    return markup(line.lang && line.lang !== I18N.language ? '<span lang="' + esc(line.lang) + '">' + esc(line.text) + "</span>" : esc(line.text));
+  }
+
+  /* tPlural's form for count as a line: { text, lang }, the language it came from beside it (#100). */
+  function tPluralLine(key, count, values) {
+    var found = lookupText(key);
+    if (!found || !found.value || typeof found.value !== "object") {
+      return { text: key, lang: "en" };
+    }
+    var all = { count: count };
+    Object.keys(values || {}).forEach(function (name) {
+      all[name] = values[name];
+    });
+    return { text: fillText(found.value[pluralCategory(found.lang, count)] || found.value.other || "", all), lang: found.lang };
+  }
+
+  /* esc() undone: the text of markup that is only escaped text (an English page's line). */
+  function unesc(html) {
+    return String(html).replace(/&(amp|lt|gt|quot|#39);/g, function (whole, name) {
+      return { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" }[name];
+    });
+  }
+
+  /* A line of markup ({ html, lang }, from tHtmlLine) in an element that shows a sentence the page writes as it goes (the status
+   * line, a line under a field). On an English page its text, one text node, as before #100; in Gates' English the status line in
+   * capitals (caps), which gates.js sets in sentence case as it always did ("Saved night city"; #101 retires that re-casing). On
+   * another language's page its markup (the monitor's English in a span marked lang="en"), and the element marked lang="en"
+   * when the sentence itself is English. */
+  function writeHtmlLine(el, line, caps) {
+    if (I18N.language === "en") {
+      var text = unesc(line.html);
+      el.textContent = caps && gatesLook() ? FMT.upper(text, "en") : text;
+    } else {
+      el.innerHTML = line.html;
+    }
+    markLineLang(el, line.lang);
   }
 
   // ── The update buttons' words (#97) ─────────────────────────────────────────────
@@ -2946,7 +2997,8 @@
    * be lines (tLine): the value is its element's own text, which a theme's entrance types. */
   function kvGrid(pairs, cls) {
     return '<div class="nm-kv-grid' + (cls ? " " + cls : "") + '">' + pairs.map(function (row) {
-      return '<div class="nm-kv"><span' + (row[3] ? ' title="' + esc(row[3]) + '"' : "") + lineAttrs(row[0]) + ">" + esc(lineText(row[0])) + "</span><b" +
+      return '<div class="nm-kv"><span' + (row[5] ? ' class="' + esc(row[5]) + '"' : "") + (row[3] ? ' title="' + esc(row[3]) + '"' : "") + lineAttrs(row[0]) + ">" +
+        esc(lineText(row[0])) + "</span><b" +
         (row[4] ? ' class="' + esc(row[4]) + '"' : "") + (row[2] ? ' data-pending="" aria-hidden="true"' : "") + lineAttrs(row[1]) + ">" + esc(lineText(row[1])) + "</b></div>";
     }).join("") + "</div>";
   }
@@ -4101,20 +4153,104 @@
 
   /* A row's words: plain text, escaped, or markup this file built (a catalog text through tHtml, #97's update row). */
   function htmlOf(value) {
-    return isMarkup(value) ? value.html : esc(value);
+    return isMarkup(value) ? value.html : esc(lineText(value));
+  }
+
+  /* A row's words' attributes: a line's (lang="en", translate="no" on another language's page); none for markup, which marks itself. */
+  function attrsOf(value) {
+    return isMarkup(value) ? "" : lineAttrs(value);
+  }
+
+  /* Text in the look's case where CSS cannot set it (a list's choices, a box's placeholder, #100): in the line's language's
+   * capitals outside Gates, as stored in Gates. */
+  function lookCase(line) {
+    return gatesLook() ? line.text : FMT.upper(line.text, line.lang);
+  }
+
+  // The switches' words (#100), which Nostromo and Night City set in capitals.
+  function switchLine(on) {
+    return on ? tLine("settings.switch.on") : tLine("settings.switch.off");
+  }
+
+  // The Scoped rows list's choices, by value. One literal key a line (the UPDATE_REFUSED pattern).
+  var SCOPED_ROWS_WORDS = {
+    auto: function () { return tLine("settings.row.show_scoped_rows.auto"); },
+    always: function () { return tLine("settings.row.show_scoped_rows.always"); },
+    never: function () { return tLine("settings.row.show_scoped_rows.never"); }
+  };
+
+  /* A list's choice as a line, by the list's setting and the choice's value: a number of minutes, the calendar month or a day of
+   * it, a Scoped rows choice; a value the page has no words for as it is. */
+  function optionLine(key, value) {
+    value = String(value);
+    if (key === "poll_interval_ms") {
+      var minutes = Math.round(Number(value) / 60000);
+      return tPluralLine("settings.row.poll_interval_ms.minutes", minutes, { count: fmtInt(minutes) });
+    }
+    if (key === "billing_day") {
+      return value === "" ? tLine("settings.row.billing_day.calendar") : tLine("settings.row.billing_day.day", { day: fmtInt(value) });
+    }
+    if (key === "show_scoped_rows" && Object.prototype.hasOwnProperty.call(SCOPED_ROWS_WORDS, value)) {
+      return SCOPED_ROWS_WORDS[value]();
+    }
+    return bareLine(value);
+  }
+
+  /* A list's choices: <option>s in the look's case, an English one marked lang="en" on another language's page. */
+  function optionsHtml(key, values) {
+    return values.map(function (value) {
+      var line = optionLine(key, value);
+      return '<option value="' + esc(value) + '"' + lineLangAttr(line.lang) + ">" + esc(lookCase(line)) + "</option>";
+    }).join("");
+  }
+
+  // The words inside an empty box, by its setting: the detected price, and a cap that is off. One literal key a line.
+  var PLACEHOLDERS = {
+    plan_price_override: function () { return tLine("settings.row.plan_price_override.placeholder"); },
+    guard_session_cap: function () { return tLine("settings.guard.cap_placeholder"); },
+    guard_weekly_cap: function () { return tLine("settings.guard.cap_placeholder"); },
+    guard_scoped_cap: function () { return tLine("settings.guard.cap_placeholder"); }
+  };
+
+  /* What CSS cannot case (#100): a list's choices (the open list is the browser's own popup, which may not take the theme's
+   * text-transform) and a box's placeholder (an attribute) are written in the look's case, and again when the look changes:
+   * in capitals outside Gates, as stored in Gates. English on another language's page is marked lang="en" (an option, a box).
+   * Only what changes is written. The Language list (#87, no data-key) names each language in itself and is left alone. */
+  function syncOptions(main) {
+    main.querySelectorAll("select[data-key]").forEach(function (select) {
+      var key = select.getAttribute("data-key");
+      Array.prototype.forEach.call(select.options, function (option) {
+        var line = optionLine(key, option.value);
+        var text = lookCase(line);
+        if (option.textContent !== text) {
+          option.textContent = text;
+        }
+        markLineLang(option, line.lang);
+      });
+    });
+    main.querySelectorAll("input[data-key][placeholder]").forEach(function (input) {
+      var key = input.getAttribute("data-key");
+      if (Object.prototype.hasOwnProperty.call(PLACEHOLDERS, key)) {
+        var line = PLACEHOLDERS[key]();
+        var text = lookCase(line);
+        if (input.getAttribute("placeholder") !== text) {
+          input.setAttribute("placeholder", text);
+        }
+        markLineLang(input, line.lang);
+      }
+    });
   }
 
   function toggleRow(key, title, desc, attrs, descId) {
-    return '<label class="nm-row-set"><span><span class="t">' + htmlOf(title) + '</span><span class="d"' + (descId ? ' id="' + descId + '"' : "") + ">" + htmlOf(desc) +
+    var off = switchLine(false);
+    return '<label class="nm-row-set"><span><span class="t"' + attrsOf(title) + ">" + htmlOf(title) + '</span><span class="d"' + (descId ? ' id="' + descId + '"' : "") + attrsOf(desc) + ">" + htmlOf(desc) +
       '</span></span><span class="nm-toggle"><input type="checkbox" data-key="' + esc(key) + '" data-kind="bool"' + (attrs || "") + '><span class="box" aria-hidden="true"></span><span class="lbl" data-lbl-for="' +
-      esc(key) + '">OFF</span></span></label>';
+      esc(key) + '"' + lineAttrs(off) + ">" + esc(off.text) + "</span></span></label>";
   }
 
-  function selectRow(key, title, desc, options) {
-    return '<label class="nm-row-set"><span><span class="t">' + esc(title) + '</span><span class="d">' + esc(desc) +
-      '</span></span><select class="nm-select" data-key="' + esc(key) + '">' + options.map(function (o) {
-        return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + "</option>";
-      }).join("") + "</select></label>";
+  function selectRow(key, title, desc, values) {
+    return '<label class="nm-row-set"><span><span class="t"' + attrsOf(title) + ">" + htmlOf(title) + '</span><span class="d"' + attrsOf(desc) + ">" + htmlOf(desc) +
+      '</span></span><select class="nm-select" data-key="' + esc(key) + '">' + optionsHtml(key, values) + "</select></label>";
   }
 
   /* The Language setting (#87). Shown once a second language is offered: with English alone there is nothing to choose
@@ -4155,58 +4291,99 @@
 
   function alertsCard() {
     var dependent = ' data-needs-alerts="1"';
-    return '<section class="nm-card wide" aria-label="Alerts" data-card="alerts"><div class="nm-card-in">' +
-      '<div class="nm-card-t"><h2 class="nm-ttl">Alerts</h2><span class="nm-meta-t">Windows notifications from the tray</span></div><div class="nm-set" id="alerts-set">' +
-      toggleRow("alerts_enabled", "Alerts", "Show a Windows notice when a limit reaches a level or starts over. Off silences every alert below.") +
-      '<div class="nm-row-set is-stack"><span><span class="t">Levels</span><span class="d">A notice appears the first time a limit reaches each level in its window. One to five levels, each from 1 to 100.</span></span>' +
-      '<div class="nm-levels"><div class="nm-chips" id="alert-chips" role="list" aria-label="Alert levels"></div>' +
-      '<div class="nm-addlevel"><label class="nm-sr" for="alert-add">New level, percent</label>' +
-      '<input class="nm-input" id="alert-add" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="95" data-fid="alert-add"' + dependent + '>' +
-      '<button class="nm-btn" type="button" data-action="alert-add" data-fid="alert-add-btn"' + dependent + ">Add level</button></div>" +
+    var title = tLine("settings.alerts.title");
+    var meta = tLine("settings.alerts.meta");
+    var levels = tLine("settings.alerts.levels.title");
+    var levelsHelp = tLine("settings.alerts.levels.help", { min: fmtInt(PERCENT_MIN), max: fmtInt(PERCENT_MAX) });
+    var quiet = tLine("settings.alerts.quiet.title");
+    var quietHelp = tLine("settings.alerts.quiet.help");
+    var off = switchLine(false);
+    return '<section class="nm-card wide" aria-label="' + esc(title.text) + '" data-card="alerts"><div class="nm-card-in">' +
+      '<div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + ">" + esc(title.text) + '</h2><span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) +
+      '</span></div><div class="nm-set" id="alerts-set">' +
+      toggleRow("alerts_enabled", tLine("settings.row.alerts_enabled.title"), tLine("settings.row.alerts_enabled.help")) +
+      '<div class="nm-row-set is-stack"><span><span class="t"' + lineAttrs(levels) + ">" + esc(levels.text) + '</span><span class="d"' + lineAttrs(levelsHelp) + ">" +
+      esc(levelsHelp.text) + "</span></span>" +
+      '<div class="nm-levels"><div class="nm-chips" id="alert-chips" role="list" aria-label="' + esc(t("settings.alerts.levels.label")) + '"></div>' +
+      '<div class="nm-addlevel"><label class="nm-sr" for="alert-add">' + tHtml("settings.alerts.levels.new") + "</label>" +
+      '<input class="nm-input" id="alert-add" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="95" data-fid="alert-add"' + dependent + ">" +
+      '<button class="nm-btn" type="button" data-action="alert-add" data-fid="alert-add-btn"' + dependent + ">" + tHtml("settings.alerts.levels.add") + "</button></div>" +
       errLine("alert_thresholds") + "</div></div>" +
-      toggleRow("alert_on_threshold", "Level reached", "Notify when a limit reaches one of the levels above.", dependent) +
-      toggleRow("alert_on_reset", "Limit reset", "Notify when a limit window starts over.", dependent) +
-      toggleRow("alert_on_credits", "Usage credits in use", "Notify, at most once a day, when usage credits start being spent. That is real money.", dependent) +
-      '<div class="nm-row-set"><span><span class="t">Quiet hours</span><span class="d">No notices between these times. They may cross midnight.</span></span>' +
-      '<span class="nm-quiet"><label class="nm-toggle"><input type="checkbox" data-quiet="on"' + dependent + '><span class="box" aria-hidden="true"></span><span class="lbl" data-lbl-quiet="1">OFF</span></label>' +
-      '<label class="nm-sr" for="quiet-start">Quiet hours start</label><input class="nm-input is-time" type="time" id="quiet-start" data-quiet="start" value="22:00"' + dependent + ">" +
-      '<span class="nm-quiet-to">to</span>' +
-      '<label class="nm-sr" for="quiet-end">Quiet hours end</label><input class="nm-input is-time" type="time" id="quiet-end" data-quiet="end" value="07:00"' + dependent + "></span></div>" +
+      toggleRow("alert_on_threshold", tLine("settings.row.alert_on_threshold.title"), tLine("settings.row.alert_on_threshold.help"), dependent) +
+      toggleRow("alert_on_reset", tLine("settings.row.alert_on_reset.title"), tLine("settings.row.alert_on_reset.help"), dependent) +
+      toggleRow("alert_on_credits", tLine("settings.row.alert_on_credits.title"), tLine("settings.row.alert_on_credits.help"), dependent) +
+      '<div class="nm-row-set"><span><span class="t"' + lineAttrs(quiet) + ">" + esc(quiet.text) + '</span><span class="d"' + lineAttrs(quietHelp) + ">" +
+      esc(quietHelp.text) + "</span></span>" +
+      '<span class="nm-quiet"><label class="nm-toggle"><input type="checkbox" data-quiet="on"' + dependent + '><span class="box" aria-hidden="true"></span><span class="lbl" data-lbl-quiet="1"' +
+      lineAttrs(off) + ">" + esc(off.text) + "</span></label>" +
+      quietRangeHtml('<label class="nm-sr" for="quiet-start">' + tHtml("settings.alerts.quiet.start") + '</label><input class="nm-input is-time" type="time" id="quiet-start" data-quiet="start" value="22:00"' + dependent + ">",
+        '<label class="nm-sr" for="quiet-end">' + tHtml("settings.alerts.quiet.end") + '</label><input class="nm-input is-time" type="time" id="quiet-end" data-quiet="end" value="07:00"' + dependent + ">") +
+      "</span></div>" +
       errLine("alert_quiet_hours") + "</div></div></section>";
+  }
+
+  /* The quiet hours' two time boxes in their sentence (settings.alerts.quiet.range, "{start} to {end}"): each run of words around
+   * the boxes in a span.nm-quiet-to of its own, trimmed, so a language may put words before, between or after them. */
+  function quietRangeHtml(startHtml, endHtml) {
+    var line = tLine("settings.alerts.quiet.range", { start: "\u0001", end: "\u0002" });
+    return line.text.split(/(\u0001|\u0002)/).map(function (part) {
+      if (part === "\u0001" || part === "\u0002") {
+        return part === "\u0001" ? startHtml : endHtml;
+      }
+      var words = part.trim();
+      return words ? '<span class="nm-quiet-to"' + lineLangAttr(line.lang) + ">" + esc(words) + "</span>" : "";
+    }).join("");
   }
 
   function settingsPage(main) {
     if (S.formKey !== "settings") {
       S.formKey = "settings";
       S.sig = "";
+      var themeTitle = tLine("settings.theme.title");
+      var widgets = tLine("settings.widgets.title");
+      var widgetsMeta = tLine("settings.widgets.meta");
+      var data = tLine("settings.data.title");
+      var dataMeta = tLine("settings.data.meta");
+      var system = tLine("settings.system.title");
+      var systemMeta = tLine("settings.system.meta");
+      var billing = tLine("settings.row.billing_day.title");
+      var billingHelp = tLine("settings.row.billing_day.help");
+      var price = tLine("settings.row.plan_price_override.title");
+      var hint = planHintLine();
+      var days = Array.from({ length: 31 }, function (_, i) { return i + 1; });
       main.innerHTML = pageHead("settings") +
         '<div class="nm-pgrid">' +
-        '<section class="nm-card wide" aria-label="Theme" data-card="theme"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl">Theme</h2><span class="nm-meta-t" id="set-theme-meta"></span></div>' +
+        '<section class="nm-card wide" aria-label="' + esc(themeTitle.text) + '" data-card="theme"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(themeTitle) + ">" +
+        esc(themeTitle.text) + '</h2><span class="nm-meta-t" id="set-theme-meta"></span></div>' +
         '<div class="nm-themes" id="set-themes"></div><div id="set-mode" class="nm-actions" hidden></div><div class="nm-variants" id="set-accents"></div></div></section>' +
-        '<section class="nm-card" aria-label="Widgets and display" data-card="widgets"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl">Widgets &amp; display</h2><span class="nm-meta-t">floating and taskbar</span></div><div class="nm-set">' +
+        '<section class="nm-card" aria-label="' + esc(t("settings.widgets.label")) + '" data-card="widgets"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(widgets) + ">" +
+        esc(widgets.text) + '</h2><span class="nm-meta-t"' + lineAttrs(widgetsMeta) + ">" + esc(widgetsMeta.text) + '</span></div><div class="nm-set">' +
         languageRow() +
-        toggleRow("show_floating", "Floating widget", "Show the always-on-top widget on the desktop.") +
-        toggleRow("show_taskbar", "Taskbar strip", "Show the strip beside the clock.") +
-        toggleRow("float_transparent_bg", "Transparent widget", "No plate behind the floating widget.") +
-        toggleRow("float_text_fx", "Widget text effects", "Glow and flicker on the floating widget.") +
-        toggleRow("taskbar_transparent_bg", "Transparent strip", "No plate behind the taskbar strip.") +
-        toggleRow("taskbar_text_fx", "Strip text effects", "Glow on the taskbar strip.") +
-        toggleRow("hide_floating_in_fullscreen", "Hide in fullscreen", "Hide the floating widget while an app is fullscreen.") +
-        selectRow("show_scoped_rows", "Scoped rows", "Show rows for scoped limits on the widget.", [["auto", "AUTO"], ["always", "ALWAYS"], ["never", "NEVER"]]) +
-        toggleRow("reduce_motion", "Reduce motion", "Stop the boot sequences, page entrances, hover effects (here and on the desktop widgets), flicker, blinking and the rotating comparison.") +
+        toggleRow("show_floating", tLine("settings.row.show_floating.title"), tLine("settings.row.show_floating.help")) +
+        toggleRow("show_taskbar", tLine("settings.row.show_taskbar.title"), tLine("settings.row.show_taskbar.help")) +
+        toggleRow("float_transparent_bg", tLine("settings.row.float_transparent_bg.title"), tLine("settings.row.float_transparent_bg.help")) +
+        toggleRow("float_text_fx", tLine("settings.row.float_text_fx.title"), tLine("settings.row.float_text_fx.help")) +
+        toggleRow("taskbar_transparent_bg", tLine("settings.row.taskbar_transparent_bg.title"), tLine("settings.row.taskbar_transparent_bg.help")) +
+        toggleRow("taskbar_text_fx", tLine("settings.row.taskbar_text_fx.title"), tLine("settings.row.taskbar_text_fx.help")) +
+        toggleRow("hide_floating_in_fullscreen", tLine("settings.row.hide_floating_in_fullscreen.title"), tLine("settings.row.hide_floating_in_fullscreen.help")) +
+        selectRow("show_scoped_rows", tLine("settings.row.show_scoped_rows.title"), tLine("settings.row.show_scoped_rows.help"), ["auto", "always", "never"]) +
+        toggleRow("reduce_motion", tLine("settings.row.reduce_motion.title"), tLine("settings.row.reduce_motion.help")) +
         "</div></div></section>" +
-        '<section class="nm-card" aria-label="Data and plan" data-card="data-plan"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl">Data &amp; plan</h2><span class="nm-meta-t">how often, and what you pay</span></div><div class="nm-set">' +
-        selectRow("poll_interval_ms", "Fetch usage every", "How often the usage API is asked. The minimum is one minute.", POLL_CHOICES) +
-        '<label class="nm-row-set"><span><span class="t">Billing day</span><span class="d">The day of the month your billing cycle starts. Blank uses the calendar month.</span></span>' +
-        '<select class="nm-select" data-key="billing_day" aria-describedby="err-billing_day"><option value="">CALENDAR MONTH</option>' +
-        Array.from({ length: 31 }, function (_, i) { return '<option value="' + (i + 1) + '">DAY ' + (i + 1) + "</option>"; }).join("") + "</select></label>" + errLine("billing_day") +
-        '<label class="nm-row-set"><span><span class="t">Plan price override</span><span class="d" id="plan-hint">' + esc(planHintText()) + "</span></span>" +
-        '<input class="nm-input" type="number" data-key="plan_price_override" min="0.01" max="10000" step="0.01" placeholder="AUTO" inputmode="decimal" aria-describedby="plan-hint err-plan_price_override"></label>' + errLine("plan_price_override") +
-        '</div><div class="nm-actions"><button class="nm-btn" type="button" data-action="refresh">Refresh now</button></div></div></section>' +
+        '<section class="nm-card" aria-label="' + esc(t("settings.data.label")) + '" data-card="data-plan"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(data) + ">" +
+        esc(data.text) + '</h2><span class="nm-meta-t"' + lineAttrs(dataMeta) + ">" + esc(dataMeta.text) + '</span></div><div class="nm-set">' +
+        selectRow("poll_interval_ms", tLine("settings.row.poll_interval_ms.title"), tLine("settings.row.poll_interval_ms.help"), POLL_CHOICES) +
+        '<label class="nm-row-set"><span><span class="t"' + lineAttrs(billing) + ">" + esc(billing.text) + '</span><span class="d"' + lineAttrs(billingHelp) + ">" +
+        esc(billingHelp.text) + "</span></span>" +
+        '<select class="nm-select" data-key="billing_day" aria-describedby="err-billing_day">' + optionsHtml("billing_day", [""].concat(days)) + "</select></label>" + errLine("billing_day") +
+        '<label class="nm-row-set"><span><span class="t"' + lineAttrs(price) + ">" + esc(price.text) + '</span><span class="d" id="plan-hint"' + lineAttrs(hint) + ">" + esc(hint.text) + "</span></span>" +
+        '<input class="nm-input" type="number" data-key="plan_price_override" min="0.01" max="10000" step="0.01" placeholder="' + esc(lookCase(PLACEHOLDERS.plan_price_override())) +
+        '" inputmode="decimal" aria-describedby="plan-hint err-plan_price_override"></label>' + errLine("plan_price_override") +
+        '</div><div class="nm-actions"><button class="nm-btn" type="button" data-action="refresh">' + tHtml("settings.data.refresh") + "</button></div></div></section>" +
         alertsCard() +
         guardCard() +
-        '<section class="nm-card wide" aria-label="System" data-card="system"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl">System</h2><span class="nm-meta-t">start-up and updates</span></div><div class="nm-set">' +
-        toggleRow("launch_on_startup", "Start with Windows", startupHintText(), "", "startup-hint") +
+        '<section class="nm-card wide" aria-label="' + esc(system.text) + '" data-card="system"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(system) + ">" +
+        esc(system.text) + '</h2><span class="nm-meta-t"' + lineAttrs(systemMeta) + ">" + esc(systemMeta.text) + '</span></div><div class="nm-set">' +
+        toggleRow("launch_on_startup", tLine("settings.row.launch_on_startup.title"), startupHintLine(), "", "startup-hint") +
         toggleRow("check_updates", markup(tHtml("settings.update.row.label")), markup(tHtml("settings.update.row.help"))) +
         '</div><div class="nm-actions" id="set-update-actions"><button class="nm-btn" type="button" data-action="check-update">' +
         tHtml("settings.update.button.check") + "</button>" +
@@ -4218,6 +4395,7 @@
         '<p class="nm-status" id="set-status" role="status" aria-live="polite"></p>';
       if (!S.setup.busy) {
         S.setup.result = null;                            // what the last click said belongs to that visit
+        S.setup.failure = null;
       }
       S.guardAt = 0;
       syncSettings(main);
@@ -4244,10 +4422,7 @@
         if (!editing) {
           el.checked = !!value;
         }
-        var lbl = main.querySelector('[data-lbl-for="' + key + '"]');
-        if (lbl) {
-          lbl.textContent = el.checked ? "ON" : "OFF";
-        }
+        writeLine(main.querySelector('[data-lbl-for="' + key + '"]'), switchLine(el.checked));
       } else if (editing) {
         return;
       } else if (key === "billing_day" || key === "plan_price_override") {
@@ -4255,9 +4430,8 @@
       } else if (key === "poll_interval_ms") {
         var has = Array.prototype.some.call(el.options, function (o) { return o.value === String(value); });
         if (!has) {
-          var option = document.createElement("option");
-          option.value = String(value);
-          option.textContent = Math.round(Number(value) / 60000) + " MIN";
+          var option = document.createElement("option");     // a value the list does not offer (set by hand): syncOptions words it
+          option.setAttribute("value", String(value));
           el.appendChild(option);
         }
         el.value = String(value);
@@ -4265,6 +4439,7 @@
         el.value = value === null || value === undefined ? "" : String(value);
       }
     });
+    syncOptions(main);
     syncHints(main);
     syncThemePicker(main);
     syncAlerts(main);
@@ -4292,23 +4467,25 @@
   }
 
   /* The hint beside the override names the detected price, never the override: that is what a blank field goes back to. */
-  function planHintText() {
+  function planHintLine() {
     var plan = planFromState();
-    var detected = plan.price !== null ? plan.name + ", " + fmtPlanPrice(plan.price) + " a month" : "no price known";
-    return "USD a month. Blank uses the detected price (" + detected + ").";
+    var s = st();
+    return plan.price !== null
+      ? tLine("settings.row.plan_price_override.hint_known", { plan: planWords(s && s.plan), price: fmtPlanPrice(plan.price) })
+      : tLine("settings.row.plan_price_override.hint_unknown");
   }
 
-  function startupHintText() {
-    return S.data && S.data.dev ? "Dev instance: this is not saved to Windows." : "Run the monitor when you sign in.";
+  function startupHintLine() {
+    return S.data && S.data.dev ? tLine("settings.row.launch_on_startup.help_dev") : tLine("settings.row.launch_on_startup.help");
   }
 
   /* Words that follow the state. The page can be drawn before the first state, and a first sign-in or a new plan changes the plan
    * under a page that is open. Each is written only when it changes. */
   function syncHints(main) {
-    [["#plan-hint", planHintText()], ["#startup-hint", startupHintText()]].forEach(function (pair) {
+    [["#plan-hint", planHintLine()], ["#startup-hint", startupHintLine()]].forEach(function (pair) {
       var hint = $(pair[0], main);
-      if (hint && hint.textContent !== pair[1]) {
-        hint.textContent = pair[1];
+      if (hint && hint.textContent !== pair[1].text) {
+        writeLine(hint, pair[1]);
       }
     });
   }
@@ -4322,10 +4499,11 @@
     var enabled = !S.settings || S.settings.alerts_enabled !== false;
     var chips = $("#alert-chips", main);
     if (chips) {
+      var none = tLine("settings.alerts.levels.none");
       var html = alertLevels().map(function (v) {
         return '<span class="nm-tchip" role="listitem"><b>' + esc(FMT.percent(String(v))) + '</b><button type="button" data-action="alert-remove" data-level="' + v + '" data-fid="alert-rm-' + v +
-          '" aria-label="Remove the ' + v + ' percent level"' + (enabled ? "" : " disabled") + ' data-needs-alerts="1">&times;</button></span>';
-      }).join("") || '<span class="nm-note">No levels set</span>';
+          '" aria-label="' + esc(t("settings.alerts.levels.remove", { level: fmtInt(v) })) + '"' + (enabled ? "" : " disabled") + ' data-needs-alerts="1">&times;</button></span>';
+      }).join("") || '<span class="nm-note"' + lineAttrs(none) + ">" + esc(none.text) + "</span>";
       if (chips.getAttribute("data-sig") !== html) {
         chips.setAttribute("data-sig", html);
         replaceHtml(chips, html);
@@ -4341,10 +4519,7 @@
     if (on && document.activeElement !== on) {
       on.checked = !!qh;
     }
-    var lbl = $("[data-lbl-quiet]", main);
-    if (lbl) {
-      lbl.textContent = qh ? "ON" : "OFF";
-    }
+    writeLine($("[data-lbl-quiet]", main), switchLine(!!qh));
     if (qh && start && document.activeElement !== start) {
       start.value = qh.start;
     }
@@ -4362,22 +4537,34 @@
 
   /* A number setting that may be left blank: a blank field is "off" (guard caps) or the default (the stagger). */
   function capRow(key, title, desc, placeholder, min, max) {
-    return '<label class="nm-row-set"><span><span class="t">' + esc(title) + '</span><span class="d" id="desc-' + key + '">' + esc(desc) +
-      '</span></span><input class="nm-input" type="number" data-key="' + key + '" min="' + min + '" max="' + max + '" step="1" placeholder="' + esc(placeholder) +
+    var hint = typeof placeholder === "string" ? placeholder : lookCase(placeholder);
+    return '<label class="nm-row-set"><span><span class="t"' + attrsOf(title) + ">" + htmlOf(title) + '</span><span class="d" id="desc-' + key + '"' + attrsOf(desc) + ">" + htmlOf(desc) +
+      '</span></span><input class="nm-input" type="number" data-key="' + key + '" min="' + min + '" max="' + max + '" step="1" placeholder="' + esc(hint) +
       '" inputmode="numeric" aria-describedby="desc-' + key + " err-" + key + '"></label>' + errLine(key);
   }
 
   /* The Settings card. Its two blocks are filled by syncGuard: the live status and the one-click setup. */
   function guardCard() {
-    return '<section class="nm-card wide" aria-label="Usage guard" data-card="guard"><div class="nm-card-in">' +
-      '<div class="nm-card-t"><h2 class="nm-ttl">Usage guard</h2><span class="nm-meta-t">tells working sessions to wrap up</span></div><div class="nm-set" id="guard-set">' +
-      toggleRow("guard_enabled", "Arm the guard", GUARD_EXPLAIN) +
-      capRow("guard_session_cap", "Session cap", "Percent of the 5-hour session limit, 1 to 100. Blank leaves it unwatched.", "OFF", 1, 100) +
-      capRow("guard_weekly_cap", "Weekly cap", "Percent of the weekly limit, 1 to 100. Blank leaves it unwatched.", "OFF", 1, 100) +
-      capRow("guard_scoped_cap", "Model weekly cap", "Percent of a model’s own weekly limit, such as Fable’s, 1 to 100. Blank leaves it unwatched.", "OFF", 1, 100) +
-      capRow("guard_resume_stagger_s", "Stagger", "Seconds between waking the sessions that wait, so they do not all start at once. 0 to 600.", "120", 0, 600) +
-      '<div class="nm-row-set is-stack"><span><span class="t">Status</span></span><div id="guard-live"></div></div>' +
-      '<div class="nm-row-set is-stack"><span><span class="t">One-click setup</span><span class="d">Adds the hooks and the MCP tool to Claude Code for you. Your other settings keep their values, a backup is kept, and the file is saved in a standard layout.</span></span>' +
+    var title = tLine("settings.guard.title");
+    var meta = tLine("settings.guard.meta");
+    var status = tLine("settings.guard.status.title");
+    var setup = tLine("settings.guard.setup.title");
+    return '<section class="nm-card wide" aria-label="' + esc(title.text) + '" data-card="guard"><div class="nm-card-in">' +
+      '<div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + ">" + esc(title.text) + '</h2><span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) +
+      '</span></div><div class="nm-set" id="guard-set">' +
+      toggleRow("guard_enabled", tLine("settings.guard.row.guard_enabled.title"), tLine("settings.guard.row.guard_enabled.help")) +
+      capRow("guard_session_cap", tLine("settings.guard.row.guard_session_cap.title"), tLine("settings.guard.row.guard_session_cap.help", { min: fmtInt(PERCENT_MIN), max: fmtInt(PERCENT_MAX) }),
+        PLACEHOLDERS.guard_session_cap(), PERCENT_MIN, PERCENT_MAX) +
+      capRow("guard_weekly_cap", tLine("settings.guard.row.guard_weekly_cap.title"), tLine("settings.guard.row.guard_weekly_cap.help", { min: fmtInt(PERCENT_MIN), max: fmtInt(PERCENT_MAX) }),
+        PLACEHOLDERS.guard_weekly_cap(), PERCENT_MIN, PERCENT_MAX) +
+      capRow("guard_scoped_cap", tLine("settings.guard.row.guard_scoped_cap.title"),
+        markup(tHtml("settings.guard.row.guard_scoped_cap.help", { model: nameInLine(GUARD_MODEL), min: fmtInt(PERCENT_MIN), max: fmtInt(PERCENT_MAX) })),
+        PLACEHOLDERS.guard_scoped_cap(), PERCENT_MIN, PERCENT_MAX) +
+      capRow("guard_resume_stagger_s", tLine("settings.guard.row.guard_resume_stagger_s.title"),
+        tLine("settings.guard.row.guard_resume_stagger_s.help", { min: fmtInt(0), max: fmtInt(STAGGER_MAX) }), "120", 0, STAGGER_MAX) +
+      '<div class="nm-row-set is-stack"><span><span class="t"' + lineAttrs(status) + ">" + esc(status.text) + '</span></span><div id="guard-live"></div></div>' +
+      '<div class="nm-row-set is-stack"><span><span class="t"' + lineAttrs(setup) + ">" + esc(setup.text) + '</span><span class="d">' +
+      tHtml("settings.guard.setup.help", { product: nameInLine(CLAUDE_CODE) }) + "</span></span>" +
       '<div id="guard-setup"></div></div></div></div></section>';
   }
 
@@ -4418,22 +4605,36 @@
     return FMT.list(items);
   }
 
+  // The limits the guard's caps watch, as the armed story lists them (#100). One literal key a line.
+  var WATCHED_WORDS = [
+    ["session_cap", function (percent) { return tLine("settings.guard.live.watched.session", { percent: percent }); }],
+    ["weekly_cap", function (percent) { return tLine("settings.guard.live.watched.weekly", { percent: percent }); }],
+    ["scoped_cap", function (percent) { return tLine("settings.guard.live.watched.scoped", { percent: percent }); }]
+  ];
+
   /* The limits the caps watch, as words: "session at 95%". */
   function watchedWords(policy) {
     var out = [];
-    [["session_cap", "the session limit"], ["weekly_cap", "the weekly limit"], ["scoped_cap", "each model’s weekly limit"]].forEach(function (pair) {
+    WATCHED_WORDS.forEach(function (pair) {
       if (num(policy[pair[0]]) !== null) {
-        out.push(pair[1] + " at " + pctWords(policy[pair[0]]));
+        out.push(pair[1](pctWords(policy[pair[0]])));
       }
     });
     return out;
   }
 
+  /* The armed story over the limits it watches (lines, from watchedWords): the list joined as the language joins one, each
+   * item marked when it is English on another language's page. */
+  function watchingHtml(watched) {
+    return tHtml("settings.guard.live.watching", { limits: markup(listWords(watched.map(function (line) { return inLine(line).html; }))) });
+  }
+
   /* The status block as it is before the monitor has answered: the shape of the common case, so nothing moves when it does. */
   function guardLivePlaceholder() {
-    return '<div class="nm-verdict"><span class="nm-chip" data-pending="" aria-hidden="true" data-tone="neutral">ARMED</span></div>' +
-      '<p class="nm-story" data-pending="" aria-hidden="true">Watching the session limit at 95% and the weekly limit at 90%. Every watched limit is under its cap.</p>' +
-      '<div class="nm-actions"><button class="nm-btn" type="button" data-fid="guard-resume" disabled>Resume now</button></div>';
+    var chip = tLine("settings.guard.live.chip.armed");
+    return '<div class="nm-verdict"><span class="nm-chip" data-pending="" aria-hidden="true" data-tone="neutral"' + lineAttrs(chip) + ">" + esc(chip.text) + "</span></div>" +
+      '<p class="nm-story" data-pending="" aria-hidden="true">' + watchingHtml(watchedWords({ session_cap: 95, weekly_cap: 90 })) + "</p>" +
+      '<div class="nm-actions"><button class="nm-btn" type="button" data-fid="guard-resume" disabled>' + tHtml("settings.guard.live.resume") + "</button></div>";
   }
 
   /* Who of a told session heard the notice: its main conversation, and how many of its agents (#41). An entry without
@@ -4444,26 +4645,98 @@
   }
 
   function toldCount(mains, agents, sessions) {
-    var parts = [];
-    if (mains) { parts.push(plural(mains, "conversation")); }
-    if (agents) { parts.push(plural(agents, "agent")); }
-    return FMT.upper(parts.length ? parts.join(", ") : plural(sessions, "session"), "en");
-  }
-
-  function whoWords(w) {
-    if (w.main && w.agents) { return "CONVERSATION + " + FMT.upper(plural(w.agents, "agent"), "en"); }
-    if (w.main) { return "CONVERSATION"; }
-    return w.agents ? FMT.upper(plural(w.agents, "agent"), "en") + " ONLY" : "SESSION";
-  }
-
-  /* The background work a watched conversation waits for, as words: "1 WORKFLOW, 2 AGENTS" (#41). */
-  function workWords(work) {
-    if (!work || typeof work !== "object" || Array.isArray(work)) {
-      return "";
+    var talks = mains ? tPluralLine("settings.guard.count.conversations", mains, { count: fmtInt(mains) }) : null;
+    var helpers = agents ? tPluralLine("settings.guard.count.agents", agents, { count: fmtInt(agents) }) : null;
+    if (talks && helpers) {
+      return lineWith(tLine("settings.guard.count.told_both", { conversations: talks.text, agents: helpers.text }), [talks, helpers]);
     }
-    return Object.keys(work).filter(function (word) {
+    return talks || helpers || tPluralLine("settings.guard.count.sessions", sessions, { count: fmtInt(sessions) });
+  }
+
+  function whoLine(time, w) {
+    var helpers = w.agents ? tPluralLine("settings.guard.count.agents", w.agents, { count: fmtInt(w.agents) }) : null;
+    if (w.main && helpers) {
+      return lineWith(tLine("settings.guard.told.conversation_agents", { time: time, agents: helpers.text }), [helpers]);
+    }
+    if (w.main) {
+      return tLine("settings.guard.told.conversation", { time: time });
+    }
+    return helpers ? lineWith(tLine("settings.guard.told.agents_only", { time: time, agents: helpers.text }), [helpers]) :
+      tLine("settings.guard.told.session", { time: time });
+  }
+
+  // The kinds of background work a watched conversation waits for, by agent/cli.py's SPENDING words (#41), and their words (#100).
+  // One literal key a line.
+  var WORK_WORDS = {
+    workflow: function (n) { return tPluralLine("settings.guard.work.workflow", n, { count: fmtInt(n) }); },
+    agent: function (n) { return tPluralLine("settings.guard.work.agent", n, { count: fmtInt(n) }); },
+    teammate: function (n) { return tPluralLine("settings.guard.work.teammate", n, { count: fmtInt(n) }); },
+    "cloud session": function (n) { return tPluralLine("settings.guard.work.cloud_session", n, { count: fmtInt(n) }); }
+  };
+
+  /* The background work a watched conversation waits for, as a line: "1 workflow, 2 agents" (#41), a unit list in the language's
+   * join; a kind the page has no words for in the monitor's English word, marked as English. null when it waits for none. */
+  function workLine(work) {
+    if (!work || typeof work !== "object" || Array.isArray(work)) {
+      return null;
+    }
+    var parts = Object.keys(work).filter(function (word) {
       return typeof work[word] === "number" && isFinite(work[word]) && work[word] >= 1;
-    }).map(function (word) { return FMT.upper(plural(Math.round(work[word]), word), "en"); }).join(", ");
+    }).map(function (word) {
+      var n = Math.round(work[word]);
+      if (Object.prototype.hasOwnProperty.call(WORK_WORDS, word)) {
+        return WORK_WORDS[word](n);
+      }
+      return { text: tPlural("settings.guard.work.unknown", n, { count: fmtInt(n), kind: word }), lang: "en" };
+    });
+    return parts.length ? lineWith({ text: FMT.list(parts.map(lineText), "unit"), lang: I18N.language }, parts) : null;
+  }
+
+  // The guard's chips, by state (#100). One literal key a line.
+  var GUARD_CHIPS = {
+    off: function () { return tLine("settings.guard.live.chip.off"); },
+    armed: function () { return tLine("settings.guard.live.chip.armed"); },
+    holding: function () { return tLine("settings.guard.live.chip.holding"); }
+  };
+
+  /* A limit over its cap, by its name: the session and weekly limits in the catalog's words; a scoped limit's label as the
+   * monitor gives it (its English: "Fable weekly", "claude code weekly"; #102 may send the model's id instead), which Nostromo
+   * and Night City set in capitals; none at all is Limit. In Gates' English the scoped label is written in capitals, as before
+   * #100, so gates.js sets it in sentence case ("Claude code weekly") until #101 retires that re-casing. */
+  function overLine(item) {
+    var name = item && item.name;
+    var label = item && item.label;
+    if ((name === "session" || name === "weekly") && (!label || label === name)) {
+      return name === "session" ? tLine("limit.name.session") : tLine("limit.name.weekly");
+    }
+    var said = String(label || name || "");
+    if (!said) {
+      return tLine("settings.guard.live.limit");
+    }
+    return { text: I18N.language === "en" && gatesLook() ? FMT.upper(said, "en") : said, lang: "en" };
+  }
+
+  /* A session id as a row's label (a name: nm-data, as written), or "unknown session" when the monitor gave none. */
+  function sessionLabel(id) {
+    return id ? nameLine(shortId(id)) : tLine("settings.guard.live.unknown_session");
+  }
+
+  /* A session that waits, as a row's label: its folder's name and its id's first eight characters (names: nm-data), or "unknown
+   * folder" for a folder the monitor did not give. */
+  function waiterLabel(w) {
+    var folder = folderName(w.cwd);
+    var place = folder ? nameLine(folder) : tLine("settings.guard.live.unknown_folder");
+    if (!w.session_id) {
+      return place;
+    }
+    var line = lineWith(tLine("settings.guard.live.folder_session", { folder: place.text, session: shortId(w.session_id) }), [place]);
+    return folder ? nameLine(line.text) : line;
+  }
+
+  /* When a session started to wait, and what it waits for: "Since 3:47 PM · 1 workflow". */
+  function sinceLine(ms, work) {
+    var time = clockText(ms);
+    return work ? lineWith(tLine("settings.guard.live.since_work", { time: time, work: work.text }), [work]) : tLine("settings.guard.live.since", { time: time });
   }
 
   /* Off, Armed or Holding. While holding: which limits are over their caps, when the hold ends, the sessions told of it and the
@@ -4471,93 +4744,116 @@
    * works only while something waits. */
   function guardLiveHtml(v, nowMs) {
     if (!v.known) {
-      return S.guardLost ? '<p class="nm-error" role="status">The dashboard could not get the guard’s status from the monitor.</p>' : guardLivePlaceholder();
+      return S.guardLost ? '<p class="nm-error" role="status">' + tHtml("settings.guard.live.lost") + "</p>" : guardLivePlaceholder();
     }
     if (!v.state) {
       return guardLivePlaceholder();
     }
-    var chip;
+    var chip = GUARD_CHIPS[v.state]();
+    var tone = v.state === "off" ? ' class="nm-chip" data-tone="neutral"' : v.state === "armed" ? ' class="nm-chip is-ok" data-tone="ok"' :
+      ' class="nm-chip solid is-crit" data-tone="alert"';
     var story;
     if (v.state === "off") {
-      chip = '<span class="nm-chip" data-tone="neutral">OFF</span>';
-      story = "The guard is off. Nothing is watched, and no session is told anything.";
+      story = tHtml("settings.guard.live.off");
     } else if (v.state === "armed") {
       var watched = watchedWords(v.policy);
-      chip = '<span class="nm-chip is-ok" data-tone="ok">ARMED</span>';
-      story = watched.length ? "Watching " + listWords(watched) + ". Every watched limit is under its cap." : "No cap is set, so no limit is watched. Set at least one cap above.";
+      story = watched.length ? watchingHtml(watched) : tHtml("settings.guard.live.no_caps");
     } else {
-      chip = '<span class="nm-chip solid is-crit" data-tone="alert">HOLDING</span>';
-      story = "A cap was reached. Working sessions are told once to wrap up, and sessions that wait wake when every watched limit is under its cap again.";
+      story = tHtml("settings.guard.live.holding");
     }
     var hooks = v.setup && v.setup.hooks ? v.setup.hooks.state : "";
     if (v.state !== "off" && (hooks === "missing" || hooks === "partial")) {
-      story += " The hooks are not all installed, so sessions may not be told: press Install below.";  // the guard speaks through them
+      // the guard speaks through the hooks: its own sentence, after the story's
+      story += " " + tHtml("settings.guard.live.hooks_missing", { install: t("settings.guard.setup.install") });
     }
     var rows = [];
+    var more = function (n) { return [tPluralLine("settings.guard.live.more", n, { count: fmtInt(n) }), ""]; };
     if (v.state === "holding") {
       v.over.forEach(function (item) {
-        rows.push([FMT.upper(String(item.label || item.name || "limit"), "en"), pctWords(item.percent) + " OF A " + pctWords(item.cap) + " CAP"]);
+        rows.push([overLine(item), tLine("settings.guard.live.over", { percent: pctWords(item.percent), cap: pctWords(item.cap) })]);
       });
       var left = v.resumeAt === null ? null : v.resumeAt - nowMs;
-      rows.push(["RESUMES", left === null ? "NO RESET TIME KNOWN" : clockText(v.resumeAt) + (left > 60000 ? " · IN " + fmtRemain(left) : " · NOW")]);
+      rows.push([tLine("settings.guard.live.resumes"), left === null ? tLine("settings.guard.live.resumes_unknown") : left > 60000 ?
+        tLine("settings.guard.live.resumes_at", { time: clockText(v.resumeAt), remain: fmtRemain(left, true) }) :
+        tLine("settings.guard.live.resumes_now", { time: clockText(v.resumeAt) })]);
       var heard = v.told.map(toldWho);
       var mains = heard.filter(function (w) { return w.main; }).length;
       var agents = heard.reduce(function (sum, w) { return sum + w.agents; }, 0);
       var untold = heard.filter(function (w) { return !w.main && w.agents; }).length;
-      rows.push(["TOLD THIS EPISODE", v.told.length ? toldCount(mains, agents, v.told.length) : "NONE YET"]);
+      rows.push([tLine("settings.guard.live.told"), v.told.length ? toldCount(mains, agents, v.told.length) : tLine("settings.guard.live.told_none")]);
       v.told.slice(0, GUARD_LISTED).forEach(function (t, i) {
-        rows.push([shortId(t.session_id) || "unknown session", clockText(parseTime(t.told_at)) + " · " + whoWords(heard[i])]);
+        rows.push([sessionLabel(t.session_id), whoLine(clockText(parseTime(t.told_at)), heard[i]), false, "", "", "nm-data"]);
       });
       if (v.told.length > GUARD_LISTED) {
-        rows.push(["AND " + (v.told.length - GUARD_LISTED) + " MORE", ""]);
+        rows.push(more(v.told.length - GUARD_LISTED));
       }
       if (untold) {    // it waits for its agents, so it hears at its next prompt or tool call (#41)
-        rows.push(["NOT TOLD", untold === 1 ? "1 CONVERSATION: ITS AGENTS WERE" : FMT.upper(plural(untold, "conversation"), "en") + ": THEIR AGENTS WERE"]);
+        rows.push([tLine("settings.guard.live.not_told_label"), tPluralLine("settings.guard.live.not_told", untold, { count: fmtInt(untold) })]);
       }
     }
     if (v.state !== "off" && v.watching.length) {   // they wait for their background work: woken when the guard holds (#41)
-      rows.push(["WATCHING", FMT.upper(plural(v.watching.length, "conversation"), "en")]);
+      rows.push([tLine("settings.guard.live.watching_label"), tPluralLine("settings.guard.count.conversations", v.watching.length, { count: fmtInt(v.watching.length) })]);
       v.watching.slice(0, GUARD_LISTED).forEach(function (w) {
-        var work = workWords(w && w.work);
-        rows.push([shortId(w && w.session_id) || "unknown session", "SINCE " + clockText(parseTime(w && w.since)) + (work ? " · " + work : "")]);
+        rows.push([sessionLabel(w && w.session_id), sinceLine(parseTime(w && w.since), workLine(w && w.work)), false, "", "", "nm-data"]);
       });
       if (v.watching.length > GUARD_LISTED) {
-        rows.push(["AND " + (v.watching.length - GUARD_LISTED) + " MORE", ""]);
+        rows.push(more(v.watching.length - GUARD_LISTED));
       }
     }
     if (v.state === "holding" || v.waiting.length) {
-      rows.push(["WAITING", v.waiting.length ? FMT.upper(plural(v.waiting.length, "session"), "en") : "NONE"]);
+      rows.push([tLine("settings.guard.live.waiting"), v.waiting.length ?
+        tPluralLine("settings.guard.count.sessions", v.waiting.length, { count: fmtInt(v.waiting.length) }) : tLine("settings.guard.live.waiting_none")]);
       v.waiting.slice(0, GUARD_LISTED).forEach(function (w) {
-        var folder = folderName(w.cwd) || "unknown folder";
-        rows.push([folder + (w.session_id ? " · " + shortId(w.session_id) : ""), "SINCE " + clockText(parseTime(w.since)), false, w.cwd || ""]);
+        rows.push([waiterLabel(w), sinceLine(parseTime(w.since), null), false, w.cwd || "", "", "nm-data"]);
       });
       if (v.waiting.length > GUARD_LISTED) {
-        rows.push(["AND " + (v.waiting.length - GUARD_LISTED) + " MORE", ""]);
+        rows.push(more(v.waiting.length - GUARD_LISTED));
       }
     }
     // While it is sent the button only says it is busy (aria-disabled keeps the keyboard focus on it); it is disabled when nothing waits.
     var state = S.resumeBusy ? ' aria-disabled="true"' : v.waiting.length > 0 ? "" : " disabled";
-    return '<div class="nm-verdict">' + chip + '</div><p class="nm-story" role="status">' + esc(story) + "</p>" +
+    return '<div class="nm-verdict"><span' + tone + lineAttrs(chip) + ">" + esc(chip.text) + '</span></div><p class="nm-story" role="status">' + story + "</p>" +
       (rows.length ? kvGrid(rows, "is-one") : "") +
       '<div class="nm-actions"><button class="nm-btn" type="button" data-action="guard-resume" data-fid="guard-resume"' + state + ">" +
-      (S.resumeBusy ? "Resuming…" : "Resume now") + "</button></div>";
+      (S.resumeBusy ? tHtml("settings.guard.live.resuming") : tHtml("settings.guard.live.resume")) + "</button></div>";
   }
+
+  // Where the hooks and the MCP tool stand, by the monitor's state codes (#100). One literal key a line.
+  var HOOK_WORDS = {
+    installed: function () { return tLine("settings.guard.setup.hooks_state.installed"); },
+    missing: function () { return tLine("settings.guard.setup.hooks_state.missing"); },
+    unknown: function () { return tLine("settings.guard.setup.hooks_state.unknown"); }
+  };
+  var MCP_WORDS = {
+    registered: function () { return tLine("settings.guard.setup.mcp_state.registered"); },
+    missing: function () { return tLine("settings.guard.setup.mcp_state.missing"); },
+    other: function () { return tLine("settings.guard.setup.mcp_state.other"); },
+    unknown: function () { return tLine("settings.guard.setup.mcp_state.unknown"); }
+  };
 
   function hooksWords(hooks) {
     if (!hooks) {
-      return "UNKNOWN";
+      return HOOK_WORDS.unknown();
     }
-    return hooks.state === "partial" ? "PARTLY INSTALLED (" + hooks.installed + " OF " + hooks.total + ")" : HOOK_WORDS[hooks.state] || "UNKNOWN";
+    if (hooks.state === "partial") {
+      return tLine("settings.guard.setup.hooks_state.partial", { installed: hooks.installed, total: hooks.total });
+    }
+    return entryOf(HOOK_WORDS, hooks.state, "unknown")();
+  }
+
+  function mcpWords(mcp) {
+    return entryOf(MCP_WORDS, (mcp || {}).state, "unknown")();
   }
 
   function claudeWords(claude) {
     if (!claude || !claude.found) {
-      return "NOT FOUND";
+      return tLine("settings.guard.setup.claude_state.not_found");
     }
     if (!claude.version) {
-      return "VERSION UNKNOWN";
+      return tLine("settings.guard.setup.claude_state.version_unknown");
     }
-    return claude.version + (claude.supported === false ? " · NEEDS " + claude.min_version + " OR NEWER" : "");
+    return claude.supported === false ? tLine("settings.guard.setup.claude_state.too_old", { version: claude.version, min: claude.min_version }) :
+      bareLine(String(claude.version));
   }
 
   /* What an Install or a Remove did, in the monitor's plain words: a summary of what changed or was already so and where the backup
@@ -4569,19 +4865,20 @@
     }
     var changed = Array.isArray(r.changed) ? r.changed : [];
     var said = changed.concat(Array.isArray(r.unchanged) ? r.unchanged : []).join(" ");
-    var head = r.ok ? (changed.length ? (r.action === "remove" ? "Removed." : "Installed.") : "Nothing to change.") : changed.length ? "Partly done." : "";
-    var summary = (head ? "<b>" + esc(head) + "</b> " : "") + esc(said);
+    var head = r.ok ? (changed.length ? (r.action === "remove" ? tHtml("settings.guard.setup.result.removed") : tHtml("settings.guard.setup.result.installed")) :
+      tHtml("settings.guard.setup.result.nothing")) : changed.length ? tHtml("settings.guard.setup.result.partly") : "";
+    var summary = (head ? "<b>" + head + "</b> " : "") + (said ? englishData(said).html : "");
     if (r.backup) {
-      summary += (summary ? "<br>" : "") + "Backup: " + tPath(r.backup).html;
+      summary += (summary ? "<br>" : "") + tHtml("settings.guard.setup.result.backup", { path: tPath(r.backup) });
     }
-    var notes = (Array.isArray(r.warnings) ? r.warnings : []).map(esc);
+    var notes = (Array.isArray(r.warnings) ? r.warnings : []).map(function (warning) { return englishData(warning).html; });
     if (r.manual) {
-      notes.push("To do it by hand, run: " + tPath(r.manual).html);
+      notes.push(tHtml("settings.guard.setup.result.by_hand", { command: tPath(r.manual) }));
     }
     return (summary ? '<div class="nm-callout" role="status">' + summary + "</div>" : "") +
       (notes.length ? '<div class="nm-callout is-warn" role="note">' + notes.join("<br>") + "</div>" : "") +
       (Array.isArray(r.errors) ? r.errors : []).map(function (error) {
-        return '<p class="nm-error" role="alert">' + esc(error) + "</p>";
+        return '<p class="nm-error" role="alert">' + englishData(error).html + "</p>";
       }).join("");
   }
 
@@ -4590,24 +4887,29 @@
   function guardSetupHtml(v) {
     var s = v.setup;
     var busy = S.setup.busy;
+    var hooks = tLine("settings.guard.setup.hooks");
+    var mcp = tLine("settings.guard.setup.mcp");
+    var claude = nameLine(CLAUDE_CODE);
     var rows;
     var notes = "";
     if (!s) {
-      rows = kvGrid([["HOOKS", "NOT INSTALLED", true], ["MCP TOOL", "NOT REGISTERED", true], ["CLAUDE CODE", "2.1.160", true]], "is-one");
+      rows = kvGrid([[hooks, HOOK_WORDS.missing(), true], [mcp, MCP_WORDS.missing(), true], [claude, bareLine("2.1.160"), true, "", "nm-data"]], "is-one");
     } else {
       var where = s.claude && s.claude.path ? String(s.claude.path) : "";
-      rows = kvGrid([["HOOKS", hooksWords(s.hooks)], ["MCP TOOL", MCP_WORDS[(s.mcp || {}).state] || "UNKNOWN"], ["CLAUDE CODE", claudeWords(s.claude), false, where]], "is-one");
+      var version = claudeWords(s.claude);
+      rows = kvGrid([[hooks, hooksWords(s.hooks)], [mcp, mcpWords(s.mcp)], [claude, version, false, where, version.lang === "" ? "nm-data" : ""]], "is-one");
       if (!s.available) {
-        notes += '<div class="nm-callout is-warn" role="note"><b>Setup is not available here.</b> ' + esc(s.reason || "") +
-          ' Set it up by hand instead: <a href="' + esc(LINKS.hooks) + '" data-external="1">docs/AGENT_HOOK.md</a>.</div>';
+        notes += '<div class="nm-callout is-warn" role="note"><b>' + tHtml("settings.guard.setup.unavailable") + "</b> " + (s.reason ? englishData(s.reason).html : "") + " " +
+          tHtml("settings.guard.setup.by_hand_link", { link: markup('<a href="' + esc(LINKS.hooks) + '" data-external="1">docs/AGENT_HOOK.md</a>') }) + "</div>";
       } else if (s.claude && s.claude.supported === false) {
         // Which claude: an old npm copy can come first on the PATH while another one is up to date.
-        notes += '<div class="nm-callout is-warn" role="note">Claude Code ' + esc(s.claude.version) +
-          (where ? " (" + tPath(where).html + ")" : "") + " is older than " + esc(s.claude.min_version) +
-          ", which the hooks need. Update it with " + tPath((s.claude.command || "claude") + " update").html + " first.</div>";
+        var update = tPath((s.claude.command || CLAUDE_COMMAND) + " update");
+        notes += '<div class="nm-callout is-warn" role="note">' + (where
+          ? tHtml("settings.guard.setup.too_old", { product: nameInLine(CLAUDE_CODE), version: s.claude.version, path: tPath(where), min: s.claude.min_version, command: update })
+          : tHtml("settings.guard.setup.too_old_no_path", { product: nameInLine(CLAUDE_CODE), version: s.claude.version, min: s.claude.min_version, command: update })) + "</div>";
       }
       (Array.isArray(s.errors) ? s.errors : []).forEach(function (error) {
-        notes += '<p class="nm-error" role="alert">' + esc(error) + "</p>";
+        notes += '<p class="nm-error" role="alert">' + englishData(error).html + "</p>";
       });
     }
     // A button that cannot work here is disabled; one waiting on a click is only aria-disabled, so it keeps the keyboard focus.
@@ -4615,10 +4917,15 @@
     var canRemove = !!s && (s.can_remove === undefined ? !!s.available : !!s.can_remove);
     var installState = !s || !s.available ? " disabled" : busy ? ' aria-disabled="true"' : "";
     var removeState = !canRemove ? " disabled" : busy ? ' aria-disabled="true"' : "";
+    var failure = S.setup.failure;
     return rows + notes + '<div class="nm-actions">' +
-      '<button class="nm-btn solid" type="button" data-action="guard-install" data-fid="guard-install"' + installState + ">" + (busy === "install" ? "Installing…" : "Install") + "</button>" +
-      '<button class="nm-btn" type="button" data-action="guard-remove" data-fid="guard-remove"' + removeState + ">" + (busy === "remove" ? "Removing…" : "Remove") + "</button></div>" +
-      guardResultHtml(S.setup.result) + '<p class="nm-lede">' + esc(GUARD_COST) + "</p>";
+      '<button class="nm-btn solid" type="button" data-action="guard-install" data-fid="guard-install"' + installState + ">" +
+      (busy === "install" ? tHtml("settings.guard.setup.installing") : tHtml("settings.guard.setup.install")) + "</button>" +
+      '<button class="nm-btn" type="button" data-action="guard-remove" data-fid="guard-remove"' + removeState + ">" +
+      (busy === "remove" ? tHtml("settings.guard.setup.removing") : tHtml("settings.guard.setup.remove")) + "</button></div>" +
+      guardResultHtml(S.setup.result) +
+      (failure ? '<p class="nm-error" role="alert"' + lineLangAttr(failure.lang) + ">" + failure.html + "</p>" : "") +
+      '<p class="nm-lede">' + tHtml("settings.guard.setup.cost") + "</p>";
   }
 
   /* Puts the two blocks in step with what the monitor last said. A block whose markup did not change is left alone, so a poll never
@@ -4678,11 +4985,11 @@
     syncGuard();
     api("POST", "/api/guard/resume").then(function (res) {
       S.resumeBusy = false;
-      setStatus(res.ok ? "RESUME REQUESTED" : failedText("RESUME FAILED", res), !res.ok);
+      setStatus(res.ok ? tHtmlLine("settings.status.resume_requested") : tHtmlLine("settings.status.resume_failed", { reason: failReason(res) }), !res.ok);
       pollGuard();
     }, function () {
       S.resumeBusy = false;
-      setStatus("RESUME FAILED: THE DASHBOARD LOST ITS LINK", true);
+      setStatus(tHtmlLine("settings.status.resume_lost"), true);
       syncGuard();
     });
   }
@@ -4692,17 +4999,16 @@
     if (S.setup.busy) {
       return;
     }
-    var failed = function (why) {
-      return { ok: false, action: action, changed: [], unchanged: [], backup: null, warnings: [], errors: [why], manual: null };
-    };
-    S.setup = { busy: action, result: null };
+    S.setup = { busy: action, result: null, failure: null };
     syncGuard();
     api("POST", "/api/guard/setup", { action: action }).then(function (res) {
-      S.setup = { busy: "", result: res.ok && res.data && typeof res.data === "object" ? res.data : failed("The monitor could not run setup (" + errorText(res) + ").") };
+      var done = res.ok && res.data && typeof res.data === "object";
+      S.setup = { busy: "", result: done ? res.data : null,
+        failure: done ? null : tHtmlLine("settings.guard.setup.result.failed", { reason: failReason(res) }) };
       pollGuard();
       syncGuard();
     }, function () {
-      S.setup = { busy: "", result: failed("The dashboard lost its link to the monitor.") };
+      S.setup = { busy: "", result: null, failure: tHtmlLine("settings.guard.setup.result.lost") };
       syncGuard();
     });
   }
@@ -4740,6 +5046,40 @@
     return named && named.name ? String(named.name) : null;
   }
 
+  // Gates' accents on Settings' colour buttons (#100), and its modes. One literal key a line.
+  var ACCENT_WORDS = {
+    system: function () { return tLine("settings.theme.accent.system"); },
+    blue: function () { return tLine("settings.theme.accent.blue"); },
+    teal: function () { return tLine("settings.theme.accent.teal"); },
+    purple: function () { return tLine("settings.theme.accent.purple"); },
+    rose: function () { return tLine("settings.theme.accent.rose"); },
+    orange: function () { return tLine("settings.theme.accent.orange"); },
+    green: function () { return tLine("settings.theme.accent.green"); }
+  };
+  var MODE_WORDS = {
+    system: function () { return tLine("settings.theme.mode.system"); },
+    dark: function () { return tLine("settings.theme.mode.dark"); },
+    light: function () { return tLine("settings.theme.mode.light"); }
+  };
+
+  /* A colour button's words in Settings (#100): the name the theme gives the colour (Nostromo's RAY TUBE, Night City's Blackwall:
+   * a name, which Nostromo and Night City set in capitals), else Gates' word for its accent, else the id as it is. The sidebar's
+   * buttons keep accentLabel (#98). */
+  function accentButtonLine(theme, accent) {
+    var name = accentName(theme, accent);
+    if (name !== null) {
+      return nameLine(name);
+    }
+    return Object.prototype.hasOwnProperty.call(ACCENT_WORDS, accent) ? ACCENT_WORDS[accent]() : bareLine(accent);
+  }
+
+  /* The words the status line names a colour by (Saved {setting}): the theme's name for it, else the colour's word in lower case
+   * (the sidebar's tooltip, nav.colour.title.*: Gates' "Saved teal"), else the id as it is. */
+  function accentSettingLine(theme, accent) {
+    var name = accentName(theme, accent);
+    return name !== null ? nameLine(name) : accentTipLine(accent);
+  }
+
   function accentLabel(theme, accent) {
     var name = accentName(theme, accent);
     return FMT.upper(String(name === null ? accent : name), "en");
@@ -4766,15 +5106,21 @@
       var swatches = themeSwatches(t, current).map(function (colour) {
         return '<i style="background:' + esc(colour) + '"></i>';
       }).join("");
-      return '<button type="button" class="nm-theme" data-theme-id="' + esc(t.id) + '" aria-pressed="' + (on ? "true" : "false") + '"><b>' + esc(t.name) +
-        "</b><small>" + esc(t.tagline || "") + '</small><span class="nm-swatches" aria-hidden="true">' + swatches + "</span></button>";
+      // a theme's name is a name; its tagline is the theme's own English (#102's to word)
+      return '<button type="button" class="nm-theme" data-theme-id="' + esc(t.id) + '" aria-pressed="' + (on ? "true" : "false") + '"><b' + lineAttrs(nameLine(t.name)) + ">" + esc(t.name) +
+        "</b><small" + lineLangAttr("en") + ">" + esc(t.tagline || "") + '</small><span class="nm-swatches" aria-hidden="true">' + swatches + "</span></button>";
     }).join("");
     if (cards.getAttribute("data-sig") !== cardsHtml) {
+      var loading = tLine("settings.theme.loading");
       cards.setAttribute("data-sig", cardsHtml);
-      cards.innerHTML = cardsHtml || '<p class="nm-empty">Themes load with the dashboard.</p>';
+      cards.innerHTML = cardsHtml || '<p class="nm-empty"' + lineAttrs(loading) + ">" + esc(loading.text) + "</p>";
     }
     var theme = current ? findTheme(current.id) : null;
-    meta.textContent = current ? FMT.upper(current.name, "en") + " \u00b7 " + FMT.upper(String(current.variant_name || current.variant), "en") : "";
+    // the theme's and the colour's names: the element is a name's on another language's page (no inner span: Nostromo types it)
+    writeLine(meta, current ? tLine("settings.theme.meta", { theme: current.name, variant: String(current.variant_name || current.variant) }) : bareLine(""));
+    if (I18N.language !== "en") {
+      meta.setAttribute("translate", "no");
+    }
     var seen = {};
     var accentList = [];
     ((theme && theme.variants) || []).forEach(function (v) {
@@ -4786,10 +5132,10 @@
     });
     var active = current ? accentOf(current.variant) : "";
     var accentHtml = accentList.map(function (a) {
-      var label = accentLabel(theme, a);
+      var label = accentButtonLine(theme, a);
       return '<button type="button" class="nm-btn' + (a === active ? " solid" : "") + '" data-accent="' + esc(a) + '"' +
-        (accentTitled(theme, a) ? ' title="' + esc(a) + '"' : "") + ' aria-pressed="' + (a === active ? "true" : "false") + '">' +
-        esc(label) + "</button>";
+        (accentTitled(theme, a) ? ' title="' + esc(accentTip(a)) + '"' : "") + ' aria-pressed="' + (a === active ? "true" : "false") + '"' + lineAttrs(label) + ">" +
+        esc(label.text) + "</button>";
     }).join("");
     if (accents.getAttribute("data-sig") !== accentHtml) {
       accents.setAttribute("data-sig", accentHtml);
@@ -4799,8 +5145,11 @@
     mode.hidden = !modes.length;
     if (modes.length) {
       var currentMode = S.settings.theme_mode || "system";
-      var modeHtml = '<span class="nm-status nm-mode-k">MODE</span><span class="nm-seg">' + modes.map(function (m) {
-        return '<button type="button" data-mode="' + esc(m) + '" class="' + (currentMode === m ? "on" : "") + '" aria-pressed="' + (currentMode === m ? "true" : "false") + '">' + esc(FMT.upper(m, "en")) + "</button>";
+      var modeLabel = tLine("settings.theme.mode.label");
+      var modeHtml = '<span class="nm-status nm-mode-k"' + lineAttrs(modeLabel) + ">" + esc(modeLabel.text) + '</span><span class="nm-seg">' + modes.map(function (m) {
+        var words = Object.prototype.hasOwnProperty.call(MODE_WORDS, m) ? MODE_WORDS[m]() : bareLine(m);
+        return '<button type="button" data-mode="' + esc(m) + '" class="' + (currentMode === m ? "on" : "") + '" aria-pressed="' + (currentMode === m ? "true" : "false") + '"' +
+          lineAttrs(words) + ">" + esc(words.text) + "</button>";
       }).join("") + "</span>";
       if (mode.getAttribute("data-sig") !== modeHtml) {
         mode.setAttribute("data-sig", modeHtml);
@@ -4919,12 +5268,18 @@
   }
 
   /* The copy button of one command (a key of COMMANDS). Only the button that was pressed gives the answer. */
+  // The copy buttons' names for a screen reader, by command (#100). One literal key a line.
+  var COPY_TITLES = {
+    install: function () { return t("signin.copy.title.install"); },
+    start: function () { return t("signin.copy.title.start", { product: CLAUDE_CODE }); }
+  };
+
   function copyButton(which) {
     var answer = S.copyOf === which ? S.copy : "";
-    var label = answer === "copied" ? "Copied" : answer === "select" ? "Press Ctrl+C" : "Copy";
-    var title = answer === "copied" ? "Copied to the clipboard" : answer === "select" ? "Press Ctrl+C to copy the selected command" : COPY_TITLES[which];
+    var label = answer === "copied" ? tLine("signin.copy.copied") : answer === "select" ? tLine("signin.copy.select") : tLine("signin.copy.button");
+    var title = answer === "copied" ? t("signin.copy.title.copied") : answer === "select" ? t("signin.copy.title.select") : COPY_TITLES[which]();
     return '<button class="nm-btn" type="button" data-action="copy-command" data-command="' + which + '" data-fid="signin-copy-' + which + '" aria-label="' +
-      esc(title) + '">' + esc(label) + "</button>";
+      esc(title) + '"' + lineAttrs(label) + ">" + esc(label.text) + "</button>";
   }
 
   /* A command to run, with its copy button. */
@@ -4940,35 +5295,37 @@
   function signInHelp(s, line) {
     var missing = s.status === "no_credentials";
     var busy = S.check.busy;
-    var found = S.check.failed ? CHECK_FAILED : S.check.still ? (missing ? CHECK_NONE : CHECK_STALE) : "";
+    var found = S.check.failed ? tHtmlLine("signin.check_failed") : S.check.still ?
+      (missing ? tHtmlLine("signin.check_none") : tHtmlLine("signin.check_stale")) : null;
+    var product = nameInLine(CLAUDE_CODE);
+    var check = t("signin.check");                       // the button's words, as the sentences name it
     var body;
     if (missing) {
       var steps = [
-        esc("Open PowerShell: press Start and type PowerShell."),
-        esc("Install Claude Code:") + commandRow("install") + esc("If it warns that a folder is not in your PATH, carry on. The next step does not need it."),
-        esc("Start Claude Code:") + commandRow("start") + esc("Then sign in with your Claude account in the browser that opens."),
-        esc("Come back here and press Check again.")
+        tHtml("signin.missing.step.open"),
+        tHtml("signin.missing.step.install", { product: product }) + commandRow("install") + tHtml("signin.missing.step.install_note"),
+        tHtml("signin.missing.step.start", { product: product }) + commandRow("start") + tHtml("signin.missing.step.start_note"),
+        tHtml("signin.missing.step.back", { check: check })
       ];
-      body = "<p>" + esc(SIGNIN_WHY) + "</p><ol>" + steps.map(function (step) { return "<li>" + step + "</li>"; }).join("") + "</ol><p>" + esc(SIGNIN_RENEWS) + "</p>";
+      body = "<p>" + tHtml("signin.missing.why", { product: product }) + "</p><ol>" + steps.map(function (step) { return "<li>" + step + "</li>"; }).join("") +
+        "</ol><p>" + tHtml("signin.missing.renews", { product: product }) + "</p>";
     } else {
       // An HTTP 403 (#55): Claude turned the sign-in down. Only a new sign-in fixes it, so its help asks for /login instead of
-      // a message to Claude Code.
+      // a message to Claude Code. The monitor's reason (status_detail) is its own English (#102's to word).
       var refused = s.signin_refused === 403;
-      body = (s.status_detail ? "<p>" + esc(s.status_detail) + "</p>" : "") + "<p>" +
+      body = (s.status_detail ? "<p" + lineLangAttr("en") + ">" + esc(s.status_detail) + "</p>" : "") + "<p>" +
         (refused
-          ? esc("Only a new sign-in fixes this. Run ") + codeText("claude") + esc(" in PowerShell, type ") + codeText("/login") +
-            esc(" and sign in, then press Check again.")
-          : esc("Claude Code renews the sign-in when you use it. Send it a message, or run ") + codeText("claude") +
-            esc(" in PowerShell, then press Check again.")) +
-        "</p><p>" + esc("If PowerShell says ") + codeText("claude") +
-        esc(" is not recognized, or the Claude app opens instead, run this:") + "</p>" + commandRow("start");
+          ? tHtml("signin.expired.refused", { command: tCode(CLAUDE_COMMAND), login: tCode(LOGIN_COMMAND), check: check })
+          : tHtml("signin.expired.renew", { product: product, command: tCode(CLAUDE_COMMAND), check: check })) +
+        "</p><p>" + tHtml("signin.expired.not_found", { command: tCode(CLAUDE_COMMAND) }) + "</p>" + commandRow("start");
     }
-    return '<div class="nm-msg nm-help" role="region" aria-label="Claude sign-in"><b' + (missing ? "" : lineLangAttr(line.lang)) + ">" +
-      esc(missing ? SIGNIN_HEAD : line.text) + "</b>" + body +
+    var head = missing ? tLine("signin.missing.title") : line;
+    return '<div class="nm-msg nm-help" role="region" aria-label="' + esc(t("signin.label")) + '"><b' + lineLangAttr(head.lang) + ">" +
+      esc(head.text) + "</b>" + body +
       '<div class="nm-actions"><button class="nm-btn solid" type="button" data-action="check-again" data-fid="check-again"' + (busy ? ' aria-disabled="true"' : "") + ">" +
-      (busy ? "Checking…" : "Check again") + "</button>" +
-      (missing ? '<span class="nm-links"><a href="' + esc(LINKS.readme) + '" data-external="1">More in the README</a></span>' : "") + "</div>" +
-      (found ? '<p class="nm-status" role="status">' + esc(found) + "</p>" : "") + "</div>";
+      (busy ? tHtml("signin.checking") : tHtml("signin.check")) + "</button>" +
+      (missing ? '<span class="nm-links"><a href="' + esc(LINKS.readme) + '" data-external="1">' + tHtml("signin.readme") + "</a></span>" : "") + "</div>" +
+      (found ? '<p class="nm-status" role="status"' + lineLangAttr(found.lang) + ">" + found.html + "</p>" : "") + "</div>";
   }
 
   /* Check again: asks the monitor to read the sign-in now (POST /api/refresh answers at once, the cycle runs after it) and keeps
@@ -5075,14 +5432,16 @@
     { theme: "Nostromo", families: ["Michroma", "IBM Plex Mono", "VT323"] },
     { theme: "Night City", families: ["Chakra Petch", "Rajdhani", "Share Tech Mono"] }
   ];
+  var FONT_LICENCE = "SIL Open Font License 1.1";  // the fonts' licence: a name, as written
+  var AUTHOR = "Chris Carpenter";                  // the credits' names, as written
+  var ASSISTANT = "Claude";
 
   function fontsCardBody() {
     return BUNDLED_FONTS.map(function (group) {
-      return '<p class="nm-note nm-tier">' + esc(group.theme) + '</p><ul class="nm-supp">' +
-        group.families.map(function (name) { return "<li>" + esc(name) + "</li>"; }).join("") + "</ul>";
+      return '<p class="nm-note nm-tier"' + lineAttrs(nameLine(group.theme)) + ">" + esc(group.theme) + '</p><ul class="nm-supp">' +
+        group.families.map(function (name) { return "<li" + lineAttrs(nameLine(name)) + ">" + esc(name) + "</li>"; }).join("") + "</ul>";
     }).join("") +
-      '<p class="nm-note nm-disc">Gates uses fonts from your own Windows install (Segoe UI Variable, Segoe Fluent Icons and Cascadia Mono, with Segoe UI and Consolas as fallbacks) and bundles none. ' +
-      "The licence text of each bundled font sits beside it in the app&rsquo;s fonts folder.</p>";
+      '<p class="nm-note nm-disc">' + tHtml("about.fonts.gates") + " " + tHtml("about.fonts.licence") + "</p>";
   }
 
   /* The About page is built once, not as parts, so its update banner is kept in step by hand: the slot's markup is replaced only
@@ -5108,46 +5467,52 @@
         S.supporters = null;                              // a list that failed is asked for again at this visit, not on every state
         S.supportersRequested = false;
       }
+      var authors = tLine("about.credits.authors");
+      var supporters = tLine("about.supporters.title");
+      var thanks = tLine("about.supporters.meta");
+      var loading = tLine("about.supporters.loading");
       main.innerHTML = pageHead("about") +
         '<div id="about-update" style="display:contents"></div>' +
         '<div class="nm-pgrid">' +
         card({
-          key: "about-app", title: "Claude Usage Monitor", metaHtml: '<span class="nm-meta-t" id="about-version"></span>',
-          body: '<p class="nm-lede">A local monitor for Claude Code plan limits. It reads the usage API with your existing Claude Code sign-in, ' +
-            "and your own transcripts. It never sends a model request.</p>" +
-            '<p class="nm-lede">Free and open source, under the MIT licence.</p>' +
-            '<p class="nm-note nm-disc">Cost figures are ' + BASIS + ": what the same tokens would cost at the published API prices. " +
-            "They are not amounts billed to your plan. Only the usage credits card shows real money.</p>"
+          key: "about-app", title: nameLine(APP_NAME), metaHtml: '<span class="nm-meta-t" id="about-version"></span>',
+          body: '<p class="nm-lede">' + tHtml("about.app.lede", { product: nameInLine(CLAUDE_CODE) }) + "</p>" +
+            '<p class="nm-lede">' + tHtml("about.app.licence") + "</p>" +
+            '<p class="nm-note nm-disc">' + tHtml("about.app.basis") + "</p>"
         }) +
         card({
-          key: "about-links", title: "Links", meta: "opens in your browser",
-          body: '<div class="nm-links"><a href="' + esc(LINKS.repo) + '" data-external="1">Repository on GitHub</a>' +
-            '<a href="' + esc(LINKS.bug) + '" data-external="1">Issues: report a bug</a>' +
-            '<a href="' + esc(LINKS.patreon) + '" data-external="1">Support on Patreon</a></div>'
+          key: "about-links", title: tLine("about.links.title"), meta: tLine("about.links.meta"),
+          body: '<div class="nm-links"><a href="' + esc(LINKS.repo) + '" data-external="1">' + tHtml("about.links.repo") + "</a>" +
+            '<a href="' + esc(LINKS.bug) + '" data-external="1">' + tHtml("about.links.bug") + "</a>" +
+            '<a href="' + esc(LINKS.patreon) + '" data-external="1">' + tHtml("about.links.patreon") + "</a></div>"
         }) +
         card({
-          key: "about-credits", title: "Credits", meta: "built with Claude Code",
-          body: '<div class="nm-kv nm-authors"><span>AUTHORS</span><b>CHRIS CARPENTER, WITH CLAUDE</b></div>' +
-            '<p class="nm-lede">Version 2 was built with Claude Code: Claude Opus 5.5, with Sonnet 5.5 and Haiku 5.5 subagents.</p>' +
-            '<p class="nm-lede">Version 1 was built with Claude Sonnet 4.6.</p>'
+          // the meta is Nostromo's typed text: Claude Code plain in it, never a span (#98's critic 2)
+          key: "about-credits", title: tLine("about.credits.title"), meta: tLine("about.credits.meta", { product: CLAUDE_CODE }),
+          body: '<div class="nm-kv nm-authors"><span' + lineAttrs(authors) + ">" + esc(authors.text) + "</span><b>" +
+            tHtml("about.credits.byline", { author: nameInLine(AUTHOR), assistant: nameInLine(ASSISTANT) }) + "</b></div>" +
+            '<p class="nm-lede">' + tHtml("about.credits.v2", { product: nameInLine(CLAUDE_CODE) }) + "</p>" +
+            '<p class="nm-lede">' + tHtml("about.credits.v1") + "</p>"
         }) +
-        card({ key: "about-fonts", title: "Fonts", meta: "SIL Open Font License 1.1", body: fontsCardBody() }) +
-        '<section class="nm-card wide" aria-label="Supporters" data-card="about-supporters"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl">Supporters</h2><span class="nm-meta-t" id="about-supporters-meta">Thank You</span></div>' +
-        '<div id="about-supporters"><p class="nm-empty">Loading the supporters list&hellip;</p></div></div></section>' +
+        card({ key: "about-fonts", title: tLine("about.fonts.title"), meta: nameLine(FONT_LICENCE), body: fontsCardBody() }) +
+        '<section class="nm-card wide" aria-label="' + esc(supporters.text) + '" data-card="about-supporters"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl"' +
+        lineAttrs(supporters) + ">" + esc(supporters.text) + '</h2><span class="nm-meta-t" id="about-supporters-meta"' + lineAttrs(thanks) + ">" + esc(thanks.text) + "</span></div>" +
+        '<div id="about-supporters"><p class="nm-empty"' + lineAttrs(loading) + ">" + esc(loading.text) + "</p></div></div></section>" +
         "</div>";
     }
     syncAboutBanner(main);
-    var v = $("#about-version", main);
-    if (v) {
-      v.textContent = S.data && S.data.version ? "VERSION " + S.data.version + (S.data.dev ? " · DEV" : "") : "VERSION --";
-    }
+    var version = S.data && S.data.version ? String(S.data.version) : "";
+    writeLine($("#about-version", main), !version ? tLine("about.app.version_none") :
+      S.data.dev ? tLine("about.app.version_dev", { version: version }) : tLine("about.app.version", { version: version }));
     if (!S.supportersRequested) {
       S.supportersRequested = true;
+      // a list the monitor could not read: its reason (the monitor's own words in its 200 answer's error, failReason's for a
+      // refusal), or none when the dashboard lost its link
       api("GET", "/api/supporters").then(function (res) {
-        S.supporters = res.ok ? res.data : { supporters: [], error: errorText(res) };
+        S.supporters = res.ok ? res.data : { supporters: [], error: true, reason: failReason(res) };
         renderSupporters(main);
       }, function () {
-        S.supporters = { supporters: [], error: "the dashboard lost its link" };
+        S.supporters = { supporters: [], error: true, lost: true };
         renderSupporters(main);
       });
     }
@@ -5160,25 +5525,28 @@
       return;
     }
     if (!S.supporters) {
-      box.innerHTML = '<p class="nm-empty">Loading the supporters list&hellip;</p>';
+      var loading = tLine("about.supporters.loading");
+      box.innerHTML = '<p class="nm-empty"' + lineAttrs(loading) + ">" + esc(loading.text) + "</p>";
       return;
     }
     var groups = S.supporters.tiers && S.supporters.tiers.length
       ? S.supporters.tiers
       : (S.supporters.supporters || []).length ? [{ tier: "", names: S.supporters.supporters }] : [];
-    var note = S.supporters.error ? '<p class="nm-note nm-disc">Reason: ' + esc(S.supporters.error) + "</p>" : "";
+    var said = S.supporters.error;
+    var reason = S.supporters.lost ? tHtml("about.supporters.reason_lost") : !said ? "" :
+      tHtml("about.supporters.reason", { reason: isMarkup(S.supporters.reason) ? S.supporters.reason : englishData(String(said)) });
+    var note = reason ? '<p class="nm-note nm-disc">' + reason + "</p>" : "";
     if (groups.length) {
+      // the tiers and the names are the list's own (#102's note): names, never translated
       box.innerHTML = groups.map(function (g) {
-        return (g.tier ? '<p class="nm-note nm-tier">' + esc(g.tier) + "</p>" : "") +
-          '<ul class="nm-supp">' + g.names.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("") + "</ul>";
+        return (g.tier ? '<p class="nm-note nm-tier"' + lineAttrs(nameLine(g.tier)) + ">" + esc(g.tier) + "</p>" : "") +
+          '<ul class="nm-supp">' + g.names.map(function (n) { return "<li" + lineAttrs(nameLine(n)) + ">" + esc(n) + "</li>"; }).join("") + "</ul>";
       }).join("") + note;
     } else {
-      box.innerHTML = '<p class="nm-empty">' + (S.supporters.error ? "The supporters list is unavailable right now." : "No supporters listed yet.") + "</p>" + note;
+      var empty = said ? tLine("about.supporters.unavailable") : tLine("about.supporters.none");
+      box.innerHTML = '<p class="nm-empty"' + lineAttrs(empty) + ">" + esc(empty.text) + "</p>" + note;
     }
-    var meta = $("#about-supporters-meta", main);
-    if (meta) {
-      meta.textContent = S.supporters.error ? "List unavailable" : "Thank You";
-    }
+    writeLine($("#about-supporters-meta", main), said ? tLine("about.supporters.meta_unavailable") : tLine("about.supporters.meta"));
   }
 
   function openExternal(url) {
@@ -5196,21 +5564,21 @@
 
   // ── Settings actions ────────────────────────────────────────────────────────────
 
-  function setStatus(text, isError) {
-    S.status = { text: text, error: !!isError };
+  function setStatus(line, isError) {
+    S.status = { html: line.html, lang: line.lang, error: !!isError };
     var el = $("#set-status");
     if (el) {
-      el.textContent = text;
+      writeHtmlLine(el, line, true);
       el.className = "nm-status" + (isError ? " is-err" : "");
     }
   }
 
   /* An inline message under a setting, with the field marked invalid for assistive technology. */
-  function fieldError(key, text) {
-    var line = document.getElementById("err-" + key);
-    if (line) {
-      line.textContent = text || "";
-      line.hidden = !text;
+  function fieldError(key, line) {
+    var shown = document.getElementById("err-" + key);
+    if (shown) {
+      writeHtmlLine(shown, line || { html: "", lang: "" }, false);
+      shown.hidden = !line;
     }
     var fields = document.querySelectorAll('[data-key="' + key + '"]');
     if (key === "alert_thresholds") {
@@ -5219,7 +5587,7 @@
       fields = document.querySelectorAll("#quiet-start, #quiet-end");
     }
     Array.prototype.forEach.call(fields, function (el) {
-      if (text) {
+      if (line) {
         el.setAttribute("aria-invalid", "true");
       } else {
         el.removeAttribute("aria-invalid");
@@ -5227,15 +5595,16 @@
     });
   }
 
-  /* Posts a change. Resolves true when it was saved. errKey names the line the server's refusal shows under. */
-  function saveSettings(patch, label, errKey) {
-    setStatus("SAVING " + label + "\u2026", false);
+  /* Posts a change. Resolves true when it was saved. setting is the line the status line names the change by (settingLine, a
+   * theme's or a colour's name); errKey names the line the server's refusal shows under. */
+  function saveSettings(patch, setting, errKey) {
+    setStatus(tHtmlLine("settings.status.saving", { setting: inLine(setting) }), false);
     return api("POST", "/api/settings", patch).then(function (res) {
       if (res.ok && res.data) {
         S.settings = res.data.settings || S.settings;
-        setStatus("SAVED " + label, false);
+        setStatus(tHtmlLine("settings.status.saved", { setting: inLine(setting) }), false);
         if (errKey) {
-          fieldError(errKey, "");
+          fieldError(errKey, null);
         }
         if (Object.prototype.hasOwnProperty.call(patch, "billing_day") || Object.prototype.hasOwnProperty.call(patch, "plan_price_override")) {
           invalidateStats();
@@ -5247,36 +5616,71 @@
         syncSettings($("#main"));
         return true;
       }
-      var why = errorText(res);
-      setStatus("NOT SAVED: " + FMT.upper(why, "en"), true);
+      // the monitor's own words, as errorText(res) reads them, or its HTTP status: failReason
+      var why = failReason(res);
+      setStatus(tHtmlLine("settings.status.not_saved", { reason: why }), true);
       if (errKey) {
-        fieldError(errKey, "Not saved: " + why + ".");
+        fieldError(errKey, tHtmlLine("settings.field.not_saved", { reason: why }));
       }
       syncSettings($("#main"));
       return false;
     }, function () {
-      setStatus("NOT SAVED: THE DASHBOARD LOST ITS LINK", true);
+      setStatus(tHtmlLine("settings.status.not_saved_lost"), true);
       if (errKey) {
-        fieldError(errKey, "Not saved: the dashboard lost its link to the monitor.");
+        fieldError(errKey, tHtmlLine("settings.field.lost"));
       }
       return false;
     });
   }
 
-  function labelFor(key) {
-    return GUARD_LABELS[key] || FMT.upper(String(key).replace(/_/g, " "), "en");
+  // The words the status line names each setting by (Saving {setting}…, Saved {setting}), by its id: as before #100, the
+  // setting's internal name in plain words (#100's start comment). One literal key a line (the UPDATE_REFUSED pattern). An id the
+  // table lacks shows as its words, in English.
+  var SETTING_WORDS = {
+    show_floating: function () { return tLine("settings.setting.show_floating"); },
+    show_taskbar: function () { return tLine("settings.setting.show_taskbar"); },
+    float_transparent_bg: function () { return tLine("settings.setting.float_transparent_bg"); },
+    float_text_fx: function () { return tLine("settings.setting.float_text_fx"); },
+    taskbar_transparent_bg: function () { return tLine("settings.setting.taskbar_transparent_bg"); },
+    taskbar_text_fx: function () { return tLine("settings.setting.taskbar_text_fx"); },
+    hide_floating_in_fullscreen: function () { return tLine("settings.setting.hide_floating_in_fullscreen"); },
+    show_scoped_rows: function () { return tLine("settings.setting.show_scoped_rows"); },
+    reduce_motion: function () { return tLine("settings.setting.reduce_motion"); },
+    poll_interval_ms: function () { return tLine("settings.setting.poll_interval_ms"); },
+    billing_day: function () { return tLine("settings.setting.billing_day"); },
+    plan_price_override: function () { return tLine("settings.setting.plan_price_override"); },
+    alerts_enabled: function () { return tLine("settings.setting.alerts_enabled"); },
+    alert_on_threshold: function () { return tLine("settings.setting.alert_on_threshold"); },
+    alert_on_reset: function () { return tLine("settings.setting.alert_on_reset"); },
+    alert_on_credits: function () { return tLine("settings.setting.alert_on_credits"); },
+    guard_enabled: function () { return tLine("settings.setting.guard_enabled"); },
+    guard_session_cap: function () { return tLine("settings.setting.guard_session_cap"); },
+    guard_weekly_cap: function () { return tLine("settings.setting.guard_weekly_cap"); },
+    guard_scoped_cap: function () { return tLine("settings.setting.guard_scoped_cap"); },
+    guard_resume_stagger_s: function () { return tLine("settings.setting.guard_resume_stagger_s"); },
+    launch_on_startup: function () { return tLine("settings.setting.launch_on_startup"); },
+    check_updates: function () { return tLine("settings.setting.check_updates"); },
+    quiet_hours: function () { return tLine("settings.setting.quiet_hours"); },
+    alert_levels: function () { return tLine("settings.setting.alert_levels"); },
+    language: function () { return tLine("settings.setting.language"); },
+    mode_system: function () { return tLine("settings.setting.mode_system"); },
+    mode_dark: function () { return tLine("settings.setting.mode_dark"); },
+    mode_light: function () { return tLine("settings.setting.mode_light"); }
+  };
+
+  function settingLine(key) {
+    return Object.prototype.hasOwnProperty.call(SETTING_WORDS, key) ? SETTING_WORDS[key]() : { text: String(key).replace(/_/g, " "), lang: "en" };
   }
 
   function applyThemeChoice(themeId, variantId) {
     var patch = { theme_id: themeId, theme_variant: variantId };
     var theme = findTheme(themeId);
-    var name = theme ? theme.name : themeId;
-    saveSettings(patch, FMT.upper(name, "en"));
+    saveSettings(patch, nameLine(theme ? theme.name : themeId));
   }
 
   // A colour button in Settings or the sidebar: save the colour, named on the status line as its button names it.
   function chooseAccent(accent) {
-    saveSettings({ theme_variant: accent }, accentLabel(findTheme((currentTheme() || {}).id), accent));
+    saveSettings({ theme_variant: accent }, accentSettingLine(findTheme((currentTheme() || {}).id), accent));
   }
 
   function quietChange(el) {
@@ -5285,9 +5689,9 @@
     var start = $("#quiet-start", main).value, end = $("#quiet-end", main).value;
     if (kind === "on") {
       if (el.checked) {
-        saveSettings({ alert_quiet_hours: { start: start || "22:00", end: end || "07:00" } }, "QUIET HOURS", "alert_quiet_hours");
+        saveSettings({ alert_quiet_hours: { start: start || "22:00", end: end || "07:00" } }, settingLine("quiet_hours"), "alert_quiet_hours");
       } else {
-        saveSettings({ alert_quiet_hours: null }, "QUIET HOURS", "alert_quiet_hours");
+        saveSettings({ alert_quiet_hours: null }, settingLine("quiet_hours"), "alert_quiet_hours");
       }
       return;
     }
@@ -5295,32 +5699,32 @@
       return;
     }
     if (!/^\d\d:\d\d$/.test(start) || !/^\d\d:\d\d$/.test(end)) {
-      fieldError("alert_quiet_hours", "Enter both times as hours and minutes.");
+      fieldError("alert_quiet_hours", tHtmlLine("settings.field.quiet_times"));
       return;
     }
-    saveSettings({ alert_quiet_hours: { start: start, end: end } }, "QUIET HOURS", "alert_quiet_hours");
+    saveSettings({ alert_quiet_hours: { start: start, end: end } }, settingLine("quiet_hours"), "alert_quiet_hours");
   }
 
   function addLevel() {
     var input = $("#alert-add");
     var raw = String(input.value).trim();
     var levels = alertLevels();
-    if (!/^\d{1,3}$/.test(raw) || +raw < 1 || +raw > 100) {
-      fieldError("alert_thresholds", "Enter a whole number from 1 to 100.");
+    if (!/^\d{1,3}$/.test(raw) || +raw < PERCENT_MIN || +raw > PERCENT_MAX) {
+      fieldError("alert_thresholds", tHtmlLine("settings.field.level_range", { min: fmtInt(PERCENT_MIN), max: fmtInt(PERCENT_MAX) }));
       return;
     }
     var n = parseInt(raw, 10);
     if (levels.indexOf(n) >= 0) {
-      fieldError("alert_thresholds", FMT.percent(String(n)) + " is already a level.");
+      fieldError("alert_thresholds", tHtmlLine("settings.field.level_duplicate", { level: FMT.percent(String(n)) }));
       return;
     }
-    if (levels.length >= 5) {
-      fieldError("alert_thresholds", "At most five levels. Remove one first.");
+    if (levels.length >= LEVELS_MAX) {
+      fieldError("alert_thresholds", tHtmlLine("settings.field.level_most"));
       return;
     }
     levels.push(n);
     levels.sort(function (a, b) { return a - b; });
-    saveSettings({ alert_thresholds: levels }, "ALERT LEVELS", "alert_thresholds").then(function (ok) {
+    saveSettings({ alert_thresholds: levels }, settingLine("alert_levels"), "alert_thresholds").then(function (ok) {
       if (ok) {
         input.value = "";
       }
@@ -5330,10 +5734,10 @@
   function removeLevel(level) {
     var levels = alertLevels().filter(function (v) { return v !== level; });
     if (!levels.length) {
-      fieldError("alert_thresholds", "At least one level is needed. Turn \u201cLevel reached\u201d off to stop these alerts.");
+      fieldError("alert_thresholds", tHtmlLine("settings.field.level_last", { switch: t("settings.row.alert_on_threshold.title") }));
       return;
     }
-    saveSettings({ alert_thresholds: levels }, "ALERT LEVELS", "alert_thresholds");
+    saveSettings({ alert_thresholds: levels }, settingLine("alert_levels"), "alert_thresholds");
   }
 
   function settingsChange(event) {
@@ -5356,8 +5760,8 @@
         value = null;
       } else {
         value = Number(el.value);
-        if (!isFinite(value) || value <= 0 || value > 10000) {
-          fieldError(key, "Enter a price above 0 and up to 10,000, or leave it blank to use the detected price.");
+        if (!isFinite(value) || value <= 0 || value > PRICE_MAX) {
+          fieldError(key, tHtmlLine("settings.field.price", { min: fmtInt(0), max: fmtInt(PRICE_MAX) }));
           return;
         }
       }
@@ -5365,21 +5769,22 @@
       value = parseInt(el.value, 10);
     } else if (key === "guard_session_cap" || key === "guard_weekly_cap" || key === "guard_scoped_cap") {
       var cap = String(el.value).trim();
+      var capError = tHtmlLine("settings.field.cap", { min: fmtInt(PERCENT_MIN), max: fmtInt(PERCENT_MAX) });
       if (el.validity && el.validity.badInput) {          // text a number box cannot hold ("9e", "-") reads as "": not a blank
-        fieldError(key, "Enter a whole number from 1 to 100, or leave it blank to stop watching this limit.");
+        fieldError(key, capError);
         return;
       } else if (cap === "") {
         value = null;                                     // blank is off: the limit is not watched
-      } else if (!/^\d{1,3}$/.test(cap) || +cap < 1 || +cap > 100) {
-        fieldError(key, "Enter a whole number from 1 to 100, or leave it blank to stop watching this limit.");
+      } else if (!/^\d{1,3}$/.test(cap) || +cap < PERCENT_MIN || +cap > PERCENT_MAX) {
+        fieldError(key, capError);
         return;
       } else {
         value = parseInt(cap, 10);
       }
     } else if (key === "guard_resume_stagger_s") {
       var stagger = String(el.value).trim();
-      if (!/^\d{1,3}$/.test(stagger) || +stagger > 600) {
-        fieldError(key, "Enter a whole number of seconds from 0 to 600.");
+      if (!/^\d{1,3}$/.test(stagger) || +stagger > STAGGER_MAX) {
+        fieldError(key, tHtmlLine("settings.field.stagger", { min: fmtInt(0), max: fmtInt(STAGGER_MAX) }));
         return;
       }
       value = parseInt(stagger, 10);
@@ -5388,7 +5793,7 @@
     }
     var patch = {};
     patch[key] = value;
-    saveSettings(patch, labelFor(key), key);
+    saveSettings(patch, settingLine(key), key);
   }
 
   function settingsClick(event) {
@@ -5409,7 +5814,7 @@
     }
     if (target.hasAttribute("data-mode")) {
       var mode = target.getAttribute("data-mode");
-      saveSettings({ theme_mode: mode }, "MODE " + FMT.upper(mode, "en"));
+      saveSettings({ theme_mode: mode }, settingLine("mode_" + mode));
       return;
     }
     var action = target.getAttribute("data-action");
@@ -5419,10 +5824,10 @@
       removeLevel(parseInt(target.getAttribute("data-level"), 10));
     } else if (action === "refresh") {
       api("POST", "/api/refresh").then(function (res) {
-        setStatus(res.ok ? "REFRESH REQUESTED" : failedText("REFRESH FAILED", res), !res.ok);
+        setStatus(res.ok ? tHtmlLine("settings.status.refresh_requested") : tHtmlLine("settings.status.refresh_failed", { reason: failReason(res) }), !res.ok);
         poll(true);
       }, function () {
-        setStatus("REFRESH FAILED: THE DASHBOARD LOST ITS LINK", true);
+        setStatus(tHtmlLine("settings.status.refresh_lost"), true);
       });
     } else if (action === "check-update") {
       S.update = updateAnswer(tLine("settings.update.status.checking"), "offered", offeredVersion());
@@ -5452,7 +5857,7 @@
   function applyLanguage() {
     var select = $("#set-language");
     if (select) {
-      saveSettings({ language: select.value }, "LANGUAGE");
+      saveSettings({ language: select.value }, settingLine("language"));
     }
   }
 
@@ -6784,10 +7189,10 @@
       localeChanged: localeChanged, reloadForLocale: reloadForLocale, syncLanguage: syncLanguage, applyLanguage: applyLanguage,
       localeReload: localeReload, localeMark: localeMark,
       PREF_CHOICES: PREF_CHOICES, SAVED_PREFS: SAVED_PREFS, PAGE_KEYS: PAGE_KEYS, clockText: clockText,
-      errorText: errorText, failedText: failedText, checkUpdateText: checkUpdateText, settingsClick: settingsClick,
+      errorText: errorText, failReason: failReason, checkUpdateText: checkUpdateText, settingsClick: settingsClick,
       tLine: tLine, updateRefusal: updateRefusal, updateLineSaid: updateLineSaid, toggleRow: toggleRow, APP_NAME: APP_NAME,
       updateAction: updateAction, installUpdate: installUpdate, skipUpdate: skipUpdate, aboutPage: aboutPage,
-      settingsPage: settingsPage, settingsChange: settingsChange, labelFor: labelFor, guardCard: guardCard, guardView: guardView,
+      settingsPage: settingsPage, settingsChange: settingsChange, settingLine: settingLine, guardCard: guardCard, guardView: guardView,
       guardLiveHtml: guardLiveHtml, guardSetupHtml: guardSetupHtml, guardResultHtml: guardResultHtml, syncGuard: syncGuard,
       pollGuard: pollGuard, guardTick: guardTick, statusBanner: statusBanner, limitsOnly: limitsOnly, pageStats: pageStats,
       checkAgain: checkAgain, syncCheck: syncCheck, copyCommand: copyCommand, helpAction: helpAction, renderPage: renderPage, poll: poll,
@@ -6811,7 +7216,7 @@
       comparisonList: comparisonList, efficiencyCard: efficiencyCard, efficiencyCards: efficiencyCards,
       weeklyForecast: weeklyForecast, dailyChart: dailyChart, DAYS: DAYS, WEEKDAYS_MON: WEEKDAYS_MON, MONTHS: MONTHS,
       // and the date, word and case sites of steps 2.3 to 2.7
-      dayLabel: dayLabel, monthLabel: monthLabel, whoWords: whoWords, workWords: workWords, surfaceCard: surfaceCard,
+      dayLabel: dayLabel, monthLabel: monthLabel, whoLine: whoLine, workLine: workLine, surfaceCard: surfaceCard,
       // and #91's review: the alert levels, the pending money notes and the month-by-month chart
       syncAlerts: syncAlerts, addLevel: addLevel, costToolbar: costToolbar, monthlyCard: monthlyCard,
       // the statistics pages' words (#99)
@@ -6827,7 +7232,14 @@
       updateTick: updateTick, watchUpdateRun: watchUpdateRun, stopUpdateAsks: stopUpdateAsks, updateRunBusy: updateRunBusy,
       updateSizes: updateSizes, updateProgressState: updateProgressState, syncUpdate: syncUpdate, updateLine: updateLine,
       UPDATE_POLL_MS: UPDATE_POLL_MS, UPDATE_IDLE_POLL_MS: UPDATE_IDLE_POLL_MS, UPDATE_LOST_AFTER: UPDATE_LOST_AFTER,
-      UPDATE_CLICK_GRACE_MS: UPDATE_CLICK_GRACE_MS, UPDATE_CHECK_HOLD_MS: UPDATE_CHECK_HOLD_MS
+      UPDATE_CLICK_GRACE_MS: UPDATE_CLICK_GRACE_MS, UPDATE_CHECK_HOLD_MS: UPDATE_CHECK_HOLD_MS,
+      // the form pages' words (#100)
+      setStatus: setStatus, fieldError: fieldError, saveSettings: saveSettings, SETTING_WORDS: SETTING_WORDS, optionLine: optionLine,
+      syncOptions: syncOptions, syncSettings: syncSettings, lookCase: lookCase, accentButtonLine: accentButtonLine,
+      accentSettingLine: accentSettingLine, guardLivePlaceholder: guardLivePlaceholder, overLine: overLine, toldCount: toldCount,
+      signInHelp: signInHelp, copyButton: copyButton, renderSupporters: renderSupporters, fontsCardBody: fontsCardBody,
+      englishData: englishData, inLine: inLine, tPluralLine: tPluralLine, writeHtmlLine: writeHtmlLine, planHintLine: planHintLine,
+      startupHintLine: startupHintLine, quietRangeHtml: quietRangeHtml, alertsCard: alertsCard, applyThemeChoice: applyThemeChoice
     };
     return;
   }

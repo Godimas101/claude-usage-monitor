@@ -507,6 +507,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-toggle input:checked + .box::after { left: 25px; background: var(--nc-bar); box-shadow: 0 0 6px var(--nc-glow); }
 .nm-toggle input:focus-visible + .box { outline: 2px solid var(--nc-sel); outline-offset: 2px; clip-path: none; }
 .nm-toggle .lbl { min-width: 28px; font: 700 11px/1 var(--f-label); letter-spacing: .14em; color: var(--nc-ink-3); }
+/* A switch's On and Off, which the page writes in natural case (#100): in capitals, as the look's other labels. */
+.nm-toggle .lbl { text-transform: uppercase; }
 .nm-toggle input:checked ~ .lbl { color: var(--nc-fg-hi); }
 .nm-toggle input:disabled + .box, .nm-toggle input:disabled ~ .lbl { opacity: .5; }
 /* fields: a 1 px frame, the top left corner cut and drawn as a line (clip-path alone would leave the cut open) */
