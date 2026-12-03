@@ -644,3 +644,6 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    is wider than most real ones: outside English it holds two lines, so a longer language's card is as tall before its
    report lands as after */
 :root:not(:lang(en)) .nm-card:is([data-card="threads"], [data-card="haiku"]) .nm-stat:not(.is-wide) .nm-stat-s { min-height: 2lh; }
+/* #100, Settings and About: a word longer than its line breaks in a row's help and in About's sentences (its ledes and the
+   cost and fonts notes), with no hyphen and no "…" */
+:root:not(:lang(en)) :is(.nm-row-set .d, .nm-lede, .nm-disc) { overflow-wrap: break-word; }

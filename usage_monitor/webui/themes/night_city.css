@@ -885,3 +885,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* and the Fast mode card's heading, which takes the WARN chip only when the report has fast-mode requests: its note has a
    line of its own outside English, so the chip never moves it to a second line once the report lands */
 :root:not(:lang(en)) .nm-pgrid > .nm-card[data-card="fast"] > .nm-card-in > .nm-card-t > .nm-meta-t { flex-basis: 100%; }
+/* #100, About: a word longer than its line breaks in the cost note, with no hyphen and no "…" */
+:root:not(:lang(en)) .nm-disc { overflow-wrap: break-word; }
+/* #100: the sign-in help's heading wraps (a banner's heading keeps one line in English), even where the pseudo-locale's fits */
+:root:not(:lang(en)) .nm-help > b { white-space: normal; overflow-wrap: break-word; }

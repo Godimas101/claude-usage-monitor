@@ -22,7 +22,8 @@
  * are Cost & value's, Efficiency's, History's (its export lines too) and the charts' (#99), and Settings', the guard card's, the
  * sign-in help's and About's (#100), in natural case: Nostromo and Night City set the cards' approved capitals with
  * text-transform. What CSS cannot case is written in the look's case: a list's choices and a box's placeholder (syncOptions);
- * in Gates' English the status line is written in capitals, for gates.js. What stays in capitals in the markup is data and figures:
+ * in Gates' English the status line and a guard card's scoped over label are written in capitals, for gates.js, until #101.
+ * What stays in capitals in the markup is data and figures:
  * English's limit labels (identity strings), names (FMT.upper, #91), dates and the badges' durations. An element a theme's
  * entrance moves (.nm-tag .nm-ttl .nm-meta-t .nm-mrow .k, .nm-kv-grid b, .nm-stat-v) holds its words as its own text.
  * On another language's page the element itself carries lang="en" for English's words and translate="no" for a name, never a

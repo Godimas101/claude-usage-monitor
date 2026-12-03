@@ -251,6 +251,46 @@ def test_the_statistics_passes_show_only_pseudo_and_102s(tmp_path: Path) -> None
     assert found - four <= recorded, f"English these passes add besides #102's details: {sorted(found - four - recorded)}"
 
 
+@ui_only
+def test_the_theme_picker_and_gates_settings_are_scanned(tmp_path: Path) -> None:
+    """#100 (its critic 3): the theme picker's buttons have no data-action, so the actions pass presses each of them itself, a
+    theme card and a colour each on a page opened afresh, and the Gates pass opens Settings and About and presses Gates' own
+    colours and modes. Each line it saves is the status line's pseudo words around the name (a theme's or a colour's,
+    translate="no") or Gates' own word for the colour or the mode, which the dev server never saw: the scan answers the change
+    itself, so every pass keeps the scenario's theme. No English these passes show is off the record."""
+    node()
+    english = json.loads((english_left.WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    result = english_left.scan_dashboard("normal", ["actions", "gates"], tmp_path)
+    steps = {(snap["pass"], snap["step"]): snap for snap in result["snapshots"]}
+    saved = P(english["settings.status.saved"]).split("{")[0]
+
+    def status(snap: dict[str, Any]) -> str:
+        found = re.search(r'id="set-status"[^>]*>(.*?)</p>', snap["body"])
+        return found.group(1) if found else ""
+
+    actions = {step for (name, step) in steps if name == "actions" and step.startswith("settings:data-")}
+    assert {f"settings:data-theme-id={theme}" for theme in ("nostromo", "night_city", "gates")} <= actions, sorted(actions)
+    assert len([step for step in actions if step.startswith("settings:data-accent=")]) == 6, sorted(actions)
+    for step in actions:
+        line = status(steps[("actions", step)])
+        assert line.startswith(saved) and '<span translate="no">' in line, (step, line)
+        assert steps[("actions", step)]["theme"] == "nostromo", step
+    gates = {step: snap for (name, step), snap in steps.items() if name == "gates"}
+    assert {"settings", "about"} <= set(gates) and all(snap["theme"] == "gates" for snap in gates.values())
+    for mode in ("system", "dark", "light"):
+        line = status(gates[f"settings:data-mode={mode}"])
+        assert line == html.escape(P(english["settings.status.saved"]).replace("{setting}", P(english[f"settings.setting.mode_{mode}"])),
+                                   quote=False), (mode, line)
+    for accent in ("system", "blue", "teal", "purple", "rose", "orange", "green"):
+        line = status(gates[f"settings:data-accent={accent}"])
+        assert line == html.escape(P(english["settings.status.saved"]).replace("{setting}", P(english[f"nav.colour.title.{accent}"])),
+                                   quote=False), (accent, line)
+        assert html.escape(P(english[f"settings.theme.accent.{accent}"]), quote=False) in gates["settings"]["body"], accent
+    assert not result["problems"]
+    found = set(scan_english(result))
+    assert found <= set(english_left.recorded()["dashboard"]), sorted(found - set(english_left.recorded()["dashboard"]))
+
+
 def test_the_made_up_supporters_are_names_the_scan_takes_out(tmp_path: Path) -> None:
     """#121: the scan's dev server shows About the dev server's made-up supporters list (devserver.DEV_SUPPORTERS), never the
     live one, so the scan stays on 127.0.0.1 and its record does not follow live data. Its tiers and names are data, taken

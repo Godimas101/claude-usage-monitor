@@ -26,14 +26,16 @@
  *   chartLabels()      each chart in #main as drawn: its card, its class, its name and its texts with their x, y and class
  *                      (#99: English's are held to what 12245c9 drew, tests/fixtures/chart_labels_english.json)
  *   regions(args)      every region tests/page_words.js reads (the header, the sidebar, each top part of #main, the cards
- *                      the record keeps), each text node in its element's computed text-transform, with the attributes
- *                      people read: args [page, with the header and sidebar, the cards kept ("*", a list, or null), and
- *                      whether each region also gives its parts: its text in runs, each chart's text a run of its own]
+ *                      the record keeps, the form pages' cards by their data-card), each text node in its element's computed
+ *                      text-transform, with the attributes people read: args [page, with the header and sidebar, the cards
+ *                      kept ("*", a list, or null), and whether each region also gives its parts: its text in runs, each
+ *                      chart's text a run of its own]
  *   readCaps(sels)     each element of each selector: shown (innerText), stored (textContent), text-transform, hidden
  *   CSS_CAPS           the elements that have their capitals from the look's stylesheet since #98, and their page
  *   CAPS_STATE_BOUND   the CSS_CAPS selectors a page may show none of (a pattern; CAPS_STATE_BOUND_STATS: the statistics
- *                      pages' too)
- *   exportLines(lines) the export card's lines (EXPORT_LINES, #99) as the page's catalog words them: [{case, text}]
+ *                      pages' too; CAPS_STATE_BOUND_FORMS: Settings' and About's, #100)
+ *   exportLines(lines) the export card's lines (EXPORT_LINES, #99) as the page's catalog words them: [{case, text}]; with
+ *                      STATUS_LINES (#100), Settings' status lines the same way
  *   writeLines(args)   writes each line into an element (its textContent) and reads it back: args [selector, lines]
  *   readUpdate()       Settings' update row and buttons, and the update banner's heading, sentence and buttons
  *   header()           the header bar's row at the window's width: {vw, sw, cw, refresh, ageShown, healthShown, link,
@@ -42,8 +44,12 @@
  *                      against its box and whether the look draws a frame there, and how far the chip and its words run out
  *                      of its card, and how many lines its words take: [{at, text, top, bottom, h, framed, chip, lines,
  *                      out, wordsOut}]
+ *   formChecks()       #100, the form pages' controls measure() cannot judge: each list (a select, as wide as its widest
+ *                      choice) against its card's content box, and Gates' colour buttons (ACCENT_WIDTH each): each one's width
+ *                      and its words' box against the button: {selects: [{key, left, right, w}], accents: [{accent, text,
+ *                      width, out, lines}]}
  *
- * The real-web-view overflow tests read measure(), chips() and chartText(); header(), meterStress(), burnStress(), navStress(),
+ * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(); header(), meterStress(), burnStress(), navStress(),
  * sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
  * states, or compare with a record made in headless Chromium).
  */
@@ -115,10 +121,13 @@ function measure(lists) {
     return el.getClientRects().length > 0;
   };
   // the box of the element's own words as drawn, each line as high as its line box (a big figure set at line-height 1 has a
-  // glyph box taller than its line, and that overhang is the design), and how many lines they take
+  // glyph box taller than its line, and that overhang is the design), and how many lines they take; parts: each run of
+  // its words on a line, so words that wrap (an inline name or path on two lines of a sentence, #100) are compared with
+  // other words line by line, not by the box around both lines
   const textRect = (el) => {
     let r = null;
     const tops = [];
+    const parts = [];
     const lh = parseFloat(getComputedStyle(el).lineHeight);
     for (const n of el.childNodes) {
       if (n.nodeType !== 3 || !n.nodeValue.trim()) { continue; }
@@ -130,11 +139,12 @@ function measure(lists) {
         const trim = lh > 0 && q.height > lh ? (q.height - lh) / 2 : 0;
         const top = q.top + trim;
         const bottom = q.bottom - trim;
+        parts.push({ left: q.left, right: q.right, top, bottom });
         r = r ? { left: Math.min(r.left, q.left), right: Math.max(r.right, q.right), top: Math.min(r.top, top), bottom: Math.max(r.bottom, bottom) }
           : { left: q.left, right: q.right, top, bottom };
       }
     }
-    if (r) { r.lines = tops.length; }
+    if (r) { r.lines = tops.length; r.parts = parts; }
     return r;
   };
   // the part of r an element cuts off (overflow hidden or clip) leaves no mark: r is clamped to every such box from el up to top
@@ -253,7 +263,7 @@ function measure(lists) {
     }
   }
   // words drawn over other words in the same card, the bar or the nav (more than 2 px each way: a tall figure's glyph box may
-  // touch the line beside it)
+  // touch the line beside it), line by line (textRect's parts)
   for (const box of document.querySelectorAll('.nm-card-in, .nm-bar, .nm-nav')) {
     if (!shown(box)) { continue; }
     const words = [];
@@ -261,18 +271,24 @@ function measure(lists) {
       if (el.closest('svg, script, style, .nm-sr, [aria-hidden="true"]') || !own(el) || !shown(el)) { continue; }
       const r = textRect(el);
       if (!r) { continue; }
-      const v = visibleRect(el, box, r);
-      if (v.right > v.left && v.bottom > v.top) { words.push([el, v]); }
+      const parts = r.parts.map((q) => visibleRect(el, box, q)).filter((v) => v.right > v.left && v.bottom > v.top);
+      if (parts.length) { words.push([el, parts]); }
     }
     for (let i = 0; i < words.length; i++) {
       for (let j = i + 1; j < words.length; j++) {
-        const [a, ra] = words[i];
-        const [b, rb] = words[j];
+        const [a, pa] = words[i];
+        const [b, pb] = words[j];
         if (a.contains(b) || b.contains(a)) { continue; }
-        const x = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
-        const y = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
-        if (x > 2 && y > 2) {
-          over.push({ at: where(a) + ' / ' + where(b), kind: 'words-overlap', by: [+x.toFixed(1), +y.toFixed(1)],
+        let most = null;
+        for (const ra of pa) {
+          for (const rb of pb) {
+            const x = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+            const y = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+            if (x > 2 && y > 2 && (!most || x * y > most[0] * most[1])) { most = [x, y]; }
+          }
+        }
+        if (most) {
+          over.push({ at: where(a) + ' / ' + where(b), kind: 'words-overlap', by: [+most[0].toFixed(1), +most[1].toFixed(1)],
             text: (a.innerText || '').trim().slice(0, 40) + ' / ' + (b.innerText || '').trim().slice(0, 40) });
         }
       }
@@ -356,6 +372,12 @@ function regions(args) {
   [...main.children].forEach((el) => {
     if (el.__key === 'grid') {
       [...el.children].forEach((c) => { if (kept === '*' || (kept && kept.indexOf(c.__key) >= 0)) { out['card:' + c.__key] = region(c); } });
+    } else if (kept && !el.__key && el.classList.contains('nm-pgrid')) {
+      // the form pages' cards (#100), by their data-card, as page_words.js's mainParts reads them
+      [...el.children].forEach((c) => {
+        const card = c.getAttribute('data-card');
+        if (card && (kept === '*' || kept.indexOf(card) >= 0)) { out['card:' + card] = region(c); }
+      });
     } else if (el.__key) {
       out['top:' + el.__key] = region(el);
     } else if (!el.classList.contains('nm-pgrid') && !el.classList.contains('nm-grid')) {
@@ -369,7 +391,9 @@ function regions(args) {
  * is on ("*": every page). Edgerun alone shows the time-left bar; an element hidden in a look is left out by readCaps. #99 adds
  * the statistics pages': Cost's value card facts, every segment button, the windows table's row labels and its "Not open"
  * cell, the pipeline's rows (but LAST ERROR's text, nm-data: data as it came), the not-priced list's "None" item and the
- * export line (whose lines the stand-in and the real-web-view test write in). */
+ * export line (whose lines the stand-in and the real-web-view test write in). #100 adds the form pages': the switches' words,
+ * the guard card's rows (but a label or a value that is data, nm-data), About's authors line, and the status line, the theme
+ * meta and About's version meta by name (#main .nm-meta-t holds the two metas already; the status lines are written in too). */
 var CSS_CAPS = [
   ["#uplink-text", "*"], ["#data-age", "*"], ["#refresh", "*"], [".nm-menu a > span", "*"], [".nm-nav > .nm-kick", "*"],
   [".nm-health .nm-kick", "*"], [".nm-health .nm-kv span", "*"], [".nm-health .nm-kv b", "*"], ["#phos-label", "*"], [".nm-h1", "*"],
@@ -379,16 +403,21 @@ var CSS_CAPS = [
   ["#main .nm-facts span", "cost"], ["#main .nm-seg button", "cost"], ["#main .nm-seg button", "efficiency"], ["#main .nm-seg button", "history"],
   ["#main .nm-card[data-card=\"windows\"] .nm-table td.lead", "cost"], ["#main .nm-card[data-card=\"windows\"] .nm-table td.nm-closed", "cost"],
   ["#main .nm-card[data-card=\"pipeline\"] .nm-kv span", "efficiency"], ["#main .nm-card[data-card=\"pipeline\"] .nm-kv b:not(.nm-data)", "efficiency"],
-  ["#main .nm-supp li.nm-none", "efficiency"], ["#export-status", "history"]
+  ["#main .nm-supp li.nm-none", "efficiency"], ["#export-status", "history"],
+  ["#main .nm-toggle .lbl", "settings"], ["#main .nm-card[data-card=\"guard\"] .nm-kv span:not(.nm-data)", "settings"],
+  ["#main .nm-card[data-card=\"guard\"] .nm-kv b:not(.nm-data)", "settings"], ["#set-status", "settings"], ["#set-theme-meta", "settings"],
+  ["#main .nm-authors span", "about"], ["#main .nm-authors b", "about"], ["#about-version", "about"]
 ];
 
 /* The CSS_CAPS selectors a page draws only in some of its states, so a page may show none of them: a banner's message, a
  * limit's time left, a chip, a tile, a forecast and a pace line on any page (CAPS_STATE_BOUND), and on the statistics pages
- * also a tag, a window not open and a list with nothing in it (CAPS_STATE_BOUND_STATS). A capitals judge that finds no element
+ * also a tag, a window not open and a list with nothing in it (CAPS_STATE_BOUND_STATS); on Settings and About a tag, which
+ * they never draw (CAPS_STATE_BOUND_FORMS, #100). A capitals judge that finds no element
  * of any other selector on its page fails ("no <sel> on the page"): the stand-in's caps step and tests/test_server.py's
  * statistics capitals judge (which keeps a copy of both). */
 var CAPS_STATE_BOUND = "nm-msg|nm-remain|nm-chip|nm-tile|\\.fc|nm-pace";
 var CAPS_STATE_BOUND_STATS = "nm-tag|nm-closed|nm-none";
+var CAPS_STATE_BOUND_FORMS = "nm-tag";
 
 /* Each element of each selector: its text as shown (innerText, which applies text-transform) and as stored (textContent), its
  * text-transform, whether it is hidden (display: none on it or above it), and its language. */
@@ -422,6 +451,25 @@ var EXPORT_LINES = [
   ["export-http-404", "history.export.failed", { reason: "@history.export.reason_http" }],
   ["export-network-failure", "history.export.failed", { reason: "Failed to fetch" }],
   ["export-download-failed", "history.export.failed", { reason: "@history.export.reason_download" }]
+];
+
+/* Settings' status line (#100), one for each of these cases of tests/fixtures/page_words_english_forms.json, as EXPORT_LINES
+ * (the "@key" values the setting's words): written into #set-status, each is stored as the catalog words it, which is the
+ * record's natural English (Gates' status line of that case, once gates.js has re-cased the capitals Gates' English still
+ * writes until #101), and shown in capitals in Nostromo, Night City and Edgerun. */
+var STATUS_LINES = [
+  ["saved-show_floating", "settings.status.saved", { setting: "@settings.setting.show_floating" }],
+  ["saved-guard_resume_stagger_s", "settings.status.saved", { setting: "@settings.setting.guard_resume_stagger_s" }],
+  ["saved-level-added", "settings.status.saved", { setting: "@settings.setting.alert_levels" }],
+  ["saving", "settings.status.saving", { setting: "@settings.setting.float_transparent_bg" }],
+  ["not-saved", "settings.status.not_saved", { reason: "invalid value for billing_day" }],
+  ["not-saved-lost", "settings.status.not_saved_lost", {}],
+  ["refresh-requested", "settings.status.refresh_requested", {}],
+  ["refresh-failed", "settings.status.refresh_failed", { reason: "internal error" }],
+  ["refresh-lost", "settings.status.refresh_lost", {}],
+  ["guard-resume", "settings.status.resume_requested", {}],
+  ["guard-resume-failed", "settings.status.resume_failed", { reason: "could not record the resume request" }],
+  ["guard-resume-lost", "settings.status.resume_lost", {}]
 ];
 
 function exportLines(lines) {
@@ -558,6 +606,53 @@ function chips() {
       out: c ? +Math.max(box.right - c.right, c.left - box.left, 0).toFixed(1) : 0,
       wordsOut: c ? +Math.max(right - c.right, c.left - left, 0).toFixed(1) : 0 });
   });
+  return out;
+}
+
+/* The width of each of Gates' colour buttons in Settings (gates.css, html[data-g-swatches] .nm-variants .nm-btn): their words
+ * keep inside it, on two lines at most outside English (#100). */
+var ACCENT_WIDTH = 86;
+
+/* #100: the form pages' controls that measure() cannot judge. Each list (a select), whose box is as wide as its widest choice
+ * (the choices themselves are not laid out): how far it runs past its card's content box at the left and the right. In Gates
+ * with its swatches, each colour button: its width, and how far its words' box (a range over its text, its swatch being a
+ * ::before) runs past the button's, and on how many lines. */
+function formChecks() {
+  var shown = function (el) {
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      var cs = getComputedStyle(n);
+      if (cs.display === "none" || cs.visibility === "hidden") { return false; }
+    }
+    return el.getClientRects().length > 0;
+  };
+  var out = { selects: [], accents: [] };
+  Array.prototype.forEach.call(document.querySelectorAll("#main select"), function (select) {
+    var card = select.closest(".nm-card-in");
+    if (!card || !shown(select)) { return; }
+    var cb = card.getBoundingClientRect();
+    var cs = getComputedStyle(card);
+    var left = cb.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
+    var right = cb.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+    var r = select.getBoundingClientRect();
+    out.selects.push({ key: select.getAttribute("data-key") || select.id, left: +(left - r.left).toFixed(1), right: +(r.right - right).toFixed(1),
+      w: +r.width.toFixed(1) });
+  });
+  if (document.documentElement.hasAttribute("data-g-swatches")) {
+    Array.prototype.forEach.call(document.querySelectorAll("#set-accents .nm-btn"), function (button) {
+      if (!shown(button)) { return; }
+      var b = button.getBoundingClientRect();
+      var range = document.createRange();
+      range.selectNodeContents(button);
+      var tops = [], left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+      Array.prototype.forEach.call(range.getClientRects(), function (q) {
+        if (q.width <= 0) { return; }
+        if (!tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); }
+        left = Math.min(left, q.left); right = Math.max(right, q.right); top = Math.min(top, q.top); bottom = Math.max(bottom, q.bottom);
+      });
+      out.accents.push({ accent: button.getAttribute("data-accent"), text: button.textContent, width: +b.width.toFixed(2),
+        out: isFinite(left) ? +Math.max(b.left - left, right - b.right, b.top - top, bottom - b.bottom, 0).toFixed(1) : 0, lines: tops.length });
+    });
+  }
   return out;
 }
 
@@ -791,7 +886,9 @@ function sentenceStress(word) {
  * left out), with its chip's words' own room (chipRoom: the column less the chip's frame and padding); burn: the burn
  * card's chip beside its title; meter: a meter's label column. #99's, on the statistics pages: windows and sessions (Cost's two
  * tables: each header's content box by column, the windows table's row label and its "Not open" cell), toolMix (the tool
- * mix chart's label column) and calendarMore (the calendar legend's "more" word). */
+ * mix chart's label column) and calendarMore (the calendar legend's "more" word). #100's, on Settings: accent (Gates' colour
+ * buttons, each one's content box, in Gates alone: elsewhere a colour button holds the theme's name for it) and switch (a
+ * switch's word, its least width: a longer word widens it). */
 function rooms() {
   var canvas = document.createElement("canvas");
   var ctx = canvas.getContext("2d");
@@ -915,13 +1012,27 @@ function rooms() {
       out.calendarMore.push({ room: px(moreRoom), caps: caps(more, moreRoom) });
     }
   }
+  // #100, Settings: Gates' colour buttons (their words are Gates' own; elsewhere a button holds a name) and a switch's word at
+  // its least width
+  out.accent = [];
+  out.switch = [];
+  if (document.documentElement.hasAttribute("data-g-swatches")) {
+    Array.prototype.forEach.call(document.querySelectorAll("#set-accents .nm-btn"), function (b) {
+      if (shown(b)) { out.accent.push({ accent: b.getAttribute("data-accent"), room: px(content(b)), caps: caps(b, content(b)) }); }
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-toggle .lbl"), function (l) {
+    var least = parseFloat(getComputedStyle(l).minWidth) || 0;
+    if (shown(l) && least > 0) { out.switch.push({ key: l.getAttribute("data-lbl-for") || "quiet", room: px(least), caps: caps(l, least) }); }
+  });
   return out;
 }
 
 if (typeof module !== "undefined") {
   module.exports = { settled: settled, DESIGNED_CUTS: DESIGNED_CUTS, NEVER_CUT: NEVER_CUT, BAR_FLOOR: BAR_FLOOR, measure: measure,
     regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, CAPS_STATE_BOUND: CAPS_STATE_BOUND,
-    CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, writeLines: writeLines, readUpdate: readUpdate, header: header,
-    chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, sentenceStress: sentenceStress, rooms: rooms,
-    CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels, EXPORT_LINES: EXPORT_LINES, exportLines: exportLines };
+    CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, CAPS_STATE_BOUND_FORMS: CAPS_STATE_BOUND_FORMS, writeLines: writeLines,
+    readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress,
+    sentenceStress: sentenceStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
+    EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, formChecks: formChecks };
 }

@@ -12,7 +12,8 @@
  *
  *   installed       every page, with every segment, as an installed monitor shows them
  *   dev             every page as the dev server serves it (its dev-instance wording)
- *   actions         Settings, About and the sign-in help: every action button and every control, one at a time
+ *   actions         Settings, About and the sign-in help: every action button and every control, one at a time, and (#100)
+ *                   each of the theme picker's buttons (a theme card, a colour, a mode), each on a page opened afresh
  *   update          an update offered (opened in the browser): the banner on every page, then each of its buttons
  *   update-self     the same, with the monitor able to install it itself
  *   pending         every page while nothing it asks for besides the state has arrived (reports, themes, ...)
@@ -38,7 +39,8 @@
  *   reports-stale   the same five pages, each with its reports in, then Refresh pressed while every report fails (#98: the
  *                   banner that says the figures are old; #99: on the statistics pages too, whose reports live longer)
  *   gates           the same five pages in the Gates theme (the state's theme and the shell's, as the server writes them):
- *                   the words app.js gives Gates alone (#98's page.gates.* keys)
+ *                   the words app.js gives Gates alone (#98's page.gates.* keys); and (#100) Settings and About, and each of
+ *                   the theme picker's buttons pressed (Gates' colours and modes are words of its own)
  *   export:A        History's two export buttons, each pressed on a page opened afresh, with the save dialog of the app's
  *                   window (pywebview's save_export) or, without one, the export route answering A (#99: EXPORT_ANSWERS);
  *                   the line under the buttons says each outcome
@@ -54,7 +56,9 @@
  * here reads a user's data: the dev server's data is made up.
  *
  * The scan asks its dev server alone (#121): the page's URL must be on 127.0.0.1, and a request or a script off that
- * server's origin is a problem and is never made (the page's fetch fails as a browser's does, "Failed to fetch").
+ * server's origin is a problem and is never made (the page's fetch fails as a browser's does, "Failed to fetch"). A change
+ * the theme picker saves (a theme, a colour or a mode, #100) is answered here as ui/server.py answers it, so the dev server
+ * keeps the scenario's theme for the passes after it.
  */
 const vm = require("vm");
 const D = require("./mini_dom.js");
@@ -303,6 +307,10 @@ function window_(doc, pass, waiting, reloads) {
     if (rule && rule.file) {
       return Promise.resolve(exportFile(rule.file)).then(done, failed);
     }
+    const patch = method === "POST" && target.pathname === "/api/settings" && rule === undefined ? themeChange(options && options.body) : null;
+    if (patch) {
+      return Promise.resolve(response(200, JSON.stringify({ ok: true, applied: patch, settings: null }))).then(done, failed);
+    }
     return fetch(target, options).then(async (res) => {
       let body = await res.text();                    // read here, so waiting counts until the page has the body
       if (rule && rule.rewrite && res.ok && body) {
@@ -312,6 +320,15 @@ function window_(doc, pass, waiting, reloads) {
     }).then(done, failed);
   };
   return box;
+}
+
+/* The change a POST to /api/settings asks for when it is the theme picker's (#100: only theme_id, theme_variant or
+ * theme_mode), else null. */
+function themeChange(body) {
+  let patch = null;
+  try { patch = JSON.parse(String(body || "")); } catch (e) { return null; }
+  const keys = patch && typeof patch === "object" ? Object.keys(patch) : [];
+  return keys.length && keys.every((k) => ["theme_id", "theme_variant", "theme_mode"].includes(k)) ? patch : null;
 }
 
 async function settle(box, waiting) {
@@ -410,6 +427,9 @@ async function change(view, pass, step, el, value) {
 }
 
 const label = (el) => el.getAttribute("data-action") || el.getAttribute("data-seg") + "=" + el.getAttribute("data-value");
+// The theme picker's buttons (#100): a theme card, a colour and Gates' modes, which have no data-action.
+const PICKER = "#main [data-theme-id], #main [data-accent], #main [data-mode]";
+const pickerLabel = (el) => ["data-theme-id", "data-accent", "data-mode"].filter((a) => el.hasAttribute(a)).map((a) => a + "=" + el.getAttribute(a))[0];
 
 async function everyPage(pass, segments) {
   const view = await load(pass);
@@ -434,6 +454,23 @@ async function everyPage(pass, segments) {
 
 // Every action button and control of a page, one at a time, each on a page opened afresh (a button can change what
 // the next one does: skip the update, remove the setup). Applying a language reloads the page, so it is left out.
+// Each of the theme picker's buttons on Settings (#100), each on a page opened afresh: the line it saves names a theme, a
+// colour or a mode (answered here: see the fetch above).
+async function everyPickerButton(pass) {
+  const probe = await load(pass);
+  await open(probe, pass, "settings");
+  for (const name of [...new Set(probe.doc.querySelectorAll(PICKER).map(pickerLabel))]) {
+    const view = await load(pass);
+    await open(view, pass, "settings");
+    const el = view.doc.querySelectorAll(PICKER).find((b) => pickerLabel(b) === name);
+    if (el) {
+      await press(view, pass, "settings:" + name, el);
+    } else {
+      problems.push(pass + "/settings: the " + name + " button went away when the page was opened again");
+    }
+  }
+}
+
 async function everyAction(pass, key, scope) {
   const probe = await load(pass);
   await open(probe, pass, key);
@@ -483,6 +520,7 @@ async function everyAction(pass, key, scope) {
         await everyPage(pass, false);
       } else if (pass === "actions") {
         await everyAction(pass, "settings", "#main");
+        await everyPickerButton(pass);
         await everyAction(pass, "about", "#main");
         await everyAction(pass, "overview", "#main .nm-help");
       } else if (pass === "update" || pass === "update-self") {
@@ -498,6 +536,13 @@ async function everyAction(pass, key, scope) {
         keep(view.doc, pass, "load");
         for (const key of STAT_PAGES) {
           await open(view, pass, key);
+        }
+        if (pass === "gates") {
+          // #100: Settings and About in Gates, and each of its theme picker's buttons (its own colour and mode words)
+          for (const key of ["settings", "about"]) {
+            await open(view, pass, key);
+          }
+          await everyPickerButton(pass);
         }
       } else if (pass === "reports-stale") {
         flags.failing = false;

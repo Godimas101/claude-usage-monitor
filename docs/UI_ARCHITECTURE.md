@@ -669,9 +669,21 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   charts' words, only the calendar legend's were in capitals in the code: `charts.js` writes them in their language's
   capitals (`tUpper`'s rule), and in Gates `gates.js` turns only English's `LESS` and `MORE` back into `Less` and `More`
   (its `SVG_WORDS`), so a translated legend stays in capitals there until #101 changes Gates' casing; the tool mix's "N
-  other built-in tools" row is natural case, its capitals from CSS. Settings
-  and About (#100's) still write many labels in capitals, and `gates.js` re-cases them, and what the pages leave in capitals
-  (English limit tags, names, dates, the SVG labels), through `VOCAB` and `PHRASES`. It keeps a compact figure's magnitude in capitals (`1.5M`, and
+  other built-in tools" row is natural case, its capitals from CSS. #100 did the same for Settings (the guard card and the
+  theme picker among it), the sign-in help and About, with four rules: Nostromo and Night City on the switches' words
+  (`.nm-toggle .lbl`), Nostromo on the guard card's rows (`.nm-card[data-card="guard"] .nm-kv span:not(.nm-data)` and
+  `.nm-kv b:not(.nm-data)`: a session id, a folder and a bare version are `nm-data`, as written in Nostromo and Gates, in
+  capitals in Night City as before) and on About's authors line (`.nm-authors span`, `.nm-authors b`). What CSS cannot
+  case is written in the look's case by the page (`lookCase`): a list's choices (a `<select>`'s popup is the browser's own
+  and may not take `text-transform`) and a box's placeholder (an attribute), in their language's capitals outside Gates and
+  as stored in Gates (`Auto`, `Off`, what Gates showed), and again when the look changes (`syncOptions`, which reads only
+  `select[data-key]`: #87's Language list names each language in itself and is left alone); an English choice on another
+  language's page carries `lang="en"`. Three things these pages still write in capitals for `gates.js`, in Gates' English
+  only, keep Gates' English as it was until #101: the status line (one all-capitals text node, `writeHtmlLine`'s `caps`,
+  so a click on the Night City card still reads `Saved night city`), a scoped limit's over label in the guard card
+  (`overLine`), and the weekday `clockText` writes (#98's). `gates.js`'s `.nm-authors` and `#set-theme-meta` branches give
+  back the natural text they are given now. `gates.js` re-cases what the pages leave in capitals (English limit tags,
+  names, dates, the SVG labels, and those three) through `VOCAB` and `PHRASES`. It keeps a compact figure's magnitude in capitals (`1.5M`, and
   `1,5 M` or Turkish `1,5 B` after the formats' no-break space). That re-casing lowers ASCII letters only, by English's
   rule, so on a non-English page it breaks words the page writes in its language's capitals: the formats' dates (Turkish
   `24 ekİ`, `AĞu 9`; Spanish `SÁb, 16:12`, `MiÉ`) and, on a Turkish page, the model and product names in the model rows
@@ -756,6 +768,32 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `tests/fixtures/page_words_english_stats.json` and `tests/fixtures/charts_english.json` hold it ("Test tools"), but for
   #98's one recorded difference: Gates before its first state shows the catalog's natural case at once on these pages too
   (36 regions, letter case only), where the old capitals showed until `gates.js` arrived.
+- **The form pages' words (#100).** Settings (its cards, the theme picker, the guard card, the status line and the lines
+  under a field), the sign-in help and About take theirs from the catalog: 278 keys, 11 of them plural, in `settings.*`
+  (132: the cards, `settings.row.<setting id>.*` for each row, the switches' `On`/`Off`, the field lines, the status line's
+  sentences and the words it names each setting by), `settings.guard.*` (92), `signin.*` (26) and `about.*` (28). Twelve
+  reused keys' notes were widened (`nav.colour.title.*` names a colour on the status line, `limit.name.session`/`.weekly`
+  label the guard's rows); no English changed. The code's tables over ids are one literal key a line (`SETTING_WORDS`,
+  the Scoped rows choices, the placeholders, the colour and mode words, the setup states). The status line is one
+  sentence each time (`settings.status.*`: `Saved {setting}`, `Refresh failed: {reason}` ...): `setStatus` keeps
+  `{html, lang, error}`, and `{setting}` is the setting's words as before (`SETTING_WORDS`: `show floating`, `poll
+  interval ms`, which the start comment kept), a theme's or a colour's name, or Gates' colour word. The monitor's reason
+  in a failure line is `failReason`: its own text as it came (Python's English, in a span marked `lang="en"` off English,
+  #102's to give codes), or `HTTP {status}` when it sent none; a lost link has a sentence of its own. Numbers that are
+  the checks' own limits are placeholders filled from the same constants (`PRICE_MAX`, `PERCENT_MIN`, `PERCENT_MAX`,
+  `LEVELS_MAX`, `STAGGER_MAX`). The guard's counts and work words are plural keys, and a list of amounts joins as the
+  language joins units (`FMT.list(items, "unit")`: English's `1 workflow, 2 agents` as before, other languages
+  `Intl.ListFormat`'s unit list); `plural()` stays defined, but no page code calls it. Names stay names, marked
+  `translate="no"` off English: theme, variant, font, supporter and tier names, a session id, a folder and Claude Code's
+  version (`nameLine`; the Theme card's meta, which Nostromo types, is marked as a whole element), and Claude Code is
+  `{product}` (`nameInLine`, plain text in English). The sign-in help's commands are `{command}` and `{login}`
+  (`i18n.COMMANDS`, `tCode`), and the button a sentence names is `{check}`, filled with the button's own words. Python's
+  texts stay data, marked `lang="en"` off English (#102's): the setup's results and reasons, the status detail, the
+  supporters list's error, a scoped over label, the theme taglines. A row's label that is data carries `nm-data`
+  (`kvGrid`'s sixth item, the markup contract in `app.js`). English is unchanged on screen in every look, as
+  `tests/fixtures/page_words_english_forms.json` holds it ("Test tools"), but for #98's one recorded difference: Gates
+  before its first state shows the catalog's natural case at once (28 regions of Settings and About, letter case only; 8
+  of them in a placeholder's letter case too, `Auto` and `Off`, what Gates showed).
 - **Longer words (#98, owner question 1).** As the owner decided on #98, after a look at what other apps do: outside
   English a line longer than its room wraps and its box grows first; the translator writes a short form to the room its
   key's note gives (below); an ellipsis comes last, only where a row's height is fixed and the whole text can still be
@@ -845,6 +883,18 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   words have no px room: a word or two, the control wraps under its card's title. English's record names the statistics pages'
   own overflows too: Night City's heading on each (3 or 4 px, the same decision) and Nostromo's top sessions title at
   720 x 480 (why `data`, by 54 px).
+  #100, Settings, About and the sign-in help: a row's help, About's ledes and its notes break a word longer than their line
+  (`overflow-wrap: break-word`; the pseudo-locale's pad is one long word: Nostromo `.nm-row-set .d`, `.nm-lede`, `.nm-disc`;
+  Night City `.nm-disc`; Gates `.nm-lede`, `.nm-disc`, where the stand-in found them leaving their card at 1200 x 780 or
+  1060 x 640). Two rules hold where the pseudo-locale's words fit, since a real word can be
+  longer: Gates' colour buttons (86 px each, one line in English) let a longer word wrap to a second line inside the button,
+  centred, a word wider than the button breaking anywhere; and Night City's sign-in help heading, a banner heading on one
+  line in English, wraps. A switch's word grows (no rule). Rooms in the notes: Gates' colour buttons 86 px, 11 capitals; a
+  switch's word 26 px, 3 capitals (Nostromo, its least width). The guard card's row labels have no room to give: each row
+  spans the card, 373 px or more beside its value at 720 x 480, and a longer label wraps there. Each list on Settings stays
+  inside its card at every size in every language (a `<select>` is as wide as its widest choice; the pseudo-locale's at
+  720 x 480 too). English's record names the form pages' own overflow: Night City's heading on Settings and About (3 px, the
+  same decision); nothing else on them, nor on Limits with the sign-in help.
 - **Rendering never reads Windows.** The locale rides on the view model (#91, not #93: it is the first ticket in which
   the widgets draw something that depends on the language): `build_model(..., locale=)` fills `WidgetModel.locale`,
   English by default, and the app passes `MonitorApp.locale()`. A locale change redraws, since the frame caches key on
@@ -1283,6 +1333,40 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   #99's code), `test_the_statistics_pages_read_as_todays_english_in_the_real_web_view` (every look: each region but the
   zone-bound ones against the statistics record, the CSS capitals, the export lines written into their line) and the cost
   cards' height test in the pseudo-locale.
+  #100's English guard was made from the code at 70a1783 (a `git archive` copy) before any other change, and is never made
+  again: `tests/page_words.js --record-forms` wrote `tests/fixtures/page_words_english_forms.json` (`--forms`: every card
+  of Settings and About, the status line, and the sign-in help's parts above Overview's cards, in 154 cases and five looks:
+  every guard state, every setup answer, each setting saved, each theme card and colour, every status line and field
+  line, About's supporters list in each answer, the help's buttons pressed). Its small server answers the form pages'
+  routes (`/api/guard`, its resume and setup, `/api/supporters`, a change saved) in a forms world only, and its cases take
+  steps (`fill`, `change`, `click` with `nth` and `optional`) and a clipboard that takes the text, refuses it, throws or is
+  missing. `test_webui.py` holds it by its sha256, and the page to it (Gates' first frame by #98's rule). `--forms-gates`
+  reads Gates once the state is in with `gates.js` held back, and the page stores what Gates shows but the three
+  differences "Case" names (#100's critic 4). `--worlds forms:<name>` prints a forms case's world for the stand-in.
+  The stand-in's steps open Settings, About and the help too (`--pages ...,settings,about,help`; the help on Limits, where
+  Overview's own English entries, #117's and #118's, stay out): widths in the normal scenario (Settings, About), the guard
+  scenario (Settings) and no_login and refused (the help; stale is the step's own scenario), and in each of
+  `FORM_WIDTH_CASES`, the forms record's cases answered in the browser as `page_words.js` answers them (`formsRoutes`,
+  `formsSteps`), each also judged by `formChecks()` (each list inside its card; each of Gates' colour buttons 86 px wide,
+  `ACCENT_WIDTH`, its words inside it, on two lines at most outside English); caps (Settings' and About's `CSS_CAPS`, the
+  status lines `STATUS_LINES` written into Settings' line, and every region of `FORM_CAPS_CASES` against the forms
+  record's view of the case); record (Settings and About against the record's live view); rooms (Gates' colour buttons
+  and the switches' words); motion (Settings with the guard holding, About, the help: Settings and About take the card
+  entrance only, `motion.js` types nothing on a form page, so there the step holds that none of their words is typed or
+  decoded; the help is typed as Limits is). `--forms` picks some of the cases;
+  `--port` gives the dev servers a port of their own. `measure()` compares words with other words line by line (#100: a
+  name or a path in a sentence that wraps across two lines read as one box over both lines before). The caps step also
+  lets Settings and About show no tag (`CAPS_STATE_BOUND_FORMS`). The English scan's actions pass presses the theme
+  picker's buttons too, each on a page opened afresh (a theme card, a colour: they have no `data-action`), and its Gates
+  pass opens Settings and About and presses Gates' own colours and modes; the scan answers what the picker saves itself,
+  so the dev server keeps the scenario's theme for the passes after it
+  (`test_the_theme_picker_and_gates_settings_are_scanned`). The real-web-view tests gain
+  `test_settings_about_and_the_help_overflow_nothing_in_the_real_web_view` (every look in English, the pseudo-locale and
+  French: `measure()`, `chips()` and `formChecks()` at the three sizes, on Settings and About in the normal scenario,
+  Settings in the guard scenario and the help on Limits in no_login, stale and refused) and
+  `test_settings_and_about_read_as_todays_english_in_the_real_web_view` (every look, the dev server's guard armed as the
+  record's world arms it: each region against the record's dev-instance view, the dev server's claude path read as the
+  record's, the CSS capitals with no form word stored in capitals, the status lines written into their line).
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95
   and Gates since #96) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating

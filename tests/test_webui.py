@@ -640,6 +640,24 @@ def test_outside_english_long_text_follows_the_owners_rules() -> None:
     assert "white-space: normal" in dict(outside_english_rules("night_city"))[":root:not(:lang(en)) .nm-menu a"]
 
 
+def test_gates_colour_buttons_and_night_citys_help_heading_wrap_outside_english() -> None:
+    """#100 (plan 2.7): two rules the pseudo-locale's words do not need, since a real word can be longer. Gates' colour buttons
+    in Settings (86 px each, one line in English: .nm-btn is nowrap) let a longer word wrap to a second line inside the
+    button, a word wider than the button breaking anywhere, centred; Night City's sign-in help heading (a banner heading,
+    nowrap in English) wraps. Neither cuts, shrinks or changes English's own rules."""
+    gates = dict(outside_english_rules("gates"))
+    body = gates[":root:not(:lang(en)) .nm-variants .nm-btn"]
+    assert "white-space: normal" in body and "overflow-wrap: anywhere" in body and "text-align: center" in body
+    assert re.search(r"^\.nm-btn, \.nm-refresh \{[^}]*white-space: nowrap;", THEME_CSS["gates"], re.M | re.S)
+    assert re.search(r"html\[data-g-swatches\] \.nm-variants \.nm-btn \{[^}]*width: 86px;", THEME_CSS["gates"])
+    night = dict(outside_english_rules("night_city"))
+    assert "white-space: normal" in night[":root:not(:lang(en)) .nm-help > b"]
+    assert re.search(r"^\.nm-msg b \{[^}]*white-space: nowrap; \}", THEME_CSS["night_city"], re.M)
+    for theme_id in ("nostromo", "night_city", "gates"):
+        assert not any(re.search(r"ellipsis|nowrap", body) for sel, body in outside_english_rules(theme_id)
+                       if ".nm-variants" in sel or ".nm-help" in sel or ".nm-row-set" in sel or ".nm-lede" in sel), theme_id
+
+
 def test_the_constrained_keys_notes_give_their_room() -> None:
     """#98's owner question 1, as decided: each constrained key's note in en.json gives translators its room, as the stand-in
     measured it (tests/browser/page_probe.js's rooms step, which fails a note more than 1 px or 1 capital off): every key
@@ -647,11 +665,16 @@ def test_the_constrained_keys_notes_give_their_room() -> None:
     sentence line's note asks for no shorthand. #99 adds the statistics pages' 15: Cost's windows table (its headers, its
     row labels and its "Not open" cell, at the narrowest window), the top sessions table's two number headers among them, the
     tool mix chart's whole row and the calendar legend's "more" word. The segment buttons' words have no px room (one or two
-    words; the control wraps under its card's title): not in ROOM_KEYS."""
+    words; the control wraps under its card's title): not in ROOM_KEYS. #100 adds Settings' 9: Gates' seven colour buttons
+    (86 px each, a longer word wraps inside) and the switches' two words (a longer one widens the switch). The guard card's
+    row labels have none: each row spans the card (373 px or more beside its value at 720 x 480), so they are not in it."""
     probe = (Path(__file__).resolve().parent / "browser" / "page_probe.js").read_text(encoding="utf-8")
     listed = re.search(r"^const ROOM_KEYS = \{(.*?)^\};$", probe, re.S | re.M).group(1)
     keys = re.findall(r"'([a-z_]+(?:\.[a-z_]+)+)'", listed)
-    assert len(keys) == len(set(keys)) == 48
+    assert len(keys) == len(set(keys)) == 57
+    assert {f"settings.theme.accent.{accent}" for accent in ("system", "blue", "teal", "purple", "rose", "orange", "green")} | {
+        "settings.switch.on", "settings.switch.off"} <= set(keys)
+    assert not any(key.startswith(("settings.guard.", "settings.theme.mode.")) for key in keys)
     assert {f"shell.nav.{page}" for page in PAGES} <= set(keys)
     assert {"cost.head.window", "cost.head.requests", "cost.head.tokens", "cost.head.cache_hit", "cost.head.saved", "cost.head.api_equiv",
             "cost.windows.not_open", "efficiency.tool_mix.other", "chart.calendar.more",
@@ -5705,6 +5728,35 @@ def test_the_forms_record_is_whole() -> None:
     assert placeholders == ["Auto", "95", "Off", "Off", "Off", "120"]
     placeholders = [value for r in FORMS_THEN["live|nostromo|settings"].values() for name, value in r["attrs"] if name == "placeholder"]
     assert placeholders == ["AUTO", "95", "OFF", "OFF", "OFF", "120"]
+
+
+@ui_only
+def test_the_stand_in_answers_the_forms_cases_as_the_record_was_made() -> None:
+    """#100's stand-in (tests/browser/page_probe.js) answers a real browser as the forms record's small server answered the
+    page: tests/page_words.js --worlds forms:<name> prints a forms case's world, the forms world (the guard armed with two caps,
+    its setup not done, the made-up supporters list, guard_enabled on) changed by the case, its steps and its pages, and the
+    form pages' routes' answers (null: as the small server answers by default) and the clipboard. A name without the prefix
+    is still #98's or #99's case, with none of those fields."""
+    names = ["forms:live", "forms:setup-too-old", "forms:signin-copy-none", "forms:not-saved", "live"]
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--worlds", ",".join(names)], capture_output=True, text=True,
+                         timeout=120, check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    worlds = json.loads(run.stdout)
+    assert list(worlds) == names
+    forms_fields = {"guard", "guardAnswer", "settingsAnswer", "resumeAnswer", "setupResult", "setupAnswer", "supporters",
+                    "supportersAnswer", "refreshAnswer", "themesAnswer", "clipboard"}
+    assert not forms_fields & set(worlds["live"])
+    live = worlds["forms:live"]
+    assert forms_fields <= set(live) and live["pages"] == ["settings", "about"] and live["steps"] == []
+    assert live["state"]["settings"]["guard_enabled"] is True and live["guard"]["guard"]["state"] == "armed"
+    assert (live["guard"]["guard"]["policy"]["session_cap"], live["guard"]["guard"]["policy"]["weekly_cap"]) == (95, 90)
+    assert live["guard"]["setup"]["hooks"]["state"] == "missing" and live["supporters"]["tiers"][0]["tier"] == "Example tier one"
+    assert all(live[k] is None for k in forms_fields - {"guard", "supporters"})
+    old = worlds["forms:setup-too-old"]["guard"]["setup"]["claude"]
+    assert (old["version"], old["supported"]) == ("2.1.94", False)
+    assert worlds["forms:signin-copy-none"]["clipboard"] == "none" and worlds["forms:signin-copy-none"]["pages"] == ["overview"]
+    assert worlds["forms:signin-copy-none"]["steps"] == [{"click": 'button[data-command="install"]'}]
+    assert worlds["forms:not-saved"]["settingsAnswer"] == {"status": 400, "body": {"error": "invalid value for billing_day"}}
 
 
 @pytest.fixture(scope="module")

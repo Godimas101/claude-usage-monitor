@@ -34,7 +34,8 @@ and control, the update banner, Settings during an update in each state of its r
 for every answer the monitor gives (#97), the reports' loading and failed states, and every change failing; and since
 #98 the statuses no scenario shows (with the data layer's detail, STATUS_DETAILS), the link lost, the figures old after a
 failed refresh and the Gates theme, on Overview and Limits, and since #99 on Cost & value, Efficiency and History too, with
-every outcome of History's export (EXPORT_ANSWERS). The theme scripts'
+every outcome of History's export (EXPORT_ANSWERS); since #100 the actions pass presses the theme picker's buttons too, and
+the Gates pass opens Settings and About and presses Gates' own colours and modes. The theme scripts'
 boot texts and the words in the stylesheets are not in it (#101 moves them). Besides the names, the dashboard half takes out
 the page's format words, as whole words (its weekday and month names and AM/PM, English's in the pseudo-locale since #91),
 and the dev server's data names that the catalog's sentences hold (#98: a plan's name, a limit's scope), which a sentence
@@ -119,7 +120,8 @@ STATUS_DETAILS: dict[str, str] = {
     "loading": details.english(details.Detail(details.LOADING)),
 }
 # #98's passes besides the statuses: the link lost, the figures old, and the Gates theme (english_scan.js says what each does).
-# Since #99 they and the status passes open Cost & value, Efficiency and History too.
+# Since #99 they and the status passes open Cost & value, Efficiency and History too; since #100 the Gates pass opens Settings
+# and About as well and presses the theme picker's buttons.
 LOOK_PASSES: tuple[str, ...] = ("link-lost", "reports-stale", "gates")
 # History's export, every outcome (#99): one export pass each, in "normal" (english_scan.js's EXPORT_ANSWERS: the save dialog
 # of the app's window, or the export route without one).

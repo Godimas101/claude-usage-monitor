@@ -16,6 +16,8 @@
 //   --out <dir>         where the screenshots and page_probe.json go (default: a new temp folder)
 //   --data <dir>        where the dev servers keep their settings (default: a new temp folder)
 //   PYTHON              the Python that runs the dev servers (default: python)
+//   --port <n>          the port each dev server takes, one at a time (default 0: any free port; one of your own where
+//                       other runs share the machine)
 //   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default
 //   --langs a,b         en,pseudo,fr by default: the languages the widths step runs in
 //   --sizes a,b         the windows, as WxH (default 1200x780,1060x640,720x480; the page is 16 x 39 px smaller, as in WebView2)
@@ -23,8 +25,10 @@
 //   --routed a,b        the states the probe makes by answering the page itself (default status-offline,link-lost,
 //                       reports-failed,reports-stale; "none": none)
 //   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift by default
-//   --pages a,b         the pages the steps open (default every one a step has: overview,limits,cost,efficiency,history)
+//   --pages a,b         the pages the steps open (default every one a step has: overview,limits,cost,efficiency,history,
+//                       settings,about, and help: the sign-in help, which #100's steps show on Limits)
 //   --shots all|narrow|none   which views of the widths step are shot (default narrow: the narrowest size; all: every size)
+//   --forms a,b         #100: only these of the forms record's cases in the widths and caps steps (default: each step's own list)
 //   --zone <tz>         the page's time zone (default UTC, where the records were made; another one shows which regions hang
 //                       on the zone, as WebView2 keeps the machine's)
 //   --record-charts <file>    the charts step writes English's charts as drawn to <file> (refused once it exists) in
@@ -133,6 +137,20 @@
 //   motion  also the three pages, and the stat values (.nm-stat-v), which both directors take.
 //   shift   English and the pseudo-locale, every look: tests/test_server.py's cost-card height test (Cost, every report held
 //           back 5 s, at 1200 x 780 and 1000 x 700): no card's height moves by more than 1 px when its report lands.
+//
+// #100 adds Settings, About and the sign-in help (FORM_PAGES, HELP: the help on Limits), and the forms record's cases, each
+// answered in the browser as tests/page_words.js answers it (formsRoutes, formsSteps; --worlds forms:<name>):
+//   widths  Settings and About in the normal scenario, Settings in the guard one, the help in no_login and refused (stale is
+//           the step's own scenario), and each of FORM_WIDTH_CASES; every view also judged by formChecks() (each list inside
+//           its card; each of Gates' colour buttons ACCENT_WIDTH wide, its words inside it, one line in English, two at most
+//           outside it).
+//   caps    Settings' and About's CSS_CAPS, the status lines (STATUS_LINES, as the catalog words them) written into
+//           Settings' line, and every region of each of FORM_CAPS_CASES against the forms record's view of the case.
+//   record  Settings and About, every card, against the forms record's live view.
+//   rooms   Gates' colour buttons (accent) and the switches' words (switch).
+//   motion  Settings with the guard holding, About, and the help with no sign-in and an expired one. Settings and About take
+//           the card entrance only (motion.js: nothing types on a control): there the step holds that none of their words is
+//           typed or decoded; the help is typed as Limits is.
 //   --zone  shows which regions hang on the time zone (the record step in another zone): the real-web-view test, in the
 //           machine's zone, compares the others.
 //
@@ -162,11 +180,14 @@ const STEPS = list('steps', 'widths,header,clip,caps,record,update,motion,rooms,
 const SHOTS = opt('shots', 'narrow');
 const RECORD_CHARTS = opt('record-charts', '');
 const ZONE = opt('zone', 'UTC');
+const PORT = String(Number(opt('port', '0')) || 0);
 const FRAME = [16, 39];               // a WebView2 window's frame: a 1200 x 780 window holds a 1184 x 741 page
-const ONLY = list('pages', 'overview,limits,cost,efficiency,history');
+const ONLY = list('pages', 'overview,limits,cost,efficiency,history,settings,about,help');
 const PAGES = ['overview', 'limits'].filter((p) => ONLY.includes(p));                       // #98's
 const STATS_PAGES = ['cost', 'efficiency', 'history'].filter((p) => ONLY.includes(p));      // #99's
 const ALL_PAGES = [...PAGES, ...STATS_PAGES];
+const FORM_PAGES = ['settings', 'about'].filter((p) => ONLY.includes(p));                  // #100's
+const HELP = ONLY.includes('help') && ONLY.includes('limits');                                 // #100's sign-in help, on Limits
 // The states the statistics pages are measured in (#99): their reports do not hang on the limits, so the limit scenarios
 // (warning, critical) draw them as normal does; the routed ones change their banners and figures.
 const STATS_STATES = ['normal', 'stale', 'status-offline', 'link-lost', 'reports-failed', 'reports-stale'];
@@ -220,9 +241,9 @@ const SERVE = [
   'import sys, threading',
   'from datetime import datetime',
   'from usage_monitor.ui import devserver',
-  'scenario, lang, demo, moment = sys.argv[1:5]',
+  'scenario, lang, demo, moment, port = sys.argv[1:6]',
   'now = datetime.fromisoformat(moment.replace("Z", "+00:00"))',
-  'server, settings = devserver.make_server(scenario, 0, lang=lang, warm=True, clock=lambda: now, update_demo=demo or None)',
+  'server, settings = devserver.make_server(scenario, int(port), lang=lang, warm=True, clock=lambda: now, update_demo=demo or None)',
   'server.start()',
   'print("devserver url=" + server.url, flush=True)',
   'try:',
@@ -240,7 +261,7 @@ function startServer(scenario, lang, demo) {
     const data = path.join(DATA, 'server-' + (++serial));
     fs.mkdirSync(data, { recursive: true });
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
-    const child = spawn(process.env.PYTHON || 'python', ['-c', SERVE, scenario, lang, demo || '', MOMENT], { cwd: REPO, env, windowsHide: true });
+    const child = spawn(process.env.PYTHON || 'python', ['-c', SERVE, scenario, lang, demo || '', MOMENT, PORT], { cwd: REPO, env, windowsHide: true });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('dev server did not print its address: ' + buf)); }, 90000);
     child.stdout.on('data', (d) => {
@@ -266,12 +287,14 @@ function stopServer(server) {
 
 /* A page in a look: the look is set through the server's settings route (as the theme picker sets it), then the page is
  * loaded afresh at hash. opts: size, reduced (default true), routes (page => Promise), clock (a fixed time), init (a script
- * before the page's own). */
+ * before the page's own), clipboard (#100: the page's clipboard, as a forms case of tests/page_words.js has it: null takes
+ * the text, "refuse" refuses it, "throw" throws, "none" is none). */
 async function openPage(browser, server, look, hash, opts) {
   const size = opts.size || SIZES[0];
   const context = await browser.newContext({ viewport: { width: size[0] - FRAME[0], height: size[1] - FRAME[1] }, deviceScaleFactor: 1,
     reducedMotion: opts.reduced === false ? 'no-preference' : 'reduce', timezoneId: ZONE, locale: 'en-US' });
   if (opts.init) { await context.addInitScript(opts.init[0], opts.init[1]); }
+  if (opts.clipboard !== undefined) { await context.addInitScript(CLIPBOARD, opts.clipboard); }
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -469,7 +492,9 @@ const ROUTES = {
 /* measure()'s own check (#98's third review), on a page of its own: an element cut with an ellipsis whose words run a third
  * of a px past its content box is one item, wide, its by under 1 px and its cut read (whole-px scroll widths do not show
  * it); the same element 1 px wider than its words is none. So a measure that stops seeing a cut under a px fails here,
- * whatever English's record holds. */
+ * whatever English's record holds. And (#100) words over words are judged line by line: two names in a sentence, each
+ * wrapped across the same two lines (their boxes around both lines cross), are none; the same two names drawn over each
+ * other on one line are one words-overlap. */
 async function measureSelfCheck(browser) {
   const context = await browser.newContext({ viewport: { width: 800, height: 300 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   try {
@@ -494,6 +519,18 @@ async function measureSelfCheck(browser) {
       fail(`measure: an ellipsis cut by 0.3 px is not one wide item with its by under 1 px and its cut: ${JSON.stringify(cut)}`);
     }
     if (fits.length) { fail(`measure: an element 1 px wider than its words is measured: ${JSON.stringify(fits)}`); }
+    // #100: two spans that each wrap across two lines of one sentence, the second starting on the first's last line
+    await page.setContent('<!doctype html><html lang="en"><body><main id="main"><div class="nm-card-in" style="width: 230px; ' +
+      'font: 16px/20px sans-serif"><p style="margin: 0">Words <span id="a">Claude Code Claude Code</span> and ' +
+      '<span id="b">Claude Code Claude Code</span> end</p></div></main></body></html>');
+    const wrapped = await page.evaluate(() => ['a', 'b'].map((id) => document.getElementById(id).getClientRects().length));
+    const apart = (await page.evaluate(CHECKS.measure, LISTS)).over.filter((o) => o.kind === 'words-overlap');
+    await page.evaluate(() => { document.getElementById('b').style.cssText = 'position: relative; left: -60px'; document.querySelector('p').style.whiteSpace = 'nowrap'; });
+    const over = (await page.evaluate(CHECKS.measure, LISTS)).over.filter((o) => o.kind === 'words-overlap');
+    result.selfCheck.lines = { wrapped, apart, over };
+    if (wrapped.some((n) => n < 2)) { fail(`measure: the line check's spans did not wrap (${JSON.stringify(wrapped)})`); }
+    if (apart.length) { fail(`measure: two names wrapped across the same lines are read as words over words: ${JSON.stringify(apart)}`); }
+    if (over.length !== 1) { fail(`measure: two names drawn over each other on one line are ${over.length} words-overlap items`); }
   } finally {
     await context.close();
   }
@@ -503,6 +540,21 @@ async function measureSelfCheck(browser) {
  * decision 1): a failure in every language, English's included (English at 12245c9 had none). */
 function judgeCharts(where, found) {
   for (const c of found) { fail(`${where}: chart text ${c.kind === 'overlap' ? 'over chart text' : 'past its ' + c.kind} by ${JSON.stringify(c.by)} px: ${c.card || '?'} ${c.chart} "${c.text}"`); }
+}
+
+/* The chips chips() read, as the widths step judges them: their words' ink clear of a 1 px frame (#98's review: accented
+ * capitals on Night City's 14 px chips), their frame inside their card, and outside English their word on one line; each a
+ * problem added to m.over. */
+function chipItems(m, lang, chips) {
+  for (const c of chips) {
+    const room = c.framed ? 1 : 0;              // clear of a 1 px frame, or inside an unframed chip's box
+    if (c.top < room || c.bottom < room) { m.over.push({ at: c.at, kind: 'ink', top: c.top, bottom: c.bottom, h: c.h, text: c.text }); }
+    // a chip whose frame leaves its card while its words stay in (words that leave are measure()'s leaves-side, which
+    // English's record judges: Nostromo's find at 1060 x 640)
+    if (c.out > 0.5 && c.wordsOut <= 0.5) { m.over.push({ at: c.at, kind: 'chip-out', by: c.out, text: c.text }); }
+    // outside English a chip's own word stays on one line (#98's owner question 1)
+    if (lang !== 'en' && c.chip && c.lines > 1) { m.over.push({ at: c.at, kind: 'chip-wraps', lines: c.lines, text: c.text }); }
+  }
 }
 
 async function widthsView(browser, server, lang, look, state, routed) {
@@ -520,16 +572,8 @@ async function widthsView(browser, server, lang, look, state, routed) {
         const where = `widths/${lang}/${look}/${state}/${hash}/${sizeName(size)}`;
         const m = await page.evaluate(CHECKS.measure, LISTS);
         judgeCharts(where, await page.evaluate(CHECKS.chartText, CHECKS.CHART_TOLERANCE));
-        // a chip's words clear of its frame (#98's review: accented capitals on Night City's 14 px chips), and inside its card
-        for (const c of await page.evaluate(CHECKS.chips)) {
-          const room = c.framed ? 1 : 0;              // clear of a 1 px frame, or inside an unframed chip's box
-          if (c.top < room || c.bottom < room) { m.over.push({ at: c.at, kind: 'ink', top: c.top, bottom: c.bottom, h: c.h, text: c.text }); }
-          // a chip whose frame leaves its card while its words stay in (words that leave are measure()'s leaves-side, which
-          // English's record judges: Nostromo's find at 1060 x 640)
-          if (c.out > 0.5 && c.wordsOut <= 0.5) { m.over.push({ at: c.at, kind: 'chip-out', by: c.out, text: c.text }); }
-          // outside English a chip's own word stays on one line (#98's owner question 1)
-          if (lang !== 'en' && c.chip && c.lines > 1) { m.over.push({ at: c.at, kind: 'chip-wraps', lines: c.lines, text: c.text }); }
-        }
+        // a chip's words clear of its frame, and inside its card (chipItems)
+        chipItems(m, lang, await page.evaluate(CHECKS.chips));
         judgeWidths(where, lang, look, state, hash, size, m);
         if (lang !== 'en' && hash === 'limits') {
           const label = await page.evaluate(() => { const k = document.querySelector('#main .nm-meter .nm-mrow .k'); return k ? k.textContent : null; });
@@ -979,7 +1023,7 @@ let WORLDS = null;
 /* Each case's world as tests/page_words.js builds it (what its small server answers, and its steps). */
 function worlds() {
   if (!WORLDS) {
-    const names = [...new Set([...CAPS_CASES, ...STATS_CAPS_CASES.map(([name]) => name)])];
+    const names = [...new Set([...CAPS_CASES, ...STATS_CAPS_CASES.map(([name]) => name), ...FORMS_ALL.map((name) => 'forms:' + name)])];
     const run = spawnSync(process.execPath, [path.join(REPO, 'tests', 'page_words.js'), path.join(REPO, 'usage_monitor', 'webui'), '--worlds',
       names.join(',')], { cwd: REPO, env: Object.assign({}, process.env, { TZ: 'UTC' }), encoding: 'utf8', windowsHide: true,
       maxBuffer: 256 * 1024 * 1024 });
@@ -1212,6 +1256,8 @@ async function recordLook(browser, server, look) {
     if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
     await context.close();
   }
+  // #100: Settings and About, every card, against the forms record's live view (answered as the record was made)
+  for (const hash of FORM_PAGES) { await formsCaseLook(browser, server, look, 'live', hash, 'record'); }
   // #99: every card of the statistics pages against the statistics record's live view (its charts' text apart)
   for (const hash of STATS_PAGES) {
     const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], routes, clock: INPUTS.now });
@@ -1301,7 +1347,10 @@ async function updateLook(browser, server, look) {
 // other five columns), heads:* (a number column's header, in the windows table at 720 x 480 and, for requests and
 // API-equiv., the top sessions table's 104 px columns too), toolMix (the tool mix chart's label column at the narrowest
 // window, 720 x 480, where the chart is narrowest: a longer row widens it outside English) and calendarMore (the calendar
-// legend's "more" word, the same at every width: a longer one moves the shades left).
+// legend's "more" word, the same at every width: a longer one moves the shades left). #100's, on Settings: accent (Gates' colour
+// buttons: each one's content box, ACCENT_WIDTH wide; a longer word wraps inside it) and switch (a switch's word at its least
+// width: a longer one widens the switch). The guard card's row labels have none: each row spans the card, so a label has
+// 373 px or more beside its value even at 720 x 480 (measured), and a longer one wraps there.
 const ROOM_KEYS = {
   nav: ['shell.nav.overview', 'shell.nav.limits', 'shell.nav.cost', 'shell.nav.efficiency', 'shell.nav.history', 'shell.nav.settings', 'shell.nav.about'],
   'meta:limit-session': ['limit.meta.session'],
@@ -1326,6 +1375,9 @@ const ROOM_KEYS = {
   'heads:api_equiv': ['cost.head.api_equiv'],
   toolMix: ['efficiency.tool_mix.other'],
   calendarMore: ['chart.calendar.more'],
+  accent: ['settings.theme.accent.system', 'settings.theme.accent.blue', 'settings.theme.accent.teal', 'settings.theme.accent.purple',
+    'settings.theme.accent.rose', 'settings.theme.accent.orange', 'settings.theme.accent.green'],
+  switch: ['settings.switch.on', 'settings.switch.off'],
 };
 // The windows table's columns: which head group each one's header is in (its first column's is windows:head0), and the
 // top sessions table's number columns'.
@@ -1371,6 +1423,7 @@ async function roomsLook(browser, server, look) {
     if (errors.length) { fail(`rooms/${look}/${hash}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
     await context.close();
   }
+  if (FORM_PAGES.includes('settings')) { await formsRoomsLook(browser, server, look, found); }
   result.rooms[look] = found;
 }
 
@@ -1415,9 +1468,12 @@ const ANIMATED = {
 // Before the page's own scripts. While the entrance plays (#main.fx-run), every element whose own children a script changes
 // (a typer puts its typed and untyped halves in place of the element's text node) or that a decoder marks (data-fx) is noted
 // (app.js draws an element with its words in it, so drawing one changes its parent's children, not its own). When fx-run
-// comes on, the words the director takes are listed; when it goes, each is judged: animated, or gone from the page.
+// comes on, the words the director takes are listed; when it goes, each is judged: animated, or gone from the page. Typed
+// (#100) is narrower than moved: a typer's span (fx-t) put in (Nostromo's go before fx-run comes on) or a decoder's mark (data-fx)
+// set, before the entrance ends; never a text app.js sets in place.
 const WATCH = (animated) => {
   const moved = new WeakSet();
+  const typed = new WeakSet();
   let targets = null;
   window.__fxResult = null;
   const pending = (el) => !!el.closest('[data-pending], .nm-card[data-state=pending]');
@@ -1433,12 +1489,14 @@ const WATCH = (animated) => {
     for (const r of records) {
       const el = r.target;
       if (!el || el.nodeType !== 1) { continue; }
+      if (!window.__fxResult && ((r.type === 'attributes' && r.attributeName === 'data-fx' && el.hasAttribute('data-fx'))
+        || [...r.addedNodes].some((n) => n.nodeType === 1 && n.classList.contains('fx-t')))) { typed.add(el); }
       if (r.type === 'attributes' && r.attributeName === 'class' && el.id === 'main') {
         const on = el.classList.contains('fx-run');
         if (on && !targets) { targets = list(el); }
         if (!on && targets && !window.__fxResult) {
           window.__fxResult = targets.map(([sel, t]) => ({ sel, text: t.textContent.trim().slice(0, 60), moved: moved.has(t),
-            gone: !t.isConnected, lang: t.getAttribute('lang'),
+            typed: typed.has(t), gone: !t.isConnected, lang: t.getAttribute('lang'),
             inner: ![...t.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) }));
         }
         continue;
@@ -1451,20 +1509,317 @@ const WATCH = (animated) => {
 async function motionLook(browser, server, lang, look) {
   const theme = LOOK[look].settings.theme_id;
   if (!ANIMATED[theme]) { return; }
-  for (const hash of ALL_PAGES) {
-    const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], reduced: false, wait: false,
-      init: [WATCH, ANIMATED] });
-    const where = `motion/${lang}/${look}/${hash}`;
-    try {
-      // the boot (once a browser session) plays first, and the page enters as it goes
-      await page.waitForFunction(() => !!window.__fxResult, null, { timeout: 30000 });
-      const found = await page.evaluate(() => window.__fxResult);
-      const still = found.filter((f) => !f.moved && !f.gone);
-      if (!found.length) { fail(`${where}: nothing the entrance animates`); }
+  for (const hash of ALL_PAGES) { await motionView(browser, server, lang, look, hash, null, `motion/${lang}/${look}/${hash}`); }
+  // #100: Settings with the guard holding, About, and the sign-in help (on Limits), each a forms case of the record
+  for (const [name, hash] of FORMS_MOTION) {
+    if (hash === 'limits' ? HELP : FORM_PAGES.includes(hash)) {
+      await motionView(browser, server, lang, look, hash, worlds()['forms:' + name], `motion/${lang}/${look}/forms:${name}/${hash}`);
+    }
+  }
+}
+
+/* One page's entrance (motionLook), with a forms case's answers when w is given. Settings and About take the card entrance
+ * only (motion.js's enter: nothing types on a control, since v2): there every word the director's selectors find must stay
+ * as it is, none typed or decoded. */
+async function motionView(browser, server, lang, look, hash, w, where) {
+  const form = hash === 'settings' || hash === 'about';
+  const opts = { size: SIZES[0], reduced: false, wait: false, init: [WATCH, ANIMATED] };
+  if (w) { Object.assign(opts, { routes: formsRoutes(w), clipboard: w.clipboard, clock: w.now }); }
+  const { context, page, errors } = await openPage(browser, server, look, hash, opts);
+  try {
+    // the boot (once a browser session) plays first, and the page enters as it goes
+    await page.waitForFunction(() => !!window.__fxResult, null, { timeout: 30000 });
+    const found = await page.evaluate(() => window.__fxResult);
+    const still = found.filter((f) => !f.moved && !f.gone);
+    if (!found.length) { fail(`${where}: nothing the entrance ${form ? 'plays over' : 'animates'}`); }
+    if (form) {
+      found.filter((f) => f.typed).forEach((f) => fail(`${where}: the entrance typed ${f.sel} "${f.text}" on a form page`));
+    } else {
       still.forEach((f) => fail(`${where}: the entrance did not animate ${f.sel} "${f.text}"${f.inner ? ' (its words are in an inner element)' : ''}`));
-      if (lang === 'fr' && !found.some((f) => f.lang === 'en')) { fail(`${where}: no English fallback marked on its own element to check`); }
-      result.motion[where] = { found: found.length, still: still.length, gone: found.filter((f) => f.gone).length,
-        marked: found.filter((f) => f.lang).length };
+    }
+    if (lang === 'fr' && !found.some((f) => f.lang === 'en')) { fail(`${where}: no English fallback marked on its own element to check`); }
+    result.motion[where] = { found: found.length, still: still.length, gone: found.filter((f) => f.gone).length,
+      typed: found.filter((f) => f.typed).length, marked: found.filter((f) => f.lang).length };
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+// ── #100: Settings, About and the sign-in help ───────────────────────────────────────────────────────────────────────
+
+// The page's clipboard (openPage's opts.clipboard), before the page's own scripts: as a forms case of tests/page_words.js has
+// it, null takes the text, "refuse" refuses it, "throw" throws and "none" is no clipboard at all.
+const CLIPBOARD = (kind) => {
+  const board = kind === 'none' ? undefined : { writeText: kind === 'refuse' ? () => Promise.reject(new Error('Write permission denied.'))
+    : kind === 'throw' ? () => { throw new Error('Document is not focused.'); } : () => Promise.resolve() };
+  Object.defineProperty(Navigator.prototype, 'clipboard', { get: () => board, configurable: true });
+};
+
+// The form pages' English as the code at 70a1783 drew it (#100's record, made on the small DOM: every card of Settings and
+// About, the status line, and the sign-in help on Overview), and the cards it keeps (page_words.js's FORMS_CARDS).
+const FORMS_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'page_words_english_forms.json');
+const FORMS_RECORD = fs.existsSync(FORMS_RECORD_FILE) ? JSON.parse(fs.readFileSync(FORMS_RECORD_FILE, 'utf8')) : { views: {}, strings: [] };
+const FORMS_KEPT = { settings: '*', about: '*', overview: [] };
+// The forms record's cases the widths step shows besides the dev server's scenarios, each answered as tests/page_words.js
+// answers it (--worlds forms:<name>): what the scenarios never draw, with the longest data each part holds (the guard's states,
+// every setup answer with its paths and commands, the status line and the lines under a field, About's supporters list in
+// each answer) and the sign-in help with its buttons pressed. The help's cases are shown on Limits, not Overview, where they
+// were recorded: Overview's own English entries are #117's and #118's, and the help is one function on every page.
+const FORM_WIDTH_CASES = ['live', 'dev-instance', 'themes-pending', 'plan-unknown', 'poll-odd', 'quiet-on', 'alerts-off', 'levels-none',
+  'levels-five', 'guard-off', 'guard-lost', 'guard-armed-no-caps', 'guard-armed-three-caps', 'guard-watching-many', 'guard-watching-odd',
+  'guard-holding', 'guard-holding-weekly', 'guard-holding-agents', 'guard-holding-odd', 'guard-resume-failed', 'setup-partial',
+  'setup-too-old', 'setup-too-old-command', 'setup-not-found', 'setup-from-source', 'setup-unreadable', 'setup-installing',
+  'setup-done-installed', 'setup-done-partly', 'setup-done-by-hand', 'setup-done-http-500', 'saving', 'not-saved-capitals',
+  'refresh-failed', 'field-price-high', 'field-cap-high', 'field-stagger', 'field-quiet-times', 'field-level-last', 'field-level-six',
+  'about-no-version', 'about-flat', 'about-none', 'about-loading', 'about-unavailable', 'about-lost',
+  'signin-none', 'signin-stale', 'signin-refused', 'signin-copy-start', 'signin-copy-none', 'signin-check-busy', 'signin-check-failed',
+  'signin-check-lost'];
+// The forms record's cases the caps step holds every region of to the record (English, every look, the page where they were
+// recorded), with the CSS capitals of the page.
+const FORM_CAPS_CASES = ['guard-off', 'guard-armed-no-caps', 'guard-watching-two', 'guard-holding', 'guard-holding-weekly',
+  'guard-holding-agents', 'setup-installed', 'setup-too-old', 'setup-done-partly', 'setup-done-by-hand', 'saved-show_floating', 'not-saved',
+  'not-saved-capitals', 'refresh-failed', 'field-cap-high', 'field-level-last', 'quiet-on', 'about-flat', 'about-unavailable',
+  'signin-none', 'signin-stale', 'signin-refused', 'signin-copy-start', 'signin-check-failed'];
+// The motion step's form views (as page_words.js's entrance check): Settings with the guard holding, About, and the help with no
+// sign-in and with an expired one (on Limits).
+const FORMS_MOTION = [['guard-holding', 'settings'], ['live', 'about'], ['signin-none', 'limits'], ['signin-stale', 'limits']];
+const FORMS_ONLY = list('forms', '');
+if (FORMS_ONLY.length) {
+  [FORM_WIDTH_CASES, FORM_CAPS_CASES].forEach((cases) => cases.splice(0, cases.length, ...cases.filter((name) => FORMS_ONLY.includes(name))));
+}
+const FORMS_ALL = [...new Set([...FORM_WIDTH_CASES, ...FORM_CAPS_CASES, ...FORMS_MOTION.map(([name]) => name)])];
+// The dev server's scenarios the widths step shows the form pages in besides normal (Settings, About): guard (Settings, the
+// guard holding) and no_login and refused (the help on Limits; stale is the widths step's own scenario, Limits among its pages).
+const FORM_SCENARIOS = [...(FORM_PAGES.includes('settings') ? ['guard'] : []), ...(HELP ? ['no_login', 'refused'] : [])];
+
+/* Routes that answer the page as tests/page_words.js's small server answers a forms case: the case's state, with the look's
+ * theme and the page's language from the dev server; the reports, the themes, the guard, its resume and its setup, the
+ * supporters list, Refresh, and a change saved (merged into the settings the next state carries), each as the case says. */
+function formsRoutes(w) {
+  const settings = JSON.parse(JSON.stringify(w.state.settings));
+  const answers = JSON.parse(JSON.stringify(w.answers || {}));
+  return async (page) => {
+    await page.route('**/api/**', async (r) => {
+      const where = new URL(r.request().url()).pathname;
+      const post = r.request().method() === 'POST';
+      try {
+        if (where === '/api/state') {
+          const res = await r.fetch();
+          if (res.status() !== 200) { return await r.fulfill({ response: res }); }
+          const live = await res.json();
+          const body = JSON.parse(JSON.stringify(w.state));
+          body.theme = live.theme;
+          body.locale = live.locale;
+          body.settings = Object.assign(JSON.parse(JSON.stringify(settings)), { theme_id: live.settings.theme_id,
+            theme_variant: live.settings.theme_variant, theme_mode: live.settings.theme_mode });
+          return await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
+        }
+        if (where === '/api/themes') { return w.themesAnswer ? await answerWith(r, w.themesAnswer, null) : await r.continue(); }
+        if (where.startsWith('/api/analytics/')) {
+          const report = where.split('/').pop();
+          return w.reports && w.reports[report] ? await answerWith(r, answers[report], w.reports[report]) : await r.continue();
+        }
+        if (where === '/api/refresh' && post) { return await answerWith(r, w.refreshAnswer, { ok: true }); }
+        if (where === '/api/guard') { return await answerWith(r, w.guardAnswer, w.guard); }
+        if (where === '/api/guard/resume' && post) { return await answerWith(r, w.resumeAnswer, { ok: true }); }
+        if (where === '/api/guard/setup' && post) { return await answerWith(r, w.setupAnswer, w.setupResult); }
+        if (where === '/api/supporters') { return await answerWith(r, w.supportersAnswer, w.supporters); }
+        if (where === '/api/settings' && post) {
+          if (w.settingsAnswer) { return await answerWith(r, w.settingsAnswer, null); }
+          const patch = JSON.parse(r.request().postData() || '{}');
+          Object.assign(settings, patch);
+          return await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, applied: patch, settings }) });
+        }
+        return await r.continue();
+      } catch (e) {
+        return undefined;                         // the page closed while the answer was on its way
+      }
+    });
+  };
+}
+
+/* A forms case's steps in the page, as tests/page_words.js takes them: a field's value set (fill), a change the page hears
+ * (a value, or checked; "flip" the other way), a click (nth: the nth match, counted round; optional: nothing when there is
+ * none), time moved on (the page's timers run in real time here). */
+async function formsSteps(page, steps) {
+  for (const s of steps) {
+    if (s.fill) {
+      await page.evaluate(([sel, value]) => { document.querySelector(sel).value = value; }, [s.fill.sel, s.fill.value]);
+    }
+    if (s.change) {
+      await page.evaluate(([sel, value, checked]) => {
+        const el = document.querySelector(sel);
+        if (checked === null) { el.value = value; } else { el.checked = checked === 'flip' ? !el.checked : checked; }
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, [s.change.sel, s.change.value === undefined ? null : s.change.value, s.change.checked === undefined ? null : s.change.checked]);
+    }
+    if (s.click) {
+      await page.evaluate(([sel, nth, optional]) => {
+        const all = document.querySelectorAll(sel);
+        if (!all.length) {
+          if (optional) { return; }
+          throw new Error('nothing matches ' + sel);
+        }
+        all[(nth || 0) % all.length].click();
+      }, [s.click, s.nth === undefined ? null : s.nth, !!s.optional]);
+    }
+    if (s.advance) { await page.waitForTimeout(s.advance + 500); }
+    await page.waitForTimeout(500);
+  }
+}
+
+/* A forms page: settled, or as it is after a few seconds (a case whose answer never comes keeps a placeholder). */
+async function formsSettle(page) {
+  await page.waitForFunction(CHECKS.settled, null, { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(700);
+}
+
+/* Outside measure(): each list inside its card, and in Gates each colour button ACCENT_WIDTH wide with its words inside it, on
+ * one line in English and at most two outside it (a longer word wraps inside its button, never cut). */
+function judgeForms(where, lang, f) {
+  for (const s of f.selects) {
+    if (s.left > 0.5 || s.right > 0.5) { fail(`${where}: the ${s.key} list runs ${Math.max(s.left, s.right)} px past its card (${s.w} px wide)`); }
+  }
+  for (const a of f.accents) {
+    if (Math.abs(a.width - CHECKS.ACCENT_WIDTH) > 0.5) { fail(`${where}: Gates' ${a.accent} button is ${a.width} px wide, not ${CHECKS.ACCENT_WIDTH}`); }
+    if (a.out > 0.5) { fail(`${where}: the words of Gates' ${a.accent} button ("${a.text}") run ${a.out} px past it`); }
+    if (a.lines > (lang === 'en' ? 1 : 2)) { fail(`${where}: the words of Gates' ${a.accent} button ("${a.text}") take ${a.lines} lines`); }
+  }
+  result.forms[where] = f;
+}
+
+/* One form view (a dev server's page, or a forms case answered by formsRoutes) at each size: measure() and chips() as the
+ * widths step judges them, and formChecks(); the narrowest size shot whole. */
+async function formsView(browser, server, lang, look, state, hash, w) {
+  const opts = { size: SIZES[0], wait: false };
+  if (w) { Object.assign(opts, { routes: formsRoutes(w), clipboard: w.clipboard, clock: w.now }); }
+  const { context, page, errors } = await openPage(browser, server, look, hash, opts);
+  const at = `widths/${lang}/${look}/${state}/${hash}`;
+  try {
+    await formsSettle(page);
+    if (w) {
+      await formsSteps(page, w.steps);
+      await formsSettle(page);
+    }
+    for (const size of SIZES) {
+      await page.setViewportSize({ width: size[0] - FRAME[0], height: size[1] - FRAME[1] });
+      await page.waitForTimeout(500);
+      await page.waitForFunction(CHECKS.settled, null, { timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(250);
+      const where = `${at}/${sizeName(size)}`;
+      const m = await page.evaluate(CHECKS.measure, LISTS);
+      chipItems(m, lang, await page.evaluate(CHECKS.chips));
+      judgeWidths(where, lang, look, state, hash, size, m);
+      judgeForms(where, lang, await page.evaluate(CHECKS.formChecks));
+      if (SHOTS === 'all' || (SHOTS === 'narrow' && size === SIZES[SIZES.length - 1])) {
+        await page.screenshot({ path: path.join(OUT, `widths-${lang}-${look}-${state.replace(':', '-')}-${hash}-${sizeName(size)}.png`), fullPage: true });
+      }
+      result.widths[where] = { over: m.over, vw: m.vw };
+    }
+  } catch (e) {
+    fail(`${at}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+/* The widths step's form views in one look and scenario: in normal, Settings and About as the dev server draws them, then each
+ * of FORM_WIDTH_CASES on its page (the help's on Limits); in guard, Settings; in no_login and refused, the help on Limits. */
+async function formsWidthsLook(browser, server, lang, look, scenario) {
+  if (scenario !== 'normal') {
+    await formsView(browser, server, lang, look, scenario, scenario === 'guard' ? 'settings' : 'limits', null);
+    return;
+  }
+  for (const hash of FORM_PAGES) { await formsView(browser, server, lang, look, 'normal', hash, null); }
+  const all = worlds();
+  for (const name of FORM_WIDTH_CASES) {
+    const w = all['forms:' + name];
+    for (const recorded of w.pages) {
+      const hash = recorded === 'overview' ? 'limits' : recorded;
+      if (hash === 'limits' ? !HELP : !FORM_PAGES.includes(hash)) { continue; }
+      await formsView(browser, server, lang, look, 'forms:' + name, hash, w);
+    }
+  }
+}
+
+/* A forms region as the browser draws it against the forms record's: text and attributes equal. */
+function judgeFormsRegions(where, got, want) {
+  for (const name of Object.keys(want)) {
+    const text = FORMS_RECORD.strings[want[name][0]];
+    const attrs = FORMS_RECORD.strings[want[name][1]];
+    if (!got[name]) { fail(`${where}: no region ${name}`); continue; }
+    if (got[name].text !== text) { fail(`${where}: ${name} shows ${JSON.stringify(got[name].text).slice(0, 400)}, the record ${JSON.stringify(text).slice(0, 400)}`); }
+    if (JSON.stringify(got[name].attrs) !== attrs) { fail(`${where}: ${name}'s attributes ${JSON.stringify(got[name].attrs).slice(0, 300)}, the record ${attrs.slice(0, 300)}`); }
+  }
+  const extra = Object.keys(got).filter((n) => !want[n]);
+  if (extra.length) { fail(`${where}: regions the record does not have: ${extra}`); }
+}
+
+/* The forms record's case in a look, on one of its pages, answered as the record was made: every region the record keeps
+ * (Settings' and About's cards, the help's parts above Overview's cards) and, on the form pages, the CSS capitals. */
+async function formsCaseLook(browser, server, look, name, recorded, step) {
+  const w = worlds()['forms:' + name];
+  const { context, page, errors } = await openPage(browser, server, look, recorded, { size: SIZES[0], wait: false, routes: formsRoutes(w),
+    clipboard: w.clipboard, clock: w.now });
+  const where = `${step}/${look}/forms:${name}/${recorded}`;
+  try {
+    await formsSettle(page);
+    await formsSteps(page, w.steps);
+    await formsSettle(page);
+    const want = FORMS_RECORD.views[name + '|' + look + '|' + recorded];
+    if (!want) { fail(`${where}: the forms record has no view of it`); } else {
+      judgeFormsRegions(where, await page.evaluate(CHECKS.regions, [recorded, false, FORMS_KEPT[recorded]]), want);
+    }
+    if (FORM_PAGES.includes(recorded)) {
+      const sels = CHECKS.CSS_CAPS.filter(([, p]) => p === '*' || p === recorded).map(([sel]) => sel);
+      result.caps[where] = { seen: judgeCaps(where, look, (await page.evaluate(CHECKS.readCaps, sels)).flat()) };
+    }
+    result.record[where] = want ? Object.keys(want).length : 0;
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+/* The status lines written into Settings' line (#100: STATUS_LINES, as the catalog words them): each stored as that, which is
+ * the forms record's natural English (Gates' status line of the case), shown in capitals where the look sets them. */
+function judgeStatusLines(where, look, lines, said) {
+  if (!said || said.length !== lines.length) { fail(`${where}: ${said ? said.length : 0} of ${lines.length} status lines read`); return; }
+  lines.forEach((line, i) => {
+    const got = said[i];
+    const view = FORMS_RECORD.views[line.case + '|gates-dark|settings'];
+    const gates = view && view['top:set-status'] ? FORMS_RECORD.strings[view['top:set-status'][0]] : null;
+    if (gates === null) { fail(`${where}: the forms record has no Gates status line of ${line.case}`); return; }
+    if (got.stored !== line.text) { fail(`${where}/${line.case}: stores "${got.stored}" (want "${line.text}")`); }
+    if (gates !== line.text) { fail(`${where}/${line.case}: "${line.text}" is not the record's natural English (Gates: "${gates}")`); }
+    const want = LOOK[look].caps ? line.text.toUpperCase() : line.text;
+    if (squash(got.shown) !== squash(want)) { fail(`${where}/${line.case}: shows "${squash(got.shown)}" (want "${squash(want)}")`); }
+  });
+}
+
+/* The caps step's form pages on the dev server (a release on offer, as capsLook): every CSS_CAPS element of Settings and About,
+ * and STATUS_LINES written into Settings' line. */
+async function formsCapsLook(browser, server, look) {
+  for (const hash of FORM_PAGES) {
+    const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0] });
+    const where = `caps/${look}/${hash}`;
+    try {
+      const sels = CHECKS.CSS_CAPS.filter(([, p]) => p === '*' || p === hash).map(([s]) => s);
+      const found = await page.evaluate(CHECKS.readCaps, sels);
+      found.forEach((items, i) => {
+        if (!items.length && !new RegExp(CHECKS.CAPS_STATE_BOUND).test(sels[i]) && !new RegExp(CHECKS.CAPS_STATE_BOUND_FORMS).test(sels[i])) {
+          fail(`${where}: no ${sels[i]} on the page`);
+        }
+      });
+      const seen = judgeCaps(where, look, found.flat());
+      if (hash === 'settings') {
+        const lines = await page.evaluate(CHECKS.exportLines, CHECKS.STATUS_LINES);
+        judgeStatusLines(where + '/status line', look, lines, await page.evaluate(CHECKS.writeLines, ['#set-status', lines.map((l) => l.text)]));
+      }
+      result.caps[where] = { seen, items: found.flat() };
     } catch (e) {
       fail(`${where}: ${String(e).split('\n')[0]}`);
     }
@@ -1473,10 +1828,24 @@ async function motionLook(browser, server, lang, look) {
   }
 }
 
+/* The rooms step's form view (English, the default window): Settings, for Gates' colour buttons and the switches' words. */
+async function formsRoomsLook(browser, server, look, found) {
+  const { context, page, errors } = await openPage(browser, server, look, 'settings', { size: SIZES[0] });
+  try {
+    const r = await page.evaluate(CHECKS.rooms);
+    found.accent = r.accent;
+    found.switch = r.switch;
+  } catch (e) {
+    fail(`rooms/${look}/settings: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`rooms/${look}/settings: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
-  chartLangs: {}, cuts: [], ageGaps: [] };
+  chartLangs: {}, cuts: [], ageGaps: [], forms: {} };
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -1492,9 +1861,20 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
               await widthsView(browser, server, lang, look, scenario, false);
               if (scenario === 'normal') {
                 for (const state of ROUTED) { await widthsView(browser, server, lang, look, state, true); }
+                await formsWidthsLook(browser, server, lang, look, 'normal');           // #100
               }
               console.log('widths', lang, scenario, look, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
             }
+          } finally {
+            await stopServer(server);
+          }
+        }
+        // #100: Settings with the guard holding, and the sign-in help on Limits with no sign-in and with a refused one
+        for (const scenario of FORM_SCENARIOS) {
+          const server = await startServer(scenario, lang);
+          try {
+            for (const look of LOOKS) { await formsWidthsLook(browser, server, lang, look, scenario); }
+            console.log('widths', lang, scenario, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
           } finally {
             await stopServer(server);
           }
@@ -1513,6 +1893,14 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
             if (STEPS.includes('caps') && lang === 'en') {
               if (PAGES.length) { await capsStatesLook(browser, server, look); }
               await capsStatsStatesLook(browser, server, look);
+              // #100: the forms record's cases, each on the page it was recorded on
+              for (const name of FORM_CAPS_CASES) {
+                for (const recorded of worlds()['forms:' + name].pages) {
+                  if (recorded === 'overview' ? HELP && PAGES.includes('overview') : FORM_PAGES.includes(recorded)) {
+                    await formsCaseLook(browser, server, look, name, recorded, 'caps');
+                  }
+                }
+              }
             }
             if (STEPS.includes('motion') && lang !== 'pseudo') { await motionLook(browser, server, lang, look); }
             if (STEPS.includes('charts')) { await chartsLook(browser, server, lang, look); }
@@ -1545,7 +1933,10 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
       if (STEPS.includes('caps') && lang === 'en') {
         const server = await startServer('normal', 'en', 'ok');           // with a release on offer, as the capitals test has
         try {
-          for (const look of LOOKS) { await capsLook(browser, server, look); }
+          for (const look of LOOKS) {
+            await capsLook(browser, server, look);
+            await formsCapsLook(browser, server, look);                  // #100
+          }
           console.log('caps done', Math.round((Date.now() - t0) / 1000) + ' s');
         } finally {
           await stopServer(server);

@@ -10,7 +10,8 @@
  *                                                            (a copy of it: git archive), refused once it exists
  *   node tests/page_words.js <webui folder> --worlds a,b     prints each named case's world (what its small server answers)
  *                                                            and steps, for tests/browser/page_probe.js to answer a real
- *                                                            browser the same way
+ *                                                            browser the same way; forms:<name> names a case of FORMS_CASES
+ *                                                            (#100), its world the forms record's, with the form pages' routes
  *   node tests/page_words.js <webui folder> --stats          prints the statistics pages' views (#99): STATS_CASES, every card
  *                                                            of Cost & value, Efficiency and History with their top parts
  *   node tests/page_words.js <webui folder> --record-stats   writes tests/fixtures/page_words_english_stats.json from them, on
@@ -1336,15 +1337,23 @@ async function main() {
   if (WORLDS) {
     const out = {};
     for (const name of WORLDS) {
-      // a statistics case named as one of #98's ("live", "reports-pending") has its world: only its pages differ
-      const c = CASES.concat(MORE_CASES, STATS_CASES).filter((x) => x.name === name)[0];
+      // a statistics case named as one of #98's ("live", "reports-pending") has its world: only its pages differ; a forms case
+      // (#100) is named forms:<name>, its world the forms record's (formsWorld, then the case's own)
+      const forms = name.startsWith("forms:");
+      const c = (forms ? FORMS_CASES : CASES.concat(MORE_CASES, STATS_CASES)).filter((x) => x.name === (forms ? name.slice(6) : name))[0];
       if (!c) { throw new Error("no case " + name); }
       const w = world();
+      if (forms) { formsWorld(w); }
       if (c.world) { c.world(w); }
       out[name] = { state: w.state, reports: w.reports, answers: w.answers, stateAnswer: w.stateAnswer === undefined ? null : w.stateAnswer,
         steps: c.steps || [], pages: c.pages, now: INPUTS.now };
       if (w.exportAnswer !== undefined) { out[name].exportAnswer = w.exportAnswer; }
       if (Object.prototype.hasOwnProperty.call(c, "bridge")) { out[name].bridge = c.bridge; }
+      if (forms) {
+        // the form pages' routes and their answers (null: as the small server answers by default), and the clipboard
+        ["guard", "guardAnswer", "settingsAnswer", "resumeAnswer", "setupResult", "setupAnswer", "supporters", "supportersAnswer",
+          "refreshAnswer", "themesAnswer", "clipboard"].forEach((k) => { out[name][k] = w[k] === undefined ? null : w[k]; });
+      }
     }
     process.stdout.write(JSON.stringify(out));
     return;

@@ -5326,12 +5326,12 @@ def held_webui(folder: Path, moment: datetime = NOW) -> Path:
     return copy
 
 
-def held_server(folder: Path, monkeypatch: pytest.MonkeyPatch, look: str, lang: str,
+def held_server(folder: Path, monkeypatch: pytest.MonkeyPatch, look: str, lang: str, scenario: str = "normal",
                 **options: Any) -> tuple[ApiServer, Settings]:
-    """The dev server's normal scenario in ``look`` and ``lang`` at NOW, serving held_webui's copy."""
+    """The dev server's ``scenario`` (normal by default) in ``look`` and ``lang`` at NOW, serving held_webui's copy."""
     webui_copy = held_webui(folder)
     monkeypatch.setattr(server_mod, "default_webui_dir", lambda: webui_copy)
-    return devserver.make_server("normal", 0, settings_dir=folder / "dev", theme=LOOKS_98[look], lang=lang,
+    return devserver.make_server(scenario, 0, settings_dir=folder / "dev", theme=LOOKS_98[look], lang=lang,
                                  clock=lambda: NOW, **options)
 
 
@@ -5357,11 +5357,12 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 
 
 # Runs in a child process like _LAYOUT_PROBE. argv: the page's URL, the outer sizes, the pages, tests/browser/page_checks.js,
-# what to read and #97's lines. "overflow": measure(), chips() and chartText() (#99) of each page at each size. "caps": the
-# regions and the CSS capitals of each page at the first size, then Settings' and the update banner's update texts, with each
-# line written into their line elements. "stats" (#99): each statistics page's regions (every card, each chart's text a part
-# of its own) and CSS capitals at the first size, and on History the export card's lines (exportLines()) written into its
-# line.
+# what to read and #97's lines. "overflow": measure(), chips(), chartText() (#99) and formChecks() (#100) of each page at
+# each size. "caps": the regions and the CSS capitals of each page at the first size, then Settings' and the update banner's
+# update texts, with each line written into their line elements. "stats" (#99): each statistics page's regions (every card,
+# each chart's text a part of its own) and CSS capitals at the first size, and on History the export card's lines
+# (exportLines()) written into its line. "forms" (#100): Settings' and About's regions (every card, by its data-card) and CSS
+# capitals at the first size, and on Settings the status lines (exportLines(STATUS_LINES)) written into its line.
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -5417,7 +5418,7 @@ def probe(window):
                     time.sleep(1.0)
                     results.append({"page": page, "size": [width, height], "settled": settled,
                                     "measured": steady(window, "measure()"), "chips": steady(window, "chips()"),
-                                    "charts": steady(window, "chartText(CHART_TOLERANCE)")})
+                                    "charts": steady(window, "chartText(CHART_TOLERANCE)"), "forms": steady(window, "formChecks()")})
         elif MODE == "stats":
             for page in PAGES:
                 settled = open_page(window, page)
@@ -5428,6 +5429,17 @@ def probe(window):
                     lines = ask(window, "exportLines()") or []
                     result["export"] = {"lines": lines, "said": ask(window, "writeLines(%s)" % json.dumps(
                         ["#export-status", [line["text"] for line in lines]]))}
+                results.append(result)
+        elif MODE == "forms":
+            for page in PAGES:
+                settled = open_page(window, page)
+                sels = json.dumps([sel for sel, where in ask(window, "CSS_CAPS") if where in ("*", page)])
+                result = {"page": page, "settled": settled, "regions": ask(window, "regions(%s)" % json.dumps([page, False, "*"])),
+                          "sels": json.loads(sels), "caps": ask(window, "readCaps(%s)" % sels)}
+                if page == "settings":
+                    lines = ask(window, "exportLines(STATUS_LINES)") or []
+                    result["status"] = {"lines": lines, "said": ask(window, "writeLines(%s)" % json.dumps(
+                        ["#set-status", [line["text"] for line in lines]]))}
                 results.append(result)
         else:
             for page in PAGES:
@@ -5766,7 +5778,8 @@ def test_the_overflow_record_names_englishs_own_and_no_other_language_has_any() 
     record names since #98's second review) "kept until #118 (approved 2026-11-27) moves the subtitle under the title"; the six entries of Nostromo's facts cut at 1060 x 640 (its warning and critical scenarios,
     never the normal one) "kept until #117". Since #99 the statistics pages' (plan 99's section 5): Night City's heading on
     Cost & value (4 px), Efficiency and History (3 px), the same decision; and Nostromo's top sessions title cut at 720 x 480
-    (why data: a name the report gave, owner the designed data-cell cut, whole in the cell's title). The record keeps them so
+    (why data: a name the report gave, owner the designed data-cell cut, whole in the cell's title). Since #100 Settings' and
+    About's: Night City's heading on each (3 px), the same decision, and nothing else. The record keeps them so
     English does not change until those tickets land. The judge passes a known one in English, fails it 2 px further, fails
     it in another language, fails anything it does not name, and judges a cut under a px (measure()'s by) by how far it runs
     past."""
@@ -5775,14 +5788,14 @@ def test_the_overflow_record_names_englishs_own_and_no_other_language_has_any() 
               "ellipsis": "kept until #118 (approved 2026-11-27) moves the subtitle under the title", "find": "kept until #117",
               "data": "designed: a name the report gave, cut where its table has no room, whole in the cell's title (#99's data-cell)"}
     assert {k["why"] for k in record["known"]} == set(owners)
-    assert [sum(k["why"] == why for k in record["known"]) for why in ("heading", "ellipsis", "find", "data")] == [5, 13, 6, 1]
+    assert [sum(k["why"] == why for k in record["known"]) for why in ("heading", "ellipsis", "find", "data")] == [7, 13, 6, 1]
     # the two cuts under a px that #98's second review's measure sees (by to 0.1 px), both at 1060 x 640
     assert sorted((k["looks"], k["at"].split(">")[0], k["by"]) for k in record["known"] if k["by"] < 1) == [
         (["edgerun"], "section#efficiency.nm-card[data-card=efficiency]", 0.2), (["night_city"], "section#models.nm-card[data-card=models]", 0.6)]
     assert "#117" in record["_about"] and "#118" in record["_about"] and "awaiting" not in record["_about"]
     assert [(k["looks"], k["page"], k["sizes"], k["by"]) for k in record["known"] if k["why"] == "heading"] == [
         (["night_city", "edgerun"], page, ["1200x780", "1060x640", "720x480"], by)
-        for page, by in (("limits", 3), ("overview", 3), ("cost", 4), ("efficiency", 3), ("history", 3))]
+        for page, by in (("limits", 3), ("overview", 3), ("cost", 4), ("efficiency", 3), ("history", 3), ("settings", 3), ("about", 3))]
     default = [k for k in record["known"] if k["why"] not in ("heading", "data") and k["sizes"] != ["1060x640"]]
     assert [(k["why"], k["looks"], k["sizes"]) for k in default] == [("ellipsis", ["edgerun"], [DEFAULT_SIZE])]
     assert default[0]["at"].endswith("[data-card=surfaces]>div.nm-card-in>div.nm-card-t>span.nm-meta-t")
@@ -5792,7 +5805,7 @@ def test_the_overflow_record_names_englishs_own_and_no_other_language_has_any() 
     for k in record["known"]:
         assert set(k) == {"why", "owner", "looks", "states", "page", "sizes", "kind", "at", "by"}, k
         assert k["owner"] == owners[k["why"]], k
-        assert set(k["looks"]) <= set(LOOKS_98) and k["page"] in ("overview", "limits", "cost", "efficiency", "history") and k["by"] > 0, k
+        assert set(k["looks"]) <= set(LOOKS_98) and k["page"] in ("overview", "limits", "cost", "efficiency", "history", "settings", "about") and k["by"] > 0, k
         assert k["why"] != "heading" or (k["at"].endswith("h1.nm-h1") and set(k["looks"]) <= {"night_city", "edgerun"}
                                          and k["by"] <= 4), k
         assert k["why"] != "data" or k["page"] == "cost", k
@@ -6299,6 +6312,265 @@ def test_the_statistics_pages_read_as_todays_english_in_the_real_web_view(tmp_pa
         settings.close()
     assert [result["page"] for result in results] == STATS_PAGES
     problems = stats_caps_problems(look, results)
+    assert not problems, f"{look}: " + "; ".join(problems[:20])
+
+
+# ── #100: Settings, About and the sign-in help in the real web view ────────────────────────────
+
+# The form pages' English as the code at 70a1783 drew it (made on the small DOM, every card of Settings and About, the status
+# line and the sign-in help, every look).
+FORMS_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_english_forms.json"
+FORM_PAGES = ["settings", "about"]
+# What the overflow test measures, by the dev server's scenario: Settings and About in the normal scenario, Settings with the
+# guard holding, and the sign-in help on Limits with no sign-in, an expired one and a refused one (on Limits, not Overview:
+# Overview's own English entries are #117's and #118's, and the help is one function on every page).
+FORM_VIEWS = [("normal", ["settings", "about"]), ("guard", ["settings"]), ("no_login", ["limits"]), ("stale", ["limits"]),
+              ("refused", ["limits"])]
+ACCENT_WIDTH = 86                                                    # each of Gates' colour buttons, px (page_checks.js's)
+CAPS_STATE_BOUND_FORMS = r"nm-tag"                                   # the CSS_CAPS selectors Settings and About never draw
+# The dev server's own data where the forms record holds the record's: its claude lives at another path (the title of the
+# one-click setup's Claude Code row). The English test reads the dev server's page as the record's dev-instance case (the
+# dev server is a dev instance: Start with Windows' help and About's version say so).
+FORMS_DEV_DATA = {"C:\\Dev\\claude\\claude.exe": "C:\\Users\\demo\\.local\\bin\\claude.exe"}
+
+
+def forms_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
+    """What formChecks() (tests/browser/page_checks.js, #100) found in ``results`` that runs past its room: a list (a select,
+    as wide as its widest choice) past its card's content box at either side; one of Gates' colour buttons other than
+    ACCENT_WIDTH wide (#100's critic 2: a squeezed button fails whatever its words), its words past it, or on more than one
+    line in English or two outside it (a longer word wraps inside its button, never cut). A result that did not read them is
+    one too."""
+    problems = []
+    for result in results:
+        where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
+        found = result.get("forms")
+        if found is None:
+            problems.append(f"{where}: the form controls were not read")
+            continue
+        for s in found["selects"]:
+            if s["left"] > 0.5 or s["right"] > 0.5:
+                problems.append(f"{where}: the {s['key']} list runs {max(s['left'], s['right'])} px past its card ({s['w']} px wide)")
+        for a in found["accents"]:
+            if abs(a["width"] - ACCENT_WIDTH) > 0.5:
+                problems.append(f"{where}: Gates' {a['accent']} button is {a['width']} px wide, not {ACCENT_WIDTH}")
+            if a["out"] > 0.5:
+                problems.append(f"{where}: the words of Gates' {a['accent']} button ({a['text']!r}) run {a['out']} px past it")
+            if a["lines"] > (1 if lang == "en" else 2):
+                problems.append(f"{where}: the words of Gates' {a['accent']} button ({a['text']!r}) take {a['lines']} lines")
+    return problems
+
+
+def test_the_forms_judge_holds_each_list_and_each_of_gates_colour_buttons() -> None:
+    """forms_problems, without a window (#100): lists inside their card and Gates' colour buttons ACCENT_WIDTH wide with their
+    words inside, on one line in English and at most two outside it, pass; a list past its card, a squeezed button, words
+    past their button and a third line each fail once; a result that did not read the controls fails."""
+    accent = {"accent": "teal", "text": "Teal", "width": 86.0, "out": 0, "lines": 1}
+    select = {"key": "billing_day", "left": -10.0, "right": -4.5, "w": 150.0}
+
+    def judge(lang: str = "pseudo", selects: list[dict[str, Any]] | None = None, accents: list[dict[str, Any]] | None = None) -> list[str]:
+        return forms_problems(lang, [{"page": "settings", "size": [720, 480], "forms": {"selects": selects or [select],
+                                                                                         "accents": accents or [accent]}}])
+
+    assert judge() == [] and judge("en") == [] and judge(accents=[dict(accent, lines=2)]) == []
+    assert len(judge(selects=[dict(select, right=3.2)])) == 1 and "past its card" in judge(selects=[dict(select, left=1)])[0]
+    assert len(judge(accents=[dict(accent, width=50)])) == 1 and "50 px wide" in judge(accents=[dict(accent, width=50)])[0]
+    assert len(judge(accents=[dict(accent, out=2.5)])) == 1 and len(judge(accents=[dict(accent, lines=3)])) == 1
+    assert len(judge("en", accents=[dict(accent, lines=2)])) == 1
+    assert forms_problems("en", [{"page": "about", "size": [1200, 780]}]) == ["about 1200x780: the form controls were not read"]
+    checks = PAGE_CHECKS.read_text(encoding="utf-8")
+    assert re.search(r"^var ACCENT_WIDTH = (\d+);$", checks, re.M).group(1) == str(ACCENT_WIDTH)
+    assert '"forms": steady(window, "formChecks()")' in _PAGE_PROBE
+    gates = (Path(__file__).resolve().parents[1] / "usage_monitor" / "webui" / "themes" / "gates.css").read_text(encoding="utf-8")
+    assert re.search(r"html\[data-g-swatches\] \.nm-variants \.nm-btn \{[^}]*width: %dpx;" % ACCENT_WIDTH, gates)
+
+
+def forms_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
+    """What Settings and About show in ``look`` (English) that is not today's English (#100): each page's regions (every card
+    by its data-card, the parts above them, the status line) against the forms record's dev-instance view (the dev server is a
+    dev instance), the dev server's own data (FORMS_DEV_DATA) read as the record's; each CSS_CAPS element shown in capitals over
+    natural-case text in Nostromo, Night City and Edgerun and as stored in Gates, every selector asked for read and each a page
+    always draws found (but CAPS_STATE_BOUND's and CAPS_STATE_BOUND_FORMS'), and the form pages' own ones never stored in
+    capitals (the catalog's words are natural case: a word stored in capitals reads the same in a look that sets capitals); and
+    on Settings the status lines written into its line (STATUS_LINES, as the catalog words them): each stored as that, which
+    is the record's natural English (Gates' status line of the case), shown in capitals where the look sets them."""
+    record = json.loads(FORMS_RECORD.read_text(encoding="utf-8"))
+    strings = record["strings"]
+    caps = look in CAPS_LOOKS
+    own = {sel for sel, where in page_checks_css_caps() if where in FORM_PAGES}
+    problems: list[str] = []
+
+    def flat(text: str) -> str:                 # innerText breaks lines between blocks, textContent does not
+        return re.sub(r"\s+", "", text)
+
+    for result in results:
+        page = result["page"]
+        if not result["settled"]:
+            problems.append(f"{page}: the page did not settle")
+        want = record["views"][f"dev-instance|{look}|{page}"]
+        regions = result["regions"] or {}
+        for name, refs in want.items():
+            got = regions.get(name)
+            if got is None:
+                problems.append(f"{page}: no region {name}")
+                continue
+            attrs = json.dumps([[key, FORMS_DEV_DATA.get(value, value)] for key, value in got["attrs"]], ensure_ascii=False,
+                               separators=(",", ":"))
+            if got["text"] != strings[refs[0]]:
+                problems.append(f"{page}: {name} shows {got['text'][:300]!r}, the record {strings[refs[0]][:300]!r}")
+            if attrs != strings[refs[1]]:
+                problems.append(f"{page}: {name}'s attributes {attrs[:300]}, the record {strings[refs[1]][:300]}")
+        problems += [f"{page}: a region the record does not have: {name}" for name in sorted(set(regions) - set(want))]
+        sels, found = result.get("sels") or [], result.get("caps")
+        if not sels or found is None or len(found) != len(sels):
+            problems.append(f"{page}: the capitals of {0 if found is None else len(found)} of {len(sels)} CSS_CAPS selectors read")
+        else:
+            problems += [f"{page}: no {sel} on the page" for sel, items in zip(sels, found)
+                         if not items and not re.search(CAPS_STATE_BOUND, sel) and not re.search(CAPS_STATE_BOUND_FORMS, sel)]
+        for item in (i for found in result["caps"] or [] for i in found if not i["hidden"]):
+            shown, stored = flat(item["shown"]), flat(item["stored"])
+            wrong = (item["tt"] != "uppercase" or shown != stored.upper()) if caps else (item["tt"] != "none" or shown != stored)
+            if wrong:
+                problems.append(f"{page}: {item['sel']} shows {item['shown']!r} ({item['tt']}), stores {item['stored']!r}")
+            if item["sel"] in own and stored != stored.lower() and stored == stored.upper():
+                problems.append(f"{page}: {item['sel']} is stored in capitals ({item['stored']!r})")
+        if page != "settings":
+            continue
+        status = result.get("status") or {}
+        lines, said = status.get("lines") or [], status.get("said") or []
+        if not lines or len(said) != len(lines):
+            problems.append(f"settings: {len(said)} of {len(lines)} status lines read")
+        for line, got in zip(lines, said):
+            gates = record["views"].get(f"{line['case']}|gates-dark|settings", {}).get("top:set-status")
+            natural = strings[gates[0]] if gates else None
+            if got["stored"] != line["text"] or natural != line["text"]:
+                problems.append(f"settings: the status line of {line['case']} stores {got['stored']!r}, the catalog's "
+                                f"{line['text']!r} (the record's natural English {natural!r})")
+            want_shown = line["text"].upper() if caps else line["text"]
+            if flat(got["shown"]) != flat(want_shown):
+                problems.append(f"settings: the status line of {line['case']} shows {got['shown']!r} (want {want_shown!r})")
+    return problems
+
+
+def test_the_forms_capitals_judge_holds_the_record_the_css_and_the_status_lines() -> None:
+    """forms_caps_problems, without a window (#100): the record's dev-instance view of Settings and About, with every CSS_CAPS
+    selector of the page read and the status lines written, passes in a look that sets capitals and in Gates, and so does the
+    dev server's claude path where the record has its own (FORMS_DEV_DATA). A region that is not the record's, an element
+    without its capitals, a form word stored in capitals, a status line stored in capitals and one shown in natural
+    case fail, each once; a selector the page always draws with no element fails by name."""
+    record = json.loads(FORMS_RECORD.read_text(encoding="utf-8"))
+    strings = record["strings"]
+    english = json.loads((Path(__file__).resolve().parents[1] / "usage_monitor" / "webui" / "i18n" / "en.json").read_text(encoding="utf-8"))
+    lines = [{"case": "saved-show_floating", "text": english["settings.status.saved"].replace("{setting}", english["settings.setting.show_floating"])},
+             {"case": "refresh-failed", "text": english["settings.status.refresh_failed"].replace("{reason}", "internal error")}]
+    css_caps = page_checks_css_caps()
+
+    def state_bound(sel: str) -> bool:
+        return bool(re.search(CAPS_STATE_BOUND, sel) or re.search(CAPS_STATE_BOUND_FORMS, sel))
+
+    def results(look: str) -> list[dict[str, Any]]:
+        upper = look in CAPS_LOOKS
+        out: list[dict[str, Any]] = []
+        for page in FORM_PAGES:
+            view = record["views"][f"dev-instance|{look}|{page}"]
+            regions = {name: {"text": strings[refs[0]], "attrs": json.loads(strings[refs[1]])} for name, refs in view.items()}
+            sels = [sel for sel, where in css_caps if where in ("*", page)]
+            caps = [[] if state_bound(sel) else [{"sel": sel, "shown": "OFF" if upper else "Off", "stored": "Off",
+                                                  "tt": "uppercase" if upper else "none", "hidden": False}] for sel in sels]
+            out.append({"page": page, "settled": True, "regions": regions, "sels": sels, "caps": caps})
+        out[0]["status"] = {"lines": lines, "said": [{"stored": line["text"], "shown": line["text"].upper() if upper else line["text"]}
+                                                     for line in lines]}
+        return out
+
+    for look in LOOKS_98:
+        assert forms_caps_problems(look, results(look)) == [], look
+    # the dev server's claude path, as the dev server shows it, is the record's
+    guard = results("nostromo")
+    attrs = guard[0]["regions"]["card:guard"]["attrs"]
+    path = next(i for i, (key, value) in enumerate(attrs) if value == FORMS_DEV_DATA["C:\\Dev\\claude\\claude.exe"])
+    attrs[path] = [attrs[path][0], "C:\\Dev\\claude\\claude.exe"]
+    assert forms_caps_problems("nostromo", guard) == []
+    broken = results("nostromo")
+    broken[0]["regions"]["card:widgets"]["text"] += "!"
+    broken[1]["caps"][[i for i, items in enumerate(broken[1]["caps"]) if items][0]][0]["tt"] = "none"
+    own = next(i for i, sel in enumerate(broken[0]["sels"]) if sel == "#main .nm-toggle .lbl")
+    broken[0]["caps"][own][0].update(stored="OFF")
+    broken[0]["status"]["said"][1] = {"stored": lines[1]["text"].upper(), "shown": lines[1]["text"].upper()}
+    found = forms_caps_problems("nostromo", broken)
+    assert len(found) == 4, found
+    assert "card:widgets" in found[0] and "stored in capitals" in found[1] and "refresh-failed" in found[2], found
+    assert found[3].startswith("about: ") and "(none)" in found[3], found
+    gates = results("gates-light")
+    gates[0]["status"]["said"][0] = {"stored": lines[0]["text"], "shown": lines[0]["text"].upper()}
+    assert len(forms_caps_problems("gates-light", gates)) == 1
+    # a status line that is not the record's natural English: Gates' Night City card still reads "Saved night city" (#100's
+    # critic 6), so its catalog line written in is not the record's
+    night = results("gates-dark")
+    line = {"case": "saved-theme-night_city", "text": english["settings.status.saved"].replace("{setting}", "Night City")}
+    night[0]["status"] = {"lines": [line], "said": [{"stored": line["text"], "shown": line["text"]}]}
+    found = forms_caps_problems("gates-dark", night)
+    assert len(found) == 1 and "'Saved night city'" in found[0], found
+    gone = results("gates-dark")
+    gone[1]["caps"] = [[] for _ in gone[1]["sels"]]
+    required = [sel for sel, where in css_caps if where in ("*", "about") and not state_bound(sel)]
+    assert forms_caps_problems("gates-dark", gone) == [f"about: no {sel} on the page" for sel in required]
+    assert {"#main .nm-authors span", "#about-version"} <= set(required)
+    checks = PAGE_CHECKS.read_text(encoding="utf-8")
+    assert json.loads(re.search(r'^var CAPS_STATE_BOUND_FORMS = ("[^"]*");$', checks, re.M).group(1)) == CAPS_STATE_BOUND_FORMS
+
+
+@ui_only
+@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_settings_about_and_the_help_overflow_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                          look: str, lang: str) -> None:
+    """#100: on Settings, About and the sign-in help (on Limits), in the header, the nav and the page, nothing runs past its room
+    at the three windows (measure(), chips(), overflow_problems, as the other pages' overflow tests judge them), and no list or
+    colour button of Settings either (formChecks(), forms_problems: each list inside its card; each of Gates' colour buttons
+    ACCENT_WIDTH wide, its words inside it, on two lines at most outside English). The dev server's views of FORM_VIEWS: Settings
+    and About in the normal scenario, Settings with the guard holding, and the help with no sign-in, an expired one and a
+    refused one. English has exactly its own known overflows there (OVERFLOW_RECORD: Night City's and Edgerun's heading on each
+    page); outside English a longer line wraps (#98's owner question 1, as decided), and nothing is cut. French is a real
+    language whose catalog has none of #100's words yet: its pages show English's words marked lang="en"."""
+    results: list[dict[str, Any]] = []
+    for scenario, pages in FORM_VIEWS:
+        server, settings = held_server(tmp_path / scenario, monkeypatch, look, lang, scenario=scenario)
+        server.start()
+        try:
+            results += run_page_probe(server, tmp_path / scenario, "overflow", OVERFLOW_SIZES, pages, timeout=300)
+        finally:
+            server.stop()
+            settings.close()
+    assert len(results) == sum(len(pages) for _, pages in FORM_VIEWS) * len(OVERFLOW_SIZES)
+    assert all(result["measured"]["lang"] == lang for result in results)
+    problems = overflow_problems(look, lang, results) + forms_problems(lang, results)
+    assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
+
+
+@ui_only
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_settings_and_about_read_as_todays_english_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                         look: str) -> None:
+    """#100 moved Settings', the guard card's, the theme picker's, the sign-in help's and About's words into the catalog in
+    natural case, their capitals from each look's stylesheet (four new rules: the switches' words in Nostromo and Night City,
+    the guard card's rows and About's authors line in Nostromo). In WebView2, in English (the static cascade check,
+    tests/css_case.js, runs no browser, and gates.js re-cases at run time only): the dev server's Settings and About, the
+    guard armed as the forms record's world arms it (devserver.GUARD_SETTINGS), equal the forms record's dev-instance view
+    region by region, every card (no time in them, so in any time zone); every element of CSS_CAPS shows capitals over
+    natural-case text in Nostromo, Night City and Edgerun, and what it stores in Gates, and no form word is stored in
+    capitals; each of STATUS_LINES, written into Settings' line, is stored as the record's natural English and shown in
+    capitals where the look sets them (forms_caps_problems). The live page only: the states it does not draw (the guard holding,
+    each setup answer, every status line, About's supporters' answers, the help's buttons) are read in a browser by the
+    headless stand-in's caps step (tests/browser/page_probe.js)."""
+    server, settings = held_server(tmp_path, monkeypatch, look, "en")
+    server.apply_settings(devserver.GUARD_SETTINGS)
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "forms", [[1200, 780]], FORM_PAGES)
+    finally:
+        server.stop()
+        settings.close()
+    assert [result["page"] for result in results] == FORM_PAGES
+    problems = forms_caps_problems(look, results)
     assert not problems, f"{look}: " + "; ".join(problems[:20])
 
 
