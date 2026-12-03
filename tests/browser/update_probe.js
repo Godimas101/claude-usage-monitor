@@ -23,7 +23,7 @@
 //   --skip-said         leave out step 5
 //   --said-only         step 5 alone (no routed states, no variants, no narrow pass of steps 1 to 3, no live runs)
 //   --skip-banner       leave out step 6
-//   --banner-only       step 6 alone (with step 4's banner half unless --skip-variants)
+//   --banner-only       step 6 alone, with all of step 4 (its banner half included) unless --skip-variants
 //   --port <n>          the dev servers listen on n, n+1, ... n+9 in turn (one at a time; default: any free port)
 //   CHROMIUM_PATH       a Chromium to launch instead of Playwright's own
 //
@@ -937,8 +937,10 @@ async function bannerOdds(browser, server, look) {
   try {
     await showState(page, set, 'downloading', true, BANNER_AT);
     // the accessibility tree: Chromium marks only a live region's root (live, atomic, relevant); the block's status line must
-    // be a polite one, and neither the slot nor the sizes line one at all (the slot's aria-live is off). Whether a screen
-    // reader then keeps the sizes quiet inside the banner's own status region is Narrator's to show (#114's QA).
+    // be a polite one, and neither the slot nor the sizes a root of their own (a role=status, or an aria-live polite or
+    // assertive, there fails). The tree reads the same with or without the slot's aria-live="off", which test_webui.py's
+    // test_the_banner_holds_an_empty_hidden_slot_after_its_line holds in the markup. Whether a screen reader keeps the sizes
+    // quiet inside the banner's own status region is Narrator's to show (#114's QA).
     const client = await page.context().newCDPSession(page);
     const tree = (await client.send('Accessibility.getFullAXTree')).nodes;
     const doc = await client.send('DOM.getDocument', { depth: 0 });
