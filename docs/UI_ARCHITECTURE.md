@@ -1913,7 +1913,7 @@ default browser instead, and the exit code says so (below).
   during one. *Update now* is *Install update*'s twin: `updateAction` sends nothing while `updateRunBusy()`, and calls
   `installUpdateFromSettings`, so over a shown failure the block stays as the new run's start while the click is answered.
   *Skip this version* hides the banner at once, run or not; Settings keeps showing the run. Each sheet places the block on a
-  row of its own (`.nm-update > .nm-uprog`: the whole width of the flex row; in Gates the grid's full row) and
+  row of its own (`.nm-update > .nm-uprog`: the whole width of the flex row; in gates the grid's full row) and
   reaches the banner's line as its child, so the block's own `.nm-status` is drawn as on Settings; until a run shows, the
   banner's box is unchanged, and while one shows it grows by about 86 to 110 px. Only the block's status line is meant to
   speak (`role=status`): the slot's `aria-live="off"` is there so the banner's own `role=status` does not read the sizes
@@ -1923,8 +1923,8 @@ default browser instead, and the exit code says so (below).
   `tests/fixtures/page_words_english_update.json`, recorded from the code before the change: each page's English, the
   banner's being its own followed by Settings' block; the clicks, asks, lost link and gone on About's real path in
   `tests/webui_checks.js`), in a real browser (`tests/browser/update_probe.js` step 6, `--banner-only` runs it alone) and
-  in WebView2 (`test_a_running_update_reads_as_settings_in_the_banner_in_the_real_web_view`). The Starbase (#66, #67) and
-  Overseer (#80) sheets will need the two child selectors too.
+  in WebView2 (`test_a_running_update_reads_as_settings_in_the_banner_in_the_real_web_view`). The two planned themes' sheets (#66,
+  #67, #80) will need the two child selectors too.
 - **Usage guard card (#27).** The Settings card's two blocks, the live status (`#guard-live`) and the one-click setup
   (`#guard-setup`), are filled by `syncGuard` from `/api/guard`, asked once at a time every `GUARD_POLL_MS` while Settings is
   on screen; a block is rewritten only when its markup changed (`data-sig`), so a poll never drops the focus. The status is

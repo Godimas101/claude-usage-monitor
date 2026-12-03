@@ -3472,7 +3472,7 @@ def test_the_banner_asks_only_while_it_shows(checks: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_every_theme_places_the_run_in_the_banner(theme_id: str) -> None:
-    """#114: each sheet puts the block on a row of its own under the banner's line (the whole width of a flex row; Gates: the
+    """#114: each sheet puts the block on a row of its own under the banner's line (the whole width of a flex row; gates: the
     grid's full row, a little apart from the line) and reaches the banner's own line as its child, so the block's status
     line (a .nm-status too) is drawn as on Settings. No rule that names the block moves anything."""
     css = strip_comments(THEME_CSS[theme_id])
@@ -6818,7 +6818,7 @@ def banner_with_run(key: str, then: dict[str, dict[str, Any]]) -> dict[str, dict
 def test_settings_keeps_its_run_and_the_banner_shows_it_as_settings_does(update_words: dict[str, Any]) -> None:
     """#114: during a run Settings reads as the record has it, byte for byte, in every look; Overview and About read as the
     record has them with the run's block in the banner, under its line, its text and attributes Settings' block's in the
-    same state and look (banner_with_run): the same words, the same case from the look's sheets (and in Gates after
+    same state and look (banner_with_run): the same words, the same case from the look's sheets (and in gates after
     gates.js), the same figures. Each view is a fresh page that shows what its first ask was answered: the banner asks at
     once, not a tick later (#114's critic 1: page_words.js fires no timer). The carried cases open Settings, then stop
     answering and open the banner's page again: what it shows of the run is drawn as the page opens, before any answer
@@ -6843,8 +6843,8 @@ def test_settings_keeps_its_run_and_the_banner_shows_it_as_settings_does(update_
 @ui_only
 def test_english_in_the_banners_run_is_marked_on_a_french_page(update_words: dict[str, Any]) -> None:
     """#114: on a French page whose catalog has none of the run's words, the banner's run is English's, every word of it in an
-    element marked lang="en" (tHtml), as the rest of the banner is: Overview and About, every state of the record, in Nostromo
-    and Gates. The sizes are written in French numbers inside English's words."""
+    element marked lang="en" (tHtml), as the rest of the banner is: Overview and About, every state of the record, in nostromo
+    and gates-dark. The sizes are written in French numbers inside English's words."""
     french = update_words["french"]
     cases = [c for c in UPDATE_RECORD["cases"]]
     assert set(french) == {f"{c['name']}|{look}|{page}" for c in cases for look in ("nostromo", "gates-dark")

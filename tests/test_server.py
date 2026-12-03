@@ -6068,7 +6068,7 @@ def test_css_capitals_read_as_todays_english_in_the_real_web_view(tmp_path: Path
 def run_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
     """What a running update shows in ``look`` (English) that is not Settings' own look of it (#114): on Settings and in the
     update banner on Overview, the block shows; its three chips and its status line are in capitals over natural-case text in
-    Nostromo, Night City and Edgerun and as stored in Gates, its sizes as stored everywhere (#58's owner question 3); and the
+    nostromo, night_city and edgerun and as stored in gates, its sizes as stored everywhere (#58's owner question 3); and the
     banner's block reads as Settings' does, shown and stored."""
     caps = look in CAPS_LOOKS
     problems: list[str] = []
