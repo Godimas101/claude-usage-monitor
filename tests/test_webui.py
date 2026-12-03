@@ -4956,11 +4956,12 @@ def test_each_themes_entrance_moves_every_word_of_what_it_animates(page_words: d
     its own text nodes (FX.text.directText), so a word in a span of its own inside an animated element (a name, or English
     marked on another language's page) would show at once while the rest moves. Every element the two themes' directors
     name (read from their scripts) holds all its words in the text they animate: on Overview and Limits, live and before the
-    first state, and on every page's heading, in English and on a French page showing English's words."""
+    first state, and on every page's heading, in English and on a French page showing English's words; and (#100) on Settings
+    with the guard holding, About, and the sign-in help with no sign-in and an expired one."""
     moving = page_words["entrance"]
     assert moving["untyped"] == []
     checked = moving["checked"]
-    assert len(checked) == 2 * 2 * (len(PAGES) + 2)
+    assert len(checked) == 2 * 2 * (len(PAGES) + 2 + 4)
     for key, counts in checked.items():
         look, _, case, page = key.split("|")
         assert counts[".nm-h1"] == 1 and (look != "nostromo" or counts[".nm-sub"] == 1), key
@@ -5751,6 +5752,355 @@ def test_settings_about_and_the_help_show_todays_english_in_every_look(forms_wor
     # 7 regions (Settings' widgets, data and plan, alerts, guard and system cards; About's product and credits cards), before the
     # state and after a first poll that failed, two Gates looks; the placeholders' attributes in the data and plan and guard cards
     assert (first_frames, first_attrs) == (28, 8)
+
+
+# ── The form pages' words (#100): from the catalog ─────────────────────────────────────────────────────────────────
+
+# FORMS_LITERALS that stay quoted literals in app.js, each with its reason (#100's critic 21: quoted literals only, comments left
+# out; a markup literal's text and attribute values are its pieces)
+FORMS_LITERALS_KEPT = {
+    "irm https://claude.ai/install.ps1 | iex": "INSTALL_COMMAND: a command, inserted as it is",
+    '& "$env:USERPROFILE\\.local\\bin\\claude.exe"': "START_COMMAND: a command",
+    "/login": "LOGIN_COMMAND: Claude Code's command, a placeholder's value (#87)",
+    "Claude Code": "CLAUDE_CODE: the product's name",
+    "Claude Usage Monitor": "APP_NAME: the product's name",
+    "API-equivalent at list prices": "BASIS: the skeletons' basis field, never shown",
+    "HTTP": "errorText's reason for the statistics reports (#98's statReason), not these pages'",
+    "the dashboard lost its link": "the statistics reports' e.error, data statReason words (#98), not these pages'",
+    "SESSION": "the skeletons' limit name, as the monitor sends it (data)",
+    "UNKNOWN": "a verdict's id (SESSION_VERDICT, WEEKLY_VERDICT), never shown",
+    "Nostromo": "BUNDLED_FONTS: a theme's name", "Night City": "BUNDLED_FONTS: a theme's name",
+    "Michroma": "a font's name", "IBM Plex Mono": "a font's name", "VT323": "a font's name", "Chakra Petch": "a font's name",
+    "Rajdhani": "a font's name", "Share Tech Mono": "a font's name", "SIL Open Font License 1.1": "FONT_LICENCE: the licence's name",
+    "docs/AGENT_HOOK.md": "the setup guide's file name, the link's text",
+}
+
+
+def js_literals(code: str) -> set[str]:
+    """The pieces of every quoted string literal in ``code`` (comments left out, a line's trailing // comment too): the literal's
+    text, and for one that holds markup each run of text between its tags and each attribute value, entities read, spaces trimmed."""
+    escapes = {"n": "\n", "t": "\t", '"': '"', "'": "'", "\\": "\\"}
+    pieces: set[str] = set()
+    code = re.sub(r"(?m)\s// .*$", "", code)
+    for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"|\'((?:[^\'\\\n]|\\.)*)\'', code):
+        raw = m.group(1) if m.group(1) is not None else m.group(2)
+        text = re.sub(r"\\u([0-9a-fA-F]{4})|\\(.)", lambda e: chr(int(e.group(1), 16)) if e.group(1) else escapes.get(e.group(2), e.group(2)), raw)
+        pieces.add(text.strip())
+        pieces.update(unescape(part).strip() for part in re.split(r"<[^>]*>|[<>]", text))     # a tag cut across literals too
+        pieces.update(unescape(value).strip() for value in re.findall(r'[\w-]+="([^"]*)"', text))
+    return {piece for piece in pieces if piece}
+
+
+def test_the_forms_words_come_from_the_catalog() -> None:
+    """#100: none of the English the form pages showed at 70a1783 (FORMS_LITERALS: Settings, the guard card, the theme picker,
+    the sign-in help and About) is a quoted literal of app.js any more, but the commands, the names, an id and the data other
+    pages and the skeletons hold (FORMS_LITERALS_KEPT, each with its reason): its words are the catalog's."""
+    literals = js_literals(strip_comments(APP_CODE))
+    left = [text for text in FORMS_LITERALS if text in literals and text not in FORMS_LITERALS_KEPT]
+    assert not left, left
+    assert set(FORMS_LITERALS_KEPT) <= set(FORMS_LITERALS) and all(text in literals for text in FORMS_LITERALS_KEPT)
+    assert js_literals('var A = "x <b>Arm \\u2019 it</b>"; b(\'<span title="Kept here">to</span>\');') >= {"Arm ’ it", "Kept here", "to"}
+    assert js_literals('a = 1;  // "Said in a comment"\nb = "https://example.invalid/x";') == {"https://example.invalid/x"}
+    assert "Kept" in js_literals("c('<a href=\"' + url + '\" data-x=\"1\">Kept</a>');")
+
+
+def test_every_setting_the_page_saves_has_its_words() -> None:
+    """#100: the status line names each change (Saved {setting}) by the setting's words, settings.setting.<id> (#100's start
+    comment: today's English, words of their own). Every setting a Settings card shows (a row's data-key), every setting the
+    page posts and each change it names apart (quiet hours, alert levels, the language, Gates' three modes) has its line in
+    SETTING_WORDS, one literal key a line, and the table is exactly the catalog's settings.setting.* keys."""
+    table = re.search(r"var SETTING_WORDS = \{(.*?)\n  \};", APP_CODE, re.S).group(1)
+    words = dict(re.findall(r'\n    ([a-z_]+): function \(\) \{ return tLine\("settings\.setting\.([a-z_]+)"\); \}', table))
+    assert all(key == words[key] for key in words) and len(words) == table.count("function ()")
+    assert set(words) == {key[len("settings.setting."):] for key in ENGLISH_CATALOG if key.startswith("settings.setting.")}
+    shown = set()
+    for name in ("settingsPage", "alertsCard", "guardCard"):
+        body = function_body(APP_CODE, name)
+        shown |= set(re.findall(r'(?:toggleRow|selectRow|capRow)\("([a-z_]+)"', body)) | set(re.findall(r'data-key="([a-z_]+)"', body))
+    named = set(re.findall(r'settingLine\("([a-z_]+)"\)', APP_CODE))
+    modes = {"mode_" + mode for mode in ("system", "dark", "light")}
+    assert 'settingLine("mode_" + mode)' in function_body(APP_CODE, "settingsClick")
+    posted = posted_setting_keys() - {"theme_id", "theme_variant", "theme_mode", "alert_quiet_hours", "alert_thresholds"}
+    assert len(shown) == 23 and named == {"quiet_hours", "alert_levels", "language"}
+    assert shown | named | modes | posted <= set(words), sorted((shown | named | modes | posted) - set(words))
+
+
+def test_no_page_code_calls_plural() -> None:
+    """#100: the page's counts are the catalog's plural forms (tPlural, tPluralLine, tHtmlPlural), chosen by each language's
+    rules. plural() is English's s rule; it stays defined for #91's formats record (webui_formats.js), and nothing calls it but
+    the test hook."""
+    code = strip_comments(APP_CODE)
+    calls = [m.start() for m in re.finditer(r"(?<![\w.$])plural\(", code)]
+    definition = code.index("function plural(")
+    assert calls == [definition + len("function ")], len(calls)
+    assert "plural: plural," in code                                      # the test hook (webui_formats.js reads it)
+
+
+@ui_only
+def test_the_new_capitals_come_from_css_on_the_forms(checks: dict[str, Any]) -> None:
+    """#100 (plan 1.6, the four rules): a switch's On and Off, the guard card's rows (but a row whose label or value is data, a
+    session id, a folder, Claude Code's version: nm-data) and About's authors line are written in natural case and set in
+    capitals by Nostromo's and Night City's stylesheets (Night City's guard rows and authors already were), by classes,
+    attributes and :not() only; Gates shows them as written. A data label stays as written in Nostromo, as it did, and in
+    capitals in Night City, as it was."""
+    caps = checks["forms100"]["caps"]
+    assert set(caps) == {"nostromo", "night_city", "edgerun", "gates-dark", "gates-light"}
+    for look, found in caps.items():
+        up = "none" if look.startswith("gates") else "uppercase"
+        assert found["switch"] == [up, "Off"] and found["label"] == [up, "Session"] and found["value"] == [up, "96% of a 95% cap"], look
+        assert found["hooks"] == [up, "Hooks"] and found["authors"] == [up, "Authors"] and found["byline"] == [up, "Chris Carpenter, with Claude"], look
+        data = "uppercase" if look in ("night_city", "edgerun") else "none"
+        assert found["session"] == [data, "3f9a1c2e"] and found["version"] == [data, "2.1.160"], look
+    rules = [line for line in THEME_CSS["nostromo"].splitlines() + THEME_CSS["night_city"].splitlines()
+             if re.search(r'\.nm-toggle \.lbl|data-card="guard"|\.nm-authors', line) and "text-transform" in line]
+    assert len(rules) == 4, rules                       # Nostromo's three, Night City's switch words
+    assert not any(re.search(r":(?!not\()[a-z-]+", line.split("{")[0]) for line in rules), rules     # classes, attributes and :not() alone
+
+
+@ui_only
+def test_options_and_placeholders_take_the_looks_capitals(checks: dict[str, Any]) -> None:
+    """#100 (plan 2.6, critic 1): a list's choices (the open list is the browser's own popup, which may not take the theme's
+    text-transform) and a box's placeholder (an attribute) are written in the look's capitals outside Gates and as stored in
+    Gates (Auto and Off, what Gates showed), the page's words in their language's capitals (Turkish HİÇBİR); and again when the
+    look changes. English on another language's page is marked lang="en" (an option, a box). The Language list (#87) is left
+    as it is."""
+    lists = checks["forms100"]["lists"]
+    minutes = ["1 MIN", "5 MIN", "10 MIN", "15 MIN", "30 MIN", "60 MIN", "2 MIN"]
+    days = ["CALENDAR MONTH", *(f"DAY {day}" for day in range(1, 32))]
+    def texts(found: dict[str, Any], key: str) -> list[str]:
+        return [text for text, _lang in found["options"][key]]
+    for drawn, look in (("en", "nostromo"), ("enFromGates", "night_city")):
+        shown = lists[drawn][look]
+        assert texts(shown, "show_scoped_rows") == ["AUTO", "ALWAYS", "NEVER"] and texts(shown, "poll_interval_ms") == minutes, drawn
+        assert texts(shown, "billing_day") == days, drawn
+        assert shown["placeholders"] == [["plan_price_override", "AUTO", None], ["alert-add", "95", None], ["guard_session_cap", "OFF", None],
+                                         ["guard_weekly_cap", "OFF", None], ["guard_scoped_cap", "OFF", None], ["guard_resume_stagger_s", "120", None]], drawn
+    for drawn in ("en", "enFromGates"):
+        gates = lists[drawn]["gates"]
+        assert texts(gates, "show_scoped_rows") == ["Auto", "Always", "Never"], drawn
+        assert texts(gates, "poll_interval_ms") == [text.replace("MIN", "min") for text in minutes], drawn
+        assert texts(gates, "billing_day") == ["Calendar month", *(f"Day {day}" for day in range(1, 32))], drawn
+        assert [p[1] for p in gates["placeholders"]] == ["Auto", "95", "Off", "Off", "Off", "120"], drawn
+    assert all(lang is None for found in (lists["en"]["nostromo"], lists["en"]["gates"]) for options in found["options"].values()
+               for _text, lang in options)
+    # a French page with none of these words: English, marked; its own words cased by its own rules, unmarked
+    fr = lists["fr"]["nostromo"]
+    assert fr["options"]["billing_day"][0] == ["CALENDAR MONTH", "en"] and fr["placeholders"][0] == ["plan_price_override", "AUTO", "en"]
+    assert fr["language"] == lists["fr"]["gates"]["language"] and fr["language"] and not any(text.isupper() for text in fr["language"])
+    own = lists["frOwn"]
+    assert own["nostromo"]["options"]["billing_day"][0] == ["MOIS CIVIL", None] and own["gates"]["options"]["billing_day"][0] == ["Mois civil", None]
+    assert own["nostromo"]["placeholders"][2] == ["guard_session_cap", "DÉSACTIVÉ", None] and own["gates"]["placeholders"][2][1] == "Désactivé"
+    tr = lists["trOwn"]
+    assert tr["night_city"]["options"]["show_scoped_rows"][2] == ["H\u0130\u00c7B\u0130R ZAMAN", None]
+    assert tr["night_city"]["placeholders"][0] == ["plan_price_override", "OTOMAT\u0130K", None]
+    assert tr["gates"]["options"]["show_scoped_rows"][2] == ["Hiçbir zaman", None]
+
+
+@ui_only
+def test_the_guard_counts_follow_the_languages_plurals(checks: dict[str, Any]) -> None:
+    """#100: the guard's counts (conversations, agents, sessions, each kind of work and a kind the page has no words for, And n
+    more, the conversations not told) and the minutes of Fetch usage every are plural forms chosen by the rules of the
+    language the form came from (#87), with test catalogs' forms (#100's critic 15: fr.json has none yet): French counts 0
+    and 1 as one and a million as many; Turkish and English 1 as one. English's words are today's."""
+    plurals = checks["forms100"]["plurals"]
+    en = plurals["en"]
+    assert en["1"] == {"conversations": "1 conversation", "agents": "1 agent", "sessions": "1 session", "workflow": "1 workflow",
+                       "agent": "1 agent", "teammate": "1 teammate", "cloud": "1 cloud session", "unknown": "1 monitor",
+                       "more": "And 1 more", "untold": "1 conversation: its agents were", "minutes": "1 min"}
+    assert en["2"] == {"conversations": "2 conversations", "agents": "2 agents", "sessions": "2 sessions", "workflow": "2 workflows",
+                       "agent": "2 agents", "teammate": "2 teammates", "cloud": "2 cloud sessions", "unknown": "2 monitors",
+                       "more": "And 2 more", "untold": "2 conversations: their agents were", "minutes": "2 min"}
+    assert en["0"]["sessions"] == "0 sessions" and en["0"]["minutes"] == "0 min"
+    prefixes = {"conversations": "CONV", "agents": "AGENT", "sessions": "SESS", "workflow": "FLOW", "agent": "WAGENT", "teammate": "MATE",
+                "cloud": "CLOUD", "unknown": "monitor KIND", "more": "MORE", "untold": "UNTOLD", "minutes": "MIN"}
+    for language, counts in (("fr", {"0": "ONE", "1": "ONE", "2": "OTHER", "1000000": "MANY"}), ("tr", {"1": "ONE", "2": "OTHER"})):
+        for count, category in counts.items():
+            shown = "1\u202f000\u202f000" if count == "1000000" else count
+            for name, prefix in prefixes.items():
+                said = plurals[language][count][name]
+                if count == "0" and name in ("workflow", "agent", "teammate", "cloud", "unknown", "more", "untold"):
+                    assert said is None, (language, count, name, said)   # no work, none more, none untold: no words
+                    continue
+                if count == "0" and name in ("conversations", "agents"):
+                    prefix = "SESS"                                       # none told reads as no sessions, as before #100
+                assert said == f"{shown} {prefix}-{category}", (language, count, name, said)
+
+
+@ui_only
+def test_the_work_list_joins_as_the_language_lists_units(checks: dict[str, Any]) -> None:
+    """#100: the background work a watched conversation waits for is a list of amounts that make one whole: English joins it
+    with commas as before (1 workflow, 2 agents); another language as Intl's unit list does (Turkish with no word between,
+    where its conjunction would put ve). A kind the page has no words for is the monitor's English word, marked."""
+    work = checks["forms100"]["work"]
+    assert [line["text"] for line in work["en"]] == ["1 workflow, 2 agents", "1 workflow, 2 agents, 3 teammates", "1 agent, 2 monitors"]
+    assert [line["lang"] for line in work["en"]] == ["en", "en", "en"]
+    for line, (unit, conjunction) in zip(work["tr"], work["trIntl"]):
+        assert line == {"text": unit, "lang": "tr"} and unit != conjunction, (line, unit, conjunction)
+    assert work["tr"][2]["lang"] == "en" and work["tr"][2]["text"].endswith("2 monitors")
+
+
+@ui_only
+def test_the_status_line_is_one_sentence_each_time(checks: dict[str, Any]) -> None:
+    """#100 (plan 2.3, critic 5 and 6): each status line is one catalog sentence (Saving {setting}…, Saved {setting}, Not saved:
+    {reason}, Refresh failed: {reason}, Resume requested), the setting's words its own line (settings.setting.*, an id with none as
+    its words, in English), a theme's or a colour's name as written, the monitor's reason as it came or HTTP and its status. On an
+    English page it is one text node, as before #100: in Gates' English in capitals, for gates.js (Saved night city, until #101);
+    elsewhere in natural case, the capitals the theme's. On another language's page it is markup: the setting's English words, the
+    monitor's reason and a name each in a span marked as they are, the element marked lang="en" only when the sentence itself is
+    English. The line under a field is the same sentence's other form."""
+    status = checks["forms100"]["status"]
+    en, gates = status["en"], status["enGates"]
+    assert {name: line["text"] for name, line in en.items()} == {
+        "saved": "Saved show floating", "saving": "Saving show floating…", "theme": "Saved Night City", "accent": "Saved CRYO",
+        "unknown": "Saved new thing", "refused": "Not saved: invalid value for setting 'show_floating': NoneType None",
+        "badGateway": "Not saved: HTTP 502", "lost": "Not saved: the dashboard lost its link", "refresh": "Refresh failed: internal error",
+        "resumed": "Resume requested"}
+    assert {name: line["text"] for name, line in gates.items()} == {name: line["text"].upper() for name, line in en.items()}
+    for page in (en, gates):
+        assert all(line["lang"] is None and line["html"] == "" for line in page.values())
+    assert en["refused"]["field"] == ["Not saved: invalid value for setting 'show_floating': NoneType None.", "", None]
+    assert en["badGateway"]["field"][0] == "Not saved: HTTP 502." and en["lost"]["field"][0] == "Not saved: the dashboard lost its link to the monitor."
+    assert gates["refused"]["field"][0] == en["refused"]["field"][0]                     # the line under a field is not a status line
+    # a French page whose catalog has none of these words: English sentences, the element marked; their parts marked too
+    fr = status["fr"]
+    assert fr["saved"]["html"] == 'Saved <span lang="en">show floating</span>' and fr["saved"]["lang"] == "en"
+    assert fr["theme"]["html"] == 'Saved <span translate="no">Night City</span>' and fr["accent"]["html"] == 'Saved <span translate="no">CRYO</span>'
+    assert fr["refused"]["html"] == "Not saved: <span lang=\"en\">invalid value for setting &#39;show_floating&#39;: NoneType None</span>"
+    # its own words: the sentence and the setting's words unmarked, the monitor's reason marked English, HTTP and its status worded
+    own, own_gates = status["frOwn"], status["frOwnGates"]
+    assert own["saved"]["html"] == "Enregistré : widget flottant" and own["saved"]["lang"] is None
+    assert own["saving"]["html"] == "Enregistrement de widget flottant…"
+    assert own["unknown"]["html"] == 'Enregistré : <span lang="en">new thing</span>'
+    assert own["refused"]["html"] == 'Non enregistré : <span lang="en">invalid value for setting &#39;show_floating&#39;: NoneType None</span>'
+    assert own["refused"]["field"] == ["", 'Non enregistré : <span lang="en">invalid value for setting &#39;show_floating&#39;: NoneType None</span>.', None]
+    assert own["badGateway"]["html"] == "Non enregistré : HTTP 502" and own["lost"]["html"] == "Non enregistré : le tableau de bord a perdu le lien"
+    assert own_gates == own                                                              # Gates' capitals path is English's alone
+    assert fr["refresh"]["html"] == 'Refresh failed: <span lang="en">internal error</span>' and fr["refresh"]["lang"] == "en"
+
+
+@ui_only
+def test_the_hidden_guard_status_uses_the_catalogs_words(checks: dict[str, Any]) -> None:
+    """#100: the guard's status block before the monitor answers is hidden sizing text of the common case's shape: the armed
+    chip, the armed story over the default caps (95 and 90, in the page's percent format, listed as the language lists) and
+    Resume now, each from the catalog, as the real block says them, in English, the pseudo-locale and French."""
+    hidden = checks["forms100"]["hiddenGuard"]
+    def parts(html: str) -> tuple[str, str, str]:
+        chip = re.search(r'<span class="nm-chip"[^>]*>(.*?)</span>', html).group(1)
+        story = re.search(r'<p class="nm-story"[^>]*>(.*?)</p>', html).group(1)
+        button = re.search(r"<button[^>]*>(.*?)</button>", html).group(1)
+        return chip, story, button
+    assert parts(hidden["en"]["html"]) == ("Armed", "Watching the session limit at 95% and the weekly limit at 90%. Every watched limit is under its cap.",
+                                           "Resume now")
+    pseudo95, pseudo90 = hidden["pseudo"]["percents"]
+    assert parts(hidden["pseudo"]["html"]) == ("[Árméd]", f"[Wátçhıñğ [thé şéşşıöñ lımıt át {pseudo95}] and [thé wééklý lımıt át {pseudo90}].]",
+                                               "[Réşümé ñöw]")
+    assert hidden["en"]["percents"] == ["95%", "90%"]
+    percent95, percent90 = hidden["fr"]["percents"]
+    assert percent95 != "95%" and percent95.startswith("95")
+    assert parts(hidden["fr"]["html"]) == ("Armée", f"Surveille la limite de session à {percent95} et la limite hebdomadaire à {percent90}. "
+                                           "Chaque limite surveillée est sous son plafond.", "Reprendre maintenant")
+    chip, story, button = parts(hidden["frEnglish"]["html"])
+    assert 'lang="en"' in hidden["frEnglish"]["html"] and story.startswith('<span lang="en">Watching ') and percent95 in story
+
+
+@ui_only
+def test_names_on_the_forms_are_marked_outside_english(checks: dict[str, Any]) -> None:
+    """#100: on another language's page a name is marked translate="no" on its own element: a theme's name on its card and the
+    theme and colour in the Theme card's meta (the element: Nostromo types it), a colour's name on its button, a font and the
+    theme it is bundled with, a supporter and a tier (#102's note: the list's data), a session id and a folder in the guard's
+    rows, Claude Code's version. A theme's tagline is the theme's English (lang="en"). An English page's markup has none."""
+    named = checks["forms100"]["named"]
+    fr, en = named["fr"], named["en"]
+    assert '<b translate="no">Nostromo</b><small lang="en">Amber phosphor.</small>' in fr["cards"]
+    assert fr["metaTranslate"] == "no" and fr["meta"] == "Nostromo · CRYO"
+    assert re.findall(r'<button[^>]*translate="no">([^<]*)</button>', fr["accents"]) == ["RAY TUBE", "CRYO"]
+    assert '<p class="nm-note nm-tier" translate="no">Nostromo</p>' in fr["fonts"] and '<li translate="no">Michroma</li>' in fr["fonts"]
+    assert ('<p class="nm-note nm-tier" translate="no">Example tier one</p><ul class="nm-supp"><li translate="no">Avery Example</li></ul>'
+            in fr["supporters"])
+    assert '<span class="nm-data" translate="no">3f9a1c2e</span>' in fr["live"] and '<span class="nm-data" translate="no">5d2b7e40</span>' in fr["live"]
+    assert '<span class="nm-data" title="C:\\Demo\\atlas-web" translate="no">atlas-web · 77b0aa10</span>' in fr["live"]
+    assert '<b class="nm-data" translate="no">2.1.160</b>' in fr["setup"]
+    assert '<span title="C:/c/claude.exe" translate="no">Claude Code</span>' in fr["setup"]
+    for name, html in en.items():
+        assert "translate=" not in str(html) and "lang=" not in str(html), name
+    assert en["metaTranslate"] is None and en["meta"] == "Nostromo · CRYO"
+
+
+@ui_only
+def test_the_sign_in_help_keeps_its_commands_as_placeholders(checks: dict[str, Any]) -> None:
+    """#100: the help's commands are the catalog's placeholders ({command}, {login}), inserted as they are, in a code element
+    marked English and untranslated (the catalog check refuses a command in a string); {check} is the Check again button's own
+    words, so a translation names the button as it reads."""
+    help_ = checks["forms100"]["help"]
+    en = help_["en"]
+    assert commands(en["missing"]) == [INSTALL_COMMAND, START_COMMAND]
+    assert commands(en["stale"]) == ["claude", "claude", START_COMMAND] and commands(en["refused"]) == ["claude", "/login", "claude", START_COMMAND]
+    for name, html in en.items():
+        assert html.count(">Check again</button>") == 1 and "press Check again." in plain(html), name
+    fr = help_["frOwn"]
+    assert commands(fr["stale"]) == ["claude", "claude", START_COMMAND] and commands(fr["refused"]) == ["claude", "/login", "claude", START_COMMAND]
+    for name in ("stale", "refused"):
+        assert ">Vérifier</button>" in fr[name] and "appuyez sur Vérifier." in plain(fr[name]), name
+    assert "Lancez claude dans PowerShell" in plain(fr["stale"])
+
+
+@ui_only
+def test_english_on_a_french_page_is_marked_on_the_forms(page_words: dict[str, Any]) -> None:
+    """#100: on a French page whose catalog has none of these words, every English word of Settings (the guard holding), About and
+    the sign-in help (no sign-in, and expired) sits in an element marked lang="en" (a name in one marked translate="no"), in
+    Nostromo and Night City; what has no mark is the page's own French figures, dates and durations."""
+    unmarked = page_words["entrance"]["unmarkedForms"]
+    assert set(unmarked) == {f"{look}|fr|{case}|{page}" for look in ("nostromo", "night_city")
+                             for case, page in (("guard-holding", "settings"), ("forms-live", "about"), ("signin-none", "overview"),
+                                                ("signin-stale", "overview"))}
+    texts = [value for value in ENGLISH_CATALOG.values() for value in (value.values() if isinstance(value, dict) else [value])]
+    english = {word.lower() for text in texts for word in re.findall(r"[A-Za-z]{4,}", text)}
+    for key, found in unmarked.items():
+        words = [text for text in found if {word.lower() for word in re.findall(r"[A-Za-z]{4,}", text)} & english]
+        assert not words, (key, words)
+    assert any(unmarked[key] for key in unmarked if "|settings" in key)                 # the figures are there to read
+
+
+@pytest.fixture(scope="module")
+def forms_gates_words() -> dict[str, Any]:
+    """Gates' views of the forms record's cases once the state is in, with gates.js held back (tests/page_words.js --forms-gates)."""
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--forms-gates"], capture_output=True, text=True, timeout=600,
+                         check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+@ui_only
+def test_gates_shows_the_forms_words_as_they_are_stored(forms_words: dict[str, Any], forms_gates_words: dict[str, Any]) -> None:
+    """#100's critic 4: once the state is in, every Gates view of the form pages with gates.js held back is the view with it, so
+    a catalog text stored in capitals (which Nostromo's and Night City's rules would set in capitals anyway and gates.js would
+    set in sentence case) cannot hide: Gates shows what the page stores, and #101 can retire the re-casing here. Three
+    differences are named, each what gates.js still does for Gates' English until #101: the status line, which Gates' English
+    writes in capitals as before #100 (Saved night city); a scoped limit's label over its cap, the monitor's English (Fable
+    weekly, claude code weekly), written in capitals for the same reason; and a weekday in a sentence (FRI 6:12 PM), which
+    clockText writes in the page's capitals and gates.js repairs."""
+    assert forms_gates_words["problems"] == []
+    held = page_views(forms_gates_words)
+    shown = page_views(forms_words)
+    assert held and all(key.split("|")[1].startswith("gates") for key in held)
+    named: dict[str, int] = {}
+    for key, regions in held.items():
+        for name, region in regions.items():
+            after = shown[key][name]
+            if region == {"text": after["text"], "attrs": after["attrs"]}:
+                continue
+            assert region["attrs"] == after["attrs"], (key, name)
+            if name == "top:set-status":
+                assert region["text"] == region["text"].upper() and after["text"].upper() == region["text"], (key, region["text"])
+                kind = "status"
+            else:
+                assert name == "card:guard" and recased_alike(after["text"], region["text"]), (key, name)
+                phrases = [m.span() for m in re.finditer(r"FABLE WEEKLY|CLAUDE CODE WEEKLY|MON|TUE|WED|THU|FRI|SAT|SUN", region["text"])]
+                changed = [i for i, (a, b) in enumerate(zip(after["text"], region["text"])) if a != b]
+                assert all(any(start <= i < end for start, end in phrases) for i in changed), (key, region["text"])
+                kind = "guard"
+            named[kind] = named.get(kind, 0) + 1
+    assert named == {"status": 2 * 56, "guard": 2 * 2}, named          # 56 cases with a status line, two Gates looks
 
 
 MINI_DOM_JS = Path(__file__).resolve().parent / "mini_dom.js"

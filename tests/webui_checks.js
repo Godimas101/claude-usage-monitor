@@ -3063,6 +3063,270 @@ async function stats99() {
   out.stats99 = result;
 }
 
+// ── the form pages' words (#100): Settings, the guard card, the theme picker, the sign-in help and About ─────────────────────
+// On an English page, the pseudo-locale's, a French one (fr-FR) and a Turkish one (tr-TR) whose catalogs have none of their
+// words, or a test catalog's: the status line's sentences, the lists' choices and the boxes' placeholders in each look, the
+// guard's plural forms and its list of work, the hidden sizing text, the names' marks, the help's commands, and the case each
+// look's stylesheets give the words the page writes in natural case.
+const FORMS_ENGLISH = { setting: "en", language: "en", system: "en", format: "en-US", clock: 12, offered: ["en"] };
+const FORMS_FRENCH = { setting: "fr", language: "fr", system: "fr", format: "fr-FR", clock: 24, offered: ["en", "fr"] };
+const FORMS_TURKISH = { setting: "tr", language: "tr", system: "tr", format: "tr-TR", clock: 24, offered: ["en", "tr"] };
+const FORMS_PSEUDO = { setting: "system", language: "pseudo", system: "en", format: "en-US", clock: 12, offered: ["en"] };
+// a page whose #main, #set-status and each line under a field are elements of the fake document
+function formsPage(locale, strings) {
+  const els = { "#main": element("main"), "#set-status": element("set-status") };
+  const L = statsPage(locale, strings, (sel) => els[sel] || null);
+  L.els = els;
+  L.box.clearTimeout = () => {};
+  L.box.fetch = answer(404, { error: "not in this test" });
+  return L;
+}
+// the theme list as /api/themes gives it, three themes with their colours
+const FORMS_THEMES = [
+  { id: "nostromo", name: "Nostromo", tagline: "Amber phosphor.", modes: [], default_variant: "amber",
+    variants: [["amber", "RAY TUBE"], ["blue", "CRYO"]].map(([id, name]) => ({ id, name, accent: id, mode: "dark", colors: {} })) },
+  { id: "night_city", name: "Night City", tagline: "Yellow plates.", modes: [], default_variant: "blackwall",
+    variants: [["blackwall", "Blackwall"], ["relic", "Relic"]].map(([id, name]) => ({ id, name, accent: id, mode: "dark", colors: {} })) },
+  { id: "gates", name: "Gates", tagline: "Fluent surfaces.", modes: ["dark", "light", "system"], default_variant: "system-dark",
+    variants: [["system-dark", "System accent · Dark"], ["blue-dark", "Blue · Dark"]].map(([id, name]) => ({ id, name, accent: id.replace(/-dark$/, ""), mode: "dark", colors: {} })) },
+];
+const themeState = (id, variant) => {
+  const theme = FORMS_THEMES.filter((t) => t.id === id)[0];
+  const v = theme.variants.filter((x) => x.id === variant)[0];
+  return { id, name: theme.name, variant, variant_name: v.name, mode: "dark", css_vars: {}, assets: { css: true, js: false } };
+};
+
+async function forms100() {
+  const result = {};
+
+  // ── the status line and the line under a field: one catalog sentence each time; the setting's words, a name or the monitor's
+  // reason in it, each marked when it is not the page's language; in Gates' English the line in capitals, for gates.js ──
+  const said = async (L, look, act, reply) => {
+    const P = L.api;
+    L.box.document.documentElement.setAttribute("data-theme", look);
+    L.box.fetch = reply;
+    P.S.themes = FORMS_THEMES;
+    P.S.data = { state: { status: "live" }, model_names: {}, settings: {}, theme: themeState("nostromo", "amber") };
+    const el = L.els["#set-status"];
+    const err = L.elements["err-billing_day"] = element("err-billing_day");
+    el.textContent = ""; el.innerHTML = ""; el.removeAttribute("lang");
+    act(P);
+    await settle();
+    return { text: el.textContent, html: el.innerHTML, lang: el.getAttribute("lang"), field: [err.textContent, err.innerHTML, err.getAttribute("lang")] };
+  };
+  const SAVED = answer(200, { ok: true, applied: {}, settings: {} });
+  const REFUSED = answer(400, { error: "invalid value for setting 'show_floating': NoneType None" });
+  const BAD_GATEWAY = answer(502);
+  const LOST = () => Promise.reject(new Error("link lost"));
+  const lines = async (L, look) => ({
+    saved: await said(L, look, (P) => P.saveSettings({ show_floating: true }, P.settingLine("show_floating")), SAVED),
+    saving: await said(L, look, (P) => P.saveSettings({ show_floating: true }, P.settingLine("show_floating")), () => new Promise(() => {})),
+    theme: await said(L, look, (P) => P.applyThemeChoice("night_city", "blackwall"), SAVED),
+    accent: await said(L, look, (P) => P.chooseAccent("blue"), SAVED),
+    unknown: await said(L, look, (P) => P.saveSettings({ new_thing: 1 }, P.settingLine("new_thing")), SAVED),
+    refused: await said(L, look, (P) => P.saveSettings({ billing_day: 5 }, P.settingLine("billing_day"), "billing_day"), REFUSED),
+    badGateway: await said(L, look, (P) => P.saveSettings({ billing_day: 5 }, P.settingLine("billing_day"), "billing_day"), BAD_GATEWAY),
+    lost: await said(L, look, (P) => P.saveSettings({ billing_day: 5 }, P.settingLine("billing_day"), "billing_day"), LOST),
+    refresh: await said(L, look, (P) => P.settingsClick(click("refresh")), answer(500, { error: "internal error" })),
+    resumed: await said(L, look, (P) => P.settingsClick(click("guard-resume")), answer(200, { ok: true })),
+  });
+  const FRENCH_LINES = {
+    "settings.status.saving": "Enregistrement de {setting}…", "settings.status.saved": "Enregistré : {setting}",
+    "settings.status.not_saved": "Non enregistré : {reason}", "settings.status.not_saved_lost": "Non enregistré : le tableau de bord a perdu le lien",
+    "settings.status.reason_http": "HTTP {status}", "settings.field.not_saved": "Non enregistré : {reason}.",
+    "settings.setting.show_floating": "widget flottant", "settings.setting.billing_day": "jour de facturation",
+  };
+  result.status = {
+    en: await lines(formsPage(FORMS_ENGLISH), "nostromo"),
+    enGates: await lines(formsPage(FORMS_ENGLISH), "gates"),
+    fr: await lines(formsPage(FORMS_FRENCH), "nostromo"),
+    frOwn: await lines(formsPage(FORMS_FRENCH, FRENCH_LINES), "nostromo"),
+    frOwnGates: await lines(formsPage(FORMS_FRENCH, FRENCH_LINES), "gates"),
+  };
+
+  // ── the lists' choices and the boxes' placeholders, in the look's case where CSS cannot set it, again when the look changes ──
+  const shell = fs.readFileSync(path.join(webui, "index.html"), "utf8");
+  const picked = (main) => ({
+    options: Object.fromEntries(main.querySelectorAll("select[data-key]").map((s) =>
+      [s.getAttribute("data-key"), s.options.map((o) => [o.textContent, o.getAttribute("lang")])])),
+    placeholders: main.querySelectorAll("input[placeholder]").map((i) => [i.getAttribute("data-key") || i.id, i.getAttribute("placeholder"), i.getAttribute("lang")]),
+    language: main.querySelector("#set-language") ? main.querySelector("#set-language").options.map((o) => o.textContent) : null,
+  });
+  const lists = (L, first, then) => {
+    const P = L.api;
+    L.box.document.documentElement.setAttribute("data-theme", first);
+    let drawn = "";
+    const capture = element("main");
+    Object.defineProperty(capture, "innerHTML", { get: () => drawn, set: (html) => { drawn = html; } });
+    P.S.formKey = null;
+    P.S.data = { state: { status: "live" }, model_names: {}, settings: { poll_interval_ms: 120000 } };
+    P.S.settings = P.S.data.settings;
+    P.settingsPage(capture);
+    const doc = DOM.createDocument(shell);
+    const main = doc.querySelector("#main");
+    main.innerHTML = drawn;
+    const odd = doc.createElement("option");                       // a value the list does not offer, as syncSettings adds it
+    odd.setAttribute("value", "120000");
+    main.querySelector('select[data-key="poll_interval_ms"]').appendChild(odd);
+    P.syncOptions(main);
+    const drawnFirst = picked(main);
+    L.box.document.documentElement.setAttribute("data-theme", then);
+    P.syncOptions(main);
+    const afterChange = picked(main);
+    P.S.formKey = null;
+    P.S.data = null;
+    return { [first]: drawnFirst, [then]: afterChange };
+  };
+  result.lists = {
+    en: lists(formsPage(FORMS_ENGLISH), "nostromo", "gates"),
+    enFromGates: lists(formsPage(FORMS_ENGLISH), "gates", "night_city"),
+    fr: lists(formsPage(FORMS_FRENCH), "nostromo", "gates"),
+    frOwn: lists(formsPage(FORMS_FRENCH, { "settings.row.billing_day.calendar": "Mois civil", "settings.guard.cap_placeholder": "Désactivé" }), "nostromo", "gates"),
+    trOwn: lists(formsPage(FORMS_TURKISH, { "settings.row.show_scoped_rows.never": "Hiçbir zaman", "settings.row.plan_price_override.placeholder": "Otomatik" }),
+      "night_city", "gates"),
+  };
+
+  // ── the guard's counts: each language's own rules pick the form, by the count as it is shown ──
+  const forms = (prefix, categories, extra) => Object.fromEntries(categories.map((c) => [c, "{count} " + (extra || "") + prefix + "-" + c.toUpperCase()]));
+  const guardStrings = (categories) => ({
+    "settings.guard.count.conversations": forms("CONV", categories), "settings.guard.count.agents": forms("AGENT", categories),
+    "settings.guard.count.sessions": forms("SESS", categories), "settings.guard.work.workflow": forms("FLOW", categories),
+    "settings.guard.work.agent": forms("WAGENT", categories), "settings.guard.work.teammate": forms("MATE", categories),
+    "settings.guard.work.cloud_session": forms("CLOUD", categories), "settings.guard.work.unknown": forms("KIND", categories, "{kind} "),
+    "settings.guard.live.more": forms("MORE", categories), "settings.guard.live.not_told": forms("UNTOLD", categories),
+    "settings.row.poll_interval_ms.minutes": forms("MIN", categories),
+  });
+  const counted = (L, counts) => {
+    const P = L.api;
+    const out = {};
+    for (const n of counts) {
+      const row = (html, label) => (kvRows(html).filter((r) => r[0] === label || r[0].indexOf(label) === 0)[0] || [])[1] || null;
+      P.S.guard = guardAnswer(holding([SESSION_OVER]), toldN(5 + n), [], null, []);
+      const more = kvRows(P.guardLiveHtml(P.guardView(), GUARD_T)).map((r) => r[0]).filter((label) => /MORE|more/.test(label))[0] || null;
+      P.S.guard = guardAnswer(holding([SESSION_OVER]), Array.from({ length: n }, (_, i) => ({ session_id: "3f9a1c2e-" + i, told_at: isoAt(GUARD_T), main: false, agents: 1 })));
+      const untold = row(P.guardLiveHtml(P.guardView(), GUARD_T), P.t("settings.guard.live.not_told_label"));
+      P.S.guard = null;
+      out[String(n)] = {
+        conversations: P.toldCount(n, 0, 0).text, agents: P.toldCount(0, n, 0).text, sessions: P.toldCount(0, 0, n).text,
+        workflow: (P.workLine({ workflow: n }) || {}).text || null, agent: (P.workLine({ agent: n }) || {}).text || null,
+        teammate: (P.workLine({ teammate: n }) || {}).text || null, cloud: (P.workLine({ "cloud session": n }) || {}).text || null,
+        unknown: (P.workLine({ monitor: n }) || {}).text || null, more, untold,
+        minutes: P.optionLine("poll_interval_ms", String(n * 60000)).text,
+      };
+    }
+    return out;
+  };
+  result.plurals = {
+    en: counted(formsPage(FORMS_ENGLISH), [0, 1, 2]),
+    fr: counted(formsPage(FORMS_FRENCH, guardStrings(["one", "many", "other"])), [0, 1, 2, 1000000]),
+    tr: counted(formsPage(FORMS_TURKISH, guardStrings(["one", "other"])), [1, 2]),
+  };
+
+  // ── the work a watched conversation waits for, as the language lists amounts that make one whole (Intl's unit list) ──
+  const TURKISH_WORK = { "settings.guard.work.workflow": { one: "{count} iş akışı", other: "{count} iş akışı" },
+    "settings.guard.work.agent": { one: "{count} ajan", other: "{count} ajan" }, "settings.guard.work.teammate": { one: "{count} ekip üyesi", other: "{count} ekip üyesi" } };
+  const work = (L) => [L.api.workLine({ workflow: 1, agent: 2 }), L.api.workLine({ workflow: 1, agent: 2, teammate: 3 }), L.api.workLine({ agent: 1, monitor: 2 })];
+  result.work = {
+    en: work(formsPage(FORMS_ENGLISH)),
+    tr: work(formsPage(FORMS_TURKISH, TURKISH_WORK)),
+    trIntl: [["1 iş akışı", "2 ajan"], ["1 iş akışı", "2 ajan", "3 ekip üyesi"]].map((items) =>
+      [new Intl.ListFormat("tr-TR", { type: "unit" }).format(items), new Intl.ListFormat("tr-TR", { type: "conjunction" }).format(items)]),
+  };
+
+  // ── the hidden sizing text of the guard's status: the armed chip, the story over the default caps and Resume now ──
+  const FRENCH_GUARD = {
+    "settings.guard.live.chip.armed": "Armée", "settings.guard.live.watching": "Surveille {limits}. Chaque limite surveillée est sous son plafond.",
+    "settings.guard.live.watched.session": "la limite de session à {percent}", "settings.guard.live.watched.weekly": "la limite hebdomadaire à {percent}",
+    "settings.guard.live.resume": "Reprendre maintenant",
+  };
+  const PSEUDO_GUARD = {
+    "settings.guard.live.chip.armed": "[Árméd]", "settings.guard.live.watching": "[Wátçhıñğ {limits}.]",
+    "settings.guard.live.watched.session": "[thé şéşşıöñ lımıt át {percent}]", "settings.guard.live.watched.weekly": "[thé wééklý lımıt át {percent}]",
+    "settings.guard.live.resume": "[Réşümé ñöw]",
+  };
+  const hiddenGuard = (L) => ({ html: L.api.guardLivePlaceholder(), percents: [L.api.fmtPct(95), L.api.fmtPct(90)] });
+  result.hiddenGuard = {
+    en: hiddenGuard(formsPage(FORMS_ENGLISH)), pseudo: hiddenGuard(formsPage(FORMS_PSEUDO, PSEUDO_GUARD)),
+    fr: hiddenGuard(formsPage(FORMS_FRENCH, FRENCH_GUARD)), frEnglish: hiddenGuard(formsPage(FORMS_FRENCH)),
+  };
+
+  // ── the names: translate="no" on another language's page (a theme, a colour, a font, a supporter, a tier, a session id, a
+  // folder, a version), none on an English page, whose markup is as it was ──
+  const named = (L) => {
+    const P = L.api;
+    const els = { "#set-themes": element("set-themes"), "#set-accents": element("set-accents"), "#set-mode": element("set-mode"),
+      "#set-theme-meta": element("set-theme-meta"), "#about-supporters": element("about-supporters"), "#about-supporters-meta": element("about-supporters-meta") };
+    const main = element("main");
+    main.querySelector = (sel) => els[sel] || null;
+    P.S.themes = FORMS_THEMES;
+    P.S.settings = {};
+    P.S.data = { state: { status: "live" }, model_names: {}, settings: {}, theme: themeState("nostromo", "blue") };
+    P.syncThemePicker(main);
+    P.S.supporters = { supporters: [], tiers: [{ tier: "Example tier one", names: ["Avery Example"] }], error: null };
+    P.renderSupporters(main);
+    P.S.guard = guardAnswer(holding([SESSION_OVER]), toldN(1), [waiterOf("77b0aa10-9d3e", "C:\\Demo\\atlas-web")], SETUP_OK,
+      [watcherOf("5d2b7e40-1ccc", { agent: 1 })]);
+    const live = P.guardLiveHtml(P.guardView(), GUARD_T);
+    const setup = P.guardSetupHtml(P.guardView());
+    P.S.guard = null;
+    P.S.supporters = null;
+    P.S.data = null;
+    return { cards: els["#set-themes"].innerHTML, accents: els["#set-accents"].innerHTML, metaTranslate: els["#set-theme-meta"].getAttribute("translate"),
+      meta: els["#set-theme-meta"].textContent, fonts: P.fontsCardBody(), supporters: els["#about-supporters"].innerHTML, live, setup };
+  };
+  result.named = { en: named(formsPage(FORMS_ENGLISH)), fr: named(formsPage(FORMS_FRENCH)) };
+
+  // ── the sign-in help: the commands are placeholders, inserted as they are; {check} is the button's own words ──
+  const help = (L) => {
+    const P = L.api;
+    const out = {};
+    for (const [name, status, extra] of [["missing", "no_credentials", {}], ["stale", "stale", { status_detail: "The sign-in has expired." }],
+      ["refused", "stale", { status_detail: "Claude did not accept the sign-in (HTTP 403).", signin_refused: 403 }]]) {
+      P.S.data = { state: Object.assign({ status, updated_at: SIGN_UPDATED }, extra), model_names: {}, settings: {} };
+      out[name] = P.statusBanner();
+    }
+    P.S.data = null;
+    return out;
+  };
+  const FRENCH_HELP = { "signin.check": "Vérifier", "signin.expired.renew": "{product} renouvelle la connexion. Lancez {command} dans PowerShell, puis appuyez sur {check}.",
+    "signin.expired.refused": "Lancez {command}, tapez {login}, puis appuyez sur {check}." };
+  result.help = { en: help(formsPage(FORMS_ENGLISH)), frOwn: help(formsPage(FORMS_FRENCH, FRENCH_HELP)) };
+
+  // ── the case each look gives the words the page writes in natural case (#100's four rules), from the page's own markup ──
+  const P = formsPage(FORMS_ENGLISH).api;
+  P.S.guard = guardAnswer(holding([SESSION_OVER]), toldN(1), [waiterOf("77b0aa10-9d3e", "C:\\Demo\\atlas-web")], SETUP_OK);
+  const markup = P.toggleRow("show_floating", P.tLine("settings.row.show_floating.title"), P.tLine("settings.row.show_floating.help")) +
+    '<section class="nm-card" data-card="guard"><div class="nm-card-in"><div id="guard-live">' + P.guardLiveHtml(P.guardView(), GUARD_T) +
+    '</div><div id="guard-setup">' + P.guardSetupHtml(P.guardView()) + "</div></div></section>" +
+    '<section class="nm-card" data-card="about-credits"><div class="nm-card-in"><div class="nm-kv nm-authors"><span>' + P.t("about.credits.authors") +
+    "</span><b>" + P.tHtml("about.credits.byline", { author: "Chris Carpenter", assistant: "Claude" }) + "</b></div></div></section>";
+  P.S.guard = null;
+  const targets = {
+    switch: ".nm-toggle .lbl", label: "#guard-live .nm-kv span:not(.nm-data)", value: "#guard-live .nm-kv b",
+    session: "#guard-live .nm-kv span.nm-data", version: "#guard-setup .nm-kv b.nm-data", hooks: "#guard-setup .nm-kv span",
+    authors: ".nm-authors span", byline: ".nm-authors b",
+  };
+  result.caps = {};
+  for (const [look, set] of Object.entries(CASE_LOOKS)) {
+    const rules = caseRules(set.theme);
+    const doc = DOM.createDocument(shell);
+    doc.documentElement.setAttribute("data-theme", set.theme);
+    doc.documentElement.setAttribute("data-variant", set.variant);
+    doc.querySelector("#main").innerHTML = markup;
+    result.caps[look] = {};
+    for (const [name, selector] of Object.entries(targets)) {
+      const el = doc.querySelector(selector);
+      result.caps[look][name] = el ? [caseOf(el, rules).value, el.textContent] : null;
+    }
+  }
+  out.forms100 = result;
+}
+
+// the label and value of each row of a kvGrid, as text
+function kvRows(html) {
+  return Array.from(String(html).matchAll(/<div class="nm-kv"><span[^>]*>([^<]*)<\/span><b[^>]*>([^<]*)<\/b><\/div>/g), (m) => [m[1], m[2]]);
+}
+
 // ── Refresh and the reports (#116): what Refresh asks for again and when, and the time each report's figures stand for ──
 // A page of its own (the blocks above leave theirs as they end), answered from the dev server's frozen answers
 // (fixtures/page_words_inputs.json), its clock held at their moment. A look is what the page does each second: it asks for
@@ -3175,4 +3439,4 @@ async function refreshStale() {
   out.refreshStale = result;
 }
 
-failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(refreshStale).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });
+failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(forms100).then(refreshStale).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });

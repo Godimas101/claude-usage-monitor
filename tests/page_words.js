@@ -65,6 +65,7 @@ const RECORD_STATS = process.argv.includes("--record-stats");
 const REFRESH = process.argv.includes("--refresh");
 const FORMS = process.argv.includes("--forms");
 const RECORD_FORMS = process.argv.includes("--record-forms");
+const FORMS_GATES = process.argv.includes("--forms-gates");
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
 const MORE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_more.json");
 const STATS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_stats.json");
@@ -892,7 +893,8 @@ const FRENCH_CATALOG = { language: "fr", strings: {}, fallback: EN_CATALOG.fallb
 
 /* A fresh page for one case in one look. opts.lang "fr": the French page above. opts.motion: motion.js and every theme script
  * run too, and each theme's entrance (its FX.director settings) is kept in box.__directors, by theme. opts.requests: a list
- * that gets every request the page makes, as [ms since the page opened, "METHOD /path?query"]. */
+ * that gets every request the page makes, as [ms since the page opened, "METHOD /path?query"]. opts.noGates: gates.js is held
+ * back, so Gates shows what the page stores (#100's critic 4). */
 function load(w, look, problems, opts) {
   opts = opts || {};
   if (opts.lang === "fr") { w.state.locale = clone(FRENCH); }
@@ -959,7 +961,7 @@ function load(w, look, problems, opts) {
         const src = String(node.src || node.getAttribute("src") || "");         // app.js sets script.src
         try {
           const theme = /\/themes\/([a-z_]+)\.js$/.exec(src);
-          if (theme && (theme[1] === "gates" || opts.motion)) { script("themes/" + theme[1] + ".js").runInContext(box); }
+          if (theme && ((theme[1] === "gates" && !opts.noGates) || opts.motion)) { script("themes/" + theme[1] + ".js").runInContext(box); }
           if (typeof node.onload === "function") { node.onload(); }
         } catch (e) {
           problems.push(src + " threw: " + describe(e));
@@ -1139,7 +1141,8 @@ function bridgeOf(answer) {
 /* Each case in each look, each of its pages a fresh page. opts.cards: the cards each page keeps (KEPT_CARDS by default);
  * opts.chrome: whether a case's first page gives the header and the sidebar too (#98's records; the statistics record leaves
  * them to those); opts.requests: each view's requests too (load's opts.requests); opts.world: what every case's world starts
- * from, before the case's own (the forms record's formsWorld). */
+ * from, before the case's own (the forms record's formsWorld); opts.looks: the looks to read (all by default); opts.noGates: Gates
+ * with gates.js held back (load's opts.noGates), read once. */
 async function run(cases, opts) {
   opts = opts || {};
   const withChrome = opts.chrome !== false;
@@ -1148,7 +1151,7 @@ async function run(cases, opts) {
   const marked = [];
   const requests = {};
   for (const c of cases) {
-    for (const look of LOOKS) {
+    for (const look of opts.looks || LOOKS) {
       for (const [i, page] of c.pages.entries()) {
         // a fresh page for every page of a case, so what one page left behind never colours the next (and Gates before
         // its first state is read twice, before and after gates.js)
@@ -1159,13 +1162,13 @@ async function run(cases, opts) {
         if (c.world) { c.world(w); }
         const seen = [];
         const key = c.name + "|" + look.name + "|" + page;
-        const view = opts.requests ? load(w, look, seen, { requests: (requests[key] = []) }) : load(w, look, seen);
+        const view = opts.requests ? load(w, look, seen, { requests: (requests[key] = []) }) : load(w, look, seen, { noGates: !!opts.noGates });
         await settle(view);
         await open(view, page);
         if (Object.prototype.hasOwnProperty.call(c, "bridge")) { view.box.pywebview = bridgeOf(c.bridge); }
         for (const s of c.steps || []) { await step(view, s); }
         const shown = readView(view, page, withChrome && i === 0, opts.cards);
-        if (look.theme === "gates" && !view.box.USAGE_MONITOR_THEME_FX) {
+        if (look.theme === "gates" && !view.box.USAGE_MONITOR_THEME_FX && !opts.noGates) {
           const after = await gatesOver(view, page, withChrome && i === 0, opts.cards);
           Object.keys(shown).forEach((name) => { shown[name].gates = after[name] ? after[name].text : null; });
         }
@@ -1249,13 +1252,18 @@ const norm = (text) => String(text || "").replace(/\s+/g, " ").trim();
  * (FX.text.firstText), Night City's decoder its own text nodes (FX.text.directText): words that sit in a child instead (a span
  * for a name or a language) show at once while the rest moves. Gives what was checked, each element whose animated text
  * is not all of its text, and on the French page's Overview and Limits the text that carries no mark (unmarkedText), and
- * live on Cost & value, Efficiency and History (#99) the same, apart (unmarkedStats). */
+ * live on Cost & value, Efficiency and History (#99) the same, apart (unmarkedStats), and on the form pages (#100: Settings with
+ * the guard holding, About, and the sign-in help with no sign-in and an expired one, the forms world's) apart too (unmarkedForms). */
 async function entrance(problems) {
-  const out = { checked: {}, untyped: [], unmarked: {}, unmarkedStats: {} };
+  const out = { checked: {}, untyped: [], unmarked: {}, unmarkedStats: {}, unmarkedForms: {} };
   const runs = [];
   for (const lang of ["en", "fr"]) {
     ALL_PAGES.forEach((page) => runs.push({ lang, caseName: "live", page }));
     STAT_PAGES.forEach((page) => runs.push({ lang, caseName: "before-state", page }));
+  }
+  for (const lang of ["en", "fr"]) {
+    [["guard-holding", "settings"], ["forms-live", "about"], ["signin-none", "overview"], ["signin-stale", "overview"]].forEach(([caseName, page]) =>
+      runs.push({ lang, caseName, page, forms: true }));
   }
   for (const look of LOOKS.filter((l) => l.name === "nostromo" || l.name === "night_city")) {
     for (const r of runs) {
@@ -1263,6 +1271,11 @@ async function entrance(problems) {
       w.state.theme = themeView(w, look);
       Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
       if (r.caseName === "before-state") { w.stateAnswer = "hang"; allReports(w, "hang"); }
+      if (r.forms) {
+        formsWorld(w);
+        const c = FORMS_CASES.filter((x) => x.name === r.caseName)[0];
+        if (c && c.world) { c.world(w); }
+      }
       const view = load(w, look, problems, { lang: r.lang, motion: true });
       await settle(view);
       await open(view, r.page);
@@ -1286,11 +1299,14 @@ async function entrance(problems) {
         }
         out.checked[key][group.sel] = count;
       }
-      if (r.lang === "fr" && STAT_PAGES.indexOf(r.page) >= 0) {
+      if (r.lang === "fr" && !r.forms && STAT_PAGES.indexOf(r.page) >= 0) {
         out.unmarked[key] = unmarkedText(main);
       }
       if (r.lang === "fr" && r.caseName === "live" && STATS_PAGES.indexOf(r.page) >= 0) {
         out.unmarkedStats[key] = unmarkedText(main);           // #99's pages
+      }
+      if (r.lang === "fr" && r.forms) {                         // #100's: the help alone on Overview
+        out.unmarkedForms[key] = unmarkedText(r.page === "overview" ? main.querySelector(".nm-help") : main);
       }
     }
   }
@@ -1360,6 +1376,15 @@ async function main() {
       return;
     }
     process.stdout.write(JSON.stringify({ ...stats, problems, marked }));
+    return;
+  }
+  if (FORMS_GATES) {
+    // Gates once the state is in, with gates.js held back: what the page stores (#100's critic 4)
+    const cases = FORMS_CASES.filter((c) => ["before-state", "first-poll-failed"].indexOf(c.name) < 0);
+    const { views, problems } = await run(cases, { cards: FORMS_CARDS, chrome: false, world: formsWorld, noGates: true,
+      looks: LOOKS.filter((look) => look.theme === "gates") });
+    process.stdout.write(JSON.stringify({ looks: LOOKS.filter((look) => look.theme === "gates"), cases: cases.map((c) => ({ name: c.name, pages: c.pages })),
+      ...pack(views), problems }));
     return;
   }
   if (FORMS || RECORD_FORMS) {

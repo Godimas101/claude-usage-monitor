@@ -4853,7 +4853,7 @@
       return tLine("settings.guard.setup.claude_state.version_unknown");
     }
     return claude.supported === false ? tLine("settings.guard.setup.claude_state.too_old", { version: claude.version, min: claude.min_version }) :
-      bareLine(String(claude.version));
+      nameLine(String(claude.version));
   }
 
   /* What an Install or a Remove did, in the monitor's plain words: a summary of what changed or was already so and where the backup
@@ -4893,7 +4893,7 @@
     var rows;
     var notes = "";
     if (!s) {
-      rows = kvGrid([[hooks, HOOK_WORDS.missing(), true], [mcp, MCP_WORDS.missing(), true], [claude, bareLine("2.1.160"), true, "", "nm-data"]], "is-one");
+      rows = kvGrid([[hooks, HOOK_WORDS.missing(), true], [mcp, MCP_WORDS.missing(), true], [claude, nameLine("2.1.160"), true, "", "nm-data"]], "is-one");
     } else {
       var where = s.claude && s.claude.path ? String(s.claude.path) : "";
       var version = claudeWords(s.claude);
