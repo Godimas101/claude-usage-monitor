@@ -28,7 +28,7 @@ Privacy, everywhere: never print, store or log message text, prompts, file conte
 | `usage_monitor/webui/` | Dashboard HTML/CSS/JS, its formats and letter case in the locale (`formats.js`, #91), the motion layer (`motion.js`, `motion.css`, `themes/<id>.motion.css`) and the bundled OFL fonts (the Pillow skins read them too) |
 | `update_check.py`, `version.py` | GitHub release check and self-update; version read from `VERSION` |
 | `installer.iss`, `installer-messages/` | The installer and uninstaller (Inno Setup 6.7.1 exactly). Their own texts are in `installer-messages/<lang>.isl`, one file per language, `en.isl` the English (#103); the release build has the languages the app offers, `ISCC /DAllLanguages` all of them (a review build, never published). See `docs/UI_ARCHITECTURE.md`, "Languages" |
-| `tests/` | pytest, offline, synthetic fixtures only |
+| `tests/` | pytest, offline (`tests/net_guard.py` refuses the network, #121), synthetic fixtures only |
 
 Read before changing anything: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (data layer rules and
 contracts) and [`docs/UI_ARCHITECTURE.md`](docs/UI_ARCHITECTURE.md) (threads, windows, interfaces,
@@ -104,7 +104,8 @@ python main.py            (console: Ctrl+C quits, errors print)     or    launch
 
 ## Tests
 
-- `python -m pytest` — offline and fast; what CI (`tests.yml`, Windows, Python 3.14) runs.
+- `python -m pytest` — offline and fast; what CI (`tests.yml`, Windows, Python 3.14) runs. Offline is enforced:
+  `tests/net_guard.py` fails a test that used the network off 127.0.0.1, even if the error was swallowed (#121).
 - `USAGE_MONITOR_UI_TESTS=1 python -m pytest` — adds the tests that create real windows, tray icons or
   processes. They need an interactive desktop, park widgets off-screen and use a fake data service.
   A new test that opens a window, a tray icon or a process must be gated the same way.
