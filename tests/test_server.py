@@ -14,6 +14,7 @@ import html
 import http.client
 import http.server
 import importlib
+import inspect
 import io
 import json
 import logging
@@ -5392,6 +5393,9 @@ def wait_for(window, expression, seconds):
 def open_page(window, page):
     window.evaluate_js("location.hash = '#%s'" % page)
     settled = wait_for(window, "location.hash === '#%s' && settled()" % page, 40)
+    if page == "settings":                       # Gates' colour buttons come with gates.js's own /api/themes (data-g-swatches)
+        wait_for(window, "document.documentElement.getAttribute('data-theme') !== 'gates' || "
+                         "document.documentElement.hasAttribute('data-g-swatches')", 15)
     time.sleep(1.0)                              # the entrance and the arrival effects are over
     return settled
 
@@ -6327,6 +6331,7 @@ FORM_PAGES = ["settings", "about"]
 FORM_VIEWS = [("normal", ["settings", "about"]), ("guard", ["settings"]), ("no_login", ["limits"]), ("stale", ["limits"]),
               ("refused", ["limits"])]
 ACCENT_WIDTH = 86                                                    # each of Gates' colour buttons, px (page_checks.js's)
+GATES_ACCENTS = 7                                                    # how many Gates' Settings shows (page_checks.js's)
 CAPS_STATE_BOUND_FORMS = r"nm-tag"                                   # the CSS_CAPS selectors Settings and About never draw
 # The dev server's own data where the forms record holds the record's: its claude lives at another path (the title of the
 # one-click setup's Claude Code row). The English test reads the dev server's page as the record's dev-instance case (the
@@ -6334,12 +6339,22 @@ CAPS_STATE_BOUND_FORMS = r"nm-tag"                                   # the CSS_C
 FORMS_DEV_DATA = {"C:\\Dev\\claude\\claude.exe": "C:\\Users\\demo\\.local\\bin\\claude.exe"}
 
 
-def forms_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
+def pin_record_version(monkeypatch: pytest.MonkeyPatch) -> str:
+    """The dev server's version held at the forms record's (its frozen inputs' state, page_words_inputs.json): About shows the
+    version, which the dev server reads from the repo's VERSION file, and the record holds the inputs' one (#100's review: a
+    release's VERSION bump is no English change). Applied before make_server, which reads it once. Returns the version."""
+    held = json.loads(PAGE_WORDS_INPUTS.read_text(encoding="utf-8"))["state"]["version"]
+    monkeypatch.setattr(devserver, "_app_version", lambda: held)
+    return held
+
+
+def forms_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[str]:
     """What formChecks() (tests/browser/page_checks.js, #100) found in ``results`` that runs past its room: a list (a select,
     as wide as its widest choice) past its card's content box at either side; one of Gates' colour buttons other than
     ACCENT_WIDTH wide (#100's critic 2: a squeezed button fails whatever its words), its words past it, or on more than one
     line in English or two outside it (a longer word wraps inside its button, never cut). A result that did not read them is
-    one too."""
+    one too, and so is a reading of Settings that judged nothing (#100's review): no list, or in ``look`` Gates not its
+    GATES_ACCENTS colour buttons with gates.js's swatches drawn (the dev server always answers /api/themes)."""
     problems = []
     for result in results:
         where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
@@ -6347,6 +6362,12 @@ def forms_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
         if found is None:
             problems.append(f"{where}: the form controls were not read")
             continue
+        if result["page"] == "settings":
+            if not found["selects"]:
+                problems.append(f"{where}: no list of Settings was read")
+            if look.startswith("gates") and (not found.get("swatches") or len(found["accents"]) != GATES_ACCENTS):
+                problems.append(f"{where}: {len(found['accents'])} of Gates' {GATES_ACCENTS} colour buttons read "
+                                f"(swatches {'drawn' if found.get('swatches') else 'not drawn'})")
         for s in found["selects"]:
             if s["left"] > 0.5 or s["right"] > 0.5:
                 problems.append(f"{where}: the {s['key']} list runs {max(s['left'], s['right'])} px past its card ({s['w']} px wide)")
@@ -6363,22 +6384,37 @@ def forms_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
 def test_the_forms_judge_holds_each_list_and_each_of_gates_colour_buttons() -> None:
     """forms_problems, without a window (#100): lists inside their card and Gates' colour buttons ACCENT_WIDTH wide with their
     words inside, on one line in English and at most two outside it, pass; a list past its card, a squeezed button, words
-    past their button and a third line each fail once; a result that did not read the controls fails."""
+    past their button and a third line each fail once; a result that did not read the controls fails, and so does a reading
+    of Settings that judged nothing (#100's review): no list, or in Gates not GATES_ACCENTS buttons or no swatches drawn.
+    About reads no list, and a look other than Gates no colour button."""
     accent = {"accent": "teal", "text": "Teal", "width": 86.0, "out": 0, "lines": 1}
     select = {"key": "billing_day", "left": -10.0, "right": -4.5, "w": 150.0}
 
-    def judge(lang: str = "pseudo", selects: list[dict[str, Any]] | None = None, accents: list[dict[str, Any]] | None = None) -> list[str]:
-        return forms_problems(lang, [{"page": "settings", "size": [720, 480], "forms": {"selects": selects or [select],
-                                                                                         "accents": accents or [accent]}}])
+    def judge(lang: str = "pseudo", selects: list[dict[str, Any]] | None = None, accents: list[dict[str, Any]] | None = None,
+              look: str = "gates-dark", swatches: bool = True, page: str = "settings") -> list[str]:
+        accents = [accent] + [dict(accent, accent=f"colour{i}") for i in range(GATES_ACCENTS - 1)] if accents is None else accents
+        return forms_problems(look, lang, [{"page": page, "size": [720, 480], "forms": {
+            "selects": [select] if selects is None else selects, "accents": accents, "swatches": swatches}}])
 
-    assert judge() == [] and judge("en") == [] and judge(accents=[dict(accent, lines=2)]) == []
+    assert judge() == [] and judge("en") == [] and judge(accents=[dict(accent, lines=2)] * GATES_ACCENTS) == []
     assert len(judge(selects=[dict(select, right=3.2)])) == 1 and "past its card" in judge(selects=[dict(select, left=1)])[0]
-    assert len(judge(accents=[dict(accent, width=50)])) == 1 and "50 px wide" in judge(accents=[dict(accent, width=50)])[0]
-    assert len(judge(accents=[dict(accent, out=2.5)])) == 1 and len(judge(accents=[dict(accent, lines=3)])) == 1
-    assert len(judge("en", accents=[dict(accent, lines=2)])) == 1
-    assert forms_problems("en", [{"page": "about", "size": [1200, 780]}]) == ["about 1200x780: the form controls were not read"]
+    squeezed = [dict(accent, width=50)] + [accent] * (GATES_ACCENTS - 1)
+    assert len(judge(accents=squeezed)) == 1 and "50 px wide" in judge(accents=squeezed)[0]
+    assert len(judge(accents=[dict(accent, out=2.5)] + [accent] * (GATES_ACCENTS - 1))) == 1
+    assert len(judge(accents=[dict(accent, lines=3)] + [accent] * (GATES_ACCENTS - 1))) == 1
+    assert len(judge("en", accents=[dict(accent, lines=2)] + [accent] * (GATES_ACCENTS - 1))) == 1
+    assert forms_problems("en", "en", [{"page": "about", "size": [1200, 780]}]) == ["about 1200x780: the form controls were not read"]
+    # a reading that judged nothing: Gates' Settings with no colour button (gates.js's swatches never came) or too few, no list
+    assert judge(accents=[], swatches=False) == ["settings 720x480: 0 of Gates' 7 colour buttons read (swatches not drawn)"]
+    assert len(judge("en", accents=[accent] * (GATES_ACCENTS - 1), look="gates-light")) == 1 and len(judge(swatches=False)) == 1
+    assert judge(selects=[]) == ["settings 720x480: no list of Settings was read"]
+    assert judge(accents=[], swatches=False, look="nostromo") == [] and judge(selects=[], accents=[], page="about") == []
     checks = PAGE_CHECKS.read_text(encoding="utf-8")
     assert re.search(r"^var ACCENT_WIDTH = (\d+);$", checks, re.M).group(1) == str(ACCENT_WIDTH)
+    assert re.search(r"^var GATES_ACCENTS = (\d+);$", checks, re.M).group(1) == str(GATES_ACCENTS)
+    variants = json.loads((Path(__file__).resolve().parents[1] / "usage_monitor" / "themes" / "gates.json").read_text(encoding="utf-8"))["variants"]
+    assert len({variant["id"].rsplit("-", 1)[0] for variant in variants}) == GATES_ACCENTS
+    assert "document.documentElement.hasAttribute('data-g-swatches')" in _PAGE_PROBE
     assert '"forms": steady(window, "formChecks()")' in _PAGE_PROBE
     gates = (Path(__file__).resolve().parents[1] / "usage_monitor" / "webui" / "themes" / "gates.css").read_text(encoding="utf-8")
     assert re.search(r"html\[data-g-swatches\] \.nm-variants \.nm-btn \{[^}]*width: %dpx;" % ACCENT_WIDTH, gates)
@@ -6455,8 +6491,10 @@ def test_the_forms_capitals_judge_holds_the_record_the_css_and_the_status_lines(
     """forms_caps_problems, without a window (#100): the record's dev-instance view of Settings and About, with every CSS_CAPS
     selector of the page read and the status lines written, passes in a look that sets capitals and in Gates, and so does the
     dev server's claude path where the record has its own (FORMS_DEV_DATA). A region that is not the record's, an element
-    without its capitals, a form word stored in capitals, a status line stored in capitals and one shown in natural
-    case fail, each once; a selector the page always draws with no element fails by name."""
+    without its capitals, a form word stored in capitals, a status line stored in capitals, one shown in natural case in a
+    look that sets capitals and one shown in capitals in Gates fail, each once; so does About with a version other than the
+    record's (a VERSION bump the dev server would show unpinned: pin_record_version); a selector the page always draws with
+    no element fails by name."""
     record = json.loads(FORMS_RECORD.read_text(encoding="utf-8"))
     strings = record["strings"]
     english = json.loads((Path(__file__).resolve().parents[1] / "usage_monitor" / "webui" / "i18n" / "en.json").read_text(encoding="utf-8"))
@@ -6501,7 +6539,20 @@ def test_the_forms_capitals_judge_holds_the_record_the_css_and_the_status_lines(
     assert found[3].startswith("about: ") and "(none)" in found[3], found
     gates = results("gates-light")
     gates[0]["status"]["said"][0] = {"stored": lines[0]["text"], "shown": lines[0]["text"].upper()}
-    assert len(forms_caps_problems("gates-light", gates)) == 1
+    found = forms_caps_problems("gates-light", gates)
+    assert len(found) == 1 and "saved-show_floating" in found[0] and "shows" in found[0], found
+    caps_look = results("nostromo")
+    caps_look[0]["status"]["said"][0] = {"stored": lines[0]["text"], "shown": lines[0]["text"]}
+    found = forms_caps_problems("nostromo", caps_look)
+    assert len(found) == 1 and "saved-show_floating" in found[0] and "shows" in found[0], found
+    # About's version is the record's: a bumped one is a difference
+    version = json.loads(PAGE_WORDS_INPUTS.read_text(encoding="utf-8"))["state"]["version"]
+    bumped = results("nostromo")
+    about = bumped[1]["regions"]["card:about-app"]
+    assert f"VERSION {version}" in about["text"]
+    about["text"] = about["text"].replace(f"VERSION {version}", "VERSION 9.9.9")
+    found = forms_caps_problems("nostromo", bumped)
+    assert len(found) == 1 and found[0].startswith("about: card:about-app shows") and "9.9.9" in found[0], found
     # a status line that is not the record's natural English: Gates' Night City card still reads "Saved night city" (#100's
     # critic 6), so its catalog line written in is not the record's
     night = results("gates-dark")
@@ -6516,6 +6567,26 @@ def test_the_forms_capitals_judge_holds_the_record_the_css_and_the_status_lines(
     assert {"#main .nm-authors span", "#about-version"} <= set(required)
     checks = PAGE_CHECKS.read_text(encoding="utf-8")
     assert json.loads(re.search(r'^var CAPS_STATE_BOUND_FORMS = ("[^"]*");$', checks, re.M).group(1)) == CAPS_STATE_BOUND_FORMS
+
+
+def test_the_english_forms_test_holds_the_dev_servers_version_at_the_records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#100's review: About shows the dev server's version, read from the repo's VERSION file, and the forms record holds its
+    frozen inputs' (page_words_inputs.json), so a release's VERSION bump would fail the English real-web-view test in every
+    look with no English changed. pin_record_version holds a dev server made after it at the inputs' version whatever VERSION
+    says, and that test pins it before it makes its dev server."""
+    (tmp_path / "VERSION").write_text("9.9.9\n", encoding="utf-8")
+    monkeypatch.setattr(devserver.paths, "resource_dir", lambda: tmp_path)
+    assert devserver._app_version() == "9.9.9"                     # what the dev server would show unpinned
+    record = json.loads(FORMS_RECORD.read_text(encoding="utf-8"))
+    version = pin_record_version(monkeypatch)
+    assert version != "9.9.9" and any(f"VERSION {version} · DEV" in text for text in record["strings"])
+    server, settings = devserver.make_server("normal", 0, settings_dir=tmp_path / "dev", clock=lambda: NOW)
+    try:
+        assert server._version == version
+    finally:
+        settings.close()
+    source = inspect.getsource(test_settings_and_about_read_as_todays_english_in_the_real_web_view)
+    assert 0 <= source.index("pin_record_version(monkeypatch)") < source.index("held_server(")
 
 
 @ui_only
@@ -6542,7 +6613,7 @@ def test_settings_about_and_the_help_overflow_nothing_in_the_real_web_view(tmp_p
             settings.close()
     assert len(results) == sum(len(pages) for _, pages in FORM_VIEWS) * len(OVERFLOW_SIZES)
     assert all(result["measured"]["lang"] == lang for result in results)
-    problems = overflow_problems(look, lang, results) + forms_problems(lang, results)
+    problems = overflow_problems(look, lang, results) + forms_problems(look, lang, results)
     assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
 
 
@@ -6560,7 +6631,8 @@ def test_settings_and_about_read_as_todays_english_in_the_real_web_view(tmp_path
     capitals; each of STATUS_LINES, written into Settings' line, is stored as the record's natural English and shown in
     capitals where the look sets them (forms_caps_problems). The live page only: the states it does not draw (the guard holding,
     each setup answer, every status line, About's supporters' answers, the help's buttons) are read in a browser by the
-    headless stand-in's caps step (tests/browser/page_probe.js)."""
+    headless stand-in's caps step (tests/browser/page_probe.js). The dev server's version is the record's (pin_record_version)."""
+    pin_record_version(monkeypatch)
     server, settings = held_server(tmp_path, monkeypatch, look, "en")
     server.apply_settings(devserver.GUARD_SETTINGS)
     server.start()

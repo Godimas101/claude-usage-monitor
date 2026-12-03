@@ -673,6 +673,9 @@ def test_the_dashboard_half_takes_out_the_pages_format_words_and_the_names_its_s
     # #100: the guard's watched limits, each the catalog's phrase, joined in a sentence as English's list joins them ("and")
     story = P("Watching {limits}.").replace("{limits}", P("the session limit at {percent}") + " and " + P("the weekly limit at {percent}"))
     assert english([story], every, words) == set() and english([story], every) == {entry(story)}
+    # the same text from a join written in a script ("a + ' and ' + b") is held at the source instead, where the scan cannot
+    # tell it from FMT.list's (#100's review): test_no_page_script_joins_words_with_a_hard_coded_and
+    assert hard_coded_joins('line = P(a) + " and " + P(b);') == [" and "]
     assert english([note, tag], (PRODUCT,), words) == {entry(note), entry(tag)}     # and the names
     assert english(["Unknown plan", P("1 cell = {count} month of {plan} plan").replace("{plan}", "Unknown plan"), "Maybe",
                     "Max 5x plan", note + " (detected)"], every, words) == {
@@ -681,6 +684,34 @@ def test_the_dashboard_half_takes_out_the_pages_format_words_and_the_names_its_s
     page = {"shell": '<html lang="pseudo"><body></body></html>',
             "snapshots": [{"pass": "installed", "step": "load", "title": "", "body": f"<body><p>{html.escape(note)}</p></body>"}]}
     assert scan_english(page) == {}
+
+
+def hard_coded_joins(code: str) -> list[str]:
+    """The quoted string literals of a script (comments left out, ${...} too) whose one word is "and": a join of two strings
+    written in code ("a + ' and ' + b")."""
+    code = re.sub(r"/\*.*?\*/", "", code, flags=re.S)
+    code = re.sub(r"(?m)^\s*//.*$|\s// .*$", "", code)
+    found = []
+    for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"|\'((?:[^\'\\\n]|\\.)*)\'|`((?:[^`\\]|\\.)*)`', code):
+        text = next(group for group in m.groups() if group is not None)
+        if re.findall(r"[A-Za-z]+", re.sub(r"\$\{[^}]*\}", " ", text)) == ["and"]:
+            found.append(text)
+    return found
+
+
+def test_no_page_script_joins_words_with_a_hard_coded_and() -> None:
+    """#100's review: "and" is one of the page's format words (formats.js's English list join, dashboard_format_words), so the
+    English scan takes it out of every run and cannot tell a join written in a script ("a + ' and ' + b", what #91's FMT.list
+    replaced) from FMT.list's own. So no page script writes one but FMT.list's English join, which another language's own
+    join (Intl.ListFormat) replaces."""
+    found = {path.relative_to(english_left.WEBUI).as_posix(): hard_coded_joins(path.read_text(encoding="utf-8"))
+             for path in sorted(english_left.WEBUI.rglob("*.js"))}
+    assert {name: joins for name, joins in found.items() if joins} == {"formats.js": [" and "]}, found
+    source = (english_left.WEBUI / "formats.js").read_text(encoding="utf-8")
+    assert source.count('" and "') == 1 and re.search(r'function list\(items, type\) \{[^}]*" and " \+ items\[items\.length - 1\]', source)
+    assert len(found) >= 6 and {"app.js", "charts.js", "motion.js"} <= set(found)
+    assert hard_coded_joins("x = a + ' and ' + b; y = \"and\"; z = `${a} and ${b}`; w = ', and ';") == [" and ", "and", "${a} and ${b}", ", and "]
+    assert hard_coded_joins('w = "Tokens and cost"; v = "And"; /* " and " */ u = 1; // " and "\nt = 2;  // " and "\n') == []
 
 
 def test_the_statistics_pages_names_are_the_dev_servers_report_names() -> None:

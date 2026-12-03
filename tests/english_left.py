@@ -391,7 +391,8 @@ def scan_english(run: dict[str, Any], names: Iterable[str] | None = None,
 def dashboard_format_words() -> tuple[str, ...]:
     """The page's format words in the pseudo-locale: the weekday and month names webui/formats.js writes for English (#91
     gives the pseudo-locale English's formats), in capitals as the page shows them and as written, AM and PM, and the word
-    its English list joins the last item with ("X, Y and Z", #91; the guard's watched limits in a catalog sentence, #100)."""
+    its English list joins the last item with ("X, Y and Z", #91; the guard's watched limits in a catalog sentence, #100). The
+    scan cannot tell that join from one written in a script, so test_english_left.py holds the scripts to none (#100's review)."""
     source = (WEBUI / "formats.js").read_text(encoding="utf-8")
     names: list[str] = []
     for table, count in (("WEEKDAYS", 7), ("MONTHS", 12)):

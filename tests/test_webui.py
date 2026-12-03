@@ -658,6 +658,18 @@ def test_gates_colour_buttons_and_night_citys_help_heading_wrap_outside_english(
                        if ".nm-variants" in sel or ".nm-help" in sel or ".nm-row-set" in sel or ".nm-lede" in sel), theme_id
 
 
+def test_nostromos_sign_in_help_keeps_its_words_inside_its_box_outside_english() -> None:
+    """#100's review: Nostromo's sign-in help is a column (align-items: flex-start) that sizes a paragraph and the steps to
+    their longest word, so the pseudo-locale's pad (one long word) ran past the box's border at 720 x 480. Outside English they
+    keep English's 90ch at most, never wider than the box, and a longer word breaks there (no hyphen, no "…"); English's rule
+    is untouched. The stand-in's widths step measures it (a banner's words must stay inside it)."""
+    body = dict(outside_english_rules("nostromo"))[":root:not(:lang(en)) .nm-help :is(p, ol)"]
+    assert "max-width: min(90ch, 100%)" in body and "overflow-wrap: break-word" in body
+    css = THEME_CSS["nostromo"]
+    assert re.search(r"^\.nm-help \{ flex-direction: column; align-items: flex-start;", css, re.M)
+    assert re.search(r"^\.nm-help p, \.nm-help ol \{ max-width: 90ch; \}$", css, re.M)
+
+
 def test_the_constrained_keys_notes_give_their_room() -> None:
     """#98's owner question 1, as decided: each constrained key's note in en.json gives translators its room, as the stand-in
     measured it (tests/browser/page_probe.js's rooms step, which fails a note more than 1 px or 1 capital off): every key
@@ -3828,12 +3840,12 @@ def test_the_card_asks_for_the_guard_once_the_page_is_up_and_visible_and_it_is_t
 def test_resume_now_posts_once_says_so_and_asks_for_the_new_state(checks: dict[str, Any]) -> None:
     actions = checks["guard"]["actions"]
     assert actions["resume"]["calls"] == ["POST /api/guard/resume", "GET /api/guard"] and actions["resume"]["learned"] is True
-    assert actions["resume"]["status"] == {"html": "Resume requested", "lang": "en", "error": False} and actions["resume"]["busy"] is False
+    assert actions["resume"]["status"] == {"html": "Resume requested", "lang": "en", "error": False, "gates": False} and actions["resume"]["busy"] is False
     assert actions["resumeTwice"] == []                                                  # a click while one is on its way is ignored
     for name, text in (("resumeRefused", "Resume failed: could not record the resume request"),
                        ("resumeLost", "Resume failed: the dashboard lost its link")):
         # one sentence, the monitor's reason as it came (#100): Gates' English writes the line in capitals (writeHtmlLine)
-        assert actions[name]["status"] == {"html": text, "lang": "en", "error": True} and actions[name]["busy"] is False, name
+        assert actions[name]["status"] == {"html": text, "lang": "en", "error": True, "gates": False} and actions[name]["busy"] is False, name
 
 
 @ui_only
@@ -6028,6 +6040,22 @@ def test_the_status_line_is_one_sentence_each_time(checks: dict[str, Any]) -> No
     assert own["badGateway"]["html"] == "Non enregistré : HTTP 502" and own["lost"]["html"] == "Non enregistré : le tableau de bord a perdu le lien"
     assert own_gates == own                                                              # Gates' capitals path is English's alone
     assert fr["refresh"]["html"] == 'Refresh failed: <span lang="en">internal error</span>' and fr["refresh"]["lang"] == "en"
+
+
+@ui_only
+def test_the_status_line_takes_the_new_looks_case_when_the_look_changes(checks: dict[str, Any]) -> None:
+    """#100's review: a line said in one look and still showing when the look changes (the tray or a widget's menu, or a theme
+    card, whose look comes with the next state) is written again in the new look's case at the next sync (syncStatus), as a
+    list's choices are: on an English page in capitals for gates.js in Gates (which shows "Saved night city", as before #100,
+    where the line in natural case would read "Saved Night City") and in natural case again outside it, once each change (what
+    gates.js made of it stays), never into a line the page has since emptied. Another language's line is the same in every
+    look and is left alone."""
+    relook = checks["forms100"]["relook"]
+    assert relook["en"] == {"written": "Saved Night City", "gates": "SAVED NIGHT CITY", "recased": "Saved night city",
+                            "back": "Saved Night City", "rebuilt": "", "lang": None}
+    fr = relook["fr"]
+    assert fr["written"] == 'Saved <span translate="no">Night City</span>' and fr["gates"] == fr["recased"] == fr["back"] == "kept"
+    assert fr["rebuilt"] == ""
 
 
 @ui_only

@@ -41,8 +41,9 @@
 //           runs wider than its box (a nowrap or pre element, a nav item, a meter or model row's cell, the header's words, a
 //           chip or a tag: scrollWidth > clientWidth + 1); an element taller than its box where the box cannot grow (its
 //           overflow is not visible, or its height is fixed: a model row, a nav item, the header bar, a chip, a button:
-//           scrollHeight > clientHeight + 1); text that leaves its card or the header bar at a side, the top or the bottom,
-//           or the nav at a side (the nav scrolls); words drawn over other words in a card, the bar or the nav; the nav's
+//           scrollHeight > clientHeight + 1); text that leaves its card, the header bar or a banner (.nm-msg, the sign-in
+//           help among them: #100's review) at a side, the top or the bottom, or the nav at a side (the nav scrolls); words
+//           drawn over other words in a card, the bar, the nav or a banner; the nav's
 //           blocks or the header's parts on top of each other; the two rows of a Limits meter whose bars do not start at the
 //           same x; a chip (a box of its own: .nm-chip, .nm-pace > b) whose words' ink reaches its 1 px frame at the top or
 //           the bottom (an accented capital, a cedilla: chips() measures the ink from the font's metrics), or whose frame runs
@@ -1677,8 +1678,16 @@ async function formsSettle(page) {
 }
 
 /* Outside measure(): each list inside its card, and in Gates each colour button ACCENT_WIDTH wide with its words inside it, on
- * one line in English and at most two outside it (a longer word wraps inside its button, never cut). */
-function judgeForms(where, lang, f) {
+ * one line in English and at most two outside it (a longer word wraps inside its button, never cut). A reading of Settings
+ * that holds no list, or in Gates not GATES_ACCENTS colour buttons, judged nothing and fails (#100's review), but where the
+ * case holds /api/themes back (themesAnswer: themes-pending), and gates.js with it, by design. */
+function judgeForms(where, lang, look, hash, w, f) {
+  if (hash === 'settings') {
+    if (!f.selects.length) { fail(`${where}: no list of Settings was read`); }
+    if (look.startsWith('gates') && !(w && w.themesAnswer) && (!f.swatches || f.accents.length !== CHECKS.GATES_ACCENTS)) {
+      fail(`${where}: ${f.accents.length} of Gates' ${CHECKS.GATES_ACCENTS} colour buttons read (swatches ${f.swatches ? 'drawn' : 'not drawn'})`);
+    }
+  }
   for (const s of f.selects) {
     if (s.left > 0.5 || s.right > 0.5) { fail(`${where}: the ${s.key} list runs ${Math.max(s.left, s.right)} px past its card (${s.w} px wide)`); }
   }
@@ -1703,6 +1712,11 @@ async function formsView(browser, server, lang, look, state, hash, w) {
       await formsSteps(page, w.steps);
       await formsSettle(page);
     }
+    if (hash === 'settings' && look.startsWith('gates') && !(w && w.themesAnswer)) {
+      // gates.js draws its colour buttons once its own /api/themes has come (data-g-swatches): a late answer must not read none
+      await page.waitForFunction(() => document.documentElement.hasAttribute('data-g-swatches'), null, { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(250);
+    }
     for (const size of SIZES) {
       await page.setViewportSize({ width: size[0] - FRAME[0], height: size[1] - FRAME[1] });
       await page.waitForTimeout(500);
@@ -1712,7 +1726,7 @@ async function formsView(browser, server, lang, look, state, hash, w) {
       const m = await page.evaluate(CHECKS.measure, LISTS);
       chipItems(m, lang, await page.evaluate(CHECKS.chips));
       judgeWidths(where, lang, look, state, hash, size, m);
-      judgeForms(where, lang, await page.evaluate(CHECKS.formChecks));
+      judgeForms(where, lang, look, hash, w, await page.evaluate(CHECKS.formChecks));
       if (SHOTS === 'all' || (SHOTS === 'narrow' && size === SIZES[SIZES.length - 1])) {
         await page.screenshot({ path: path.join(OUT, `widths-${lang}-${look}-${state.replace(':', '-')}-${hash}-${sizeName(size)}.png`), fullPage: true });
       }

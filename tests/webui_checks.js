@@ -1586,7 +1586,7 @@ async function guardActions() {
     return calls.map((c) => c.key + (c.body ? " " + JSON.stringify(c.body) : ""));
   };
   const GOOD = [200, guardAnswer(holding([SESSION_OVER]), toldN(2), [waiterOf("77b0aa10-9d3e", "C:\\Demo\\atlas-web")], SETUP_OK)];
-  const fresh = () => { reset(); S.page = "settings"; S.formKey = "settings"; S.setup = { busy: "", result: null, failure: null }; S.guard = null; S.resumeBusy = false; S.guardFlight = false; S.status = { html: "", lang: "", error: false }; };
+  const fresh = () => { reset(); S.page = "settings"; S.formKey = "settings"; S.setup = { busy: "", result: null, failure: null }; S.guard = null; S.resumeBusy = false; S.guardFlight = false; S.status = { html: "", lang: "", error: false, gates: false }; };
   const actions = {};
 
   fresh();
@@ -3143,6 +3143,44 @@ async function forms100() {
     frOwn: await lines(formsPage(FORMS_FRENCH, FRENCH_LINES), "nostromo"),
     frOwnGates: await lines(formsPage(FORMS_FRENCH, FRENCH_LINES), "gates"),
   };
+  // the look changed under a line (#100's review): an English page writes it again in the new look's case at Settings' next sync
+  // (syncSettings), once (what gates.js then makes of it stays), and not into a line the page has since emptied; another
+  // language's line stays
+  const relook = async (locale) => {
+    const L = formsPage(locale);
+    const P = L.api;
+    const root = L.box.document.documentElement;
+    const el = L.els["#set-status"];
+    const main = L.els["#main"];
+    main.querySelector = (sel) => L.els[sel] || null;                    // Settings' sync finds the line in #main
+    const seen = {};
+    const english = locale === FORMS_ENGLISH;
+    const read = () => (english ? el.textContent : el.innerHTML);
+    root.setAttribute("data-theme", "night_city");
+    L.box.fetch = SAVED;
+    P.S.themes = FORMS_THEMES;
+    P.S.data = { state: { status: "live" }, model_names: {}, settings: {}, theme: themeState("night_city", "blackwall") };
+    P.applyThemeChoice("night_city", "relic");
+    await settle();
+    seen.written = read();
+    root.setAttribute("data-theme", "gates");
+    if (!english) { el.innerHTML = "kept"; el.textContent = "kept"; }       // a line written again would not read so
+    P.syncSettings(main);
+    seen.gates = read();
+    if (english) { el.textContent = "Saved night city"; }                    // gates.js's sentence case
+    P.syncSettings(main);
+    seen.recased = read();
+    root.setAttribute("data-theme", "nostromo");
+    P.syncSettings(main);
+    seen.back = read();
+    el.textContent = ""; el.innerHTML = "";                                    // the page was built again
+    root.setAttribute("data-theme", "gates");
+    P.syncSettings(main);
+    seen.rebuilt = el.textContent + el.innerHTML;
+    seen.lang = el.getAttribute("lang");
+    return seen;
+  };
+  result.relook = { en: await relook(FORMS_ENGLISH), fr: await relook(FORMS_FRENCH) };
 
   // ── the lists' choices and the boxes' placeholders, in the look's case where CSS cannot set it, again when the look changes ──
   const shell = fs.readFileSync(path.join(webui, "index.html"), "utf8");

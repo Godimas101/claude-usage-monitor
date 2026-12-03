@@ -47,7 +47,7 @@
  *   formChecks()       #100, the form pages' controls measure() cannot judge: each list (a select, as wide as its widest
  *                      choice) against its card's content box, and Gates' colour buttons (ACCENT_WIDTH each): each one's width
  *                      and its words' box against the button: {selects: [{key, left, right, w}], accents: [{accent, text,
- *                      width, out, lines}]}
+ *                      width, out, lines}], swatches} (GATES_ACCENTS: how many Gates shows)
  *
  * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(); header(), meterStress(), burnStress(), navStress(),
  * sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
@@ -242,14 +242,15 @@ function measure(lists) {
           }
         }
       }
-      // words that leave their card, the bar or the nav
+      // words that leave their card, the bar, the nav or a banner (.nm-msg: the sign-in help among them, #100's review)
       if (!own(el)) { continue; }
       const r = textRect(el);
       if (!r) { continue; }
       const card = el.closest('.nm-card-in');
       const bar = el.closest('.nm-bar');
       const nav = el.closest('.nm-nav');
-      const box = card || bar || nav;
+      const msg = el.closest('.nm-msg');
+      const box = card || bar || nav || msg;
       if (!box) { continue; }
       const b = box.getBoundingClientRect();
       const v = visibleRect(el, box, r);
@@ -258,13 +259,13 @@ function measure(lists) {
       const ends = box === nav ? 0 : Math.max(v.bottom - b.bottom, b.top - v.top);
       if (sides > 0.5 || ends > 0.5) {
         over.push({ at: where(el), kind: sides > 0.5 ? 'leaves-side' : 'leaves-end', by: +Math.max(sides, ends).toFixed(1),
-          box: card ? 'card' : bar ? 'bar' : 'nav', text });
+          box: card ? 'card' : bar ? 'bar' : nav ? 'nav' : 'msg', text });
       }
     }
   }
-  // words drawn over other words in the same card, the bar or the nav (more than 2 px each way: a tall figure's glyph box may
-  // touch the line beside it), line by line (textRect's parts)
-  for (const box of document.querySelectorAll('.nm-card-in, .nm-bar, .nm-nav')) {
+  // words drawn over other words in the same card, the bar, the nav or a banner (more than 2 px each way: a tall figure's glyph
+  // box may touch the line beside it), line by line (textRect's parts)
+  for (const box of document.querySelectorAll('.nm-card-in, .nm-bar, .nm-nav, .nm-msg')) {
     if (!shown(box)) { continue; }
     const words = [];
     for (const el of box.querySelectorAll('*')) {
@@ -612,11 +613,15 @@ function chips() {
 /* The width of each of Gates' colour buttons in Settings (gates.css, html[data-g-swatches] .nm-variants .nm-btn): their words
  * keep inside it, on two lines at most outside English (#100). */
 var ACCENT_WIDTH = 86;
+/* How many colour buttons Gates' Settings shows: System and its six colours (themes/gates.json's accents). A reading of Gates'
+ * Settings with fewer, or none (gates.js draws them once its own /api/themes has come: data-g-swatches), judged nothing. */
+var GATES_ACCENTS = 7;
 
 /* #100: the form pages' controls that measure() cannot judge. Each list (a select), whose box is as wide as its widest choice
  * (the choices themselves are not laid out): how far it runs past its card's content box at the left and the right. In Gates
  * with its swatches, each colour button: its width, and how far its words' box (a range over its text, its swatch being a
- * ::before) runs past the button's, and on how many lines. */
+ * ::before) runs past the button's, and on how many lines. swatches: whether gates.js had drawn them (data-g-swatches), so a
+ * judge can tell a reading of no buttons from a page that has none (#100's review). */
 function formChecks() {
   var shown = function (el) {
     for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
@@ -625,7 +630,7 @@ function formChecks() {
     }
     return el.getClientRects().length > 0;
   };
-  var out = { selects: [], accents: [] };
+  var out = { selects: [], accents: [], swatches: document.documentElement.hasAttribute("data-g-swatches") };
   Array.prototype.forEach.call(document.querySelectorAll("#main select"), function (select) {
     var card = select.closest(".nm-card-in");
     if (!card || !shown(select)) { return; }
@@ -637,7 +642,7 @@ function formChecks() {
     out.selects.push({ key: select.getAttribute("data-key") || select.id, left: +(left - r.left).toFixed(1), right: +(r.right - right).toFixed(1),
       w: +r.width.toFixed(1) });
   });
-  if (document.documentElement.hasAttribute("data-g-swatches")) {
+  if (out.swatches) {
     Array.prototype.forEach.call(document.querySelectorAll("#set-accents .nm-btn"), function (button) {
       if (!shown(button)) { return; }
       var b = button.getBoundingClientRect();
@@ -1034,5 +1039,5 @@ if (typeof module !== "undefined") {
     CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, CAPS_STATE_BOUND_FORMS: CAPS_STATE_BOUND_FORMS, writeLines: writeLines,
     readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress,
     sentenceStress: sentenceStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
-    EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, formChecks: formChecks };
+    EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS, formChecks: formChecks };
 }

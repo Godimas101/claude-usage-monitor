@@ -406,7 +406,7 @@
     page: null,
     formKey: null,
     minuteKey: "",
-    status: { text: "", error: false },
+    status: { html: "", lang: "", error: false, gates: false },
     update: { text: "" },
     supporters: null,
     supportersRequested: false,
@@ -986,7 +986,8 @@
 
   /* A line of markup ({ html, lang }, from tHtmlLine) in an element that shows a sentence the page writes as it goes (the status
    * line, a line under a field). On an English page its text, one text node, as before #100; in Gates' English the status line in
-   * capitals (caps), which gates.js sets in sentence case as it always did ("Saved night city"; #101 retires that re-casing). On
+   * capitals (caps), which gates.js sets in sentence case as it always did ("Saved night city"; #101 retires that re-casing), and
+   * written again in the new look's case when the look changes (syncStatus). On
    * another language's page its markup (the monitor's English in a span marked lang="en"), and the element marked lang="en"
    * when the sentence itself is English. */
   function writeHtmlLine(el, line, caps) {
@@ -4441,6 +4442,7 @@
       }
     });
     syncOptions(main);
+    syncStatus(main);
     syncHints(main);
     syncThemePicker(main);
     syncAlerts(main);
@@ -5117,7 +5119,8 @@
       cards.innerHTML = cardsHtml || '<p class="nm-empty"' + lineAttrs(loading) + ">" + esc(loading.text) + "</p>";
     }
     var theme = current ? findTheme(current.id) : null;
-    // the theme's and the colour's names: the element is a name's on another language's page (no inner span: Nostromo types it)
+    // the theme's and the colour's names: the element is a name's on another language's page (no inner span, like the metas
+    // Nostromo types on other pages; nothing types on Settings)
     writeLine(meta, current ? tLine("settings.theme.meta", { theme: current.name, variant: String(current.variant_name || current.variant) }) : bareLine(""));
     if (I18N.language !== "en") {
       meta.setAttribute("translate", "no");
@@ -5488,7 +5491,8 @@
             '<a href="' + esc(LINKS.patreon) + '" data-external="1">' + tHtml("about.links.patreon") + "</a></div>"
         }) +
         card({
-          // the meta is Nostromo's typed text: Claude Code plain in it, never a span (#98's critic 2)
+          // Claude Code plain in the meta, never a span, as in the metas Nostromo types on other pages (#98's critic 2); About
+          // itself types nothing
           key: "about-credits", title: tLine("about.credits.title"), meta: tLine("about.credits.meta", { product: CLAUDE_CODE }),
           body: '<div class="nm-kv nm-authors"><span' + lineAttrs(authors) + ">" + esc(authors.text) + "</span><b>" +
             tHtml("about.credits.byline", { author: nameInLine(AUTHOR), assistant: nameInLine(ASSISTANT) }) + "</b></div>" +
@@ -5565,13 +5569,29 @@
 
   // ── Settings actions ────────────────────────────────────────────────────────────
 
+  /* Settings' status line: the line, and whether it was written in Gates' case (syncStatus). */
   function setStatus(line, isError) {
-    S.status = { html: line.html, lang: line.lang, error: !!isError };
+    S.status = { html: line.html, lang: line.lang, error: !!isError, gates: gatesLook() };
     var el = $("#set-status");
     if (el) {
       writeHtmlLine(el, line, true);
       el.className = "nm-status" + (isError ? " is-err" : "");
     }
+  }
+
+  /* The status line written again when the look changed under it (#100's review), as syncOptions writes a list: on an English
+   * page Gates' line is in capitals for gates.js and the others' in natural case (writeHtmlLine), so a line said before the look
+   * changed (from the tray or a widget's menu, or by a theme card, whose look comes with the next state) would keep the old
+   * look's case, and Gates would show "Saved Relic" where it showed "Saved relic". Only a line that is showing; another
+   * language's line is the same in every look. */
+  function syncStatus(main) {
+    var el = $("#set-status", main);
+    var gates = gatesLook();
+    if (!el || I18N.language !== "en" || !S.status.html || S.status.gates === gates || !el.textContent) {
+      return;
+    }
+    S.status.gates = gates;
+    writeHtmlLine(el, S.status, true);
   }
 
   /* An inline message under a setting, with the field marked invalid for assistive technology. */
@@ -7235,7 +7255,7 @@
       UPDATE_POLL_MS: UPDATE_POLL_MS, UPDATE_IDLE_POLL_MS: UPDATE_IDLE_POLL_MS, UPDATE_LOST_AFTER: UPDATE_LOST_AFTER,
       UPDATE_CLICK_GRACE_MS: UPDATE_CLICK_GRACE_MS, UPDATE_CHECK_HOLD_MS: UPDATE_CHECK_HOLD_MS,
       // the form pages' words (#100)
-      setStatus: setStatus, fieldError: fieldError, saveSettings: saveSettings, SETTING_WORDS: SETTING_WORDS, optionLine: optionLine,
+      setStatus: setStatus, syncStatus: syncStatus, fieldError: fieldError, saveSettings: saveSettings, SETTING_WORDS: SETTING_WORDS, optionLine: optionLine,
       syncOptions: syncOptions, syncSettings: syncSettings, lookCase: lookCase, accentButtonLine: accentButtonLine,
       accentSettingLine: accentSettingLine, guardLivePlaceholder: guardLivePlaceholder, overLine: overLine, toldCount: toldCount,
       signInHelp: signInHelp, copyButton: copyButton, renderSupporters: renderSupporters, fontsCardBody: fontsCardBody,
