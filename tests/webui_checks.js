@@ -1334,7 +1334,8 @@ async function updateFrenchLines() {
 // tests/css_case.js reads the look's stylesheets rule by rule and gives an element its text-transform as a browser's cascade
 // does (the rules that match it by importance, specificity and order; else the browser's reset of a button, an input, a
 // select or a textarea; else its parent's). The markup is the page's own: index.html's shell with, in #main, Settings'
-// System card or the Overview's top parts with the update banner, as app.js draws them.
+// System card or the Overview's top parts with the update banner, as app.js draws them, each with a run's block (#58, and
+// #114 in the banner's slot) drawn into its place as syncUpdateProgress draws it.
 const DOM = require("./mini_dom.js");
 const CSS_CASE = require("./css_case.js");
 const caseRules = (theme) => CSS_CASE.caseRules(webui, theme);
@@ -1349,12 +1350,17 @@ const CASE_TARGETS = {
   settings: {
     line: "#set-update-status", check: '[data-action="check-update"]', install: '[data-action="install-update"]',
     skip: '[data-action="skip-update"]', rowLabel: "label.nm-row-set.check-updates-row .t", rowHelp: "label.nm-row-set.check-updates-row .d",
+    chip: "#set-update-progress .nm-chip", story: "#set-update-progress .nm-story", runLine: '#set-update-progress [data-part="line"]',
   },
   banner: {
     title: ".nm-update-t > b", sentence: ".nm-update-t > span", now: '[data-action="update-now"]', notes: '[data-action="update-notes"]',
     skip: '[data-action="update-skip"]', line: ".nm-update > .nm-status",
+    chip: "#update-banner-progress .nm-chip", story: "#update-banner-progress .nm-story", runLine: '#update-banner-progress [data-part="line"]',
   },
 };
+// The run each place draws for the case check: the download being checked (a chip of each step), as Settings shows it.
+const CASE_RUN = { phase: "checking", version: "2.4.0", done: 22020096, total: 22020096, age_s: 1, idle_s: 0, stalled: false, reason: null,
+  failed_in: null, http_status: null, limit_mb: 512, timeout_s: 60 };
 
 async function updateCase() {
   const shell = fs.readFileSync(path.join(webui, "index.html"), "utf8");
@@ -1375,6 +1381,8 @@ async function updateCase() {
   api.settingsPage(capture);
   await settle();
   const pages = { settings: drawn, banner: api.buildModel("overview").top.map((part) => part.html).join("") };
+  const run = api.progressHtml(api.progressParts(api.progressView(Object.assign(api.updateProgressState(), { status: CASE_RUN }), Date.now(),
+    "2.4.0", S.update)));
   const found = {};
   for (const [look, set] of Object.entries(CASE_LOOKS)) {
     const rules = caseRules(set.theme);
@@ -1387,6 +1395,8 @@ async function updateCase() {
       if (set.theme === "gates") { root.setAttribute("data-g-icons", ""); root.setAttribute("data-g-swatches", ""); }
       const main = doc.querySelector("#main");
       main.innerHTML = pages[page];
+      const block = doc.querySelector(page === "settings" ? "#set-update-progress" : "#update-banner-progress");
+      if (block) { block.innerHTML = run; block.removeAttribute("hidden"); }
       const row = doc.querySelector('input[data-key="check_updates"]');
       if (row) { row.closest("label").classList.add("check-updates-row"); }   // a hook for the two row targets, matched by no sheet
       for (const [name, selector] of Object.entries(targets)) {
@@ -2065,9 +2075,10 @@ function runOf(a, p, update, offered, hold) {
     steps: chips.map((m) => m[3]), tones: chips.map((m) => m[2]), classes: chips.map((m) => m[1].trim()), html
   };
 }
-// A Settings block as the browser holds it: writing its markup makes its parts, which keep their data-sig and count their writes.
-function fakeBlock() {
-  const box = element("set-update-progress");
+// A block as the browser holds it (Settings' by default; #114: the banner's, by its id): writing its markup makes its parts,
+// which keep their data-sig and count their writes.
+function fakeBlock(id) {
+  const box = element(id || "set-update-progress");
   box.hidden = true;
   box.className = "nm-uprog";
   let html = "";
@@ -2332,10 +2343,12 @@ async function updateProgress() {
   U.flow.hidden = look();
   box.document.visibilityState = "visible";
   S.page = "overview";
+  S.skipped = OFFERED;                                              // #114: a banner would ask; this page has none
   await tickAfter(9000);
   a.askUpdateStatus();
   await settle();
   U.flow.otherPage = look();
+  S.skipped = "";
   S.page = "settings";
   S.data = offering(null);
   await tickAfter(9000);
@@ -2358,11 +2371,13 @@ async function updateProgress() {
   const cleared = [];
   box.clearTimeout = (id) => { cleared.push(id); };
   const pending = S.progress.timer;
+  S.skipped = OFFERED;                                              // #114: About without its banner, so no place for the run
   await opens("#about");                                            // another page: the quick ask is called off
   const timerAfter = S.progress.timer;
   box.clearTimeout = () => {};
   await fire();                                                     // and a timer that fires anyway asks nothing there
   U.flow.pageChange = { quickBefore, calledOff: pending > 0 && cleared.indexOf(pending) >= 0, timer: timerAfter, calls: calls.slice() };
+  S.skipped = "";
 
   // 13. Install update: the start at once, then the run; a second click sends nothing; a check's answer shows under the run;
   // the failure that ends it shows until the next click on an update button
@@ -2514,6 +2529,195 @@ async function updateProgress() {
   await tickClock(a.UPDATE_CLICK_GRACE_MS + 500);
   U.rerun.hung.afterGrace = look();
   realClock();
+
+  // 20. the run in the update banner (#114), on About: aboutPage keeps its banner in step by hand, so the page's own path runs
+  // here (renderPage, aboutPage, syncAboutBanner, syncBannerRun). Each time the banner's markup changes, its slot is replaced
+  // as replaceHtml does: a fresh banner, with an empty hidden block, its line as the markup has it and a free Update now.
+  const bmain = element("main");
+  let bdrawn = "";
+  Object.defineProperty(bmain, "innerHTML", { get: () => bdrawn, set: (html) => { bdrawn = html; } });
+  const aboutSlot = element("about-update");
+  let slotHtml = "";
+  let bblock = fakeBlock("update-banner-progress");
+  let bline = element("banner-line");
+  let bnow = element("banner-now");
+  let rebuilt = 0;
+  Object.defineProperty(aboutSlot, "innerHTML", { get: () => slotHtml, set: (html) => {
+    slotHtml = html;
+    rebuilt += 1;
+    bblock = fakeBlock("update-banner-progress");
+    bline = element("banner-line");
+    bline.textContent = unesc((/<p class="nm-status" role="status"[^>]*>([^<]*)<\/p>/.exec(html) || ["", ""])[1]);
+    bnow = element("banner-now");
+  } });
+  bmain.querySelector = (sel) => {
+    if (sel === "#about-update") { return aboutSlot; }
+    if (slotHtml.indexOf('id="update-banner-progress"') < 0) { return null; }
+    return ({ "#update-banner-progress": bblock.box, ".nm-update > .nm-status": bline, '.nm-update [data-action="update-now"]': bnow })[sel] || null;
+  };
+  const toBanner = () => {
+    elements.main = bmain;
+    box.document.querySelector = (sel) => (sel === "#main" ? bmain : null);
+    slotHtml = "";
+    aboutSlot.removeAttribute("data-sig");                          // a banner drawn by an earlier check is not this one's
+    rebuilt = 0;
+    S.supporters = { supporters: [] };                              // About's list is not this check's
+    S.supportersRequested = true;
+  };
+  const toSettings = () => {
+    elements.main = main;
+    box.document.querySelector = (sel) => (sel === "#main" ? main : null);
+  };
+  const bopens = async () => { box.location.hash = "#about"; S.page = null; api.renderPage(); await settle(); };
+  const blook = () => {
+    const parts = bblock.parts();
+    const has = Object.keys(parts).length > 0;
+    return {
+      shown: !bblock.box.hidden, cls: bblock.box.className, line: bline.textContent, lineHidden: !!bline.hidden,
+      busy: bnow.getAttribute("aria-disabled"), calls: calls.slice(), quick: timers.filter((t) => t.ms === a.UPDATE_POLL_MS).length,
+      said: has ? parts.line.getAttribute("data-sig") : null, size: has ? parts.size.getAttribute("data-sig") : null,
+      steps: has ? [...parts.steps.getAttribute("data-sig").matchAll(/data-step="(\w+)"/g)].map((m) => m[1]) : null,
+      banner: slotHtml.indexOf('class="nm-update"') >= 0, rebuilt, draws: bblock.counts.box,
+      slot: (/<div class="nm-uprog" id="update-banner-progress"[^>]*><\/div>/.exec(slotHtml) || [""])[0],
+    };
+  };
+  const IDLE = [200, record({ phase: "idle", version: null, done: 0, total: null, age_s: 0 })];
+
+  // 20a. Update now: the start at once, then the run, its steps through to Restart, asked every half second; the banner's line
+  // hidden while it is the run's; Update now busy
+  fresh();
+  toBanner();
+  replies = { [STATUS]: IDLE, "POST /api/update/apply": STARTED, "POST /api/update/skip": [200, { ok: true }],
+    "GET /api/state": [200, offering(OFFERED)] };
+  await bopens();
+  U.banner = { opened: blook() };                                   // asked at once; no run: today's banner
+  calls.length = 0;
+  a.updateAction("update-now");
+  await settle();
+  U.banner.started = blook();
+  replies[STATUS] = [200, record({ done: 4404020, total: 22020096, age_s: 0.4 })];
+  await fire();
+  U.banner.running = blook();
+  // 20b. a second Update now sends nothing while the run goes
+  calls.length = 0;
+  a.updateAction("update-now");
+  await settle();
+  U.banner.secondClick = blook();
+  replies[STATUS] = [200, record({ phase: "checking", done: 22020096, total: 22020096, age_s: 1 })];
+  await fire();
+  U.banner.checking = blook();
+  replies[STATUS] = [200, record({ phase: "restarting", done: 22020096, total: 22020096, age_s: 2 })];
+  await fire();
+  U.banner.restarting = blook();
+  // Skip this version still works during a run: the banner goes at once (Settings keeps the run)
+  calls.length = 0;
+  a.updateAction("update-skip");
+  await settle();
+  U.banner.skipped = blook();
+
+  // 20c. Update now over a failure that shows: the block stays, as the new run's start, while the click is answered (the
+  // banner is drawn again with the Installing… line, and its fresh slot is filled at once); an answer that opened the browser
+  // ends it and shows in its place, and an answer that never comes leaves the line once the click's grace is over
+  const brerun = async (applied) => {
+    fresh();
+    toBanner();
+    useClock(UPDATE_NOW);
+    replies = { [STATUS]: [200, failure({ done: 0, total: null, age_s: 0.5 })], "POST /api/update/apply": applied };
+    await bopens();
+    const shown = blook();
+    clock += 300;
+    calls.length = 0;
+    replies[STATUS] = "hang";
+    a.updateAction("update-now");
+    const asking = blook();                                         // the click's POST is on its way
+    clock += 100;
+    await settle();
+    return { shown, asking, answered: blook() };
+  };
+  U.bannerRerun = { browser: await brerun([200, { ok: true, result: { started: false, mode: "browser" } }]), hung: await brerun("hang") };
+  await tickClock(a.UPDATE_CLICK_GRACE_MS + 500);
+  U.bannerRerun.hung.afterGrace = blook();
+  realClock();
+
+  // 20d. the link lost: three asks with no answer
+  const blosing = async (rec) => {
+    fresh();
+    toBanner();
+    replies = { [STATUS]: [200, rec] };
+    await bopens();
+    replies[STATUS] = "lost";
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      await fire();
+      await tickAfter(9000);
+      seen.push(blook());
+    }
+    await tickAfter(9000);
+    return { seen, after: blook() };
+  };
+  U.bannerLost = {
+    downloading: await blosing(record({ done: 4404020, total: 22020096 })),
+    restarting: await blosing(record({ phase: "restarting", done: 99, total: 99 })),
+  };
+
+  // 20e. which pages ask: every page while its banner shows (owner question 1 on #114), Settings once its form is drawn; none
+  // with the release skipped (here, or in the monitor's settings), the window hidden, nothing on offer, or no status route
+  const asksOn = async (page, setup) => {
+    fresh();
+    replies = { [STATUS]: IDLE };
+    S.page = page;
+    S.formKey = page === "about" || page === "settings" ? page : null;
+    if (setup) { setup(); }
+    const wanted = { open: a.updateHostOpen(), wanted: a.updateAsksWanted() };
+    a.askUpdateStatus();
+    await settle();
+    box.document.visibilityState = "visible";
+    return Object.assign(wanted, { calls: calls.slice() });
+  };
+  toSettings();
+  U.bannerAsks = {};
+  for (const page of ["overview", "limits", "cost", "efficiency", "history", "about", "settings"]) {
+    U.bannerAsks[page] = await asksOn(page);
+  }
+  U.bannerAsks.settingsNotDrawn = await asksOn("settings", () => { S.formKey = null; });
+  U.bannerAsks.skippedHere = await asksOn("overview", () => { S.skipped = OFFERED; });
+  U.bannerAsks.skippedInSettings = await asksOn("overview", () => { S.data.update.skipped = true; });
+  U.bannerAsks.hidden = await asksOn("overview", () => { box.document.visibilityState = "hidden"; });
+  U.bannerAsks.nothingOnOffer = await asksOn("cost", () => { S.data = offering(null); });
+  U.bannerAsks.noInfo = await asksOn("history", () => { delete S.data.update.info; });   // a release the monitor cannot install
+  for (const [name, status] of [["notFound", 404], ["notAvailable", 501]]) {
+    fresh();
+    replies = { [STATUS]: [status, { error: "no such route" }] };
+    S.page = "overview";
+    a.askUpdateStatus();
+    await settle();
+    await tickAfter(9000);
+    a.askUpdateStatus();
+    await settle();
+    U.bannerAsks[name] = { calls: calls.slice(), none: S.progress.none };
+  }
+  S.skipped = "";
+
+  // 20f. a page change: Settings with a run, then About with its banner. The quick ask is called off, the banner draws the run
+  // it knows as it opens (before any answer: the route hangs from here) and asks at once.
+  fresh();
+  toSettings();
+  replies = { [STATUS]: [200, record({ done: 4404020, total: 22020096 })] };
+  await opens("#settings");
+  {
+    const quickBefore = timers.filter((t) => t.ms === a.UPDATE_POLL_MS).length;
+    const cleared = [];
+    box.clearTimeout = (id) => { cleared.push(id); };
+    const pendingTimer = S.progress.timer;
+    replies[STATUS] = "hang";
+    calls.length = 0;
+    toBanner();
+    await bopens();
+    box.clearTimeout = () => {};
+    U.flow.toBanner = Object.assign(blook(), { quickBefore, calledOff: pendingTimer > 0 && cleared.indexOf(pendingTimer) >= 0,
+      askedAt: S.progress.askedAt });
+  }
+  toSettings();
 
   // 15. the banner and the line under the buttons are what they were, with a run and without
   fresh();

@@ -44,13 +44,16 @@
  *             .nm-colstack stacks two cards in one grid cell; .nm-toolbar (.nm-toolbar-k, .nm-toolbar-n)
  *             is a full-width row of controls.
  * Update      .nm-update[role=status] > .nm-update-t (b: "Claude Usage Monitor vX.Y is available", span: what Update now
- *             does) + .nm-actions (button.nm-btn[data-action=update-now | update-notes | update-skip]) + .nm-status.
- *             The first banner of every page but Settings (which has the same buttons in its System card), present only while
- *             /api/state reports a release that was not skipped. Its words and the System card's update rows, buttons and line
- *             are the catalog's (#97: banner.update.*, settings.update.*), in natural case: a theme sets them in capitals with
- *             text-transform. A line that is English on another language's page carries lang="en".
- * Progress    A running update on Settings (#58): .nm-uprog#set-update-progress in the System card, hidden while there is none
- *             to show; .is-warn while the download stalls, .is-crit once the update failed or the dashboard lost the monitor.
+ *             does) + .nm-actions (button.nm-btn[data-action=update-now | update-notes | update-skip]) + .nm-status +
+ *             .nm-uprog#update-banner-progress[aria-live=off] (the run, see Progress). The first banner of every page but
+ *             Settings (which has the same buttons in its System card), present only while /api/state reports a release that
+ *             was not skipped. Its words and the System card's update rows, buttons and line are the catalog's (#97:
+ *             banner.update.*, settings.update.*), in natural case: a theme sets them in capitals with text-transform. A line
+ *             that is English on another language's page carries lang="en". The run's block has a .nm-status of its own, so a
+ *             theme reaches the banner's line as .nm-update > .nm-status, and places the block as .nm-update > .nm-uprog.
+ * Progress    A running update (#58): .nm-uprog#set-update-progress in Settings' System card, and (#114) the same block in the
+ *             update banner on every other page, after its line; hidden while there is none to show; .is-warn while the
+ *             download stalls, .is-crit once the update failed or the dashboard lost the monitor.
  *             Made of the guard card's parts: .nm-verdict > three .nm-chip steps (Download, Check, Restart), each with
  *             data-step=done|now|next|stalled|failed and the tones of the guard's chips (done is-ok, now acc, next neutral and
  *             dimmed as the theme dims a disabled control, stalled solid is-warn, failed solid is-crit); div[role=progressbar] >
@@ -5229,7 +5232,9 @@
     return { version: version, url: /^https:\/\/github\.com\//.test(url) ? url : "", self: u.can_self_update === true || info.can_self_update === true };
   }
 
-  /* "Claude Usage Monitor vX.Y is available", with the three things to do about it. Nothing while no update is waiting. */
+  /* "Claude Usage Monitor vX.Y is available", with the three things to do about it. Nothing while no update is waiting. The
+   * slot at its end holds a running update (#114): always empty and hidden here, so the banner's markup never changes with the
+   * run; syncUpdateProgress draws the run into it after each paint. aria-live="off": only the block's own status line speaks. */
   function updateBanner() {
     var found = pendingUpdate();
     if (!found) {
@@ -5243,14 +5248,18 @@
       tHtml("banner.update.button.now") + "</button>" +
       (found.url ? '<button class="nm-btn" type="button" data-action="update-notes" data-fid="update-notes">' + tHtml("banner.update.button.notes") + "</button>" : "") +
       '<button class="nm-btn" type="button" data-action="update-skip" data-fid="update-skip">' + tHtml("banner.update.button.skip") + "</button></div>" +
-      '<p class="nm-status" role="status"' + lineLangAttr(said.lang) + ">" + esc(said.text) + "</p></div>";
+      '<p class="nm-status" role="status"' + lineLangAttr(said.lang) + ">" + esc(said.text) + "</p>" +
+      '<div class="nm-uprog" id="update-banner-progress" aria-live="off" hidden></div></div>';
   }
 
-  /* The banner's three buttons. */
+  /* The banner's three buttons. Update now is Install update's twin (#114): while a run goes it is aria-disabled and a click
+   * sends nothing, and over a shown failure the block stays while the click is answered. */
   function updateAction(action) {
     var found = pendingUpdate();
     if (action === "update-now") {
-      installUpdate();
+      if (!updateRunBusy()) {
+        installUpdateFromSettings();
+      }
     } else if (action === "update-skip") {
       skipUpdate();
     } else if (action === "update-notes" && found && found.url) {
@@ -5506,6 +5515,7 @@
         "</div>";
     }
     syncAboutBanner(main);
+    syncBannerRun(main);                                  // the run in the update banner
     var version = S.data && S.data.version ? String(S.data.version) : "";
     writeLine($("#about-version", main), !version ? tLine("about.app.version_none") :
       S.data.dev ? tLine("about.app.version_dev", { version: version }) : tLine("about.app.version", { version: version }));
@@ -5945,15 +5955,15 @@
 
   // ── The update's progress (#58) ─────────────────────────────────────────────────
   // While an update runs, Settings → System shows its three steps, the limit cards' bar, the sizes and what it is doing, read
-  // from GET /api/update/status: the updater's record (update_check.PROGRESS), ids and numbers that the page words. The page
-  // asks every UPDATE_POLL_MS while a run is shown and every UPDATE_IDLE_POLL_MS while Settings is open with a release on offer
-  // (the tray can start a run too); never while the window is hidden, another page is open or nothing is on offer, and not
-  // again once the monitor has no such route (404 or 501: an older monitor, or the dev server without --update-demo). The
-  // banner on the other pages keeps its one line (#114).
+  // from GET /api/update/status: the updater's record (update_check.PROGRESS), ids and numbers that the page words. So does the
+  // update banner on every other page (#114), with the same block under its line. The page asks every UPDATE_POLL_MS while a
+  // run is shown and every UPDATE_IDLE_POLL_MS while Settings is open, or the banner shows, with a release on offer (the tray can
+  // start a run too); never while the window is hidden, the page shows neither or nothing is on offer, and not again once the
+  // monitor has no such route (404 or 501: an older monitor, or the dev server without --update-demo).
 
   var UPDATE_STATUS_PATH = "/api/update/status";
   var UPDATE_POLL_MS = 500;                // while a run is shown
-  var UPDATE_IDLE_POLL_MS = 3000;          // while Settings is open with a release on offer (the guard card's cadence)
+  var UPDATE_IDLE_POLL_MS = 3000;          // while Settings or the banner shows a release on offer (the guard card's cadence)
   var UPDATE_LOST_AFTER = 3;               // asks in a row with no answer before a running update counts as lost
   var UPDATE_CLICK_GRACE_MS = 3000;        // after Install update, how long its start shows before the record has the run
   var UPDATE_RUN_APART_MS = 1000;          // two failures whose runs began further apart than this are two runs (age_s is to a tenth)
@@ -6291,49 +6301,83 @@
     }
   }
 
-  /* Puts Settings' update rows in step with what the page knows: the block; the line under the buttons, hidden while it is the
-   * run's own (an answer given after the run began shows under the block); and Install update, aria-disabled while a run goes
-   * (it keeps the keyboard focus, and a click sends nothing). */
-  function syncUpdateProgress(main) {
+  /* Where the page shows the run: Settings' System card, or else the update banner (#114). box: the block; line: the line under
+   * the buttons, hidden while it is the run's own; button: the one that starts a run (Install update, Update now); own: the page
+   * writes the line's words here (Settings; the banner's are its markup's, drawn with the banner). null: the page has neither. */
+  function updateRunHost(main) {
     main = main || $("#main");
-    var box = main ? $("#set-update-progress", main) : null;
+    if (!main) {
+      return null;
+    }
+    var box = $("#set-update-progress", main);
+    if (box) {
+      return { box: box, line: $("#set-update-status", main), button: $('[data-action="install-update"]', main), own: true };
+    }
+    box = $("#update-banner-progress", main);
     if (!box) {
+      return null;
+    }
+    return { box: box, line: $(".nm-update > .nm-status", main), button: $('.nm-update [data-action="update-now"]', main), own: false };
+  }
+
+  /* Puts the run's place (updateRunHost) in step with what the page knows: the block; the line under the buttons, hidden while
+   * it is the run's own (an answer given after the run began shows with the block: under it on Settings, above it in the banner,
+   * whose line comes first); and the button that starts a run, aria-disabled while one goes (it keeps the keyboard focus, and a
+   * click sends nothing). */
+  function syncUpdateProgress(main) {
+    var host = updateRunHost(main);
+    if (!host) {
       return;
     }
     var p = S.progress;
     var view = progressView(p, Date.now(), offeredVersion(), S.update);
     p.over = view ? (p.over === null ? S.update : p.over) : null;
-    patchUpdateBlock(box, view ? progressParts(view) : null);
+    patchUpdateBlock(host.box, view ? progressParts(view) : null);
     var hide = !!view && S.update === p.over;
-    var status = $("#set-update-status", main);
-    if (status) {
+    if (host.line) {
       var text = hide ? "" : updateLine();
-      status.hidden = hide;
-      if (status.textContent !== text) {
-        status.textContent = text;
+      host.line.hidden = hide;
+      if (host.own && host.line.textContent !== text) {
+        host.line.textContent = text;
       }
     }
-    var install = $('[data-action="install-update"]', main);
-    if (install) {
+    if (host.button) {
       if (view && view.busy) {
-        install.setAttribute("aria-disabled", "true");
+        host.button.setAttribute("aria-disabled", "true");
       } else {
-        install.removeAttribute("aria-disabled");
+        host.button.removeAttribute("aria-disabled");
       }
     }
   }
 
-  /* A run is going, or the monitor is closing for it: Install update sends nothing. */
+  /* The update banner's run (#114), each time the banner is drawn (renderPage after its paint, aboutPage): the block into its
+   * slot (a banner whose part was rebuilt, or About's slot replaced, has an empty one: this refills it in the same task, before
+   * the browser paints), and the page's first ask, at once, when it is wanted. askedAt is 0 until this page has asked: the first
+   * state, which brings the offer, comes after the first paint, and a page change sets it back to 0 (stopUpdateAsks). */
+  function syncBannerRun(main) {
+    syncUpdateProgress(main);
+    if (!S.progress.askedAt && !S.progress.flight && updateAsksWanted()) {
+      askUpdateStatus();
+    }
+  }
+
+  /* A run is going, or the monitor is closing for it: Install update and Update now send nothing. */
   function updateRunBusy() {
     var view = progressView(S.progress, Date.now(), offeredVersion(), S.update);
     return !!view && view.busy;
   }
 
-  /* Whether the page asks about an update now: Settings is on screen, the window is visible, a release is on offer (without one
-   * no run can start: the monitor needs its link) and the monitor has the route. */
+  /* Whether the page has a place for the run: Settings once its form is drawn; any other page while its update banner shows (a
+   * release on offer that was not skipped). Owner question 1 on #114: the banner asks as Settings does, so it also shows a run
+   * it did not start (the tray menu's, or a failure on record). */
+  function updateHostOpen() {
+    return S.page === "settings" ? S.formKey === "settings" : pendingUpdate() !== null;
+  }
+
+  /* Whether the page asks about an update now: it has a place for the run (updateHostOpen), the window is visible, a release is
+   * on offer (without one no run can start: the monitor needs its link) and the monitor has the route. */
   function updateAsksWanted() {
-    return !S.progress.none && S.page === "settings" && S.formKey === "settings" && document.visibilityState !== "hidden" &&
-      offeredVersion() !== "";
+    return !S.progress.none && updateHostOpen() && document.visibilityState !== "hidden" && offeredVersion() !== "";
   }
 
   /* Asks GET /api/update/status, one ask at a time. */
@@ -6408,10 +6452,12 @@
     syncUpdateProgress();
   }
 
-  /* Another page opened: the quick asks are Settings' own. */
+  /* Another page opened: the quick asks stop, and the new page asks at once if it has a place for the run (askedAt 0: Settings
+   * when its form is drawn, any other page through syncBannerRun). */
   function stopUpdateAsks() {
     window.clearTimeout(S.progress.timer);
     S.progress.timer = 0;
+    S.progress.askedAt = 0;
   }
 
   /* Install update started the checked silent update (the monitor answered "installer"): the run shows at once, as its start
@@ -6428,10 +6474,11 @@
     askUpdateStatus();
   }
 
-  /* Install update on Settings. Over a failure that shows, the block stays, as the new run's start, while the monitor answers
-   * the click, so the card does not drop to the one line and grow again: if it starts the update, watchUpdateRun takes over;
-   * any other answer replaces the S.update the start shows over, and shows in its place. With no failure shown it is
-   * installUpdate alone (a source run answers "browser", and the start's "Downloading version" would not be true). */
+  /* Install update on Settings, and Update now in the banner (#114). Over a failure that shows, the block stays, as the new
+   * run's start, while the monitor answers the click, so the card or the banner does not drop to the one line and grow again:
+   * if it starts the update, watchUpdateRun takes over; any other answer replaces the S.update the start shows over, and shows
+   * in its place. With no failure shown it is installUpdate alone (a source run answers "browser", and the start's
+   * "Downloading version" would not be true). */
   function installUpdateFromSettings() {
     var p = S.progress;
     var view = progressView(p, Date.now(), offeredVersion(), S.update);
@@ -6833,7 +6880,7 @@
     var opened = key !== S.page;
     if (opened) {
       cancelFx(main);
-      stopUpdateAsks();                                  // the update's quick asks are Settings' own
+      stopUpdateAsks();                                  // the quick asks stop; the new page asks at once if it shows the run
       S.page = key;
       S.formKey = null;
       S.sig = "";
@@ -6866,6 +6913,7 @@
     var model = buildModel(key);
     var report = paint(main, model, S.repaint);
     S.repaint = false;
+    syncBannerRun(main);                                       // the run in the update banner, before the browser paints
     if (report.updated.length || report.added.length || opened) {
       main.classList.add("fx-quiet");                            // a card that was just replaced under a resting pointer must not play its hover
     }
@@ -7251,6 +7299,8 @@
       progressView: progressView, progressParts: progressParts, progressHtml: progressHtml, patchUpdateBlock: patchUpdateBlock,
       syncUpdateProgress: syncUpdateProgress, askUpdateStatus: askUpdateStatus, takeUpdateStatus: takeUpdateStatus,
       updateTick: updateTick, watchUpdateRun: watchUpdateRun, stopUpdateAsks: stopUpdateAsks, updateRunBusy: updateRunBusy,
+      // and the run in the update banner (#114)
+      updateHostOpen: updateHostOpen, updateRunHost: updateRunHost, syncBannerRun: syncBannerRun, updateAsksWanted: updateAsksWanted,
       updateSizes: updateSizes, updateProgressState: updateProgressState, syncUpdate: syncUpdate, updateLine: updateLine,
       UPDATE_POLL_MS: UPDATE_POLL_MS, UPDATE_IDLE_POLL_MS: UPDATE_IDLE_POLL_MS, UPDATE_LOST_AFTER: UPDATE_LOST_AFTER,
       UPDATE_CLICK_GRACE_MS: UPDATE_CLICK_GRACE_MS, UPDATE_CHECK_HOLD_MS: UPDATE_CHECK_HOLD_MS,

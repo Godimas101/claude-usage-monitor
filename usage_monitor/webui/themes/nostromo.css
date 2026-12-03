@@ -547,8 +547,11 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 .nm-update-t { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; font: 400 11px/1.4 var(--f-body); letter-spacing: .06em; text-transform: uppercase; color: var(--label); }
 .nm-update-t b { font: 600 12px/1.3 var(--f-body); letter-spacing: .1em; color: var(--hot); }
 .nm-update .nm-actions { justify-content: flex-end; }
-.nm-update .nm-status { flex: 1 0 100%; min-height: 0; }
-.nm-update .nm-status:empty { display: none; }
+.nm-update > .nm-status { flex: 1 0 100%; min-height: 0; }
+.nm-update > .nm-status:empty { display: none; }
+/* a running update (#114): #58's block on a row of its own under the banner's line, drawn as on Settings. The banner's own line is
+   its child (.nm-update > .nm-status): the block has a status line of its own, which keeps Settings' look. */
+.nm-update > .nm-uprog { flex: 1 0 100%; margin-top: 0; }
 
 /* a running update on Settings (#58): the guard card's parts. The steps differ by fill and light: done a settled plate on the
    track's ghost, now the plain chip, next dimmed as a disabled control is; a stall is the bright solid chip, a failure the hot

@@ -675,8 +675,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-update-t { display: flex; flex-direction: column; gap: 1px; flex: 1 1 300px; min-width: 0; font: 500 13px/1.35 var(--f-label); color: var(--nc-ink-2); }
 .nm-update-t b { font: 700 14px/1.3 var(--f-label); letter-spacing: .08em; text-transform: uppercase; color: var(--nc-fg-hi); }
 .nm-update .nm-actions { justify-content: flex-end; }
-.nm-update .nm-status { flex: 1 0 100%; min-height: 0; }
-.nm-update .nm-status:empty { display: none; }
+.nm-update > .nm-status { flex: 1 0 100%; min-height: 0; }
+.nm-update > .nm-status:empty { display: none; }
+/* a running update (#114): #58's block on a row of its own under the banner's line, drawn as on Settings. The banner's own line is
+   its child (.nm-update > .nm-status): the block has a status line of its own, which keeps Settings' look. */
+.nm-update > .nm-uprog { flex: 1 0 100%; margin-top: 0; }
 
 /* a running update on Settings (#58): the guard card's parts. A step done is a plate in the bar's colour, filled as the cells
    are (an outline would match the accent tag where the bar is the accent, as in Edgerun); now is the plain accent tag; next is

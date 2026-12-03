@@ -618,8 +618,11 @@ html[data-g-swatches] .nm-variants .nm-btn[aria-pressed="true"]::before { box-sh
 .nm-update-t { display: flex; flex-direction: column; min-width: 0; font: 400 13px/20px var(--g-font); color: var(--text-dim); }
 .nm-update-t b { font: 600 14px/20px var(--g-font); color: var(--text-bright); }
 .nm-update .nm-actions { justify-content: flex-end; }
-.nm-update .nm-status { grid-column: 1 / -1; min-height: 0; }
-.nm-update .nm-status:empty { display: none; }
+.nm-update > .nm-status { grid-column: 1 / -1; min-height: 0; }
+.nm-update > .nm-status:empty { display: none; }
+/* a running update (#114): #58's block on a row of its own under the banner's line, drawn as on Settings. The banner's own line is
+   its child (.nm-update > .nm-status): the block has a status line of its own, which keeps Settings' look. */
+.nm-update > .nm-uprog { grid-column: 1 / -1; margin-top: 4px; }
 
 /* a running update on Settings (#58): the guard card's parts. The steps are the chips' own tones (done ok, now the accent with
    its dot, a stall warn, a failure alert); next is the neutral chip dimmed as a disabled control is (a button's text at its

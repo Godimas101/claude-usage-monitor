@@ -2859,8 +2859,10 @@ def test_english_on_a_french_page_is_marked(checks: dict[str, Any]) -> None:
 UPDATE_CASE = {
     "nostromo": {"settings.line": "uppercase", "settings.check": "uppercase", "settings.install": "uppercase",
                  "settings.skip": "uppercase", "settings.rowLabel": "uppercase", "settings.rowHelp": "none",
+                 "settings.chip": "uppercase", "settings.story": "none", "settings.runLine": "uppercase",
                  "banner.title": "uppercase", "banner.sentence": "uppercase", "banner.now": "uppercase",
-                 "banner.notes": "uppercase", "banner.skip": "uppercase", "banner.line": "uppercase"},
+                 "banner.notes": "uppercase", "banner.skip": "uppercase", "banner.line": "uppercase",
+                 "banner.chip": "uppercase", "banner.story": "none", "banner.runLine": "uppercase"},
 }
 UPDATE_CASE["night_city"] = UPDATE_CASE["edgerun"] = {**UPDATE_CASE["nostromo"], "banner.sentence": "none"}
 UPDATE_CASE["gates-dark"] = UPDATE_CASE["gates-light"] = {name: "none" for name in UPDATE_CASE["nostromo"]}
@@ -2873,12 +2875,16 @@ def test_the_update_texts_take_their_capitals_from_css_in_every_look(checks: dic
     ancestor, by importance, specificity and order), not one rule read alone, so a more specific rule that undid the capitals
     (".nm-update .nm-status { text-transform: none }") fails here. Each update line is stored in natural case, and where
     the look sets capitals, English's capitals of it are the line before #97; Gates shows it as stored. The page's own
-    structural styles set no case."""
+    structural styles set no case. A running update's block (#58) takes its case from the same cascade in the banner's slot
+    (#114) as in Settings' System card: its chips, its sizes and its status line, each as on Settings."""
     assert "text-transform" not in strip_comments(APP_CODE) and "text-transform" not in strip_comments(CHARTS)
     found = checks["updateCase"]
     assert set(found) == set(UPDATE_CASE)
     for look, wanted in UPDATE_CASE.items():
         assert {name: (shown or {}).get("value") for name, shown in found[look].items()} == wanted, look
+        for part in ("chip", "story", "runLine"):
+            banner, settings = found[look][f"banner.{part}"], found[look][f"settings.{part}"]
+            assert (banner["value"], banner["text"]) == (settings["value"], settings["text"]), (look, part)
     for look in ("nostromo", "night_city", "edgerun"):
         assert found[look]["settings.line"]["value"] == found[look]["banner.line"]["value"] == "uppercase"
     lines = {line["gates"]: line["today"] for line in UPDATE_LINES}
@@ -3069,9 +3075,11 @@ def test_a_page_opened_mid_update_shows_it_at_the_first_ask(checks: dict[str, An
 
 @ui_only
 def test_the_status_is_asked_only_while_it_matters(checks: dict[str, Any]) -> None:
-    """Every half second while a run shows; every 3 s from the page's tick while Settings is open with a release on offer;
-    none while the window is hidden, on another page or with nothing on offer; none after a 404 or a 501 (an older monitor,
-    the dev server without its demo); and a page change stops the quick asks."""
+    """Every half second while a run shows; every 3 s from the page's tick while Settings is open, or (#114) another page's
+    update banner shows, with a release on offer; none while the window is hidden, on a page with neither (here another page
+    whose release was skipped, so it has no banner) or with nothing on offer; none after a 404 or a 501 (an older monitor,
+    the dev server without its demo); and a page change stops the quick asks. Settings to About with a run (#114): the quick
+    ask is called off, the banner draws the run it knows as it opens, before any answer, and asks at once."""
     flow = update_run(checks)["flow"]
     asks = {name: len(flow[name]["calls"]) for name in flow if "calls" in flow[name]}
     assert asks["again"] == 2 and flow["again"]["quick"] == 1
@@ -3083,6 +3091,17 @@ def test_the_status_is_asked_only_while_it_matters(checks: dict[str, Any]) -> No
     assert asks["notFound"] == 5                                          # the 404 is asked once, then nothing more
     assert flow["notAvailable"]["calls"] == ["GET /api/update/status"] and flow["notAvailable"]["none"] is True
     assert flow["pageChange"] == {"quickBefore": 1, "calledOff": True, "timer": 0, "calls": ["GET /api/update/status"]}
+    moved = flow["toBanner"]
+    assert moved["quickBefore"] == 1 and moved["calledOff"] and moved["calls"] == ["GET /api/update/status"] and moved["askedAt"] > 0
+    assert moved["banner"] and moved["shown"] and moved["steps"] == ["now", "next", "next"] and moved["size"] == "4.2 of 21.0 MB"
+    assert moved["lineHidden"] and moved["busy"] == "true" and moved["draws"] == 1
+    assert "S.progress.askedAt = 0;" in function_body(APP_CODE, "stopUpdateAsks")
+    first = function_body(APP_CODE, "syncBannerRun")
+    assert re.search(r"syncUpdateProgress\(main\);\s*if \(!S\.progress\.askedAt && !S\.progress\.flight && updateAsksWanted\(\)\) "
+                     r"\{\s*askUpdateStatus\(\);", first)
+    render = function_body(APP_CODE, "renderPage")
+    assert re.search(r"var report = paint\(main, model, S\.repaint\);\s*S\.repaint = false;\s*syncBannerRun\(main\);", render)
+    assert re.search(r"syncAboutBanner\(main\);\s*syncBannerRun\(main\);", function_body(APP_CODE, "aboutPage"))
 
 
 @ui_only
@@ -3278,8 +3297,9 @@ def test_the_bar_is_redrawn_when_part_of_a_cell_fills(checks: dict[str, Any]) ->
 
 @ui_only
 def test_the_banner_and_the_update_line_are_untouched_by_a_run(checks: dict[str, Any]) -> None:
-    """The banner on the other pages and the line under Settings' buttons say what they said before #58, run or no run
-    (showing the run in the banner is #114)."""
+    """The banner's markup and the line under Settings' buttons say what they said before #58, run or no run: #114 draws the
+    run into the banner's slot after each paint (its markup never holds the run, so a part is rebuilt only when its words
+    change)."""
     untouched = update_run(checks)["untouched"]
     assert untouched["busy"] is True
     assert untouched["with"] == untouched["without"]
@@ -3335,6 +3355,145 @@ def test_every_theme_draws_the_update_block_with_what_it_has(theme_id: str) -> N
     if theme_id == "night_city":
         for tone in ("is-warn", "is-crit"):
             assert f".nm-uprog.{tone} .nm-cells i.on" in css and f".nm-uprog.{tone} .nm-cells i.part" in css
+
+
+# ── A running update in the update banner (#114): the slot, the clicks, the asks, the sheets ──────────────────
+
+UPDATE_SLOT = '<div class="nm-uprog" id="update-banner-progress" aria-live="off" hidden></div>'
+INSTALLER_LINE = "Downloading and checking the update; if it checks out, the monitor closes and restarts by itself."
+
+
+@ui_only
+def test_the_banner_holds_an_empty_hidden_slot_after_its_line(checks: dict[str, Any]) -> None:
+    """#114: the banner ends with the run's slot, after its line, so every reader of the banner's line finds it first: always
+    empty and hidden in the markup (the run is drawn into it after each paint, never by rebuilding the banner), with
+    aria-live off (the banner is a status region: only the block's own status line speaks). On every page that has the
+    banner, About's too."""
+    banner = checks["banner"]
+    for name in ("available", "browser", "newerThanSkipped", "fromInfo", "foreignUrl"):
+        html = banner[name]["html"]
+        assert html.endswith('</p>' + UPDATE_SLOT + "</div>") and html.count("nm-uprog") == 1, name
+    for page, shown in checks["bannerPages"].items():
+        assert shown["shown"].endswith("</p>" + UPDATE_SLOT + "</div>"), page
+    assert checks["bannerAbout"]["shown"]["html"].endswith("</p>" + UPDATE_SLOT + "</div>")
+
+
+@ui_only
+def test_update_now_shows_the_run_in_the_banner(checks: dict[str, Any]) -> None:
+    """#114, on the page's own path (About keeps its banner by hand, so renderPage, aboutPage and syncBannerRun run): the banner
+    asks as it opens; Update now posts the click and, once the monitor started the update, the banner shows its start
+    (Connecting to GitHub…), then the bytes, then each step through to Restart, asked every half second. Its line (the
+    installer's, which says what the block now shows) is hidden while it is the run's own, and Update now is aria-disabled.
+    Each answer that changes the banner's words draws it again with an empty slot, which the run fills in the same task."""
+    banner = update_run(checks)["banner"]
+    opened = banner["opened"]
+    assert opened["banner"] and opened["calls"] == ["GET /api/update/status"]
+    assert not opened["shown"] and not opened["lineHidden"] and opened["busy"] is None and opened["quick"] == 0
+    started = banner["started"]
+    assert started["calls"] == ["POST /api/update/apply", "GET /api/update/status"] and started["rebuilt"] == 3
+    assert started["shown"] and started["cls"] == "nm-uprog" and started["steps"] == ["now", "next", "next"]
+    assert started["size"] == "Connecting to GitHub…" and started["said"] == "Downloading version 2.4.0."
+    assert started["line"] == INSTALLER_LINE and started["lineHidden"] and started["busy"] == "true" and started["quick"] == 1
+    assert started["slot"] == UPDATE_SLOT and started["draws"] == 1
+    running = banner["running"]
+    assert running["size"] == "4.2 of 21.0 MB" and running["steps"] == ["now", "next", "next"] and running["quick"] == 1
+    assert running["lineHidden"] and running["busy"] == "true" and running["draws"] == 1           # patched, not drawn again
+    assert banner["checking"]["steps"] == ["done", "now", "next"]
+    assert unescape(banner["checking"]["said"]) == "Checking the download against the release's SHA-256."
+    assert banner["restarting"]["steps"] == ["done", "done", "now"] and banner["restarting"]["busy"] == "true"
+    assert banner["restarting"]["rebuilt"] == 3                    # no answer of the run changed the banner's words
+
+
+@ui_only
+def test_a_second_update_now_sends_nothing_while_a_run_goes(checks: dict[str, Any]) -> None:
+    """#114: Update now is Install update's twin: while a run goes a click sends nothing (it stays aria-disabled); Skip this
+    version still works, and its banner goes at once."""
+    banner = update_run(checks)["banner"]
+    assert banner["secondClick"]["calls"] == [] and banner["secondClick"]["busy"] == "true"
+    assert banner["skipped"]["calls"] == ["POST /api/update/skip"] and not banner["skipped"]["banner"]
+    assert re.search(r'action === "update-now"\) \{\s*if \(!updateRunBusy\(\)\) \{\s*installUpdateFromSettings\(\);',
+                     function_body(APP_CODE, "updateAction"))
+
+
+@ui_only
+def test_update_now_over_a_failure_keeps_the_block_in_the_banner(checks: dict[str, Any]) -> None:
+    """#114, as Install update does on Settings: over a failure that shows (the crit block, the line hidden, Update now free),
+    Update now makes the block the new run's start at once, in the banner drawn again for the click, and keeps it while the
+    monitor answers; an answer that opened the release page ends it and the line says so; an answer that never comes leaves
+    the line once the click's grace is over."""
+    rerun = update_run(checks)["bannerRerun"]
+    for name in ("browser", "hung"):
+        shown, asking = rerun[name]["shown"], rerun[name]["asking"]
+        assert shown["shown"] and shown["cls"] == "nm-uprog is-crit" and shown["lineHidden"] and shown["busy"] is None, name
+        assert unescape(shown["said"]) == UPDATE_FAILURE_TEXTS["network"], name
+        assert asking["calls"] == ["POST /api/update/apply"] and asking["rebuilt"] == shown["rebuilt"] + 1, name
+        assert asking["shown"] and asking["cls"] == "nm-uprog" and asking["steps"] == ["now", "next", "next"], name
+        assert asking["size"] == "Connecting to GitHub…" and asking["lineHidden"] and asking["busy"] == "true", name
+    answered = rerun["browser"]["answered"]
+    assert not answered["shown"] and answered["line"] == "Opened the release page in your browser." and not answered["lineHidden"]
+    assert answered["busy"] is None
+    assert rerun["hung"]["answered"]["shown"] and rerun["hung"]["answered"]["lineHidden"]
+    after = rerun["hung"]["afterGrace"]
+    assert not after["shown"] and after["line"] == "Installing…" and not after["lineHidden"] and after["busy"] is None
+
+
+@ui_only
+def test_the_banner_reads_lost_and_gone(checks: dict[str, Any]) -> None:
+    """#114: three asks with no answer read in the banner as on Settings: while the update downloads, the dashboard lost its
+    link (the crit block, Update now free again, still asked every 3 s); once the monitor has begun to close for the
+    installer, it is closing, Update now stays busy and nothing more is asked."""
+    lost = update_run(checks)["bannerLost"]
+    down, gone = lost["downloading"], lost["restarting"]
+    assert [s["said"] for s in down["seen"]] == ["Downloading version 2.4.0."] * 2 + [UPDATE_LOST]
+    assert down["seen"][2]["cls"] == "nm-uprog is-crit" and down["seen"][2]["busy"] is None and down["seen"][2]["quick"] == 0
+    assert down["seen"][2]["lineHidden"] and len(down["after"]["calls"]) == len(down["seen"][2]["calls"]) + 1
+    assert gone["seen"][2]["said"] == UPDATE_GONE and gone["seen"][2]["busy"] == "true"
+    assert gone["after"]["calls"] == gone["seen"][2]["calls"]
+
+
+@ui_only
+def test_the_banner_asks_only_while_it_shows(checks: dict[str, Any]) -> None:
+    """#114's owner question 1 (the default): every page asks as Settings does while its banner shows, so the banner shows a
+    run it did not start (the tray menu's, or a failure on record): Overview, Limits, Cost & value, Efficiency, History and
+    About, and Settings once its form is drawn. None while the release is skipped (here, or in the monitor's settings: no
+    banner), the window is hidden, nothing is on offer or the release has no check info (no run can start), and only once
+    after a 404 or a 501."""
+    asks = update_run(checks)["bannerAsks"]
+    for page in ("overview", "limits", "cost", "efficiency", "history", "about", "settings"):
+        assert asks[page] == {"open": True, "wanted": True, "calls": ["GET /api/update/status"]}, page
+    for name, open_ in (("settingsNotDrawn", False), ("skippedHere", False), ("skippedInSettings", False), ("hidden", True),
+                        ("nothingOnOffer", False), ("noInfo", True)):
+        assert asks[name] == {"open": open_, "wanted": False, "calls": []}, name
+    for name in ("notFound", "notAvailable"):
+        assert asks[name] == {"calls": ["GET /api/update/status"], "none": True}, name
+    assert "pendingUpdate() !== null" in function_body(APP_CODE, "updateHostOpen")
+    assert "updateHostOpen()" in function_body(APP_CODE, "updateAsksWanted")
+
+
+@pytest.mark.parametrize("theme_id", THEME_IDS)
+def test_every_theme_places_the_run_in_the_banner(theme_id: str) -> None:
+    """#114: each sheet puts the block on a row of its own under the banner's line (the whole width of a flex row; Gates: the
+    grid's full row, a little apart from the line) and reaches the banner's own line as its child, so the block's status
+    line (a .nm-status too) is drawn as on Settings. No rule that names the block moves anything."""
+    css = strip_comments(THEME_CSS[theme_id])
+    placement = (".nm-update > .nm-uprog { grid-column: 1 / -1; margin-top: 4px; }" if theme_id == "gates" else
+                 ".nm-update > .nm-uprog { flex: 1 0 100%; margin-top: 0; }")
+    assert css.count(placement) == 1
+    assert css.count(".nm-update > .nm-status {") == 1 and css.count(".nm-update > .nm-status:empty { display: none; }") == 1
+    assert not re.search(r"\.nm-update \.nm-status", css)
+    for header, body in re.findall(r"([^{}\n]*\.nm-update[^{}]*)\{([^}]*)\}", css):
+        if "nm-uprog" in header:
+            assert not re.search(r"\b(?:animation|transition)\b", body), header
+
+
+def test_the_banners_run_has_settings_words_and_their_notes_say_so() -> None:
+    """#114: the banner's run is worded by Settings' keys (settings.update.progress.*: the same words in the same room; no key of
+    the banner's own), and the note of each says it shows in the update banner too, for whoever translates it."""
+    notes = {key: note for key, note in ENGLISH_CATALOG.items() if key.startswith("_note.settings.update.progress.")}
+    assert len(notes) == 26
+    for key, note in notes.items():
+        assert note.startswith("Settings, System card, and the update banner on the other pages"), key
+    assert not [key for key in ENGLISH_CATALOG if key.startswith(("banner.update.progress", "_note.banner.update.progress"))]
 
 
 # ── The theme picker ──────────────────────────────────────────────────────────────
@@ -6642,18 +6801,56 @@ def update_words() -> dict[str, Any]:
     return json.loads(run.stdout)
 
 
+def banner_with_run(key: str, then: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """A view of #114's record as the page shows it once the banner shows the run: Settings as it was; on Overview and About
+    the banner's region is its text followed by the text of the run's block on Settings in the same state and look (the slot
+    comes after the banner's line), with the block's attributes after the banner's own, and every other region as it was.
+    With no run (update-idle) the block is hidden and empty, so the view is the record's."""
+    case, look, page = key.split("|")
+    if page == "settings":
+        return then
+    block = UPDATE_THEN[f"update-run:{case.split(':', 1)[1]}|{look}|settings" if ":" in case else key.replace(page, "settings")]["block:update"]
+    region = BANNER_REGION[page]
+    return {**then, region: {"text": then[region]["text"] + block["text"], "attrs": then[region]["attrs"] + block["attrs"]}}
+
+
 @ui_only
 def test_settings_keeps_its_run_and_the_banner_shows_it_as_settings_does(update_words: dict[str, Any]) -> None:
-    """#114: during a run, every page reads as the record has it, byte for byte, in every look: each region's text as drawn
-    (the look's CSS capitals, and in Gates after gates.js) and every attribute people read. The page met no error on the
-    way."""
+    """#114: during a run Settings reads as the record has it, byte for byte, in every look; Overview and About read as the
+    record has them with the run's block in the banner, under its line, its text and attributes Settings' block's in the
+    same state and look (banner_with_run): the same words, the same case from the look's sheets (and in Gates after
+    gates.js), the same figures. Each view is a fresh page that shows what its first ask was answered: the banner asks at
+    once, not a tick later (#114's critic 1: page_words.js fires no timer). The carried cases open Settings, then stop
+    answering and open the banner's page again: what it shows of the run is drawn as the page opens, before any answer
+    (critic 2). The page met no error on the way."""
     assert update_words["problems"] == []
     now = page_views(update_words)
     assert list(now) == list(UPDATE_THEN)
     differences = []
     for key, then in UPDATE_THEN.items():
-        for name in sorted(set(then) | set(now[key])):
-            if then.get(name) != now[key].get(name):
-                differences.append(f"{key} {name}:\n  then {json.dumps(then.get(name), ensure_ascii=False)[:600]}\n"
+        wanted = banner_with_run(key, then)
+        for name in sorted(set(wanted) | set(now[key])):
+            if wanted.get(name) != now[key].get(name):
+                differences.append(f"{key} {name}:\n  want {json.dumps(wanted.get(name), ensure_ascii=False)[:600]}\n"
                                    f"  now  {json.dumps(now[key].get(name), ensure_ascii=False)[:600]}")
     assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
+    shown = [key for key in UPDATE_THEN if not key.endswith("|settings") and not key.startswith("update-idle|")]
+    assert len(shown) == 18 * 5 * 2 + 2 * 5 * 2
+    assert all(now[key][BANNER_REGION[key.split("|")[2]]]["text"] != UPDATE_THEN[key][BANNER_REGION[key.split("|")[2]]]["text"]
+               for key in shown)
+
+
+@ui_only
+def test_english_in_the_banners_run_is_marked_on_a_french_page(update_words: dict[str, Any]) -> None:
+    """#114: on a French page whose catalog has none of the run's words, the banner's run is English's, every word of it in an
+    element marked lang="en" (tHtml), as the rest of the banner is: Overview and About, every state of the record, in Nostromo
+    and Gates. The sizes are written in French numbers inside English's words."""
+    french = update_words["french"]
+    cases = [c for c in UPDATE_RECORD["cases"]]
+    assert set(french) == {f"{c['name']}|{look}|{page}" for c in cases for look in ("nostromo", "gates-dark")
+                           for page in c["pages"] if page != "settings"}
+    for key, found in french.items():
+        assert found["banner"] and found["unmarked"] == [], (key, found["unmarked"])
+        assert (found["run"] != "") == (not key.startswith("update-idle|")), key
+    assert "4,2 of 21,0 MB" in french["update-run:downloading|nostromo|overview"]["run"]
+    assert "Download" in french["update-run:downloading|gates-dark|about"]["run"]
