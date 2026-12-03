@@ -204,14 +204,24 @@ def test_nothing_in_the_layer_plays_without_the_run_class_a_placeholder_or_an_ov
 # (:not([data-reduce-motion="1"]) on its root compound) and the system's preference (an @media that holds only with
 # (prefers-reduced-motion: no-preference)). Its look (colour, border, shadow, filter) stays outside them.
 
-POINTER_STATE = re.compile(r":hover|:active|:focus(?:-visible|-within)?(?![-\w])|\[data-fx-hot\]|\[data-fx-play\]")
-# What moves a thing or resizes it (and so moves what is beside it). A colour, a border's colour, a shadow, an outline, a filter
-# and an SVG stroke's width are feedback, not motion.
+# the hover marks with or without a value (motion.js sets them empty: [data-fx-hot=""] matches too); any case, as a browser reads
+# the pseudo-classes and HTML attribute names
+POINTER_STATE = re.compile(r":hover|:active|:focus(?:-visible|-within)?(?![-\w])|\[\s*data-fx-(?:hot|play)\s*(?:[~|^$*]?=[^\]]*)?\]",
+                           re.I)
+# What moves a thing or resizes it (and so moves what is beside it), for the properties listed here: a transform, a position,
+# a size (physical, logical, an aspect ratio, an SVG shape's geometry), a margin or padding, a gap, a flex or grid size, a font
+# and its metrics, a text indent, a border's width. A colour, a border's colour, a shadow, an outline, a filter and an SVG
+# stroke's width are feedback, not motion.
 MOVES_OR_RESIZES = re.compile(r"transform|translate|scale|rotate|zoom|top|left|right|bottom|inset(-[a-z-]+)?|width|height|"
-                              r"(min|max)-(width|height)|margin(-[a-z-]+)?|padding(-[a-z-]+)?|font|font-size|font-weight|"
-                              r"letter-spacing|line-height|border(-[a-z]+)*-width")
+                              r"(min|max)-(width|height)|(min-|max-)?(block|inline)-size|aspect-ratio|r|rx|ry|cx|cy|x|y|d|"
+                              r"margin(-[a-z-]+)?|padding(-[a-z-]+)?|(row-|column-|grid-(row-|column-)?)?gap|"
+                              r"flex(-basis|-grow|-shrink)?|grid-template(-[a-z]+)?|font|font-size|font-weight|letter-spacing|"
+                              r"word-spacing|text-indent|line-height|border(-[a-z]+)*-width")
 BORDER_SHORTHAND = re.compile(r"border(-(top|right|bottom|left|block|inline)(-(start|end))?)?")
-A_WIDTH = re.compile(r"\d(px|em|rem|ex|ch|pt|vw|vh)\b|\b(thin|medium|thick)\b")
+BORDER_STYLE = re.compile(r"border(-[a-z]+)*-style")
+# a border shorthand's literal width (a lone 0 too; values are whitespace-normalised), and a border taken away
+A_WIDTH = re.compile(r"\d(px|em|rem|ex|ch|pt|vw|vh)\b|\b(thin|medium|thick)\b|(?:^|\s)0(?=\s|$)")
+NO_BORDER = re.compile(r"\b(none|hidden)\b")
 SETTING_OFF = ':not([data-reduce-motion="1"])'
 # a selector's first compound when it is the root: html or :root, then attributes and pseudo-classes, with one level of
 # parentheses inside a pseudo-class's own (the Outside English prefix, :root:not(:lang(en)))
@@ -231,7 +241,11 @@ def declarations(body: str) -> list[tuple[str, str]]:
 def is_a_move(prop: str, value: str, moving_variables: set[str]) -> bool:
     if prop.startswith("--"):
         return prop in moving_variables
-    return bool(MOVES_OR_RESIZES.fullmatch(prop) or (BORDER_SHORTHAND.fullmatch(prop) and A_WIDTH.search(value)))
+    if BORDER_SHORTHAND.fullmatch(prop):
+        return bool(A_WIDTH.search(value) or NO_BORDER.search(value))
+    if BORDER_STYLE.fullmatch(prop):
+        return bool(NO_BORDER.search(value))
+    return bool(MOVES_OR_RESIZES.fullmatch(prop))
 
 
 def js_strings(code: str) -> list[str]:
@@ -258,13 +272,15 @@ def page_sheets() -> dict[str, str]:
 
 
 def moving_variables(sheets: dict[str, str]) -> set[str]:
-    """The custom properties that a move reads (var(--x) in a transform, a size, ...): a pointer state that sets one moves too."""
+    """The custom properties that a move reads (var(--x) in a transform, a size, a font, ...): a pointer state that sets one moves
+    too. A border shorthand with a literal width reads only its colour (and style) from a var, so those are not moves; one with
+    no literal width may read its width from a var, so its vars count."""
     found: set[str] = set()
     for css in sheets.values():
         for rule in css_rules(css):
             if rule.is_style_rule:
                 for prop, value in declarations(rule.body):
-                    if is_a_move(prop, value, set()):
+                    if MOVES_OR_RESIZES.fullmatch(prop) or (BORDER_SHORTHAND.fullmatch(prop) and not A_WIDTH.search(value)):
                         found |= set(re.findall(r"var\(\s*(--[\w-]+)", value))
     return found
 
@@ -297,16 +313,62 @@ def unguarded_moves(sheets: dict[str, str]) -> list[tuple[str, str]]:
     return [(name, selector) for name, selector, rule in pointer_moves(sheets) if not is_guarded(selector, rule)]
 
 
+def guarded_looks(sheets: dict[str, str]) -> list[tuple[str, str, tuple[str, ...]]]:
+    """(sheet, header, properties) of each pointer-state rule behind a guard that holds more than moves: a look there would stop
+    following the pointer under reduced motion."""
+    moving = moving_variables(sheets)
+    out = []
+    for name, css in sorted(sheets.items()):
+        for rule in css_rules(css):
+            if rule.is_style_rule and POINTER_STATE.search(rule.header) \
+                    and (waits_for_motion(rule.ancestors) or SETTING_OFF in rule.header):
+                stray = [prop for prop, value in declarations(rule.body) if not is_a_move(prop, value, moving)]
+                if stray:
+                    out.append((name, rule.header, tuple(stray)))
+    return out
+
+
+# at-rules whose content css_rules() reads as rules (it enters them), and those that hold no style rule
+ENTERED_AT_RULES = {"@media", "@supports"}
+NO_STYLE_RULES_INSIDE = {"@keyframes", "@font-face", "@property", "@page", "@counter-style", "@font-feature-values"}
+
+
+def unread_blocks(sheets: dict[str, str]) -> list[tuple[str, str]]:
+    """(sheet, header) of each block whose rules css_rules() cannot read: an at-rule it does not enter that can hold style rules
+    (@layer, @container, @scope, @starting-style, ...) and a style rule with a rule nested in it (&:hover). A move there would
+    pass the check unseen, so the check fails instead; it has to learn the form first."""
+    out = []
+    for name, css in sorted(sheets.items()):
+        for rule in css_rules(css):
+            if rule.is_style_rule:
+                if "{" in rule.body:
+                    out.append((name, rule.header))
+            elif re.match(r"@[\w-]+", rule.header).group(0).lower() not in ENTERED_AT_RULES | NO_STYLE_RULES_INSIDE:
+                out.append((name, rule.header))
+    return out
+
+
+# the ways a script can put CSS in the page; only the scripts injected_css() reads may use one
+STYLE_INJECTION = re.compile(r"""createElement\(\s*["']style["']\s*\)|\.insertRule\(|adoptedStyleSheets|new\s+CSSStyleSheet\b""")
+
+
+def style_injectors(scripts: dict[str, str]) -> set[str]:
+    return {name for name, code in scripts.items() if STYLE_INJECTION.search(code)}
+
+
 def test_nothing_under_the_pointer_moves_or_resizes_under_reduced_motion() -> None:
     """A rule on a pointer state (:hover, :active, :focus, :focus-visible, :focus-within, [data-fx-hot], [data-fx-play]) that
     moves or resizes something sits behind both guards, in every sheet of the page and in the CSS its scripts inject. A move is
-    a transform, translate, scale or rotate, a zoom, a position or an inset, a size, a margin or a padding, a font or its size or
-    weight, letter spacing, line height, or a border's width; or a custom property that one of those reads. Before #120 the
-    lifts, nudge, growth and presses of gates, its switch's knob and the menu nudge of nostromo moved under the setting and
-    the preference alike: they only lost their easing."""
-    injecting = {p.relative_to(WEBUI).as_posix() for p in sorted(WEBUI.rglob("*.js"))
-                 if 'createElement("style")' in p.read_text(encoding="utf-8")}
+    a transform, translate, scale or rotate, a zoom, a position or an inset, a size (physical or logical, an aspect ratio, an
+    SVG shape's geometry), a margin or a padding, a gap, a flex or grid size, a font or its size or weight, letter or word
+    spacing, a text indent, line height, a border's width or its removal; or a custom property that one of those reads. CSS
+    the check cannot read (an at-rule it does not enter, a nested rule, a script that injects CSS another way) fails it too.
+    Before #120 the lifts, nudge, growth and presses of gates, its switch's knob and the menu nudge of nostromo moved under the
+    setting and the preference alike: they only lost their easing."""
+    injecting = style_injectors({p.relative_to(WEBUI).as_posix(): p.read_text(encoding="utf-8") for p in WEBUI.rglob("*.js")})
     assert injecting == set(injected_css()), f"a script that injects a style has to be read here: {sorted(injecting)}"
+    unread = unread_blocks(page_sheets())
+    assert not unread, f"the check cannot read these blocks: {unread}"
     unguarded = unguarded_moves(page_sheets())
     assert not unguarded, "moves under reduced motion:\n" + "\n".join(f"{name}: {selector}" for name, selector in unguarded)
 
@@ -352,13 +414,7 @@ def test_reduced_motion_keeps_the_hover_look_outside_the_guard() -> None:
     put into their own colour: on hover and on press, under the setting and under the system's preference, and never with
     motion."""
     sheets = page_sheets()
-    moving = moving_variables(sheets)
-    for name, css in sheets.items():
-        for rule in css_rules(css):
-            if rule.is_style_rule and POINTER_STATE.search(rule.header) \
-                    and (waits_for_motion(rule.ancestors) or SETTING_OFF in rule.header):
-                stray = [prop for prop, value in declarations(rule.body) if not is_a_move(prop, value, moving)]
-                assert not stray, (name, rule.header, stray)
+    assert not guarded_looks(sheets)
 
     def looks(name: str, selector: str) -> dict[str, str]:
         """The declarations of the rule with that selector that holds under reduced motion too."""
@@ -398,8 +454,9 @@ GATES_SHEET_SCOPE = 'html[data-theme="gates"]'
 def test_the_reduced_motion_check_finds_each_unguarded_move() -> None:
     """The check of test_nothing_under_the_pointer_moves_or_resizes_under_reduced_motion, on copies of the sheets in memory (no
     file is written), each with one rule more: it finds exactly that rule's selector (what it finds on the copy less what it
-    finds on the sheets, so this holds whatever the sheets are), and nothing for a rule that is guarded right or only gives
-    feedback."""
+    finds on the sheets, so this holds whatever the sheets are) when the rule has no setting guard, no media query, a guard not
+    on the root or a media query that holds without the preference, for the moves the check lists; and nothing for a rule that
+    is guarded right or only gives feedback."""
     base = page_sheets()
     before = Counter(unguarded_moves(base))
 
@@ -434,6 +491,79 @@ def test_the_reduced_motion_check_finds_each_unguarded_move() -> None:
     feedback = "color: var(--text); border-color: var(--g-accent); box-shadow: 0 0 0 1px var(--g-accent); outline-width: 2px"
     assert found(gates, f".nm-seg button:hover {{ {feedback}; filter: brightness(1.1); --oc: var(--g-accent); }}") == []
     assert found("charts.js", ".mon-dot.mon-item:hover{stroke-width:3}") == []
+
+
+def added(check, base: dict[str, str], name: str, extra: str) -> list:
+    """What check() finds on a copy of the sheets with one rule more in sheet name, less what it finds on the sheets."""
+    before = Counter(check(base))
+    return sorted((Counter(check({**base, name: base[name] + "\n" + extra + "\n"})) - before).elements())
+
+
+def test_the_reduced_motion_check_reads_every_form_of_a_move() -> None:
+    """The same checks on copies in memory, for the forms review found missing: a logical size, an aspect ratio, an SVG shape's
+    geometry, a gap, a flex or grid size, a text indent, word spacing and a border taken away are moves; a hover mark with a
+    value and a pseudo-class in capitals are pointer states; a colour variable is not a move, unless a border shorthand with no
+    literal width may read its width from it; a look behind a guard is found; a block the walker cannot read (@layer,
+    @container, @scope, a nested rule) and a script that injects CSS another way fail the check."""
+    base = page_sheets()
+    g, motion, gates, night_city = GATES_SHEET_SCOPE, "themes/gates.motion.css", "themes/gates.css", "themes/night_city.motion.css"
+    seg = ".nm-seg button:hover"
+    for declaration in ("block-size: 30px", "inline-size: 40px", "min-block-size: 30px", "aspect-ratio: 2", "gap: 12px",
+                        "row-gap: 4px", "flex: 0 0 30px", "flex-basis: 30px", "grid-template-columns: 1fr 2fr",
+                        "text-indent: 3px", "word-spacing: 3px", "border: none", "border: 0", "border-style: none"):
+        assert added(unguarded_moves, base, gates, f"{seg} {{ {declaration}; }}") == [(gates, seg)], declaration
+    assert added(unguarded_moves, base, "charts.js", ".mon-dot.mon-item:hover{r:4}") == [("charts.js", ".mon-dot.mon-item:hover")]
+    row = 'html[data-theme="night_city"] .nm-card:hover .nm-row2'
+    assert added(unguarded_moves, base, night_city, f"@media (hover: hover) {{ {row} {{ gap: 12px; }} }}") == [(night_city, row)]
+    for selector in (f'{g} .nm-stat[data-fx-hot=""]', f"{g} .nm-stat[ data-fx-hot ]", f"{g} .nm-seg button:HOVER"):
+        assert added(unguarded_moves, base, motion, f"@media (hover: hover) {{ {selector} {{ transform: translateY(-1px); }} }}") \
+            == [(motion, selector)], selector
+    # feedback, and colour variables (a border shorthand with a literal width reads only its colour from them): nothing
+    assert added(unguarded_moves, base, gates, f"{seg} {{ border-color: var(--g-accent); border-style: solid; outline-width: 2px; }}") == []
+    assert added(unguarded_moves, base, gates, f"{g} .nm-card:hover {{ --border: var(--g-accent); }}") == []
+    assert added(unguarded_moves, base, gates, ".nm-btn:hover { --g-accent: red; }") == []
+    assert added(unguarded_moves, base, gates, ".x { border: var(--bw) solid var(--border); }\n.x:hover { --bw: 2px; }") \
+        == [(gates, ".x:hover")]
+    # a look behind a guard, a colour variable too
+    guarded = f'html:not([data-reduce-motion="1"]) {seg}'
+    assert added(guarded_looks, base, gates, f"{MOVING} {{ {guarded} {{ --border: var(--g-accent); }} }}") \
+        == [(gates, guarded, ("--border",))]
+    # what the walker cannot read
+    lift = ".nm-card:hover { transform: translateY(-2px); }"
+    for block, header in ((f"@layer hover {{ {lift} }}", "@layer hover"),
+                          (f"@container (min-width: 1px) {{ {lift} }}", "@container (min-width: 1px)"),
+                          (f"@scope (.nm-main) {{ {lift} }}", "@scope (.nm-main)"),
+                          (".nm-menu a { &:hover { transform: translateX(2px); } }", ".nm-menu a")):
+        assert added(unread_blocks, base, motion, block) == [(motion, header)], block
+    scripts = {"a.js": "var s = new CSSStyleSheet();", "b.js": "sheet.insertRule(rule, 0);", "c.js": "document.adoptedStyleSheets = [s];",
+               "d.js": "var s = document.createElement('style');", "e.js": 'el.style.transform = "scale(1.1)";'}
+    assert style_injectors(scripts) == {"a.js", "b.js", "c.js", "d.js"}
+
+
+# The gates hover and press rules outside the guards keep their timing (acceptance 2: the lift, the spring and the presses are
+# unchanged): header -> (the @media around it, transition-duration, transition-timing-function)
+GATES_TIMING = {
+    f"{GATES_SHEET_SCOPE} .nm-card:is(:hover, [data-fx-hot])":
+        ("@media (hover: hover)", "420ms, 260ms, 160ms", "var(--gx-spring), var(--gx-out), var(--gx-out)"),
+    f"{GATES_SHEET_SCOPE} .nm-stat:is(:hover, [data-fx-hot])":
+        ("@media (hover: hover)", "320ms, 220ms, 160ms", "var(--gx-spring-s), var(--gx-out), var(--gx-out)"),
+    f"{GATES_SHEET_SCOPE} .nm-menu a:is(:hover, [data-fx-hot])": ("@media (hover: hover)", "100ms, 380ms", "linear, var(--gx-spring-s)"),
+    f"{GATES_SHEET_SCOPE} .nm-sw button:is(:hover, [data-fx-hot])":
+        ("@media (hover: hover)", "320ms, 160ms, 100ms", "var(--gx-spring-s), var(--gx-out), linear"),
+    f"{GATES_SHEET_SCOPE} .nm-card:active": ("", "90ms", "var(--gx-out)"),
+    f"{GATES_SHEET_SCOPE} .nm-menu a:active": ("", "90ms", "var(--gx-out)"),
+    f"{GATES_SHEET_SCOPE} :is(.nm-btn, .nm-refresh):active": ("", "90ms", None),
+    f"{GATES_SHEET_SCOPE} .nm-sw button:active": ("", "90ms", "var(--gx-out)"),
+}
+
+
+def test_with_motion_the_gates_lift_springs_and_the_presses_snap_as_before() -> None:
+    """#120 took the moves out of these eight gates rules and left their timing: the card's lift on its spring (420 ms), the
+    stat tile's (320 ms), the menu link's nudge and the swatch's growth on the small spring, and the 90 ms presses."""
+    timing = sorted((rule.header, " ".join(rule.ancestors), found.get("transition-duration"), found.get("transition-timing-function"))
+                    for rule in css_rules(read("themes/gates.motion.css")) if rule.is_style_rule and rule.header in GATES_TIMING
+                    for found in [dict(declarations(rule.body))])
+    assert timing == sorted((header, *values) for header, values in GATES_TIMING.items())
 
 
 # ── What may loop, fill, animate ──────────────────────────────────────────────────

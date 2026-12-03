@@ -2011,18 +2011,19 @@ entry either.
 entrance, the boot overlay and the noise end within 0.5 s at their final state. Placeholders are static ones, no hover
 animation starts, and `html[data-reduce-motion="1"]` and `@media (prefers-reduced-motion: reduce)` switch off any animation and
 transition in `motion.css` (each theme's base sheet repeats the two rules). That leaves a plain move jumping instead of easing,
-so a rule on a pointer state (`:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `[data-fx-hot]`,
-`[data-fx-play]`) that moves or resizes anything (a transform, translate, scale or rotate, a zoom, a position or inset, a size,
-a margin or padding, a font or its size or weight, letter spacing, line height, a border's width, or a custom property that one
-of those reads) sits behind both guards (#120): `:not([data-reduce-motion="1"])` on its root compound, as the setting reaches
-CSS only as that attribute, and an `@media` that holds only with `(prefers-reduced-motion: no-preference)`, as the system's
-preference reaches it only as the media query. Only the moving declarations wait: the rule's look (colour, border, shadow,
-filter) and its transitions stay where they were, so under reduced motion the look still follows the pointer, at once, and
-`motion.js` still sets `data-fx-hot`. With motion the moves are what they were: in `gates` the card and stat tile lifts, the
-menu nudge, the swatch growth and the presses, and the switch's knob growing from 12 to 14 px; in `nostromo` the 1 px menu
-nudge. The hover and press blocks keep the same specificity and order, so a press still wins over a lift. The `gates` accent
-swatches (sidebar) and accent tiles (Settings) answer the pointer only by their size, so under reduced motion they take the
-buttons' hover and press colours instead, mixed into their own. The desktop widgets drop their whole hover response under
+so a rule on a pointer state (`:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `[data-fx-hot]`, `[data-fx-play]`)
+that moves or resizes anything (a transform, translate, scale or rotate, a zoom, a position or inset, a size (physical or logical,
+an aspect ratio, an SVG shape's geometry), a margin or padding, a gap, a flex or grid size, a font or its size or weight, letter
+or word spacing, a text indent, line height, a border's width or its removal, or a custom property that one of those reads) sits
+behind both guards (#120): `:not([data-reduce-motion="1"])` on its root compound, as the setting reaches CSS only as that
+attribute, and an `@media` that holds only with `(prefers-reduced-motion: no-preference)`, as the system's preference reaches it
+only as the media query. Only the moving declarations wait: the rule's look (colour, border, shadow, filter) and its transitions
+stay where they were, so under reduced motion the look still follows the pointer, at once, and `motion.js` still sets
+`data-fx-hot`. With motion the moves are what they were: in `gates` the card and stat tile lifts, the menu nudge, the swatch
+growth and the presses, and the switch's knob growing from 12 to 14 px; in `nostromo` the 1 px menu nudge. The hover and press
+blocks keep the same specificity and order, so a press still wins over a lift. The `gates` accent swatches (sidebar) answer the
+pointer only by growing and shrinking, and the accent tiles (Settings) only by shrinking on a press, so under reduced motion they
+take the buttons' hover and press colours instead, mixed into their own. The desktop widgets drop their whole hover response under
 reduced motion (`ui/widgets.py`, `_motion_ok`).
 
 **Tests.** `tests/test_motion.py` has static checks of the scripts and sheets (the budgets, the properties animated, the
@@ -2047,12 +2048,18 @@ nothing may play, and the card must still be marked hot). Run it after any chang
 
 Reduced motion under the pointer is held the same two ways. The static checks (`test_motion.py`, "Reduced motion under the
 pointer") read every sheet and the CSS the scripts inject (`charts.js`'s style, `app.js`'s `BASE_CSS`, `gates.js`'s accent rule)
-and fail a pointer move without both guards, a look behind a guard, a move with motion that is not what it was, and the `gates`
-swatches and accent tiles without their still colours; a check on copies of the sheets in memory proves they find each kind of
-unguarded move. `tests/browser/still_probe.js` (the same `NODE_PATH`; `--port`, `--looks`, `--modes`, `--shots`, `--out`,
-`CHROMIUM_PATH`) starts the dev server on a throwaway settings folder and, in five looks, with motion, with the setting and with
-the system's preference, hovers and presses a card, a menu link, Refresh, an accent swatch, a stat tile, a button, a switch and
-an accent tile (a press is released on the brand, so nothing is clicked). It exits 1 and prints `VERDICT: FAIL` when anything
-moves or resizes under reduced motion, a look stops following the pointer, a move with motion is not what it was, a hover target
-has no `data-fx-hot`, or a press changed the page, the look or a setting. Run it after touching a pointer rule that moves
-anything.
+and fail a pointer move without both guards, a look behind a guard, a move with motion that is not what it was, a change to the
+`gates` hover and press timings (the springs, the 90 ms presses), and the `gates` swatches and accent tiles without their still
+colours; they also fail on CSS they cannot read (an at-rule they do not enter, a nested rule, a script that injects CSS another
+way). Checks on copies of the sheets in memory prove they find each unguarded case (no setting guard, no media query, a guard not
+on the root, a media query that holds without the preference) for the moves they list, and a look behind a guard.
+`tests/browser/still_probe.js` (the same `NODE_PATH`; `--port`, `--looks`, `--modes`, `--shots`, `--out`, `CHROMIUM_PATH`) starts
+the dev server on a throwaway settings folder and, in five looks, with motion, with the setting and with the system's preference,
+hovers and presses a card, a menu link, Refresh, an accent swatch, a stat tile, a button, a switch and an accent tile (a press is
+released on the brand, so nothing is clicked). It exits 1 and prints `VERDICT: FAIL` when, under the setting or the system's
+preference, a target moves or resizes on hover or press (its transform, translate, scale, rotate or box; the switch's knob), a
+transition is not 0s, the `gates` card's shadow or the `nostromo` card's brightness does not follow the pointer, or a `gates`
+accent swatch or accent tile lacks a colour of its own on hover and another on press; when, with motion, a move is not what it was
+or a `gates` swatch or tile changes colour; when a hover target of `motion.js` has no `data-fx-hot`; or when a press changed the
+page, the look or a setting. It records the other looks but does not judge them; the static checks keep every look out of the
+guards. Run it after touching a pointer rule that moves anything.
