@@ -112,7 +112,8 @@ html[data-theme="gates"] .nm-chart-host[data-fx-pend="chart"]::before {
 }
 html[data-theme="gates"] svg.mon-spark[data-fx-pend="chart"] { opacity: .45; }
 
-/* ── hover: a 2 px lift on a soft shadow with a gentle spring settle; press scales down a touch. Only where a pointer can hover. ── */
+/* ── hover: a 2 px lift on a soft shadow with a gentle spring settle; press scales down a touch. Only where a pointer can hover;
+   the moves only with motion (below). ── */
 html[data-theme="gates"] :is(.nm-card, .nm-stat) {
   transition: transform 220ms var(--gx-out), box-shadow 220ms var(--gx-out), border-color 160ms var(--gx-out);
 }
@@ -125,24 +126,37 @@ html[data-theme="gates"] .nm-sw button { transition: transform 200ms var(--gx-ou
    moves under a pointer that has not moved; :hover still answers at once and puts the look back after a redraw. */
 @media (hover: hover) {
   html[data-theme="gates"] .nm-card:is(:hover, [data-fx-hot]) {
-    transform: translateY(-2px);
     box-shadow: 0 8px 20px var(--g-shadow-lift), 0 1px 2px var(--g-shadow);
     border-color: color-mix(in srgb, var(--text) 16%, var(--border));
     transition-duration: 420ms, 260ms, 160ms;
     transition-timing-function: var(--gx-spring), var(--gx-out), var(--gx-out);
   }
-  html[data-theme="gates"] .nm-stat:is(:hover, [data-fx-hot]) { transform: translateY(-1px); transition-duration: 320ms, 220ms, 160ms; transition-timing-function: var(--gx-spring-s), var(--gx-out), var(--gx-out); }
+  html[data-theme="gates"] .nm-stat:is(:hover, [data-fx-hot]) { transition-duration: 320ms, 220ms, 160ms; transition-timing-function: var(--gx-spring-s), var(--gx-out), var(--gx-out); }
   /* main.fx-quiet (the page was just redrawn and the pointer has not moved) takes the motion away, never the look: a card the
      pointer rests on stays lifted through a data refresh, and one lifted by a resting pointer after a redraw simply is. */
   html[data-theme="gates"] .nm-main.fx-quiet :is(.nm-card, .nm-stat) { transition-duration: 0s; }
-  html[data-theme="gates"] .nm-menu a:is(:hover, [data-fx-hot]) { transform: translateX(2px); transition-duration: 100ms, 380ms; transition-timing-function: linear, var(--gx-spring-s); }
-  html[data-theme="gates"] .nm-sw button:is(:hover, [data-fx-hot]) { transform: scale(1.12); transition-duration: 320ms, 160ms, 100ms; transition-timing-function: var(--gx-spring-s), var(--gx-out), linear; }
+  html[data-theme="gates"] .nm-menu a:is(:hover, [data-fx-hot]) { transition-duration: 100ms, 380ms; transition-timing-function: linear, var(--gx-spring-s); }
+  html[data-theme="gates"] .nm-sw button:is(:hover, [data-fx-hot]) { transition-duration: 320ms, 160ms, 100ms; transition-timing-function: var(--gx-spring-s), var(--gx-out), linear; }
 }
 /* press: a touch smaller, quickly; it springs back when released */
-html[data-theme="gates"] .nm-card:active { transform: translateY(-1px) scale(.992); transition-duration: 90ms; transition-timing-function: var(--gx-out); }
-html[data-theme="gates"] .nm-menu a:active { transform: scale(.985); transition-duration: 90ms; transition-timing-function: var(--gx-out); }
-html[data-theme="gates"] :is(.nm-btn, .nm-refresh):active { transform: scale(.97); transition-duration: 90ms; }
-html[data-theme="gates"] .nm-sw button:active { transform: scale(.94); transition-duration: 90ms; transition-timing-function: var(--gx-out); }
+html[data-theme="gates"] .nm-card:active { transition-duration: 90ms; transition-timing-function: var(--gx-out); }
+html[data-theme="gates"] .nm-menu a:active { transition-duration: 90ms; transition-timing-function: var(--gx-out); }
+html[data-theme="gates"] :is(.nm-btn, .nm-refresh):active { transition-duration: 90ms; }
+html[data-theme="gates"] .nm-sw button:active { transition-duration: 90ms; transition-timing-function: var(--gx-out); }
+/* The moves (#120): only with motion. Under reduce motion (the setting or the system's preference) the shadow, border and
+   colours above still follow the pointer, at once, and nothing moves. Same order as the rules above, so a press still wins. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html[data-theme="gates"]:not([data-reduce-motion="1"]) .nm-card:is(:hover, [data-fx-hot]) { transform: translateY(-2px); }
+  html[data-theme="gates"]:not([data-reduce-motion="1"]) .nm-stat:is(:hover, [data-fx-hot]) { transform: translateY(-1px); }
+  html[data-theme="gates"]:not([data-reduce-motion="1"]) .nm-menu a:is(:hover, [data-fx-hot]) { transform: translateX(2px); }
+  html[data-theme="gates"]:not([data-reduce-motion="1"]) .nm-sw button:is(:hover, [data-fx-hot]) { transform: scale(1.12); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="gates"]:not([data-reduce-motion="1"]) .nm-card:active { transform: translateY(-1px) scale(.992); }
+  html[data-theme="gates"]:not([data-reduce-motion="1"]) .nm-menu a:active { transform: scale(.985); }
+  html[data-theme="gates"]:not([data-reduce-motion="1"]) :is(.nm-btn, .nm-refresh):active { transform: scale(.97); }
+  html[data-theme="gates"]:not([data-reduce-motion="1"]) .nm-sw button:active { transform: scale(.94); }
+}
 
 /* ── the loading screen: Windows 11 style. A full-window Fluent surface (Mica: the window colour with a faint accent
    wash), the app glyph, the name, five dots that orbit, and one line of status; then it crosses into the dashboard,

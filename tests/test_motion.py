@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import subprocess
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -195,6 +196,244 @@ def test_nothing_in_the_layer_plays_without_the_run_class_a_placeholder_or_an_ov
         for rule in CSS[f"themes/{theme_id}.motion.css"]:
             if rule.is_style_rule and re.search(r"(?<![-\w])animation(-name)?\s*:", rule.body):
                 assert allowed.search(rule.header), (theme_id, rule.header)
+
+
+# ── Reduced motion under the pointer (#120) ───────────────────────────────────────
+# The guards above stop animations and transitions, which leaves a plain transform or size under :hover, :active or a hover
+# mark jumping instead of easing. So a pointer-state rule that moves or resizes anything sits behind both guards: the setting
+# (:not([data-reduce-motion="1"]) on its root compound) and the system's preference (an @media that holds only with
+# (prefers-reduced-motion: no-preference)). Its look (colour, border, shadow, filter) stays outside them.
+
+POINTER_STATE = re.compile(r":hover|:active|:focus(?:-visible|-within)?(?![-\w])|\[data-fx-hot\]|\[data-fx-play\]")
+# What moves a thing or resizes it (and so moves what is beside it). A colour, a border's colour, a shadow, an outline, a filter
+# and an SVG stroke's width are feedback, not motion.
+MOVES_OR_RESIZES = re.compile(r"transform|translate|scale|rotate|zoom|top|left|right|bottom|inset(-[a-z-]+)?|width|height|"
+                              r"(min|max)-(width|height)|margin(-[a-z-]+)?|padding(-[a-z-]+)?|font|font-size|font-weight|"
+                              r"letter-spacing|line-height|border(-[a-z]+)*-width")
+BORDER_SHORTHAND = re.compile(r"border(-(top|right|bottom|left|block|inline)(-(start|end))?)?")
+A_WIDTH = re.compile(r"\d(px|em|rem|ex|ch|pt|vw|vh)\b|\b(thin|medium|thick)\b")
+SETTING_OFF = ':not([data-reduce-motion="1"])'
+# a selector's first compound when it is the root: html or :root, then attributes and pseudo-classes, with one level of
+# parentheses inside a pseudo-class's own (the Outside English prefix, :root:not(:lang(en)))
+ROOT_COMPOUND = re.compile(r"(?:html|:root)(?:\[[^\]]*\]|:[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?)*")
+
+
+def declarations(body: str) -> list[tuple[str, str]]:
+    """A rule's declarations as (property, value)."""
+    out = []
+    for part in body.split(";"):
+        prop, colon, value = part.partition(":")
+        if colon and prop.strip():
+            out.append((prop.strip().lower(), " ".join(value.split())))
+    return out
+
+
+def is_a_move(prop: str, value: str, moving_variables: set[str]) -> bool:
+    if prop.startswith("--"):
+        return prop in moving_variables
+    return bool(MOVES_OR_RESIZES.fullmatch(prop) or (BORDER_SHORTHAND.fullmatch(prop) and A_WIDTH.search(value)))
+
+
+def js_strings(code: str) -> list[str]:
+    """The double-quoted string literals of a piece of script (its whole-line // comments left out), unescaped."""
+    code = re.sub(r"(?m)^\s*//.*$", "", code)
+    return [re.sub(r"\\(.)", r"\1", s) for s in re.findall(r'"((?:[^"\\]|\\.)*)"', code)]
+
+
+def injected_css() -> dict[str, str]:
+    """The CSS the scripts put in the page: charts.js's STYLE, app.js's BASE_CSS and the rule gates.js writes per accent
+    (its pieces joined: the selector and the custom property it sets)."""
+    charts = re.search(r"var STYLE = \[(.*?)\]\.join\(", read("charts.js"), re.S)
+    base = re.search(r"var BASE_CSS = \[(.*?)\]\.join\(", read("app.js"), re.S)
+    swatch = re.search(r"rules\.push\((.*?)\);", read("themes/gates.js"), re.S)
+    assert charts and base and swatch
+    return {"charts.js": "\n".join(js_strings(charts.group(1))), "app.js": "\n".join(js_strings(base.group(1))),
+            "themes/gates.js": "".join(js_strings(swatch.group(1)))}
+
+
+def page_sheets() -> dict[str, str]:
+    """Every stylesheet of the page (webui/**/*.css, by its path) and the CSS its scripts inject."""
+    sheets = {p.relative_to(WEBUI).as_posix(): p.read_text(encoding="utf-8") for p in sorted(WEBUI.rglob("*.css"))}
+    return {**sheets, **injected_css()}
+
+
+def moving_variables(sheets: dict[str, str]) -> set[str]:
+    """The custom properties that a move reads (var(--x) in a transform, a size, ...): a pointer state that sets one moves too."""
+    found: set[str] = set()
+    for css in sheets.values():
+        for rule in css_rules(css):
+            if rule.is_style_rule:
+                for prop, value in declarations(rule.body):
+                    if is_a_move(prop, value, set()):
+                        found |= set(re.findall(r"var\(\s*(--[\w-]+)", value))
+    return found
+
+
+def pointer_moves(sheets: dict[str, str]) -> list[tuple[str, str, Rule]]:
+    """(sheet, selector, rule) of each pointer-state rule that moves or resizes something, sheet by sheet in source order."""
+    moving = moving_variables(sheets)
+    out = []
+    for name, css in sorted(sheets.items()):
+        for rule in css_rules(css):
+            if rule.is_style_rule and POINTER_STATE.search(rule.header) \
+                    and any(is_a_move(prop, value, moving) for prop, value in declarations(rule.body)):
+                out += [(name, selector, rule) for selector in split_selectors(rule.header)]
+    return out
+
+
+def waits_for_motion(ancestors: tuple[str, ...]) -> bool:
+    """An @media around the rule holds only while the system asks for no reduced motion: it names
+    (prefers-reduced-motion: no-preference) and nothing that would let it hold without that (a comma, or, not)."""
+    return any(a.startswith("@media") and "(prefers-reduced-motion: no-preference)" in a and not re.search(r",|\bor\b|\bnot\b", a)
+               for a in ancestors)
+
+
+def is_guarded(selector: str, rule: Rule) -> bool:
+    root = ROOT_COMPOUND.match(selector)
+    return bool(root) and SETTING_OFF in root.group(0) and waits_for_motion(rule.ancestors)
+
+
+def unguarded_moves(sheets: dict[str, str]) -> list[tuple[str, str]]:
+    return [(name, selector) for name, selector, rule in pointer_moves(sheets) if not is_guarded(selector, rule)]
+
+
+def test_nothing_under_the_pointer_moves_or_resizes_under_reduced_motion() -> None:
+    """A rule on a pointer state (:hover, :active, :focus, :focus-visible, :focus-within, [data-fx-hot], [data-fx-play]) that
+    moves or resizes something sits behind both guards, in every sheet of the page and in the CSS its scripts inject. A move is
+    a transform, translate, scale or rotate, a zoom, a position or an inset, a size, a margin or a padding, a font or its size or
+    weight, letter spacing, line height, or a border's width; or a custom property that one of those reads. Before #120 the
+    lifts, nudge, growth and presses of gates, its switch's knob and the menu nudge of nostromo moved under the setting and
+    the preference alike: they only lost their easing."""
+    injecting = {p.relative_to(WEBUI).as_posix() for p in sorted(WEBUI.rglob("*.js"))
+                 if 'createElement("style")' in p.read_text(encoding="utf-8")}
+    assert injecting == set(injected_css()), f"a script that injects a style has to be read here: {sorted(injecting)}"
+    unguarded = unguarded_moves(page_sheets())
+    assert not unguarded, "moves under reduced motion:\n" + "\n".join(f"{name}: {selector}" for name, selector in unguarded)
+
+
+GATES_MOVING = 'html[data-theme="gates"]:not([data-reduce-motion="1"])'
+NOSTROMO_MOVING = 'html[data-theme="nostromo"]:not([data-reduce-motion="1"])'
+HOVERING = "@media (hover: hover) and (prefers-reduced-motion: no-preference)"
+MOVING = "@media (prefers-reduced-motion: no-preference)"
+# (sheet, the @media around it, selector, declarations): every pointer move of the page, in source order
+MOTION_MOVES = [
+    ("themes/gates.css", MOVING, 'html:not([data-reduce-motion="1"]) .nm-toggle:hover .box::after', "top: 2px; width: 14px; height: 14px"),
+    ("themes/gates.css", MOVING, 'html:not([data-reduce-motion="1"]) .nm-toggle:hover input:checked + .box::after', "left: 21px"),
+    ("themes/gates.motion.css", HOVERING, f"{GATES_MOVING} .nm-card:is(:hover, [data-fx-hot])", "transform: translateY(-2px)"),
+    ("themes/gates.motion.css", HOVERING, f"{GATES_MOVING} .nm-stat:is(:hover, [data-fx-hot])", "transform: translateY(-1px)"),
+    ("themes/gates.motion.css", HOVERING, f"{GATES_MOVING} .nm-menu a:is(:hover, [data-fx-hot])", "transform: translateX(2px)"),
+    ("themes/gates.motion.css", HOVERING, f"{GATES_MOVING} .nm-sw button:is(:hover, [data-fx-hot])", "transform: scale(1.12)"),
+    ("themes/gates.motion.css", MOVING, f"{GATES_MOVING} .nm-card:active", "transform: translateY(-1px) scale(.992)"),
+    ("themes/gates.motion.css", MOVING, f"{GATES_MOVING} .nm-menu a:active", "transform: scale(.985)"),
+    ("themes/gates.motion.css", MOVING, f"{GATES_MOVING} :is(.nm-btn, .nm-refresh):active", "transform: scale(.97)"),
+    ("themes/gates.motion.css", MOVING, f"{GATES_MOVING} .nm-sw button:active", "transform: scale(.94)"),
+    ("themes/nostromo.motion.css", HOVERING, f"{NOSTROMO_MOVING} .nm-menu a:is(:hover, [data-fx-hot])", "transform: translateX(1px)"),
+]
+
+
+def test_with_motion_the_pointer_moves_what_it_always_did() -> None:
+    """With motion each look moves exactly what it moved before #120 (which only put the moves behind the guards): in gates
+    the card's 2 px lift, the stat tile's 1 px, the menu link's 2 px nudge, the swatch's growth, the presses, the switch's knob
+    growing from 12 to 14 px; in nostromo the menu link's 1 px nudge. A hover move only where a pointer can hover, and the
+    presses after the hover moves: both have the same specificity, so a press still wins over a lift."""
+    found = [(name, " ".join(rule.ancestors), selector, "; ".join(f"{p}: {v}" for p, v in declarations(rule.body)))
+             for name, selector, rule in pointer_moves(page_sheets())]
+    assert found == MOTION_MOVES
+
+
+SWATCH_FILL = "var(--g-swatch, var(--track))"
+
+
+def test_reduced_motion_keeps_the_hover_look_outside_the_guard() -> None:
+    """Under reduced motion the pointer still gets an answer, at once. The guards hold moves only, never a look (a colour, a
+    border, a shadow, a filter): the gates card still takes its shadow and border, the nostromo card its brightness. Where a
+    move was the only answer, the gates accent swatches in the sidebar and accent tiles in Settings (they grow or shrink, nothing
+    else of theirs changes), reduced motion gives them a colour instead, the buttons' hover and press mixes of the text colour
+    put into their own colour: on hover and on press, under the setting and under the system's preference, and never with
+    motion."""
+    sheets = page_sheets()
+    moving = moving_variables(sheets)
+    for name, css in sheets.items():
+        for rule in css_rules(css):
+            if rule.is_style_rule and POINTER_STATE.search(rule.header) \
+                    and (waits_for_motion(rule.ancestors) or SETTING_OFF in rule.header):
+                stray = [prop for prop, value in declarations(rule.body) if not is_a_move(prop, value, moving)]
+                assert not stray, (name, rule.header, stray)
+
+    def looks(name: str, selector: str) -> dict[str, str]:
+        """The declarations of the rule with that selector that holds under reduced motion too."""
+        rules = [r for r in css_rules(sheets[name]) if r.is_style_rule and r.header == selector
+                 and not any("prefers-reduced-motion" in a for a in r.ancestors) and "data-reduce-motion" not in r.header]
+        assert len(rules) == 1, (name, selector, len(rules))
+        return dict(declarations(rules[0].body))
+
+    card = looks("themes/gates.motion.css", 'html[data-theme="gates"] .nm-card:is(:hover, [data-fx-hot])')
+    assert "box-shadow" in card and "border-color" in card
+    assert "filter" in looks("themes/nostromo.motion.css", 'html[data-theme="nostromo"] .nm-card:is(:hover, [data-fx-hot])')
+
+    gates = [r for r in css_rules(sheets["themes/gates.css"]) if r.is_style_rule]
+    buttons = {r.header: dict(declarations(r.body)) for r in gates if not r.ancestors}
+    hover = buttons[".nm-btn:hover, .nm-refresh:hover"]["background"]
+    press = buttons[".nm-btn:active, .nm-refresh:active"]["background"]
+    assert "var(--surface-alt)" in hover and "var(--surface-alt)" in press and hover != press
+    for state, mix in ((":hover", hover), (":active", press)):
+        colour = mix.replace("var(--surface-alt)", SWATCH_FILL)
+        for thing in (f".nm-sw button{state}", f".nm-variants .nm-btn{state}::before"):
+            setting = f'html[data-reduce-motion="1"][data-g-swatches] {thing}'
+            system = f"html[data-g-swatches] {thing}"
+            for selector, ancestors in ((setting, ()), (system, ("@media (prefers-reduced-motion: reduce)",))):
+                found = [r for r in gates if r.ancestors == ancestors and selector in split_selectors(r.header)]
+                assert len(found) == 1 and declarations(found[0].body) == [("background", colour)], (selector, found and found[0].body)
+    # never with motion: a pointer state that colours a round swatch or an accent tile holds only under one of the guards
+    for rule in gates:
+        for selector in split_selectors(rule.header):
+            if "[data-g-swatches]" in selector and POINTER_STATE.search(selector):
+                assert selector.startswith('html[data-reduce-motion="1"]') \
+                    or "@media (prefers-reduced-motion: reduce)" in rule.ancestors, selector
+
+
+GATES_SHEET_SCOPE = 'html[data-theme="gates"]'
+
+
+def test_the_reduced_motion_check_finds_each_unguarded_move() -> None:
+    """The check of test_nothing_under_the_pointer_moves_or_resizes_under_reduced_motion, on copies of the sheets in memory (no
+    file is written), each with one rule more: it finds exactly that rule's selector (what it finds on the copy less what it
+    finds on the sheets, so this holds whatever the sheets are), and nothing for a rule that is guarded right or only gives
+    feedback."""
+    base = page_sheets()
+    before = Counter(unguarded_moves(base))
+
+    def found(name: str, extra: str) -> list[tuple[str, str]]:
+        return sorted((Counter(unguarded_moves({**base, name: base[name] + "\n" + extra + "\n"})) - before).elements())
+
+    g, motion, gates = GATES_SHEET_SCOPE, "themes/gates.motion.css", "themes/gates.css"
+    stat = f"{g} .nm-stat:is(:hover, [data-fx-hot])"
+    assert found(motion, f"{HOVERING} {{ {stat} {{ transform: translateY(-1px); }} }}") == [(motion, stat)]   # no setting guard
+    press = f"{GATES_MOVING} .nm-card:active"
+    assert found(motion, f"{press} {{ transform: scale(.99); }}") == [(motion, press)]                       # no media
+    link = f'{g} :not([data-reduce-motion="1"]) .nm-menu a:is(:hover, [data-fx-hot])'
+    assert found(motion, f"{HOVERING} {{ {link} {{ transform: translateX(2px); }} }}") == [(motion, link)]    # not on the root
+    card = f"{GATES_MOVING} .nm-card:is(:hover, [data-fx-hot])"
+    for media in ("@media (hover: hover), (prefers-reduced-motion: no-preference)",                          # holds without it
+                  "@media not all and (prefers-reduced-motion: no-preference)",
+                  "@media (hover: hover) or (prefers-reduced-motion: no-preference)"):
+        assert found(motion, f"{media} {{ {card} {{ transform: translateY(-2px); }} }}") == [(motion, card)], media
+    night_city = "themes/night_city.css"
+    assert found(night_city, ".nm-btn:focus-visible { transform: scale(1.02); }") == [(night_city, ".nm-btn:focus-visible")]
+    for declaration in ("border-width: 2px", "border: 2px solid var(--g-accent)", "font-weight: 600", "font: 600 14px/20px serif",
+                        "margin-left: 2px", "min-height: 40px", "inset-inline-start: 1px", "letter-spacing: .02em"):
+        assert found(gates, f".nm-seg button:hover {{ {declaration}; }}") == [(gates, ".nm-seg button:hover")], declaration
+    lift = ".nm-stat { translate: 0 var(--g-lift, 0); }\n.nm-stat:hover { --g-lift: -1px; }"
+    assert found(gates, lift) == [(gates, ".nm-stat:hover")]                                                   # through a variable
+    assert found("charts.js", ".mon-col:hover .mon-mark{transform:scaleY(1.05)}") == [("charts.js", ".mon-col:hover .mon-mark")]
+    assert found("app.js", ".nm-cells:hover{height:12px}") == [("app.js", ".nm-cells:hover")]
+    # guarded right (the Outside English prefix too), or feedback only: nothing
+    assert found(motion, f"{HOVERING} {{ {card} {{ transform: translateY(-2px); }} }}") == []
+    outside_english = ':root:not(:lang(en)):not([data-reduce-motion="1"]) .nm-menu a:hover'
+    assert found(gates, f"{MOVING} {{ {outside_english} {{ padding-left: 14px; }} }}") == []
+    feedback = "color: var(--text); border-color: var(--g-accent); box-shadow: 0 0 0 1px var(--g-accent); outline-width: 2px"
+    assert found(gates, f".nm-seg button:hover {{ {feedback}; filter: brightness(1.1); --oc: var(--g-accent); }}") == []
+    assert found("charts.js", ".mon-dot.mon-item:hover{stroke-width:3}") == []
 
 
 # ── What may loop, fill, animate ──────────────────────────────────────────────────

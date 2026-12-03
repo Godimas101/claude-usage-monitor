@@ -476,10 +476,13 @@ html[data-g-icons] .nm-refresh::before { content: "\E72C"; font: 400 12px/1 var(
 .nm-toggle .lbl { order: -1; min-width: 28px; text-align: right; font: 400 14px/20px var(--g-font); letter-spacing: 0; color: var(--text); }
 .nm-toggle .box { position: relative; flex: none; width: 40px; height: 20px; border-radius: 10px; border: 1px solid var(--g-stroke); background: transparent; transition: background-color .1s, border-color .1s; }
 .nm-toggle .box::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--g-stroke); transition: left .1s, width .1s, height .1s, top .1s; }
-.nm-toggle:hover .box::after { top: 2px; width: 14px; height: 14px; }
 .nm-toggle input:checked + .box { background: var(--g-accent); border-color: var(--g-accent); }
 .nm-toggle input:checked + .box::after { left: 23px; background: var(--g-on-accent); }
-.nm-toggle:hover input:checked + .box::after { left: 21px; }
+/* the knob grows under the pointer only with motion (#120): under reduce motion it keeps its size */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="1"]) .nm-toggle:hover .box::after { top: 2px; width: 14px; height: 14px; }
+  html:not([data-reduce-motion="1"]) .nm-toggle:hover input:checked + .box::after { left: 21px; }
+}
 .nm-toggle input:focus-visible + .box { outline: 2px solid var(--g-focus); outline-offset: 2px; }
 .nm-toggle input:disabled ~ .box, .nm-toggle input:disabled ~ .lbl { opacity: .5; }
 
@@ -723,6 +726,19 @@ html[data-g-swatches] .nm-variants .nm-btn[aria-pressed="true"]::before { box-sh
 /* reduced motion: nothing moves */
 html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[data-reduce-motion="1"] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* With motion the sidebar's accent swatches grow under the pointer and shrink when pressed, and Settings' accent tiles shrink
+   when pressed (gates.motion.css); nothing else of theirs changes. Under reduce motion they take the buttons' hover and press
+   colours instead, mixed into their own (#120). */
+html[data-reduce-motion="1"][data-g-swatches] .nm-sw button:hover,
+html[data-reduce-motion="1"][data-g-swatches] .nm-variants .nm-btn:hover::before { background: color-mix(in srgb, var(--g-swatch, var(--track)) 94%, var(--text)); }
+html[data-reduce-motion="1"][data-g-swatches] .nm-sw button:active,
+html[data-reduce-motion="1"][data-g-swatches] .nm-variants .nm-btn:active::before { background: color-mix(in srgb, var(--g-swatch, var(--track)) 88%, var(--text)); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-g-swatches] .nm-sw button:hover,
+  html[data-g-swatches] .nm-variants .nm-btn:hover::before { background: color-mix(in srgb, var(--g-swatch, var(--track)) 94%, var(--text)); }
+  html[data-g-swatches] .nm-sw button:active,
+  html[data-g-swatches] .nm-variants .nm-btn:active::before { background: color-mix(in srgb, var(--g-swatch, var(--track)) 88%, var(--text)); }
+}
 
 /* Outside English (#98, owner question 1), as the owner decided on #98: a line longer than its room wraps and its box grows; the
    translator writes a short form to the room its key's note gives. This look's card metas drop below the title in every

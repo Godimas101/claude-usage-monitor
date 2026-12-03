@@ -88,7 +88,8 @@ html[data-theme="nostromo"] .nm-chart-host[data-fx-pend="chart"]::before {
 }
 html[data-theme="nostromo"] svg.mon-spark[data-fx-pend="chart"] { opacity: .45; }
 
-/* ── hover: phosphor brightens, the card settles by 1 px (down, up, home: 200 ms, no spring). Only where a pointer can hover. ── */
+/* ── hover: phosphor brightens, the card settles by 1 px (down, up, home: 200 ms, no spring). Only where a pointer can hover;
+   the menu's nudge only with motion (below). ── */
 html[data-theme="nostromo"] .nm-card { transition: filter 120ms steps(3, end); }
 html[data-theme="nostromo"] .nm-card :is(.nm-big, .nm-h1) { transition: text-shadow 140ms steps(4, end); }
 html[data-theme="nostromo"] .nm-menu a { transition: color 90ms steps(2, end), transform 90ms steps(2, end), text-shadow 120ms steps(3, end); }
@@ -104,9 +105,12 @@ html[data-theme="nostromo"] .nm-main.fx-quiet .nm-card, html[data-theme="nostrom
   html[data-theme="nostromo"] .nm-card:is(:hover, [data-fx-hot]) .nm-big { text-shadow: 0 0 2px var(--glow), 0 0 20px var(--glow); }
   html[data-theme="nostromo"] .nm-main:not(.fx-run):not(.fx-quiet) .nm-card[data-fx-play] { animation: nmx-settle 200ms ease-out 1; }
   html[data-theme="nostromo"] .nm-menu a:hover { color: var(--hot); text-shadow: 0 0 8px var(--glow); }
-  html[data-theme="nostromo"] .nm-menu a:is(:hover, [data-fx-hot]) { transform: translateX(1px); }
   html[data-theme="nostromo"] .nm-menu a.on:hover { text-shadow: none; }
   html[data-theme="nostromo"] :is(.nm-refresh, .nm-sw button):hover { text-shadow: 0 0 6px var(--glow); }
+}
+/* The nudge (#120): only with motion. Under reduce motion (the setting or the system's preference) the link still lights. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html[data-theme="nostromo"]:not([data-reduce-motion="1"]) .nm-menu a:is(:hover, [data-fx-hot]) { transform: translateX(1px); }
 }
 @keyframes nmx-settle { 0% { transform: translateY(1px); } 45% { transform: translateY(-1px); } 100% { transform: translateY(0); } }
 html[data-theme="nostromo"] :is(.nm-menu a, .nm-sw button, .nm-refresh):active { filter: brightness(1.3); }
