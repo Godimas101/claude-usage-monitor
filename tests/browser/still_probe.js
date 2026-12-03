@@ -4,7 +4,8 @@
 //
 // Not part of the pytest run (it needs Playwright for node and a Chromium). It starts the dev server itself, on a throwaway
 // settings folder (USAGE_MONITOR_DEV_INSTANCE=1, USAGE_MONITOR_APPDATA_DIR in the temp folder, removed at the end: never your
-// real settings or data), and drives the real dashboard.
+// real settings or data) and with --offline (a made-up supporters list, so it never leaves 127.0.0.1, #121), and drives the
+// real dashboard.
 //
 //   NODE_PATH=<folder with node_modules/playwright> node tests/browser/still_probe.js [options]
 //
@@ -92,7 +93,7 @@ function parseLook(spec) {
 function startServer() {
   return new Promise((resolve, reject) => {
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: APPDATA, PYTHONUNBUFFERED: '1' });
-    const child = spawn(process.env.PYTHON || 'python', ['-m', 'usage_monitor.ui.devserver', '--port', String(PORT), '--scenario', 'normal'],
+    const child = spawn(process.env.PYTHON || 'python', ['-m', 'usage_monitor.ui.devserver', '--port', String(PORT), '--scenario', 'normal', '--offline'],
       { cwd: REPO, env, windowsHide: true });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('dev server did not print its address: ' + buf)); }, 60000);
