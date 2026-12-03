@@ -27,6 +27,7 @@ from typing import Any
 
 import pytest
 
+import net_guard
 from usage_monitor.data import analytics, usage_api
 from usage_monitor.data import models as m
 from usage_monitor.data.pricing import Pricing
@@ -971,7 +972,8 @@ def test_main_fetches_the_live_list_unless_offline(monkeypatch: pytest.MonkeyPat
 
 
 def test_every_command_line_dev_server_a_test_or_probe_starts_is_offline() -> None:
-    """A dev server started as a process of its own has no network guard (tests/net_guard.py guards this one), so every
+    """A dev server started as a process of its own is outside this process's network guard: the two the tests start run
+    under one of their own (``python tests/net_guard.py -m ...``, checked when they run), the probes' have none. So every
     start of ``-m`` and the dev server's module in tests/ (Python) and tests/browser/ (the probes) passes --offline. A
     reading of the source: the run-time half is the two tests above. The module's name is built here, so this test is
     not a start it finds; a new start fails the count, to be looked at."""
@@ -1034,8 +1036,8 @@ def test_the_devserver_process_serves_a_database_copy_with_a_theme(tmp_path: Pat
         port = probe.getsockname()[1]
     env = dict(os.environ, **REAL_PROFILE_ENV, USAGE_MONITOR_APPDATA_DIR=str(tmp_path / "dev"))
     env.pop("USAGE_MONITOR_DEV_INSTANCE", None)
-    child = subprocess.Popen(
-        [sys.executable, "-m", "usage_monitor.ui.devserver", "--port", str(port), "--db", str(path),
+    child = subprocess.Popen(                          # under tests/net_guard.py, which names each step it refuses
+        [sys.executable, net_guard.__file__, "-m", "usage_monitor.ui.devserver", "--port", str(port), "--db", str(path),
          "--theme", "gates/blue-light", "--offline"],
         env=env, cwd=str(Path(__file__).resolve().parents[1]), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))        # python is a console program: no window
@@ -1054,3 +1056,4 @@ def test_the_devserver_process_serves_a_database_copy_with_a_theme(tmp_path: Pat
     finally:
         child.terminate()
         child.wait(timeout=10)
+    assert net_guard.child_refusals(child.stderr.read().decode("utf-8", "replace")) == []    # the guard was on: no step off

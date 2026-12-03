@@ -2,49 +2,66 @@
 
 The suite is offline: every server a test starts listens on 127.0.0.1, and every request a test makes goes there. While
 this module is installed (tests/conftest.py installs it for the whole run, tests/english_left.py in the English scan's
-child too) every step off loopback is refused before it happens, whoever takes it: a test, a helper, a server's thread or
-the app code a test runs.
+child, and ``python tests/net_guard.py -m MODULE`` in a child of its own) each step off loopback below is refused before
+it happens, whoever takes it: a test, a helper, a server's thread or the app code a test runs.
 
 - A name lookup (``socket.getaddrinfo``, ``gethostbyname``, ``gethostbyname_ex``) raises ``socket.gaierror``, a reverse
-  one (``gethostbyaddr``) ``socket.herror``. ``socket.create_connection``, and so ``http.client`` and ``urllib``, looks
-  the name up first, so a request is refused at its lookup.
+  one ``socket.herror`` (``gethostbyaddr``) or ``socket.gaierror`` (``getnameinfo``, whatever its flags).
+  ``socket.create_connection``, and so ``http.client`` and ``urllib``, looks the name up first, so a request is refused
+  at its lookup.
 - A connection (``socket.socket.connect``) raises ``ConnectionRefusedError``; ``connect_ex`` returns ``ECONNREFUSED``.
 - A datagram (``sendto``) raises ``PermissionError``, and so does a bind to any address but loopback's: ``""``,
   ``0.0.0.0`` and ``::`` too (a port open to the network also asks for the firewall).
 - ``webbrowser.open``, ``open_new`` and ``open_new_tab`` of a page whose host is not loopback open nothing and return
   False.
-- Proxies are off (``urllib.request.getproxies`` answers ``{}``), so a proxy set on this PC, on loopback or not, never
-  carries a request out, and a refused request names its own host.
+- Proxies are off: ``urllib.request.getproxies`` answers ``{}``, so an opener built from then on has none, and urlopen's
+  default opener is built again. An opener built earlier still holds this PC's proxies, so ``Request.set_proxy``, which
+  every proxied urllib request calls, refuses one whose own host is not loopback (``urllib.error.URLError``). So a proxy
+  set on this PC, on loopback or not, never carries a urllib request out, and a refusal names the request's own host.
 
 Loopback is 127.0.0.0/8, ``::1``, ``localhost`` and a lookup with no host. Only IPv4 and IPv6 sockets are judged.
 
 Each refusal is also recorded in ``violations``: "tests/test_x.py:12: a name lookup of 'example.com'", the first frame
-outside the socket machinery and this module. conftest.py turns a refusal into a failure of the test that was running, since
-the code under test may swallow the error (the supporters list turns any failure into a 200 that holds the reason).
+outside the socket machinery and this module. conftest.py turns a refusal into a failure of the test that was running, or
+of the run when no test was, since the code under test may swallow the error (the supporters list turns any failure into
+a 200 that holds the reason).
 
-What it cannot see: other processes (node, a browser, WebView2, a Python child that does not install it; every dev server a
-test or probe starts on the command line passes ``--offline`` instead, which tests/test_devserver.py holds), asyncio's
-proactor connecting a numeric address (no code here does), ``webbrowser.get(...).open`` and a page opened through the shell.
+A child Python started as ``python tests/net_guard.py -m MODULE ARG...`` (run_child) runs MODULE as ``python -m`` from
+the repo would, under this guard: it writes GUARD_ON to its stderr first, then each refusal as it happens (ECHO and the
+line), and its parent reads them with child_refusals once it ended. The two dev servers the tests start run so.
+
+What it cannot see: other processes (node, a browser, WebView2, a Python child that neither installs it nor is started
+through this file; the probes' dev servers pass ``--offline`` instead, which tests/test_devserver.py holds), asyncio's
+proactor connecting a numeric address, ``socket.socket.sendmsg`` (Windows' Python has none), a proxy on loopback asked
+by hand (http.client's ``set_tunnel``; no code here does any of these three), ``webbrowser.get(...).open`` and a page
+opened through the shell.
 """
 from __future__ import annotations
 
 import contextlib
 import errno
 import ipaddress
+import runpy
 import socket
+import sys
 import traceback
 import types
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 # One line per refusal, in order.
 violations: list[str] = []
 
-_REPO = Path(__file__).resolve().parent.parent.as_posix().lower() + "/"
+GUARD_ON = "NET_GUARD on"                 # what a child started through this file writes to its stderr first
+ECHO = "NET_GUARD refused: "              # and before each refusal, as it happens
+
+REPO = Path(__file__).resolve().parent.parent
+_REPO = REPO.as_posix().lower() + "/"
 _LOOPBACK_NAMES = frozenset({"localhost", "localhost."})
 # Frames that are the machinery between the caller and the socket, never the caller.
 _MACHINERY_FILES = ("/socket.py", "/ssl.py", "/selectors.py", "/socketserver.py", "/http/client.py", "/http/server.py",
@@ -56,13 +73,15 @@ _MACHINERY_FOLDERS = ("/asyncio/", "/concurrent/futures/")
 _originals: types.MappingProxyType[str, Any] = types.MappingProxyType({
     "getaddrinfo": socket.getaddrinfo, "gethostbyname": socket.gethostbyname,
     "gethostbyname_ex": socket.gethostbyname_ex, "gethostbyaddr": socket.gethostbyaddr,
+    "getnameinfo": socket.getnameinfo,
     "connect": socket.socket.connect, "connect_ex": socket.socket.connect_ex, "sendto": socket.socket.sendto,
     "bind": socket.socket.bind,
     "open": webbrowser.open, "open_new": webbrowser.open_new, "open_new_tab": webbrowser.open_new_tab,
-    "getproxies": urllib.request.getproxies,
+    "set_proxy": urllib.request.Request.set_proxy, "getproxies": urllib.request.getproxies,
 })
 _real: dict[str, Callable[..., Any]] = {name: call for name, call in _originals.items() if name != "getproxies"}
 _installed = False
+_echo: TextIO | None = None              # where install(echo=...) also writes each refusal
 
 
 def _loopback(host: Any) -> bool:
@@ -102,6 +121,9 @@ def _where() -> str:
 def _refuse(what: str) -> str:
     message = f"{_where()}: {what}"
     violations.append(message)
+    if _echo is not None:
+        _echo.write(f"{ECHO}{message}\n")
+        _echo.flush()
     return "the tests never leave 127.0.0.1 (tests/net_guard.py refused it): " + message
 
 
@@ -129,6 +151,13 @@ def gethostbyaddr(host: Any) -> Any:
     if not _loopback(host):
         raise socket.herror(socket.EAI_NONAME, _refuse(f"a reverse lookup of {host!r}"))
     return _real["gethostbyaddr"](host)
+
+
+def getnameinfo(sockaddr: Any, flags: Any) -> Any:
+    host = _host(sockaddr)
+    if not _loopback(host):
+        raise socket.gaierror(socket.EAI_NONAME, _refuse(f"a reverse lookup of {host!r}"))
+    return _real["getnameinfo"](sockaddr, flags)
 
 
 def connect(self: socket.socket, address: Any) -> Any:
@@ -187,6 +216,16 @@ def open_page_new_tab(url: Any) -> Any:
     return _real["open_new_tab"](url)
 
 
+def set_proxy(self: urllib.request.Request, host: Any, *args: Any, **kwargs: Any) -> Any:
+    """Request.set_proxy: a request an opener built before install() would still send through a proxy (its ProxyHandler
+    kept this PC's proxies) is refused unless its own host is loopback."""
+    target = urllib.parse.urlsplit(self.full_url).hostname
+    if target is None or not _loopback(target):
+        raise urllib.error.URLError(ConnectionRefusedError(
+            errno.ECONNREFUSED, _refuse(f"a proxied request to {target!r} via {host!r}")))
+    return _real["set_proxy"](self, host, *args, **kwargs)
+
+
 def no_proxies() -> dict[str, str]:
     """urllib.request.getproxies while the guard is installed: no proxy, whatever this PC has set."""
     return {}
@@ -195,20 +234,25 @@ def no_proxies() -> dict[str, str]:
 _WRAPPERS: dict[str, tuple[Any, str, Callable[..., Any]]] = {
     "getaddrinfo": (socket, "getaddrinfo", getaddrinfo), "gethostbyname": (socket, "gethostbyname", gethostbyname),
     "gethostbyname_ex": (socket, "gethostbyname_ex", gethostbyname_ex),
-    "gethostbyaddr": (socket, "gethostbyaddr", gethostbyaddr),
+    "gethostbyaddr": (socket, "gethostbyaddr", gethostbyaddr), "getnameinfo": (socket, "getnameinfo", getnameinfo),
     "connect": (socket.socket, "connect", connect), "connect_ex": (socket.socket, "connect_ex", connect_ex),
     "sendto": (socket.socket, "sendto", sendto), "bind": (socket.socket, "bind", bind),
     "open": (webbrowser, "open", open_page), "open_new": (webbrowser, "open_new", open_page_new),
     "open_new_tab": (webbrowser, "open_new_tab", open_page_new_tab),
+    "set_proxy": (urllib.request.Request, "set_proxy", set_proxy),
     "getproxies": (urllib.request, "getproxies", no_proxies),
 }
 
 
 # ── Installing ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def install() -> None:
-    """Start refusing every step off loopback, and turn proxies off. Safe to repeat."""
-    global _installed
+def install(echo: TextIO | None = None) -> None:
+    """Start refusing every step off loopback, and turn proxies off. Safe to repeat. ``echo`` also gets each refusal as it
+    happens (ECHO and the line): a child's stderr, which its parent reads, since a child stopped by terminate() runs no
+    code at its end."""
+    global _installed, _echo
+    if echo is not None:
+        _echo = echo
     if _installed:
         return
     for owner, name, wrapper in _WRAPPERS.values():
@@ -218,13 +262,14 @@ def install() -> None:
 
 
 def uninstall() -> None:
-    global _installed
+    global _installed, _echo
     if not _installed:
         return
     for key, (owner, name, _wrapper) in _WRAPPERS.items():
         setattr(owner, name, _originals[key])
     urllib.request._opener = None        # type: ignore[attr-defined]
     _installed = False
+    _echo = None
 
 
 def installed() -> bool:
@@ -244,7 +289,8 @@ def fail_if_refused_since(mark: int) -> None:
 
 @contextlib.contextmanager
 def refusals() -> Iterator[list[str]]:
-    """For the tests of this guard: the refusals inside the block are handed back and do not count against the test."""
+    """For a test that steps off loopback on purpose (with conftest.py's ``guarded``): the refusals inside the block are
+    handed back and do not count against the test. Without it, conftest.py fails the test at its end for each one."""
     start = len(violations)
     caught: list[str] = []
     try:
@@ -252,3 +298,35 @@ def refusals() -> Iterator[list[str]]:
     finally:
         caught.extend(violations[start:])
         del violations[start:]
+
+
+# ── A child of its own ───────────────────────────────────────────────────────────────────────────────────────────────
+
+def run_child(argv: list[str]) -> None:
+    """``python tests/net_guard.py -m MODULE ARG...``: MODULE runs as ``python -m MODULE ARG...`` from the repo would, with
+    this guard installed and echoing to stderr, after GUARD_ON there."""
+    if len(argv) < 2 or argv[0] != "-m":
+        raise SystemExit("usage: python tests/net_guard.py -m MODULE [ARG...]")
+    install(echo=sys.stderr)
+    if not installed():
+        raise SystemExit("tests/net_guard.py could not install itself")
+    sys.stderr.write(GUARD_ON + "\n")
+    sys.stderr.flush()
+    sys.path[0] = str(REPO)              # python -m puts the folder it runs in first (the repo), not this file's folder
+    sys.argv[:] = argv[1:]
+    runpy.run_module(argv[1], run_name="__main__", alter_sys=True)
+
+
+def child_refusals(stderr: str) -> list[str]:
+    """The refusals a child started through this file wrote to its ``stderr``, read once it ended. Raises AssertionError
+    when it never wrote GUARD_ON: a child the guard was not installed in must not pass as one that stepped nowhere."""
+    lines = stderr.splitlines()
+    if GUARD_ON not in lines:
+        raise AssertionError(f"the child never said tests/net_guard.py was on in it (started without it?):\n{stderr[-2000:]}")
+    return [line[len(ECHO):] for line in lines if line.startswith(ECHO)]
+
+
+if __name__ == "__main__":
+    import net_guard     # this file again, by the name every other module imports it by (its folder is sys.path[0])
+
+    net_guard.run_child(sys.argv[1:])

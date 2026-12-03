@@ -3,7 +3,9 @@
 
 Every child process a test starts, or the code under test starts, carries creationflags=CREATE_NO_WINDOW, and nothing a test
 runs leaves 127.0.0.1. This installs both checks for the whole run and fails the test that was running when a start or a
-step off loopback was refused, even when the code under test swallowed the exception.
+step off loopback was refused, even when the code under test swallowed the exception. A step off loopback refused while
+no test ran (collection, a module or session fixture's set-up or tear-down, a thread after its test ended) fails the run
+at its end.
 """
 from __future__ import annotations
 
@@ -46,13 +48,56 @@ def no_console_window_was_opened() -> Iterator[None]:
     console_guard.fail_if_refused_since(mark)
 
 
+class _Outside:
+    """The steps off loopback refused while no test ran (#121): each test's no_connection_left_loopback marks where it
+    started and ended in net_guard.violations, and what lies between two tests, or after the last, is outside."""
+
+    def __init__(self) -> None:
+        self.end = 0                     # len(net_guard.violations) when the last test ended
+        self.refused: list[str] = []
+
+    def test_starts(self) -> int:
+        mark = len(net_guard.violations)
+        self.refused.extend(net_guard.violations[self.end:mark])
+        self.end = mark
+        return mark
+
+    def test_ends(self) -> None:
+        self.end = len(net_guard.violations)
+
+    def run_ends(self) -> list[str]:
+        self.test_starts()
+        return self.refused
+
+
+OUTSIDE = _Outside()
+
+
 @pytest.fixture(autouse=True)
 def no_connection_left_loopback() -> Iterator[None]:
     """A step off 127.0.0.1 that tests/net_guard.py refused while the test ran fails it (#121), on whatever thread it was
-    taken, even when the code under test swallowed the error."""
-    mark = len(net_guard.violations)
+    taken, even when the code under test swallowed the error. One refused while no test ran fails the run at its end
+    (pytest_sessionfinish)."""
+    mark = OUTSIDE.test_starts()
     yield
+    OUTSIDE.test_ends()
     net_guard.fail_if_refused_since(mark)
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """A step off 127.0.0.1 refused while no test ran fails the run (#121); pytest_terminal_summary names each."""
+    if OUTSIDE.run_ends() and session.exitstatus in (pytest.ExitCode.OK, pytest.ExitCode.NO_TESTS_COLLECTED):
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def pytest_terminal_summary(terminalreporter: Any, exitstatus: int, config: pytest.Config) -> None:
+    """Names each step off 127.0.0.1 refused while no test ran (#121): the summary line counts only the tests."""
+    if not OUTSIDE.refused:
+        return
+    terminalreporter.write_sep("=", "a step off 127.0.0.1 outside any test (a fixture's set-up or tear-down, collection, "
+                                    "a late thread): the run fails (tests/net_guard.py)", red=True)
+    for line in OUTSIDE.refused:
+        terminalreporter.write_line(f"  {line}", red=True)
 
 
 # ── For the tests that step off loopback on purpose (#121) ───────────────────────────────────────────────────────────
@@ -74,6 +119,8 @@ def _plainly_loopback(host: Any) -> bool:
 
 
 def _target(name: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+    if name == "set_proxy":                      # the request's own host
+        return urllib.parse.urlsplit(args[0].full_url).hostname
     if name in ("connect", "connect_ex", "bind"):
         address = args[1]
     elif name == "sendto":
@@ -104,7 +151,9 @@ def guarded(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     judged to stay on loopback is replaced by a stub that lets a loopback target through (a browser is never opened) and
     raises AssertionError for anything else, and urlopen's default opener has no proxy. So a fault in the guard meets a
     stub, never the network, and a proxy on this PC never carries the request. Returns one line per call a stub saw, a
-    call off loopback starting with OFF_LOOPBACK (code under test may swallow the stub's AssertionError)."""
+    call off loopback starting with OFF_LOOPBACK (code under test may swallow the stub's AssertionError).
+    The guard still records each step it refuses, and no_connection_left_loopback fails the test at its end for each: wrap
+    the deliberate steps in ``net_guard.refusals()``, which hands them back (and lets the test assert on them)."""
     assert net_guard.installed(), "tests/net_guard.py is not installed (tests/conftest.py installs it for the run)"
     reached: list[str] = []
     for name in list(net_guard._real):

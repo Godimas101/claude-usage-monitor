@@ -39,6 +39,7 @@ from typing import Any
 
 import pytest
 
+import net_guard
 from usage_monitor import i18n
 from usage_monitor.agent import guard as agent_guard
 from usage_monitor.agent import sessions as agent_sessions
@@ -6585,7 +6586,7 @@ def test_devserver_process_answers_on_loopback(tmp_path: Path) -> None:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     env = dict(os.environ, **REAL_PROFILE_ENV, USAGE_MONITOR_APPDATA_DIR=str(tmp_path / "dev"))
-    child = subprocess.Popen([sys.executable, "-m", "usage_monitor.ui.devserver", "--port", str(port),
+    child = subprocess.Popen([sys.executable, net_guard.__file__, "-m", "usage_monitor.ui.devserver", "--port", str(port),
                               "--scenario", "warning", "--offline"], env=env, cwd=str(Path(__file__).resolve().parents[1]),
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     try:
@@ -6600,3 +6601,4 @@ def test_devserver_process_answers_on_loopback(tmp_path: Path) -> None:
     finally:
         child.terminate()
         child.wait(timeout=10)
+    assert net_guard.child_refusals(child.stderr.read().decode("utf-8", "replace")) == []    # the guard was on: no step off

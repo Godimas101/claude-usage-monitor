@@ -105,7 +105,7 @@ python main.py            (console: Ctrl+C quits, errors print)     or    launch
 ## Tests
 
 - `python -m pytest` — offline and fast; what CI (`tests.yml`, Windows, Python 3.14) runs. Offline is enforced:
-  `tests/net_guard.py` fails a test that used the network off 127.0.0.1, even if the error was swallowed (#121).
+  `tests/net_guard.py` fails a test that left 127.0.0.1, even if swallowed, and the run for a step outside tests (#121).
 - `USAGE_MONITOR_UI_TESTS=1 python -m pytest` — adds the tests that create real windows, tray icons or
   processes. They need an interactive desktop, park widgets off-screen and use a fake data service.
   A new test that opens a window, a tray icon or a process must be gated the same way.

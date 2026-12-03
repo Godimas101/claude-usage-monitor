@@ -445,7 +445,9 @@ catalog key (`i18n._KEY`), which is what a build without its catalog files would
   it, so a test pins the date (the command line uses the time quantised to the minute).
   About's supporters list (#121): `make_server` serves `DEV_SUPPORTERS`, a made-up list, unless `live_supporters=True`;
   the command line fetches the live list, as the app does, unless `--offline`. Every test and probe gets the made-up
-  list (the dev servers they start on the command line pass `--offline`), so nothing they start leaves 127.0.0.1.
+  list (the dev servers they start on the command line pass `--offline`), so nothing they start leaves 127.0.0.1. The
+  two a test starts also run under `tests/net_guard.py` (`python tests/net_guard.py -m usage_monitor.ui.devserver`),
+  which names each step off loopback it refuses on their stderr, and the test fails on any.
   `--update-demo [ok|stall|fail|unknown]` (#58; `ok` when no mode is named) offers a made-up release, 9.9.9, that
   installs in place (the banner and Settings → System offer it). *Install update* runs a made-up update
   (`devserver.UpdateDemo`): a timer fills a real `update_check.UpdateProgress` (21 MB in 64 KB blocks over about 12 s) and
