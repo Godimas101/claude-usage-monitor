@@ -6582,3 +6582,78 @@ def test_english_on_a_french_page_is_marked_on_the_statistics_pages(page_words: 
         assert found, key                                                   # the figures are there to read
         words = [text for text in found if {word.lower() for word in re.findall(r"[A-Za-z]{4,}", text)} & english]
         assert not words, (key, words)
+
+
+# ── A running update in the update banner (#114) ──────────────────────────────────
+
+# A running update as Settings, Overview and About showed it before #114 drew the run into the update banner, in each of the
+# five looks: tests/page_words.js --record-update on the code at 70a1783 (tests/fixtures/page_words_english_update.json), from
+# #98's frozen answers with a release on offer that the monitor installs itself and the update status route answering one
+# record of a run. Never re-recorded: held to the sha256 it was made with (the recorder's LF form).
+RECORDS_114 = {"page_words_english_update.json": "f354d08cc0108e5b3a7eba5e7fc55b1dbb968f0866a6e042e205cc07a7ec475d"}
+UPDATE_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "page_words_english_update.json").read_text(encoding="utf-8"))
+UPDATE_THEN = page_views(UPDATE_RECORD)
+# The banner's region on the pages the record views it on
+BANNER_REGION = {"overview": "top:update", "about": "top:about-update"}
+
+
+def test_the_update_record_is_as_first_made() -> None:
+    """#114's record is never re-recorded or edited: the file is, byte for byte, what page_words.js --record-update wrote on
+    the code at 70a1783 (in the recorder's LF form). It covers each state of a run that the English scan's update-run passes
+    show at their first ask (english_left.UPDATE_RUNS: every phase, a stall, every failure code), a record with no run, and
+    two runs Settings had seen before the banner's page was opened again, in all five looks: on Settings the System card
+    and the run's block, on Overview and About the banner with its one line."""
+    import english_left
+
+    for name, sha in RECORDS_114.items():
+        data = (FIXTURES_DIR / name).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(data).hexdigest() == sha, f"{name} is not the file its recorder made"
+    record = UPDATE_RECORD
+    assert record["looks"] == PAGE_LOOKS and record["_about"][0].startswith("A running update before #114")
+    assert len(record["strings"]) == len(set(record["strings"]))
+    runs = [f"update-run:{state}" for state in english_left.UPDATE_RUNS]
+    carried = ["update-carried:downloading", "update-carried:failed-network"]
+    assert [c["name"] for c in record["cases"]] == runs + ["update-idle"] + carried
+    keys = [c["name"] + "|" + look["name"] + "|" + page for c in record["cases"] for look in PAGE_LOOKS for page in c["pages"]]
+    assert list(UPDATE_THEN) == keys
+    for key, view in UPDATE_THEN.items():
+        case, _look, page = key.split("|")
+        if page == "settings":
+            block = view["block:update"]["text"]
+            assert (block == "") == (case == "update-idle"), key
+            assert block in view["card:system"]["text"], key
+        else:
+            banner = view[BANNER_REGION[page]]["text"]
+            assert "9.9.9 IS AVAILABLE" in banner.upper() and "UPDATE NOW" in banner.upper(), key
+            assert "DOWNLOAD" not in banner.upper().replace("DOWNLOADING AND CHECKING", ""), key    # no run in it yet
+    steps = "\n".join(view["block:update"]["text"] for key, view in UPDATE_THEN.items() if key.endswith("|nostromo|settings"))
+    for words in ("DOWNLOADCHECKRESTART", "4.2 of 21.0 MB", "Connecting to GitHub", "DOWNLOADING VERSION 9.9.9.",
+                  "CHECKING THE DOWNLOAD", "THE DOWNLOAD HAS STALLED", "THE DOWNLOAD STOPPED: GITHUB ANSWERED HTTP 404."):
+        assert words in steps, words
+
+
+@pytest.fixture(scope="module")
+def update_words() -> dict[str, Any]:
+    """What tests/page_words.js --update reads off Settings, Overview and About during a run now (one node run for the
+    module, the record's TZ)."""
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--update"], capture_output=True, text=True, timeout=600,
+                         check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+@ui_only
+def test_settings_keeps_its_run_and_the_banner_shows_it_as_settings_does(update_words: dict[str, Any]) -> None:
+    """#114: during a run, every page reads as the record has it, byte for byte, in every look: each region's text as drawn
+    (the look's CSS capitals, and in Gates after gates.js) and every attribute people read. The page met no error on the
+    way."""
+    assert update_words["problems"] == []
+    now = page_views(update_words)
+    assert list(now) == list(UPDATE_THEN)
+    differences = []
+    for key, then in UPDATE_THEN.items():
+        for name in sorted(set(then) | set(now[key])):
+            if then.get(name) != now[key].get(name):
+                differences.append(f"{key} {name}:\n  then {json.dumps(then.get(name), ensure_ascii=False)[:600]}\n"
+                                   f"  now  {json.dumps(now[key].get(name), ensure_ascii=False)[:600]}")
+    assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])

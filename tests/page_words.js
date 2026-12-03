@@ -26,6 +26,12 @@
  *   node tests/page_words.js <webui folder> --record-forms   writes tests/fixtures/page_words_english_forms.json from them, on
  *                                                            the code at 70a1783 (a copy of it: git archive), refused once it
  *                                                            exists
+ *   node tests/page_words.js <webui folder> --update         prints a running update's views (#114): UPDATE_CASES, Settings
+ *                                                            (with its System card and the run's block), Overview and About,
+ *                                                            and the French banner's unmarked text (frenchBanner)
+ *   node tests/page_words.js <webui folder> --record-update  writes tests/fixtures/page_words_english_update.json from them,
+ *                                                            on the code at 70a1783 (a copy of it: git archive), refused
+ *                                                            once it exists
  *
  * Both records have since gained one deliberate change, derived from them and never re-recorded (Chris on #98, 2026-11-27):
  * every Overview card subtitle carries its full text in a title. test_webui.py's
@@ -67,10 +73,13 @@ const REFRESH = process.argv.includes("--refresh");
 const FORMS = process.argv.includes("--forms");
 const RECORD_FORMS = process.argv.includes("--record-forms");
 const FORMS_GATES = process.argv.includes("--forms-gates");
+const UPDATE = process.argv.includes("--update");
+const RECORD_UPDATE = process.argv.includes("--record-update");
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
 const MORE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_more.json");
 const STATS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_stats.json");
 const FORMS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_forms.json");
+const UPDATE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_update.json");
 const INPUTS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "page_words_inputs.json"), "utf8"));
 const NOW = Date.parse(INPUTS.now);
 const WIDTH = 1184;
@@ -123,6 +132,8 @@ function world() {
     forms: false, guard: undefined, guardAnswer: undefined, settingsAnswer: undefined, resumeAnswer: undefined,
     setupResult: undefined, setupAnswer: undefined, supporters: undefined, supportersAnswer: undefined,
     refreshAnswer: undefined, themesAnswer: undefined, clipboard: undefined,
+    // GET /api/update/status (#114): undefined, 404 (the monitor has no such route); "hang", never answered; a record, 200
+    updateStatus: undefined,
   };
 }
 const st = (w) => w.state.state;
@@ -782,6 +793,55 @@ const FORMS_CASES = [
   { name: "signin-check-lost", world: both(STALE, (w) => { w.refreshAnswer = "fail"; }), steps: [press("check-again")], pages: HELP },
 ];
 
+/* A running update (#114): a release on offer that the monitor installs itself (the check's info names it, so a page has one
+ * on offer and asks GET /api/update/status), and that route answering one record of a run, as the English scan's update-run
+ * passes answer it (tests/english_scan.js: 4.2 of 21.0 MB of 9.9.9; english_left.UPDATE_RUNS names the states). Each page
+ * shows what its first ask was answered; nothing is clicked. update-idle: a record with no run. update-carried:S: Settings
+ * opened and answered S, then the route stops answering and the view's own page is opened again, so what that page shows of
+ * the run was drawn as it opened, before any answer. Recorded into page_words_english_update.json from the code at 70a1783,
+ * before #114 drew the run into the update banner. */
+const UPDATE_VERSION = "9.9.9";
+const UPDATE_URL = "https://github.com/example/example/releases/tag/v9.9.9";
+const UPDATE_RUN = { phase: "downloading", version: UPDATE_VERSION, done: 4404020, total: 22020096, age_s: 3, idle_s: 0,
+  stalled: false, reason: null, failed_in: null, http_status: null, limit_mb: 512, timeout_s: 60 };
+const UPDATE_RUNS = {
+  downloading: {}, unknown: { total: null }, connecting: { done: 0, total: null },
+  checking: { phase: "checking", done: 22020096 }, starting: { phase: "starting", done: 22020096 },
+  restarting: { phase: "restarting", done: 22020096 }, stalled: { stalled: true, idle_s: 16 },
+};
+const UPDATE_REASONS = ["timeout", "network", "http", "redirect", "too_large", "cut_short", "digest", "rejected", "helper", "local", "error"];
+const UPDATE_FAILED_IN = { digest: "checking", helper: "starting" };
+const UPDATE_PAGES = ["settings", "overview", "about"];
+function updateRecord(state) {
+  if (state === "idle") {
+    return { ...UPDATE_RUN, phase: "idle", version: null, done: 0, total: null, age_s: 0 };
+  }
+  if (state.startsWith("failed-")) {
+    const code = state.slice("failed-".length);
+    return { ...UPDATE_RUN, phase: "failed", reason: code, failed_in: UPDATE_FAILED_IN[code] || "downloading",
+      http_status: code === "http" ? 404 : code === "redirect" ? 302 : null };
+  }
+  return { ...UPDATE_RUN, ...UPDATE_RUNS[state] };
+}
+function offerUpdate(state) {
+  return (w) => {
+    w.state.update = { available: true, version: UPDATE_VERSION, url: UPDATE_URL, can_self_update: true, skipped: false,
+      info: { version: UPDATE_VERSION, url: UPDATE_URL, can_self_update: true }, skip_version: "" };
+    w.updateStatus = updateRecord(state);
+  };
+}
+const UPDATE_STATES = Object.keys(UPDATE_RUNS).concat(UPDATE_REASONS.map((code) => "failed-" + code));
+const UPDATE_CASES = [
+  ...UPDATE_STATES.map((state) => ({ name: "update-run:" + state, world: offerUpdate(state), pages: UPDATE_PAGES })),
+  { name: "update-idle", world: offerUpdate("idle"), pages: UPDATE_PAGES },
+  ...["downloading", "failed-network"].map((state) => ({ name: "update-carried:" + state, world: offerUpdate(state),
+    steps: [{ open: "settings" }, { updateStatus: "hang" }, { open: true }], pages: ["overview", "about"] })),
+];
+// What the Settings views of a running update keep besides the page's own parts: the System card, and the run's block in it.
+const UPDATE_EXTRA = { settings: [["card:system", 'section[data-card="system"]'], ["block:update", "#set-update-progress"]] };
+// The French pass (T3 of #114's plan): the banner on Overview and About, in these looks.
+const FRENCH_LOOKS = ["nostromo", "gates-dark"];
+
 // ── the page ─────────────────────────────────────────────────────────────────────
 
 // read with LF endings: a checkout may have CRLF, and the page does not depend on it
@@ -875,6 +935,9 @@ function answer(w, url, method, headers, body) {
     Object.assign(w.state.settings, patch);
     w.serial += 1;
     return give(undefined, { ok: true, applied: patch, settings: clone(w.state.settings) });
+  }
+  if (route === "/api/update/status" && w.updateStatus !== undefined) {
+    return w.updateStatus === "hang" ? new Promise(() => {}) : Promise.resolve(response(200, w.updateStatus));
   }
   if (route === "/api/export") {
     // the monitor's daily totals as a file (ui/server.py names it by the local day)
@@ -1025,11 +1088,14 @@ async function advance(view, ms) {
 
 /* One step of a case: another answer from the small server, a field's value set (fill), a change the page hears (change: a
  * value, or checked; "flip" turns a switch the other way), a click (nth: the nth of the elements the selector finds, counted
- * round when there are fewer; optional: nothing when there is none), and time moved on. */
-async function step(view, s) {
+ * round when there are fewer; optional: nothing when there is none), and time moved on. open: a page from the menu (true:
+ * the view's own page); updateStatus: what the update status route answers from now on (#114). */
+async function step(view, s, page) {
   if (s.state !== undefined) { view.world.stateAnswer = s.state; }
   if (s.reports !== undefined) { allReports(view.world, s.reports); }
   if (s.answers !== undefined) { Object.assign(view.world.answers, s.answers); }
+  if (s.updateStatus !== undefined) { view.world.updateStatus = s.updateStatus; }
+  if (s.open) { await open(view, s.open === true ? page : s.open); }
   if (s.fill) { found(view, s.fill.sel).value = s.fill.value; }
   if (s.change) {
     const el = found(view, s.change.sel);
@@ -1088,8 +1154,9 @@ function region(root, rules, memo) {
 
 /* The page's parts in #main by the keys app.js gives them, or for the two form pages (Settings, About) by their place. cards:
  * the cards each page keeps (KEPT_CARDS, or the statistics record's STATS_CARDS, or the forms record's FORMS_CARDS, which
- * keeps the form pages' cards by their data-card). */
-function mainParts(doc, page, cards) {
+ * keeps the form pages' cards by their data-card). extra: more regions by page, each [name, selector] in #main, after those
+ * (#114's UPDATE_EXTRA). */
+function mainParts(doc, page, cards, extra) {
   const main = doc.getElementById("main");
   const parts = [];
   const kept = (cards || KEPT_CARDS)[page];
@@ -1107,26 +1174,30 @@ function mainParts(doc, page, cards) {
       parts.push(["top:" + (el.classList.contains("nm-head") ? "head" : el.id || el.className), el]);
     }
   });
+  ((extra || {})[page] || []).forEach(([name, sel]) => {
+    const el = main.querySelector(sel);
+    if (el) { parts.push([name, el]); }
+  });
   return parts;
 }
 
-function readView(view, page, withChrome, cards) {
+function readView(view, page, withChrome, cards, extra) {
   const rules = rulesOf(view.look.theme);
   const memo = new Map();
   const out = {};
   if (withChrome) {
     CHROME.forEach(([name, sel]) => { out["chrome:" + name] = region(view.doc.querySelector(sel), rules, memo); });
   }
-  mainParts(view.doc, page, cards).forEach(([name, el]) => { out[name] = region(el, rules, memo); });
+  mainParts(view.doc, page, cards, extra).forEach(([name, el]) => { out[name] = region(el, rules, memo); });
   return out;
 }
 
 /* Gates before its first state: the same view once gates.js has run over it (it comes with the state's theme in the app). */
-async function gatesOver(view, page, withChrome, cards) {
+async function gatesOver(view, page, withChrome, cards, extra) {
   script("themes/gates.js").runInContext(view.box);
   view.box.USAGE_MONITOR_THEME_FX.gates.start();
   await settle(view);
-  return readView(view, page, withChrome, cards);
+  return readView(view, page, withChrome, cards, extra);
 }
 
 /* The save dialog of the app's window (pywebview's js_api), answering save_export as a case's bridge says. */
@@ -1143,7 +1214,7 @@ function bridgeOf(answer) {
  * opts.chrome: whether a case's first page gives the header and the sidebar too (#98's records; the statistics record leaves
  * them to those); opts.requests: each view's requests too (load's opts.requests); opts.world: what every case's world starts
  * from, before the case's own (the forms record's formsWorld); opts.looks: the looks to read (all by default); opts.noGates: Gates
- * with gates.js held back (load's opts.noGates), read once. */
+ * with gates.js held back (load's opts.noGates), read once; opts.extra: more regions by page (mainParts). */
 async function run(cases, opts) {
   opts = opts || {};
   const withChrome = opts.chrome !== false;
@@ -1167,10 +1238,10 @@ async function run(cases, opts) {
         await settle(view);
         await open(view, page);
         if (Object.prototype.hasOwnProperty.call(c, "bridge")) { view.box.pywebview = bridgeOf(c.bridge); }
-        for (const s of c.steps || []) { await step(view, s); }
-        const shown = readView(view, page, withChrome && i === 0, opts.cards);
+        for (const s of c.steps || []) { await step(view, s, page); }
+        const shown = readView(view, page, withChrome && i === 0, opts.cards, opts.extra);
         if (look.theme === "gates" && !view.box.USAGE_MONITOR_THEME_FX && !opts.noGates) {
-          const after = await gatesOver(view, page, withChrome && i === 0, opts.cards);
+          const after = await gatesOver(view, page, withChrome && i === 0, opts.cards, opts.extra);
           Object.keys(shown).forEach((name) => { shown[name].gates = after[name] ? after[name].text : null; });
         }
         views[key] = shown;
@@ -1314,6 +1385,35 @@ async function entrance(problems) {
   return out;
 }
 
+/* The update banner on a French page whose catalog has none of its words (#114): on Overview and About, in each case of
+ * UPDATE_CASES and FRENCH_LOOKS, the banner's text that carries no mark (unmarkedText), and the text of the run drawn into
+ * it ("" while its slot is hidden or not there). */
+async function frenchBanner(problems) {
+  const out = {};
+  for (const c of UPDATE_CASES) {
+    for (const look of LOOKS.filter((l) => FRENCH_LOOKS.indexOf(l.name) >= 0)) {
+      for (const page of c.pages.filter((p) => p !== "settings")) {
+        const w = world();
+        w.state.theme = themeView(w, look);
+        Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
+        if (c.world) { c.world(w); }
+        const seen = [];
+        const view = load(w, look, seen, { lang: "fr" });
+        await settle(view);
+        await open(view, page);
+        for (const s of c.steps || []) { await step(view, s, page); }
+        const banner = view.doc.querySelector("#main .nm-update");
+        const run = view.doc.querySelector("#main .nm-update > .nm-uprog");
+        const key = c.name + "|" + look.name + "|" + page;
+        out[key] = { banner: !!banner, unmarked: banner ? unmarkedText(banner) : [],
+          run: run && !run.hidden ? norm(run.textContent) : "" };
+        seen.forEach((p) => problems.push(key + " (fr): " + p));
+      }
+    }
+  }
+  return out;
+}
+
 /* The text of root that carries no mark: neither inside an element with a lang of its own (English on the French page) nor
  * in one marked translate="no" (a name), outside charts' SVG (whose labels are cased by their own language, tUpper). */
 function unmarkedText(root) {
@@ -1362,6 +1462,30 @@ async function main() {
     const { views, problems, requests } = await run(REFRESH_CASES, { cards: {}, chrome: false, requests: true });
     process.stdout.write(JSON.stringify({ looks: LOOKS, cases: REFRESH_CASES.map((c) => ({ name: c.name, pages: c.pages })), views,
       requests, problems }));
+    return;
+  }
+  if (UPDATE || RECORD_UPDATE) {
+    const { views, problems } = await run(UPDATE_CASES, { chrome: false, extra: UPDATE_EXTRA });
+    const update = {
+      _about: ["A running update before #114 showed it in the update banner: Settings (its System card and the run's block), " +
+        "Overview and About, each answered one record of a run at its first ask, in every look. tests/page_words.js's " +
+        "UPDATE_CASES (--record-update) on the code at 70a1783 (a copy of it), with TZ=UTC, as the first record. Each view is " +
+        "case|look|page; each region [text, attributes], as indexes into strings. Never re-recorded."],
+      looks: LOOKS, cases: UPDATE_CASES.map((c) => ({ name: c.name, pages: c.pages })), ...pack(views),
+    };
+    if (RECORD_UPDATE) {
+      if (fs.existsSync(UPDATE_FIXTURE)) {
+        throw new Error(UPDATE_FIXTURE + " exists: the record is made once, from the code before the change");
+      }
+      if (problems.length) {
+        throw new Error("the page met problems; nothing recorded:\n" + problems.slice(0, 20).join("\n"));
+      }
+      fs.writeFileSync(UPDATE_FIXTURE, format(update));
+      process.stdout.write(JSON.stringify({ recorded: UPDATE_FIXTURE, views: Object.keys(views).length, strings: update.strings.length }) + "\n");
+      return;
+    }
+    const french = await frenchBanner(problems);
+    process.stdout.write(JSON.stringify({ ...update, problems, french }));
     return;
   }
   if (STATS || RECORD_STATS) {
