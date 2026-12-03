@@ -1717,7 +1717,9 @@ default browser instead, and the exit code says so (below).
   numbers are on screen and are being fetched again, only after 600 ms. The last good report of each page and window is kept
   in memory (never persisted), so a revisit shows the old numbers at once and refreshes behind them. Refresh, and a saved
   billing day or plan price, mark every report due (`invalidateStats`): each is fetched again at its next look whatever its
-  TTL, and keeps the time its figures were fetched (`at`), which the stale banner counts their age from (#116).
+  TTL or retry wait, unless a request for it is already on its way, whose answer then counts as the new fetch and clears
+  the mark (seen in #116, not built), and keeps the time its figures were fetched (`at`), which the stale banner counts
+  their age from (#116).
   At 1280 px the card boxes
   are identical before and after the data lands in all three themes; a user with more or fewer rows than the placeholder shape
   (13 months, 9 built-in tools, 2 MCP servers, one scoped limit) sees a card resize when the data arrives. The Cost page is held

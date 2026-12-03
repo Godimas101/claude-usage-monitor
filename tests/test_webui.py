@@ -4968,12 +4968,13 @@ def test_refresh_asks_again_for_each_report_once_and_a_failed_one_after_the_retr
     """#116: when the page asks for a report again, which the stale banner's fix leaves as it was. A look inside every
     report's TTL asks for nothing. Refresh (refreshAll) asks again for each report the page draws from, once, though none
     is past its TTL. A report that failed is not asked for inside the retry wait (STAT_RETRY_MS, 5 s), and is, once, after
-    it. When it answers, the stale banner goes, and a look inside the TTL after that asks for nothing."""
+    it. Refresh pressed inside a retry wait asks again at once (invalidateStats ends the wait). When the report answers,
+    the stale banner goes, and a look inside the TTL after that asks for nothing."""
     pages = checks["refreshStale"]["pages"]
     assert list(pages) == list(PAGE_REPORTS)
     for page, reports in PAGE_REPORTS.items():
         assert pages[page] == {"first": reports, "insideTtl": [], "refresh": reports, "cooling": [], "retried": reports,
-                               "answered": reports, "bannerAfter": "", "afterAnswer": []}, page
+                               "refreshCooling": reports, "answered": reports, "bannerAfter": "", "afterAnswer": []}, page
 
 
 @pytest.fixture(scope="module")
@@ -5015,23 +5016,53 @@ def test_refresh_then_a_failed_report_dates_the_figures_from_when_they_were_fetc
 
 @ui_only
 def test_after_refresh_the_newest_report_stands_in_for_a_window_on_its_way(checks: dict[str, Any]) -> None:
-    """#116: Cost's report for the cycle came first and the week's 10 s later; Refresh marks both and asks again for the
-    week's, which fails. A window whose report has not come yet shows the window-free parts of the newest report of the
-    kind (lastGoodEntry): the week's. Refresh used to wipe the time each was fetched, and the first in the cache won."""
+    """#116: Cost's reports for the cycle, the week and today came 5 s apart, and the week's was fetched again 30 s after
+    today's, so it is the newest but neither the first nor the last in the cache. Refresh then asks again for the page's own
+    (the week's), which fails. A window whose report has not come yet shows the window-free parts of the newest report of
+    the kind (lastGoodEntry): the week's. Refresh used to wipe the time each was fetched, and the first in the cache won."""
     stale = checks["refreshStale"]
+    assert stale["lastGoodAgain"] == ["cost?window=week"]
     assert stale["lastGoodAsked"] == ["cost?window=week"]
     assert stale["lastGood"] == "cost?window=week"
 
 
 @ui_only
 def test_a_saved_billing_day_or_plan_price_keeps_the_age_of_the_figures_on_screen(checks: dict[str, Any]) -> None:
-    """#116: a saved billing day or plan price marks the reports as Refresh does (saveSettings calls invalidateStats): the
-    page's report is asked for again at once, and when that fails the banner counts from when the figures on screen were
+    """#116: a saved billing day or plan price marks the reports as Refresh does (saveSettings calls invalidateStats). Called
+    here with Cost on screen, it asks for Cost's report again at once (saveSettings itself runs on the Settings page, which
+    draws from no report: the next test), and when that fails the banner counts from when the figures on screen were
     fetched, 15 s before."""
     stale = checks["refreshStale"]
     assert stale["settingsAsked"] == ["cost?window=cycle"]
     assert stale["settingsBanner"] == ('<div class="nm-msg" role="status"><b>Statistics old</b>The latest refresh failed '
                                        "(statistics are not available right now). These figures are from 15 s ago.</div>")
+
+
+@ui_only
+def test_refresh_and_a_saved_billing_day_mark_the_reports_of_every_page(checks: dict[str, Any]) -> None:
+    """#116: the mark reaches every report, not only those of the page on screen. Overview's reports came at T0. Refresh
+    pressed on Cost 5 s later asks for Cost's report only, and Overview, looked at 5 s after that, inside every TTL, asks
+    again for the rest (pacing, history). invalidateStats called on the Settings page, as saveSettings is, asks for
+    nothing there; at the next looks, inside every TTL, Cost asks again for its report and Overview for the rest."""
+    stale = checks["refreshStale"]
+    assert stale["refreshOnCost"] == ["cost?window=cycle"]
+    assert stale["refreshLaterOverview"] == ["pacing", "history"]
+    assert stale["settingsPageAsked"] == []
+    assert stale["settingsLaterCost"] == ["cost?window=cycle"]
+    assert stale["settingsLaterOverview"] == ["pacing", "history"]
+
+
+@ui_only
+def test_a_report_whose_link_was_lost_after_refresh_is_asked_for_again_after_the_retry_wait(checks: dict[str, Any]) -> None:
+    """#116: Refresh 15 s after Cost's report came, and the request is lost (the fetch rejects: the dashboard lost its link).
+    The report keeps its mark: 1 s later it is in its retry wait and not asked for, the banner counts from when the figures
+    were fetched, and 6 s after Refresh it is asked for again, though its figures (21 s old) are inside cost's TTL (30 s)."""
+    stale = checks["refreshStale"]
+    assert stale["lostAsked"] == ["cost?window=cycle"]
+    assert stale["lostCooling"] == []
+    assert stale["lostBanner"] == ('<div class="nm-msg" role="status"><b>Statistics old</b>The latest refresh failed '
+                                   "(the dashboard lost its link). These figures are from 16 s ago.</div>")
+    assert stale["lostRetried"] == ["cost?window=cycle"]
 
 
 # ── The statistics pages' English and the charts' (#99) ───────────────────────────

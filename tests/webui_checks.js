@@ -3074,15 +3074,17 @@ async function refreshStale() {
   L.box.clearTimeout = () => {};
   const asked = [];
   let failing = false;
+  let lost = false;
   L.box.fetch = (url, init) => {
     const where = String(url);
     if (where === "/api/refresh" && init && init.method === "POST") { return answer(200, { ok: true })(); }
     const report = /^\/api\/analytics\/(([a-z]+).*)$/.exec(where);
     if (!report) { return new Promise(() => {}); }                            // the state: never answered here
     asked.push(report[1]);
+    if (lost) { return Promise.reject(new TypeError("Failed to fetch")); }    // the dashboard lost its link
     return failing ? answer(503, { error: "statistics are not available right now" })() : answer(200, INPUTS[report[2]])();
   };
-  const start = () => { P.S.stats = {}; P.S.data = JSON.parse(JSON.stringify(INPUTS.state)); P.S.inFlight = false; failing = false; clock = T0; };
+  const start = () => { P.S.stats = {}; P.S.data = JSON.parse(JSON.stringify(INPUTS.state)); P.S.inFlight = false; failing = false; lost = false; clock = T0; };
   const during = async (fn) => { asked.length = 0; fn(); await settle(); return asked.slice(); };      // what one step asked for
   const look = (page) => () => { P.S.page = null; L.box.location.hash = "#" + page; P.pageStats(page).forEach((e) => P.loadStat(e, false)); };
   const stale = (page) => (P.buildModel(page).top.filter((part) => part.key === "stale")[0] || { html: "" }).html;
@@ -3098,24 +3100,33 @@ async function refreshStale() {
     r.cooling = await during(look(page));               // inside the retry wait (STAT_RETRY_MS, 5 s)
     clock += 5000;
     r.retried = await during(look(page));
+    clock += 1000;
+    r.refreshCooling = await during(P.refreshAll);      // Refresh inside that retry wait asks again at once; it fails too
     failing = false;
-    clock += 5000;
+    clock += 6000;
     r.answered = await during(look(page));
     r.bannerAfter = stale(page);
     clock += 1000;
     r.afterAnswer = await during(look(page));           // an answer ends the mark: inside the TTL, nothing
     result.pages[page] = r;
   }
-  // the newest report of a kind stands in for a window on its way (lastGoodEntry), after Refresh too
+  // the newest report of a kind stands in for a window on its way (lastGoodEntry), after Refresh too. The week's report is
+  // fetched again last, so it is the newest but neither the first nor the last in the cache.
   start();
   P.S.ui.costWindow = "cycle";
   await during(look("cost"));                           // the cycle's report, fetched at T0
-  clock = T0 + 10000;
+  clock = T0 + 5000;
   P.S.ui.costWindow = "week";
-  await during(look("cost"));                           // the week's, 10 s later
-  clock = T0 + 15000;
+  await during(look("cost"));                           // the week's, 5 s later
+  clock = T0 + 10000;
+  P.S.ui.costWindow = "today";
+  await during(look("cost"));                           // today's, 10 s later
+  clock = T0 + 40000;
+  P.S.ui.costWindow = "week";
+  result.lastGoodAgain = await during(look("cost"));    // the week's again, past cost's TTL (30 s): now the newest
+  clock = T0 + 45000;
   failing = true;
-  result.lastGoodAsked = await during(P.refreshAll);    // both due; the page's own (the week's) asked again, and failed
+  result.lastGoodAsked = await during(P.refreshAll);    // all due; the page's own (the week's) asked again, and failed
   P.S.ui.costWindow = "month";                          // a window whose report has not come
   result.lastGood = (P.lastGoodEntry("cost") || { key: null }).key;
   P.S.ui.costWindow = "cycle";
@@ -3127,6 +3138,37 @@ async function refreshStale() {
   failing = true;
   result.settingsAsked = await during(P.invalidateStats);
   result.settingsBanner = stale("cost");
+  // the mark reaches the reports of every page, not only the one on screen: Refresh pressed on Cost, and a billing day or
+  // plan price saved on Settings, which draws from no report (saveSettings runs there)
+  start();
+  await during(look("overview"));                       // the cycle's cost, pacing and history, fetched at T0
+  clock = T0 + 5000;
+  P.S.page = null; L.box.location.hash = "#cost";
+  result.refreshOnCost = await during(P.refreshAll);
+  clock = T0 + 10000;
+  result.refreshLaterOverview = await during(look("overview"));   // inside every TTL
+  start();
+  await during(look("overview"));
+  await during(look("cost"));
+  clock = T0 + 5000;
+  P.S.page = "settings"; L.box.location.hash = "#settings";
+  result.settingsPageAsked = await during(P.invalidateStats);
+  clock = T0 + 10000;
+  result.settingsLaterCost = await during(look("cost"));
+  result.settingsLaterOverview = await during(look("overview"));
+  // the link lost after Refresh (the fetch rejects): the report keeps its mark, so once its retry wait is over it is asked
+  // for again, though its figures are inside their TTL
+  start();
+  await during(look("cost"));
+  clock = T0 + 15000;
+  lost = true;
+  result.lostAsked = await during(P.refreshAll);
+  lost = false;
+  clock = T0 + 16000;
+  result.lostCooling = await during(look("cost"));
+  result.lostBanner = stale("cost");
+  clock = T0 + 21000;
+  result.lostRetried = await during(look("cost"));
   out.refreshStale = result;
 }
 

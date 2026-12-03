@@ -1285,8 +1285,9 @@
   // ── Statistics reports ──────────────────────────────────────────────────────────
 
   /* The cache cell for a report and its parameters. Pages ask for what they need; a report is fetched when
-   * it is missing, older than its TTL or marked due (Refresh, a saved billing day or plan price), shown stale while the
-   * next one loads, and retried after a failure. at is when the figures it holds were fetched. */
+   * it is missing, older than its TTL or marked due (Refresh, a saved billing day or plan price) and no request for it is
+   * on its way, shown stale while the next one loads, and retried after a failure. at is when the figures it holds were
+   * fetched. */
   function statEntry(name, params) {
     var query = Object.keys(params || {}).sort().map(function (k) {
       return k + "=" + encodeURIComponent(params[k]);
@@ -1390,7 +1391,8 @@
     pageStats(S.page || currentPage()).forEach(function (e) { loadStat(e, false); });
   }
 
-  /* The header's Refresh: the monitor reads the usage now, then the page asks for the state and every report again. */
+  /* The header's Refresh: the monitor reads the usage now, then the page asks for the state and its own reports again;
+   * every other report is marked due (invalidateStats) and is fetched when a page that shows it next looks. */
   function refreshAll() {
     api("POST", "/api/refresh").then(function () {
       poll(true);
@@ -1398,8 +1400,10 @@
     });
   }
 
-  /* Marks every report due, so the next look fetches it again whatever its age (Refresh; a settings change that moves the
-   * numbers). Its at stays: the figures on screen are still from then, and the stale banner counts from it (#116). */
+  /* Marks every report due and ends its retry wait, so the next look fetches it again whatever its age (Refresh; a
+   * settings change that moves the numbers), unless a request for it is already on its way: that answer counts as the new
+   * fetch and clears the mark (seen in #116, not built). Its at stays: the figures on screen are still from then, and the
+   * stale banner counts from it (#116). */
   function invalidateStats() {
     Object.keys(S.stats).forEach(function (k) {
       S.stats[k].due = true;
