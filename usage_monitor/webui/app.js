@@ -18,10 +18,11 @@
  * the odometer's digit strips, segmented bars (.nm-cells, .nm-ratio), the time-left bar (.nm-remain, hidden), the
  * chart hosts, and the invisible text of a value that has not arrived (see Pending). Everything
  * else, and all of the look, is the theme's. Text is natural case wherever a theme may want a different
- * one (use text-transform). The words of the overview and limits cards and of the banners are the catalog's (#98), in natural
- * case: Nostromo and Night City set the cards' approved capitals with text-transform. What stays in capitals in the markup is
- * data and figures: English's limit labels (identity strings), names (FMT.upper, #91), dates and the badges' durations. An
- * element a theme's entrance moves (.nm-tag .nm-ttl .nm-meta-t .nm-mrow .k, .nm-kv-grid b) holds its words as its own text.
+ * one (use text-transform). The words of the overview and limits cards and of the banners are the catalog's (#98), and so
+ * are Cost & value's, Efficiency's, History's (its export lines too) and the charts' (#99), in natural case: Nostromo and
+ * Night City set the cards' approved capitals with text-transform. What stays in capitals in the markup is data and figures:
+ * English's limit labels (identity strings), names (FMT.upper, #91), dates and the badges' durations. An element a theme's
+ * entrance moves (.nm-tag .nm-ttl .nm-meta-t .nm-mrow .k, .nm-kv-grid b, .nm-stat-v) holds its words as its own text.
  * On another language's page the element itself carries lang="en" for English's words and translate="no" for a name, never a
  * span inside it; an English page's markup has neither.
  *

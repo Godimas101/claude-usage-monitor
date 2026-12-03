@@ -33,7 +33,8 @@ every page and segment as an installed monitor and as a dev instance shows them,
 and control, the update banner, Settings during an update in each state of its run (#58), what each update button says
 for every answer the monitor gives (#97), the reports' loading and failed states, and every change failing; and since
 #98 the statuses no scenario shows (with the data layer's detail, STATUS_DETAILS), the link lost, the figures old after a
-failed refresh and the Gates theme, on Overview and Limits. The theme scripts'
+failed refresh and the Gates theme, on Overview and Limits, and since #99 on Cost & value, Efficiency and History too, with
+every outcome of History's export (EXPORT_ANSWERS). The theme scripts'
 boot texts and the words in the stylesheets are not in it (#101 moves them). Besides the names, the dashboard half takes out
 the page's format words, as whole words (its weekday and month names and AM/PM, English's in the pseudo-locale since #91),
 and the dev server's data names that the catalog's sentences hold (#98: a plan's name, a limit's scope), which a sentence
@@ -113,13 +114,29 @@ STATUS_DETAILS: dict[str, str] = {
     "paused": details.english(details.Detail(details.PAUSED)),
     "loading": details.english(details.Detail(details.LOADING)),
 }
+# The supporters list the scan's dev server gives About (#99): the dev server's own fetches the live list from GitHub, so
+# the scan reached the network and its record followed live data (by 2026-12-02 the tier "Mission Control" had gone and
+# "Free" had come). Made-up tiers and names, which About shows as given: data, taken out as names (supporter_names).
+SCAN_SUPPORTERS: dict[str, Any] = {"tiers": [{"tier": "Sample Tier", "members": ["Sample Patron", "Second Patron"]},
+                                             {"tier": "Other Tier", "members": ["Third Patron"]}]}
 # #98's passes besides the statuses: the link lost, the figures old, and the Gates theme (english_scan.js says what each does).
+# Since #99 they and the status passes open Cost & value, Efficiency and History too.
 LOOK_PASSES: tuple[str, ...] = ("link-lost", "reports-stale", "gates")
+# History's export, every outcome (#99): one export pass each, in "normal" (english_scan.js's EXPORT_ANSWERS: the save dialog
+# of the app's window, or the export route without one).
+EXPORT_ANSWERS: tuple[str, ...] = ("preparing", "saved", "unnamed", "cancelled", "error", "unknown", "throws", "downloaded", "http",
+                                   "failed", "unreadable")
+# English the export line shows as data (#99's decision 6), marked lang="en" translate="no" as a path is (tPath), so the scan
+# skips it and the record never holds it: by pass, the browser's own words for a request that could not be made ("Failed to
+# fetch", Chromium's and WebView2's) and the save dialog's error, Python's text (#102's to word). Held by
+# test_the_statistics_passes_show_only_pseudo_and_102s.
+DATA_ENGLISH: dict[str, str] = {"export:failed": "Failed to fetch",
+                                "export:error": r"[Errno 13] Permission denied: 'C:\\Users\\demo\\x.csv'"}
 PASSES: dict[str, tuple[str, ...]] = {
     "normal": (*EVERY_SCENARIO, "actions", "update", "update-self", "pending", "reports-503", "reports-501",
                "reports-failed", "lookups-failed", "posts-failed", *(f"update-run:{state}" for state in UPDATE_RUNS),
                *(f"update-said:{answer}" for answer in UPDATE_SAID), *(f"status:{code}" for code in STATUS_DETAILS),
-               *LOOK_PASSES),
+               *LOOK_PASSES, *(f"export:{answer}" for answer in EXPORT_ANSWERS)),
     "no_login": (*EVERY_SCENARIO, "actions", "posts-failed"),
     "refused": (*EVERY_SCENARIO, "actions"),
     "stale": (*EVERY_SCENARIO, "actions"),
@@ -403,7 +420,13 @@ def dashboard_names() -> tuple[str, ...]:
             if limit.kind == "weekly_scoped" and name:
                 found.append(name)
         found += [row.name for row in state.usage.breakdown if row.name] if state.usage is not None else []
-    return tuple(dict.fromkeys([*found, *(name.upper() for name in found), *dashboard_report_names()]))
+    return tuple(dict.fromkeys([*found, *(name.upper() for name in found), *dashboard_report_names(), *supporter_names()]))
+
+
+def supporter_names() -> tuple[str, ...]:
+    """SCAN_SUPPORTERS' tiers and names, as given and in capitals: About shows them as the list gives them (#99)."""
+    found = [name for tier in SCAN_SUPPORTERS["tiers"] for name in (tier["tier"], *tier["members"])]
+    return tuple(dict.fromkeys([*found, *(name.upper() for name in found)]))
 
 
 def dashboard_report_names() -> tuple[str, ...]:
@@ -610,16 +633,25 @@ def _widgets_english() -> dict[str, str]:
 
 # ── The dashboard ────────────────────────────────────────────────────────────────────────────────────────────────
 
-def scan_dashboard(scenario: str, passes: Sequence[str], folder: Path) -> dict[str, Any]:
-    """One run of tests/english_scan.js: the dev server's ``scenario`` under the pseudo-locale (its settings under
-    ``folder``), in ``passes``. Raises when the scan failed, or the page met an error or wrote anything to the console."""
+def scan_server(scenario: str, folder: Path) -> tuple[Any, Any]:
+    """The dev server a scan runs against, not started: ``scenario`` under the pseudo-locale, its clock at SCAN_NOW, its
+    settings under ``folder``, About's supporters list SCAN_SUPPORTERS in place of the live one (no network, #99)."""
     from usage_monitor.ui import devserver
 
+    server, settings = devserver.make_server(scenario, 0, settings_dir=folder / scenario, lang=i18n.PSEUDO,
+                                             clock=lambda: SCAN_NOW)
+    server._supporters._opener = lambda url, timeout: json.dumps(SCAN_SUPPORTERS).encode("utf-8")
+    return server, settings
+
+
+def scan_dashboard(scenario: str, passes: Sequence[str], folder: Path) -> dict[str, Any]:
+    """One run of tests/english_scan.js: the dev server's ``scenario`` under the pseudo-locale (its settings under
+    ``folder``), in ``passes`` (scan_server). Raises when the scan failed, or the page met an error or wrote anything to
+    the console."""
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("node is not installed, so the dashboard cannot be scanned")
-    server, settings = devserver.make_server(scenario, 0, settings_dir=folder / scenario, lang=i18n.PSEUDO,
-                                             clock=lambda: SCAN_NOW)
+    server, settings = scan_server(scenario, folder)
     try:
         server.start()
         run = subprocess.run([node, str(SCAN_JS), str(WEBUI), server.url, str(int(SCAN_NOW.timestamp() * 1000)),

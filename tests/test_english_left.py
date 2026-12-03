@@ -192,6 +192,92 @@ def test_the_status_passes_show_only_pseudo_and_102s_details(tmp_path: Path) -> 
     assert found - four <= recorded, f"English these passes add besides #102's details: {sorted(found - four - recorded)}"
 
 
+@ui_only
+def test_the_statistics_passes_show_only_pseudo_and_102s(tmp_path: Path) -> None:
+    """#99: #98's status, link-lost, stale and Gates passes open Cost & value, Efficiency and History too, and the export
+    passes press History's two buttons for every outcome. In each of those passes each statistics page shows its heading in
+    the pseudo-locale; in the stale pass, after Refresh, the old figures' banner; in Gates, the Gates theme. Each export pass
+    shows its line's pseudo words, and the export line's data English (DATA_ENGLISH: the browser's "Failed to fetch", decision
+    6, and the save dialog's Python error) shows as it came, marked as data (lang="en" translate="no", as a path), so the
+    scan skips it. The only English these passes add to the record is #102's four status details."""
+    node()
+    english = json.loads((english_left.WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    statuses = [f"status:{code}" for code in english_left.STATUS_DETAILS]
+    exports = [f"export:{answer}" for answer in english_left.EXPORT_ANSWERS]
+    passes = [*statuses, *english_left.LOOK_PASSES, *exports]
+    assert set(passes) <= set(english_left.PASSES["normal"])
+    result = english_left.scan_dashboard("normal", passes, tmp_path)
+    snaps: dict[str, list[dict[str, Any]]] = {}
+    for snap in result["snapshots"]:
+        snaps.setdefault(snap["pass"], []).append(snap)
+
+    def shows(name: str, text: str, step: str | None = None) -> bool:
+        return any(html.escape(text, quote=False) in snap["body"] for snap in snaps.get(name, [])
+                   if step is None or snap["step"] == step)
+
+    def lead(key: str) -> str:                  # a sentence's pseudo words before its first placeholder
+        return P(english[key]).split("{")[0]
+
+    pages = ("cost", "efficiency", "history")
+    for name in (*statuses, "link-lost", "gates"):
+        for page in pages:
+            assert shows(name, P(english[f"heading.{page}.title"]), page), (name, page)
+    assert all(snap["theme"] == "gates" for snap in snaps["gates"])
+    for page in pages:
+        assert shows("reports-stale", P(english["banner.stats.old_title"]), page + ":refresh"), page
+    lines = {"preparing": ["history.export.preparing"], "saved": ["history.export.saved"],
+             "unnamed": ["history.export.saved", "history.export.chosen_file"], "cancelled": ["history.export.cancelled"],
+             "error": ["history.export.failed"], "unknown": ["history.export.failed", "history.export.reason_unknown"],
+             "throws": ["history.export.no_dialog"], "downloaded": ["history.export.downloaded"],
+             "http": ["history.export.failed", "history.export.reason_http"], "failed": ["history.export.failed"],
+             "unreadable": ["history.export.failed", "history.export.reason_download"]}
+    assert set(lines) == set(english_left.EXPORT_ANSWERS)
+    for answer, keys in lines.items():
+        for key in keys:
+            assert shows(f"export:{answer}", lead(key)), (answer, key)
+    for name, text in english_left.DATA_ENGLISH.items():
+        marked = '<span class="nm-path" lang="en" translate="no">' + html.escape(text, quote=False) + "</span>"
+        assert shows(name, P(english["history.export.failed"]).split("{")[0]) and any(marked in snap["body"] for snap in snaps[name]), name
+    found = set(scan_english(result))
+    four = {entry(text) for text in english_left.STATUS_DETAILS.values()}
+    recorded = set(english_left.recorded()["dashboard"])
+    assert not {entry(text) for text in english_left.DATA_ENGLISH.values()} & found
+    assert found - four <= recorded, f"English these passes add besides #102's details: {sorted(found - four - recorded)}"
+
+
+def test_the_scan_gives_about_its_own_supporters_list(tmp_path: Path) -> None:
+    """The scan's dev server answers About's supporters with SCAN_SUPPORTERS, never the live list (#99: the dev server
+    fetches it from GitHub, so the scan reached the network and its record followed live data). Its tiers and names are
+    made up, and taken out as names, so the record holds none of them; About's own words stay in the scan."""
+    from usage_monitor.ui import server as server_mod
+
+    server, settings = english_left.scan_server("normal", tmp_path)
+    try:
+        assert server._supporters._opener is not server_mod._default_opener
+        payload = server._supporters.get()
+    finally:
+        settings.close()
+    assert payload["error"] is None
+    assert payload["tiers"] == [{"tier": tier["tier"], "names": tier["members"]} for tier in english_left.SCAN_SUPPORTERS["tiers"]]
+    names = english_left.supporter_names()
+    assert {"Sample Tier", "SAMPLE TIER", "Sample Patron", "Third Patron"} <= set(names) <= set(english_left.dashboard_names())
+    assert not set(names) & set(english_left.recorded()["dashboard"])
+
+
+def test_the_export_passes_are_the_scans_own() -> None:
+    """english_left.py's EXPORT_ANSWERS are tests/english_scan.js's (#99), and DATA_ENGLISH is what the scan's answers make the
+    page show as data: the save dialog's error as the scan's dialog gives it, and the browser's words for a request that
+    could not be made as the scan's fetch fails with them (Chromium's and WebView2's own)."""
+    source = english_left.SCAN_JS.read_text(encoding="utf-8")
+    table = re.search(r"^const EXPORT_ANSWERS = \{(.*?)^\};$", source, re.S | re.M)
+    assert table and tuple(re.findall(r"^  (\w+): \{", table.group(1), re.M)) == english_left.EXPORT_ANSWERS
+    error = re.search(r'error: \{ bridge: \{ ok: false, error: "(.*?)" \} \}', table.group(1)).group(1)
+    assert json.loads('"' + error + '"') == english_left.DATA_ENGLISH["export:error"]
+    assert "failed: { route: \"fail\" }" in table.group(1)
+    assert 'Promise.reject(new TypeError("Failed to fetch"))' in source and english_left.DATA_ENGLISH["export:failed"] == "Failed to fetch"
+    assert set(english_left.DATA_ENGLISH) <= {f"export:{answer}" for answer in english_left.EXPORT_ANSWERS}
+
+
 def test_the_status_details_are_the_data_layers_and_on_record() -> None:
     """#98's status passes show the detail the data layer words for each status (details.english; the dashboard shows it as
     given until #102 words the codes), and the record holds the four as the dashboard's English, digits folded."""
@@ -391,7 +477,7 @@ def test_the_dashboard_half_takes_out_the_pages_format_words_and_the_names_its_s
     assert set(english_left.dashboard_format_words()) == {*days, *months, *(w.title() for w in days + months), "AM", "PM"}
     names = english_left.dashboard_names()
     assert set(names) == {"Max 5x", "MAX 5X", "Fable", "FABLE", "Claude Code", "CLAUDE CODE", "Chats", "CHATS", "Cowork", "COWORK",
-                          *english_left.dashboard_report_names()}
+                          *english_left.dashboard_report_names(), *english_left.supporter_names()}
     words = english_left.dashboard_format_words()
     every = (PRODUCT, *DASHBOARD_MARKS, *names)
     tip = P("{day}: {cost} API-equivalent, {count} requests").replace("{day}", "FRI, NOV 3").replace("{cost}", "$1.20")

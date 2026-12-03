@@ -5291,8 +5291,14 @@ DESIGNED_CUTS = [
     {"id": "overview-chip", "sel": "#main .nm-grid .nm-row2 > .nm-facts > .nm-chip", "looks": ["nostromo"],
      "why": "a limit card's pace chip on the Overview: its facts column beside the figure has no more room, and the pace line under "
             "it says the same in a sentence"},
+    # #99's critic 17: data, not words. Its rule is the data's own (cut_problem): not a catalog string, whole in the cell's title
+    {"id": "data-cell", "sel": "#main .nm-table td.nm-trunc", "looks": ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"],
+     "data": True,
+     "why": "a table cell that holds a name the report gave (a session's title, a folder), cut as English cuts it when the table has no "
+            "room: data, whole in the cell's title"},
 ]
 BAR_FLOOR = 96                                                       # outside English a meter's bar keeps at least this many px
+CHART_TOLERANCE = 0.5                                                # chart text past its chart or card, or over another (#99)
 
 
 def held_webui(folder: Path, moment: datetime = NOW) -> Path:
@@ -5346,9 +5352,11 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 
 
 # Runs in a child process like _LAYOUT_PROBE. argv: the page's URL, the outer sizes, the pages, tests/browser/page_checks.js,
-# what to read and #97's lines. "overflow": measure() and chips() of each page at each size. "caps": the regions and the CSS capitals of
-# each page at the first size, then Settings' and the update banner's update texts, with each line written into their line
-# elements.
+# what to read and #97's lines. "overflow": measure(), chips() and chartText() (#99) of each page at each size. "caps": the
+# regions and the CSS capitals of each page at the first size, then Settings' and the update banner's update texts, with each
+# line written into their line elements. "stats" (#99): each statistics page's regions (every card, each chart's text a part
+# of its own) and CSS capitals at the first size, and on History the export card's lines (exportLines()) written into its
+# line.
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -5403,7 +5411,19 @@ def probe(window):
                     window.resize(width, height)
                     time.sleep(1.0)
                     results.append({"page": page, "size": [width, height], "settled": settled,
-                                    "measured": steady(window, "measure()"), "chips": steady(window, "chips()")})
+                                    "measured": steady(window, "measure()"), "chips": steady(window, "chips()"),
+                                    "charts": steady(window, "chartText(CHART_TOLERANCE)")})
+        elif MODE == "stats":
+            for page in PAGES:
+                settled = open_page(window, page)
+                sels = json.dumps([sel for sel, where in ask(window, "CSS_CAPS") if where in ("*", page)])
+                result = {"page": page, "settled": settled, "regions": ask(window, "regions(%s)" % json.dumps([page, False, "*", True])),
+                          "caps": ask(window, "readCaps(%s)" % sels)}
+                if page == "history":
+                    lines = ask(window, "exportLines()") or []
+                    result["export"] = {"lines": lines, "said": ask(window, "writeLines(%s)" % json.dumps(
+                        ["#export-status", [line["text"] for line in lines]]))}
+                results.append(result)
         else:
             for page in PAGES:
                 settled = open_page(window, page)
@@ -5466,13 +5486,23 @@ def cut_problem(item: dict[str, Any], look: str, lang: str, page: str, size: str
     """Why an element cut with a visible ellipsis outside English (measure()'s cut) is not a designed cut that passes, or None
     when it is one: in DESIGNED_CUTS and in one of its looks, its text a whole catalog string (no script cut it), its title
     that text, an ancestor's aria-label holding it, and in a real language never in the default window but where its words
-    are English's (a key the language has no words for yet, lang en) and English's record names the same cut there."""
+    are English's (a key the language has no words for yet, lang en) and English's record names the same cut there. A data
+    cut (#99: a name the report gave, in a table cell) passes at any size in any language when its text is no catalog string
+    and its title holds that text whole."""
     cut = item["cut"]
     designed = next((d for d in DESIGNED_CUTS if d["id"] == cut["designed"]), None)
     if designed is None:
         return "an ellipsis not in DESIGNED_CUTS" + (f" (on a {cut['role']})" if cut.get("role") else "")
     if look not in designed["looks"]:
         return f"a designed cut ({designed['id']}) in a look that does not cut it"
+    if designed.get("data"):
+        # a name the report gave, cut as English cuts it (#99's critic 17): any size and language, never a catalog string,
+        # whole in the cell's title (the row's tooltip, or the folder's path); no aria-label asked for, as English has none
+        if cut["catalog"]:
+            return f"a data cut ({designed['id']}) whose text is a catalog string"
+        if cut["title"] is None or cut["full"] not in cut["title"]:
+            return f"a data cut ({designed['id']}) whose title does not hold its whole text (title {cut['title']!r})"
+        return None
     if not cut["catalog"]:
         return f"a designed cut ({designed['id']}) whose text is not a whole catalog string"
     if cut["title"] != cut["full"]:
@@ -5563,14 +5593,22 @@ def overflow_problems(look: str, lang: str, results: list[dict[str, Any]]) -> li
 
 
 def test_the_designed_cuts_are_page_checks_own() -> None:
-    """DESIGNED_CUTS and BAR_FLOOR here are tests/browser/page_checks.js's, which measure() reads in the page (the stand-in
-    and the real web view): each cut names its elements, the looks that cut them (by the records' names) and why."""
+    """DESIGNED_CUTS, BAR_FLOOR and CHART_TOLERANCE here are tests/browser/page_checks.js's, which measure() and chartText()
+    read in the page (the stand-in and the real web view): each cut names its elements, the looks that cut them (by the
+    records' names) and why. #98's two are words, in the looks that set them in capitals; #99's data cut (critic 17) is a
+    table's data cell, in every look, the one cut marked data."""
     source = PAGE_CHECKS.read_text(encoding="utf-8")
     listed = re.search(r"^var DESIGNED_CUTS = (\[.*?^\]);$", source, re.S | re.M)
     assert listed and json.loads(listed.group(1)) == DESIGNED_CUTS
     assert re.search(r"^var BAR_FLOOR = (\d+);$", source, re.M).group(1) == str(BAR_FLOOR)
+    assert re.search(r"^var CHART_TOLERANCE = ([\d.]+);$", source, re.M).group(1) == str(CHART_TOLERANCE)
     for cut in DESIGNED_CUTS:
-        assert set(cut) == {"id", "sel", "looks", "why"} and set(cut["looks"]) <= CAPS_LOOKS, cut
+        if cut.get("data"):
+            assert set(cut) == {"id", "sel", "looks", "why", "data"} and cut["looks"] == list(LOOKS_98), cut
+            assert cut["id"] == "data-cell" and cut["sel"] == "#main .nm-table td.nm-trunc", cut
+        else:
+            assert set(cut) == {"id", "sel", "looks", "why"} and set(cut["looks"]) <= CAPS_LOOKS, cut
+    assert [cut["id"] for cut in DESIGNED_CUTS if cut.get("data")] == ["data-cell"]
 
 
 def test_the_overflow_judge_holds_the_designed_cuts_to_their_rules() -> None:
@@ -5626,6 +5664,63 @@ def test_the_overflow_judge_holds_the_designed_cuts_to_their_rules() -> None:
     assert overflow_problems("gates-dark", "en", [{"page": "limits", "size": [720, 480], "measured": styled}]) == []
     assert overflow_problems("night_city", "pseudo", [{"page": "limits", "size": [720, 480], "measured": dict(
         styled, styled=[], bars=[{"at": "div.nm-meter", "widths": [96, 120]}])}]) == []
+    # #99's data cut (critic 17): a session's title cut in its table's cell passes in any look, size and language while its
+    # text is no catalog string and the cell's title (the row's tooltip) holds it whole; no aria-label is asked for
+    data = {"designed": "data-cell", "role": None, "full": "Investigate the flaky integration tests",
+            "title": "Investigate the flaky integration tests · Opus 5.5, Sonnet 5.5 · subagents $0.53", "named": False,
+            "catalog": False, "lang": None}
+    cell = {"kind": "wide", "at": "div.nm-card-in>div.nm-table-wrap>table.nm-table.nm-fixed>tbody>tr>td.nm-trunc", "sw": 315,
+            "cw": 261, "text": "Investigate the flaky integration tests", "cut": data}
+
+    def judge_data(look: str = "gates-dark", lang: str = "fr", size: list[int] | None = None, **changes: Any) -> list[str]:
+        measured = {"over": [dict(cell, cut=dict(data, **changes))], "styled": [], "bars": []}
+        return overflow_problems(look, lang, [{"page": "cost", "size": size or [1200, 780], "measured": measured}])
+
+    assert judge_data() == [] and judge_data(lang="pseudo", size=[720, 480]) == [] and judge_data(look="nostromo") == []
+    assert one(judge_data(catalog=True), "catalog string")
+    assert one(judge_data(title="Investigate the flaky"), "title") and one(judge_data(title=None), "title")
+    assert one(judge_data(designed=None), "not in DESIGNED_CUTS")
+    # English has only its record: Nostromo's title at 720 x 480 (why data), nothing in Gates
+    english_cell = [{"page": "cost", "size": [720, 480], "measured": {"over": [cell], "styled": [], "bars": []}}]
+    assert overflow_problems("nostromo", "en", english_cell) == [] and overflow_problems("gates-dark", "en", english_cell)
+
+
+def chart_problems(results: list[dict[str, Any]]) -> list[str]:
+    """Each chart text chartText() found in ``results`` (each page at each size; #99's decision 1): past its chart or its
+    card's content box, or over another text of its chart, by more than CHART_TOLERANCE (its advance box across, its ink up
+    and down). A problem in every language, English's too: English at 12245c9 drew none in headless Chromium in any look,
+    page, size and scenario.
+    A result that did not read the charts is one too."""
+    problems = []
+    for result in results:
+        where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
+        if result.get("charts") is None:
+            problems.append(f"{where}: the chart text was not read")
+            continue
+        for c in result["charts"]:
+            what = "over chart text" if c["kind"] == "overlap" else f"past its {c['kind']}"
+            problems.append(f"{where}: chart text {what} by {c['by']} px: {c['card']} {c['chart']} {c['text']!r}")
+    return problems
+
+
+def test_the_chart_text_judge_takes_every_text_chart_text_finds() -> None:
+    """chart_problems, without a window (#99's decision 1): a page whose chartText() found nothing passes in any language;
+    a text past its svg or its card, or two texts over each other, fail once each; a page that did not read its charts fails.
+    chartText() itself is page_checks.js's (its tolerance CHART_TOLERANCE, test_the_designed_cuts_are_page_checks_own)."""
+    clear = {"page": "history", "size": [720, 480], "charts": []}
+    assert chart_problems([clear]) == []
+    out = {"chart": "mon-calendar", "card": "calendar", "text": "LUN.", "kind": "svg", "by": 4.8}
+    over = {"chart": "mon-linechart", "card": "limit-weekly", "text": "DIM. / LUN.", "kind": "overlap", "by": [3.6, 11]}
+    found = chart_problems([dict(clear, charts=[out, dict(out, kind="card")]), dict(clear, page="limits", charts=[over])])
+    assert len(found) == 3 and "past its svg by 4.8 px" in found[0] and "past its card" in found[1] and "over chart text" in found[2]
+    assert chart_problems([{"page": "cost", "size": [1200, 780]}]) == ["cost 1200x780: the chart text was not read"]
+    checks = PAGE_CHECKS.read_text(encoding="utf-8")
+    assert "chartText(CHART_TOLERANCE)" in _PAGE_PROBE
+    # its boxes, decision 1's: the advance box across, the ink up and down (Limits' forecast label has its glyph cells 1 px
+    # above its svg in English, its ink 2 px inside its card)
+    judge = checks[checks.index("function chartText("):checks.index("function chartLabels(")]
+    assert "getComputedTextLength()" in judge
+    assert "y - m.actualBoundingBoxAscent" in judge and "y + m.actualBoundingBoxDescent" in judge
 
 
 def test_the_overflow_judge_holds_each_chip_to_its_frame_and_its_card() -> None:
@@ -5661,30 +5756,38 @@ def test_the_overflow_record_names_englishs_own_and_no_other_language_has_any() 
     pages, every size) "decided, kept (Chris 2026-11-26)"; every Overview card subtitle cut with the theme's ellipsis
     (Edgerun's surfaces meta in the default window, the others at 1060 x 640, two of them by less than a px, which the
     record names since #98's second review) "kept until #118 (approved 2026-11-27) moves the subtitle under the title"; the six entries of Nostromo's facts cut at 1060 x 640 (its warning and critical scenarios,
-    never the normal one) "kept until #117". The record keeps them so English does not change until those tickets land. The
-    judge passes a known one in English, fails it 2 px further, fails it in another language, fails anything it does not
-    name, and judges a cut under a px (measure()'s by) by how far it runs past."""
+    never the normal one) "kept until #117". Since #99 the statistics pages' (plan 99's section 5): Night City's heading on
+    Cost & value (4 px), Efficiency and History (3 px), the same decision; and Nostromo's top sessions title cut at 720 x 480
+    (why data: a name the report gave, owner the designed data-cell cut, whole in the cell's title). The record keeps them so
+    English does not change until those tickets land. The judge passes a known one in English, fails it 2 px further, fails
+    it in another language, fails anything it does not name, and judges a cut under a px (measure()'s by) by how far it runs
+    past."""
     record = json.loads(OVERFLOW_RECORD.read_text(encoding="utf-8"))
     owners = {"heading": "decided, kept (Chris 2026-11-26)",
-              "ellipsis": "kept until #118 (approved 2026-11-27) moves the subtitle under the title", "find": "kept until #117"}
+              "ellipsis": "kept until #118 (approved 2026-11-27) moves the subtitle under the title", "find": "kept until #117",
+              "data": "designed: a name the report gave, cut where its table has no room, whole in the cell's title (#99's data-cell)"}
     assert {k["why"] for k in record["known"]} == set(owners)
-    assert [sum(k["why"] == why for k in record["known"]) for why in ("heading", "ellipsis", "find")] == [2, 13, 6]
+    assert [sum(k["why"] == why for k in record["known"]) for why in ("heading", "ellipsis", "find", "data")] == [5, 13, 6, 1]
     # the two cuts under a px that #98's second review's measure sees (by to 0.1 px), both at 1060 x 640
     assert sorted((k["looks"], k["at"].split(">")[0], k["by"]) for k in record["known"] if k["by"] < 1) == [
         (["edgerun"], "section#efficiency.nm-card[data-card=efficiency]", 0.2), (["night_city"], "section#models.nm-card[data-card=models]", 0.6)]
     assert "#117" in record["_about"] and "#118" in record["_about"] and "awaiting" not in record["_about"]
-    assert [(k["looks"], k["page"], k["sizes"]) for k in record["known"] if k["why"] == "heading"] == [
-        (["night_city", "edgerun"], "limits", ["1200x780", "1060x640", "720x480"]),
-        (["night_city", "edgerun"], "overview", ["1200x780", "1060x640", "720x480"])]
-    default = [k for k in record["known"] if k["why"] != "heading" and k["sizes"] != ["1060x640"]]
+    assert [(k["looks"], k["page"], k["sizes"], k["by"]) for k in record["known"] if k["why"] == "heading"] == [
+        (["night_city", "edgerun"], page, ["1200x780", "1060x640", "720x480"], by)
+        for page, by in (("limits", 3), ("overview", 3), ("cost", 4), ("efficiency", 3), ("history", 3))]
+    default = [k for k in record["known"] if k["why"] not in ("heading", "data") and k["sizes"] != ["1060x640"]]
     assert [(k["why"], k["looks"], k["sizes"]) for k in default] == [("ellipsis", ["edgerun"], [DEFAULT_SIZE])]
     assert default[0]["at"].endswith("[data-card=surfaces]>div.nm-card-in>div.nm-card-t>span.nm-meta-t")
+    data = [k for k in record["known"] if k["why"] == "data"]
+    assert [(k["looks"], k["page"], k["sizes"], k["by"]) for k in data] == [(["nostromo"], "cost", ["720x480"], 54)]
+    assert data[0]["at"].endswith("td.nm-trunc") and "normal" in data[0]["states"] and "reports-failed" not in data[0]["states"]
     for k in record["known"]:
         assert set(k) == {"why", "owner", "looks", "states", "page", "sizes", "kind", "at", "by"}, k
         assert k["owner"] == owners[k["why"]], k
-        assert set(k["looks"]) <= set(LOOKS_98) and k["page"] in ("overview", "limits") and k["by"] > 0, k
+        assert set(k["looks"]) <= set(LOOKS_98) and k["page"] in ("overview", "limits", "cost", "efficiency", "history") and k["by"] > 0, k
         assert k["why"] != "heading" or (k["at"].endswith("h1.nm-h1") and set(k["looks"]) <= {"night_city", "edgerun"}
-                                         and k["by"] <= 3), k
+                                         and k["by"] <= 4), k
+        assert k["why"] != "data" or k["page"] == "cost", k
         assert k["why"] != "ellipsis" or (k["at"].endswith("span.nm-meta-t") and k["page"] == "overview"), k
         assert k["why"] != "find" or (k["states"] != "*" and "normal" not in k["states"] and k["looks"] == ["nostromo"]), k
     heading = next(k for k in record["known"] if k["why"] == "heading")
@@ -5928,6 +6031,227 @@ def test_css_capitals_read_as_todays_english_in_the_real_web_view(tmp_path: Path
     assert not problems, f"{look}: " + "; ".join(problems[:20])
 
 
+# ── #99: Cost & value, Efficiency and History in the real web view ──────────────────────────────
+
+# The statistics pages' English as the code at 12245c9 drew it (made on the small DOM, every card, every look).
+STATS_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_english_stats.json"
+STATS_PAGES = ["cost", "efficiency", "history"]
+# The regions of each statistics page's live view that hang on the time zone: WebView2 keeps the machine's zone, and the
+# records were made in UTC. Measured by the stand-in (tests/browser/page_probe.js's record step, the page's clock held at
+# NOW, in UTC every region equal to the record): with --zone America/Toronto these four read otherwise (the value card's
+# cycle, the windows table's titles, Efficiency's range and its pipeline's times), with --zone Asia/Tokyo two of them; every
+# other region read the same in both. The real-web-view test compares every region but these.
+STATS_ZONE_BOUND = {"cost": ["card:value", "card:windows"], "efficiency": ["card:toolbar", "card:pipeline"], "history": []}
+
+
+PAGE_WORDS_INPUTS = Path(__file__).resolve().parent / "fixtures" / "page_words_inputs.json"
+
+
+def stats_server(folder: Path, monkeypatch: pytest.MonkeyPatch, look: str) -> tuple[ApiServer, Settings]:
+    """held_server in English, its statistics reports answered from the records' inputs (tests/fixtures/
+    page_words_inputs.json: the dev server's answers at NOW, frozen with #98's record, sixty days of history), as
+    tests/page_words.js answered the page when it made the statistics record and as the stand-in's record step answers it:
+    the dev server's own invented history goes on from it, so its figures are not the record's."""
+    server, settings = held_server(folder, monkeypatch, look, "en")
+    inputs = json.loads(PAGE_WORDS_INPUTS.read_text(encoding="utf-8"))
+    real = server._reader.read
+
+    def frozen(key: Any, compute: Any) -> Any:
+        if isinstance(key, tuple) and key and key[0] in inputs and key[0] in server_mod.ANALYTICS_NAMES:
+            return server_mod._encode(inputs[key[0]]), False
+        return real(key, compute)
+
+    server._reader.read = frozen                                  # type: ignore[method-assign]
+    return server, settings
+
+
+def stats_region_problem(name: str, got: dict[str, Any] | None, text: str, attrs: str) -> str | None:
+    """Why a statistics page's region as drawn is not the record's (#99), or None: its attributes equal, and its text equal, or
+    equal outside its charts (regions() gives each chart's text as a part of its own: a chart lays its words out by the
+    page's measured widths, so the browser may draw a label the small DOM cut or left out; the stand-in holds English's
+    charts in a browser to tests/fixtures/chart_labels_english.json)."""
+    if got is None:
+        return f"no region {name}"
+    if json.dumps(got["attrs"], ensure_ascii=False, separators=(",", ":")) != attrs:
+        return f"{name}'s attributes {got['attrs']}, the record {attrs}"
+    if got["text"] == text:
+        return None
+    parts = got.get("parts") or []
+    pattern = "".join(re.escape(part) if isinstance(part, str) else "(.*?)" for part in parts)
+    if any(not isinstance(part, str) for part in parts) and re.fullmatch(pattern, text, re.S):
+        return None
+    return f"{name} shows {got['text'][:300]!r}, the record {text[:300]!r}"
+
+
+def stats_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
+    """What the statistics pages show in ``look`` (English) that is not today's English (#99): each page's regions that hang
+    on no time zone (all but STATS_ZONE_BOUND's) against the statistics record's live view; each element that has its capitals from CSS
+    (CSS_CAPS: the pages' own since #99, and every page's) shown in capitals over natural-case text in Nostromo, Night City and
+    Edgerun, as stored in Gates; and the export card's lines written into its line: each stored as the catalog words it,
+    which must be the record's natural English (Gates' text of its case ends with it, critic 19: a line stored in capitals
+    fails in every look), shown in capitals where the look sets them and as stored in Gates."""
+    record = json.loads(STATS_RECORD.read_text(encoding="utf-8"))
+    strings = record["strings"]
+    caps = look in CAPS_LOOKS
+    problems: list[str] = []
+
+    def flat(text: str) -> str:                 # innerText breaks lines between blocks, textContent does not
+        return re.sub(r"\s+", "", text)
+
+    for result in results:
+        page = result["page"]
+        if not result["settled"]:
+            problems.append(f"{page}: the page did not settle")
+        want = record["views"][f"live|{look}|{page}"]
+        for name in (n for n in want if n not in STATS_ZONE_BOUND[page]):
+            why = stats_region_problem(name, (result["regions"] or {}).get(name), strings[want[name][0]], strings[want[name][1]])
+            if why:
+                problems.append(f"{page}: {why}")
+        for item in (i for found in result["caps"] or [] for i in found if not i["hidden"]):
+            shown, stored = flat(item["shown"]), flat(item["stored"])
+            wrong = (item["tt"] != "uppercase" or shown != stored.upper()) if caps else (item["tt"] != "none" or shown != stored)
+            if wrong:
+                problems.append(f"{page}: {item['sel']} shows {item['shown']!r} ({item['tt']}), stores {item['stored']!r}")
+        if page != "history":
+            continue
+        export = result.get("export") or {}
+        lines, said = export.get("lines") or [], export.get("said") or []
+        if not lines or len(said) != len(lines):
+            problems.append(f"history: {len(said)} of {len(lines)} export lines read")
+        for line, got in zip(lines, said):
+            gates = record["views"].get(f"{line['case']}|gates-dark|history", {}).get("card:export")
+            natural = strings[gates[0]] if gates else ""
+            if got["stored"] != line["text"] or not natural.endswith(line["text"]):
+                problems.append(f"history: the export line of {line['case']} stores {got['stored']!r}, the catalog's "
+                                f"{line['text']!r} (the record's natural English ends {natural[-60:]!r})")
+            want_shown = line["text"].upper() if caps else line["text"]
+            if flat(got["shown"]) != flat(want_shown):
+                problems.append(f"history: the export line of {line['case']} shows {got['shown']!r} (want {want_shown!r})")
+    return problems
+
+
+def test_the_statistics_capitals_judge_holds_the_record_the_css_and_the_export_lines() -> None:
+    """stats_caps_problems, without a window (#99): today's English passes in a look that sets capitals and in Gates; a region
+    that is not the record's, one that differs only in a chart's text (passes), an element without its capitals, an export
+    line stored in capitals (in Nostromo too: critic 19) and one shown in natural case fail, each once."""
+    record = json.loads(STATS_RECORD.read_text(encoding="utf-8"))
+    strings = record["strings"]
+    english = json.loads((Path(__file__).resolve().parents[1] / "usage_monitor" / "webui" / "i18n" / "en.json").read_text(encoding="utf-8"))
+    lines = [{"case": "export-cancelled", "text": english["history.export.cancelled"]},
+             {"case": "export-network-failure", "text": english["history.export.failed"].replace("{reason}", "Failed to fetch")}]
+
+    def results(look: str) -> list[dict[str, Any]]:
+        upper = look in CAPS_LOOKS
+        out: list[dict[str, Any]] = []
+        for page in STATS_PAGES:
+            view = record["views"][f"live|{look}|{page}"]
+            regions = {name: {"text": strings[view[name][0]], "attrs": json.loads(strings[view[name][1]]), "parts": [strings[view[name][0]]]}
+                       for name in view if name not in STATS_ZONE_BOUND[page]}
+            caps = [[{"sel": "#main .nm-seg button", "shown": "COST" if upper else "Cost", "stored": "Cost",
+                      "tt": "uppercase" if upper else "none", "hidden": False}]]
+            out.append({"page": page, "settled": True, "regions": regions, "caps": caps})
+        out[-1]["export"] = {"lines": lines, "said": [{"stored": line["text"], "shown": line["text"].upper() if upper else line["text"]}
+                                                      for line in lines]}
+        return out
+
+    for look in LOOKS_98:
+        assert stats_caps_problems(look, results(look)) == [], look
+    broken = results("nostromo")
+    name = "card:monthly"
+    broken[0]["regions"][name]["text"] += "!"
+    broken[0]["regions"][name]["parts"] = [broken[0]["regions"][name]["text"]]
+    broken[1]["caps"][0][0]["tt"] = "none"
+    # the catalog storing a line in capitals (#99's W7): written and shown as the catalog words it, but not natural English
+    capitals = [dict(lines[0], text="EXPORT CANCELLED"), lines[1]]
+    broken[2]["export"] = {"lines": capitals, "said": [{"stored": "EXPORT CANCELLED", "shown": "EXPORT CANCELLED"},
+                                                       {"stored": lines[1]["text"], "shown": lines[1]["text"]}]}
+    found = stats_caps_problems("nostromo", broken)
+    assert len(found) == 4 and "natural English" in found[2] and "shows" in found[3], found
+    # in Gates too, where nothing sets capitals (critic 19: stored is held to natural case in every look)
+    gates = results("gates-dark")
+    gates[2]["export"] = {"lines": capitals, "said": [{"stored": line["text"], "shown": line["text"]} for line in capitals]}
+    found = stats_caps_problems("gates-dark", gates)
+    assert len(found) == 1 and "natural English" in found[0], found
+    # a region that differs only in a chart's own text passes
+    text = "Cost by window" + "APR 26" + "API-equivalent"
+    got = {"text": "Cost by window" + "APR 2" + "API-equivalent", "attrs": [], "parts": ["Cost by window", {"chart": "APR 2"}, "API-equivalent"]}
+    assert stats_region_problem("card:x", got, text, "[]") is None
+    assert stats_region_problem("card:x", dict(got, parts=["Cost by windows", {"chart": "APR 2"}, "API-equivalent"]), text, "[]")
+    assert stats_region_problem("card:x", got, text, '[["title","x"]]')
+
+
+def test_the_statistics_zone_bound_regions_are_the_records_and_hold_a_time() -> None:
+    """STATS_ZONE_BOUND names regions of the statistics record's live view of each page, in every look, and each holds a
+    month's or a weekday's name or a clock's time in its text or its attributes, as a region that reads otherwise in another
+    time zone must (the stand-in found these four; the real-web-view test compares every other region)."""
+    record = json.loads(STATS_RECORD.read_text(encoding="utf-8"))
+    strings = record["strings"]
+    dated = re.compile(r"\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|MON|TUE|WED|THU|FRI|SAT|SUN)\b|\b\d{1,2}:\d{2}\b|\b\d{1,2} ?[AP]M\b",
+                       re.I)
+    assert set(STATS_ZONE_BOUND) == set(STATS_PAGES) and sum(len(names) for names in STATS_ZONE_BOUND.values()) == 4
+    for page in STATS_PAGES:
+        for look in LOOKS_98:
+            view = record["views"][f"live|{look}|{page}"]
+            for name in STATS_ZONE_BOUND[page]:
+                assert name in view, (page, look, name)
+                assert dated.search(strings[view[name][0]] + strings[view[name][1]]), (page, look, name)
+            assert len(view) - len(STATS_ZONE_BOUND[page]) >= 4, (page, look)
+
+
+@ui_only
+@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                           look: str, lang: str) -> None:
+    """#99: on Cost & value, Efficiency and History, in the header, the nav and the page, nothing runs past its room at the
+    three windows (as test_overview_and_limits_overflow_nothing_in_the_real_web_view judges Overview and Limits: measure(),
+    chips(), overflow_problems), and no chart text runs past its chart or its card or over another text (chartText(), by its
+    advance box and its ink, more than CHART_TOLERANCE: #99's decision 1; chart_problems), on those pages and on Limits'
+    and Overview's charts, which are #99's code too (the line chart's measured y labels: French "100 %").
+    English has exactly its own known overflows there (OVERFLOW_RECORD: Night City's heading on each page, Nostromo's top
+    sessions title at 720 x 480); outside
+    English a longer line wraps (the tables' headers and the windows table's row labels), and only the designed cuts pass,
+    the data cut (#99's critic 17: a session's title or folder, whole in its cell's title) among them. French is a real
+    language: fr.json has none of #99's keys yet, so its pages show English's words marked lang="en", and French's own
+    formats (the calendar's weekdays, the line chart's percents)."""
+    server, settings = held_server(tmp_path, monkeypatch, look, lang)
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "overflow", OVERFLOW_SIZES, [*STATS_PAGES, "limits", "overview"], timeout=360)
+    finally:
+        server.stop()
+        settings.close()
+    assert len(results) == 5 * len(OVERFLOW_SIZES)
+    assert all(result["measured"]["lang"] == lang for result in results)
+    stats = [result for result in results if result["page"] in STATS_PAGES]
+    problems = overflow_problems(look, lang, stats) + chart_problems(results)
+    assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
+
+
+@ui_only
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_the_statistics_pages_read_as_todays_english_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                          look: str) -> None:
+    """#99 moved the statistics pages' words into the catalog in natural case, their capitals from each look's stylesheet. In
+    WebView2, in English (the static cascade check, tests/css_case.js, runs no browser): each page's regions that hang on no
+    time zone (all but STATS_ZONE_BOUND's: WebView2 keeps the machine's) equal the statistics record's live view (text as drawn, each chart's text apart, and the
+    attributes people read); every element of CSS_CAPS shows capitals over natural-case text in Nostromo, Night City and
+    Edgerun, and what it stores in Gates; and each of the export card's lines (exportLines(): one for each export case of the
+    record, as the catalog words it), written into its line, is stored as the record's natural English and shown in capitals
+    where the look sets them (stats_caps_problems). The live page only: the states it does not draw (a window not open,
+    LAST ERROR, no activity) are read in a browser by the headless stand-in's caps step."""
+    server, settings = stats_server(tmp_path, monkeypatch, look)
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "stats", [[1200, 780]], STATS_PAGES)
+    finally:
+        server.stop()
+        settings.close()
+    assert [result["page"] for result in results] == STATS_PAGES
+    problems = stats_caps_problems(look, results)
+    assert not problems, f"{look}: " + "; ".join(problems[:20])
+
+
 # Runs in a child process: WebView2's language as dashboard_main passes it (WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, set before
 # webview.start), read back as the page's navigator.language. argv: the format tag.
 _LANGUAGE_PROBE = r"""
@@ -6075,8 +6399,9 @@ def _hold_reports(server: ApiServer, seconds: float) -> None:
 
 
 @ui_only
+@pytest.mark.parametrize("lang", ["en", "pseudo"])
 @pytest.mark.parametrize("theme", ["nostromo/amber", "night_city/edgerun", "gates/blue-light"])
-def test_no_cost_card_changes_height_when_its_report_lands_in_the_real_web_view(tmp_path: Path, theme: str) -> None:
+def test_no_cost_card_changes_height_when_its_report_lands_in_the_real_web_view(tmp_path: Path, theme: str, lang: str) -> None:
     """The Fast mode card was a one line note while the report was on its way and a boxed note of three lines when it landed,
     so it grew by 21 to 59 px and the cards below it dropped, at every window narrower than about 1260 px (a wider window
     hides it: the row is held open by taller cards beside it, which is why a check at 1280 x 800 never saw it). The Main and
@@ -6084,8 +6409,11 @@ def test_no_cost_card_changes_height_when_its_report_lands_in_the_real_web_view(
     real "97% · 2,670 requests". Measured in WebView2, the engine the dashboard really uses, in the default window and a
     narrower one, with the reports held back for 5 s so the placeholders are what is measured first. The clock is pinned to the
     middle of a month: the invented history and "this month" move with the date, and early in a month By model and By folder are
-    shorter than their placeholders and Month by month has a row more, which says nothing about the page (#44)."""
-    server, settings = devserver.make_server("normal", 0, settings_dir=tmp_path / "dev", theme=theme, warm=True, clock=lambda: NOW)
+    shorter than their placeholders and Month by month has a row more, which says nothing about the page (#44). In English and
+    the pseudo-locale (#99): a placeholder's hidden sizing text is the catalog's words in the page's language, so a longer
+    language's card keeps its height too (the stand-in's shift step reads the same in headless Chromium)."""
+    server, settings = devserver.make_server("normal", 0, settings_dir=tmp_path / "dev", theme=theme, warm=True, clock=lambda: NOW,
+                                             lang=lang)
     _hold_reports(server, 5.0)
     server.start()
     try:

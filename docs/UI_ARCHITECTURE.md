@@ -651,10 +651,17 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `renderFirstChrome`, before any state). Until then the served shell shows the shell's own words in every look (the server
   fills them from `header.link.loading`, `header.age_none` and `nav.colour.label.phosphor`): with motion on and a Gates boot
   due, the boot curtain (`html[data-fx-boot]`) hides them; with reduced motion, or once the boot has played, they show
-  for a moment. Efficiency's pipeline
-  card (#99's) keeps its link row in capitals (`FMT.upper` of the header's word) until #99 moves the card. The other pages
-  still write many labels in capitals, and `gates.js` re-cases them, and what #98 leaves in capitals (English limit tags,
-  names, dates, the SVG labels), through `VOCAB` and `PHRASES`. It keeps a compact figure's magnitude in capitals (`1.5M`, and
+  for a moment. #99 did the same for Cost & value, Efficiency, History and the charts' own words: Nostromo and Night City
+  gained `text-transform: uppercase` on the windows table's row labels and its "Not open" cell
+  (`.nm-card[data-card="windows"] .nm-table td.lead`, `td.nm-closed`) and on the not-priced list's "None" (`.nm-supp li.nm-none`), Nostromo on
+  the pipeline's rows (`.nm-card[data-card="pipeline"] .nm-kv span` and `.nm-kv b:not(.nm-data)`: LAST ERROR's text, marked
+  `nm-data` only while an error is shown, stays as it came, as before), Night City on `.nm-kv b.nm-data` (as its `.nm-kv b`
+  always set it), and Gates `text-transform: none` on the three markers. These rules use classes, attributes and `:not()`
+  only, the selectors `tests/css_case.js` reads. The pipeline's link row is `linkLine`'s (Gates' words in Gates). Of the
+  charts' words, only the calendar legend's were in capitals in the code: `charts.js` writes them in their language's
+  capitals (`tUpper`'s rule); the tool mix's "N other built-in tools" row is natural case, its capitals from CSS. Settings
+  and About (#100's) still write many labels in capitals, and `gates.js` re-cases them, and what the pages leave in capitals
+  (English limit tags, names, dates, the SVG labels), through `VOCAB` and `PHRASES`. It keeps a compact figure's magnitude in capitals (`1.5M`, and
   `1,5 M` or Turkish `1,5 B` after the formats' no-break space). That re-casing lowers ASCII letters only, by English's
   rule, so on a non-English page it breaks words the page writes in its language's capitals: the formats' dates (Turkish
   `24 ekİ`, `AĞu 9`; Spanish `SÁb, 16:12`, `MiÉ`) and, on a Turkish page, the model and product names in the model rows
@@ -706,6 +713,36 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   Both records gained those titles, derived from the records, not re-recorded. Three English forms changed that cannot
   show: the one forms of `limits.fact.value.days` and `.hours` (`1 day`, `1 hour`; the windows are 5 hours and 7 days)
   and of `ratio.scaled` (a cell of one month is never scaled).
+- **The statistics pages' words (#99).** Cost & value, Efficiency, History (with its export card) and `charts.js`'s own
+  words take theirs from the catalog: 327 keys, 32 of them plural, in `window.*` (the six report windows' row label,
+  segment word and phrase, and `window.not_loaded`), `cost.*`, `efficiency.*`, `history.*` (each page's cards, toolbars and
+  the 44 one-line explanations, `*.why.*`), `chart.*` (a chart's fallback name, a ring's `{percent} percent`, a bare row's
+  `{label}: {value}`, the calendar legend's `Less` and `More`), `stats.no_activity.*`, `format.range` (`{start} to {end}`)
+  and `format.span` (`{start} - {end}`, which a language may write with an en dash). Six of #98's keys are reused where the
+  words are the same (`overview.cost.price_unknown`, `.your_plan`, `.ratio_label`, `.basis`, `limits.credits.title`,
+  `.meta`), their notes widened. The code's tables over ids (`WINDOW_LABEL`, `WINDOW_SEG`, `WINDOW_PHRASE`, `WHY`, the
+  comparisons, the metrics, the folder modes) are one literal key a line; `statTile`, `statBlock` and `seg` take lines;
+  a plural sentence with markup is `tHtmlPlural`. Plurals follow the page's CLDR rules, the form chosen by the number shown;
+  where English wrote no singular (`1 requests measured`, `1 other built-in tools`, `Daily cost heatmap, 1 days`, `over the
+  last 1 days.`, `1 requests`, `1 output tokens`, `1 active days`, `1 tokens, all time`, `IDLE, 1 FILES`, `and 1 more,
+  smaller`) English's one form is its other form, as today, and the note says so. A comparison's unit is a plural key chosen
+  by its value, which is an element of its own. Names stay as written: Claude Code is `{product}`, Haiku `{model}`,
+  `/compact` `{command}` (in `i18n.COMMANDS`, so the catalog check refuses it written inside a string); a session's title,
+  a folder, a model, a tool, an MCP server and an effort level (Claude Code's own setting values, owner question 1) are
+  marked `translate="no"` off English (an element's own mark; a bar chart's row label through its `name`, which `charts.js`
+  writes on the `<text>`), and English's markup is as it was. The report's `default` effort, `Other`, `(unknown)`, an
+  unknown comparison's label, LAST ERROR (marked `nm-data` while an error is shown, and `lang="en"`) and the save dialog's
+  error stay the monitor's English, #102's to give codes. The export line is one catalog sentence each time:
+  `S.exportStatus` keeps `{html, lang, error}`, and `setExportStatus` marks the line's language (`markLineLang`); a path,
+  a file name and Python's error are `tPath` (`lang="en" translate="no"`), and a phrase of the page's own in the line (the
+  file you chose, a reason) is `exportPhrase`, the same span with its language and no `translate`. A download the browser
+  could not make shows the browser's own words (`Failed to fetch` in Chromium and WebView2), as data in that span
+  (decision 6). The hidden sizing texts are the catalog's words: Efficiency's toolbar placeholder is the plural form a
+  count of 10 reads, its range's and count's digits zeroed. Three markers keep a theme's case rules off data: `td.nm-closed`,
+  `b.nm-data`, `li.nm-none` (the markup contract in `app.js`). English is unchanged on screen in every look, as
+  `tests/fixtures/page_words_english_stats.json` and `tests/fixtures/charts_english.json` hold it ("Test tools"), but for
+  #98's one recorded difference: Gates before its first state shows the catalog's natural case at once on these pages too
+  (36 regions, letter case only), where the old capitals showed until `gates.js` arrived.
 - **Longer words (#98, owner question 1).** As the owner decided on #98, after a look at what other apps do: outside
   English a line longer than its room wraps and its box grows first; the translator writes a short form to the room its
   key's note gives (below); an ellipsis comes last, only where a row's height is fixed and the whole text can still be
@@ -769,6 +806,30 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   (`english_subtitle_cut` in `tests/test_server.py`): WebView2 cuts Night City's English subtitles wider than the headless
   stand-in measured them (even "share, 7 days" in the default window), so the record's widths cannot pin those; every other
   English overflow stays pinned to its width.
+  #99, the statistics pages: Cost's two tables' headers and the windows table's row labels wrap in their columns (Nostromo
+  and Night City: `.nm-table thead th`, `.nm-card[data-card="windows"] .nm-table td.lead`), and Nostromo's comparison
+  sentence under the odometer breaks a word longer than its line (`.nm-cmp-t`); Gates needed none. With those the windows
+  table fits its card at 720 x 480 in every look (the pseudo-locale's longer headers had run it 146 px out), so its scroll
+  box is never the room (decision 7). A Cost card is as tall before its report lands as after in a longer language too:
+  outside English the line under a stat beside another in the Main and subagents and Haiku cards holds two lines
+  (Nostromo and Night City, `min-height: 2lh`; the placeholder's "88,888 requests" wrapped where the real "720 requests"
+  did not), and Night City's Fast mode card puts its note on a line of its own (the WARN chip it takes once the report has
+  fast-mode requests had moved the note to a second line): the pseudo-locale's cards had moved 14 to 16 px. The charts
+  take the room their labels need (webui, "Text is measured"): the
+  calendar's weekday column, the matrix's row labels, the line chart's y labels and the calendar legend's "more" word, each
+  at least what English always had, so English draws as before; outside English a line chart leaves out an x label that
+  would overlap another (the first and the last are kept); and the tool mix's whole row widens its label column. A table
+  cell that holds a name the report gave (a session's title, a folder: `.nm-trunc`) is the one data cut (`DESIGNED_CUTS`'
+  `data-cell`, #99's critic 17): English cuts it where its table has no room, its whole text in the cell's title. Its rule
+  is the data's own, a stated exception to #98's: it passes in any look, size and language when its text is no catalog
+  string and the cell's title holds it whole; no ancestor's `aria-label` is asked for (English never gave one), and it is
+  no translator's to shorten. Rooms in the notes (the stand-in's rooms step): the windows table's at the narrowest window,
+  720 x 480 (its first column 138 px, 18 capitals for its header and 16 for a row label; Requests 79, Tokens 59, Cache hit
+  83, Saved by cache 138 and API-equiv. 90 px; the "Not open" cell 465 px), the top sessions table's number columns 104 px,
+  the tool mix's label column 228 px and the calendar legend's "more" 70 px (the chart's own px). The segment buttons' words
+  have no px room: a word or two, the control wraps under its card's title. English's record names the statistics pages'
+  own overflows too: Night City's heading on each (3 or 4 px, the same decision) and Nostromo's top sessions title at
+  720 x 480 (why `data`, by 54 px).
 - **Rendering never reads Windows.** The locale rides on the view model (#91, not #93: it is the first ticket in which
   the widgets draw something that depends on the language): `build_model(..., locale=)` fills `WidgetModel.locale`,
   English by default, and the app passes `MonitorApp.locale()`. A locale change redraws, since the frame caches key on
@@ -1163,6 +1224,37 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `--lang`). The page they measure is a copy of `webui/` whose `index.html` loads a script that holds `Date` at the dev
   server's moment (`held_webui`), so the page draws what its stand-in draws. They read a page once `settled()` says no
   boot and no entrance is playing: WebView2 plays both unless Windows reduces motion.
+  #99's English guards were made from the code at 12245c9 (a `git archive` copy) before any other change, and are never
+  made again: `tests/page_words.js --record-stats` wrote `tests/fixtures/page_words_english_stats.json` (`--stats`: every
+  card of Cost & value, Efficiency and History, and the parts above them, in 85 cases and five looks: the live page, every
+  window and metric, every answer and failure of the reports, the states the dev data never reaches, the counts of one,
+  every export outcome), and `tests/webui_charts.js --record` wrote `tests/fixtures/charts_english.json` (every builder's
+  SVG over 208 cases in four settings: `charts.js` alone, with English's formats, with English's formats and catalog, and on
+  a page that measures text). `test_webui.py` holds both files by their sha256, the page to the first (Gates' first frame
+  by #98's rule) and every chart to the second. In a browser, `tests/fixtures/chart_labels_english.json` holds English's
+  charts as 12245c9 drew them (the stand-in's charts step with `--record-charts` on that copy: every look, page with a chart
+  and size; each chart's texts with their x, y and class): the measured gutters and the x-label drop change nothing in
+  English, and a line chart draws the same x labels (decision 2). `chartText()` judges each chart text across by its
+  advance box (its x, its anchor and `getComputedTextLength()`, through the svg's scale) against its svg and its card's
+  content box, up and down by its ink (a canvas's `measureText()` at the text's font, from its baseline) against its card's
+  content box, and the texts of a chart against each other (advance boxes across, glyph cells up and down), at
+  `CHART_TOLERANCE` (0.5 px): the code at 12245c9 drew no English text past that in any look, page, size or scenario (its
+  farthest ends at its svg's edge, 0 to 0.02 px; its ink at least 2 px inside its card), where the client rect, which
+  Chromium rounds out to whole px, reads 1 px past, and a line chart's forecast label, which sits on the chart's top edge,
+  has its glyph cells 1 px above the svg (decision 1). The stand-in's steps open the statistics pages
+  too (widths in the normal and stale scenarios and every routed state; caps with the export lines and six of the record's
+  states; record; rooms; motion, the stat values with it) and add two: charts (above) and shift (the cost-card height test,
+  English and the pseudo-locale). `--zone` shows which regions hang on the time zone: in America/Toronto and Asia/Tokyo the
+  value card, the windows table's titles, Efficiency's toolbar and its pipeline read otherwise (`STATS_ZONE_BOUND`), every
+  other region as in UTC. The English scan's #98 passes open the three pages too, and its `export:*` passes
+  (`EXPORT_ANSWERS`) press History's two buttons for every outcome, with the app's save dialog or the export route; the
+  browser's `Failed to fetch` and the dialog's Python error show as data (`DATA_ENGLISH`), which the scan skips, and the
+  passes add no English to the record (`test_the_statistics_passes_show_only_pseudo_and_102s`). The real-web-view tests gain
+  `test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view` (every look in English, the pseudo-locale and
+  French: `measure()`, `chips()` and `chartText()` at the three sizes, on Limits' and Overview's charts too, which are
+  #99's code), `test_the_statistics_pages_read_as_todays_english_in_the_real_web_view` (every look: each region but the
+  zone-bound ones against the statistics record, the CSS capitals, the export lines written into their line) and the cost
+  cards' height test in the pseudo-locale.
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95
   and Gates since #96) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating
@@ -1720,7 +1812,7 @@ default browser instead, and the exit code says so (below).
   limits that share a label, or have no model, keep their own rows. The link's words are tables of catalog keys by status
   code (`LINK_WORDS`, and Gates' `GATES_LINK_WORDS`, #98; `STATUS` keeps only whether the link is up) and the age is built
   from `fmtAge` (`{n, unit}` for `ageWords`, with `AGE_UNIT` and `AGE_UNIT_IN_SENTENCE`), so no word is cut or
-  lower-cased; the pipeline's LINK row shows the header's word in capitals until #99. Night City
+  lower-cased; the pipeline's LINK row takes the header's word through `linkLine` too (#99). Night City
   pairs a card across two renders by its `data-card`. The English on the page is unchanged; the one visible change is that the
   Settings "Data and plan" card now has its Gates icon.
 - **Forecast.** A limit's forecast runs from now at the average rate so far (used / elapsed, `averageRateForecast`) to where
@@ -1731,7 +1823,16 @@ default browser instead, and the exit code says so (below).
 - **Text is measured, not guessed.** `charts.js` asks the page how wide a run of text is (a probe `<text>`
   element; answers are cached and `MonitorCharts.refresh()` clears them when the font or size changes), so a bar
   chart's label column and the value text beside its bar fit the real font of any theme. A label that does not
-  fit is cut in the middle with an ellipsis (`fitLabel`), so folders that differ at the end still differ.
+  fit is cut in the middle with an ellipsis (`fitLabel`), so folders that differ at the end still differ. Since #99 the
+  calendar's weekday column (34 px), the matrix's row labels (40 px) and the line chart's y labels (44 px) take the width
+  their widest label needs and 8 px, at least those fixed widths, which English's labels were all under (so English draws
+  as before); the calendar legend's "more" word keeps its 70 px and 4 px to the edge, or moves the shades left for a
+  longer one; and outside English (`FORMATS.english` false) a line chart draws its first and last x labels and leaves out
+  any between that would overlap one drawn (its grid line stays), where English draws every one, as it always has. A bar
+  chart's `whole` row (the page's own words: the tool mix's "N other built-in tools") widens the label column to fit it,
+  so it is never cut, and a row's `name` (a model, a tool, an effort level) marks its label `translate="no"`. `charts.js`'s
+  own words come from the catalog (`chart.*`, English's where the page's language has none, the literal on a page with
+  none).
 - **Test hook.** With `window.__USAGE_MONITOR_TEST__` set before the script runs, `app.js` hands its helpers back
   (`__USAGE_MONITOR_TEST__.api`: `esc`, `fmtPct`, `paceOf`, `ratioCells`, `remainHTML`, `sessionsTable`, ...) and returns
   without starting the page. Nothing else sets it. `tests/webui_checks.js` loads `formats.js`, `charts.js` and `app.js`

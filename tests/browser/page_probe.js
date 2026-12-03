@@ -1,6 +1,7 @@
-// Real-browser check of the shell, the header, the sidebar, Overview and Limits in every language the page is built for (#98):
-// the headless stand-in for the real-web-view tests in tests/test_server.py (the overflow probe, the CSS capitals and the clip
-// test), which builders cannot run because they open a WebView2 window.
+// Real-browser check of the shell, the header, the sidebar, Overview and Limits (#98), and Cost & value, Efficiency, History
+// and the charts (#99), in every language the page is built for: the headless stand-in for the real-web-view tests in
+// tests/test_server.py (the overflow probes, the CSS capitals, the clip test and the cost cards' heights), which builders
+// cannot run because they open a WebView2 window.
 //
 // Not part of the pytest run (it needs Playwright for node and a Chromium). It starts dev servers itself (ui/devserver.py's
 // make_server, in a Python of their own), on throwaway settings folders (USAGE_MONITOR_DEV_INSTANCE=1,
@@ -21,8 +22,14 @@
 //   --scenarios a,b     the dev server's scenarios the widths step shows (default normal,warning,critical,stale)
 //   --routed a,b        the states the probe makes by answering the page itself (default status-offline,link-lost,
 //                       reports-failed,reports-stale; "none": none)
-//   --steps a,b         widths,header,clip,caps,record,update,motion,rooms by default
+//   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift by default
+//   --pages a,b         the pages the steps open (default every one a step has: overview,limits,cost,efficiency,history)
 //   --shots all|narrow|none   which views of the widths step are shot (default narrow: the narrowest size; all: every size)
+//   --zone <tz>         the page's time zone (default UTC, where the records were made; another one shows which regions hang
+//                       on the zone, as WebView2 keeps the machine's)
+//   --record-charts <file>    the charts step writes English's charts as drawn to <file> (refused once it exists) in
+//                       place of judging them: run on a copy of the code at 12245c9 (git archive) with --repo, it made
+//                       tests/fixtures/chart_labels_english.json
 //   CHROMIUM_PATH       a Chromium to launch instead of Playwright's own
 //
 // The steps (each view: one page load, then the window's sizes one after the other):
@@ -96,6 +103,36 @@
 //           which it can only be when its words are its own text (#98's critic 2: no inner span in an animated element; on the
 //           French page the English fallbacks carry lang="en" on the element itself).
 //
+// #99 adds Cost & value, Efficiency and History (STATS_PAGES) and the charts:
+//   widths  also those three pages, in the normal and stale scenarios and every routed state (STATS_STATES; their reports
+//           do not hang on the limits, so the limit scenarios draw them as normal does; in reports-stale Refresh asks for
+//           their longer-lived reports again), each state's flags afresh; English's record names their own overflows too.
+//           In every view of every page, every language, English's included: no chart text past its chart or its card, or
+//           over another text of its chart (chartText(): each text's advance box and ink, CHART_TOLERANCE, decision 1). A data cut
+//           (DESIGNED_CUTS' data-cell: a session's title or folder) passes in any look, size and language when its text is
+//           no catalog string and its cell's title holds it whole.
+//   charts  Every look and page with a chart, each size, the normal scenario: chartText() finds nothing, in each language;
+//           in English every chart is as the code at 12245c9 drew it in this browser (tests/fixtures/chart_labels_english.json,
+//           made by this step's --record-charts on a copy of that code): its card, class and name, its line chart's x labels
+//           (decision 2: the same set in every look and size) and every text with its x, y and class.
+//   caps    also the three pages: their CSS_CAPS (Cost's facts, the segments, the windows table's row labels and "Not open",
+//           the pipeline's rows but LAST ERROR's text, the not-priced list's "None", the export line), their heading against
+//           the statistics record's live view, and the export card's lines (EXPORT_LINES, as the catalog words them) written
+//           into its line: each stored as the record's natural English, in every look (critic 19), shown in capitals where the
+//           look sets them. Then six of the statistics record's cases the live page does not draw (STATS_CAPS_CASES), each
+//           page's CSS capitals and every region against the record's view of the case.
+//   record  also every card of the three pages against tests/fixtures/page_words_english_stats.json's live view; a chart's
+//           text is a part of its own there (the browser lays it out by measured widths: a note where it differs, held by
+//           the charts step instead), the rest of each region and its attributes equal.
+//   rooms   also the statistics pages' constrained keys: Cost's windows table at the narrowest window (its headers, its row
+//           labels, its "Not open" cell), the top sessions table's number headers, the tool mix chart's label column and the
+//           calendar legend's "more" word (both in the chart's own px).
+//   motion  also the three pages, and the stat values (.nm-stat-v), which both directors take.
+//   shift   English and the pseudo-locale, every look: tests/test_server.py's cost-card height test (Cost, every report held
+//           back 5 s, at 1200 x 780 and 1000 x 700): no card's height moves by more than 1 px when its report lands.
+//   --zone  shows which regions hang on the time zone (the record step in another zone): the real-web-view test, in the
+//           machine's zone, compares the others.
+//
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
 // Exit code 1 and "VERDICT: FAIL" when any check fails.
@@ -118,10 +155,18 @@ const LANGS = list('langs', 'en,pseudo,fr');
 const SIZES = list('sizes', '1200x780,1060x640,720x480').map((s) => s.split('x').map(Number));
 const SCENARIOS = list('scenarios', 'normal,warning,critical,stale');
 const ROUTED = list('routed', 'status-offline,link-lost,reports-failed,reports-stale');
-const STEPS = list('steps', 'widths,header,clip,caps,record,update,motion,rooms');
+const STEPS = list('steps', 'widths,header,clip,caps,record,update,motion,rooms,charts,shift');
 const SHOTS = opt('shots', 'narrow');
+const RECORD_CHARTS = opt('record-charts', '');
+const ZONE = opt('zone', 'UTC');
 const FRAME = [16, 39];               // a WebView2 window's frame: a 1200 x 780 window holds a 1184 x 741 page
-const PAGES = ['overview', 'limits'];
+const ONLY = list('pages', 'overview,limits,cost,efficiency,history');
+const PAGES = ['overview', 'limits'].filter((p) => ONLY.includes(p));                       // #98's
+const STATS_PAGES = ['cost', 'efficiency', 'history'].filter((p) => ONLY.includes(p));      // #99's
+const ALL_PAGES = [...PAGES, ...STATS_PAGES];
+// The states the statistics pages are measured in (#99): their reports do not hang on the limits, so the limit scenarios
+// (warning, critical) draw them as normal does; the routed ones change their banners and figures.
+const STATS_STATES = ['normal', 'stale', 'status-offline', 'link-lost', 'reports-failed', 'reports-stale'];
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -146,6 +191,9 @@ const LOOK = {
 //             Night City and Edgerun: "kept until #118 (approved 2026-11-27) moves the subtitle under the title".
 //   find      not by design: at 1060 x 640 Nostromo's weekly and scoped Overview cards cut their reset lines and chip off
 //             when the figure has two digits (the warning and critical scenarios): "kept until #117".
+//   data      #99: at 720 x 480 Nostromo's top sessions table cuts a long session title (a name the report gave) with its
+//             ellipsis, the whole title in the cell's title: "designed" (DESIGNED_CUTS' data-cell). And Night City's heading
+//             on the three statistics pages, as on #98's (heading).
 // Made from an English run of the widths step (all its scenarios and states) with the clocks held at MOMENT.
 const KNOWN = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_overflow_english.json'), 'utf8')).known;
 // Outside English: the designed cuts (#98's owner question 1, decided on #98), and what is never cut. The lists are
@@ -219,7 +267,7 @@ function stopServer(server) {
 async function openPage(browser, server, look, hash, opts) {
   const size = opts.size || SIZES[0];
   const context = await browser.newContext({ viewport: { width: size[0] - FRAME[0], height: size[1] - FRAME[1] }, deviceScaleFactor: 1,
-    reducedMotion: opts.reduced === false ? 'no-preference' : 'reduce', timezoneId: 'UTC', locale: 'en-US' });
+    reducedMotion: opts.reduced === false ? 'no-preference' : 'reduce', timezoneId: ZONE, locale: 'en-US' });
   if (opts.init) { await context.addInitScript(opts.init[0], opts.init[1]); }
   const page = await context.newPage();
   const errors = [];
@@ -277,6 +325,12 @@ function cutProblem(item, look, lang, state, page, size) {
   const d = DESIGNED_CUTS.find((x) => x.id === c.designed);
   if (!d) { return 'an ellipsis not in DESIGNED_CUTS' + (c.role ? ` (on a ${c.role})` : ''); }
   if (!d.looks.includes(look)) { return `a designed cut (${d.id}) in a look that does not cut it`; }
+  if (d.data) {
+    // a name the report gave, cut as English cuts it (#99's critic 17): never a catalog string, whole in the cell's title
+    if (c.catalog) { return `a data cut (${d.id}) whose text is a catalog string ("${c.full}")`; }
+    if (c.title === null || !c.title.includes(c.full)) { return `a data cut (${d.id}) whose title does not hold its whole text (title ${JSON.stringify(c.title)})`; }
+    return null;
+  }
   if (!c.catalog) { return `a designed cut (${d.id}) whose text is not a whole catalog string ("${c.full}")`; }
   if (c.title !== c.full) { return `a designed cut (${d.id}) without its whole text in its title (title ${JSON.stringify(c.title)})`; }
   if (!c.named) { return `a designed cut (${d.id}) whose whole text is in no ancestor's aria-label`; }
@@ -398,9 +452,11 @@ const ROUTES = {
       await page.route('**/api/analytics/**', (r) => (flags.failing ? r.fulfill({ status: 503, contentType: 'application/json',
         body: JSON.stringify({ error: 'the statistics database could not be opened' }) }) : r.continue()));
     },
-    then: async (page, flags) => {
+    then: async (page, flags, hash) => {
       flags.failing = true;
-      // the pacing report is 20 s old by then: the next poll asks again, and fails
+      // the pacing report is 20 s old by then: the next poll asks again, and fails. A statistics page's reports live 30 s to
+      // 2 min (STAT_TTL), so there Refresh asks for them again, and they fail (#99)
+      if (STATS_PAGES.includes(hash)) { await page.click('#refresh').catch(() => {}); }
       await page.waitForFunction(() => !!document.querySelector('#main .nm-msg'), null, { timeout: 40000 }).catch(() => {});
       await page.waitForTimeout(800);
     },
@@ -440,17 +496,27 @@ async function measureSelfCheck(browser) {
   }
 }
 
+/* Each chart text past its chart or its card, or over another, by more than CHECKS.CHART_TOLERANCE (chartText(): #99's
+ * decision 1): a failure in every language, English's included (English at 12245c9 had none). */
+function judgeCharts(where, found) {
+  for (const c of found) { fail(`${where}: chart text ${c.kind === 'overlap' ? 'over chart text' : 'past its ' + c.kind} by ${JSON.stringify(c.by)} px: ${c.card || '?'} ${c.chart} "${c.text}"`); }
+}
+
 async function widthsView(browser, server, lang, look, state, routed) {
   const flags = {};
   const spec = routed ? ROUTES[state] : null;
-  for (const hash of PAGES) {
-    const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], routes: spec && spec.route ? (p) => spec.route(p, flags) : null });
+  for (const hash of [...PAGES, ...(STATS_STATES.includes(state) ? STATS_PAGES : [])]) {
+    // Overview and Limits share the state's flags, as #98 measured them (Limits opens with the link already lost, the
+    // reports already failing); each statistics page starts the state afresh (#99)
+    const own = STATS_PAGES.includes(hash) ? {} : flags;
+    const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], routes: spec && spec.route ? (p) => spec.route(p, own) : null });
     try {
-      if (spec && spec.then) { await spec.then(page, flags); }
+      if (spec && spec.then) { await spec.then(page, own, hash); }
       for (const size of SIZES) {
         await resize(page, size);
         const where = `widths/${lang}/${look}/${state}/${hash}/${sizeName(size)}`;
         const m = await page.evaluate(CHECKS.measure, LISTS);
+        judgeCharts(where, await page.evaluate(CHECKS.chartText, CHECKS.CHART_TOLERANCE));
         // a chip's words clear of its frame (#98's review: accented capitals on Night City's 14 px chips), and inside its card
         for (const c of await page.evaluate(CHECKS.chips)) {
           const room = c.framed ? 1 : 0;              // clear of a 1 px frame, or inside an unframed chip's box
@@ -477,6 +543,135 @@ async function widthsView(browser, server, lang, look, state, routed) {
       fail(`widths/${lang}/${look}/${state}/${hash}: ${String(e).split('\n')[0]}`);
     }
     if (errors.length) { fail(`widths/${lang}/${look}/${state}/${hash}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+    await context.close();
+  }
+}
+
+// ── step charts: chart text in its chart, and English's charts as 12245c9 drew them ──────────────────────────────────
+
+// English's charts as the code before #99 drew them in this browser (#99's decision 2), every look, page and size of the
+// normal scenario: made by this step with --record-charts on a copy of the code at 12245c9 (git archive), never re-recorded.
+const CHART_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'chart_labels_english.json');
+const CHART_RECORD = !RECORD_CHARTS && fs.existsSync(CHART_RECORD_FILE) ? JSON.parse(fs.readFileSync(CHART_RECORD_FILE, 'utf8')) : null;
+const chartsMade = {};
+
+/* A line chart's x labels (its texts on the bottom row, y = height - 8): what decision 2 holds English to. */
+const xLabels = (chart) => (/\bmon-linechart\b/.test(chart.chart) ? chart.texts.filter((t) => Number(t[2]) === chart.h - 8).map((t) => t[0]) : null);
+
+/* English's charts in one view against the record: each chart's card, class and name, its line chart's x labels, and every
+ * text with its place. */
+function judgeChartRecord(where, key, got) {
+  const want = CHART_RECORD.views[key];
+  if (!want) { fail(`${where}: the chart record has no view ${key}`); return; }
+  const name = (c) => `${c.card || '?'} ${c.chart}`;
+  if (JSON.stringify(got.map(name)) !== JSON.stringify(want.map(name))) {
+    fail(`${where}: charts ${JSON.stringify(got.map(name))}, the record ${JSON.stringify(want.map(name))}`);
+    return;
+  }
+  got.forEach((c, i) => {
+    const w = want[i];
+    const gx = xLabels(c), wx = xLabels(w);
+    if (JSON.stringify(gx) !== JSON.stringify(wx)) { fail(`${where}: ${name(c)} draws the x labels ${JSON.stringify(gx)}, 12245c9 ${JSON.stringify(wx)}`); }
+    if (c.label !== w.label || c.h !== w.h || JSON.stringify(c.texts) !== JSON.stringify(w.texts)) {
+      const k = c.texts.findIndex((t, j) => JSON.stringify(t) !== JSON.stringify(w.texts[j]));
+      fail(`${where}: ${name(c)} is not as 12245c9 drew it: ${JSON.stringify([c.label, c.h, c.texts[k]])}, the record ${JSON.stringify([w.label, w.h, w.texts[k]])}`);
+    }
+  });
+}
+
+/* Every page with a chart, at each size: chartText() finds nothing (every language), and in English each chart is as
+ * 12245c9 drew it (its x labels first), or with --record-charts it is written down. */
+async function chartsLook(browser, server, lang, look) {
+  for (const hash of ALL_PAGES) {
+    const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0] });
+    try {
+      for (const size of SIZES) {
+        await resize(page, size);
+        const where = `charts/${lang}/${look}/${hash}/${sizeName(size)}`;
+        const key = `${look}|${hash}|${sizeName(size)}`;
+        judgeCharts(where, await page.evaluate(CHECKS.chartText, CHECKS.CHART_TOLERANCE));
+        const got = await page.evaluate(CHECKS.chartLabels);
+        if (lang === 'en' && RECORD_CHARTS) {
+          chartsMade[key] = got;
+        } else if (lang === 'en') {
+          judgeChartRecord(where, key, got);
+        }
+        result.charts[where] = { charts: got.length, x: got.map(xLabels).filter(Boolean) };
+      }
+    } catch (e) {
+      fail(`charts/${lang}/${look}/${hash}: ${String(e).split('\n')[0]}`);
+    }
+    if (errors.length) { fail(`charts/${lang}/${look}/${hash}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+    await context.close();
+  }
+}
+
+/* --record-charts: English's charts as drawn, every look, page and size. */
+function writeChartRecord() {
+  const file = path.resolve(RECORD_CHARTS);
+  if (fs.existsSync(file)) { fail(`--record-charts: ${file} exists; it is never made again`); return; }
+  const about = 'English\'s charts as the dashboard drew them before #99 (the code at 12245c9, a copy made with git archive), in ' +
+    'headless Chromium at a device pixel ratio of 1, by tests/browser/page_probe.js\'s charts step with --record-charts: the ' +
+    'dev server\'s normal scenario, its clock and the page\'s held at ' + MOMENT + ', the page in UTC, every look, every page with ' +
+    'a chart, at the 1200 x 780, 1060 x 640 and 720 x 480 windows (views: look|page|size). Each chart: its card, its class, its ' +
+    'name (aria-label), its height and its texts, each [text, x, y, class] as charts.js wrote it. #99 holds English to it ' +
+    '(decision 2): a line chart\'s x labels are the texts on its bottom row (y = height - 8), and every other text keeps its ' +
+    'place, so the measured gutters and the x-label drop change nothing in English. Never re-recorded.';
+  // one chart a line
+  const views = Object.keys(chartsMade).sort().map((key) => ' ' + JSON.stringify(key) + ': [\n' +
+    chartsMade[key].map((c) => '  ' + JSON.stringify(c)).join(',\n') + '\n ]');
+  fs.writeFileSync(file, '{"_about": ' + JSON.stringify(about) + ',\n"views": {\n' + views.join(',\n') + '\n}}\n');
+  console.log('chart record written: ' + file + ' (' + Object.keys(chartsMade).length + ' views)');
+}
+
+// ── step shift: no Cost card changes height when its report lands ───────────────────────────────────────────────────
+
+// tests/test_server.py's test_no_cost_card_changes_height_when_its_report_lands_in_the_real_web_view, in English and the
+// pseudo-locale (#99): its two windows, every report held back 5 s.
+const SHIFT_SIZES = [[1200, 780], [1000, 700]];
+const CARDS = () => {
+  const cards = {};
+  document.querySelectorAll('#main [data-card]').forEach((card) => {
+    cards[card.getAttribute('data-card')] = { state: card.getAttribute('data-state'), h: card.offsetHeight };
+  });
+  return { vw: innerWidth, vh: innerHeight, cards };
+};
+const SETTLED_CARDS = () => {
+  const cards = [...document.querySelectorAll('#main [data-card]')];
+  return cards.length > 0 && cards.every((c) => c.getAttribute('data-state') === 'ready') &&
+    !document.querySelector('#main [data-pending]') && !document.getElementById('main').classList.contains('fx-run');
+};
+
+async function shiftLook(browser, server, lang, look) {
+  for (const size of SHIFT_SIZES) {
+    const where = `shift/${lang}/${look}/${sizeName(size)}`;
+    const routes = async (page) => {
+      await page.route('**/api/analytics/**', async (r) => {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        try { await r.continue(); } catch (e) { /* the page closed while the answer was held */ }
+      });
+    };
+    const { context, page, errors } = await openPage(browser, server, look, 'cost', { size, routes, wait: false });
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#main [data-card]').length > 0, null, { timeout: 30000 });
+      const before = await page.evaluate(CARDS);
+      const settled = await page.waitForFunction(SETTLED_CARDS, null, { timeout: 60000 }).then(() => true, () => false);
+      await page.waitForTimeout(1500);
+      const after = await page.evaluate(CARDS);
+      result.shift[where] = { before, after, settled };
+      if (!settled) { fail(`${where}: the page did not settle`); }
+      const was = before.cards, now = after.cards;
+      if (JSON.stringify(Object.keys(was).sort()) !== JSON.stringify(Object.keys(now).sort())) { fail(`${where}: cards came or went`); }
+      ['by-model', 'threads', 'fast'].forEach((key) => {
+        if (!was[key] || was[key].state !== 'pending') { fail(`${where}: ${key} was not measured while its report was held`); }
+      });
+      const moved = Object.keys(was).filter((key) => now[key] && Math.abs(was[key].h - now[key].h) > 1)
+        .map((key) => `${key} ${was[key].h} -> ${now[key].h}`);
+      if (moved.length) { fail(`${where}: cards changed height when their report landed: ${moved.join(', ')}`); }
+    } catch (e) {
+      fail(`${where}: ${String(e).split('\n')[0]}`);
+    }
+    if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
     await context.close();
   }
 }
@@ -633,29 +828,57 @@ function judgeCaps(where, look, items) {
   return seen;
 }
 
+/* The export card's lines written into #export-status (#99): each stored as the catalog words it, which is the record's
+ * natural English (Gates' text of its case ends with it: critic 19, so a line stored in capitals fails in every look), shown
+ * in capitals in Nostromo, Night City and Edgerun and as stored in Gates. */
+function judgeExportLines(where, look, lines, said) {
+  if (!said || said.length !== lines.length) { fail(`${where}: ${said ? said.length : 0} of ${lines.length} export lines read`); return; }
+  lines.forEach((line, i) => {
+    const got = said[i];
+    const view = STATS_RECORD.views[line.case + '|gates-dark|history'];
+    const gates = view && view['card:export'] ? STATS_RECORD.strings[view['card:export'][0]] : null;
+    if (gates === null) { fail(`${where}: the statistics record has no Gates view of ${line.case}`); return; }
+    if (got.stored !== line.text) { fail(`${where}/${line.case}: stores "${got.stored}" (want "${line.text}")`); }
+    if (!gates.endsWith(line.text)) { fail(`${where}/${line.case}: "${line.text}" is not the record's natural English (Gates: "...${gates.slice(-60)}")`); }
+    const want = LOOK[look].caps ? line.text.toUpperCase() : line.text;
+    if (squash(got.shown) !== squash(want)) { fail(`${where}/${line.case}: shows "${squash(got.shown)}" (want "${squash(want)}")`); }
+  });
+}
+
 async function capsLook(browser, server, look) {
-  for (const hash of PAGES) {
+  for (const hash of ALL_PAGES) {
     const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0] });
     const where = `caps/${look}/${hash}`;
+    const stats = STATS_PAGES.includes(hash);
     try {
       const sels = CHECKS.CSS_CAPS.filter(([, p]) => p === '*' || p === hash).map(([s]) => s);
       const found = await page.evaluate(CHECKS.readCaps, sels);
       found.forEach((items, i) => {
-        if (!items.length && !/nm-msg|nm-remain|nm-chip|nm-tile|\.fc|nm-pace/.test(sels[i])) { fail(`${where}: no ${sels[i]} on the page`); }
+        // (the statistics pages draw no tag, and a window not open or a list with nothing in it only in their own states)
+        if (!items.length && !/nm-msg|nm-remain|nm-chip|nm-tile|\.fc|nm-pace/.test(sels[i]) && !(stats && /nm-tag|nm-closed|nm-none/.test(sels[i]))) {
+          fail(`${where}: no ${sels[i]} on the page`);
+        }
       });
       const seen = judgeCaps(where, look, found.flat());
       // the regions that do not hang on the clock's zone (the header, the sidebar, the heading) against the record's live
-      // view, on the update demo's live page, as tests/test_server.py's capitals test reads them in WebView2
-      const got = await page.evaluate(CHECKS.regions, [hash, true, null]);
-      const want = RECORD.views['live|' + look + '|' + hash];
+      // view, on the update demo's live page, as tests/test_server.py's capitals test reads them in WebView2 (the statistics
+      // pages: their top parts against the statistics record's)
+      const record = stats ? STATS_RECORD : RECORD;
+      const got = await page.evaluate(CHECKS.regions, [hash, !stats, null]);
+      const want = record.views['live|' + look + '|' + hash];
       Object.keys(want).filter((name) => /^(chrome|top):/.test(name)).forEach((name) => {
-        const text = RECORD.strings[want[name][0]];
-        const attrs = RECORD.strings[want[name][1]];
+        const text = record.strings[want[name][0]];
+        const attrs = record.strings[want[name][1]];
         if (!got[name]) { fail(`${where}: no region ${name}`); return; }
         if (got[name].text !== text || JSON.stringify(got[name].attrs) !== attrs) {
           fail(`${where}: ${name} shows ${JSON.stringify(got[name].text).slice(0, 300)}, the record ${JSON.stringify(text).slice(0, 300)}`);
         }
       });
+      if (hash === 'history') {
+        const lines = await page.evaluate(CHECKS.exportLines, CHECKS.EXPORT_LINES);
+        const said = await page.evaluate(CHECKS.writeLines, ['#export-status', lines.map((l) => l.text)]);
+        judgeExportLines(where + '/export line', look, lines, said);
+      }
       result.caps[where] = { seen, items: found.flat() };
       // a page heading's sentence: in capitals in Nostromo only; the others as written
       const sub = await page.evaluate(() => { const s = document.querySelector('.nm-sub'); return s ? [s.innerText, s.textContent] : null; });
@@ -674,12 +897,17 @@ async function capsLook(browser, server, look) {
 const CAPS_CASES = ['status-stale', 'status-offline', 'status-rate-limited', 'status-paused', 'reports-stale', 'cost-failed-billing-day',
   'reports-501', 'verdicts-limited-ahead', 'verdicts-at-risk-on-pace', 'verdicts-idle-unknown', 'verdicts-unknown-behind',
   'chips-unused-on-pace-ahead', 'chips-no-clock-ahead', 'velocity-idle', 'velocity-slow', 'velocity-fast', 'velocity-very-fast'];
+// #99: the statistics record's cases whose words the live page does not draw (a window not open, LAST ERROR, the
+// no-activity page, a failed report, unpriced models, usage credits), each on its pages.
+const STATS_CAPS_CASES = [['windows-closed-and-open', ['cost']], ['ingest-error', ['efficiency']], ['no-activity', ['cost', 'efficiency', 'history']],
+  ['reports-503-busy', ['cost', 'efficiency', 'history']], ['unpriced', ['cost', 'efficiency']], ['credits-on', ['cost']]];
 let WORLDS = null;
 /* Each case's world as tests/page_words.js builds it (what its small server answers, and its steps). */
 function worlds() {
   if (!WORLDS) {
+    const names = [...new Set([...CAPS_CASES, ...STATS_CAPS_CASES.map(([name]) => name)])];
     const run = spawnSync(process.execPath, [path.join(REPO, 'tests', 'page_words.js'), path.join(REPO, 'usage_monitor', 'webui'), '--worlds',
-      CAPS_CASES.join(',')], { cwd: REPO, env: Object.assign({}, process.env, { TZ: 'UTC' }), encoding: 'utf8', windowsHide: true,
+      names.join(',')], { cwd: REPO, env: Object.assign({}, process.env, { TZ: 'UTC' }), encoding: 'utf8', windowsHide: true,
       maxBuffer: 256 * 1024 * 1024 });
     if (run.status !== 0) { throw new Error('page_words.js --worlds: ' + run.stderr); }
     WORLDS = JSON.parse(run.stdout);
@@ -695,6 +923,85 @@ function answerWith(r, spec, body) {
     return r.fulfill({ status: spec.status, contentType: 'application/json', body: spec.body === null || spec.body === undefined ? '' : JSON.stringify(spec.body) });
   }
   return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
+}
+
+/* A statistics page's region as the browser draws it against the statistics record's (#99): equal; or equal outside its
+ * charts, each chart's text a part of its own (regions() with its parts), where the browser's measured widths may cut, keep
+ * or leave out a label the small DOM did not (a note: English's charts in the browser are held by the charts step's
+ * record). Its attributes equal. */
+function judgeStatsRegion(where, name, got, text, attrs) {
+  if (!got) { fail(`${where}: no region ${name}`); return; }
+  if (JSON.stringify(got.attrs) !== attrs) { fail(`${where}: ${name}'s attributes ${JSON.stringify(got.attrs).slice(0, 300)}, the record ${attrs.slice(0, 300)}`); }
+  if (got.text === text) { return; }
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const charts = got.parts.filter((p) => typeof p !== 'string');
+  const m = charts.length ? new RegExp('^' + got.parts.map((p) => (typeof p === 'string' ? esc(p) : '([\\s\\S]*?)')).join('') + '$').exec(text) : null;
+  if (!m) {
+    fail(`${where}: ${name} shows ${JSON.stringify(got.text).slice(0, 400)}, the record ${JSON.stringify(text).slice(0, 400)}`);
+    return;
+  }
+  charts.forEach((c, k) => {
+    if (c.chart !== m[k + 1]) { notes.push(`${where}: ${name}: a chart draws "${c.chart.slice(0, 120)}" where the small DOM drew "${m[k + 1].slice(0, 120)}"`); }
+  });
+}
+
+/* The statistics pages in the states the live page does not draw (#99), English, every look: the capitals from the
+ * stylesheets (CSS_CAPS) and every region against the statistics record's view of the case. */
+async function capsStatsStatesLook(browser, server, look) {
+  const all = worlds();
+  for (const [name, casePages] of STATS_CAPS_CASES) {
+    for (const hash of casePages.filter((p) => STATS_PAGES.includes(p))) {
+      const w = JSON.parse(JSON.stringify(all[name]));
+      const answers = JSON.parse(JSON.stringify(w.answers));
+      const flags = { state: w.stateAnswer };
+      const routes = async (page) => {
+        await page.route('**/api/state*', async (r) => {
+          try {
+            if (flags.state) { return await answerWith(r, flags.state, null); }
+            const res = await r.fetch();
+            if (res.status() !== 200) { return await r.fulfill({ response: res }); }
+            const live = await res.json();
+            const body = JSON.parse(JSON.stringify(w.state));
+            body.theme = live.theme;
+            Object.assign(body.settings, { theme_id: live.settings.theme_id, theme_variant: live.settings.theme_variant, theme_mode: live.settings.theme_mode });
+            return await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
+          } catch (e) {
+            return undefined;                       // the page closed while the answer was on its way
+          }
+        });
+        await page.route('**/api/analytics/**', (r) => {
+          const report = new URL(r.request().url()).pathname.split('/').pop();
+          return w.reports[report] ? answerWith(r, answers[report], w.reports[report]) : r.continue();
+        });
+      };
+      const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], routes, clock: w.now });
+      const where = `caps/${look}/${name}/${hash}`;
+      try {
+        for (const s of w.steps) {
+          if (s.state !== undefined) { flags.state = s.state; }
+          if (s.reports !== undefined) { Object.keys(w.reports).forEach((k) => { answers[k] = s.reports; }); }
+        }
+        await settle(page, false);
+        const sels = CHECKS.CSS_CAPS.filter(([, p]) => p === '*' || p === hash).map(([sel]) => sel);
+        const found = await page.evaluate(CHECKS.readCaps, sels);
+        const seen = judgeCaps(where, look, found.flat());
+        const want = STATS_RECORD.views[name + '|' + look + '|' + hash];
+        if (!want) { fail(`${where}: the statistics record has no view of it`); } else {
+          const got = await page.evaluate(CHECKS.regions, [hash, false, '*', true]);
+          for (const region of Object.keys(want)) {
+            judgeStatsRegion(where, region, got[region], STATS_RECORD.strings[want[region][0]], STATS_RECORD.strings[want[region][1]]);
+          }
+          const extra = Object.keys(got).filter((n) => !want[n]);
+          if (extra.length) { fail(`${where}: regions the record does not have: ${extra}`); }
+        }
+        result.caps[where] = { seen, items: found.flat().length };
+      } catch (e) {
+        fail(`${where}: ${String(e).split('\n')[0]}`);
+      }
+      if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+      await context.close();
+    }
+  }
 }
 
 async function capsStatesLook(browser, server, look) {
@@ -772,6 +1079,9 @@ async function capsStatesLook(browser, server, look) {
 // ── step record: the page against the page-words record, in a real browser ──────────────────────────────────────────
 
 const RECORD = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_words_english.json'), 'utf8'));
+// The statistics pages' English as 12245c9 drew it (#99), every card (none on a copy of the code from before it)
+const STATS_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'page_words_english_stats.json');
+const STATS_RECORD = fs.existsSync(STATS_RECORD_FILE) ? JSON.parse(fs.readFileSync(STATS_RECORD_FILE, 'utf8')) : { views: {}, strings: [] };
 const INPUTS = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_words_inputs.json'), 'utf8'));
 const RECORD_PAGES = ['overview', 'limits', 'cost', 'efficiency', 'history', 'settings', 'about'];
 const KEPT_CARDS = { overview: '*', limits: '*', cost: ['value', 'credits'], efficiency: ['pipeline'] };
@@ -796,7 +1106,7 @@ async function recordLook(browser, server, look) {
       return INPUTS[name] ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(INPUTS[name]) }) : r.continue();
     });
   };
-  for (const [i, hash] of RECORD_PAGES.entries()) {
+  for (const [i, hash] of (PAGES.length ? RECORD_PAGES : []).entries()) {        // #98's record (not on a --pages run without its pages)
     const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], routes, clock: INPUTS.now });
     const where = `record/${look}/${hash}`;
     try {
@@ -817,6 +1127,27 @@ async function recordLook(browser, server, look) {
             fail(`${where}: ${name} shows ${JSON.stringify(got[name].text).slice(0, 400)}, the record ${JSON.stringify(text).slice(0, 400)}`);
           }
           if (JSON.stringify(got[name].attrs) !== attrs) { fail(`${where}: ${name}'s attributes ${JSON.stringify(got[name].attrs).slice(0, 300)}, the record ${attrs.slice(0, 300)}`); }
+        }
+        const extra = Object.keys(got).filter((n) => !want[n]);
+        if (extra.length) { fail(`${where}: regions the record does not have: ${extra}`); }
+        result.record[where] = Object.keys(want).length;
+      }
+    } catch (e) {
+      fail(`${where}: ${String(e).split('\n')[0]}`);
+    }
+    if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+    await context.close();
+  }
+  // #99: every card of the statistics pages against the statistics record's live view (its charts' text apart)
+  for (const hash of STATS_PAGES) {
+    const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], routes, clock: INPUTS.now });
+    const where = `record/${look}/${hash}`;
+    try {
+      const got = await page.evaluate(CHECKS.regions, [hash, false, '*', true]);
+      const want = STATS_RECORD.views['live|' + look + '|' + hash];
+      if (!want) { fail(`${where}: the statistics record has no live view`); } else {
+        for (const name of Object.keys(want)) {
+          judgeStatsRegion(where, name, got[name], STATS_RECORD.strings[want[name][0]], STATS_RECORD.strings[want[name][1]]);
         }
         const extra = Object.keys(got).filter((n) => !want[n]);
         if (extra.length) { fail(`${where}: regions the record does not have: ${extra}`); }
@@ -891,7 +1222,11 @@ async function updateLook(browser, server, look) {
 // (an Overview card's meta; limit.meta.weekly and overview.limit.no_scoped sit on the weekly and scoped cards), facts (a
 // limit card's facts column beside its figure at its widest, 100 % as any of the page's languages writes it; its chip's
 // words, limit.pace.*, in the column less the chip's frame and padding, in caps of the chip's font), burn (the burn card's
-// chip) and meter (a meter's label).
+// chip) and meter (a meter's label). #99's, on the statistics pages: windows:* (Cost's windows table at the narrowest
+// window, 720 x 480, where it has least room: its first column's header, its row labels, its "Not open" cell over the
+// other five columns), heads:* (a number column's header, in the windows table at 720 x 480 and, for requests and
+// API-equiv., the top sessions table's 104 px columns too), toolMix (the tool mix chart's label column: a longer row
+// widens it) and calendarMore (the calendar legend's "more" word: a longer one moves the shades left).
 const ROOM_KEYS = {
   nav: ['shell.nav.overview', 'shell.nav.limits', 'shell.nav.cost', 'shell.nav.efficiency', 'shell.nav.history', 'shell.nav.settings', 'shell.nav.about'],
   'meta:limit-session': ['limit.meta.session'],
@@ -905,12 +1240,28 @@ const ROOM_KEYS = {
   burn: ['overview.burn.velocity.idle', 'overview.burn.velocity.slow', 'overview.burn.velocity.normal', 'overview.burn.velocity.fast',
     'overview.burn.velocity.very_fast'],
   meter: ['limits.meter.elapsed', 'limits.meter.used'],
+  'windows:head0': ['cost.head.window'],
+  'windows:label': ['window.session.label', 'window.today.label', 'window.week.label', 'window.month.label', 'window.cycle.label',
+    'window.all.label'],
+  'windows:closed': ['cost.windows.not_open'],
+  'heads:requests': ['cost.head.requests'],
+  'heads:tokens': ['cost.head.tokens'],
+  'heads:cache_hit': ['cost.head.cache_hit'],
+  'heads:saved': ['cost.head.saved'],
+  'heads:api_equiv': ['cost.head.api_equiv'],
+  toolMix: ['efficiency.tool_mix.other'],
+  calendarMore: ['chart.calendar.more'],
 };
+// The windows table's columns: which head group each one's header is in (its first column's is windows:head0), and the
+// top sessions table's number columns'.
+const WINDOWS_HEADS = ['windows:head0', 'heads:requests', 'heads:tokens', 'heads:cache_hit', 'heads:saved', 'heads:api_equiv'];
+const SESSIONS_HEADS = { 3: 'heads:api_equiv', 4: 'heads:requests' };
 const ROOM_NOTE = /room about (\d+) px, about (\d+) capitals/;
 
 async function roomsLook(browser, server, look) {
   const found = {};
-  for (const hash of PAGES) {
+  const add = (group, item) => { (found[group] = found[group] || []).push(item); };
+  for (const hash of ALL_PAGES) {
     const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0] });
     try {
       const r = await page.evaluate(CHECKS.rooms);
@@ -920,8 +1271,21 @@ async function roomsLook(browser, server, look) {
         found.facts = r.facts;
         found['facts:chip'] = r.facts.filter((f) => f.chipCaps !== null).map((f) => ({ card: f.card, room: f.chipRoom, caps: f.chipCaps }));
         found.burn = r.burn;
-      } else {
+      } else if (hash === 'limits') {
         found.meter = r.meter;
+      } else if (hash === 'cost') {
+        r.sessions.filter((c) => SESSIONS_HEADS[c.col]).forEach((c) => add(SESSIONS_HEADS[c.col], Object.assign({ table: 'sessions' }, c)));
+        // the windows table where it has least room: the narrowest window
+        await resize(page, SIZES[SIZES.length - 1]);
+        const narrow = await page.evaluate(CHECKS.rooms);
+        narrow.windows.forEach((c) => {
+          const group = c.part === 'head' ? WINDOWS_HEADS[c.col] : c.part === 'label' ? 'windows:label' : 'windows:closed';
+          if (group) { add(group, Object.assign({ table: 'windows', size: sizeName(SIZES[SIZES.length - 1]) }, c)); }
+        });
+      } else if (hash === 'efficiency') {
+        r.toolMix.forEach((c) => add('toolMix', c));
+      } else if (hash === 'history') {
+        r.calendarMore.forEach((c) => add('calendarMore', c));
       }
     } catch (e) {
       fail(`rooms/${look}/${hash}: ${String(e).split('\n')[0]}`);
@@ -964,9 +1328,11 @@ function judgeRooms() {
 
 // The words each theme's entrance animates: its director's head selectors (outside the cards) and card selectors (inside
 // them), as themes/nostromo.js and themes/night_city.js set them; Gates animates figures only.
+// The statistics pages' stat values (.nm-stat-v, #99) are words as often as figures (a date, a model, "None"): both
+// directors take them.
 const ANIMATED = {
-  nostromo: { head: ['.nm-h1', '.nm-sub'], card: ['.nm-tag, .nm-ttl', '.nm-meta-t', '.nm-mrow .k', '.nm-kv-grid .nm-kv b'] },
-  night_city: { head: ['.nm-h1'], card: ['.nm-tag, .nm-ttl', '.nm-kv-grid .nm-kv b'] },
+  nostromo: { head: ['.nm-h1', '.nm-sub'], card: ['.nm-tag, .nm-ttl', '.nm-meta-t', '.nm-mrow .k', '.nm-kv-grid .nm-kv b', '.nm-stat-v'] },
+  night_city: { head: ['.nm-h1'], card: ['.nm-tag, .nm-ttl', '.nm-kv-grid .nm-kv b', '.nm-stat-v'] },
 };
 // Before the page's own scripts. While the entrance plays (#main.fx-run), every element whose own children a script changes
 // (a typer puts its typed and untyped halves in place of the element's text node) or that a decoder marks (data-fx) is noted
@@ -1007,7 +1373,7 @@ const WATCH = (animated) => {
 async function motionLook(browser, server, lang, look) {
   const theme = LOOK[look].settings.theme_id;
   if (!ANIMATED[theme]) { return; }
-  for (const hash of PAGES) {
+  for (const hash of ALL_PAGES) {
     const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], reduced: false, wait: false,
       init: [WATCH, ANIMATED] });
     const where = `motion/${lang}/${look}/${hash}`;
@@ -1031,7 +1397,8 @@ async function motionLook(browser, server, lang, look) {
 
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, cuts: [], ageGaps: [] };
+const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
+  cuts: [], ageGaps: [] };
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -1056,16 +1423,22 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         }
       }
       const needs = (STEPS.includes('clip') && lang !== 'fr') || (STEPS.includes('motion') && lang !== 'pseudo') ||
-        (lang === 'en' && (STEPS.includes('record') || STEPS.includes('caps'))) || STEPS.includes('header');
+        (lang === 'en' && (STEPS.includes('record') || STEPS.includes('caps'))) || STEPS.includes('header') || STEPS.includes('charts') ||
+        (STEPS.includes('shift') && lang !== 'fr');
       if (needs) {
         const server = await startServer('normal', lang);
         try {
           for (const look of LOOKS) {
-            if (STEPS.includes('header')) { await headerLook(browser, server, lang, look); }
-            if (STEPS.includes('clip') && lang !== 'fr') { await clipLook(browser, server, lang, look); }
+            if (STEPS.includes('header') && PAGES.includes('overview')) { await headerLook(browser, server, lang, look); }
+            if (STEPS.includes('clip') && lang !== 'fr' && PAGES.includes('overview')) { await clipLook(browser, server, lang, look); }
             if (STEPS.includes('record') && lang === 'en') { await recordLook(browser, server, look); }
-            if (STEPS.includes('caps') && lang === 'en') { await capsStatesLook(browser, server, look); }
+            if (STEPS.includes('caps') && lang === 'en') {
+              if (PAGES.length) { await capsStatesLook(browser, server, look); }
+              await capsStatsStatesLook(browser, server, look);
+            }
             if (STEPS.includes('motion') && lang !== 'pseudo') { await motionLook(browser, server, lang, look); }
+            if (STEPS.includes('charts')) { await chartsLook(browser, server, lang, look); }
+            if (STEPS.includes('shift') && lang !== 'fr' && STATS_PAGES.includes('cost')) { await shiftLook(browser, server, lang, look); }
             console.log('steps', lang, look, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
           }
         } finally {
@@ -1104,6 +1477,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
   } finally {
     await browser.close();
   }
+  if (RECORD_CHARTS && STEPS.includes('charts')) { writeChartRecord(); }
   result.failures = failures;
   result.notes = notes;
   if (result.cuts.length) { console.log('designed cuts that fired (passed):', result.cuts.length); }

@@ -869,3 +869,14 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root:not(:lang(en)) .nm-meter { display: grid; grid-template-columns: fit-content(50%) minmax(96px, 1fr) 48px; gap: 7px 10px; }
 :root:not(:lang(en)) .nm-meter .nm-mrow { grid-column: 1 / -1; grid-template-columns: subgrid; height: auto; min-height: 18px; }
 :root:not(:lang(en)) .nm-meter .nm-mrow .k { min-width: 112px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.2; }
+/* #99, the statistics pages: a table's headers (Cost's windows and top sessions tables) and the windows table's row labels
+   wrap in their columns, never cut (each key's note gives its room) */
+:root:not(:lang(en)) .nm-table thead th { white-space: normal; overflow-wrap: break-word; }
+:root:not(:lang(en)) .nm-card[data-card="windows"] .nm-table td.lead { white-space: normal; overflow-wrap: break-word; }
+/* #99: a placeholder's line under a stat beside another (Cost's Main and subagents and Haiku cards, "88,888 requests")
+   is wider than most real ones: outside English it holds two lines, so a longer language's card is as tall before its
+   report lands as after */
+:root:not(:lang(en)) .nm-card:is([data-card="threads"], [data-card="haiku"]) .nm-stat:not(.is-wide) .nm-stat-s { min-height: 2lh; }
+/* and the Fast mode card's heading, which takes the WARN chip only when the report has fast-mode requests: its note has a
+   line of its own outside English, so the chip never moves it to a second line once the report lands */
+:root:not(:lang(en)) .nm-pgrid > .nm-card[data-card="fast"] > .nm-card-in > .nm-card-t > .nm-meta-t { flex-basis: 100%; }

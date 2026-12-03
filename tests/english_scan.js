@@ -29,15 +29,19 @@
  *                   error, internal, unavailable, token, http: the monitor's refusals; lost: no answer; hang: none yet);
  *                   Settings' three update buttons and the banner's Update now and Skip this version are pressed, each on
  *                   a page opened afresh (in the hang pass the page is then opened again, as its next state redraws it)
- *   status:S        Overview and Limits with the state's status S (offline, rate_limited, paused, loading) and the detail
- *                   the data layer words for it (#98: the header's link word, the status banner, the health box's link row;
- *                   the detail is the data layer's English, #102's)
- *   link-lost       Overview and Limits when the monitor never answers the state (#98: the header and the health box say the
+ *   status:S        Overview, Limits, Cost & value, Efficiency and History with the state's status S (offline,
+ *                   rate_limited, paused, loading) and the detail the data layer words for it (#98: the header's link word,
+ *                   the status banner, the health box's link row, Efficiency's pipeline; the detail is the data layer's
+ *                   English, #102's)
+ *   link-lost       the same five pages when the monitor never answers the state (#98: the header and the health box say the
  *                   link is lost: a first poll that fails draws them)
- *   reports-stale   Overview and Limits with their reports in, then Refresh pressed while every report fails (#98: the
- *                   banner that says the figures are old)
- *   gates           Overview and Limits in the Gates theme (the state's theme and the shell's, as the server writes them):
+ *   reports-stale   the same five pages, each with its reports in, then Refresh pressed while every report fails (#98: the
+ *                   banner that says the figures are old; #99: on the statistics pages too, whose reports live longer)
+ *   gates           the same five pages in the Gates theme (the state's theme and the shell's, as the server writes them):
  *                   the words app.js gives Gates alone (#98's page.gates.* keys)
+ *   export:A        History's two export buttons, each pressed on a page opened afresh, with the save dialog of the app's
+ *                   window (pywebview's save_export) or, without one, the export route answering A (#99: EXPORT_ANSWERS);
+ *                   the line under the buttons says each outcome
  *
  *   node tests/english_scan.js <webui folder> <the page's URL, with its key> <now, in ms since 1970> <passes as JSON>
  *        [<the status details as JSON: {code: text}, for the status passes>]
@@ -59,13 +63,29 @@ if (!webui || !pageUrl || !Number.isFinite(NOW)) {
 }
 const PASSES = JSON.parse(passesArg || '["installed"]');
 const DETAILS = JSON.parse(detailsArg || "{}");          // each status pass's detail, as the data layer words it
-const MINE = ["overview", "limits"];                     // the pages #98's passes open
 const flags = { failing: false };                        // reports-stale: the reports fail from the moment this is set
 const page = new URL(pageUrl);
 const origin = page.origin;
 const WIDTH = 640;
 const UPDATE = { available: true, version: "9.9.9", url: "https://github.com/example/example/releases/tag/v9.9.9" };
 const STAT_PAGES = ["overview", "limits", "cost", "efficiency", "history"];
+// What an export pass answers (#99): the save dialog of the app's window (bridge: what save_export returns, "hang" for no
+// answer yet, "throw" for a dialog that fails to open), or, with no dialog, the export route (route: as rulesFor's rules,
+// "file" a file with its name, "unreadable" one whose body cannot be read). The dialog's own error is Python's text, and a
+// request that could not be made is the browser's ("Failed to fetch"): both data, which the page marks so.
+const EXPORT_ANSWERS = {
+  preparing: { bridge: "hang" },
+  saved: { bridge: { ok: true, path: "C:\\Users\\demo\\Documents\\claude-usage-daily-2026-11-18.csv" } },
+  unnamed: { bridge: { ok: true } },
+  cancelled: { bridge: { ok: false } },
+  error: { bridge: { ok: false, error: "[Errno 13] Permission denied: 'C:\\\\Users\\\\demo\\\\x.csv'" } },
+  unknown: { bridge: null },
+  throws: { bridge: "throw" },
+  downloaded: { route: "file" },
+  http: { route: { status: 404, body: { error: "not found" } } },
+  failed: { route: "fail" },
+  unreadable: { route: "unreadable" },
+};
 // A run of the self-update (#58), as GET /api/update/status answers it: 4.2 of 21.0 MB of the release on offer, and what
 // each update-run pass changes in it. A failed-CODE pass fails with that code, in the step it fails in.
 const UPDATE_RUN = { phase: "downloading", version: UPDATE.version, done: 4404020, total: 22020096, age_s: 3, idle_s: 0,
@@ -138,6 +158,15 @@ function rulesFor(pass) {
     if (pass === "reports-stale" && api.startsWith("/api/analytics/") && flags.failing) {
       return "fail";
     }
+    if (pass.startsWith("export:") && api === "/api/export") {
+      const spec = (EXPORT_ANSWERS[pass.slice("export:".length)] || {}).route;
+      if (spec === "file" || spec === "unreadable") {
+        return { file: spec };
+      }
+      if (spec !== undefined) {
+        return spec;
+      }
+    }
     if (pass === "gates" && api === "/api/state") {
       return state((data) => ({ dev: false, theme: Object.assign(data.theme, { id: "gates", variant: "blue", mode: "dark" }),
         settings: Object.assign(data.settings, { theme_id: "gates", theme_variant: "blue", theme_mode: "dark" }) }));
@@ -190,6 +219,29 @@ function response(status, body, headers) {
   };
 }
 
+/* The export route's file (#99): its name in Content-Disposition, as ui/server.py sends it; "unreadable", a body that cannot
+ * be read (an error with no message of its own). */
+function exportFile(kind) {
+  const disposition = 'attachment; filename="claude-usage-daily-2026-11-18.csv"';
+  const res = response(200, "date,requests", { get: (name) => (name.toLowerCase() === "content-disposition" ? disposition : null) });
+  res.blob = () => (kind === "unreadable" ? Promise.reject(new Error("")) : Promise.resolve({ size: 13, type: "text/csv" }));
+  return res;
+}
+
+/* The save dialog of the app's window (pywebview's js_api) for an export pass, answering save_export as EXPORT_ANSWERS says;
+ * none for a pass that downloads through the route. */
+function bridgeFor(pass) {
+  const spec = pass.startsWith("export:") ? EXPORT_ANSWERS[pass.slice("export:".length)] : null;
+  if (!spec || !Object.prototype.hasOwnProperty.call(spec, "bridge")) {
+    return undefined;
+  }
+  return { api: { save_export: () => {
+    if (spec.bridge === "hang") { return new Promise(() => {}); }
+    if (spec.bridge === "throw") { throw new Error("the window is closing"); }
+    return Promise.resolve(spec.bridge);
+  } } };
+}
+
 function window_(doc, pass, waiting, reloads) {
   const rules = rulesFor(pass);
   const frames = [];
@@ -211,6 +263,8 @@ function window_(doc, pass, waiting, reloads) {
     requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; },
     cancelAnimationFrame() {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     open: () => null, scrollTo() {}, focus() {}, addEventListener() {}, removeEventListener() {},
+    URL: { createObjectURL: () => "blob:english-scan", revokeObjectURL() {} },
+    pywebview: bridgeFor(pass),
     __frames: frames,
   };
   // The window takes part in events (a click bubbles up to it), like the document's own nodes.
@@ -235,6 +289,9 @@ function window_(doc, pass, waiting, reloads) {
     }
     if (rule && rule.status) {
       return Promise.resolve(response(rule.status, JSON.stringify(rule.body))).then(done, failed);
+    }
+    if (rule && rule.file) {
+      return Promise.resolve(exportFile(rule.file)).then(done, failed);
     }
     return fetch(target, options).then(async (res) => {
       let body = await res.text();                    // read here, so waiting counts until the page has the body
@@ -424,19 +481,43 @@ async function everyAction(pass, key, scope) {
         }
         const view = await load(pass);
         keep(view.doc, pass, "load");
-        for (const key of MINE) {
+        for (const key of STAT_PAGES) {
           await open(view, pass, key);
         }
       } else if (pass === "reports-stale") {
         flags.failing = false;
         const view = await load(pass);
-        for (const key of MINE) {
+        for (const key of STAT_PAGES.slice(0, 2)) {
           await open(view, pass, key);
         }
         flags.failing = true;
         await press(view, pass, "limits:refresh", view.doc.getElementById("refresh"));
         await open(view, pass, "overview");
         flags.failing = false;
+        // #99: each statistics page with its reports in, then Refresh while they fail (their reports live longer than a
+        // page's visit, so only Refresh asks again)
+        for (const key of STAT_PAGES.slice(2)) {
+          const own = await load(pass);
+          await open(own, pass, key);
+          flags.failing = true;
+          await press(own, pass, key + ":refresh", own.doc.getElementById("refresh"));
+          flags.failing = false;
+        }
+      } else if (pass.startsWith("export:")) {
+        if (!Object.prototype.hasOwnProperty.call(EXPORT_ANSWERS, pass.slice("export:".length))) {
+          problems.push("no such export answer: " + pass);
+          continue;
+        }
+        for (const format of ["csv", "json"]) {
+          const view = await load(pass);
+          await open(view, pass, "history");
+          const el = view.doc.querySelector('#main button[data-format="' + format + '"]');
+          if (!el) {
+            problems.push(pass + "/history: no " + format + " button");
+            continue;
+          }
+          await press(view, pass, "history:" + format, el);
+        }
       } else if (pass.startsWith("reports-")) {
         const view = await load(pass);
         for (const key of STAT_PAGES) {

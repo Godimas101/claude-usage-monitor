@@ -20,11 +20,18 @@
  *   sentenceStress(w)  the first limit card's pace line, verdict and forecast each written as the one word w, read and put
  *                      back: how far each one's words run past the card
  *   rooms()            the room each constrained text has in the window: px, and about how many capitals fit
+ *   chartText(tol)     each chart text in #main (#99) that runs past its chart or its card's content box, or over another
+ *                      text of its chart, by more than CHART_TOLERANCE (its advance box: decision 1): [{chart, card, text,
+ *                      kind, by}]
+ *   chartLabels()      each chart in #main as drawn: its card, its class, its name and its texts with their x, y and class
+ *                      (#99: English's are held to what 12245c9 drew, tests/fixtures/chart_labels_english.json)
  *   regions(args)      every region tests/page_words.js reads (the header, the sidebar, each top part of #main, the cards
  *                      the record keeps), each text node in its element's computed text-transform, with the attributes
- *                      people read: args [page, with the header and sidebar, the cards kept ("*", a list, or null)]
+ *                      people read: args [page, with the header and sidebar, the cards kept ("*", a list, or null), and
+ *                      whether each region also gives its parts: its text in runs, each chart's text a run of its own]
  *   readCaps(sels)     each element of each selector: shown (innerText), stored (textContent), text-transform, hidden
  *   CSS_CAPS           the elements that have their capitals from the look's stylesheet since #98, and their page
+ *   exportLines(lines) the export card's lines (EXPORT_LINES, #99) as the page's catalog words them: [{case, text}]
  *   writeLines(args)   writes each line into an element (its textContent) and reads it back: args [selector, lines]
  *   readUpdate()       Settings' update row and buttons, and the update banner's heading, sentence and buttons
  *   header()           the header bar's row at the window's width: {vw, sw, cw, refresh, ageShown, healthShown, link,
@@ -34,8 +41,9 @@
  *                      of its card, and how many lines its words take: [{at, text, top, bottom, h, framed, chip, lines,
  *                      out, wordsOut}]
  *
- * The real-web-view overflow test reads measure() and chips(); header(), meterStress(), burnStress(), navStress(),
- * sentenceStress() and rooms() are the stand-in's alone (they write words into the page or need its routed states).
+ * The real-web-view overflow tests read measure(), chips() and chartText(); header(), meterStress(), burnStress(), navStress(),
+ * sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
+ * states, or compare with a record made in headless Chromium).
  */
 
 function settled() {
@@ -54,12 +62,20 @@ function settled() {
  * (sel), the looks that cut them (by the records' names) and why. A cut of one passes only in one of its looks, with a
  * visible ellipsis (computed text-overflow: ellipsis, overflow hidden, nowrap), its text a whole catalog string (no script
  * cut it), its title that text and an ancestor's aria-label holding it; and, in a real language, never in the default
- * window (#108). tests/test_server.py keeps the same list beside its record of English's own overflows. */
+ * window (#108). One is data, not words ("data": true, #99's critic 17): a table cell that holds a name the report gave
+ * (Cost's top sessions: a session's title, a folder), which English cuts too where the table has no room (its markup
+ * contract's .nm-trunc). Its rule is the data's own, not #98's: it passes in any look, size and language when its text is
+ * not a catalog string and the cell's title holds that text whole (the title is the row's tooltip, the session's title
+ * with its models, or the folder's path); no ancestor's aria-label is asked for, since English never gave one, and the
+ * cut is no translator's to shorten. tests/test_server.py keeps the same list beside its record of English's own
+ * overflows. */
 var DESIGNED_CUTS = [
   {"id": "overview-meta", "sel": "#main .nm-grid .nm-card-t:not(.nm-chart-t) > .nm-meta-t", "looks": ["nostromo", "night_city", "edgerun"],
    "why": "an Overview card's meta: the Overview's rows keep their height, and the meta describes the card; it is not data"},
   {"id": "overview-chip", "sel": "#main .nm-grid .nm-row2 > .nm-facts > .nm-chip", "looks": ["nostromo"],
-   "why": "a limit card's pace chip on the Overview: its facts column beside the figure has no more room, and the pace line under it says the same in a sentence"}
+   "why": "a limit card's pace chip on the Overview: its facts column beside the figure has no more room, and the pace line under it says the same in a sentence"},
+  {"id": "data-cell", "sel": "#main .nm-table td.nm-trunc", "looks": ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"], "data": true,
+   "why": "a table cell that holds a name the report gave (a session's title, a folder), cut as English cuts it when the table has no room: data, whole in the cell's title"}
 ];
 
 /* The kinds of element never cut, in any language: a nav tab, the header's link words, a sentence line, a figure. Outside
@@ -297,27 +313,37 @@ function measure(lists) {
 }
 
 /* Every region tests/page_words.js reads, as the browser draws it: page_words.js's region and mainParts, with the browser's own
- * cascade for the case. Night City's nav decoration (night_city.js, which the record does not run) is left out. */
+ * cascade for the case. Night City's nav decoration (night_city.js, which the record does not run) is left out. With args[3],
+ * each region also gives its parts: its text as runs, a chart's text ({chart: text}) apart from the words around it (#99: a
+ * chart lays its text out by the page's measured widths, so the browser may draw a label the small DOM cut or left out). */
 function regions(args) {
-  const [page, withChrome, kept] = args;
+  const [page, withChrome, kept, apart] = args;
   const ATTRS = ['title', 'aria-label', 'data-tip', 'alt', 'placeholder'];
   const shownIn = (text, tt) => (tt === 'uppercase' ? text.toUpperCase() : tt === 'lowercase' ? text.toLowerCase() : text);
   const region = (root) => {
     let text = '';
     const attrs = [];
-    const walk = (node) => {
+    const parts = [''];
+    const walk = (node, chart) => {
       if (node.nodeType === 3) {
         const host = node.parentNode;
-        text += shownIn(node.data, host && host.nodeType === 1 ? getComputedStyle(host).textTransform : 'none');
+        const shown = shownIn(node.data, host && host.nodeType === 1 ? getComputedStyle(host).textTransform : 'none');
+        text += shown;
+        if (chart) { chart.chart += shown; } else { parts[parts.length - 1] += shown; }
         return;
       }
       if (node.nodeType !== 1 || node.localName === 'script' || node.localName === 'style' || node.id === 'nc-deco' ||
           (node.classList && node.classList.contains('nc-deco'))) { return; }
       ATTRS.forEach((name) => { if (node.hasAttribute(name)) { attrs.push([name, node.getAttribute(name)]); } });
-      node.childNodes.forEach(walk);
+      let inner = chart;
+      if (!chart && node.localName === 'svg' && node.classList.contains('mon-chart')) {
+        inner = { chart: '' };
+        parts.push(inner, '');
+      }
+      node.childNodes.forEach((n) => walk(n, inner));
     };
-    walk(root);
-    return { text, attrs };
+    walk(root, null);
+    return apart ? { text, attrs, parts: parts.filter((p) => p !== '') } : { text, attrs };
   };
   const out = {};
   if (withChrome) {
@@ -338,13 +364,20 @@ function regions(args) {
 }
 
 /* The elements that have their capitals from the look's stylesheet since #98 (the page used to store them), and the page each
- * is on ("*": both). Edgerun alone shows the time-left bar; an element hidden in a look is left out by readCaps. */
+ * is on ("*": every page). Edgerun alone shows the time-left bar; an element hidden in a look is left out by readCaps. #99 adds
+ * the statistics pages': Cost's value card facts, every segment button, the windows table's row labels and its "Not open"
+ * cell, the pipeline's rows (but LAST ERROR's text, nm-data: data as it came), the not-priced list's "None" item and the
+ * export line (whose lines the stand-in and the real-web-view test write in). */
 var CSS_CAPS = [
   ["#uplink-text", "*"], ["#data-age", "*"], ["#refresh", "*"], [".nm-menu a > span", "*"], [".nm-nav > .nm-kick", "*"],
   [".nm-health .nm-kick", "*"], [".nm-health .nm-kv span", "*"], [".nm-health .nm-kv b", "*"], ["#phos-label", "*"], [".nm-h1", "*"],
   ["#main .nm-tag", "*"], ["#main .nm-facts span", "overview"], ["#main .nm-chip", "*"], ["#main .nm-pace", "overview"],
   ["#main .fc", "overview"], ["#main .nm-meta-t", "*"], ["#main .nm-ttl", "*"], ["#main .nm-tile small", "overview"],
-  ["#main .nm-msg > b", "*"], ["#main .nm-remain .l", "overview"]
+  ["#main .nm-msg > b", "*"], ["#main .nm-remain .l", "overview"],
+  ["#main .nm-facts span", "cost"], ["#main .nm-seg button", "cost"], ["#main .nm-seg button", "efficiency"], ["#main .nm-seg button", "history"],
+  ["#main .nm-card[data-card=\"windows\"] .nm-table td.lead", "cost"], ["#main .nm-card[data-card=\"windows\"] .nm-table td.nm-closed", "cost"],
+  ["#main .nm-card[data-card=\"pipeline\"] .nm-kv span", "efficiency"], ["#main .nm-card[data-card=\"pipeline\"] .nm-kv b:not(.nm-data)", "efficiency"],
+  ["#main .nm-supp li.nm-none", "efficiency"], ["#export-status", "history"]
 ];
 
 /* Each element of each selector: its text as shown (innerText, which applies text-transform) and as stored (textContent), its
@@ -361,6 +394,40 @@ function readCaps(sels) {
         lang: marked ? marked.getAttribute("lang") : null };
     });
   });
+}
+
+/* The export card's lines (#99), one for each export case of tests/fixtures/page_words_english_stats.json: [case, key, values],
+ * a value "@key" being that key's own text (a phrase of the page's in the line). exportLines() words each one as the page's
+ * catalog does (its language's, else English's): [{case, text}]. Written into #export-status, each is stored as the record's
+ * natural English (Gates' text of that case ends with it) and shown in capitals in Nostromo, Night City and Edgerun. */
+var EXPORT_LINES = [
+  ["export-preparing", "history.export.preparing", { format: "CSV" }],
+  ["export-saved", "history.export.saved", { format: "CSV", path: "C:\\Users\\demo\\Documents\\claude-usage-daily-2026-10-21.csv" }],
+  ["export-saved-unnamed", "history.export.saved", { format: "JSON", path: "@history.export.chosen_file" }],
+  ["export-cancelled", "history.export.cancelled", {}],
+  ["export-error", "history.export.failed", { reason: "[Errno 13] Permission denied: 'C:\\\\Users\\\\demo\\\\x.csv'" }],
+  ["export-no-answer", "history.export.failed", { reason: "@history.export.reason_unknown" }],
+  ["export-throws", "history.export.no_dialog", {}],
+  ["export-downloaded", "history.export.downloaded", { name: "claude-usage-daily-2026-10-21.csv" }],
+  ["export-http-404", "history.export.failed", { reason: "@history.export.reason_http" }],
+  ["export-network-failure", "history.export.failed", { reason: "Failed to fetch" }],
+  ["export-download-failed", "history.export.failed", { reason: "@history.export.reason_download" }]
+];
+
+function exportLines(lines) {
+  var cat = window.MonitorI18n || {};
+  var text = function (key) {
+    var v = cat.strings && cat.strings[key] !== undefined ? cat.strings[key] : (cat.fallback || {})[key];
+    return typeof v === "string" ? v : "";
+  };
+  var fill = function (words, values) {
+    return words.replace(/\{(\w+)\}/g, function (all, name) {
+      if (!Object.prototype.hasOwnProperty.call(values, name)) { return all; }
+      var v = String(values[name]);
+      return v.charAt(0) === "@" ? fill(text(v.slice(1)), { status: "404" }) : v;
+    });
+  };
+  return (lines || EXPORT_LINES).map(function (line) { return { "case": line[0], text: fill(text(line[1]), line[2]) }; });
 }
 
 /* Writes each line into the element (its textContent, as the page writes a line) and reads it back as shown and as stored. */
@@ -482,6 +549,98 @@ function chips() {
       wordsOut: c ? +Math.max(right - c.right, c.left - left, 0).toFixed(1) : 0 });
   });
   return out;
+}
+
+/* How far a chart's text may run past its chart or its card, or over another text, in px (#99's decision 1). Across, each
+ * text is judged by its advance box: its x, its text-anchor and its advance width (getComputedTextLength, letter spacing
+ * included), through the svg's scale: the box charts.js lays its text out by. Not the client rect, which Chromium rounds out
+ * to whole px (a label at x = 0 reads 1 px past its svg). Up and down, by its ink (the font's own measure of the glyphs as
+ * shown, in their case) against its card's content box: a chart's svg lets its text out (overflow: visible), and a line
+ * chart's forecast label sits on the chart's top edge by design, its glyph cells 1 px above the svg in English. English at
+ * 12245c9, before #99, drew no text past this in any look at 1200 x 780, 1060 x 640 or 720 x 480 on any page with a chart,
+ * in any scenario: across, its farthest end at its svg's edge (0 to 0.02 px), its ink at least 2 px inside its card, and no
+ * two texts of a chart touching (their glyph cells). */
+var CHART_TOLERANCE = 0.5;
+
+/* Each text of each chart in #main that runs past its svg or its card's content box at a side (its advance box), past its
+ * card's content box at the top or the bottom (its ink), or over another text of the same chart (advance boxes across,
+ * glyph cells up and down), by more than tol (CHART_TOLERANCE, which a caller that hands this function alone to the page
+ * passes): [{chart, card, text, kind: "svg" | "card" | "overlap", by}]. A chart that is not shown is left out. */
+function chartText(tol) {
+  var TOL = typeof tol === "number" ? tol : CHART_TOLERANCE;
+  var out = [];
+  Array.prototype.forEach.call(document.querySelectorAll("#main svg.mon-chart"), function (svg) {
+    if (!svg.getClientRects().length || svg.closest("[aria-hidden='true']")) { return; }
+    var sb = svg.getBoundingClientRect();
+    var vb = svg.viewBox && svg.viewBox.baseVal;
+    var scale = vb && vb.width ? sb.width / vb.width : 1;
+    var cardIn = svg.closest(".nm-card-in");
+    var host = svg.closest("[data-card], [data-limit]");
+    var name = String(svg.getAttribute("class") || "").replace(/\bmon-chart\b/, "").trim();
+    var where = host ? (host.getAttribute("data-card") || host.getAttribute("data-limit")) : null;
+    var inner = sb;
+    if (cardIn) {
+      var cb = cardIn.getBoundingClientRect();
+      var cs = getComputedStyle(cardIn);
+      inner = { left: cb.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth),
+        right: cb.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth),
+        top: cb.top + parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth),
+        bottom: cb.bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth) };
+    }
+    var ink = document.createElement("canvas").getContext("2d");
+    var boxes = [];
+    Array.prototype.forEach.call(svg.querySelectorAll("text"), function (t) {
+      var words = t.textContent;
+      if (!words.trim()) { return; }
+      var ts = getComputedStyle(t);
+      var len = t.getComputedTextLength();
+      var x = parseFloat(t.getAttribute("x") || "0");
+      var y = parseFloat(t.getAttribute("y") || "0");
+      var anchor = ts.textAnchor;
+      var left = x - (anchor === "end" ? len : anchor === "middle" ? len / 2 : 0);
+      var bb = t.getBBox();
+      var b = { left: sb.left + left * scale, right: sb.left + (left + len) * scale, top: sb.top + bb.y * scale,
+        bottom: sb.top + (bb.y + bb.height) * scale };
+      // the glyphs' ink up and down from the baseline (y), in the case the text is shown in
+      ink.font = ts.fontStyle + " " + ts.fontWeight + " " + ts.fontSize + " " + ts.fontFamily;
+      var m = ink.measureText(ts.textTransform === "uppercase" ? words.toUpperCase() : ts.textTransform === "lowercase" ? words.toLowerCase() : words);
+      var top = sb.top + (y - m.actualBoundingBoxAscent) * scale;
+      var bottom = sb.top + (y + m.actualBoundingBoxDescent) * scale;
+      var past = Math.max(sb.left - b.left, b.right - sb.right);
+      if (past > TOL) { out.push({ chart: name, card: where, text: words, kind: "svg", by: +past.toFixed(1) }); }
+      var off = Math.max(inner.left - b.left, b.right - inner.right, cardIn ? inner.top - top : 0, cardIn ? bottom - inner.bottom : 0);
+      if (off > TOL) { out.push({ chart: name, card: where, text: words, kind: "card", by: +off.toFixed(1) }); }
+      boxes.push([words, b]);
+    });
+    for (var i = 0; i < boxes.length; i++) {
+      for (var j = i + 1; j < boxes.length; j++) {
+        var a = boxes[i][1], c = boxes[j][1];
+        var x = Math.min(a.right, c.right) - Math.max(a.left, c.left);
+        var y = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
+        if (x > TOL && y > TOL) {
+          out.push({ chart: name, card: where, text: boxes[i][0] + " / " + boxes[j][0], kind: "overlap", by: [+x.toFixed(1), +y.toFixed(1)] });
+        }
+      }
+    }
+  });
+  return out;
+}
+
+/* Each chart in #main as drawn (not one that is hidden): its card (data-card, or a limit card's data-limit), its class, its
+ * name (aria-label), its height (viewBox) and its texts, each [text, x, y, class] as charts.js wrote them. */
+function chartLabels() {
+  return Array.prototype.filter.call(document.querySelectorAll("#main svg.mon-chart"), function (svg) {
+    return svg.getClientRects().length > 0;
+  }).map(function (svg) {
+    var host = svg.closest("[data-card], [data-limit]");
+    var vb = svg.viewBox && svg.viewBox.baseVal;
+    return { card: host ? (host.getAttribute("data-card") || host.getAttribute("data-limit")) : null,
+      chart: String(svg.getAttribute("class") || "").replace(/\bmon-chart\b/, "").trim(), label: svg.getAttribute("aria-label"),
+      h: vb ? vb.height : null,
+      texts: Array.prototype.filter.call(svg.querySelectorAll("text"), function (t) { return !!t.textContent.trim(); }).map(function (t) {
+        return [t.textContent, t.getAttribute("x"), t.getAttribute("y"), t.getAttribute("class")];
+      }) };
+  });
 }
 
 /* The first meter on the page with each of its labels replaced by text (a label far longer than a translation should be),
@@ -620,7 +779,9 @@ function sentenceStress(word) {
  * gap); facts: a limit card's facts column beside its figure written as 100 % at its widest (as English, French, Spanish
  * or Turkish writes it), and at most 60 % of the row as outside English (a look whose facts are not a column of their own is
  * left out), with its chip's words' own room (chipRoom: the column less the chip's frame and padding); burn: the burn
- * card's chip beside its title; meter: a meter's label column. */
+ * card's chip beside its title; meter: a meter's label column. #99's, on the statistics pages: windows and sessions (Cost's two
+ * tables: each header's content box by column, the windows table's row label and its "Not open" cell), toolMix (the tool
+ * mix chart's label column) and calendarMore (the calendar legend's "more" word). */
 function rooms() {
   var canvas = document.createElement("canvas");
   var ctx = canvas.getContext("2d");
@@ -690,11 +851,66 @@ function rooms() {
   Array.prototype.forEach.call(document.querySelectorAll("#main .nm-meter .nm-mrow .k"), function (k) {
     if (shown(k)) { out.meter.push({ room: px(k.clientWidth), caps: caps(k, k.clientWidth) }); }
   });
+  // #99, the statistics pages. A table's columns (Cost's windows and top sessions tables): each header's content box, by its
+  // column; the windows table's row labels (its first column) and its "Not open" cell, which spans the five columns after
+  // the first, less a cell's padding
+  var content = function (el) {
+    var cs = getComputedStyle(el);
+    return el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) -
+      parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+  };
+  out.windows = [];
+  out.sessions = [];
+  ["windows", "sessions"].forEach(function (key) {
+    var table = document.querySelector('#main .nm-card[data-card="' + key + '"] table.nm-table');
+    if (!table || !shown(table)) { return; }
+    var heads = Array.prototype.slice.call(table.querySelectorAll("thead th"));
+    heads.forEach(function (th, i) { out[key].push({ part: "head", col: i, room: px(content(th)), caps: caps(th, content(th)) }); });
+    if (key === "windows") {
+      var lead = table.querySelector("tbody td.lead");
+      if (lead) { out.windows.push({ part: "label", col: 0, room: px(content(lead)), caps: caps(lead, content(lead)) }); }
+      var cell = table.querySelector("tbody td.r");
+      if (cell && heads.length > 1) {
+        var cs = getComputedStyle(cell);
+        var span = heads[heads.length - 1].getBoundingClientRect().right - heads[1].getBoundingClientRect().left -
+          parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        out.windows.push({ part: "closed", col: 1, room: px(span), caps: caps(cell, span) });
+      }
+    }
+  });
+  // a chart's own room, in the chart's own px (its viewBox: charts.js lays a chart out in them and measures its words at
+  // the font's own size; a theme may scale the drawn chart to its card, the calendar by a few per cent): the tool mix's label
+  // column (the bars start 10 px after it; a label has the column less 2 px, the most charts.js's fitLabel leaves a name),
+  // and the calendar legend's "more" word (from its x to the chart's edge less 4 px: a longer word moves the shades left)
+  out.toolMix = [];
+  out.calendarMore = [];
+  var mix = document.querySelector('#main [data-card="tool-mix"] svg.mon-hbars');
+  if (mix && shown(mix)) {
+    var bars = Array.prototype.filter.call(mix.querySelectorAll("g.mon-row rect"), function (r) {
+      return !/mon-hit|mon-ring-focus/.test(r.getAttribute("class") || "");
+    }).map(function (r) { return parseFloat(r.getAttribute("x")); });
+    var label = mix.querySelector("g.mon-row text.mon-t");
+    if (bars.length && label) {
+      var room = Math.min.apply(null, bars) - 12;
+      out.toolMix.push({ room: px(room), caps: caps(label, room) });
+    }
+  }
+  var cal = document.querySelector("#main svg.mon-calendar");
+  if (cal && shown(cal)) {
+    var texts = cal.querySelectorAll("text.mon-t");
+    var more = texts[texts.length - 1];
+    var vbox = cal.viewBox && cal.viewBox.baseVal;
+    if (more && vbox) {
+      var moreRoom = vbox.width - parseFloat(more.getAttribute("x")) - 4;
+      out.calendarMore.push({ room: px(moreRoom), caps: caps(more, moreRoom) });
+    }
+  }
   return out;
 }
 
 if (typeof module !== "undefined") {
   module.exports = { settled: settled, DESIGNED_CUTS: DESIGNED_CUTS, NEVER_CUT: NEVER_CUT, BAR_FLOOR: BAR_FLOOR, measure: measure,
     regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, writeLines: writeLines, readUpdate: readUpdate, header: header,
-    chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, sentenceStress: sentenceStress, rooms: rooms };
+    chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, sentenceStress: sentenceStress, rooms: rooms,
+    CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels, EXPORT_LINES: EXPORT_LINES, exportLines: exportLines };
 }

@@ -643,12 +643,19 @@ def test_the_constrained_keys_notes_give_their_room() -> None:
     """#98's owner question 1, as decided: each constrained key's note in en.json gives translators its room, as the stand-in
     measured it (tests/browser/page_probe.js's rooms step, which fails a note more than 1 px or 1 capital off): every key
     its ROOM_KEYS names says "room about N px, about C capitals". The header's link words say they are never cut, and a
-    sentence line's note asks for no shorthand."""
+    sentence line's note asks for no shorthand. #99 adds the statistics pages' 15: Cost's windows table (its headers, its
+    row labels and its "Not open" cell, at the narrowest window), the top sessions table's two number headers among them, the
+    tool mix chart's whole row and the calendar legend's "more" word. The segment buttons' words have no px room (one or two
+    words; the control wraps under its card's title): not in ROOM_KEYS."""
     probe = (Path(__file__).resolve().parent / "browser" / "page_probe.js").read_text(encoding="utf-8")
     listed = re.search(r"^const ROOM_KEYS = \{(.*?)^\};$", probe, re.S | re.M).group(1)
     keys = re.findall(r"'([a-z_]+(?:\.[a-z_]+)+)'", listed)
-    assert len(keys) == len(set(keys)) == 33
+    assert len(keys) == len(set(keys)) == 48
     assert {f"shell.nav.{page}" for page in PAGES} <= set(keys)
+    assert {"cost.head.window", "cost.head.requests", "cost.head.tokens", "cost.head.cache_hit", "cost.head.saved", "cost.head.api_equiv",
+            "cost.windows.not_open", "efficiency.tool_mix.other", "chart.calendar.more",
+            *(f"window.{name}.label" for name in ("session", "today", "week", "month", "cycle", "all"))} <= set(keys)
+    assert not any(key.startswith(("cost.folder_mode.", "history.metric.")) or key.endswith(".segment") for key in keys)
     for key in keys:
         assert key in ENGLISH_CATALOG, key
         assert re.search(r"room about \d+ px, about \d+ capitals", ENGLISH_CATALOG["_note." + key]), key
