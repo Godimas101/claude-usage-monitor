@@ -758,7 +758,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   own mark; a bar chart's row label through its `name`, which `charts.js` writes on the `<text>`), and English's markup is
   as it was. Since #102 the reports send ids with no English name (effort's
   `default`, a folded `other` row, the folders `(unknown)` and `(temp)`) and no comparison label: the page words them
-  (`ROW_WORDS`, `efficiency.effort.default`, a word and never a name; a comparison by its key, an unknown key as it came).
+  (`ROW_WORDS`, `efficiency.effort.default`, a word and never a name, marked `lang="en"` where the catalog lacks it; outside
+  English an id row's tooltip leaves the id out; a comparison by its key, an unknown key as it came).
   LAST ERROR (marked `nm-data` while an error is shown, and `lang="en"`) stays the monitor's English; the save dialog's
   error is worded by its code outside English (#102). The export line is one catalog sentence each time:
   `S.exportStatus` keeps `{html, lang, error}`, and `setExportStatus` marks the line's language (`markLineLang`); a path,
@@ -1436,7 +1437,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `tests/page_words.js --record-python <answers>` wrote `tests/fixtures/page_words_english_python.json`, the page's views
   of those answers in the five looks: each region's text, attributes and markup. The gated
   `test_the_page_shows_pythons_words_as_recorded` and `test_pythons_words_keep_todays_english_markup` hold the page to it,
-  with the owner's one change applied to the supporters failure's three cases and any other difference failing;
+  with the owner's one change applied to the record's three supporters failures and any other difference failing (the six
+  codes' words are held by `APPROVED_SUPPORTERS_CODES`, and the page's reading of each by `tests/python_words_checks.js`,
+  which also reads the guard card, `exportData` and `syncThemePicker` outside English);
   `tests/test_python_codes.py` holds Python's side (every line has a code, and its key filled with its values is its text).
   The stand-in reads the record's cases in a browser (`--worlds python:<name> --python <answers>`: `PYTHON_RECORD_CASES`
   in the record step, `PYTHON_WIDTH_CASES`, the guard card with Python's longest lines, in the widths step) and writes

@@ -3673,37 +3673,40 @@
     return card({ key: "monthly", title: tLine("cost.monthly.title"), meta: tLine("cost.monthly.meta"), cls: "span-7", body: body });
   }
 
-  /* A breakdown's rows for the bar chart: a name (a model, a folder: data, as written, marked as a name off English) or the
-   * page's own word for a row with none, its cost and share, and its tip. */
   // A row the report names by an id, not a name (#102): the folded rest, a folder unknown or temporary. A word of the page's,
-  // never a name; one literal key a line.
+  // never a name, as { text, lang } (lang: English's where the catalog lacks it); one literal key a line.
   var ROW_WORDS = {
-    other: function () { return t("cost.breakdown.other"); },
-    "(unknown)": function () { return t("cost.breakdown.unknown"); },
-    "(temp)": function () { return t("cost.breakdown.temp"); }
+    other: function () { return { text: t("cost.breakdown.other"), lang: tLang("cost.breakdown.other") }; },
+    "(unknown)": function () { return { text: t("cost.breakdown.unknown"), lang: tLang("cost.breakdown.unknown") }; },
+    "(temp)": function () { return { text: t("cost.breakdown.temp"), lang: tLang("cost.breakdown.temp") }; }
   };
 
-  /* The page's word for a breakdown row's id, or "" for a row with a name of its own (a model, a folder). */
+  /* The page's word for a breakdown row's id, or null for a row with a name of its own (a model, a folder). */
   function rowWord(r) {
     var id = r.model ? "" : r.folder !== undefined ? r.folder : r.project;
     return typeof id === "string" && Object.prototype.hasOwnProperty.call(ROW_WORDS, id) && (id !== "(unknown)" || r.folder !== undefined)
-      ? ROW_WORDS[id]() : "";
+      ? ROW_WORDS[id]() : null;
   }
 
+  /* A breakdown's rows for the bar chart: a name (a model, a folder: data, as written, marked as a name off English) or the
+   * page's own word for a row with none, its cost and share, and its tip. An id row's tip outside English leaves the id out
+   * (#102: it is English); English keeps it, as before. */
   function breakdownList(rows, key, noun) {
     var list = rows.slice(0, 12).map(function (r) {
       var share = (num(r.share) || 0) * 100;
-      var where = r.folder || r.project || "";
       var word = rowWord(r);
-      var name = word || r.name || r.model || "";
+      var where = word && I18N.language !== "en" ? "" : r.folder || r.project || "";
+      var name = (word && word.text) || r.name || r.model || "";
+      var unknown = name ? null : { text: t("cost.breakdown.unknown"), lang: tLang("cost.breakdown.unknown") };
       return {
-        label: name || t("cost.breakdown.unknown"), value: num(r.cost_usd) || 0, text: fmtUsd(r.cost_usd) + " · " + fmtPct(share),
+        label: unknown ? unknown.text : name, value: num(r.cost_usd) || 0, text: fmtUsd(r.cost_usd) + " · " + fmtPct(share),
         tip: where && noun === "folder"
           ? tPlural("cost.breakdown.tip_where", countOf(r.requests), { name: name, cost: fmtUsdExact(r.cost_usd), share: fmtPct(share, 1), count: fmtInt(r.requests),
             tokens: fmtCount(r.tokens), where: where })
           : tPlural("cost.breakdown.tip", countOf(r.requests), { name: name, cost: fmtUsdExact(r.cost_usd), share: fmtPct(share, 1), count: fmtInt(r.requests),
             tokens: fmtCount(r.tokens) }),
-        name: !!name && !word && I18N.language !== "en"
+        name: !!name && !word && I18N.language !== "en",
+        lang: (word || unknown || {}).lang
       };
     });
     return { list: list, more: Math.max(0, rows.length - list.length) };
@@ -3911,6 +3914,19 @@
     return rows;
   }
 
+  /* The effort mix's rows. The effort levels as Claude Code names them, its setting's own values (low, medium, high, xhigh):
+   * names, as written, marked as names off English (#99's owner question 1, its default). The report's own id "default"
+   * (requests with no level set) is a word of the page's (#102), never a name, marked English where the catalog lacks it. */
+  function effortRows(list) {
+    var named = I18N.language !== "en";
+    return list.map(function (x) {
+      var level = x.effort === "default" ? t("efficiency.effort.default") : x.effort;
+      return { label: level, value: num(x.cost_usd) || 0, text: fmtUsd(x.cost_usd), name: named && x.effort !== "default",
+        lang: x.effort === "default" ? tLang("efficiency.effort.default") : undefined,
+        tip: tPlural("efficiency.effort.tip", countOf(x.requests), { effort: level, cost: fmtUsdExact(x.cost_usd), count: fmtInt(x.requests) }) };
+    });
+  }
+
   /* The Efficiency page's cards, one part each. state is how the report is doing; d is the report, or the placeholder shape. */
   function efficiencyCards(d, e, state) {
     var c = d.cache, th = d.thinking, cx = d.context, cp = d.compactions, tools = d.tools, pr = d.productivity, w = d.web;
@@ -4020,14 +4036,7 @@
             big: true, sub: tLine("efficiency.productivity.api_equivalent") }) + "</div>"
       });
     });
-    // The effort levels as Claude Code names them, its setting's own values (low, medium, high, xhigh): names, as written, marked
-    // as names off English (#99's owner question 1, its default).
-    // The report's own id "default" (requests with no level set) is a word of the page's (#102), never a name.
-    var effort = (d.effort || []).map(function (x) {
-      var level = x.effort === "default" ? t("efficiency.effort.default") : x.effort;
-      return { label: level, value: num(x.cost_usd) || 0, text: fmtUsd(x.cost_usd), name: named && x.effort !== "default",
-        tip: tPlural("efficiency.effort.tip", countOf(x.requests), { effort: level, cost: fmtUsdExact(x.cost_usd), count: fmtInt(x.requests) }) };
-    });
+    var effort = effortRows(d.effort || []);
     add("effort", function () {
       return card({
         key: "effort", title: tLine("efficiency.effort.title"), meta: tLine("efficiency.effort.meta"), cls: "span-4",
@@ -4974,9 +4983,9 @@
   };
 
   /* A limit over its cap, by its name: the session and weekly limits in the catalog's words; a scoped limit's label as the
-   * monitor gives it (its English: "Fable weekly", "claude code weekly"), which Nostromo and Night City set in capitals; none
+   * monitor gives it (its English: "Fable weekly", "claude code weekly"), which nostromo and night_city set in capitals; none
    * at all is Limit. On another language's page (#102) a scoped limit is named as its card is (limitTag of the state's limit
-   * of that name), else by the model the guard sends (limit.name.scoped), else as the monitor said it. In Gates' English the
+   * of that name), else by the model the guard sends (limit.name.scoped), else as the monitor said it. In gates' English the
    * scoped label is written in capitals, as before #100, so gates.js sets it in sentence case ("Claude code weekly") until
    * #101 retires that re-casing. */
   function overLine(item) {
@@ -5849,26 +5858,28 @@
   }
 
   // Why the supporters list could not be had (#102), by Python's code: worded in every language (the owner, 2026-12-03), Python's
-  // exception text no longer shown. One literal key a line.
+  // exception text no longer shown. One literal key a line, each its own code's.
   var SUPPORTERS_REASONS = {
     timed_out: function () { return tHtml("about.supporters.failure.timed_out"); },
     unreachable: function () { return tHtml("about.supporters.failure.unreachable"); },
-    http: function (v) {
-      return v.status === undefined || v.status === null ? null : tHtml("about.supporters.failure.http", { status: String(v.status) });
-    },
+    http: function (v) { return tHtml("about.supporters.failure.http", { status: String(v.status) }); },
     too_large: function () { return tHtml("about.supporters.failure.too_large"); },
     not_understood: function () { return tHtml("about.supporters.failure.not_understood"); },
     failed: function () { return tHtml("about.supporters.failure.failed"); }
   };
+  var SUPPORTERS_VALUES = { http: ["status"] };
 
-  /* The supporters list's failure in the page's words, as markup, or null for an answer without a code the page knows (then the
-   * monitor's English, as before). */
+  /* The supporters list's failure in the page's words, as markup, or null for an answer without a code the page knows or
+   * without the values its words need (then the monitor's English, as before). */
   function supportersReason(data) {
     if (!data || typeof data !== "object" || !Object.prototype.hasOwnProperty.call(SUPPORTERS_REASONS, data.code)) {
       return null;
     }
-    var html = SUPPORTERS_REASONS[data.code](data.values && typeof data.values === "object" ? data.values : {});
-    return html === null ? null : markup(html);
+    var values = data.values && typeof data.values === "object" ? data.values : {};
+    if ((SUPPORTERS_VALUES[data.code] || []).some(function (name) { return values[name] === undefined || values[name] === null; })) {
+      return null;
+    }
+    return markup(SUPPORTERS_REASONS[data.code](values));
   }
 
   function renderSupporters(main) {
@@ -6849,9 +6860,6 @@
     }
   }
 
-  /* A phrase of the page's own where the line has a path or a reason (the file the dialog chose, a reason the page words): the
-   * path's span, so it shows as written in every look, marked with its language where that is not the line's (outer), and never
-   * translate="no": words, not data. */
   // The save dialog's errors the page words (#102), by Python's code: one literal key a line.
   var EXPORT_REASONS = {
     dialog_open: function () { return tHtmlLine("history.export.reason_dialog_open"); },
@@ -6881,6 +6889,9 @@
     return markup('<span class="nm-path"' + (line.lang !== outer ? ' lang="' + esc(line.lang) + '"' : "") + ">" + line.html + "</span>");
   }
 
+  /* A phrase of the page's own where the line has a path or a reason (the file the dialog chose, a reason the page words): the
+   * path's span, so it shows as written in every look, marked with its language where that is not the line's (outer), and never
+   * translate="no": words, not data. */
   function exportPhrase(line, outer) {
     return markup('<span class="nm-path"' + (line.lang !== outer ? ' lang="' + esc(line.lang) + '"' : "") + ">" + esc(line.text) + "</span>");
   }
@@ -7181,7 +7192,7 @@
       var tip = accentTipLine(a);
       var short = full ? null : accentShortLine(a);
       var other = [tip, short].filter(function (line) { return line && line.lang && line.lang !== I18N.language; })[0];
-      // a variant's name (Nostromo's) or its cut (Night City's, a colour Gates' words do not name) is a name outside English (#102)
+      // a variant's name (nostromo's) or its cut (night_city's, a colour gates' words do not name) is a name outside English (#102)
       var named = I18N.language !== "en" && (full || !Object.prototype.hasOwnProperty.call(ACCENT_SHORT, a));
       return '<button type="button" data-accent="' + esc(a) + '" class="' + (a === active ? "on" : "") + '" aria-pressed="' + (a === active ? "true" : "false") +
         '" title="' + esc(tip.text) + '"' + (other ? lineLangAttr(other.lang) : "") + (named ? ' translate="no"' : "") + ">" +
@@ -7663,7 +7674,7 @@
       tHtmlPlural: tHtmlPlural, countOf: countOf, lineWith: lineWith, seg: seg, statTile: statTile, statBlock: statBlock,
       whyLine: whyLine, WHY: WHY, WINDOW_LABEL: WINDOW_LABEL, WINDOW_PHRASE: WINDOW_PHRASE, WINDOW_SEG: WINDOW_SEG,
       noActivityPage: noActivityPage, windowRow: windowRow, valueCard: valueCard, breakdownList: breakdownList,
-      breakdownCard: breakdownCard, toolRows: toolRows, notPricedCard: notPricedCard, efficiencyPage: efficiencyPage,
+      breakdownCard: breakdownCard, toolRows: toolRows, effortRows: effortRows, notPricedCard: notPricedCard, efficiencyPage: efficiencyPage,
       costPage: costPage, historyPage: historyPage, updateCompare: updateCompare, exportData: exportData,
       setExportStatus: setExportStatus, kvGrid: kvGrid,
       // and the update's progress (#58)

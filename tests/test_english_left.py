@@ -474,7 +474,9 @@ def test_the_export_passes_are_the_scans_own() -> None:
 
 def test_the_status_details_are_the_data_layers_and_off_the_record() -> None:
     """#98's status passes send the detail the data layer gives each status: its English (details.english) and, since #102,
-    its code and values beside it, which the page words, so the record holds none of the four any more."""
+    its code and values beside it, which the page words, so the record holds none of the four any more. (The record's
+    dashboard half is empty since #102: the check below holds trivially; the scan against the record,
+    test_the_dashboard_shows_only_the_english_on_record, is what proves the page shows none.)"""
     from usage_monitor.data import details
 
     assert set(english_left.STATUS_DETAILS) == set(english_left.STATUS_DETAIL_CODES) == {"offline", "rate_limited", "paused", "loading"}
@@ -743,7 +745,9 @@ def test_the_statistics_pages_names_are_the_dev_servers_report_names() -> None:
 def test_the_effort_mix_keeps_no_english_default() -> None:
     """#99 moved the effort mix's tip into the catalog (efficiency.effort.tip): its levels are names, but the report names the
     requests with no level "default", the report's own id, which #102 words (efficiency.effort.default). So the record holds
-    no effort row or tip with that English in it; the levels Claude Code names stay names."""
+    no effort row or tip with that English in it; the levels Claude Code names stay names. (The record's dashboard half is
+    empty since #102, so this holds trivially; test_the_dashboard_shows_only_the_english_on_record is the scan that proves
+    the page shows none.)"""
     recorded = english_left.recorded()["dashboard"]
     assert not [line for line in recorded if line == "default" or line.startswith("[default: ")]
     assert english(["[default: x]"]) == {"[default: x]"}                   # the scan would still see the word

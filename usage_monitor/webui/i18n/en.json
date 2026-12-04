@@ -1144,7 +1144,7 @@
   "efficiency.effort.block": "Cost by effort",
   "_note.efficiency.effort.label": "Efficiency, what a screen reader reads for the effort mix chart. What a screen reader reads, as written.",
   "efficiency.effort.label": "Cost by effort level",
-  "_note.efficiency.effort.tip": "Efficiency, the tooltip of an effort level's bar: {effort} is the level as Claude Code names it (low, medium, high, xhigh: its setting's own values, as written in every language), {cost} its API-equivalent cost, {count} its requests. A tooltip, and what a screen reader reads: as written.",
+  "_note.efficiency.effort.tip": "Efficiency, the tooltip of an effort level's bar: {effort} is the level as Claude Code names it (low, medium, high, xhigh: its setting's own values, as written in every language), {cost} its API-equivalent cost, {count} its requests. For the bar of requests sent with no effort level set, {effort} is efficiency.effort.default's word instead: in this language and in lower case, not a name. A tooltip, and what a screen reader reads: as written.",
   "efficiency.effort.tip": {
     "one": "{effort}: {cost} API-equivalent, {count} request",
     "other": "{effort}: {cost} API-equivalent, {count} requests"

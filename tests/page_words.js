@@ -1405,7 +1405,7 @@ const PY_MARKUP = { "card:guard": ["#guard-live", "#guard-setup"] };
 
 /* #102's cases (pythonCases) in each look, each of a case's pages a fresh page, as run() reads them: each region the case keeps
  * gives its text and attributes as drawn, and its markup (innerHTML: elements, classes, lang and translate marks; PY_MARKUP's
- * parts, joined by a line end) in html. Every view has its state, so Gates' views are after gates.js (a view where it has not run
+ * parts, joined by a line end) in html. Every view has its state, so gates' views are after gates.js (a view where it has not run
  * is a problem). */
 async function runPython(cases) {
   const views = {};

@@ -3008,21 +3008,29 @@ def test_a_setup_status_that_fails_is_an_unavailable_status_not_an_error(make_se
 
 def test_no_server_cache_holds_a_languages_words(make_server: Any, tmp_path: Path) -> None:
     """#102: what the server keeps for a while (the setup status for 10 minutes, the supporters list for an hour or a failure
-    for 5 minutes, a report for 20 s, the themes) is the same bytes whatever the monitor's language: the page words it. Only
-    the plain key page, which no script reads, is in the monitor's language."""
+    for 5 minutes, each report for 20 s, the themes) is the same bytes whatever the monitor's language: the page words it.
+    Only the plain key page, which no script reads, is in the monitor's language."""
+    db = tmp_path / "stats" / "usage.db"
+    seed_usage_db(db)
+
     def asked(language: str) -> list[bytes]:
         def failing(url: str, timeout: float) -> bytes:
             raise urllib.error.URLError(TimeoutError("timed out"))
 
         server, _ = make_server(guard_dir=tmp_path / language, dev=True, supporters_opener=failing,
-                                locale_provider=lambda: i18n.dev_locale(language))
+                                locale_provider=lambda: i18n.dev_locale(language), analytics_store=lambda: Store(db),
+                                wall_clock=lambda: NOW, clock=FakeClock())
         answers = [request(server, "GET", path)[2] for path in ("/api/guard", "/api/supporters", "/api/themes")]
+        reports = [request(server, "GET", "/api/analytics/" + name + ("?window=all" if name in ("cost", "efficiency", "sessions") else ""))
+                   for name in REPORT_NAMES]
+        assert all(status == 200 for status, _headers, _body in reports), language
         status, body = post_json(server, "/api/guard/setup", {"action": "install"})
-        return answers + [json.dumps(body).encode()]
+        return answers + [body for _status, _headers, body in reports] + [json.dumps(body).encode()]
 
     english, french, pseudo = asked("en"), asked("fr"), asked(i18n.PSEUDO)
     assert english == french == pseudo
     assert b'"code":"dev_instance"' in english[0] and b'"code":"timed_out"' in english[1]
+    assert b'"by_folder"' in english[3] and b'"alpha"' in english[3]                     # the cost report, with its rows
 
 
 def test_without_a_status_callback_setup_is_unavailable(make_server: Any, tmp_path: Path) -> None:
