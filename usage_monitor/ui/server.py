@@ -334,8 +334,22 @@ def iso_utc(value: datetime) -> str:
     return aware.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _english_words() -> dict[str, Any]:
+    """en.json's strings, read once: the English a setup line's code is checked against (agent/setup.py's note_json)."""
+    global _ENGLISH
+    if _ENGLISH is None:
+        _ENGLISH = i18n.load_catalog(i18n.DEFAULT).english()
+    return _ENGLISH
+
+
+_ENGLISH: dict[str, Any] | None = None
+
+
 def to_jsonable(value: Any) -> Any:
-    """Plain JSON types for the data classes: enums by value, datetimes as ISO UTC, no raw API body."""
+    """Plain JSON types for the data classes: enums by value, datetimes as ISO UTC, no raw API body. A setup line (a Note)
+    goes as {text, code, values} when its code stands for its words, which the page words in its language (#102)."""
+    if isinstance(value, agent_setup.Note):
+        return agent_setup.note_json(value, _english_words())
     if value is None or isinstance(value, (bool, int, str)):
         return value
     if isinstance(value, enum.Enum):
@@ -1713,13 +1727,13 @@ class ApiServer:
     def _setup_status_now(self) -> Any:
         getter = self._setup_cb.get("status")
         if getter is None:
-            return agent_setup.unavailable_status(agent_setup.Note("Setup is not available here.", "unavailable_here"))
+            return to_jsonable(agent_setup.unavailable_status(agent_setup.Note("Setup is not available here.", "unavailable_here")))
         try:
             return to_jsonable(getter())
         except Exception:  # a status that fails must not break the page that asks for it
             log.exception("guard setup status unavailable")
-            return agent_setup.unavailable_status(agent_setup.Note("The setup status could not be read right now.",
-                                                                   "status_unreadable"))
+            return to_jsonable(agent_setup.unavailable_status(agent_setup.Note("The setup status could not be read right now.",
+                                                                               "status_unreadable")))
 
     def _current(self, key: str) -> Any:
         if key == "launch_on_startup":

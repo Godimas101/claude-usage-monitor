@@ -376,7 +376,8 @@ def test_setup_in_the_dev_server_runs_the_real_code_on_a_sandbox(started: Callab
     assert before["settings_path"] == str(sandbox)
 
     status, result = post(server, "/api/guard/setup", {"action": "install"})
-    assert status == 200 and result["ok"] is True and result["changed"][-1] == "Registered the claude-usage MCP tool."
+    assert status == 200 and result["ok"] is True and result["changed"][-1] == {
+        "text": "Registered the claude-usage MCP tool.", "code": "mcp_registered", "values": {"tool": "claude-usage"}}
     hooks = json.loads(sandbox.read_text(encoding="utf-8"))["hooks"]
     assert hooks["PostToolUse"][0]["hooks"][0]["command"] == "C:/Dev/ClaudeUsageMonitor/ClaudeUsageMonitor.exe"
     after = get_json(server, "/api/guard")["setup"]                                       # the click made the next look a fresh one

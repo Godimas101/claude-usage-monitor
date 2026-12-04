@@ -943,10 +943,11 @@
   /* The reason in a line that says the monitor refused something (#100: a change, Refresh now, Resume now, the guard's setup,
    * the supporters list): the monitor's own words as they came (Python's English, #102's to word), or settings.status.reason_http
    * when it gave none. Markup, for a placeholder: on another language's page the monitor's English is in a span marked lang="en".
-   * #102 may give these answers a code: it changes this function only. */
+   * #102: on another language's page a code the page knows is worded first (serverReason); English reads as it always did. */
   function failReason(res) {
     var said = res && res.data && res.data.error ? String(res.data.error) : "";
-    return said ? englishData(said) : markup(tHtml("settings.status.reason_http", { status: res ? String(res.status) : "?" }));
+    return serverReason(res && res.data) ||
+      (said ? englishData(said) : markup(tHtml("settings.status.reason_http", { status: res ? String(res.status) : "?" })));
   }
 
   /* Text that came as it is, in English (the monitor's reason, a setup result's sentences, a status detail), inside a sentence:
@@ -965,6 +966,177 @@
       return tName(line.text);
     }
     return markup(line.lang && line.lang !== I18N.language ? '<span lang="' + esc(line.lang) + '">' + esc(line.text) + "</span>" : esc(line.text));
+  }
+
+  // ── Python's words (#102) ───────────────────────────────────────────────────────
+  // Python sends a code and its values beside its English: a setup line as { text, code, values } (a line inside it the same
+  // way), and an error reply, an export error, a failure of the supporters list and a status detail (#90) with theirs. On an
+  // English page each reader shows Python's English as it always did, its text and its markup; on another language's page it
+  // words a code it knows from the catalog, each value marked by its kind (PY_MARKS). A line that came as a string, an answer
+  // without a code, or a code the page does not know is Python's English, as data (englishData). statReason and
+  // updateRefusal read the code in every language (their English is the catalog's already), and so does About's supporters
+  // list (the owner, 2026-12-03: its reason is worded in every language).
+
+  /* Python's English of a line that came as a string or as { text, code, values }. */
+  function noteText(n) {
+    return n !== null && typeof n === "object" ? String(n.text === undefined || n.text === null ? "" : n.text) :
+      String(n === undefined || n === null ? "" : n);
+  }
+
+  /* A name that comes from Claude Code inside one of #102's sentences ({product}, {event}): plain on an English page; elsewhere
+   * marked not to translate, with no language of its own, so the theme's capitals follow the page's rules (Turkish HAİKU: the
+   * owner, 2026-11-21 and 2026-12-03). The one place for the names from Claude Code in #102's sentences. */
+  function claudeName(text) {
+    return I18N.language === "en" ? markup(esc(text)) : markup('<span translate="no">' + esc(text) + "</span>");
+  }
+
+  /* Data inside one of Python's sentences, never translated: the operating system's words (in Windows' language), or English
+   * that Claude Code or Python wrote (english: marked lang="en"). */
+  function pyData(text, english) {
+    return markup("<span" + (english ? ' lang="en"' : "") + ' translate="no">' + esc(text) + "</span>");
+  }
+
+  /* How each value of Python's sentences is marked, by its placeholder (#102): names from Claude Code by claudeName, the
+   * editor's name by tName, commands, programs, flags, paths, the tool, addresses and settings' names as a command (tPath),
+   * Claude Code's and Python's own English and the operating system's words as data, the Install button in the page's words.
+   * Any other value (a version, an exit code, an HTTP status) goes in as written: String(), never formatted. */
+  var PY_MARKS = {
+    product: claudeName,
+    event: claudeName,
+    editor: tName,
+    command: tPath,
+    program: tPath,
+    shell: tPath,
+    flag: tPath,
+    path: tPath,
+    tool: tPath,
+    url: tPath,
+    setting: tPath,
+    key: tPath,
+    name: tPath,
+    said: function (v) { return pyData(v, true); },
+    starts: function (v) { return pyData(v, true); },
+    value: function (v) { return pyData(v, true); },
+    reason: function (v) { return pyData(v, false); },
+    button: function () { return markup(tHtml("settings.guard.setup.install")); }
+  };
+
+  /* A line's values for tHtml: each marked by PY_MARKS, a line inside it by noteLine, any other as written. */
+  function pyValues(values) {
+    var out = {};
+    Object.keys(values || {}).forEach(function (name) {
+      var v = values[name];
+      out[name] = v !== null && typeof v === "object" ? noteLine(v) : PY_MARKS[name] ? PY_MARKS[name](String(v)) :
+        String(v === null || v === undefined ? "" : v);
+    });
+    return out;
+  }
+
+  // The usage guard's setup lines (agent/setup.py's codes), one literal key a line (the UPDATE_REFUSED pattern).
+  var SETUP_WORDS = {
+    not_installed: function () { return tHtml("setup.not_installed"); },
+    no_claude: function (v) { return tHtml("setup.no_claude", { product: v.product, program: v.program, editor: v.editor }); },
+    dev_instance: function (v) { return tHtml("setup.dev_instance", { product: v.product }); },
+    unavailable_here: function () { return tHtml("setup.unavailable_here"); },
+    status_unreadable: function () { return tHtml("setup.status_unreadable"); },
+    vscode_warning: function (v) { return tHtml("setup.vscode_warning", { program: v.program, product: v.product, editor: v.editor, min: v.min }); },
+    gate_left: function (v) { return tHtml("setup.gate_left", { flag: v.flag, product: v.product }); },
+    hooks_not_object: function (v) { return tHtml("setup.hooks_not_object", { setting: v.setting, product: v.product }); },
+    event_not_list: function (v) { return tHtml("setup.event_not_list", { event: v.event, product: v.product }); },
+    not_utf8: function (v) { return tHtml("setup.not_utf8", { product: v.product }); },
+    unreadable: function (v) { return tHtml("setup.unreadable", { product: v.product, reason: v.reason }); },
+    invalid_json_base: function (v) { return tHtml("setup.invalid_json_base", { product: v.product }); },
+    invalid_json: function (v) { return tHtml("setup.invalid_json", { product: v.product }); },
+    not_object: function (v) { return tHtml("setup.not_object", { product: v.product }); },
+    settings_changed_base: function (v) { return tHtml("setup.settings_changed_base", { product: v.product }); },
+    settings_changed: function (v) { return tHtml("setup.settings_changed", { product: v.product }); },
+    unwritable_value: function (v) { return tHtml("setup.unwritable_value", { product: v.product }); },
+    version_unknown: function (v) { return tHtml("setup.version_unknown", { product: v.product, min: v.min, command: v.command }); },
+    too_old: function (v) { return tHtml("setup.too_old", { product: v.product, version: v.version, program: v.program, path: v.path, min: v.min, command: v.command }); },
+    not_added: function (v) { return tHtml("setup.not_added", { problem: v.problem }); },
+    write_failed_add: function (v) { return tHtml("setup.write_failed_add", { product: v.product, reason: v.reason }); },
+    hook_added: function (v) { return tHtml("setup.hook_added", { event: v.event }); },
+    hook_updated: function (v) { return tHtml("setup.hook_updated", { event: v.event }); },
+    hooks_in_place: function () { return tHtml("setup.hooks_in_place"); },
+    mcp_already: function (v) { return tHtml("setup.mcp_already", { tool: v.tool }); },
+    mcp_cmd_shim: function (v) { return tHtml("setup.mcp_cmd_shim", { program: v.program, shell: v.shell }); },
+    mcp_other_stuck: function (v) { return tHtml("setup.mcp_other_stuck", { tool: v.tool, reason: v.reason, command: v.command }); },
+    removed_other: function (v) { return tHtml("setup.removed_other", { tool: v.tool }); },
+    removed_other_starts: function (v) { return tHtml("setup.removed_other_starts", { tool: v.tool, starts: v.starts }); },
+    mcp_exists_unknown: function (v) { return tHtml("setup.mcp_exists_unknown", { tool: v.tool, product: v.product, command: v.command, button: v.button }); },
+    mcp_not_registered: function (v) { return tHtml("setup.mcp_not_registered", { product: v.product, tool: v.tool, reason: v.reason }); },
+    mcp_registered: function (v) { return tHtml("setup.mcp_registered", { tool: v.tool }); },
+    left_if_there: function (v) { return tHtml("setup.left_if_there", { problem: v.problem, url: v.url }); },
+    not_removed: function (v) { return tHtml("setup.not_removed", { problem: v.problem }); },
+    not_removed_by_hand: function (v) { return tHtml("setup.not_removed_by_hand", { problem: v.problem, url: v.url }); },
+    write_failed_remove: function (v) { return tHtml("setup.write_failed_remove", { product: v.product, reason: v.reason }); },
+    by_hand: function (v) { return tHtml("setup.by_hand", { problem: v.problem, url: v.url }); },
+    hook_removed: function (v) { return tHtml("setup.hook_removed", { event: v.event }); },
+    no_hooks_here: function () { return tHtml("setup.no_hooks_here"); },
+    no_claude_left: function (v) { return tHtml("setup.no_claude_left", { product: v.product, tool: v.tool, command: v.command }); },
+    mcp_removed: function (v) { return tHtml("setup.mcp_removed", { tool: v.tool }); },
+    mcp_not_removed: function (v) { return tHtml("setup.mcp_not_removed", { product: v.product, tool: v.tool, reason: v.reason, command: v.command }); },
+    mcp_other_left: function (v) { return tHtml("setup.mcp_other_left", { tool: v.tool }); },
+    mcp_none: function (v) { return tHtml("setup.mcp_none", { tool: v.tool }); },
+    mcp_unknown_left: function (v) { return tHtml("setup.mcp_unknown_left", { tool: v.tool, command: v.command }); },
+    ran_timeout: function () { return tHtml("setup.ran_timeout"); },
+    ran_not_started: function () { return tHtml("setup.ran_not_started"); },
+    ran_exit: function (v) { return tHtml("setup.ran_exit", { code: v.code }); },
+    ran_exit_said: function (v) { return tHtml("setup.ran_exit_said", { code: v.code, said: v.said }); }
+  };
+
+  /* Whether a line came with a code the page words. */
+  function knownNote(n) {
+    return n !== null && typeof n === "object" && Object.prototype.hasOwnProperty.call(SETUP_WORDS, n.code);
+  }
+
+  /* A setup line as markup: Python's English as it always was on an English page (englishData); elsewhere its code in the
+   * catalog's words, its values marked (pyValues). A string, or a code the page does not know: its English, as data. */
+  function noteLine(n) {
+    if (I18N.language === "en" || !knownNote(n)) {
+      return englishData(noteText(n));
+    }
+    return markup(SETUP_WORDS[n.code](pyValues(n.values)));
+  }
+
+  // The local API's refusals the page words, by the answer's code (#102): the reasons of the status line's sentences under
+  // Settings, and About's. One literal key a line.
+  var SERVER_REASONS = {
+    statistics_unavailable: function () { return tHtml("stats.reason.unavailable"); },
+    statistics_busy: function () { return tHtml("stats.reason.busy"); },
+    statistics_closed: function () { return tHtml("stats.reason.closed"); },
+    internal: function () { return tHtml("stats.reason.internal"); },
+    token: function () { return tHtml("stats.reason.token"); },
+    unknown_setting: function (v) { return tHtml("server.reason.unknown_setting", { key: v.key }); },
+    invalid_setting: function (v) { return tHtml("server.reason.invalid_setting", { key: v.key }); },
+    setting_refused: function (v) { return tHtml("server.reason.setting_refused", { key: v.key, value: v.value }); },
+    startup_failed: function () { return tHtml("server.reason.startup_failed"); },
+    unknown_theme: function (v) { return tHtml("server.reason.unknown_theme", { setting: v.setting }); },
+    variant_not_theirs: function (v) { return tHtml("server.reason.variant_not_theirs", { setting: v.setting }); },
+    refresh_unavailable: function () { return tHtml("server.reason.refresh_unavailable"); },
+    resume_failed: function () { return tHtml("server.reason.resume_failed"); },
+    setup_unavailable: function (v) {
+      return v.action === "remove" ? tHtml("server.reason.setup_remove_unavailable") : tHtml("server.reason.setup_install_unavailable");
+    },
+    setup_failed: function (v) {
+      return v.action === "remove" ? tHtml("server.reason.setup_remove_failed") : tHtml("server.reason.setup_install_failed");
+    }
+  };
+  // The values each of those needs: an answer without them is shown as it came.
+  var SERVER_VALUES = { unknown_setting: ["key"], invalid_setting: ["key"], setting_refused: ["key", "value"], unknown_theme: ["setting"],
+    variant_not_theirs: ["setting"], setup_unavailable: ["action"], setup_failed: ["action"] };
+
+  /* An error reply's reason in the page's words, as markup, or null: on another language's page, for a code the page knows
+   * that came with the values it needs. */
+  function serverReason(data) {
+    if (I18N.language === "en" || !data || typeof data !== "object" || !Object.prototype.hasOwnProperty.call(SERVER_REASONS, data.code)) {
+      return null;
+    }
+    var values = data.values && typeof data.values === "object" ? data.values : {};
+    if ((SERVER_VALUES[data.code] || []).some(function (name) { return values[name] === undefined || values[name] === null; })) {
+      return null;
+    }
+    return markup(SERVER_REASONS[data.code](pyValues(values)));
   }
 
   /* tPlural's form for count as a line: { text, lang }, the language it came from beside it (#100). */
@@ -1053,14 +1225,18 @@
     }
   };
 
+  // The update routes' codes (#102), by reason: one each, as each status has one reason on these routes.
+  var UPDATE_CODES = { internal: "internal", update_unavailable: "unavailable", update_failed: "error", token: "token" };
+
   /* The line for an update button the monitor refused: op is "check", "install" or "skip", res its answer (null when the
    * request itself failed: the dashboard lost its link). Worded by the answer's HTTP status, never by the English `error`
    * it carries. On these routes each status has one reason (ui/server.py): 501, this monitor has no such step; 500, the
    * step failed, or, rarely, "internal error" (a handler that raised: the one error that is read, and only to tell the two
    * apart); 401, the dashboard's token. Any other status, which the page's own requests do not get, is named by its number.
-   * #102 may give these answers a code: it changes this function only. */
+   * #102: the answer's code is read first (UPDATE_CODES), in every language; an answer without one is worded as before. */
   function updateRefusal(op, res) {
-    var reason = !res ? "lost" : res.status === 501 ? "unavailable" : res.status === 401 ? "token" : res.status !== 500 ? "http" :
+    var coded = res && res.data && Object.prototype.hasOwnProperty.call(UPDATE_CODES, res.data.code) ? UPDATE_CODES[res.data.code] : "";
+    var reason = !res ? "lost" : coded ? coded : res.status === 501 ? "unavailable" : res.status === 401 ? "token" : res.status !== 500 ? "http" :
       res.data && res.data.error === "internal error" ? "internal" : "error";
     return UPDATE_REFUSED[op][reason](res ? String(res.status) : "");
   }
@@ -1394,6 +1570,7 @@
         e.digest = digest;
         e.error = "";
         e.sent = "";
+        e.code = "";
         e.status = 200;
         e.at = Date.now();
         e.due = false;
@@ -1401,6 +1578,7 @@
         e.error = errorText(res);
         // the monitor's own text, apart from errorText's "HTTP n" for an answer that has none (statReason)
         e.sent = res.data && res.data.error ? String(res.data.error) : "";
+        e.code = res.data && res.data.code ? String(res.data.code) : "";            // what statReason reads first
         e.status = res.status;
         e.errAt = Date.now();
       }
@@ -1411,6 +1589,7 @@
       e.slow = false;
       e.error = "the dashboard lost its link";
       e.sent = "";
+      e.code = "";
       e.status = 0;
       e.errAt = Date.now();
       statArrived();
@@ -1473,7 +1652,7 @@
   // where a status has more than one reason, from the monitor's own text, compared whole. These are the texts ui/server.py
   // answers the statistics routes with (a test holds each to its literal there). Any other text the monitor sends (a query it
   // refused, an unknown report) is shown as it came, Python's English, as it always was; "HTTP {status}" names an answer that
-  // has no text. #102 may give the answers codes: it changes statReason only.
+  // has no text. #102: the answer's code is read first (STAT_CODES), the text rule kept for an answer without one.
   var STAT_ERRORS = {
     unavailable: "statistics are not available",                     // 501: this build has no statistics
     busy: "statistics are not available right now",                  // 503: a report failed on the database twice
@@ -1482,6 +1661,9 @@
     token: "missing or wrong token"                                  // 401: the dashboard's token
   };
   var STAT_ERROR_STATUS = { unavailable: 501, busy: 503, closed: 503, internal: 500, token: 401 };
+  // The statistics routes' codes (#102), by reason.
+  var STAT_CODES = { statistics_unavailable: "unavailable", statistics_busy: "busy", statistics_closed: "closed", internal: "internal",
+    token: "token" };
 
   // The words of each reason, one literal key a line.
   var STAT_REASONS = {
@@ -1495,11 +1677,16 @@
   };
 
   /* The reason a report failed, as a code: "lost" when the monitor did not answer (the request itself failed); the reason of
-   * a known text with its own status; "sent" for any other text the monitor sent (e.sent); else "http", named by its status
-   * (an answer with no text). In English every answer reads as it did before #98. */
+   * the answer's code (e.code, #102) when it is that reason's status; the reason of a known text with its own status; "sent"
+   * for any other text the monitor sent (e.sent); else "http", named by its status (an answer with no text). In English every
+   * answer reads as it did before #98. */
   function statReason(e) {
     if (!e.status) {
       return "lost";
+    }
+    var coded = Object.prototype.hasOwnProperty.call(STAT_CODES, e.code) ? STAT_CODES[e.code] : "";
+    if (coded && STAT_ERROR_STATUS[coded] === e.status) {
+      return coded;
     }
     var found = Object.keys(STAT_ERRORS).filter(function (code) {
       return STAT_ERROR_STATUS[code] === e.status && STAT_ERRORS[code] === e.sent;
@@ -2053,7 +2240,68 @@
     if (needsSignIn(s)) {
       return signInHelp(s, line);
     }
-    return '<div class="nm-msg" role="status"><b' + lineLangAttr(line.lang) + ">" + esc(line.text) + "</b>" + esc(s.status_detail || "") + "</div>";
+    var detail = detailHtml(s);
+    return '<div class="nm-msg" role="status"><b' + lineLangAttr(line.lang) + ">" + esc(line.text) + "</b>" +
+      (detail ? detail.html : esc(s.status_detail || "")) + "</div>";
+  }
+
+  // ── The status detail (#90, #102) ───────────────────────────────────────────────
+  // The usage API's status in words, under each page's heading and in the sign-in help: Python's English (status_detail) on an
+  // English page; elsewhere the detail's code in the catalog's words when it is the detail of the state's status (#90's pairs:
+  // data/usage_api.py, data/service.py), else that English as it came.
+  var DETAIL_STATUS = { loading: "loading", paused: "paused", expired: "stale", refused: "stale", rate_limited: "rate_limited",
+    offline: "offline" };
+  // The words of each detail, one literal key a line.
+  var DETAIL_WORDS = {
+    loading: function () { return tHtml("status.detail.loading"); },
+    paused: function () { return tHtml("status.detail.paused"); },
+    expired: function () { return tHtml("status.detail.expired", { product: claudeName(CLAUDE_CODE) }); },
+    refused: function (v) {
+      return v.advice === "login" ? tHtml("status.detail.refused_login", { http: String(v.http), product: claudeName(CLAUDE_CODE),
+        command: tPath(LOGIN_COMMAND) }) : v.advice === "renew" ? tHtml("status.detail.refused_renew", { http: String(v.http),
+        product: claudeName(CLAUDE_CODE) }) : null;
+    },
+    rate_limited: function (v) {
+      return v.next_try ? tHtml("status.detail.rate_limited_next", { clock: detailClock(v.next_try) }) : tHtml("status.detail.rate_limited");
+    },
+    offline: function (v) {
+      var reason = Object.prototype.hasOwnProperty.call(DETAIL_REASONS, v.reason) ? markup(DETAIL_REASONS[v.reason](v)) : null;
+      return !reason ? null : v.next_try ? tHtml("status.detail.offline_next", { reason: reason, clock: detailClock(v.next_try) }) :
+        tHtml("status.detail.offline", { reason: reason });
+    }
+  };
+  // An offline detail's reasons, one literal key a line.
+  var DETAIL_REASONS = {
+    timed_out: function () { return tHtml("status.detail.reason.timed_out"); },
+    network_error: function () { return tHtml("status.detail.reason.network_error"); },
+    bad_response: function () { return tHtml("status.detail.reason.bad_response"); },
+    unexpected_response: function () { return tHtml("status.detail.reason.unexpected_response"); },
+    unexpected_error: function () { return tHtml("status.detail.reason.unexpected_error"); },
+    http: function (v) { return tHtml("status.detail.reason.http", { http: String(v.http) }); }
+  };
+
+  /* The next try's clock, which the data layer gives as the monitor's local HH:MM:SS, as the page's language writes a time of
+   * day (FMT.clock); as written when it is not one. */
+  function detailClock(text) {
+    var m = /^(\d{1,2}):(\d{2}):(\d{2})$/.exec(String(text));
+    if (!m) {
+      return String(text);
+    }
+    var at = new Date(Date.now());
+    at.setHours(+m[1], +m[2], +m[3], 0);
+    return FMT.clock(at.getTime());
+  }
+
+  /* A state's detail in the page's words, as markup, or null (an English page, a detail of another status, one the page cannot
+   * word): the readers then show status_detail as before. */
+  function detailHtml(s) {
+    var d = s && s.detail;
+    if (I18N.language === "en" || !d || typeof d !== "object" || !Object.prototype.hasOwnProperty.call(DETAIL_WORDS, d.code) ||
+        DETAIL_STATUS[d.code] !== s.status) {
+      return null;
+    }
+    var html = DETAIL_WORDS[d.code](d.values && typeof d.values === "object" ? d.values : {});
+    return html === null ? null : markup(html);
   }
 
   function hazardBand(sev) {
@@ -4706,9 +4954,11 @@
   };
 
   /* A limit over its cap, by its name: the session and weekly limits in the catalog's words; a scoped limit's label as the
-   * monitor gives it (its English: "Fable weekly", "claude code weekly"; #102 may send the model's id instead), which Nostromo
-   * and Night City set in capitals; none at all is Limit. In Gates' English the scoped label is written in capitals, as before
-   * #100, so gates.js sets it in sentence case ("Claude code weekly") until #101 retires that re-casing. */
+   * monitor gives it (its English: "Fable weekly", "claude code weekly"), which Nostromo and Night City set in capitals; none
+   * at all is Limit. On another language's page (#102) a scoped limit is named as its card is (limitTag of the state's limit
+   * of that name), else by the model the guard sends (limit.name.scoped), else as the monitor said it. In Gates' English the
+   * scoped label is written in capitals, as before #100, so gates.js sets it in sentence case ("Claude code weekly") until
+   * #101 retires that re-casing. */
   function overLine(item) {
     var name = item && item.name;
     var label = item && item.label;
@@ -4718,6 +4968,18 @@
     var said = String(label || name || "");
     if (!said) {
       return tLine("settings.guard.live.limit");
+    }
+    if (I18N.language !== "en") {
+      var s = st();
+      var limit = name && s && s.usage && Array.isArray(s.usage.limits) ? s.usage.limits.filter(function (l) {
+        return l && l.label === name;
+      })[0] : null;
+      if (limit) {
+        return limitTag(limit);
+      }
+      if (item.model) {
+        return tLine("limit.name.scoped", { name: String(item.model) });
+      }
     }
     return { text: I18N.language === "en" && gatesLook() ? FMT.upper(said, "en") : said, lang: "en" };
   }
@@ -4870,21 +5132,24 @@
       return "";
     }
     var changed = Array.isArray(r.changed) ? r.changed : [];
-    var said = changed.concat(Array.isArray(r.unchanged) ? r.unchanged : []).join(" ");
+    var lines = changed.concat(Array.isArray(r.unchanged) ? r.unchanged : []);
+    // English, and lines that all came as strings: one run of Python's English, as before (#102); else each line in its words
+    var said = I18N.language === "en" || !lines.some(knownNote) ? lines.map(noteText).join(" ") : "";
     var head = r.ok ? (changed.length ? (r.action === "remove" ? tHtml("settings.guard.setup.result.removed") : tHtml("settings.guard.setup.result.installed")) :
       tHtml("settings.guard.setup.result.nothing")) : changed.length ? tHtml("settings.guard.setup.result.partly") : "";
-    var summary = (head ? "<b>" + head + "</b> " : "") + (said ? englishData(said).html : "");
+    var summary = (head ? "<b>" + head + "</b> " : "") + (said ? englishData(said).html :
+      lines.map(function (line) { return noteLine(line).html; }).join(" "));
     if (r.backup) {
       summary += (summary ? "<br>" : "") + tHtml("settings.guard.setup.result.backup", { path: tPath(r.backup) });
     }
-    var notes = (Array.isArray(r.warnings) ? r.warnings : []).map(function (warning) { return englishData(warning).html; });
+    var notes = (Array.isArray(r.warnings) ? r.warnings : []).map(function (warning) { return noteLine(warning).html; });
     if (r.manual) {
       notes.push(tHtml("settings.guard.setup.result.by_hand", { command: tPath(r.manual) }));
     }
     return (summary ? '<div class="nm-callout" role="status">' + summary + "</div>" : "") +
       (notes.length ? '<div class="nm-callout is-warn" role="note">' + notes.join("<br>") + "</div>" : "") +
       (Array.isArray(r.errors) ? r.errors : []).map(function (error) {
-        return '<p class="nm-error" role="alert">' + englishData(error).html + "</p>";
+        return '<p class="nm-error" role="alert">' + noteLine(error).html + "</p>";
       }).join("");
   }
 
@@ -4905,7 +5170,7 @@
       var version = claudeWords(s.claude);
       rows = kvGrid([[hooks, hooksWords(s.hooks)], [mcp, mcpWords(s.mcp)], [claude, version, false, where, version.lang === "" ? "nm-data" : ""]], "is-one");
       if (!s.available) {
-        notes += '<div class="nm-callout is-warn" role="note"><b>' + tHtml("settings.guard.setup.unavailable") + "</b> " + (s.reason ? englishData(s.reason).html : "") + " " +
+        notes += '<div class="nm-callout is-warn" role="note"><b>' + tHtml("settings.guard.setup.unavailable") + "</b> " + (s.reason ? noteLine(s.reason).html : "") + " " +
           tHtml("settings.guard.setup.by_hand_link", { link: markup('<a href="' + esc(LINKS.hooks) + '" data-external="1">docs/AGENT_HOOK.md</a>') }) + "</div>";
       } else if (s.claude && s.claude.supported === false) {
         // Which claude: an old npm copy can come first on the PATH while another one is up to date.
@@ -4915,7 +5180,7 @@
           : tHtml("settings.guard.setup.too_old_no_path", { product: nameInLine(CLAUDE_CODE), version: s.claude.version, min: s.claude.min_version, command: update })) + "</div>";
       }
       (Array.isArray(s.errors) ? s.errors : []).forEach(function (error) {
-        notes += '<p class="nm-error" role="alert">' + englishData(error).html + "</p>";
+        notes += '<p class="nm-error" role="alert">' + noteLine(error).html + "</p>";
       });
     }
     // A button that cannot work here is disabled; one waiting on a click is only aria-disabled, so it keeps the keyboard focus.
@@ -5097,6 +5362,33 @@
     return name !== null && name.toLowerCase() !== accent.toLowerCase();
   }
 
+  // Each theme's tagline (#102), by its id: one literal key a line. A variant's name inside one is a placeholder.
+  var TAGLINES = {
+    nostromo: function () { return tHtmlLine("settings.theme.tagline.nostromo"); },
+    night_city: function (v) { return tHtmlLine("settings.theme.tagline.night_city", { edgerun: v.edgerun, blackwall: v.blackwall }); },
+    gates: function () { return tHtmlLine("settings.theme.tagline.gates"); }
+  };
+
+  /* A theme's tagline as { html, lang }: the catalog's, its variants' names filled in as names (nameInLine), when the theme is
+   * the shipped one (the catalog's English, filled with the theme's variants' names, is the tagline the monitor sent, #102's
+   * check finding 1); else the monitor's English, as before. */
+  function taglineLine(t) {
+    var key = "settings.theme.tagline." + t.id;
+    var english = (I18N.fallback || {})[key];
+    var names = {};
+    (Array.isArray(t.variants) ? t.variants : []).forEach(function (v) {
+      names[v.id] = String(v.name);
+    });
+    if (!Object.prototype.hasOwnProperty.call(TAGLINES, t.id) || typeof english !== "string" || fillText(english, names) !== String(t.tagline || "")) {
+      return { html: esc(t.tagline || ""), lang: "en" };
+    }
+    var marked = {};
+    Object.keys(names).forEach(function (id) {
+      marked[id] = nameInLine(names[id]);
+    });
+    return TAGLINES[t.id](marked);
+  }
+
   function syncThemePicker(main) {
     var cards = $("#set-themes", main);
     var accents = $("#set-accents", main);
@@ -5112,9 +5404,10 @@
       var swatches = themeSwatches(t, current).map(function (colour) {
         return '<i style="background:' + esc(colour) + '"></i>';
       }).join("");
-      // a theme's name is a name; its tagline is the theme's own English (#102's to word)
+      // a theme's name is a name; its tagline is the catalog's (taglineLine, #102)
+      var tagline = taglineLine(t);
       return '<button type="button" class="nm-theme" data-theme-id="' + esc(t.id) + '" aria-pressed="' + (on ? "true" : "false") + '"><b' + lineAttrs(nameLine(t.name)) + ">" + esc(t.name) +
-        "</b><small" + lineLangAttr("en") + ">" + esc(t.tagline || "") + '</small><span class="nm-swatches" aria-hidden="true">' + swatches + "</span></button>";
+        "</b><small" + lineLangAttr(tagline.lang) + ">" + tagline.html + '</small><span class="nm-swatches" aria-hidden="true">' + swatches + "</span></button>";
     }).join("");
     if (cards.getAttribute("data-sig") !== cardsHtml) {
       var loading = tLine("settings.theme.loading");
@@ -5324,9 +5617,10 @@
         "</ol><p>" + tHtml("signin.missing.renews", { product: product }) + "</p>";
     } else {
       // An HTTP 403 (#55): Claude turned the sign-in down. Only a new sign-in fixes it, so its help asks for /login instead of
-      // a message to Claude Code. The monitor's reason (status_detail) is its own English (#102's to word).
+      // a message to Claude Code. The monitor's reason: its detail in the page's words (detailHtml, #102), else its English.
       var refused = s.signin_refused === 403;
-      body = (s.status_detail ? "<p" + lineLangAttr("en") + ">" + esc(s.status_detail) + "</p>" : "") + "<p>" +
+      var detail = detailHtml(s);
+      body = (detail ? "<p>" + detail.html + "</p>" : s.status_detail ? "<p" + lineLangAttr("en") + ">" + esc(s.status_detail) + "</p>" : "") + "<p>" +
         (refused
           ? tHtml("signin.expired.refused", { command: tCode(CLAUDE_COMMAND), login: tCode(LOGIN_COMMAND), check: check })
           : tHtml("signin.expired.renew", { product: product, command: tCode(CLAUDE_COMMAND), check: check })) +
@@ -5534,6 +5828,29 @@
     renderSupporters(main);
   }
 
+  // Why the supporters list could not be had (#102), by Python's code: worded in every language (the owner, 2026-12-03), Python's
+  // exception text no longer shown. One literal key a line.
+  var SUPPORTERS_REASONS = {
+    timed_out: function () { return tHtml("about.supporters.failure.timed_out"); },
+    unreachable: function () { return tHtml("about.supporters.failure.unreachable"); },
+    http: function (v) {
+      return v.status === undefined || v.status === null ? null : tHtml("about.supporters.failure.http", { status: String(v.status) });
+    },
+    too_large: function () { return tHtml("about.supporters.failure.too_large"); },
+    not_understood: function () { return tHtml("about.supporters.failure.not_understood"); },
+    failed: function () { return tHtml("about.supporters.failure.failed"); }
+  };
+
+  /* The supporters list's failure in the page's words, as markup, or null for an answer without a code the page knows (then the
+   * monitor's English, as before). */
+  function supportersReason(data) {
+    if (!data || typeof data !== "object" || !Object.prototype.hasOwnProperty.call(SUPPORTERS_REASONS, data.code)) {
+      return null;
+    }
+    var html = SUPPORTERS_REASONS[data.code](data.values && typeof data.values === "object" ? data.values : {});
+    return html === null ? null : markup(html);
+  }
+
   function renderSupporters(main) {
     var box = $("#about-supporters", main);
     if (!box) {
@@ -5549,7 +5866,8 @@
       : (S.supporters.supporters || []).length ? [{ tier: "", names: S.supporters.supporters }] : [];
     var said = S.supporters.error;
     var reason = S.supporters.lost ? tHtml("about.supporters.reason_lost") : !said ? "" :
-      tHtml("about.supporters.reason", { reason: isMarkup(S.supporters.reason) ? S.supporters.reason : englishData(String(said)) });
+      tHtml("about.supporters.reason", { reason: isMarkup(S.supporters.reason) ? S.supporters.reason :
+        supportersReason(S.supporters) || englishData(String(said)) });
     var note = reason ? '<p class="nm-note nm-disc">' + reason + "</p>" : "";
     if (groups.length) {
       // the tiers and the names are the list's own (#102's note): names, never translated
@@ -6514,6 +6832,35 @@
   /* A phrase of the page's own where the line has a path or a reason (the file the dialog chose, a reason the page words): the
    * path's span, so it shows as written in every look, marked with its language where that is not the line's (outer), and never
    * translate="no": words, not data. */
+  // The save dialog's errors the page words (#102), by Python's code: one literal key a line.
+  var EXPORT_REASONS = {
+    dialog_open: function () { return tHtmlLine("history.export.reason_dialog_open"); },
+    save_failed: function () { return tHtmlLine("history.export.reason_save_failed"); },
+    not_ready: function () { return tHtmlLine("history.export.reason_not_ready"); },
+    http: function (v) { return tHtmlLine("history.export.reason_http", { status: String(v.status) }); },
+    unreachable: function () { return tHtmlLine("history.export.reason_unreachable"); },
+    too_large: function () { return tHtmlLine("history.export.reason_too_large"); },
+    write_failed: function (v) {
+      return tHtmlLine("history.export.reason_write_failed", { name: tPath(String(v.name)), reason: pyData(String(v.reason), false) });
+    }
+  };
+  var EXPORT_VALUES = { http: ["status"], write_failed: ["name", "reason"] };
+
+  /* The save dialog's error in the page's words, as markup for history.export.failed's {reason} (as exportPhrase: shown as
+   * written, marked lang when its language is not the sentence's), or null: an English page, an error without a code the page
+   * knows or without the values its words need. */
+  function exportReason(result, outer) {
+    if (I18N.language === "en" || !result || typeof result !== "object" || !Object.prototype.hasOwnProperty.call(EXPORT_REASONS, result.code)) {
+      return null;
+    }
+    var values = result.values && typeof result.values === "object" ? result.values : {};
+    if ((EXPORT_VALUES[result.code] || []).some(function (name) { return values[name] === undefined || values[name] === null; })) {
+      return null;
+    }
+    var line = EXPORT_REASONS[result.code](values);
+    return markup('<span class="nm-path"' + (line.lang !== outer ? ' lang="' + esc(line.lang) + '"' : "") + ">" + line.html + "</span>");
+  }
+
   function exportPhrase(line, outer) {
     return markup('<span class="nm-path"' + (line.lang !== outer ? ' lang="' + esc(line.lang) + '"' : "") + ">" + esc(line.text) + "</span>");
   }
@@ -6555,7 +6902,7 @@
     if (bridge && typeof bridge.save_export === "function") {
       var call;
       try {
-        call = Promise.resolve(bridge.save_export(fmt));
+        call = Promise.resolve(bridge.save_export(fmt, I18N.language));      // the save dialog's labels in the page's language
       } catch (e) {
         call = Promise.reject(e);
       }
@@ -6566,9 +6913,10 @@
         } else if (result && !result.error) {
           setExportStatus(tHtmlLine("history.export.cancelled"), false);
         } else {
-          // the save dialog's own error is Python's text (#102's to word): shown as it came, as a path is
-          setExportStatus(tHtmlLine("history.export.failed", { reason: result && result.error ? tPath(String(result.error))
-            : exportPhrase(tLine("history.export.reason_unknown"), tLang("history.export.failed")) }), true);
+          // the save dialog's own error: its code in the page's words (exportReason, #102), else Python's text, as a path is
+          var outer = tLang("history.export.failed");
+          setExportStatus(tHtmlLine("history.export.failed", { reason: exportReason(result, outer) || (result && result.error ?
+            tPath(String(result.error)) : exportPhrase(tLine("history.export.reason_unknown"), outer)) }), true);
         }
       }, function () {
         setExportStatus(tHtmlLine("history.export.no_dialog"), true);
@@ -7310,7 +7658,10 @@
       accentSettingLine: accentSettingLine, guardLivePlaceholder: guardLivePlaceholder, overLine: overLine, toldCount: toldCount,
       signInHelp: signInHelp, copyButton: copyButton, renderSupporters: renderSupporters, fontsCardBody: fontsCardBody,
       englishData: englishData, inLine: inLine, tPluralLine: tPluralLine, writeHtmlLine: writeHtmlLine, planHintLine: planHintLine,
-      startupHintLine: startupHintLine, quietRangeHtml: quietRangeHtml, alertsCard: alertsCard, applyThemeChoice: applyThemeChoice
+      startupHintLine: startupHintLine, quietRangeHtml: quietRangeHtml, alertsCard: alertsCard, applyThemeChoice: applyThemeChoice,
+      // Python's words (#102)
+      noteText: noteText, noteLine: noteLine, claudeName: claudeName, serverReason: serverReason, statReasonHtml: statReasonHtml,
+      detailHtml: detailHtml, supportersReason: supportersReason, exportReason: exportReason, taglineLine: taglineLine, FMT: FMT
     };
     return;
   }

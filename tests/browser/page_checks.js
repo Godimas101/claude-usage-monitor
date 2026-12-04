@@ -251,7 +251,9 @@ function measure(lists) {
       const bar = el.closest('.nm-bar');
       const nav = el.closest('.nm-nav');
       const msg = el.closest('.nm-msg');
-      const box = card || bar || nav || msg;
+      // a theme's card on Settings is a box of its own: its tagline must stay inside it, not only inside the Theme card (#102)
+      const theme = el.closest('.nm-theme');
+      const box = theme || card || bar || nav || msg;
       if (!box) { continue; }
       const b = box.getBoundingClientRect();
       const v = visibleRect(el, box, r);
@@ -260,7 +262,7 @@ function measure(lists) {
       const ends = box === nav ? 0 : Math.max(v.bottom - b.bottom, b.top - v.top);
       if (sides > 0.5 || ends > 0.5) {
         over.push({ at: where(el), kind: sides > 0.5 ? 'leaves-side' : 'leaves-end', by: +Math.max(sides, ends).toFixed(1),
-          box: card ? 'card' : bar ? 'bar' : nav ? 'nav' : 'msg', text });
+          box: theme ? 'theme' : card ? 'card' : bar ? 'bar' : nav ? 'nav' : 'msg', text });
       }
     }
   }

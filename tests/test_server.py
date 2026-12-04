@@ -3002,7 +3002,27 @@ def test_a_setup_status_that_fails_is_an_unavailable_status_not_an_error(make_se
     status, _headers, body = request(server, "GET", "/api/guard")
     answer = json.loads(body)
     assert status == 200 and answer["setup"]["available"] is False and b"private" not in body
-    assert answer["setup"] == agent_setup.unavailable_status("The setup status could not be read right now.")
+    assert answer["setup"] == {**agent_setup.unavailable_status(""), "reason": {           # a Note, as the page gets it (#102)
+        "text": "The setup status could not be read right now.", "code": "status_unreadable", "values": {}}}
+
+
+def test_no_server_cache_holds_a_languages_words(make_server: Any, tmp_path: Path) -> None:
+    """#102: what the server keeps for a while (the setup status for 10 minutes, the supporters list for an hour or a failure
+    for 5 minutes, a report for 20 s, the themes) is the same bytes whatever the monitor's language: the page words it. Only
+    the plain key page, which no script reads, is in the monitor's language."""
+    def asked(language: str) -> list[bytes]:
+        def failing(url: str, timeout: float) -> bytes:
+            raise urllib.error.URLError(TimeoutError("timed out"))
+
+        server, _ = make_server(guard_dir=tmp_path / language, dev=True, supporters_opener=failing,
+                                locale_provider=lambda: i18n.dev_locale(language))
+        answers = [request(server, "GET", path)[2] for path in ("/api/guard", "/api/supporters", "/api/themes")]
+        status, body = post_json(server, "/api/guard/setup", {"action": "install"})
+        return answers + [json.dumps(body).encode()]
+
+    english, french, pseudo = asked("en"), asked("fr"), asked(i18n.PSEUDO)
+    assert english == french == pseudo
+    assert b'"code":"dev_instance"' in english[0] and b'"code":"timed_out"' in english[1]
 
 
 def test_without_a_status_callback_setup_is_unavailable(make_server: Any, tmp_path: Path) -> None:
@@ -3110,11 +3130,12 @@ def test_a_dev_instance_never_sets_up_claude_code(make_server: Any, tmp_path: Pa
     """Like the Run entry, the user's Claude Code settings belong to the installed copy: a test build leaves them alone."""
     server, _ = make_server(dev=True, guard_dir=tmp_path / "guard")
     setup_status = get_guard(server)["setup"]
-    assert setup_status["available"] is False and "dev instance" in setup_status["reason"]
+    assert setup_status["available"] is False and "dev instance" in setup_status["reason"]["text"]
+    assert setup_status["reason"]["code"] == "dev_instance" and setup_status["reason"]["values"] == {"product": "Claude Code"}
     assert setup_status["manual"] == "docs/AGENT_HOOK.md"
     for action in ("install", "remove"):
         status, body = post_json(server, "/api/guard/setup", {"action": action})
-        assert status == 200 and body["ok"] is False and body["action"] == action and "dev instance" in body["errors"][0]
+        assert status == 200 and body["ok"] is False and body["action"] == action and "dev instance" in body["errors"][0]["text"]
         assert body["changed"] == [] and body["backup"] is None
 
 
@@ -3122,9 +3143,10 @@ def test_the_real_setup_is_the_default_and_from_source_it_says_so(make_server: A
                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delattr(sys, "frozen", raising=False)                              # a source run: no exe to point hooks at
     server, _ = make_server(guard_dir=tmp_path / "guard")
-    assert get_guard(server)["setup"]["reason"] == agent_setup.NOT_INSTALLED_REASON
+    reason = {"text": agent_setup.NOT_INSTALLED_REASON, "code": "not_installed", "values": {}}    # as the page gets it (#102)
+    assert get_guard(server)["setup"]["reason"] == reason
     status, body = post_json(server, "/api/guard/setup", {"action": "install"})
-    assert status == 200 and body["ok"] is False and body["errors"] == [agent_setup.NOT_INSTALLED_REASON]
+    assert status == 200 and body["ok"] is False and body["errors"] == [reason]
     assert not (tmp_path / "home" / ".claude").exists()                            # and nothing was written anywhere
 
 

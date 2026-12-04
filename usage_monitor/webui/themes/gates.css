@@ -769,6 +769,9 @@ html[data-reduce-motion="1"][data-g-swatches] .nm-variants .nm-btn:active::befor
 :root:not(:lang(en)) .nm-meter .nm-mrow .k { min-width: 112px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
 /* #100, About: a word longer than its line breaks in the lede and the cost note, with no hyphen and no "…" */
 :root:not(:lang(en)) :is(.nm-lede, .nm-disc) { overflow-wrap: break-word; }
+/* #102, Settings: a theme's tagline (now in the page's language) wraps inside its card, and a word longer than its line
+   breaks, with no hyphen and no "…" */
+:root:not(:lang(en)) .nm-theme small { overflow-wrap: break-word; }
 /* #100, Settings: a colour button's word (each button 86 px wide in a row of seven) wraps to a second line inside its button,
    never cut, even where the pseudo-locale's fit: a real word can be longer */
 :root:not(:lang(en)) .nm-variants .nm-btn { white-space: normal; overflow-wrap: anywhere; text-align: center; }

@@ -99,8 +99,16 @@ def setup_lines(tmp_path_factory: pytest.TempPathFactory) -> list[tuple[str, str
     return lines
 
 
+def as_note(line: Any) -> Any:
+    """A line as setup.py made it: one the server already gave as {text, code, values} (b2 on) back as a Note."""
+    if isinstance(line, dict) and "text" in line:
+        return setup.Note(line["text"], line.get("code", ""), {k: as_note(v) for k, v in (line.get("values") or {}).items()})
+    return line
+
+
 def notes_in(line: Any) -> list[setup.Note]:
     """A line and the lines inside its values."""
+    line = as_note(line)
     found = [line] if isinstance(line, setup.Note) else []
     for value in getattr(line, "values", {}).values():
         found += notes_in(value)
@@ -125,6 +133,7 @@ def test_every_line_python_words_has_a_code_and_a_key(setup_lines: list[tuple[st
     list has a code; a code the page words has its key, holding exactly the values' placeholders."""
     assert len(setup_lines) >= 150
     for case, field, line in setup_lines:
+        assert isinstance(as_note(line), setup.Note), (case, field, line)          # never a plain string
         for note in notes_in(line):
             assert isinstance(note, setup.Note) and note.code, (case, field, str(note))
             key = "setup." + note.code

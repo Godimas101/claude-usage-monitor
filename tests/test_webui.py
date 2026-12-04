@@ -169,8 +169,8 @@ def test_export_goes_through_the_bridge_and_falls_back_to_the_route() -> None:
     assert "/api/export?format=" in APP_CODE
     assert "X-Monitor-Token" in APP_CODE
     assert set(re.findall(r'data-format="(\w+)"', APP_CODE)) == set(server.EXPORT_FORMATS)
-    # the page names only the format: no path goes to the bridge
-    assert re.findall(r"save_export\(([^)]*)\)", APP_CODE) == ["fmt"]
+    # the page names only the format, and its language for the dialog's labels (#102): no path goes to the bridge
+    assert re.findall(r"save_export\(([^)]*)\)", APP_CODE) == ["fmt, I18N.language"]
 
 
 def test_the_history_page_has_both_heatmaps_the_odometer_and_the_streaks() -> None:
@@ -6935,17 +6935,69 @@ def python_page_words(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any
     return json.loads(run.stdout)
 
 
+# The one change of English on screen #102 makes, the owner's (2026-12-03): About's supporters list, when the monitor could not
+# have it, says why in the page's words, by the code Python sends, no longer with Python's exception text. Each failure the
+# record holds: its reason as the record has it, and as the page words it now. Nothing else of any view may differ.
+APPROVED_SUPPORTERS = {
+    "supporters-timeout": ("URLError: <urlopen error timed out>", "the list did not answer in time"),
+    "supporters-shape": ("ValueError: supporters.json has an unexpected shape", "the list's answer could not be read"),
+    "supporters-too-large": ("ValueError: supporters.json is larger than 512 KB", "the list is larger than 512 KB"),
+}
+APPROVED_REGION = "card:about-supporters"
+
+
+def page_esc(text: str) -> str:
+    """app.js's esc(): & < > " and ' as entities."""
+    return "".join({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}.get(c, c) for c in text)
+
+
+def text_node(text: str) -> str:
+    """Text as innerHTML gives a text node back: & < > as entities, quotes as they are."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def approved(key: str, name: str, then: str, markup: bool) -> str:
+    """A region of the record as the owner's change makes it: the supporters failure's reason, old for new (as a text node in markup),
+    found once in each of the five looks' views of those cases; every other region as recorded."""
+    case = key.split("|")[0]
+    if case not in APPROVED_SUPPORTERS or name != APPROVED_REGION:
+        return then
+    old, new = APPROVED_SUPPORTERS[case]
+    old, new = ("Reason: " + text_node(old), "Reason: " + text_node(new)) if markup else ("Reason: " + old, "Reason: " + new)
+    assert then.count(old) == 1, (key, then)
+    return then.replace(old, new)
+
+
+def test_the_approved_change_is_to_the_supporters_failures_alone() -> None:
+    """The owner's one change (APPROVED_SUPPORTERS) names each supporters failure the record holds, in every look, and its new
+    words are the catalog's for Python's code of it (about.supporters.failure.*)."""
+    import python_words
+
+    cases = [c["name"] for c in PYTHON_PAGE_RECORD["cases"] if c["name"].startswith("supporters-")]
+    assert cases == list(APPROVED_SUPPORTERS)
+    keys = [key for key in PYTHON_PAGE_THEN if key.split("|")[0] in APPROVED_SUPPORTERS]
+    assert len(keys) == 3 * len(PAGE_LOOKS) and all(APPROVED_REGION in PYTHON_PAGE_THEN[key] for key in keys)
+    said = {c["name"]: c["english"][0][1] for c in json.loads(python_words.RECORD.read_text(encoding="utf-8"))["cases"]
+            if c["kind"] == "supporters"}
+    codes = {"supporters-timeout": "timed_out", "supporters-shape": "not_understood", "supporters-too-large": "too_large"}
+    for case, (old, new) in APPROVED_SUPPORTERS.items():
+        assert said[case] == old and ENGLISH_CATALOG["about.supporters.failure." + codes[case]] == new, case
+
+
 @ui_only
 def test_the_page_shows_pythons_words_as_recorded(python_page_words: dict[str, Any]) -> None:
     """#102: Python's words, as the code answers now, read on the page as the record has them, byte for byte, in every look and
-    every case: each region's text as drawn (the look's CSS capitals, Gates after gates.js) and every attribute people read.
-    The page met no error on the way."""
+    every case: each region's text as drawn (the look's CSS capitals, Gates after gates.js) and every attribute people read,
+    but for the owner's one change (APPROVED_SUPPORTERS: the supporters list's failure, now worded by its code). The page met
+    no error on the way."""
     assert python_page_words["problems"] == []
     now = page_views(python_page_words)
     assert list(now) == list(PYTHON_PAGE_THEN)
+    expected = {key: {name: dict(region, text=approved(key, name, region["text"], False)) for name, region in regions.items()}
+                for key, regions in PYTHON_PAGE_THEN.items()}
     differences = [f"{key} {name}:\n  then {json.dumps(then.get(name), ensure_ascii=False)[:600]}\n"
                    f"  now  {json.dumps(now[key].get(name), ensure_ascii=False)[:600]}"
-                   for key, then in PYTHON_PAGE_THEN.items() for name in sorted(set(then) | set(now[key])) if then.get(name) != now[key].get(name)]
+                   for key, then in expected.items() for name in sorted(set(then) | set(now[key])) if then.get(name) != now[key].get(name)]
     assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
 
 
@@ -6953,9 +7005,236 @@ def test_the_page_shows_pythons_words_as_recorded(python_page_words: dict[str, A
 def test_pythons_words_keep_todays_english_markup(python_page_words: dict[str, Any]) -> None:
     """#102 (critic 9): in English the readers of Python's words draw today's markup, byte for byte, in every look and case:
     the same elements, classes, lang and translate marks (a command or a path in its span as today, no span where there was
-    none), not only the same text."""
+    none), not only the same text; but for the owner's one change (APPROVED_SUPPORTERS), whose words change and nothing else."""
     then, now = python_page_html(PYTHON_PAGE_RECORD), python_page_html(python_page_words)
     assert list(now) == list(then)
+    then = {key: {name: approved(key, name, markup, True) for name, markup in regions.items()} for key, regions in then.items()}
     differences = [f"{key} {name}:\n  then {then[key].get(name, '')[:600]}\n  now  {now[key].get(name, '')[:600]}"
                    for key in then for name in sorted(set(then[key]) | set(now[key])) if then[key].get(name) != now[key].get(name)]
     assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
+
+
+# ── Python's words outside English (#102, b2) ────────────────────────────────────────────────────────────────────────
+
+PYTHON_CHECKS_JS = Path(__file__).resolve().parent / "python_words_checks.js"
+import test_python_codes  # noqa: E402  (the codes Python sends that the page words, and their keys)
+
+
+@pytest.fixture(scope="module")
+def python_words_checks(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """What tests/python_words_checks.js makes of tests/python_words.py's answers now on an English page, on a French page whose
+    catalog is en.json's own values and in the pseudo-locale (one Python run and one node run for the module)."""
+    import python_words
+
+    folder = tmp_path_factory.mktemp("python-words-checks")
+    answers, pseudo = folder / "answers.json", folder / "pseudo.json"
+    answers.write_text(json.dumps(python_words.answers_file(), ensure_ascii=False), encoding="utf-8")
+    pseudo.write_text(json.dumps(i18n.load_catalog(i18n.PSEUDO).own(), ensure_ascii=False), encoding="utf-8")
+    run = subprocess.run([node_binary(), str(PYTHON_CHECKS_JS), str(WEBUI), str(answers), str(pseudo)], capture_output=True,
+                         text=True, timeout=300, check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"},
+                         creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+def text_of_html(markup: str) -> str:
+    """What a reader sees of some markup: its text, the tags gone and the entities read."""
+    return unescape(re.sub(r"<[^>]*>", "", markup))
+
+
+@ui_only
+def test_the_page_words_pythons_codes_as_python_says_them(python_words_checks: dict[str, Any]) -> None:
+    """G3: on a page whose language's catalog holds en.json's own words, every line Python sent with a code the page knows reads,
+    worded from its code, as Python's English, word for word: each setup line (and each one inside it), each error reply the page
+    words, each export error, each status detail (but a next try's clock, which a language writes its own way), each over label
+    and each tagline. So the keys the page reads are the ones Python's words are in."""
+    fr = python_words_checks["fr"]
+    worded = [line for line in fr["setup"] if line.get("code")]
+    assert len(worded) >= 150
+    for line in worded:
+        assert 'lang="en">' not in line["html"].replace('class="nm-path" lang="en"', "").replace('lang="en" translate="no"', ""), line
+        assert text_of_html(line["html"]) == line["text"], line
+    http = [reply for reply in fr["http"] if reply["worded"] is not None]
+    assert len(http) == 20 and {reply["code"] for reply in http} == set(test_python_codes.WORDED_ERRORS)
+    for reply in http:
+        assert text_of_html(reply["worded"]) == reply["text"] == text_of_html(reply["html"]), reply
+    exports = [e for e in fr["export"] if e["html"] is not None]
+    assert {e["code"] for e in exports} == set(test_python_codes.WORDED_EXPORT)
+    for e in exports:
+        assert text_of_html(e["html"]) == e["text"], e
+    details = [d for d in fr["detail"] if d["code"] not in ("updated", "no_sign_in")]
+    assert len(details) == 14 and all(d["html"] is not None for d in details)
+    for d in details:
+        if not d["next"]:
+            assert text_of_html(d["html"]) == d["text"], d
+    over = fr["over"][0]
+    assert over["withModel"][2] == {"text": over["items"][2]["label"], "lang": "fr"}        # Python's "Fable weekly", from its model
+    for theme in fr["themes"][:3]:
+        assert text_of_html(theme["html"]) == theme["text"] and theme["lang"] == "fr", theme
+
+
+@ui_only
+def test_pythons_words_are_pseudo_in_the_pseudo_locale(python_words_checks: dict[str, Any]) -> None:
+    """G4: in the pseudo-locale every line Python sent with a code is the catalog's (bracketed, accented), English left only in
+    the values that are data or names (a command, a path, Claude Code's output, marked so); a line that came as a string stays
+    Python's English, marked lang="en", as before."""
+    pseudo = python_words_checks["pseudo"]
+
+    def bare(markup: str) -> str:
+        """The markup without the values a line holds as data or names (a command's span, data, a name)."""
+        return re.sub(r'<span[^>]*translate="no"[^>]*>[^<]*</span>', "", markup)
+
+    coded = [line for line in pseudo["setup"] if line.get("code")]
+    assert coded and all(text_of_html(line["html"]).startswith("[") for line in coded)
+    assert all('<span lang="en">' not in bare(line["html"]) for line in coded)
+    assert all(not re.search(r"\b(the|was|is|not|of)\b", text_of_html(bare(line["html"]))) for line in coded), [
+        line for line in coded if re.search(r"\b(the|was|is|not|of)\b", text_of_html(bare(line["html"])))][:3]
+    plain = [line for line in pseudo["setup"] if line["field"] != "card" and not line.get("code")]
+    assert plain == [] or all(line["html"] == f'<span lang="en">{page_esc(line["text"])}</span>'
+                              for line in plain)
+    for kind in ("http", "export", "detail", "supporters"):
+        found = [item for item in pseudo[kind] if (item.get("worded") if kind == "http" else item["html"]) is not None]
+        assert found, kind
+        for item in found:
+            shown = item["worded"] if kind == "http" else item["html"]
+            assert text_of_html(shown).lstrip().startswith("[") and '<span lang="en">' not in bare(shown), (kind, item)
+    assert all(text_of_html(theme["html"]).startswith("[") for theme in pseudo["themes"][:3])
+
+
+@ui_only
+def test_the_detail_is_worded_only_with_its_own_status(python_words_checks: dict[str, Any]) -> None:
+    """G5: a status detail is worded only when it is the detail of the state's status (#90's pairs); a detail of another status,
+    a state without one, the live status's "Updated" and a reason the page does not know read as the monitor's English (none
+    worded). A next try's clock is the page language's (FMT.clock), never Python's 16:17:00. English is never worded."""
+    fr, en = python_words_checks["fr"]["codes"]["detail"], python_words_checks["en"]["codes"]["detail"]
+    assert fr["foreign"] is None and fr["none"] is None and fr["updated"] is None and fr["unknownReason"] is None
+    assert text_of_html(fr["own"]) == ENGLISH_CATALOG["status.detail.expired"].replace("{product}", "Claude Code")
+    assert fr["fmtClock"] != "16:17:00" and text_of_html(fr["clock"]) == f"Usage API rate limited; next try at {fr['fmtClock']}"
+    assert all(value is None for name, value in en.items() if name != "fmtClock")
+    for d in python_words_checks["en"]["detail"]:
+        assert d["html"] is None, d
+        if d["code"] not in ("updated", "no_sign_in"):              # the live status shows no line; no sign-in shows the help's own
+            assert d["text"] in text_of_html(d["banner"]), d
+
+
+@ui_only
+def test_each_reader_takes_the_code_first_and_todays_rule_without_one(python_words_checks: dict[str, Any]) -> None:
+    """G6: statReason and updateRefusal read an answer's code first, in every language, its status still the code's; failReason
+    and the export's reason word a known code with its values outside English; without a code (or with one they do not know, or
+    without the values its words need) each reads as before #102: statReason by its text, updateRefusal by its status, the rest
+    as Python's English."""
+    for language in ("en", "fr"):
+        codes = python_words_checks[language]["codes"]
+        assert codes["stat"] == {"busy": "busy", "busyOtherText": "busy", "busyNoCode": "busy", "wrongStatus": "sent", "closed": "closed",
+                                 "noCodeOther": "sent"}, language
+        update = {name: line["text"] for name, line in codes["update"].items()}
+        assert update == {"failed": ENGLISH_CATALOG["settings.update.failed.check.error"],
+                          "internal": ENGLISH_CATALOG["settings.update.failed.check.internal"],
+                          "internalNoCode": ENGLISH_CATALOG["settings.update.failed.check.internal"],
+                          "failedNoCode": ENGLISH_CATALOG["settings.update.failed.check.error"],
+                          "unavailable": ENGLISH_CATALOG["settings.update.failed.check.unavailable"],
+                          "token": ENGLISH_CATALOG["settings.update.failed.check.token"],
+                          "teapot": ENGLISH_CATALOG["settings.update.failed.check.http"].replace("{status}", "418"),
+                          "internalOtherText": ENGLISH_CATALOG["settings.update.failed.check.internal"],
+                          "unavailableAt500": ENGLISH_CATALOG["settings.update.failed.check.unavailable"]}, language
+    fr, en = python_words_checks["fr"]["codes"], python_words_checks["en"]["codes"]
+    assert fr["fail"]["coded"] == 'invalid value for <span class="nm-path" lang="en" translate="no">billing_day</span>'
+    for name in ("noCode", "unknownCode", "noValues"):
+        assert fr["fail"][name].startswith('<span lang="en">invalid value for '), name
+    assert en["fail"] == {"coded": "invalid value for billing_day", "noCode": "invalid value for billing_day",
+                          "unknownCode": "invalid value for billing_day", "noValues": "invalid value for setting &#39;x&#39;: int 1",
+                          "empty": ENGLISH_CATALOG["settings.status.reason_http"].replace("{status}", "500")}
+    assert text_of_html(fr["export"]["coded"]) == "the monitor answered 503" and fr["export"]["noCode"] is None
+    assert fr["export"]["noValues"] is None and all(value is None for value in en["export"].values())
+    for reply in python_words_checks["fr"]["http"]:
+        if reply["code"] in ("statistics_unavailable", "statistics_busy", "statistics_closed", "internal", "token"):
+            assert reply["stat"] == test_python_codes.WORDED_ERRORS[reply["code"]].split(".")[-1], reply
+
+
+@ui_only
+def test_claude_code_names_in_pythons_words_are_names(python_words_checks: dict[str, Any]) -> None:
+    """G7 (the owner, 2026-11-21 and 2026-12-03: the Turkish rule): outside English a name from Claude Code in #102's sentences
+    (the product, a hook event) is marked not to translate and carries no language of its own, so the theme's capitals follow
+    the page's (HAİKU on a Turkish page), in the setup lines, the status line and the sign-in help. In English it is plain
+    text, in no span."""
+    fr = python_words_checks["fr"]
+    lines = "\n".join(line["html"] for line in fr["setup"] if line.get("code"))
+    assert '<span translate="no">Claude Code</span>' in lines and '<span translate="no">SessionStart</span>' in lines
+    assert not re.search(r'<span[^>]*lang="en"[^>]*>(Claude Code|SessionStart|UserPromptSubmit|Stop)</span>', lines)
+    banners = [d["banner"] for d in fr["detail"] if d["code"] in ("expired", "refused")]
+    assert banners and all('<span translate="no">Claude Code</span>' in banner for banner in banners)
+    assert '<span translate="no">Claude Code</span>' in fr["codes"]["help"] and 'lang="en" translate="no">Claude Code' not in fr["codes"]["help"]
+    english = python_words_checks["en"]
+    assert all("<span" not in line["html"].replace('<span lang="en">', "") or "nm-path" in line["html"] for line in english["setup"]
+               if line["field"] != "card")
+    assert "Claude Code</span>" not in "\n".join(line["html"] for line in english["setup"])
+
+
+@ui_only
+def test_codes_go_in_as_written(python_words_checks: dict[str, Any]) -> None:
+    """G8 (#102's critic 17): an exit code, an HTTP status and a number Python sends as a code go into the words as written, never
+    as a number of the page's language (fr-FR here would group -1073741819 and 4040)."""
+    for language in ("fr", "pseudo"):
+        written = python_words_checks[language]["codes"]["written"]
+        assert "-1073741819" in written["exit"] and "403" in written["http"] and "401" in written["renew"], language
+        assert "4040" in written["supporters"], language
+
+
+@ui_only
+def test_a_scoped_over_label_is_worded_off_english(python_words_checks: dict[str, Any]) -> None:
+    """G9: outside English a scoped limit over its cap is named as its card names it (limitTag of the state's limit of that name),
+    else by the model the guard sent (limit.name.scoped), else as the monitor said it (its English, marked); the session and the
+    week by their names; in English the labels are today's."""
+    fr, en = python_words_checks["fr"]["over"][0], python_words_checks["en"]["over"][0]
+    scoped = {"text": ENGLISH_CATALOG["limit.name.scoped"].replace("{name}", "Fable"), "lang": "fr"}    # the French page's words
+    assert fr["withCard"] == [{"text": ENGLISH_CATALOG["limit.name.session"], "lang": "fr"},
+                              {"text": ENGLISH_CATALOG["limit.name.weekly"], "lang": "fr"}, scoped, {"text": "claude code weekly", "lang": "en"}]
+    assert fr["withModel"][2] == scoped
+    assert fr["withNeither"][2] == {"text": "Fable weekly", "lang": "en"} and fr["withNeither"][3] == {"text": "claude code weekly", "lang": "en"}
+    assert [line["text"] for line in en["withCard"]] == [line["text"] for line in en["withNeither"]] == [
+        ENGLISH_CATALOG["limit.name.session"], ENGLISH_CATALOG["limit.name.weekly"], "Fable weekly", "claude code weekly"]
+
+
+@ui_only
+def test_the_tagline_comes_from_the_catalog_only_for_the_shipped_theme(python_words_checks: dict[str, Any]) -> None:
+    """#102 (check finding 1): a tagline is the catalog's only when the monitor's is the shipped one (the catalog's English
+    filled with the theme's variants' names); a theme the catalog does not know, or one whose tagline is another, shows the
+    monitor's English as before. In English the shipped taglines are their files' text, names plain; elsewhere a variant's name
+    inside one is a name (translate="no")."""
+    for language in ("en", "fr"):
+        themes = {theme["id"]: theme for theme in python_words_checks[language]["themes"]}
+        assert themes["made-up"] == {"id": "made-up", "html": "A made-up look.", "lang": "en"}
+        assert themes["gates-other"] == {"id": "gates-other", "html": "Fluent surfaces.", "lang": "en"}
+    english = {theme["id"]: theme for theme in python_words_checks["en"]["themes"]}
+    assert all(english[tid]["html"] == page_esc(english[tid]["text"])
+               for tid in ("nostromo", "night_city", "gates"))
+    french = {theme["id"]: theme for theme in python_words_checks["fr"]["themes"]}
+    assert '<span translate="no">Edgerun</span>' in french["night_city"]["html"] and '<span translate="no">Blackwall</span>' in french["night_city"]["html"]
+
+
+def test_the_pages_python_tables_are_the_codes_python_sends() -> None:
+    """#102: the page's tables of Python's codes (one literal key a line) are the codes Python sends that the page words: every
+    setup code (en.json's setup.*), the error replies' worded codes, the export's, the supporters list's failures, the status
+    details', and the theme ids."""
+    def table(name: str) -> list[str]:
+        body = re.search(rf"var {name} = \{{(.*?)\n  \}};", APP_CODE, re.S).group(1)
+        return re.findall(r"^    (\w+): function", body, re.M)
+
+    assert table("SETUP_WORDS") == [key[len("setup."):] for key in ENGLISH_CATALOG if key.startswith("setup.")]
+    assert all(f'return tHtml("setup.{code}"' in APP_CODE for code in table("SETUP_WORDS"))
+    assert set(table("SERVER_REASONS")) == set(test_python_codes.WORDED_ERRORS)
+    assert set(table("EXPORT_REASONS")) == set(test_python_codes.WORDED_EXPORT)
+    assert set(table("SUPPORTERS_REASONS")) == test_python_codes.SUPPORTERS_CODES
+    assert set(table("DETAIL_WORDS")) == {"loading", "paused", "expired", "refused", "rate_limited", "offline"}
+    assert set(table("TAGLINES")) == {path.stem for path in (WEBUI.parent / "themes").glob("*.json")}
+
+
+def test_a_tagline_wraps_in_its_theme_card_outside_english() -> None:
+    """#102: a theme's tagline is in the page's language, so outside English it wraps inside its theme card and a word longer than
+    its line breaks (#98's rule: wrap first, never shrink), in all three sheets; and tests/browser/page_checks.js measures a theme
+    card's words against that card, not only against the Theme card around it (the real-web-view tests run it)."""
+    for theme_id in ("nostromo", "night_city", "gates"):
+        rules = dict(outside_english_rules(theme_id))
+        assert "overflow-wrap: break-word" in rules.get(":root:not(:lang(en)) .nm-theme small", ""), theme_id
+    checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
+    assert "const theme = el.closest('.nm-theme');" in checks_js and "const box = theme || card || bar || nav || msg;" in checks_js

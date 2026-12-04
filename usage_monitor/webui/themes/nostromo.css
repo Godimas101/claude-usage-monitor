@@ -650,6 +650,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* #100, Settings and About: a word longer than its line breaks in a row's help and in About's sentences (its ledes and the
    cost and fonts notes), with no hyphen and no "…" */
 :root:not(:lang(en)) :is(.nm-row-set .d, .nm-lede, .nm-disc) { overflow-wrap: break-word; }
+/* #102, Settings: a theme's tagline (now in the page's language) wraps inside its card, and a word longer than its line
+   breaks, with no hyphen and no "…" */
+:root:not(:lang(en)) .nm-theme small { overflow-wrap: break-word; }
 /* #100, the sign-in help: its column sizes a paragraph and the steps to their longest word, so a word wider than the box
    took the box's padding and border; they keep English's 90ch at most, never wider than the box, and that word breaks */
 :root:not(:lang(en)) .nm-help :is(p, ol) { max-width: min(90ch, 100%); overflow-wrap: break-word; }

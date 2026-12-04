@@ -2202,7 +2202,7 @@
   "about.supporters.unavailable": "The supporters list is unavailable right now.",
   "_note.about.supporters.none": "About, Supporters card: when the list is empty. Nostromo sets it in capitals.",
   "about.supporters.none": "No supporters listed yet.",
-  "_note.about.supporters.reason": "About, Supporters card: under the card when the list could not be read. {reason} is the monitor's own reason, in English, as it came, or settings.status.reason_http. As written in every theme.",
+  "_note.about.supporters.reason": "About, Supporters card: under the card when the list could not be read. {reason} is why: one of about.supporters.failure.*, or settings.status.reason_http, or the monitor's own reason in English, as it came, when it sent no reason the page knows. As written in every theme.",
   "about.supporters.reason": "Reason: {reason}",
   "_note.about.supporters.reason_lost": "About, Supporters card: under the card when the monitor did not answer. As written in every theme.",
   "about.supporters.reason_lost": "Reason: the dashboard lost its link",
