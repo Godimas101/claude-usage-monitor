@@ -32,6 +32,15 @@
  *   node tests/page_words.js <webui folder> --record-update  writes tests/fixtures/page_words_english_update.json from them,
  *                                                            on the code at 70a1783 (a copy of it: git archive), refused
  *                                                            once it exists
+ *   node tests/page_words.js <webui folder> --python <answers.json>
+ *                                                            prints the page's views of Python's words (#102): each answer
+ *                                                            tests/python_words.py --answers wrote to the file, given to the
+ *                                                            part of the page that reads it (PYTHON_READERS), in every look,
+ *                                                            each region's text and attributes and its markup (innerHTML)
+ *   node tests/page_words.js <webui folder> --record-python <answers.json>
+ *                                                            writes tests/fixtures/page_words_english_python.json from them,
+ *                                                            on the code at ff2fa46 and its answers (a copy of it: git
+ *                                                            archive), refused once it exists
  *
  * Both records have since gained one deliberate change, derived from them and never re-recorded (Chris on #98, 2026-11-27):
  * every Overview card subtitle carries its full text in a title. test_webui.py's
@@ -75,11 +84,16 @@ const RECORD_FORMS = process.argv.includes("--record-forms");
 const FORMS_GATES = process.argv.includes("--forms-gates");
 const UPDATE = process.argv.includes("--update");
 const RECORD_UPDATE = process.argv.includes("--record-update");
+const PYTHON_FLAG = ["--python", "--record-python"].filter((flag) => process.argv.includes(flag))[0];
+const PYTHON = PYTHON_FLAG === "--python";
+const RECORD_PYTHON = PYTHON_FLAG === "--record-python";
+const PYTHON_ANSWERS = PYTHON_FLAG ? process.argv[process.argv.indexOf(PYTHON_FLAG) + 1] : null;
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
 const MORE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_more.json");
 const STATS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_stats.json");
 const FORMS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_forms.json");
 const UPDATE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_update.json");
+const PYTHON_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_python.json");
 const INPUTS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "page_words_inputs.json"), "utf8"));
 const NOW = Date.parse(INPUTS.now);
 const WIDTH = 1184;
@@ -134,6 +148,9 @@ function world() {
     refreshAnswer: undefined, themesAnswer: undefined, clipboard: undefined,
     // GET /api/update/status (#114): undefined, 404 (the monitor has no such route); "hang", never answered; a record, 200
     updateStatus: undefined,
+    // the update buttons' routes, POST /api/update/<check | apply | skip>, answered only in a world of #102's records
+    // (python: true; elsewhere they are a 404 as before): each operation's answer, as a report's
+    python: false, updateAnswers: {},
   };
 }
 const st = (w) => w.state.state;
@@ -842,6 +859,122 @@ const UPDATE_EXTRA = { settings: [["card:system", 'section[data-card="system"]']
 // The French pass (T3 of #114's plan): the banner on Overview and About, in these looks.
 const FRENCH_LOOKS = ["nostromo", "gates-dark"];
 
+/* Python's words (#102): the answers tests/python_words.py makes from every branch of the code that words them, each given
+ * to the part of the page that reads it, as the monitor and the app's window give it. Recorded into
+ * page_words_english_python.json from the code at ff2fa46 and its answers, before #102 gave them codes. A case of the answers
+ * becomes one page case or more (name@variant): an error reply that every route answers alike (a wrong token, the internal
+ * error) goes to every reader of one, a statistics error is also read once a report on screen went stale, the odometer is
+ * read at each of its comparisons, a breakdown also with its folded row among the twelve its chart shows. A case the page
+ * never gets (the uninstaller's, the save dialog's labels, the routes no page asks, the host check, which the page's own
+ * requests always pass) has none. Each view keeps the regions that show the words (keep: names, or a prefix and "*"). */
+const PY_CARDS = { settings: "*", about: "*", overview: "*", limits: "*", cost: "*", efficiency: "*", history: "*" };
+const PY_OFFERED = { available: true, version: "9.9.9", url: "https://github.com/example/example/releases/tag/v9.9.9", can_self_update: false,
+  skipped: false, info: null, skip_version: "" };
+// each update button, on Settings and in the banner
+const PY_UPDATE_BUTTONS = { check: { settings: "check-update" }, apply: { settings: "install-update", overview: "update-now" },
+  skip: { settings: "skip-update", overview: "update-skip" } };
+const pyClick = (action) => ({ click: 'button[data-action="' + action + '"]' });
+function pyUpdate(op, reply) {
+  const buttons = PY_UPDATE_BUTTONS[op];
+  const byPage = {};
+  Object.keys(buttons).forEach((page) => { byPage[page] = [pyClick(buttons[page])]; });
+  return { world: (w) => { w.python = true; w.state.update = clone(PY_OFFERED); w.updateAnswers[op] = reply; }, steps: [{ byPage }],
+    pages: Object.keys(buttons), keep: { settings: ["card:system"], overview: ["top:update"] } };
+}
+// The readers of an error reply, by its route: the world that answers it, what is pressed, the pages and what each keeps.
+// A list: more than one view of the same reply (variant names after "@").
+const PYTHON_READERS = {
+  "POST /api/settings": (reply) => [["", { world: both(formsWorld, (w) => { w.settingsAnswer = reply; }), steps: [pick("billing_day", "5")],
+    pages: SETTINGS, keep: { settings: ["top:set-status", "card:data-plan"] } }]],
+  "POST /api/refresh": (reply) => [["", { world: both(formsWorld, (w) => { w.refreshAnswer = reply; }), steps: [press("refresh")],
+    pages: SETTINGS, keep: { settings: ["top:set-status"] } }]],
+  "POST /api/guard/resume": (reply) => [["", { world: both(formsWorld, guardIs(holding([SESSION_OVER]), { waiting: [waiterOf(0)] }),
+    (w) => { w.resumeAnswer = reply; }), steps: [press("guard-resume")], pages: SETTINGS, keep: { settings: ["card:guard", "top:set-status"] } }]],
+  "POST /api/guard/setup": (reply, name) => [["", { world: both(formsWorld, (w) => { w.setupAnswer = reply; }),
+    steps: [press(/-remove-/.test(name) ? "guard-remove" : "guard-install")], pages: SETTINGS, keep: { settings: ["card:guard"] } }]],
+  "POST /api/update/check": (reply) => [["", pyUpdate("check", reply)]],
+  "POST /api/update/apply": (reply) => [["", pyUpdate("apply", reply)]],
+  "POST /api/update/skip": (reply) => [["", pyUpdate("skip", reply)]],
+  // every report fails as the page opens; and once the reports on screen went stale (their refresh failed: banner.stats.old_line)
+  "GET /api/analytics": (reply) => [
+    ["", { world: (w) => allReports(w, reply), pages: STAT_PAGES, keep: { overview: ["top:*"], limits: ["top:*", "card:limit-*"] } }],
+    ["stale", { steps: [{ reports: reply }, { advance: 125000 }], pages: ["overview"], keep: { overview: ["top:*"] } }]],
+  "GET /api/export": (reply) => [["", { world: (w) => { w.exportAnswer = reply; }, steps: [{ click: 'button[data-format="csv"]' }],
+    pages: ["history"], keep: { history: ["card:export"] } }]],
+  "GET /api/supporters": (reply) => [["", { world: both(formsWorld, (w) => { w.supportersAnswer = reply; }), pages: ABOUT,
+    keep: { about: ["card:about-supporters"] } }]],
+};
+// What an error that every route answers alike is read by: each reader above (the update buttons once each).
+const PY_EVERY_ROUTE = ["POST /api/settings", "POST /api/refresh", "POST /api/guard/resume", "POST /api/guard/setup", "POST /api/update/check",
+  "POST /api/update/apply", "POST /api/update/skip", "GET /api/analytics", "GET /api/export", "GET /api/supporters"];
+// A breakdown's chart shows its first twelve rows (breakdownList), so Python's folded row (its sixteenth) is not on screen
+// with all of them: "folded" gives the page the first eleven rows and the folded one.
+const pyFolded = (rows) => rows.slice(0, 11).concat(rows.slice(-1));
+const PY_REPORTS = {
+  by_folder: (rows) => [rows, pyFolded(rows)].map((given, i) => [i ? "folded" : "", { world: (w) => { w.reports.cost.breakdowns.by_folder = clone(given); },
+    pages: ["cost"], keep: { cost: ["card:by-folder"] } }]),
+  by_project: (rows) => [rows, pyFolded(rows)].map((given, i) => [i ? "folded" : "", { world: (w) => { w.reports.cost.breakdowns.by_project = clone(given); },
+    steps: [seg("folder-mode", "launch")], pages: ["cost"], keep: { cost: ["card:by-folder"] } }]),
+  effort: (rows) => [["", { world: (w) => { w.reports.efficiency.effort = clone(rows); }, pages: ["efficiency"], keep: { efficiency: ["card:effort"] } }]],
+  comparisons: (rows) => rows.map((_row, i) => [i ? String(i) : "", { world: (w) => { w.reports.history.odometer.comparisons = clone(rows); },
+    steps: i ? [{ click: 'button[data-cmp="' + i + '"]' }] : [], pages: ["history"], keep: { history: ["card:odometer"] } }]),
+};
+
+/* Each answer of tests/python_words.py as the page cases that read it: [variant, {world, steps, pages, keep, bridge, chrome}]. */
+function pythonViews(c) {
+  const a = c.answer;
+  const reply = c.kind === "http" ? { status: c.status, body: a } : null;
+  switch (c.kind) {
+    case "setup-status":
+      return [["", { world: both(formsWorld, (w) => { w.guard.setup = clone(a); }), pages: SETTINGS, keep: { settings: ["card:guard"] } }]];
+    case "setup":
+      return [["", { world: both(formsWorld, (w) => { w.setupResult = clone(a); }), steps: [press(c.action === "remove" ? "guard-remove" : "guard-install")],
+        pages: SETTINGS, keep: { settings: ["card:guard"] } }]];
+    case "http":
+      if (c.route === "*") {
+        // the host check never refuses the page (it asks its own address): only the token's and the internal error
+        return c.status === 403 ? [] : PY_EVERY_ROUTE.map((route) => PYTHON_READERS[route](reply, c.name).map(([variant, view]) =>
+          [route.split(" ")[1].replace(/^\/api\//, "").replace(/\//g, "-") + (variant ? "-" + variant : ""), view])).flat();
+      }
+      return PYTHON_READERS[c.route] ? PYTHON_READERS[c.route](reply, c.name) : [];
+    case "export":
+      return [["", { bridge: a, steps: [{ click: 'button[data-format="' + (c.fmt === "json" ? "json" : "csv") + '"]' }], pages: ["history"],
+        keep: { history: ["card:export"] } }]];
+    case "detail":
+      return [["", { world: (w) => {
+        const s = st(w);
+        Object.assign(s, { status: a.status, status_detail: a.status_detail, detail: clone(a.detail), signin_refused: a.signin_refused });
+        if (a.status === "no_credentials") { s.usage.limits = []; s.usage.breakdown = []; s.plan = null; }      // as status-no-credentials
+      }, pages: ["overview"], keep: { overview: ["top:*"] } }]];
+    case "supporters":
+      return [["", { world: both(formsWorld, (w) => { w.supporters = clone(a); }), pages: ABOUT, keep: { about: ["card:about-supporters"] } }]];
+    case "themes":
+      return [["", { world: (w) => { w.themes = clone(a.themes); }, pages: SETTINGS, chrome: true, keep: { settings: ["chrome:nav", "card:theme"] } }]];
+    case "report":
+      return PY_REPORTS[c.part](a);
+    case "over":
+      return [["", { world: both(formsWorld, guardIs(clone(a))), pages: SETTINGS, keep: { settings: ["card:guard"] } }]];
+    default:
+      return [];       // the uninstaller's results and the save dialog's labels: no page reads them
+  }
+}
+
+/* The page cases of the answers file: name (the answer's, then "@" and the variant), from (the answer's name), pages, keep, and
+ * what runPython needs (world, steps, bridge, chrome). */
+function pythonCases(file) {
+  const answers = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (answers.now !== INPUTS.now.replace("Z", "+00:00")) {
+    throw new Error("the answers were made at " + answers.now + ", not at the page's moment " + INPUTS.now);
+  }
+  const cases = [];
+  answers.cases.forEach((c) => {
+    pythonViews(c).forEach(([variant, view]) => {
+      cases.push(Object.assign({ name: c.name + (variant ? "@" + variant : ""), from: c.name }, view));
+    });
+  });
+  return cases;
+}
+
 // ── the page ─────────────────────────────────────────────────────────────────────
 
 // read with LF endings: a checkout may have CRLF, and the page does not depend on it
@@ -935,6 +1068,9 @@ function answer(w, url, method, headers, body) {
     Object.assign(w.state.settings, patch);
     w.serial += 1;
     return give(undefined, { ok: true, applied: patch, settings: clone(w.state.settings) });
+  }
+  if (w.python && route.startsWith("/api/update/") && method === "POST") {
+    return give(w.updateAnswers[route.slice("/api/update/".length)], { ok: true, result: {} });
   }
   if (route === "/api/update/status" && w.updateStatus !== undefined) {
     return w.updateStatus === "hang" ? new Promise(() => {}) : Promise.resolve(response(200, w.updateStatus));
@@ -1089,12 +1225,16 @@ async function advance(view, ms) {
 /* One step of a case: another answer from the small server, a field's value set (fill), a change the page hears (change: a
  * value, or checked; "flip" turns a switch the other way), a click (nth: the nth of the elements the selector finds, counted
  * round when there are fewer; optional: nothing when there is none), and time moved on. open: a page from the menu (true:
- * the view's own page); updateStatus: what the update status route answers from now on (#114). */
+ * the view's own page); updateStatus: what the update status route answers from now on (#114); byPage: the steps of the
+ * view's own page, by page (#102: a button on Settings, another in the banner). */
 async function step(view, s, page) {
   if (s.state !== undefined) { view.world.stateAnswer = s.state; }
   if (s.reports !== undefined) { allReports(view.world, s.reports); }
   if (s.answers !== undefined) { Object.assign(view.world.answers, s.answers); }
   if (s.updateStatus !== undefined) { view.world.updateStatus = s.updateStatus; }
+  if (s.byPage) {
+    for (const t of s.byPage[page] || []) { await step(view, t, page); }
+  }
   if (s.open) { await open(view, s.open === true ? page : s.open); }
   if (s.fill) { found(view, s.fill.sel).value = s.fill.value; }
   if (s.change) {
@@ -1256,6 +1396,52 @@ async function run(cases, opts) {
   return { views, problems, marked, requests };
 }
 
+// The markup kept of a region whose words from Python sit in parts of it: the guard card's live status and its setup block (its
+// form is #100's, with no word of Python's).
+const PY_MARKUP = { "card:guard": ["#guard-live", "#guard-setup"] };
+
+/* #102's cases (pythonCases) in each look, each of a case's pages a fresh page, as run() reads them: each region the case keeps
+ * gives its text and attributes as drawn, and its markup (innerHTML: elements, classes, lang and translate marks; PY_MARKUP's
+ * parts, joined by a line end) in html. Every view has its state, so Gates' views are after gates.js (a view where it has not run
+ * is a problem). */
+async function runPython(cases) {
+  const views = {};
+  const html = {};
+  const problems = [];
+  const kept = (keep, name) => keep.some((k) => (k.endsWith("*") ? name.startsWith(k.slice(0, -1)) : name === k));
+  for (const c of cases) {
+    for (const look of LOOKS) {
+      for (const page of c.pages) {
+        const w = world();
+        w.state.theme = themeView(w, look);
+        Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
+        if (c.world) { c.world(w); }
+        const seen = [];
+        const key = c.name + "|" + look.name + "|" + page;
+        const view = load(w, look, seen, {});
+        await settle(view);
+        await open(view, page);
+        if (Object.prototype.hasOwnProperty.call(c, "bridge")) { view.box.pywebview = bridgeOf(c.bridge); }
+        for (const s of c.steps || []) { await step(view, s, page); }
+        if (look.theme === "gates" && !view.box.USAGE_MONITOR_THEME_FX) { seen.push("gates.js has not run"); }
+        const rules = rulesOf(look.theme);
+        const memo = new Map();
+        const parts = (c.chrome ? CHROME.map(([name, sel]) => ["chrome:" + name, view.doc.querySelector(sel)]) : [])
+          .concat(mainParts(view.doc, page, PY_CARDS)).filter(([name]) => kept(c.keep[page], name));
+        if (!parts.length) { seen.push("no region kept"); }
+        views[key] = {};
+        html[key] = {};
+        parts.forEach(([name, el]) => {
+          views[key][name] = region(el, rules, memo);
+          html[key][name] = PY_MARKUP[name] ? PY_MARKUP[name].map((sel) => el.querySelector(sel).innerHTML).join("\n") : el.innerHTML;
+        });
+        seen.forEach((p) => problems.push(key + ": " + p));
+      }
+    }
+  }
+  return { views, html, problems };
+}
+
 /* The record: every distinct text once, each view's regions as [text, attributes] indexes. */
 function pack(views) {
   const strings = [];
@@ -1285,6 +1471,29 @@ function format(record) {
     ' "cases": [\n' + list(record.cases.map((c) => JSON.stringify(c))) + "\n ],\n" +
     ' "strings": [\n' + list(record.strings.map((s) => JSON.stringify(s))) + "\n ],\n" +
     ' "views": {\n' + list(Object.keys(record.views).map((k) => JSON.stringify(k) + ": " + JSON.stringify(record.views[k]))) + "\n }\n}\n";
+}
+
+/* #102's record: pack()'s views, and each view's regions' markup as indexes into the same strings (html), with one case,
+ * string or view a line as format() writes them. */
+function packPython(views, html) {
+  const packed = pack(views);
+  const index = new Map(packed.strings.map((text, i) => [text, i]));
+  const ref = (text) => {
+    if (!index.has(text)) { index.set(text, packed.strings.length); packed.strings.push(text); }
+    return index.get(text);
+  };
+  const marks = {};
+  Object.keys(html).forEach((key) => {
+    marks[key] = {};
+    Object.keys(html[key]).forEach((name) => { marks[key][name] = ref(html[key][name]); });
+  });
+  return { strings: packed.strings, views: packed.views, html: marks };
+}
+
+function formatPython(record) {
+  const list = (items) => items.map((item, i) => "  " + item + (i < items.length - 1 ? "," : "")).join("\n");
+  return format(record).replace(/\n }\n}\n$/, "\n },\n" +
+    ' "html": {\n' + list(Object.keys(record.html).map((k) => JSON.stringify(k) + ": " + JSON.stringify(record.html[k]))) + "\n }\n}\n");
 }
 
 // ── the header before the first state, and the themes' entrances (beside the record, not in it) ─────────────────────
@@ -1462,6 +1671,34 @@ async function main() {
     const { views, problems, requests } = await run(REFRESH_CASES, { cards: {}, chrome: false, requests: true });
     process.stdout.write(JSON.stringify({ looks: LOOKS, cases: REFRESH_CASES.map((c) => ({ name: c.name, pages: c.pages })), views,
       requests, problems }));
+    return;
+  }
+  if (PYTHON || RECORD_PYTHON) {
+    if (!PYTHON_ANSWERS) { throw new Error("usage: node tests/page_words.js <webui folder> " + PYTHON_FLAG + " <answers.json>"); }
+    const cases = pythonCases(PYTHON_ANSWERS);
+    const { views, html, problems } = await runPython(cases);
+    const python = {
+      _about: ["The page's views of Python's own English before #102 gave it codes and the catalog's words: each answer " +
+        "tests/python_words.py --answers made from the code at ff2fa46, given to the part of the page that reads it (the guard " +
+        "card, the status line, the update lines, the statistics banners and Limits' charts, the export line, About's " +
+        "supporters, the status banner and the sign-in help, the theme cards and the sidebar, Cost's folders, the effort card, " +
+        "the odometer), in every look. tests/page_words.js --record-python on the code at ff2fa46 (a copy of it), with TZ=UTC. " +
+        "Each case: its name, the answer it reads (from), its pages and the regions it keeps; each view is case|look|page, each " +
+        "region [text, attributes] as indexes into strings, and its markup (innerHTML) in html. Never re-recorded."],
+      looks: LOOKS, cases: cases.map((c) => ({ name: c.name, from: c.from, pages: c.pages, keep: c.keep })), ...packPython(views, html),
+    };
+    if (RECORD_PYTHON) {
+      if (fs.existsSync(PYTHON_FIXTURE)) {
+        throw new Error(PYTHON_FIXTURE + " exists: the record is made once, from the code before the change");
+      }
+      if (problems.length) {
+        throw new Error("the page met problems; nothing recorded:\n" + problems.slice(0, 20).join("\n"));
+      }
+      fs.writeFileSync(PYTHON_FIXTURE, formatPython(python));
+      process.stdout.write(JSON.stringify({ recorded: PYTHON_FIXTURE, views: Object.keys(views).length, strings: python.strings.length }) + "\n");
+      return;
+    }
+    process.stdout.write(JSON.stringify({ ...python, problems }));
     return;
   }
   if (UPDATE || RECORD_UPDATE) {

@@ -6854,3 +6854,108 @@ def test_english_in_the_banners_run_is_marked_on_a_french_page(update_words: dic
         assert (found["run"] != "") == (not key.startswith("update-idle|")), key
     assert "4,2 of 21,0 MB" in french["update-run:downloading|nostromo|overview"]["run"]
     assert "Download" in french["update-run:downloading|gates-dark|about"]["run"]
+
+
+# ── Python's words on the page (#102) ─────────────────────────────────────────────
+
+# The page's views of Python's own English before #102 gave it codes and the catalog's words, in each of the five looks:
+# tests/page_words.js --record-python on the code at ff2fa46, given the answers tests/python_words.py --answers made from the
+# same code (tests/fixtures/page_words_english_python.json). Never re-recorded: held to the sha256 it was made with (the
+# recorder's LF form). Beside each region's text and attributes it holds its markup (html: elements, classes, lang and
+# translate marks), so the rewritten readers keep English's markup too (#102's critic 9).
+PYTHON_PAGE_RECORD_SHA = "e5e0f9527490332ab1a97afba41b8be047125d3b12ce9244995a602d44d90a97"
+PYTHON_PAGE_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "page_words_english_python.json").read_text(encoding="utf-8"))
+PYTHON_PAGE_THEN = page_views(PYTHON_PAGE_RECORD)
+# The routes whose error replies the page reads (page_words.js's PYTHON_READERS), and those every route answers alike (the
+# token's, the internal error's: each reader reads them)
+PYTHON_PAGE_ROUTES = {"POST /api/settings", "POST /api/refresh", "POST /api/guard/resume", "POST /api/guard/setup",
+                      "POST /api/update/check", "POST /api/update/apply", "POST /api/update/skip", "GET /api/analytics",
+                      "GET /api/export", "GET /api/supporters"}
+PYTHON_PAGE_KINDS = {"setup-status", "setup", "export", "detail", "supporters", "themes", "report", "over"}
+
+
+def python_page_html(record: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """case|look|page -> region -> its markup."""
+    return {key: {name: record["strings"][ref] for name, ref in regions.items()} for key, regions in record["html"].items()}
+
+
+def test_the_python_page_record_is_as_its_recorder_made_it() -> None:
+    """#102's page record is never re-recorded or edited (its sha256), and it is whole: a case for each answer of the Python
+    record that some part of the page reads (every setup status and result, every error reply of a route the page asks and
+    each one every route answers alike but the host check, every export answer, status detail and supporters failure, the
+    themes, the report ids, the over labels), none for the rest (the uninstaller's, the save dialog's labels, routes no page
+    asks); each in every look, with the regions it keeps, their markup beside them. It holds what #102's check asked for
+    (finding 3): every statistics failure the server answers (501, 503 twice, 500, 401), on screen and once a report went
+    stale, and every update refusal, as the page draws them. Python's words are in it as the page shows them in English: the
+    report ids' names, the taglines, the over labels."""
+    import python_words
+
+    data = (FIXTURES_DIR / "page_words_english_python.json").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == PYTHON_PAGE_RECORD_SHA, "page_words_english_python.json is not the file its recorder made"
+    record = PYTHON_PAGE_RECORD
+    assert record["looks"] == PAGE_LOOKS and record["_about"][0].startswith("The page's views of Python's own English before #102")
+    assert len(record["strings"]) == len(set(record["strings"]))
+    keys = [c["name"] + "|" + look["name"] + "|" + page for c in record["cases"] for look in PAGE_LOOKS for page in c["pages"]]
+    assert list(PYTHON_PAGE_THEN) == keys and list(record["html"]) == keys
+    assert all(list(record["html"][key]) == list(PYTHON_PAGE_THEN[key]) and PYTHON_PAGE_THEN[key] for key in keys)
+    python = json.loads(python_words.RECORD.read_text(encoding="utf-8"))["cases"]
+    read = [c["name"] for c in python if c["kind"] in PYTHON_PAGE_KINDS or (c["kind"] == "http" and (
+        c["route"] in PYTHON_PAGE_ROUTES or (c["route"] == "*" and c["status"] in (401, 500))))]
+    assert list(dict.fromkeys(c["from"] for c in record["cases"])) == read
+    assert all(c["name"] == c["from"] or c["name"].startswith(c["from"] + "@") for c in record["cases"])
+    names = {c["name"] for c in record["cases"]}
+    for failure in ("http-stats-unavailable", "http-stats-busy", "http-stats-closed", "http-internal@analytics", "http-token@analytics"):
+        assert {failure, failure + ("-stale" if "@" in failure else "@stale")} <= names, failure
+    for op in ("check", "apply", "skip"):
+        assert {f"http-update-{op}-unavailable", f"http-update-{op}-failed", f"http-internal@update-{op}", f"http-token@update-{op}"} <= names
+    shown = {key: "\n".join(r["text"] for r in view.values()).casefold() for key, view in PYTHON_PAGE_THEN.items()}
+    for key, words in (("report-folders|gates-dark|cost", "(unknown)"), ("report-folders|gates-dark|cost", "(temp)"),
+                       ("report-folders@folded|gates-dark|cost", "Other"), ("report-launch-folders@folded|gates-dark|cost", "Other"),
+                       ("report-effort|gates-dark|efficiency", "default"), ("report-comparisons|gates-dark|history", "War and Peace"),
+                       ("report-comparisons@1|gates-dark|history", "Encyclopaedia Britannica"), ("guard-over|nostromo|settings", "Fable weekly"),
+                       ("themes|gates-dark|settings", "Amber P3 phosphor on CRT black"),
+                       ("detail-offline-next|gates-dark|overview", "Usage API unreachable (timed out); next try at 16:17:00"),
+                       ("install-fresh|gates-dark|settings", "Registered the claude-usage MCP tool."),
+                       ("export-refused|gates-dark|history", "the monitor answered 401"),
+                       ("supporters-timeout|gates-dark|about", "Reason: URLError: <urlopen error timed out>")):
+        assert words.casefold() in shown[key], (key, words)
+
+
+@pytest.fixture(scope="module")
+def python_page_words(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """What tests/page_words.js --python reads off the page now, given tests/python_words.py's answers now (one Python run and
+    one node run for the module, the record's TZ)."""
+    import python_words
+
+    answers = tmp_path_factory.mktemp("python-words") / "answers.json"
+    answers.write_text(json.dumps(python_words.answers_file(), ensure_ascii=False), encoding="utf-8")
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--python", str(answers)], capture_output=True, text=True,
+                         timeout=600, check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+@ui_only
+def test_the_page_shows_pythons_words_as_recorded(python_page_words: dict[str, Any]) -> None:
+    """#102: Python's words, as the code answers now, read on the page as the record has them, byte for byte, in every look and
+    every case: each region's text as drawn (the look's CSS capitals, Gates after gates.js) and every attribute people read.
+    The page met no error on the way."""
+    assert python_page_words["problems"] == []
+    now = page_views(python_page_words)
+    assert list(now) == list(PYTHON_PAGE_THEN)
+    differences = [f"{key} {name}:\n  then {json.dumps(then.get(name), ensure_ascii=False)[:600]}\n"
+                   f"  now  {json.dumps(now[key].get(name), ensure_ascii=False)[:600]}"
+                   for key, then in PYTHON_PAGE_THEN.items() for name in sorted(set(then) | set(now[key])) if then.get(name) != now[key].get(name)]
+    assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
+
+
+@ui_only
+def test_pythons_words_keep_todays_english_markup(python_page_words: dict[str, Any]) -> None:
+    """#102 (critic 9): in English the readers of Python's words draw today's markup, byte for byte, in every look and case:
+    the same elements, classes, lang and translate marks (a command or a path in its span as today, no span where there was
+    none), not only the same text."""
+    then, now = python_page_html(PYTHON_PAGE_RECORD), python_page_html(python_page_words)
+    assert list(now) == list(then)
+    differences = [f"{key} {name}:\n  then {then[key].get(name, '')[:600]}\n  now  {now[key].get(name, '')[:600]}"
+                   for key in then for name in sorted(set(then[key]) | set(now[key])) if then[key].get(name) != now[key].get(name)]
+    assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
