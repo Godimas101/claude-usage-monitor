@@ -717,6 +717,26 @@ def test_nothing_a_caller_without_the_token_can_fetch_contains_it(make_server: A
         assert server.token not in "".join(headers.values()), path
 
 
+KEY_PAGE_ENGLISH = (b"This address needs the key the Claude Usage Monitor adds to it. "
+                    b"Open the dashboard from the monitor's tray icon.")
+
+
+def test_the_key_page_is_in_the_apps_language(make_server: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#102: the plain page for an address without its key is in the monitor's language, from the catalog
+    (server.key_page): English as it always was, byte for byte; the pseudo-locale's in a dev instance that shows it; and
+    English's own words, never the key's name, when a catalog lacks the key."""
+    english, _ = make_server()
+    assert request(english, "GET", "/", token=False)[2] == KEY_PAGE_ENGLISH
+    pseudo, _ = make_server(locale_provider=lambda: i18n.dev_locale(i18n.PSEUDO))
+    body = request(pseudo, "GET", "/", token=False)[2].decode("utf-8")
+    assert body == i18n.fill(i18n.pseudo_text(i18n.load_catalog("en").english()["server.key_page"]),
+                             {"app": "Claude Usage Monitor"})
+    assert body.startswith("[") and "Claude Usage Monitor" in body
+    monkeypatch.setattr(i18n, "app_catalog", lambda language: i18n.Catalog(language, {}, {}))
+    lacking, _ = make_server(locale_provider=lambda: i18n.dev_locale(i18n.PSEUDO))
+    assert request(lacking, "GET", "/", token=False)[2] == KEY_PAGE_ENGLISH
+
+
 def test_the_key_check_comes_after_the_host_and_method_checks(make_server: Any) -> None:
     server, _ = make_server()
     assert request(server, "GET", "/", token=False, host="evil.example:80")[0] == 403
@@ -1637,7 +1657,7 @@ def test_update_status_is_get_only_and_501_without_a_source(make_server: Any) ->
     assert rec.calls == []
     bare, _ = make_server()
     status, _, body = request(bare, "GET", "/api/update/status")
-    assert status == 501 and json.loads(body) == {"error": "update status is not available"}
+    assert status == 501 and json.loads(body) == {"error": "update status is not available", "code": "update_status_unavailable"}
 
 
 def test_update_status_while_idle(make_server: Any) -> None:
@@ -1687,7 +1707,7 @@ def test_a_status_source_that_fails_is_a_500_without_details(make_server: Any,
     server, _ = make_server(update_status=boom)
     with caplog.at_level(logging.ERROR):
         status, _, body = request(server, "GET", "/api/update/status")
-    assert status == 500 and json.loads(body) == {"error": "update status failed"}
+    assert status == 500 and json.loads(body) == {"error": "update status failed", "code": "update_status_failed"}
     assert b"private" not in body
     assert "update status failed" in caplog.text                      # logged, with its traceback, for the owner
 
@@ -2367,7 +2387,7 @@ def test_a_missing_database_layer_is_501_not_a_crash(make_server: Any) -> None:
     server, _ = make_server()                                                  # no analytics_store given
     for path in ("/api/analytics/cost", "/api/export?format=json"):
         status, _headers, body = request(server, "GET", path)
-        assert status == 501 and json.loads(body) == {"error": "statistics are not available"}
+        assert status == 501 and json.loads(body) == {"error": "statistics are not available", "code": "statistics_unavailable"}
     assert request(server, "GET", "/api/analytics/cost?window=x")[0] == 400   # a bad request is still said to be bad
 
 
@@ -2434,7 +2454,7 @@ def test_a_query_that_keeps_failing_is_a_503_and_the_next_request_starts_clean(
 
     monkeypatch.setattr(analytics, "pacing_report", maybe_fail)
     status, _headers, body = stats.get("/api/analytics/pacing")
-    assert status == 503 and json.loads(body) == {"error": "statistics are not available right now"}
+    assert status == 503 and json.loads(body) == {"error": "statistics are not available right now", "code": "statistics_busy"}
     assert len(stats.opened) == 2
     for store in stats.opened:
         with pytest.raises(sqlite3.ProgrammingError):
@@ -3016,7 +3036,7 @@ def test_resume_now_failing_is_a_500_without_details(guard_rig: Any, monkeypatch
 
     monkeypatch.setattr(agent_sessions, "resume_now", refuse)
     status, _headers, body = request(guard_rig.server, "POST", "/api/guard/resume")
-    assert status == 500 and json.loads(body) == {"error": "could not record the resume request"}
+    assert status == 500 and json.loads(body) == {"error": "could not record the resume request", "code": "resume_failed"}
 
 
 # ── POST /api/guard/setup ─────────────────────────────────────────────────────────────
@@ -3032,7 +3052,7 @@ def test_setup_returns_the_result_of_setup_as_it_is(guard_rig: Any, action: str)
                                      {"action": 1}, {"act": "install"}, [], "install", None, 5])
 def test_setup_takes_only_install_or_remove(guard_rig: Any, payload: Any) -> None:
     status, body = post_json(guard_rig.server, "/api/guard/setup", payload)
-    assert status == 400 and body == {"error": 'action must be "install" or "remove"'}
+    assert status == 400 and body == {"error": 'action must be "install" or "remove"', "code": "setup_action"}
     assert guard_rig.setup.calls == []
 
 
@@ -3055,7 +3075,8 @@ def test_setup_failing_is_a_500_without_details_and_the_status_is_looked_at_agai
     server, _ = make_server(guard_dir=tmp_path / "guard", setup_cb={"status": status, "install": boom})
     get_guard(server)
     code, _headers, body = request(server, "POST", "/api/guard/setup", body=b'{"action": "install"}')
-    assert code == 500 and b"private" not in body and json.loads(body) == {"error": "setup install failed"}
+    assert code == 500 and b"private" not in body and json.loads(body) == {"error": "setup install failed", "code": "setup_failed",
+                                                                            "values": {"action": "install"}}
     get_guard(server)
     assert calls == ["status", "status"]                                            # whatever it did half way, look again
     assert post_json(server, "/api/guard/setup", {"action": "remove"})[0] == 501    # no callback for that one
@@ -3531,6 +3552,32 @@ def test_save_export_writes_the_download_where_the_dialog_says(stats: StatsRig, 
     assert [entry.name for entry in target.parent.iterdir()] == ["mine.csv"], "no temporary file is left behind"
 
 
+def test_the_save_dialog_labels_follow_the_pages_language(stats: StatsRig, tmp_path: Path, fake_webview: types.ModuleType,
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    """#102: the page passes its language, and the save dialog's two labels are that catalog's (history.export.<fmt>.filter
+    and history.export.all.filter): English's as before; another language's when it has them; the pseudo-locale's, which
+    pywebview still takes. No language, one the page cannot be in, or a label pywebview would refuse: English's."""
+    target = tmp_path / "x.csv"
+
+    def labels(fmt: str, *lang: Any) -> tuple[str, ...]:
+        api, window = saving_api(stats, lambda: (str(target),))
+        assert api.save_export(fmt, *lang)["ok"] is True
+        return window.calls[0]["file_types"]
+
+    assert labels("csv") == labels("csv", "en") == labels("csv", None) == ("CSV file (*.csv)", "All files (*.*)")
+    assert labels("json", "en") == ("JSON file (*.json)", "All files (*.*)")
+    pseudo = labels("json", "pseudo")
+    assert pseudo == (i18n.pseudo_filter("JSON file (*.json)"), i18n.pseudo_filter("All files (*.*)"))
+    assert all(i18n.FILE_FILTER.match(label) for label in pseudo) and pseudo[0] != "JSON file (*.json)"
+    french = {"history.export.csv.filter": "Fichier CSV (*.csv)", "history.export.all.filter": "Tous les fichiers: (*.*)"}
+    english = i18n.load_catalog("en").english()
+    monkeypatch.setattr(i18n, "app_catalog", lambda language: i18n.Catalog("fr", french, english) if language == "fr"
+                        else i18n.load_catalog(language))
+    assert labels("csv", "fr") == ("Fichier CSV (*.csv)", "All files (*.*)")      # the second is off pywebview's rule
+    assert labels("json", "fr") == ("JSON file (*.json)", "All files (*.*)")        # a key it lacks: English's
+    assert labels("csv", "zz") == labels("csv", "<b>") == ("CSV file (*.csv)", "All files (*.*)")
+
+
 def test_save_export_json_works_with_a_pywebview_that_only_has_the_old_constant(
         stats: StatsRig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     old = types.ModuleType("webview")
@@ -3566,7 +3613,7 @@ def test_save_export_only_knows_csv_and_json_and_does_not_ask_the_monitor_otherw
         stats: StatsRig, fake_webview: types.ModuleType, fmt: Any) -> None:
     api, window = saving_api(stats, lambda: pytest.fail("no dialog for a format that does not exist"))
     result = api.save_export(fmt)
-    assert result == {"ok": False, "path": None, "error": "the format must be csv or json"}
+    assert result == {"ok": False, "path": None, "error": "the format must be csv or json", "code": "format", "values": {}}
     assert window.calls == [] and stats.opened == []
 
 
@@ -3575,7 +3622,7 @@ def test_the_dialog_is_shown_only_after_the_monitor_has_produced_the_export(stat
     """A refused or failed fetch must not first make the user pick a place to save nothing."""
     api, window = saving_api(stats, lambda: (str(tmp_path / "x.csv"),), token="not the monitor's token")
     result = api.save_export("csv")
-    assert result == {"ok": False, "path": None, "error": "the monitor answered 401"}
+    assert result == {"ok": False, "path": None, "error": "the monitor answered 401", "code": "http", "values": {"status": 401}}
     assert window.calls == [] and not (tmp_path / "x.csv").exists()
 
 
@@ -3589,7 +3636,8 @@ def test_a_monitor_that_cannot_be_reached_is_an_error_not_an_exception(
     api = dashboard.DashboardApi("tok", "http://127.0.0.1:9")
     window = SaveWindow(lambda: (str(tmp_path / "x.csv"),))
     api._bind(window)
-    assert api.save_export("csv") == {"ok": False, "path": None, "error": "the monitor could not be reached"}
+    assert api.save_export("csv") == {"ok": False, "path": None, "error": "the monitor could not be reached",
+                                      "code": "unreachable", "values": {}}
     assert window.calls == []
 
 
@@ -3620,7 +3668,8 @@ def test_an_export_that_is_too_big_or_a_base_that_is_not_the_monitors_is_said_so
         stats: StatsRig, tmp_path: Path, fake_webview: types.ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
     api, window = saving_api(stats, lambda: (str(tmp_path / "x.csv"),))
     monkeypatch.setattr(dashboard, "MAX_EXPORT_BYTES", 5)
-    assert api.save_export("csv") == {"ok": False, "path": None, "error": "the export is larger than 16 MB"}
+    assert api.save_export("csv") == {"ok": False, "path": None, "error": "the export is larger than 16 MB",
+                                      "code": "too_large", "values": {}}
     elsewhere = dashboard.DashboardApi("tok", "http://example.com:80")
     elsewhere._bind(window)
     result = elsewhere.save_export("csv")
@@ -3630,7 +3679,8 @@ def test_an_export_that_is_too_big_or_a_base_that_is_not_the_monitors_is_said_so
 
 def test_save_export_before_the_window_exists_is_an_error(stats: StatsRig) -> None:
     api = dashboard.DashboardApi(stats.server.token, f"http://127.0.0.1:{stats.server.port}")
-    assert api.save_export("csv") == {"ok": False, "path": None, "error": "the dashboard window is not ready"}
+    assert api.save_export("csv") == {"ok": False, "path": None, "error": "the dashboard window is not ready",
+                                      "code": "not_ready", "values": {}}
 
 
 def test_a_dialog_that_raises_becomes_an_error_for_the_page(stats: StatsRig, fake_webview: types.ModuleType,
@@ -3640,7 +3690,8 @@ def test_a_dialog_that_raises_becomes_an_error_for_the_page(stats: StatsRig, fak
 
     api, _ = saving_api(stats, broken)
     with caplog.at_level(logging.ERROR, logger="usage_monitor.ui.dashboard"):
-        assert api.save_export("csv") == {"ok": False, "path": None, "error": "could not save the export"}
+        assert api.save_export("csv") == {"ok": False, "path": None, "error": "could not save the export",
+                                          "code": "save_failed", "values": {}}
     assert "save_export failed" in caplog.text
     assert api.save_export("xml")["error"] == "the format must be csv or json"   # and the next call still works
 
@@ -3660,7 +3711,8 @@ def test_only_one_save_dialog_is_open_at_a_time(stats: StatsRig, tmp_path: Path,
     worker.start()
     try:
         assert shown.wait(5)
-        assert api.save_export("csv") == {"ok": False, "path": None, "error": "a save dialog is already open"}
+        assert api.save_export("csv") == {"ok": False, "path": None, "error": "a save dialog is already open",
+                                          "code": "dialog_open", "values": {}}
     finally:
         release.set()
         worker.join(10)

@@ -61,10 +61,13 @@ CLAUDE_COMMAND = "claude"
 
 class Note(str):
     """A line of a setup result: its English text, which the card shows and the tests compare, with a ``code`` and the
-    ``values`` the code acting on it reads (main.py's uninstaller, say). Nothing matches on the words (#90)."""
+    ``values`` the catalog's ``setup.<code>`` is filled with (#102; a value that is a Note is a line inside the line). Code
+    acts on the code (main.py's uninstaller), never on the words (#90). ``base`` is a problem's text without the card's
+    advice (_problem)."""
 
     code: str
     values: dict
+    base: "str | None" = None
 
     def __new__(cls, text: str, code: str = "", values: Mapping[str, Any] | None = None) -> "Note":
         note = super().__new__(cls, text)
@@ -77,25 +80,70 @@ class Note(str):
 
 
 def _problem(base: str, code: str, advice: str = "") -> Note:
-    """A problem the card shows: ``base``, then ``advice`` (to try again), which the uninstaller leaves out."""
-    return Note(f"{base} {advice}" if advice else base, code, {"base": base, "advice": advice})
+    """A problem the card shows: ``base``, then ``advice`` (to try again), which the uninstaller leaves out. Its values
+    are the base's (the card's sentence holds both, so it has a code of its own)."""
+    note = Note(f"{base} {advice}" if advice else base, code, getattr(base, "values", None))
+    note.base = base
+    return note
+
+
+_PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _fill(text: str, values: Mapping[str, Any]) -> str:
+    """i18n.fill's rule (this module loads no catalog: the agent modes import it, #90)."""
+    return _PLACEHOLDER.sub(lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0), text)
+
+
+def _fits(line: Any, english: Mapping[str, Any]) -> bool:
+    """Whether en.json's ``setup.<code>``, filled with the line's values (a nested Note by its text), is the line's own
+    English. Only then may the code stand for the words: a line built by adding text to another (Note.__add__) is not."""
+    template = english.get("setup." + line.code) if isinstance(line, Note) and line.code else None
+    return isinstance(template, str) and _fill(template, line.values) == str(line)
+
+
+def note_json(line: Any, english: Mapping[str, Any]) -> Any:
+    """A line as the page gets it (#102): ``{"text", "code", "values"}`` (a nested Note the same way) when its code stands
+    for its words (_fits), else its English as plain text. ``english`` is en.json."""
+    if not _fits(line, english):
+        return str(line)
+    values = {name: note_json(value, english) if isinstance(value, Note) else value for name, value in line.values.items()}
+    return {"text": str(line), "code": line.code, "values": values}
+
+
+def worded(line: Any, own: Mapping[str, Any], english: Mapping[str, Any]) -> str:
+    """A line in a language: its catalog's ``setup.<code>`` (``own``, else en.json's) filled with its values, nested lines
+    worded first, when its code stands for its words (_fits); else its English, as it is. For the uninstaller's report."""
+    if not _fits(line, english):
+        return str(line)
+    template = own.get("setup." + line.code)
+    values = {name: worded(value, own, english) if isinstance(value, Note) else value for name, value in line.values.items()}
+    return _fill(template if isinstance(template, str) else english["setup." + line.code], values)
 
 
 CLAUDE_TIMEOUT_S = 20.0
 CONFIG_ENV = "CLAUDE_CONFIG_DIR"   # Claude Code's own override of its config folder
 GATE_FLAG = "--gate"
 WATCH_FLAG = "--watch"
-VSCODE_WARNING = ("This card checks only the claude command. Claude Code in VS Code has its own version: "
-                  f"in VS Code, check under Extensions that it is {MIN_CLAUDE_TEXT} or newer.")  # #38: not a check
-NOT_INSTALLED_REASON = "One-click setup works in the installed app. This copy runs from source."
+# The values of the lines' names (#102): the catalog holds them as placeholders, never inline.
+PRODUCT = "Claude Code"
+EDITOR = "VS Code"
+SHELL = "cmd.exe"                  # what Windows runs an npm .cmd shim through
+INSTALL_BUTTON = "Install"         # the card's button (settings.guard.setup.install on the page)
+VSCODE_WARNING = Note("This card checks only the claude command. Claude Code in VS Code has its own version: "
+                      f"in VS Code, check under Extensions that it is {MIN_CLAUDE_TEXT} or newer.",   # #38: not a check
+                      "vscode_warning", {"program": "claude", "product": PRODUCT, "editor": EDITOR, "min": MIN_CLAUDE_TEXT})
+NOT_INSTALLED_REASON = Note("One-click setup works in the installed app. This copy runs from source.", "not_installed")
 NO_CLAUDE_REASON = Note("Claude Code was not found on this PC: there is no claude command on the PATH. The copy inside "
-                        "the VS Code extension is not on it; install Claude Code itself (see the README).", "no_claude")
+                        "the VS Code extension is not on it; install Claude Code itself (see the README).", "no_claude",
+                        {"product": PRODUCT, "program": "claude", "editor": EDITOR})
 NO_CLAUDE_LEFT = Note(f"Claude Code was not found, so the {MCP_NAME} MCP tool was left alone.", "no_claude_left")
 HOOK_DOCS_URL = "https://github.com/Godimas101/claude-usage-monitor/blob/main/docs/AGENT_HOOK.md"
 # After an uninstall there is no Remove to press again, so what could not be done is done by hand.
 BY_HAND_IF_THERE = f"If this app's hooks are in it, delete them by hand: {HOOK_DOCS_URL} says how."
 BY_HAND = f"Delete them by hand: {HOOK_DOCS_URL} says how."
-GATE_LEFT = "A --gate hook of this app stays in Claude Code's settings. It was added by hand, so delete it by hand."
+GATE_LEFT = Note("A --gate hook of this app stays in Claude Code's settings. It was added by hand, so delete it by hand.",
+                 "gate_left", {"flag": "--gate", "product": PRODUCT})
 KEEP_BACKUPS = 5                   # the newest backups of the settings file kept beside it; older ones go
 _STAMP_UNKNOWN = ("unknown",)      # a settings file whose size and time cannot be read
 
@@ -301,11 +349,17 @@ def _os_reason(exc: OSError) -> str:
     return _clean(exc.strerror or "") or type(exc).__name__
 
 
-def _ran_reason(ran: Ran) -> str:
+def _ran_reason(ran: Ran) -> Note:
+    """Why a run of claude came to nothing: it timed out, did not start, or its exit code and what it said (a short
+    phrase of its output, as it said it)."""
     if ran.returncode is None:
-        return "it did not finish in time" if ran.stderr == "timed out" else "it could not be started"
+        if ran.stderr == "timed out":
+            return Note("it did not finish in time", "ran_timeout")
+        return Note("it could not be started", "ran_not_started")
     detail = _clean(ran.stderr or ran.stdout)
-    return f"exit code {ran.returncode}" + (f": {detail}" if detail else "")
+    if detail:
+        return Note(f"exit code {ran.returncode}: {detail}", "ran_exit_said", {"code": ran.returncode, "said": detail})
+    return Note(f"exit code {ran.returncode}", "ran_exit", {"code": ran.returncode})
 
 
 # ── Pure helpers: the hooks in a settings document ──────────────────────────────────────
@@ -386,16 +440,18 @@ def hooks_summary(states: Mapping[str, str]) -> dict[str, Any]:
     return {"state": state, "installed": installed, "total": len(states)}
 
 
-def hooks_problem(doc: Mapping[str, Any]) -> str | None:
+def hooks_problem(doc: Mapping[str, Any]) -> Note | None:
     """Why setup must not edit the hooks of ``doc`` (a shape it would have to guess at), or None."""
     hooks = doc.get("hooks")
     if hooks is None:
         return None
     if not isinstance(hooks, dict):
-        return 'The "hooks" setting in the Claude Code settings file is not an object, so setup left it alone.'
+        return Note('The "hooks" setting in the Claude Code settings file is not an object, so setup left it alone.',
+                    "hooks_not_object", {"setting": "hooks", "product": PRODUCT})
     for event in EVENTS:
         if event in hooks and not isinstance(hooks[event], list):
-            return f'The "{event}" hooks in the Claude Code settings file are not a list, so setup left them alone.'
+            return Note(f'The "{event}" hooks in the Claude Code settings file are not a list, so setup left them alone.',
+                        "event_not_list", {"event": event, "product": PRODUCT})
     return None
 
 
@@ -506,7 +562,7 @@ def _reject_constant(name: str) -> Any:
     raise ValueError(f"{name} is not allowed in JSON")
 
 
-def read_settings(path: Path) -> tuple[dict | None, str | None]:
+def read_settings(path: Path) -> tuple[dict | None, Note | None]:
     """(document, problem). The settings as a dict ({} when there is no file, or an empty one, which Claude Code also
     reads as no settings), or None and why setup must leave the file alone: it cannot be read, is not valid JSON or is
     not an object."""
@@ -515,18 +571,23 @@ def read_settings(path: Path) -> tuple[dict | None, str | None]:
     except FileNotFoundError:
         return {}, None
     except UnicodeDecodeError:
-        return None, "The Claude Code settings file is not UTF-8 text, so setup left it alone."
+        return None, Note("The Claude Code settings file is not UTF-8 text, so setup left it alone.", "not_utf8",
+                          {"product": PRODUCT})
     except OSError as exc:
-        return None, f"The Claude Code settings file could not be read ({_os_reason(exc)}), so setup left it alone."
+        reason = _os_reason(exc)
+        return None, Note(f"The Claude Code settings file could not be read ({reason}), so setup left it alone.",
+                          "unreadable", {"product": PRODUCT, "reason": reason})
     if not text.strip():
         return {}, None
     try:
         doc = json.loads(text, parse_constant=_reject_constant)
     except (ValueError, RecursionError):
-        return None, _problem("The Claude Code settings file is not valid JSON, so setup left it alone.", "invalid_json",
-                              "Fix it or move it aside, then try again.")
+        return None, _problem(Note("The Claude Code settings file is not valid JSON, so setup left it alone.",
+                                   "invalid_json_base", {"product": PRODUCT}),
+                              "invalid_json", "Fix it or move it aside, then try again.")
     if not isinstance(doc, dict):
-        return None, "The Claude Code settings file does not hold a JSON object, so setup left it alone."
+        return None, Note("The Claude Code settings file does not hold a JSON object, so setup left it alone.",
+                          "not_object", {"product": PRODUCT})
     return doc, None
 
 
@@ -722,11 +783,16 @@ def _install(ctx: Context) -> dict:
     result["settings_path"] = str(path)
     version = claude_version(ctx, claude)
     if version is None:
-        result["errors"].append("Could not tell which version of Claude Code is installed, so setup changed nothing. "
-                                f"Hooks need {MIN_CLAUDE_TEXT} or newer; check with: {typed_claude(ctx, claude)} --version")
+        check = f"{typed_claude(ctx, claude)} --version"
+        result["errors"].append(Note("Could not tell which version of Claude Code is installed, so setup changed nothing. "
+                                     f"Hooks need {MIN_CLAUDE_TEXT} or newer; check with: {check}",
+                                     "version_unknown", {"product": PRODUCT, "min": MIN_CLAUDE_TEXT, "command": check}))
     elif version < MIN_CLAUDE:
-        result["errors"].append(f"Claude Code {_version_text(version)} (the claude at {claude}) is older than "
-                                f"{MIN_CLAUDE_TEXT}, which hooks need, so setup changed nothing. Update it with: {typed_claude(ctx, claude)} update")
+        found, update = _version_text(version), f"{typed_claude(ctx, claude)} update"
+        result["errors"].append(Note(f"Claude Code {found} (the claude at {claude}) is older than "
+                                     f"{MIN_CLAUDE_TEXT}, which hooks need, so setup changed nothing. Update it with: {update}",
+                                     "too_old", {"product": PRODUCT, "version": found, "program": "claude", "path": claude,
+                                                 "min": MIN_CLAUDE_TEXT, "command": update}))
     stamp = _stamp(path)
     doc, problem = read_settings(path)
     problem = problem or (hooks_problem(doc) if doc is not None else None)
@@ -740,73 +806,86 @@ def _install(ctx: Context) -> dict:
     if changed:
         problem = _write_problem(path, stamp, merged)
         if problem:
-            result["errors"].append(problem + " The hooks were not added.")
+            result["errors"].append(Note(f"{problem} The hooks were not added.", "not_added", {"problem": problem}))
             return _finish(result)
         try:
             if path.exists():
                 result["backup"] = str(backup_settings(path, ctx.now()))
             write_settings(path, merged)
         except OSError as exc:
-            result["errors"].append(f"Could not write the Claude Code settings file ({_os_reason(exc)}), "
-                                    "so the hooks were not added.")
+            reason = _os_reason(exc)
+            result["errors"].append(Note(f"Could not write the Claude Code settings file ({reason}), "
+                                         "so the hooks were not added.", "write_failed_add",
+                                         {"product": PRODUCT, "reason": reason}))
             return _finish(result)
-        result["changed"] += [f"{'Added' if states[event] == 'missing' else 'Updated'} the {event} hook."
+        result["changed"] += [Note(f"Added the {event} hook.", "hook_added", {"event": event}) if states[event] == "missing"
+                              else Note(f"Updated the {event} hook.", "hook_updated", {"event": event})
                               for event in changed]
         log.info("setup: hooks written (%s)", ", ".join(changed))
     else:
-        result["unchanged"].append("The hooks were already in place.")
+        result["unchanged"].append(Note("The hooks were already in place.", "hooks_in_place"))
     _install_mcp(ctx, claude, exe, result)
     result["warnings"].append(VSCODE_WARNING)
     return _finish(result)
 
 
-def _write_problem(path: Path, stamp: tuple, doc: Mapping[str, Any]) -> str | None:
+def _write_problem(path: Path, stamp: tuple, doc: Mapping[str, Any]) -> Note | None:
     """Why the new settings must not be written, or None: something else wrote the file since setup read it (Claude
     Code saves it too), or the document cannot be written back as strict JSON."""
     if _stamp(path) != stamp or stamp == _STAMP_UNKNOWN:
-        return _problem("The Claude Code settings file changed while setup was working, so setup left it alone.",
+        return _problem(Note("The Claude Code settings file changed while setup was working, so setup left it alone.",
+                             "settings_changed_base", {"product": PRODUCT}),
                         "settings_changed", "Try again.")
     try:
         settings_text(doc)
     except ValueError:
-        return ("The Claude Code settings file holds a value that cannot be written back as it is (a number too large "
-                "for JSON, or a broken character), so setup left it alone.")
+        return Note("The Claude Code settings file holds a value that cannot be written back as it is (a number too large "
+                    "for JSON, or a broken character), so setup left it alone.", "unwritable_value", {"product": PRODUCT})
     return None
 
 
 def _install_mcp(ctx: Context, claude: str, exe: str, result: dict) -> None:
     state, starts = _mcp_get(ctx, claude, exe)
     if state == "registered":
-        result["unchanged"].append(f"The {MCP_NAME} MCP tool was already registered.")
+        result["unchanged"].append(Note(f"The {MCP_NAME} MCP tool was already registered.", "mcp_already", {"tool": MCP_NAME}))
         return
     if is_cmd_shim(claude) and risky_for_cmd(exe):
-        result["warnings"].append("The MCP tool was not registered: claude here is an npm script that Windows runs "
-                                  "through cmd.exe, and this app's path has characters cmd.exe would misread. "
-                                  "Register it by hand with the command below.")
+        result["warnings"].append(Note("The MCP tool was not registered: claude here is an npm script that Windows runs "
+                                       "through cmd.exe, and this app's path has characters cmd.exe would misread. "
+                                       "Register it by hand with the command below.", "mcp_cmd_shim",
+                                       {"program": "claude", "shell": SHELL}))
         result["manual"] = manual_mcp_command(exe, typed_claude(ctx, claude))
         return
+    remove_it = f"{typed_claude(ctx, claude)} mcp remove {MCP_NAME} -s user"
     if state == "other":
         ran = ctx.run([claude, "mcp", "remove", MCP_NAME, "-s", "user"])
         if ran.returncode != 0:
-            result["errors"].append(f"A {MCP_NAME} MCP tool that starts another program is registered and could not be "
-                                    f"removed ({_ran_reason(ran)}). Remove it with: {typed_claude(ctx, claude)} mcp remove {MCP_NAME} -s user")
+            reason = _ran_reason(ran)
+            result["errors"].append(Note(f"A {MCP_NAME} MCP tool that starts another program is registered and could not be "
+                                         f"removed ({reason}). Remove it with: {remove_it}", "mcp_other_stuck",
+                                         {"tool": MCP_NAME, "reason": reason, "command": remove_it}))
             result["manual"] = manual_mcp_command(exe, typed_claude(ctx, claude))
             return
-        result["changed"].append(f"Removed a {MCP_NAME} MCP tool that started another program"
-                                 + (f" ({starts})." if starts else "."))
+        result["changed"].append(Note(f"Removed a {MCP_NAME} MCP tool that started another program ({starts}).",
+                                      "removed_other_starts", {"tool": MCP_NAME, "starts": starts}) if starts
+                                 else Note(f"Removed a {MCP_NAME} MCP tool that started another program.", "removed_other",
+                                           {"tool": MCP_NAME}))
     ran = ctx.run([claude, "mcp", "add", "--transport", "stdio", "--scope", "user", MCP_NAME, "--", exe, "--mcp"])
     if ran.returncode != 0 and state == "unknown" and re.search(r"already exists", f"{ran.stdout}\n{ran.stderr}",
                                                                  re.IGNORECASE):
-        result["warnings"].append(f"A {MCP_NAME} MCP tool is already registered, but Claude Code did not say what it "
-                                  f"starts, so it was left as it is. If it is not this app, remove it with: {typed_claude(ctx, claude)} "
-                                  f"mcp remove {MCP_NAME} -s user, then press Install again.")
+        result["warnings"].append(Note(f"A {MCP_NAME} MCP tool is already registered, but Claude Code did not say what it "
+                                       f"starts, so it was left as it is. If it is not this app, remove it with: {remove_it}, "
+                                       f"then press {INSTALL_BUTTON} again.", "mcp_exists_unknown",
+                                       {"tool": MCP_NAME, "product": PRODUCT, "command": remove_it, "button": INSTALL_BUTTON}))
         return
     if ran.returncode != 0:
-        result["errors"].append(f"Claude Code did not register the {MCP_NAME} MCP tool ({_ran_reason(ran)}). "
-                                "The hooks are in place; register the tool by hand with the command below.")
+        reason = _ran_reason(ran)
+        result["errors"].append(Note(f"Claude Code did not register the {MCP_NAME} MCP tool ({reason}). "
+                                     "The hooks are in place; register the tool by hand with the command below.",
+                                     "mcp_not_registered", {"product": PRODUCT, "tool": MCP_NAME, "reason": reason}))
         result["manual"] = manual_mcp_command(exe, typed_claude(ctx, claude))
         return
-    result["changed"].append(f"Registered the {MCP_NAME} MCP tool.")
+    result["changed"].append(Note(f"Registered the {MCP_NAME} MCP tool.", "mcp_registered", {"tool": MCP_NAME}))
     log.info("setup: MCP tool registered")
 
 
@@ -842,7 +921,7 @@ def _remove(ctx: Context, only_here: bool = False) -> dict:
     return _finish(result)
 
 
-def _remove_hooks(ctx: Context, path: Path, exe: str, result: dict, only_here: bool) -> str | None:
+def _remove_hooks(ctx: Context, path: Path, exe: str, result: dict, only_here: bool) -> Note | None:
     """Takes this app's hooks out of the settings file at ``path``. Returns why it could not, in the words for who asked:
     the card says to try again, and the uninstaller (``only_here``) to finish by hand, as nothing is left to press."""
     stamp = _stamp(path)
@@ -850,24 +929,29 @@ def _remove_hooks(ctx: Context, path: Path, exe: str, result: dict, only_here: b
     problem = problem or (hooks_problem(doc) if doc is not None else None)
     if problem or doc is None:
         problem = problem or NOT_INSTALLED_REASON
-        return f"{_without_advice(problem)} {BY_HAND_IF_THERE}" if only_here else problem
+        return (Note(f"{_without_advice(problem)} {BY_HAND_IF_THERE}", "left_if_there",
+                     {"problem": _without_advice(problem), "url": HOOK_DOCS_URL}) if only_here else problem)
 
     merged, removed = merge_remove(doc, exe, only_here=only_here)
     if removed:
         problem = _write_problem(path, stamp, merged)
         if problem:
-            return (f"{_without_advice(problem)} The hooks were not removed. {BY_HAND}" if only_here
-                    else problem + " The hooks were not removed.")
+            return (Note(f"{_without_advice(problem)} The hooks were not removed. {BY_HAND}", "not_removed_by_hand",
+                         {"problem": _without_advice(problem), "url": HOOK_DOCS_URL}) if only_here
+                    else Note(f"{problem} The hooks were not removed.", "not_removed", {"problem": problem}))
         try:
             result["backup"] = str(backup_settings(path, ctx.now()))
             write_settings(path, merged)
         except OSError as exc:
-            problem = f"Could not write the Claude Code settings file ({_os_reason(exc)}), so the hooks were not removed."
-            return f"{problem} {BY_HAND}" if only_here else problem
-        result["changed"] += [f"Removed the {event} hook." for event in removed]
+            reason = _os_reason(exc)
+            problem = Note(f"Could not write the Claude Code settings file ({reason}), so the hooks were not removed.",
+                           "write_failed_remove", {"product": PRODUCT, "reason": reason})
+            return (Note(f"{problem} {BY_HAND}", "by_hand", {"problem": problem, "url": HOOK_DOCS_URL}) if only_here
+                    else problem)
+        result["changed"] += [Note(f"Removed the {event} hook.", "hook_removed", {"event": event}) for event in removed]
         log.info("setup: hooks removed (%s)", ", ".join(removed))
     else:
-        result["unchanged"].append("The settings file held no hooks of this app.")
+        result["unchanged"].append(Note("The settings file held no hooks of this app.", "no_hooks_here"))
     if only_here and _gate_left(merged, exe):
         result["warnings"].append(GATE_LEFT)
     return None
@@ -875,26 +959,32 @@ def _remove_hooks(ctx: Context, path: Path, exe: str, result: dict, only_here: b
 
 def _without_advice(problem: str) -> str:
     """``problem`` without the card's advice to try again, which the uninstaller has no button to act on."""
-    return problem.values["base"] if isinstance(problem, Note) and "base" in problem.values else problem
+    return problem.base if isinstance(problem, Note) and problem.base is not None else problem
 
 
 def _remove_mcp(ctx: Context, claude: str | None, exe: str, result: dict) -> None:
-    by_hand = f"Remove it by hand with: {typed_claude(ctx, claude)} mcp remove {MCP_NAME} -s user"
+    command = f"{typed_claude(ctx, claude)} mcp remove {MCP_NAME} -s user"
+    by_hand = f"Remove it by hand with: {command}"
     if claude is None:
-        result["warnings"].append(Note(f"{NO_CLAUDE_LEFT} {by_hand}", NO_CLAUDE_LEFT.code))
+        result["warnings"].append(Note(f"{NO_CLAUDE_LEFT} {by_hand}", NO_CLAUDE_LEFT.code,
+                                       {"product": PRODUCT, "tool": MCP_NAME, "command": command}))
         return
     state = _mcp_state(ctx, claude, exe)
     if state == "registered":
         ran = ctx.run([claude, "mcp", "remove", MCP_NAME, "-s", "user"])
         if ran.returncode == 0:
-            result["changed"].append(f"Removed the {MCP_NAME} MCP tool.")
+            result["changed"].append(Note(f"Removed the {MCP_NAME} MCP tool.", "mcp_removed", {"tool": MCP_NAME}))
             log.info("setup: MCP tool removed")
         else:
-            result["errors"].append(f"Claude Code did not remove the {MCP_NAME} MCP tool ({_ran_reason(ran)}). {by_hand}")
+            reason = _ran_reason(ran)
+            result["errors"].append(Note(f"Claude Code did not remove the {MCP_NAME} MCP tool ({reason}). {by_hand}",
+                                         "mcp_not_removed",
+                                         {"product": PRODUCT, "tool": MCP_NAME, "reason": reason, "command": command}))
     elif state == "other":
-        result["unchanged"].append(f"A {MCP_NAME} MCP tool that starts another program was left alone.")
+        result["unchanged"].append(Note(f"A {MCP_NAME} MCP tool that starts another program was left alone.",
+                                        "mcp_other_left", {"tool": MCP_NAME}))
     elif state == "missing":
-        result["unchanged"].append(f"No {MCP_NAME} MCP tool was registered.")
+        result["unchanged"].append(Note(f"No {MCP_NAME} MCP tool was registered.", "mcp_none", {"tool": MCP_NAME}))
     else:
-        result["warnings"].append(f"Could not tell whether the {MCP_NAME} MCP tool is registered, so it was left alone. "
-                                  f"{by_hand}")
+        result["warnings"].append(Note(f"Could not tell whether the {MCP_NAME} MCP tool is registered, so it was left alone. "
+                                       f"{by_hand}", "mcp_unknown_left", {"tool": MCP_NAME, "command": command}))

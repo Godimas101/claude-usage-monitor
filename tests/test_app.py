@@ -557,6 +557,47 @@ def test_remove_setup_with_nowhere_to_write_still_says_something_is_left(monkeyp
     assert entry.main(["--remove-setup", str(tmp_path / "no" / "such" / "folder" / "left.txt")]) == 1
 
 
+def test_remove_setup_words_its_report_in_the_uninstallers_language(monkeypatch, tmp_path):
+    """#102: the uninstaller passes its language after the report's path (#103), and the report is in it when the app
+    offers it: each line's setup.<code> in that catalog, filled with its values, a line inside a line worded first. A
+    language not offered, an unknown one, none, or --lang with no word: English, never an error (#103). A line whose code
+    cannot stand for its words (text added to it) stays English in any language. Always UTF-8 with its mark."""
+    from usage_monitor.agent import setup
+
+    failed = setup.Note("exit code 1", "ran_exit", {"code": 1})
+    command = "claude mcp remove claude-usage -s user"
+    lines = [setup.Note(f"Claude Code did not remove the claude-usage MCP tool ({failed}). Remove it by hand with: {command}",
+                        "mcp_not_removed", {"product": "Claude Code", "tool": "claude-usage", "reason": failed,
+                                            "command": command}),
+             setup.GATE_LEFT, setup.Note("A line of its own.", "")]
+    english = [str(line) for line in lines]
+    monkeypatch.setattr(setup, "remove", lambda **options: {"changed": ["Removed the Stop hook."], "warnings": lines[1:],
+                                                            "errors": lines[:1]})
+    french = {"setup.mcp_not_removed": "FR {product} : {tool} ({reason}) — {command}", "setup.ran_exit": "code FR {code}",
+              "setup.gate_left": "FR {flag} {product}"}
+    real = i18n.app_catalog
+
+    def catalogs(language):
+        return i18n.Catalog("fr", french, real("en").english()) if language == "fr" else real(language)
+
+    monkeypatch.setattr(i18n, "app_catalog", catalogs)
+    report = tmp_path / "left.txt"
+
+    def run(*words):
+        assert entry.main(["--remove-setup", str(report), *words]) == 1
+        assert report.read_bytes().startswith(b"\xef\xbb\xbf")
+        return report.read_text(encoding="utf-8-sig").splitlines()
+
+    for words in ((), ("--lang", "en"), ("--lang", "zz"), ("--lang", "fr"), ("--lang",), ("--lang", "--x")):
+        assert run(*words) == english, words                       # fr is not offered: English
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    assert run("--lang", "fr") == [f"FR Claude Code : claude-usage (code FR 1) — {command}", "FR --gate Claude Code",
+                                   "A line of its own."]
+    assert run("--lang", "zz") == english and run() == english
+    assert entry.parse_args(["--remove-setup", "r.txt", "--lang", "fr"]) == entry.Command("remove_setup", path="r.txt",
+                                                                                          lang="fr")
+
+
 def test_main_print_version_writes_the_bundled_version(tmp_path):
     target = tmp_path / "version.txt"
     assert entry.main(["--print-version", str(target)]) == 0

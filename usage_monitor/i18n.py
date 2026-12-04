@@ -555,10 +555,23 @@ def pseudo_text(text: str) -> str:
     return "[" + body + (" " + pad if pad else "") + "]"
 
 
+def pseudo_filter(label: str) -> str:
+    """A Save-dialog filter label (a key ending in ".filter") in the pseudo-locale, as pywebview still takes it (#102):
+    its words' letters accented and padded as ``pseudo_text`` does, with no brackets, and the pattern as written. A label
+    off the rule is ``pseudo_text``'s."""
+    found = FILE_FILTER.match(label)
+    if found is None:
+        return pseudo_text(label)
+    words = found.group(1).strip()
+    pad = "".join(_PSEUDO_PAD[i % len(_PSEUDO_PAD)] for i in range(math.ceil(len(words) * 0.4)))
+    return f"{words.translate(_PSEUDO_LETTERS)} {pad} ({found.group(2)})"
+
+
 def pseudo_catalog(english: Mapping[str, Any]) -> dict[str, Any]:
-    """en.json in the pseudo-locale: every string, and every plural form, through ``pseudo_text``."""
+    """en.json in the pseudo-locale: every string, and every plural form, through ``pseudo_text``; a Save-dialog filter
+    label through ``pseudo_filter``."""
     return {key: ({form: pseudo_text(str(text)) for form, text in value.items()} if isinstance(value, dict)
-                  else pseudo_text(str(value)))
+                  else pseudo_filter(str(value)) if key.endswith(".filter") else pseudo_text(str(value)))
             for key, value in english.items()}
 
 

@@ -88,21 +88,25 @@ def evaluate(doc: Mapping[str, Any], policy: Mapping[str, Any], now: datetime) -
     """{"state": off | armed | holding, "over": [...], "resume_at": ISO or None, "policy": {...}}.
 
     ``over`` lists each watched limit at or past its cap whose window has not reset: name
-    ("session", "weekly" or the scoped label), label for people, percent, cap and resets_at.
+    ("session", "weekly" or the scoped label), label for people, percent, cap and resets_at, and for a scoped limit of
+    one model that model's name (``model``, which the dashboard words the label by, #102).
     ``resume_at`` is the latest of their resets (None when one of them has no reset time).
     """
     result = {"state": OFF, "over": [], "resume_at": None, "policy": dict(policy)}
     if not policy.get("enabled"):
         return result
     over = []
-    for name, label, entry, cap in _watched(doc, policy):
+    for name, label, entry, cap, model in _watched(doc, policy):
         percent = entry.get("percent") if isinstance(entry, Mapping) else None
         if not _is_number(cap) or not _is_number(percent) or percent < cap:
             continue
         resets = _parse(entry.get("resets_at"))
         if resets is not None and resets <= now:
             continue  # that window has reset since the reading: its percent no longer holds
-        over.append({"name": name, "label": label, "percent": percent, "cap": cap, "resets_at": _iso(resets)})
+        item = {"name": name, "label": label, "percent": percent, "cap": cap, "resets_at": _iso(resets)}
+        if model:
+            item["model"] = model
+        over.append(item)
     resets_all = [_parse(item["resets_at"]) for item in over]
     resume = max(resets_all) if over and all(resets_all) else None
     result.update(state=HOLDING if over else ARMED, over=over, resume_at=_iso(resume))
@@ -122,14 +126,16 @@ def episode(evaluation: Mapping[str, Any]) -> str:
     return "|".join(parts)
 
 
-def _watched(doc: Mapping[str, Any], policy: Mapping[str, Any]) -> Iterator[tuple[str, str, Any, Any]]:
-    yield "session", "session", doc.get("session"), policy.get("session_cap")
-    yield "weekly", "weekly", doc.get("weekly"), policy.get("weekly_cap")
+def _watched(doc: Mapping[str, Any], policy: Mapping[str, Any]) -> Iterator[tuple[str, str, Any, Any, str | None]]:
+    """(name, label, the doc's entry, cap, the model of a scoped limit of one model) of each limit the guard watches."""
+    yield "session", "session", doc.get("session"), policy.get("session_cap"), None
+    yield "weekly", "weekly", doc.get("weekly"), policy.get("weekly_cap"), None
     for entry in doc.get("scoped") or []:
         if isinstance(entry, Mapping):
             model = entry.get("model")
             label = f"{model} weekly" if model else str(entry.get("label") or "scoped").lower()
-            yield str(entry.get("label") or label), label, entry, policy.get("scoped_cap")
+            yield (str(entry.get("label") or label), label, entry, policy.get("scoped_cap"),
+                   str(model) if model else None)
 
 
 def _is_number(value: Any) -> bool:

@@ -63,7 +63,7 @@ class Command:
     session_cap: float | None = None  # --gate --session N / --weekly N; None is the gate's default
     weekly_cap: float | None = None
     session_id: str | None = None    # --wait --session ID
-    lang: str | None = None          # --dump-frames --lang ID; None is English
+    lang: str | None = None          # --dump-frames --lang ID, and --remove-setup's (#102); None is English
 
 
 def _values(args: list[str], flag: str, count: int) -> list[str] | None:
@@ -115,7 +115,8 @@ def parse_args(argv: Sequence[str]) -> Command:
         return Command("print_version", path=words[0] if words else None)  # v1: no file, nothing to do
     if "--remove-setup" in args:
         words = _values(args, "--remove-setup", 1)
-        return Command("remove_setup", path=words[0] if words else None)
+        lang = _values(args, "--lang", 1) if "--lang" in args else None    # any word: the report's language, if offered
+        return Command("remove_setup", path=words[0] if words else None, lang=lang[0] if lang else None)
     if "--dashboard" in args:
         port, error = _port(args)
         return Command("error", error=error) if error else Command("dashboard", port=port)
@@ -178,12 +179,14 @@ def _print_version(path: str | None) -> int:
     return 0
 
 
-def _remove_setup(path: str | None) -> int:
+def _remove_setup(path: str | None, lang: str | None = None) -> int:
     """For the uninstaller: take this app's hooks and MCP tool out of Claude Code while the exe is still there, or Claude
     Code goes on starting a program that is gone. What could not be done goes to ``path`` for the uninstaller to show, and
     the exit code is then 1. The file is written either way: the uninstaller waits for it, and takes no file to mean this
     never finished. "Claude Code was not found" counts only if there were hooks: without them it is about something this
-    person never set up."""
+    person never set up. The lines are in ``lang``, the uninstaller's language, when the app offers it, else in English
+    (#102; #103: a language it does not know is never an error)."""
+    from usage_monitor import i18n
     from usage_monitor.agent import setup
 
     result = setup.remove(only_here=True)
@@ -191,10 +194,13 @@ def _remove_setup(path: str | None) -> int:
                 if result["changed"] or getattr(line, "code", None) != setup.NO_CLAUDE_LEFT.code]
     left = [*result["errors"], *warnings]
     if path:
+        catalog = i18n.app_catalog(lang if lang in i18n.OFFERED else i18n.DEFAULT)
+        own = catalog.own() if catalog.language != i18n.DEFAULT else {}
+        lines = [setup.worded(line, own, catalog.english()) for line in left]
         target = Path(path)
         temporary = target.with_name(target.name + ".tmp")
         try:
-            temporary.write_text("\n".join(left), encoding="utf-8-sig")    # the mark: Inno Setup reads it as UTF-8
+            temporary.write_text("\n".join(lines), encoding="utf-8-sig")    # the mark: Inno Setup reads it as UTF-8
             temporary.replace(target)                                      # all of it or none: it is waited for
         except OSError:
             pass                                                           # the exit code still says so
@@ -307,7 +313,7 @@ def run_command(command: Command, argv: Sequence[str]) -> int:
     if command.kind == "print_version":
         return _print_version(command.path)
     if command.kind == "remove_setup":
-        return _remove_setup(command.path)
+        return _remove_setup(command.path, command.lang)
     if command.kind == "dashboard":
         return _dashboard(argv)
     if command.kind == "dump_frames":

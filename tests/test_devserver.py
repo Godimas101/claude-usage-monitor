@@ -652,7 +652,8 @@ def test_a_database_from_an_older_schema_is_refused_not_upgraded(started: Callab
     set_schema_version(path, 2)
     server = started(db=path)
     status, _headers, body = get(server, "/api/analytics/cost")
-    assert status == 503 and json.loads(body) == {"error": "the statistics database could not be opened"}
+    assert status == 503 and json.loads(body) == {"error": "the statistics database could not be opened",
+                                               "code": "statistics_closed"}
     assert get(server, "/api/export?format=csv")[0] == 503
     assert schema_version(path) == "2"
 

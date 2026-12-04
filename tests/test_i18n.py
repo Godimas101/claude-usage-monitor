@@ -426,6 +426,23 @@ def test_the_save_dialog_labels_the_app_passes_pass_pywebviews_rule() -> None:
     assert [label for label in labels if not i18n.FILE_FILTER.match(label)] == []
 
 
+def test_the_pseudo_save_dialog_labels_pass_pywebviews_rule() -> None:
+    """#102: the save dialog shows the page's language, the pseudo-locale's too, so a ".filter" key's pseudo form keeps the
+    rule pywebview checks: its words accented and padded, no brackets, the pattern as written. pywebview takes each."""
+    english = json.loads((i18n.CATALOG_DIR / "en.json").read_text(encoding="utf-8"))
+    pseudo = i18n.pseudo_catalog({key: value for key, value in english.items() if not key.startswith("_")})
+    labels = {key: pseudo[key] for key in pseudo if key.endswith(".filter")}
+    assert sorted(labels) == ["history.export.all.filter", "history.export.csv.filter", "history.export.json.filter"]
+    assert labels["history.export.csv.filter"] == "ÇŞV fılé ıİğş (*.csv)"
+    for key, label in labels.items():
+        assert i18n.FILE_FILTER.match(label) and label != english[key], (key, label)
+        assert not label.startswith("[") and label.endswith(english[key][english[key].index("("):]), (key, label)
+    util = pytest.importorskip("webview.util")
+    for label in labels.values():
+        util.parse_file_type(label)
+    assert i18n.pseudo_filter("not a filter") == i18n.pseudo_text("not a filter")
+
+
 def test_the_filter_rule_is_pywebviews_own() -> None:
     """The check holds Save-dialog labels to pywebview's rule; this holds the rule to pywebview."""
     util = pytest.importorskip("webview.util")

@@ -195,13 +195,22 @@ def _describe(value: Any) -> str:
     return f"{type(value).__name__} {value!r}"[:80]
 
 
+class SettingRefused(ValueError):
+    """A value that breaks its setting's rule: ``key`` and the value as described (``value``), which the local API sends
+    beside the message for the page to word (#102). Its message is the English it always was."""
+
+    def __init__(self, key: str, value: Any) -> None:
+        self.key, self.value = key, _describe(value)
+        super().__init__(f"invalid value for setting {key!r}: {self.value}")
+
+
 def _check(key: str, value: Any) -> None:
     """Raise for a non-string key or a value that breaks its rule. Unknown keys accept anything."""
     if not isinstance(key, str):
         raise TypeError(f"setting keys must be str, not {type(key).__name__}")
     rule = _RULES.get(key)
     if rule is not None and not rule(value):
-        raise ValueError(f"invalid value for setting {key!r}: {_describe(value)}")
+        raise SettingRefused(key, value)
 
 
 def _copy(value: Any) -> Any:

@@ -45,7 +45,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from usage_monitor import paths
+from usage_monitor import i18n, paths
 from usage_monitor.log import get_logger
 from usage_monitor.settings import Settings
 from usage_monitor.ui.startup import pythonw_for
@@ -112,7 +112,7 @@ MAX_EXPORT_BYTES = 16 * 1024 * 1024
 EXPORT_TIMEOUT_S = 20.0
 _EXPORT_NAME = re.compile(r"claude-usage-daily-\d{4}-\d{2}-\d{2}\.(?:csv|json)")
 _LOOPBACK_BASE = re.compile(r"http://127\.0\.0\.1:[0-9]{1,5}")
-_EXPORT_FILTERS = {"csv": "CSV file (*.csv)", "json": "JSON file (*.json)"}
+_EXPORT_FILTERS = {"csv": "CSV file (*.csv)", "json": "JSON file (*.json)"}   # English, when the catalog's will not do
 
 SW_RESTORE = 9
 WM_SYSCOMMAND = 0x0112
@@ -423,8 +423,22 @@ def _external_allowed(url: Any) -> bool:
     return parts.scheme == "https" and (parts.hostname or "") in EXTERNAL_HOSTS
 
 
-def _export_result(*, ok: bool = False, path: str | None = None, error: str | None = None) -> dict[str, Any]:
-    return {"ok": ok, "path": path, "error": error}
+def _export_result(*, ok: bool = False, path: str | None = None, error: str | None = None, code: str | None = None,
+                   values: dict[str, Any] | None = None) -> dict[str, Any]:
+    """What save_export answers: ``ok``, ``path`` and ``error`` (English), and with an error its ``code`` and ``values``,
+    which the page words (#102)."""
+    result: dict[str, Any] = {"ok": ok, "path": path, "error": error}
+    if error is not None:
+        result.update(code=code, values=dict(values or {}))
+    return result
+
+
+class _ExportRefused(ValueError):
+    """fetch_export's own refusal, in English, with its code (#102)."""
+
+    def __init__(self, message: str, code: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class DashboardApi:
@@ -449,40 +463,40 @@ class DashboardApi:
     def get_token(self) -> str:
         return self._token
 
-    def save_export(self, fmt: str) -> dict[str, Any]:
+    def save_export(self, fmt: str, lang: str | None = None) -> dict[str, Any]:
         """Save the daily rollups ("csv" or "json") where the user says, through the native save dialog.
 
-        Returns {"ok", "path", "error"}. A cancelled dialog is ok False with no error. The page
-        names only the format: the monitor produces the data, and the user's dialog choice is the
-        only path written to.
+        Returns {"ok", "path", "error"}, and with an error its "code" and "values" (#102). A cancelled dialog is ok False
+        with no error. The page names only the format, and its language (``lang``) for the dialog's labels: the monitor
+        produces the data, and the user's dialog choice is the only path written to.
         """
         if not self._saving.acquire(blocking=False):
-            return _export_result(error="a save dialog is already open")
+            return _export_result(error="a save dialog is already open", code="dialog_open")
         try:
-            return self._save_export(fmt)
+            return self._save_export(fmt, lang)
         except Exception:  # the page gets an answer, never a stack trace
             log.exception("save_export failed")
-            return _export_result(error="could not save the export")
+            return _export_result(error="could not save the export", code="save_failed")
         finally:
             self._saving.release()
 
-    def _save_export(self, fmt: str) -> dict[str, Any]:
+    def _save_export(self, fmt: str, lang: str | None = None) -> dict[str, Any]:
         if fmt not in EXPORT_FORMATS:
-            return _export_result(error="the format must be csv or json")
+            return _export_result(error="the format must be csv or json", code="format")
         if self._window is None:
-            return _export_result(error="the dashboard window is not ready")
+            return _export_result(error="the dashboard window is not ready", code="not_ready")
         try:
             body, name = fetch_export(self._base, self._token, fmt)
         except urllib.error.HTTPError as exc:
             log.warning("the monitor refused the export (HTTP %d)", exc.code)
-            return _export_result(error=f"the monitor answered {exc.code}")
+            return _export_result(error=f"the monitor answered {exc.code}", code="http", values={"status": exc.code})
         except ValueError as exc:       # our own words: a base that is not the monitor's, an export that is too big
             log.warning("the export was refused: %s", exc)
-            return _export_result(error=str(exc))
+            return _export_result(error=str(exc), code=getattr(exc, "code", None) or "refused")
         except OSError as exc:
             log.warning("could not fetch the export: %s", type(exc).__name__)
-            return _export_result(error="the monitor could not be reached")
-        chosen = self._ask_where(name, fmt)
+            return _export_result(error="the monitor could not be reached", code="unreachable")
+        chosen = self._ask_where(name, fmt, lang)
         if chosen is None:
             return _export_result()
         path = Path(chosen)
@@ -493,14 +507,16 @@ class DashboardApi:
         except OSError as exc:
             reason = exc.strerror or type(exc).__name__
             log.warning("could not write the export: %s", reason)
-            return _export_result(error=f"could not write {path.name}: {reason}")
+            return _export_result(error=f"could not write {path.name}: {reason}", code="write_failed",
+                                  values={"name": path.name, "reason": reason})
         log.info("export saved (%s, %d bytes)", fmt, len(body))
         return _export_result(ok=True, path=str(path))
 
-    def _ask_where(self, name: str, fmt: str) -> str | None:
-        """The path chosen in the native save dialog, or None when the user cancelled it."""
+    def _ask_where(self, name: str, fmt: str, lang: str | None = None) -> str | None:
+        """The path chosen in the native save dialog, or None when the user cancelled it. Its labels are in the page's
+        language (#102)."""
         chosen = self._window.create_file_dialog(
-            _save_dialog_type(), save_filename=name, file_types=(_EXPORT_FILTERS[fmt], "All files (*.*)"))
+            _save_dialog_type(), save_filename=name, file_types=export_filters(fmt, lang))
         if isinstance(chosen, (list, tuple)):
             chosen = chosen[0] if chosen else None
         return str(chosen) if chosen else None
@@ -577,6 +593,20 @@ def _export_name(fmt: str) -> str:
     return f"claude-usage-daily-{date.today().isoformat()}.{fmt}"
 
 
+def export_filters(fmt: str, lang: str | None) -> tuple[str, str]:
+    """The save dialog's two labels (the format's, then all files) in ``lang``, a language the page may be in (#102): the
+    catalog's ``history.export.<fmt>.filter`` and ``history.export.all.filter``. Python words them, since only Python opens
+    the dialog. A label pywebview would refuse (i18n.FILE_FILTER), or another language, gives English's, as before."""
+    english = (_EXPORT_FILTERS[fmt], "All files (*.*)")
+    if lang not in i18n.DEV_LANGUAGES:
+        return english
+    catalog = i18n.app_catalog(lang)
+    found = [catalog.lookup(key) for key in (f"history.export.{fmt}.filter", "history.export.all.filter")]
+    labels = [entry.value if entry is not None else None for entry in found]
+    return tuple(label if isinstance(label, str) and i18n.FILE_FILTER.match(label) else fallback  # type: ignore[return-value]
+                 for label, fallback in zip(labels, english))
+
+
 def fetch_export(base: str, token: str, fmt: str, *, timeout: float = EXPORT_TIMEOUT_S) -> tuple[bytes, str]:
     """GET /api/export from the monitor on this machine: (body, the file name it suggests).
 
@@ -585,13 +615,13 @@ def fetch_export(base: str, token: str, fmt: str, *, timeout: float = EXPORT_TIM
     cannot be reached or says no.
     """
     if _LOOPBACK_BASE.fullmatch(base) is None or fmt not in EXPORT_FORMATS:
-        raise ValueError("the export is only read from the monitor on this machine")
+        raise _ExportRefused("the export is only read from the monitor on this machine", "not_local")
     request = urllib.request.Request(f"{base}/api/export?format={fmt}", headers={"X-Monitor-Token": token})
     with _local_opener().open(request, timeout=timeout) as response:
         body = response.read(MAX_EXPORT_BYTES + 1)
         suggested = response.headers.get_filename() or ""
     if len(body) > MAX_EXPORT_BYTES:
-        raise ValueError("the export is larger than 16 MB")
+        raise _ExportRefused("the export is larger than 16 MB", "too_large")
     return body, suggested if _EXPORT_NAME.fullmatch(suggested) else _export_name(fmt)
 
 

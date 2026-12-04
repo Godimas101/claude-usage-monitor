@@ -79,6 +79,12 @@ class Templates:
         self.constants = {target.id for node in self.tree.body if isinstance(node, (ast.Assign, ast.AnnAssign))
                           for target in (node.targets if isinstance(node, ast.Assign) else [node.target]) if isinstance(target, ast.Name)}
 
+    @staticmethod
+    def called(node: ast.Call, name: str) -> bool:
+        """Whether ``node`` calls ``name``, by itself or as a module's (agent_setup.Note: #102 gave server.py's reasons codes)."""
+        return (isinstance(node.func, ast.Name) and node.func.id == name) or (
+            isinstance(node.func, ast.Attribute) and node.func.attr == name)
+
     def function(self, node: ast.AST) -> ast.FunctionDef | None:
         while node in self.parents:
             node = self.parents[node]
@@ -101,7 +107,7 @@ class Templates:
             return self.of(node.body, down) + self.of(node.orelse, down)
         if isinstance(node, ast.BoolOp):
             return [text for value in node.values for text in self.of(value, down)]
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Note" and node.args:
+        if isinstance(node, ast.Call) and self.called(node, "Note") and node.args:
             return self.of(node.args[0], down)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_problem" and len(node.args) >= 3:
             return [b + " " + a for b in self.of(node.args[0], down) for a in self.of(node.args[2], down)]
@@ -168,6 +174,7 @@ def server_sites() -> list[tuple[str, list[str], bool]]:
         elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("refused", "unavailable_status")
               and isinstance(node.func.value, ast.Name) and node.func.value.id == "agent_setup"):
             sites.append((where, found.of(node.args[-1]), True))
+    sites.append(("server.py:KEY_PAGE", [server.KEY_PAGE], True))     # the key page's English (#102: worded by _key_page)
     return sites
 
 
@@ -219,9 +226,10 @@ def test_the_python_record_is_whole(source: str, now: list[dict]) -> None:
     assert len(sites) >= 8, len(sites)
     assert unsaid(sites, lines_of(cases, ("export",))) == []
     labels = [text for case in cases if case["kind"] == "dialog" for _fmt, text in case["english"]]
+    # the dialog's English labels: _EXPORT_FILTERS and the literal in export_filters (#102: _ask_where's labels moved there)
     ask_where = ast.get_source_segment(Path(dashboard.__file__).read_text(encoding="utf-8"),
                                        next(n for n in ast.walk(ast.parse(Path(dashboard.__file__).read_text(encoding="utf-8")))
-                                            if isinstance(n, ast.FunctionDef) and n.name == "_ask_where")) or ""
+                                            if isinstance(n, ast.FunctionDef) and n.name == "export_filters")) or ""
     assert sorted(set(labels)) == sorted(set(dashboard._EXPORT_FILTERS.values()) | set(re.findall(r'"(All files \([^"]*\))"', ask_where)))
     # each status detail: every code english() words, every offline reason, every advice, and a next try where one is added
     shown = [case["detail"] for case in cases if case["kind"] == "detail"]

@@ -149,9 +149,11 @@ class Rig:
 
 def make_rig(folder: Path, *, frozen: bool = True, exe: str = EXE, claude: str | None = CLAUDE_EXE, on_path: bool = True,
              fake: FakeClaude | None = None) -> Rig:
-    """A Context whose config folder is ``folder``: setup reads and writes its settings.json there, and nowhere else."""
+    """A Context whose config folder is ``folder``: setup reads and writes its settings.json there, and nowhere else. Its claude
+    is a copy of ``fake``: a run changes the copy's tool, never the case's, so the cases answer the same every time."""
     ctx = setup.Context(frozen=frozen, executable=exe, env={setup.CONFIG_ENV: str(folder)}, home=folder.parent / "home",
-                        which=lambda name: claude if name == setup.CLAUDE_COMMAND else None, run=fake or FakeClaude(),
+                        which=lambda name: claude if name == setup.CLAUDE_COMMAND else None,
+                        run=copy.deepcopy(fake) if fake is not None else FakeClaude(),
                         now=lambda: BACKUP_TIME, on_path=lambda name: name if on_path else None)
     return Rig(folder, ctx)
 
@@ -740,8 +742,10 @@ def supporters_cases(asker: Asker) -> list[dict]:
         def read(self, size: int = -1) -> bytes:
             return b" " * size
 
+    # urlopen's timeout: a URLError whose reason is the socket's TimeoutError (#102 tells the timeout apart by it; the words
+    # are the ones a string reason gave)
     out = [{"name": "supporters-timeout", "kind": "supporters",
-            "answer": get(raises(urllib.error.URLError("timed out")))},
+            "answer": get(raises(urllib.error.URLError(TimeoutError("timed out"))))},
            {"name": "supporters-shape", "kind": "supporters", "answer": get(lambda url, timeout: b'"everyone"')}]
     # the real opener, its download larger than the list may be (urllib's urlopen answering, never the network)
     with patched(server.urllib.request, "urlopen", lambda request, timeout=0: Huge()):

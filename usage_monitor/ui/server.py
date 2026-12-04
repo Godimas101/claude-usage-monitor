@@ -29,6 +29,7 @@ import sqlite3
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Hashable, Mapping
@@ -50,7 +51,7 @@ from usage_monitor.data.usage_api import plan_from
 from usage_monitor.log import get_logger
 from usage_monitor import i18n
 from usage_monitor.settings import DEFAULTS as SETTINGS_DEFAULTS
-from usage_monitor.settings import Settings, parse_clock
+from usage_monitor.settings import Settings, SettingRefused, parse_clock
 from usage_monitor.ui import startup
 
 log = get_logger(__name__)
@@ -460,19 +461,70 @@ def _themed_shell(text: str, view: Mapping[str, Any] | None) -> str:
 
 # ── Errors and small helpers ──────────────────────────────────────────────────────
 
+# The code of each error answered with a fixed text, by its status and text (#102). An error's JSON body is
+# {"error": <its English>, "code": <its code>} (and "values" for a formatted one, which passes its code itself): "error"
+# stays English for logs, curl and a page that does not know the code, and the page words the codes it knows
+# (docs/UI_ARCHITECTURE.md, "Local API").
+ERROR_CODES: dict[tuple[int, str], str] = {
+    (503, "themes are not available"): "themes_unavailable",
+    (400, "bad query string"): "query_bad",
+    (501, "statistics are not available"): "statistics_unavailable",
+    (503, "statistics are not available right now"): "statistics_busy",
+    (503, "the statistics database could not be opened"): "statistics_closed",
+    (403, "forbidden host"): "host",
+    (401, "missing or wrong token"): "token",
+    (404, "not found"): "not_found",
+    (405, "method not allowed"): "method",
+    (404, "unknown report"): "unknown_report",
+    (500, "webui is missing index.html"): "index_missing",
+    (501, "update status is not available"): "update_status_unavailable",
+    (500, "update status failed"): "update_status_failed",
+    (400, "expected a JSON object of settings"): "settings_not_object",
+    (501, "refresh is not available"): "refresh_unavailable",
+    (400, "pid must be a process id"): "notice_pid",
+    (501, "the dashboard is not managed here"): "notice_unmanaged",
+    (500, "could not record the notice"): "notice_failed",
+    (500, "could not record the resume request"): "resume_failed",
+    (400, 'action must be "install" or "remove"'): "setup_action",
+    (411, "Content-Length is required"): "length_required",
+    (400, "bad Content-Length"): "length_bad",
+    (413, "request body is larger than 64 KB"): "body_too_large",
+    (500, "could not change the startup entry"): "startup_failed",
+    (400, "unknown theme_id"): "unknown_theme",
+    (400, "theme_variant does not belong to this theme"): "variant_not_theirs",
+    (500, "internal error"): "internal",
+}
+# The values a fixed text's code is worded with (the setting it names).
+ERROR_VALUES: dict[str, dict[str, Any]] = {"unknown_theme": {"setting": "theme_id"},
+                                           "variant_not_theirs": {"setting": "theme_variant"}}
+KEY_PAGE = ("This address needs the key the Claude Usage Monitor adds to it. "
+            "Open the dashboard from the monitor's tray icon.")
+APP_NAME = "Claude Usage Monitor"     # the key page's {app}: the monitor's name, as written in every language
+
+
 class _HttpError(Exception):
     def __init__(self, status: int, message: str, *, allow: str | None = None, close: bool = False,
-                 plain: bool = False) -> None:
+                 plain: bool = False, code: str | None = None, values: Mapping[str, Any] | None = None) -> None:
         super().__init__(message)
         self.status = status
         self.message = message
         self.allow = allow
         self.close = close
         self.plain = plain  # a plain-text body: used for static files, which are not JSON
+        self.code = code or ERROR_CODES.get((status, message))
+        self.values = dict(values) if values is not None else ERROR_VALUES.get(self.code or "")
+
+    def body(self) -> dict[str, Any]:
+        """The JSON body: the English, its code and, for a formatted one, its values."""
+        body: dict[str, Any] = {"error": self.message, "code": self.code}
+        if self.values:
+            body["values"] = self.values
+        return body
 
 
 def _reject_bad_body(exc: Exception) -> _HttpError:
-    return _HttpError(400, f"request body must be JSON ({type(exc).__name__})")
+    return _HttpError(400, f"request body must be JSON ({type(exc).__name__})", code="body_not_json",
+                      values={"kind": type(exc).__name__})
 
 
 def _etag_matches(header: str | None, etag: str) -> bool:
@@ -504,7 +556,7 @@ def _supporter_groups(data: Any) -> list[dict[str, Any]]:
         return groups
     items = data.get("supporters") if isinstance(data, dict) else data
     if not isinstance(items, list):
-        raise ValueError("supporters.json has an unexpected shape")
+        raise _supporters_refusal("supporters.json has an unexpected shape", "not_understood")
     names = _names(items)
     return [{"tier": "", "names": names}] if names else []
 
@@ -515,12 +567,40 @@ def _default_opener(url: str, timeout: float) -> bytes:
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 (fixed https URL)
         data = response.read(MAX_SUPPORTERS_BYTES + 1)
     if len(data) > MAX_SUPPORTERS_BYTES:
-        raise ValueError("supporters.json is larger than 512 KB")
+        raise _supporters_refusal("supporters.json is larger than 512 KB", "too_large")
     return data
 
 
+def _supporters_refusal(message: str, code: str) -> ValueError:
+    """One of the list's own failures: a ValueError, as before (its words go out as they did), that carries its code."""
+    error = ValueError(message)
+    error.supporters_code = code  # type: ignore[attr-defined]
+    return error
+
+
+def _supporters_failure(exc: BaseException) -> tuple[str, dict[str, Any]]:
+    """Why the supporters list could not be had, as a code and its values (#102): the page words it in its language. The
+    server answered an error (``http``, its status), the list took too long (``timed_out``), could not be reached
+    (``unreachable``), was too large (``too_large``) or was not understood (``not_understood``: not JSON, or not a list of
+    names); anything else is ``failed``."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return "http", {"status": exc.code}
+    own = getattr(exc, "supporters_code", None)
+    if isinstance(own, str):
+        return own, {}
+    reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+    if isinstance(reason, TimeoutError):
+        return "timed_out", {}
+    if isinstance(exc, OSError):
+        return "unreachable", {}
+    if isinstance(exc, ValueError):        # not JSON, or not UTF-8
+        return "not_understood", {}
+    return "failed", {}
+
+
 class _Supporters:
-    """One cached fetch of the supporters list. Failures are cached briefly and reported as text."""
+    """One cached fetch of the supporters list. A failure is cached briefly, as English text (``error``, for logs and
+    curl) and a code with its values (``code``, ``values``) that the page words (#102)."""
 
     def __init__(self, url: str, opener: Callable[[str, float], bytes],
                  clock: Callable[[], float]) -> None:
@@ -542,7 +622,9 @@ class _Supporters:
                 ttl = SUPPORTERS_TTL_S
             except Exception as exc:  # any failure: an empty list plus the reason, never a 500
                 log.warning("supporters list unavailable: %s", type(exc).__name__)
-                payload = {"supporters": [], "tiers": [], "error": f"{type(exc).__name__}: {str(exc)[:120]}"}
+                code, values = _supporters_failure(exc)
+                payload = {"supporters": [], "tiers": [], "error": f"{type(exc).__name__}: {str(exc)[:120]}",
+                           "code": code, "values": values}
                 ttl = SUPPORTERS_RETRY_S
             self._entry = (now + ttl, payload)
             return dict(payload, cached=False)
@@ -681,9 +763,9 @@ def _read_params(query: str, spec: Mapping[str, _Param]) -> dict[str, Any]:
     given: dict[str, str] = {}
     for name, text in pairs:
         if name not in spec:
-            raise _HttpError(400, f"unknown parameter: {name[:40]}")
+            raise _HttpError(400, f"unknown parameter: {name[:40]}", code="query_unknown", values={"name": name[:40]})
         if name in given:
-            raise _HttpError(400, f"repeated parameter: {name}")
+            raise _HttpError(400, f"repeated parameter: {name}", code="query_repeated", values={"name": name})
         given[name] = text
     values: dict[str, Any] = {}
     for name, param in spec.items():
@@ -691,9 +773,10 @@ def _read_params(query: str, spec: Mapping[str, _Param]) -> dict[str, Any]:
             try:
                 values[name] = param.parse(given[name])
             except ValueError as exc:
-                raise _HttpError(400, f"invalid {name}: {exc}") from None
+                raise _HttpError(400, f"invalid {name}: {exc}", code="query_invalid",
+                                 values={"name": name, "reason": str(exc)}) from None
         elif param.default is _REQUIRED:
-            raise _HttpError(400, f"missing parameter: {name}")
+            raise _HttpError(400, f"missing parameter: {name}", code="query_missing", values={"name": name})
         else:
             values[name] = param.default
     return values
@@ -1051,13 +1134,13 @@ class ApiServer:
                     self._send(req, exc.status, exc.message.encode("utf-8"), "text/plain; charset=utf-8",
                                headers, close=close)
                 else:
-                    self._send_json(req, exc.status, {"error": exc.message}, headers, close=close)
+                    self._send_json(req, exc.status, exc.body(), headers, close=close)
         except (ConnectionError, TimeoutError):   # BrokenPipe, Reset and Aborted are all ConnectionErrors
             log.debug("client closed the connection early")
         except Exception:  # a failing handler is a 500 and a log line, never a raised exception
             log.exception("API request failed: %s %s", method, req.path.split("?", 1)[0])
             try:
-                self._send_json(req, 500, {"error": "internal error"})
+                self._send_json(req, 500, _HttpError(500, "internal error").body())
             except OSError:   # the client is gone as well: nothing to tell it
                 log.debug("client closed the connection before the error reply")
 
@@ -1069,8 +1152,7 @@ class ApiServer:
         if path == "/":
             self._only(method, "GET")
             if not self._key_ok(target.query):
-                raise _HttpError(401, "This address needs the key the Claude Usage Monitor adds to it. "
-                                      "Open the dashboard from the monitor's tray icon.", plain=True)
+                raise _HttpError(401, self._key_page(), plain=True, code="key_page")
             self._send_index(req)
         elif path.startswith("/static/"):
             self._only(method, "GET")
@@ -1081,6 +1163,18 @@ class ApiServer:
             self._api(req, method, path, target.query)
         else:
             raise _HttpError(404, "not found")
+
+    def _key_page(self) -> str:
+        """The plain page for an address without its key, in the monitor's language (#102): no script reads it, so
+        Python words it. KEY_PAGE when the catalog lacks the key."""
+        try:
+            catalog = i18n.app_catalog(self._locale().language)
+        except Exception:  # an answer is owed whatever the locale does
+            log.exception("the key page's language could not be read")
+            return KEY_PAGE
+        if catalog.lookup("server.key_page") is None:
+            return KEY_PAGE
+        return str(catalog.text("server.key_page", {"app": APP_NAME}))
 
     def _host_allowed(self, req: _Handler) -> bool:
         host = (req.headers.get("Host") or "").strip().lower()
@@ -1424,9 +1518,10 @@ class ApiServer:
         for key, value in body.items():
             spec = SETTING_SPECS.get(key)
             if spec is None:
-                raise _HttpError(400, f"unknown setting: {str(key)[:40]}")
+                raise _HttpError(400, f"unknown setting: {str(key)[:40]}", code="unknown_setting",
+                                 values={"key": str(key)[:40]})
             if not spec.check(value):
-                raise _HttpError(400, f"invalid value for {key}")
+                raise _HttpError(400, f"invalid value for {key}", code="invalid_setting", values={"key": key})
             values[key] = value
         self._check_theme(values)
 
@@ -1445,7 +1540,8 @@ class ApiServer:
                 try:
                     self._settings.update(values)    # Settings' own rules, as a last line behind the specs
                 except ValueError as exc:
-                    raise _HttpError(400, str(exc)[:200]) from None
+                    raise _HttpError(400, str(exc)[:200], code="setting_refused", values={
+                        "key": exc.key, "value": exc.value} if isinstance(exc, SettingRefused) else {}) from None
             applied.update(values)
         self._notify_applied(applied)
         return applied
@@ -1477,12 +1573,14 @@ class ApiServer:
         self._read_body(req)
         callback = self._update_cb.get(operation)
         if callback is None:
-            raise _HttpError(501, f"update {operation} is not available")
+            raise _HttpError(501, f"update {operation} is not available", code="update_unavailable",
+                             values={"operation": operation})
         try:
             result = callback()
         except Exception:
             log.exception("update %s failed", operation)
-            raise _HttpError(500, f"update {operation} failed") from None
+            raise _HttpError(500, f"update {operation} failed", code="update_failed",
+                             values={"operation": operation}) from None
         self._send_json(req, 200, {"ok": True, "result": to_jsonable(result)})
 
     def _post_guard_resume(self, req: _Handler) -> None:
@@ -1505,12 +1603,12 @@ class ApiServer:
             raise _HttpError(400, 'action must be "install" or "remove"')
         callback = self._setup_cb.get(action)
         if callback is None:
-            raise _HttpError(501, f"setup {action} is not available")
+            raise _HttpError(501, f"setup {action} is not available", code="setup_unavailable", values={"action": action})
         try:
             result = callback()
         except Exception:
             log.exception("guard setup %s failed", action)
-            raise _HttpError(500, f"setup {action} failed") from None
+            raise _HttpError(500, f"setup {action} failed", code="setup_failed", values={"action": action}) from None
         finally:
             self._setup_status.clear()     # the next /api/guard looks again
         self._send_json(req, 200, to_jsonable(result))
@@ -1605,8 +1703,8 @@ class ApiServer:
         """The real setup, except in a dev instance: a test build never edits the user's Claude Code settings or
         registers itself with Claude Code, as it never touches the Run entry either (see __init__)."""
         if self._dev:
-            reason = ("This is a dev instance, so one-click setup is off: a test build never edits your "
-                      "Claude Code settings.")
+            reason = agent_setup.Note("This is a dev instance, so one-click setup is off: a test build never edits your "
+                                      "Claude Code settings.", "dev_instance", {"product": agent_setup.PRODUCT})
             return {"status": lambda: agent_setup.unavailable_status(reason),
                     "install": lambda: agent_setup.refused("install", reason),
                     "remove": lambda: agent_setup.refused("remove", reason)}
@@ -1615,12 +1713,13 @@ class ApiServer:
     def _setup_status_now(self) -> Any:
         getter = self._setup_cb.get("status")
         if getter is None:
-            return agent_setup.unavailable_status("Setup is not available here.")
+            return agent_setup.unavailable_status(agent_setup.Note("Setup is not available here.", "unavailable_here"))
         try:
             return to_jsonable(getter())
         except Exception:  # a status that fails must not break the page that asks for it
             log.exception("guard setup status unavailable")
-            return agent_setup.unavailable_status("The setup status could not be read right now.")
+            return agent_setup.unavailable_status(agent_setup.Note("The setup status could not be read right now.",
+                                                                   "status_unreadable"))
 
     def _current(self, key: str) -> Any:
         if key == "launch_on_startup":
