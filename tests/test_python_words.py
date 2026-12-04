@@ -55,6 +55,22 @@ def test_the_recorder_refuses_to_make_the_record_again() -> None:
         python_words.main(["--record"])
 
 
+def test_every_run_reads_the_records_windows_accent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """/api/themes sends Gates' "system" colours from this PC's Windows accent, and the page record's theme card holds them
+    as the record's PC had them: a run reads RECORD_ACCENT, never the PC's own (a CI runner's accent is another), and the
+    PC's comes back after."""
+    from usage_monitor import themes
+
+    monkeypatch.setattr(themes, "_platform_accent", lambda: "#0078d4")
+    with python_words.quiet_machine():
+        assert themes._system_accent(None) == python_words.RECORD_ACCENT
+        gates = themes.load_themes()["gates"]
+        system = themes.live_variant(gates, gates.variant("system-dark"))
+        pinned = themes.live_variant(gates, gates.variant("system-dark"), accent_provider=lambda: python_words.RECORD_ACCENT)
+        assert system == pinned
+    assert themes._system_accent(None) == "#0078d4"
+
+
 def test_python_says_what_the_record_holds(now: list[dict]) -> None:
     """Every case, run now, names the same branch (a route and status, an action, a format, a detail's code and values, a
     report's ids) and says the same English, line for line, as the record: the cases in the record's order."""

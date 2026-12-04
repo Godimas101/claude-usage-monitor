@@ -22,7 +22,8 @@ Every case runs the code in this process, on fakes, and asks it as the page or t
 - the supporters list's failures, /api/themes, the report ids (a seeded throwaway database, a fixed price table) and the
   guard's over items (agent/guard.py's evaluate).
 
-Paths of the temporary folder are written as made-up ones (C:\\Users\\demo\\...), so the answers are the same on every PC.
+Paths of the temporary folder are written as made-up ones (C:\\Users\\demo\\...), and the Windows accent is the record's
+(RECORD_ACCENT), so the answers are the same on every PC.
 Nothing here reads a real ~/.claude, runs a real claude, opens a window, writes the Run entry or leaves 127.0.0.1.
 
 The record holds each case's English, as [field, text] lines: setup lines, error texts, export errors and labels, status
@@ -808,14 +809,22 @@ def over_case() -> dict:
 
 # ── All of it ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+# The Windows accent the page record (page_words_english_python.json) was made under. /api/themes sends Gates' "system"
+# colours as applied (themes.live_variant), from this PC's accent, so every run reads this one instead: the answers are then
+# the same on every PC, a CI runner's included.
+RECORD_ACCENT = "#d0000c"
+
+
 @contextlib.contextmanager
 def quiet_machine() -> Iterator[None]:
-    """What a run must never touch: the Run entry (a stand-in that says it is off and refuses a change), and a dev shell's
-    USAGE_MONITOR_DEV_INSTANCE, which would make every server a dev one."""
+    """What a run must never touch: the Run entry (a stand-in that says it is off and refuses a change), a dev shell's
+    USAGE_MONITOR_DEV_INSTANCE, which would make every server a dev one, and this PC's Windows accent (RECORD_ACCENT's)."""
+    from usage_monitor import themes  # noqa: PLC0415  (the module the server's /api/themes imports)
+
     fake_startup = types.SimpleNamespace(is_enabled=lambda: False, set_enabled=os_error)
     dev = os.environ.pop(server.DEV_ENV, None)
     try:
-        with patched(server, "startup", fake_startup):
+        with patched(server, "startup", fake_startup), patched(themes, "_platform_accent", lambda: RECORD_ACCENT):
             yield
     finally:
         if dev is not None:
