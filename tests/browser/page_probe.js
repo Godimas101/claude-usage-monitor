@@ -29,6 +29,8 @@
 //                       settings,about, and help: the sign-in help, which #100's steps show on Limits)
 //   --shots all|narrow|none   which views of the widths step are shot (default narrow: the narrowest size; all: every size)
 //   --forms a,b         #100: only these of the forms record's cases in the widths and caps steps (default: each step's own list)
+//   --python a,b        #102: only these of #102's cases in the widths and record steps (default: PYTHON_WIDTH_CASES and
+//                       PYTHON_RECORD_CASES)
 //   --zone <tz>         the page's time zone (default UTC, where the records were made; another one shows which regions hang
 //                       on the zone, as WebView2 keeps the machine's)
 //   --record-charts <file>    the charts step writes English's charts as drawn to <file> (refused once it exists) in
@@ -154,6 +156,21 @@
 //           typed or decoded; the help is typed as Limits is.
 //   --zone  shows which regions hang on the time zone (the record step in another zone): the real-web-view test, in the
 //           machine's zone, compares the others.
+//
+// #102 adds Python's words, which the page now words by their codes outside English, and the answers tests/python_words.py
+// makes from every branch of the code that words them (run once a run, under tests/net_guard.py, into the output folder; each
+// case answered in the browser as tests/page_words.js answers it, --worlds python:<name>):
+//   widths  the routed status-offline state sends the data layer's detail (its code and values) beside its English, as the
+//           monitor does: outside English its banner words the detail (English's words where the language has none yet, with
+//           the language's clock), never shows the English it came with. Settings, in
+//           every language, also with the guard card holding Python's longest setup lines (PYTHON_WIDTH_CASES); and outside
+//           English each of the guard card's boxes (its notes and refusals) written as one word of 160 letters
+//           (guardStress) keeps it inside the box and the card.
+//   record  also PYTHON_RECORD_CASES, a case or more of each part of the page that reads Python's words (the guard card,
+//           the status line, the update lines, the statistics banners, the export line, About's supporters, the status
+//           detail, the theme cards and the sidebar, Cost's folders, the effort card, the odometer), every region the case
+//           keeps against tests/fixtures/page_words_english_python.json (text and attributes; its markup is the gated
+//           test_webui.py tests' to hold).
 //
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
@@ -440,6 +457,8 @@ async function judgeLongText(page, where) {
 
 // What the probe answers for a routed state (route), and what it does once the page has loaded (then).
 const DETAIL = 'Usage API unreachable (timed out); next try at 4:20 PM';
+// #102: DETAIL's code and values, as /api/state sends them beside it (the next try as the monitor's local clock)
+const DETAIL_CODE = { code: 'offline', values: { reason: 'timed_out', next_try: '16:20:00' } };
 const ROUTES = {
   'status-offline': {
     route: async (page) => {
@@ -450,6 +469,7 @@ const ROUTES = {
           const body = await res.json();
           body.state.status = 'offline';
           body.state.status_detail = DETAIL;
+          body.state.detail = DETAIL_CODE;
           return await r.fulfill({ response: res, body: JSON.stringify(body), headers: Object.assign({}, res.headers(), { etag: '' }) });
         } catch (e) {
           return undefined;                         // the page closed while the answer was on its way
@@ -568,6 +588,12 @@ async function widthsView(browser, server, lang, look, state, routed) {
     const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], routes: spec && spec.route ? (p) => spec.route(p, own) : null });
     try {
       if (spec && spec.then) { await spec.then(page, own, hash); }
+      if (state === 'status-offline' && lang !== 'en') {
+        // #102: outside English the banner words the detail's code (a language without the keys yet in English's words, its
+        // own clock), never the English it came with
+        const shown = await page.evaluate(() => [...document.querySelectorAll('#main .nm-msg')].map((m) => m.textContent).join(' | '));
+        if (!shown || shown.includes(DETAIL)) { fail(`widths/${lang}/${look}/${state}/${hash}: the offline banner reads "${shown}"`); }
+      }
       for (const size of SIZES) {
         await resize(page, size);
         const where = `widths/${lang}/${look}/${state}/${hash}/${sizeName(size)}`;
@@ -1703,13 +1729,14 @@ function judgeForms(where, lang, look, hash, w, f) {
  * widths step judges them, and formChecks(); the narrowest size shot whole. */
 async function formsView(browser, server, lang, look, state, hash, w) {
   const opts = { size: SIZES[0], wait: false };
-  if (w) { Object.assign(opts, { routes: formsRoutes(w), clipboard: w.clipboard, clock: w.now }); }
+  const py = w && w.keep ? { answers: JSON.parse(JSON.stringify(w.answers)) } : null;        // a case of #102's
+  if (w) { Object.assign(opts, { routes: py ? pythonRoutes(w, py) : formsRoutes(w), clipboard: w.clipboard, clock: w.now }); }
   const { context, page, errors } = await openPage(browser, server, look, hash, opts);
   const at = `widths/${lang}/${look}/${state}/${hash}`;
   try {
     await formsSettle(page);
     if (w) {
-      await formsSteps(page, w.steps);
+      await (py ? pythonSteps(page, w, hash, py) : formsSteps(page, w.steps));
       await formsSettle(page);
     }
     if (hash === 'settings' && look.startsWith('gates') && !(w && w.themesAnswer)) {
@@ -1727,6 +1754,7 @@ async function formsView(browser, server, lang, look, state, hash, w) {
       chipItems(m, lang, await page.evaluate(CHECKS.chips));
       judgeWidths(where, lang, look, state, hash, size, m);
       judgeForms(where, lang, look, hash, w, await page.evaluate(CHECKS.formChecks));
+      if (lang !== 'en' && hash === 'settings') { judgeGuardStress(where, await page.evaluate(CHECKS.guardStress, CHECKS.GUARD_WORD)); }
       if (SHOTS === 'all' || (SHOTS === 'narrow' && size === SIZES[SIZES.length - 1])) {
         await page.screenshot({ path: path.join(OUT, `widths-${lang}-${look}-${state.replace(':', '-')}-${hash}-${sizeName(size)}.png`), fullPage: true });
       }
@@ -1756,13 +1784,16 @@ async function formsWidthsLook(browser, server, lang, look, scenario) {
       await formsView(browser, server, lang, look, 'forms:' + name, hash, w);
     }
   }
+  if (FORM_PAGES.includes('settings')) {
+    for (const name of PYTHON_WIDTH_CASES) { await formsView(browser, server, lang, look, 'python:' + name, 'settings', pythonWorlds()['python:' + name]); }
+  }
 }
 
-/* A forms region as the browser draws it against the forms record's: text and attributes equal. */
-function judgeFormsRegions(where, got, want) {
+/* A forms region as the browser draws it against the forms record's (or #102's record's): text and attributes equal. */
+function judgeRecordRegions(where, got, want, record) {
   for (const name of Object.keys(want)) {
-    const text = FORMS_RECORD.strings[want[name][0]];
-    const attrs = FORMS_RECORD.strings[want[name][1]];
+    const text = record.strings[want[name][0]];
+    const attrs = record.strings[want[name][1]];
     if (!got[name]) { fail(`${where}: no region ${name}`); continue; }
     if (got[name].text !== text) { fail(`${where}: ${name} shows ${JSON.stringify(got[name].text).slice(0, 400)}, the record ${JSON.stringify(text).slice(0, 400)}`); }
     if (JSON.stringify(got[name].attrs) !== attrs) { fail(`${where}: ${name}'s attributes ${JSON.stringify(got[name].attrs).slice(0, 300)}, the record ${attrs.slice(0, 300)}`); }
@@ -1784,7 +1815,7 @@ async function formsCaseLook(browser, server, look, name, recorded, step) {
     await formsSettle(page);
     const want = FORMS_RECORD.views[name + '|' + look + '|' + recorded];
     if (!want) { fail(`${where}: the forms record has no view of it`); } else {
-      judgeFormsRegions(where, await page.evaluate(CHECKS.regions, [recorded, false, FORMS_KEPT[recorded]]), want);
+      judgeRecordRegions(where, await page.evaluate(CHECKS.regions, [recorded, false, FORMS_KEPT[recorded]]), want, FORMS_RECORD);
     }
     if (FORM_PAGES.includes(recorded)) {
       const sels = CHECKS.CSS_CAPS.filter(([, p]) => p === '*' || p === recorded).map(([sel]) => sel);
@@ -1856,10 +1887,189 @@ async function formsRoomsLook(browser, server, look, found) {
   await context.close();
 }
 
+// ── #102: Python's words ─────────────────────────────────────────────────────────────────────────────────────────────
+
+// The cases of #102's record (tests/fixtures/page_words_english_python.json, made on the small DOM from the code at ff2fa46)
+// the widths step shows on Settings in every language: the guard card with Python's longest setup lines (an unknown MCP entry
+// off the PATH, a cmd shim, another tool that would not go, Claude Code too old off the PATH, a settings file too large to
+// write back, an unknown entry left, a remove that failed, no claude with a broken settings file).
+const PYTHON_WIDTH_CASES = ['install-exists-unknown-off-path', 'install-cmd-shim', 'install-other-stuck', 'install-too-old-off-path',
+  'install-too-large', 'remove-too-large', 'remove-mcp-unknown-off-path', 'remove-mcp-failed', 'status-no-claude-invalid-json'];
+// The record step's: a case or more of each part of the page that reads Python's words. Not here: the three supporters
+// failures whose English the owner changed (#102's one approved difference: the gated G1 test applies it to the record).
+const PYTHON_RECORD_CASES = ['status-dev-instance', 'status-no-claude-invalid-json', 'install-fresh', 'install-updated', 'install-cmd-shim',
+  'install-exists-unknown-off-path', 'install-too-large', 'remove-mcp-failed', 'remove-no-claude', 'remove-other-left', 'guard-over',
+  'http-settings-refused', 'http-settings-theme', 'http-refresh-unavailable', 'http-resume-failed', 'http-setup-install-failed',
+  'http-internal@settings', 'http-update-check-failed', 'http-update-apply-unavailable', 'http-internal@update-skip',
+  'http-token@update-apply', 'http-stats-busy', 'http-stats-closed', 'http-stats-busy@stale', 'http-token@analytics', 'http-query-bad',
+  'export-saved-csv', 'export-write-failed', 'export-unreachable', 'http-export-busy', 'http-internal@supporters',
+  'detail-offline-timed-out', 'detail-offline-next', 'detail-refused-login', 'detail-rate-limited-next', 'detail-expired',
+  'detail-no-sign-in', 'themes', 'report-folders@folded', 'report-launch-folders', 'report-effort', 'report-comparisons@1'];
+const PYTHON_ONLY = list('python', '');
+if (PYTHON_ONLY.length) {
+  [PYTHON_WIDTH_CASES, PYTHON_RECORD_CASES].forEach((cases) => cases.splice(0, cases.length, ...cases.filter((name) => PYTHON_ONLY.includes(name))));
+}
+const PY_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'page_words_english_python.json');
+const PY_RECORD = fs.existsSync(PY_RECORD_FILE) ? JSON.parse(fs.readFileSync(PY_RECORD_FILE, 'utf8')) : { views: {}, strings: [] };
+
+let PY_WORLDS = null;
+/* #102's cases as tests/page_words.js answers them (--worlds python:<name>), from the answers tests/python_words.py makes now
+ * (under tests/net_guard.py: 127.0.0.1 only), written once a run to the output folder. */
+function pythonWorlds() {
+  if (!PY_WORLDS) {
+    const names = [...new Set([...PYTHON_WIDTH_CASES, ...PYTHON_RECORD_CASES])];
+    if (!names.length) { return (PY_WORLDS = {}); }
+    const answers = path.join(OUT, 'python_answers.json');
+    const made = spawnSync(process.env.PYTHON || 'python', [path.join(REPO, 'tests', 'net_guard.py'), '-m', 'tests.python_words', '--answers'],
+      { cwd: REPO, env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8' }), encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+    if (made.status !== 0) { throw new Error('tests/python_words.py --answers: ' + made.stderr.slice(-2000)); }
+    fs.writeFileSync(answers, made.stdout);
+    const run = spawnSync(process.execPath, [path.join(REPO, 'tests', 'page_words.js'), path.join(REPO, 'usage_monitor', 'webui'), '--worlds',
+      names.map((name) => 'python:' + name).join(','), '--python', answers], { cwd: REPO, env: Object.assign({}, process.env, { TZ: 'UTC' }),
+      encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024 });
+    if (run.status !== 0) { throw new Error('page_words.js --worlds python: ' + run.stderr); }
+    PY_WORLDS = JSON.parse(run.stdout);
+  }
+  return PY_WORLDS;
+}
+
+/* Routes that answer the page as tests/page_words.js's small server answers one of #102's cases: the case's state (the look's
+ * theme and the language from the dev server), each report (its answer in live.answers, which a step may change), the form
+ * pages' routes where the case has them (else the dev server's), the update buttons' answers, the export route's and the update
+ * status a 404 as the small server's. */
+function pythonRoutes(w, live) {
+  const settings = JSON.parse(JSON.stringify(w.state.settings));
+  return async (page) => {
+    await page.route('**/api/**', async (r) => {
+      const where = new URL(r.request().url()).pathname;
+      const post = r.request().method() === 'POST';
+      try {
+        if (where === '/api/state') {
+          const res = await r.fetch();
+          if (res.status() !== 200) { return await r.fulfill({ response: res }); }
+          const got = await res.json();
+          const body = JSON.parse(JSON.stringify(w.state));
+          body.theme = got.theme;
+          body.locale = got.locale;
+          body.settings = Object.assign(JSON.parse(JSON.stringify(settings)), { theme_id: got.settings.theme_id,
+            theme_variant: got.settings.theme_variant, theme_mode: got.settings.theme_mode });
+          return await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
+        }
+        if (where.startsWith('/api/analytics/')) {
+          const report = where.split('/').pop();
+          return w.reports[report] ? await answerWith(r, live.answers[report], w.reports[report]) : await r.continue();
+        }
+        if (where === '/api/themes') { return w.themesAnswer ? await answerWith(r, w.themesAnswer, null) : await r.continue(); }
+        if (where === '/api/refresh' && post) { return await answerWith(r, w.refreshAnswer, { ok: true }); }
+        if (where.startsWith('/api/update/') && post && w.python) {
+          return await answerWith(r, w.updateAnswers[where.split('/').pop()], { ok: true, result: {} });
+        }
+        if (where === '/api/update/status') { return await answerWith(r, { status: 404, body: { error: 'not found' } }, null); }
+        if (where === '/api/export') { return await answerWith(r, w.exportAnswer || { status: 404, body: { error: 'not found' } }, null); }
+        if (where === '/api/guard' && w.guard) { return await answerWith(r, w.guardAnswer, w.guard); }
+        if (where === '/api/guard/resume' && post && w.guard) { return await answerWith(r, w.resumeAnswer, { ok: true }); }
+        if (where === '/api/guard/setup' && post && w.guard) { return await answerWith(r, w.setupAnswer, w.setupResult); }
+        if (where === '/api/supporters' && w.supporters) { return await answerWith(r, w.supportersAnswer, w.supporters); }
+        if (where === '/api/settings' && post && w.settingsAnswer) { return await answerWith(r, w.settingsAnswer, null); }
+        if (where === '/api/settings' && post) {
+          const patch = JSON.parse(r.request().postData() || '{}');
+          Object.assign(settings, patch);
+          return await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, applied: patch, settings }) });
+        }
+        return await r.continue();
+      } catch (e) {
+        return undefined;                         // the page closed while the answer was on its way
+      }
+    });
+  };
+}
+
+/* One of #102's cases' steps on page hash, as tests/page_words.js takes them: the save dialog's answer (the app window's
+ * bridge, before the steps), every report's answer changed, the steps for this page, time moved on (the page's clock, as
+ * capsStatesLook moves it), and fills, changes and clicks as formsSteps does them. */
+async function pythonSteps(page, w, hash, live) {
+  if (Object.prototype.hasOwnProperty.call(w, 'bridge')) {
+    await page.evaluate((answer) => { window.pywebview = { api: { save_export: () => Promise.resolve(answer) } }; }, w.bridge);
+  }
+  const run = async (steps) => {
+    for (const s of steps) {
+      if (s.reports !== undefined) { Object.keys(w.reports).forEach((k) => { live.answers[k] = s.reports; }); }
+      if (s.byPage) { await run(s.byPage[hash] || []); }
+      if (s.advance) {
+        await page.clock.setFixedTime(new Date(Date.parse(w.now) + s.advance));
+        await page.waitForTimeout(4500);
+      }
+      if (s.fill || s.change || s.click) { await formsSteps(page, [s]); }
+    }
+  };
+  await run(w.steps);
+}
+
+/* Outside English, the guard card's boxes, each written as one word of 160 letters (guardStress): the word breaks (more than one
+ * line) and stays inside its box and the card (#98's rule: a word longer than its line breaks). A reading of no card, or of no
+ * note or no refusal, judged nothing and fails. */
+function judgeGuardStress(where, boxes) {
+  if (!boxes) { fail(`${where}/long word: no guard card was read`); return; }
+  for (const kind of ['callout', 'error']) {
+    if (!boxes.some((b) => b.box === kind)) { fail(`${where}/long word: no ${kind} box was read`); }
+  }
+  for (const b of boxes) {
+    if (b.out > 0.5 || b.card > 0.5) {
+      fail(`${where}/long word: one long word in a guard ${b.box} box${b.made ? ' (made for the reading)' : ''} runs ${b.out} px past it and ${b.card} px past the card`);
+    } else if (b.lines < 2) {
+      fail(`${where}/long word: one long word in a guard ${b.box} box takes ${b.lines} line: it did not break`);
+    }
+  }
+  result.guard[where] = boxes;
+}
+
+/* The record step's #102 cases in a look (English, the default window): each of a case's pages afresh, answered as the record
+ * was made, and every region the case keeps against #102's record, text and attributes (a chart's text as the statistics
+ * record's is judged: the browser may cut a label the small DOM did not, a note). */
+async function pythonRecordLook(browser, server, look) {
+  const all = pythonWorlds();
+  for (const name of PYTHON_RECORD_CASES) {
+    const w = all['python:' + name];
+    for (const hash of w.pages.filter((p) => ONLY.includes(p))) {
+      const live = { answers: JSON.parse(JSON.stringify(w.answers)) };
+      const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0], wait: false, routes: pythonRoutes(w, live),
+        clipboard: w.clipboard, clock: w.now });
+      const where = `record/${look}/python:${name}/${hash}`;
+      try {
+        await formsSettle(page);
+        await pythonSteps(page, w, hash, live);
+        await formsSettle(page);
+        if (look.startsWith('gates')) {
+          await page.waitForFunction(() => !!window.USAGE_MONITOR_THEME_FX, null, { timeout: 15000 }).catch(() => {});
+          await page.waitForTimeout(250);
+        }
+        const want = PY_RECORD.views[name + '|' + look + '|' + hash];
+        if (!want) { fail(`${where}: #102's record has no view of it`); } else {
+          const keep = w.keep[hash];
+          const kept = (region) => keep.some((k) => (k.endsWith('*') ? region.startsWith(k.slice(0, -1)) : region === k));
+          // on a statistics page each chart's text is a part of its own, judged as the statistics record's (judgeStatsRegion)
+          const stats = ['cost', 'efficiency', 'history'].includes(hash);
+          const got = Object.fromEntries(Object.entries(await page.evaluate(CHECKS.regions, [hash, !!w.chrome, '*', stats])).filter(([region]) => kept(region)));
+          if (!stats) { judgeRecordRegions(where, got, want, PY_RECORD); } else {
+            Object.keys(want).forEach((region) => judgeStatsRegion(where, region, got[region], PY_RECORD.strings[want[region][0]], PY_RECORD.strings[want[region][1]]));
+            const extra = Object.keys(got).filter((region) => !want[region]);
+            if (extra.length) { fail(`${where}: regions the record does not have: ${extra}`); }
+          }
+        }
+        result.record[where] = want ? Object.keys(want).length : 0;
+      } catch (e) {
+        fail(`${where}: ${String(e).split('\n')[0]}`);
+      }
+      if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+      await context.close();
+    }
+  }
+}
+
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
-  chartLangs: {}, cuts: [], ageGaps: [], forms: {} };
+  chartLangs: {}, cuts: [], ageGaps: [], forms: {}, guard: {} };
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -1903,7 +2113,10 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
           for (const look of LOOKS) {
             if (STEPS.includes('header') && PAGES.includes('overview')) { await headerLook(browser, server, lang, look); }
             if (STEPS.includes('clip') && lang !== 'fr' && PAGES.includes('overview')) { await clipLook(browser, server, lang, look); }
-            if (STEPS.includes('record') && lang === 'en') { await recordLook(browser, server, look); }
+            if (STEPS.includes('record') && lang === 'en') {
+              await recordLook(browser, server, look);
+              await pythonRecordLook(browser, server, look);                   // #102
+            }
             if (STEPS.includes('caps') && lang === 'en') {
               if (PAGES.length) { await capsStatesLook(browser, server, look); }
               await capsStatsStatesLook(browser, server, look);

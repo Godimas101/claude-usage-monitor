@@ -11,7 +11,10 @@
  *   node tests/page_words.js <webui folder> --worlds a,b     prints each named case's world (what its small server answers)
  *                                                            and steps, for tests/browser/page_probe.js to answer a real
  *                                                            browser the same way; forms:<name> names a case of FORMS_CASES
- *                                                            (#100), its world the forms record's, with the form pages' routes
+ *                                                            (#100), its world the forms record's, with the form pages' routes;
+ *                                                            python:<name> (with --python <answers.json>) a case of #102's
+ *                                                            record (pythonCases), with its routes, the update buttons' answers,
+ *                                                            the regions it keeps and whether it reads the header and sidebar
  *   node tests/page_words.js <webui folder> --stats          prints the statistics pages' views (#99): STATS_CASES, every card
  *                                                            of Cost & value, Efficiency and History with their top parts
  *   node tests/page_words.js <webui folder> --record-stats   writes tests/fixtures/page_words_english_stats.json from them, on
@@ -1642,14 +1645,20 @@ function unmarkedText(root) {
   return found;
 }
 
+let PY_CASES = null;            // --worlds' python:<name> cases, read once from the answers file
+
 async function main() {
   if (WORLDS) {
     const out = {};
     for (const name of WORLDS) {
       // a statistics case named as one of #98's ("live", "reports-pending") has its world: only its pages differ; a forms case
-      // (#100) is named forms:<name>, its world the forms record's (formsWorld, then the case's own)
+      // (#100) is named forms:<name>, its world the forms record's (formsWorld, then the case's own); a case of #102's record
+      // python:<name>, its world made from the answers file (--python)
       const forms = name.startsWith("forms:");
-      const c = (forms ? FORMS_CASES : CASES.concat(MORE_CASES, STATS_CASES)).filter((x) => x.name === (forms ? name.slice(6) : name))[0];
+      const python = name.startsWith("python:");
+      if (python && !PYTHON_ANSWERS) { throw new Error(name + " needs --python <answers.json>"); }
+      const c = python ? (PY_CASES = PY_CASES || pythonCases(PYTHON_ANSWERS)).filter((x) => x.name === name.slice(7))[0] :
+        (forms ? FORMS_CASES : CASES.concat(MORE_CASES, STATS_CASES)).filter((x) => x.name === (forms ? name.slice(6) : name))[0];
       if (!c) { throw new Error("no case " + name); }
       const w = world();
       if (forms) { formsWorld(w); }
@@ -1658,10 +1667,13 @@ async function main() {
         steps: c.steps || [], pages: c.pages, now: INPUTS.now };
       if (w.exportAnswer !== undefined) { out[name].exportAnswer = w.exportAnswer; }
       if (Object.prototype.hasOwnProperty.call(c, "bridge")) { out[name].bridge = c.bridge; }
-      if (forms) {
+      if (forms || python) {
         // the form pages' routes and their answers (null: as the small server answers by default), and the clipboard
         ["guard", "guardAnswer", "settingsAnswer", "resumeAnswer", "setupResult", "setupAnswer", "supporters", "supportersAnswer",
           "refreshAnswer", "themesAnswer", "clipboard"].forEach((k) => { out[name][k] = w[k] === undefined ? null : w[k]; });
+      }
+      if (python) {
+        Object.assign(out[name], { python: w.python, updateAnswers: w.updateAnswers, keep: c.keep, chrome: !!c.chrome });
       }
     }
     process.stdout.write(JSON.stringify(out));

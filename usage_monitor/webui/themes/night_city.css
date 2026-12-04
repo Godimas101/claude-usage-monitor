@@ -893,5 +893,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* #102, Settings: a theme's tagline (now in the page's language) wraps inside its card, and a word longer than its line
    breaks, with no hyphen and no "…" */
 :root:not(:lang(en)) .nm-theme small { overflow-wrap: break-word; }
+/* #102, Settings: a word longer than its line breaks in the guard card's boxes (its notes and refusals, Python's setup lines),
+   with no hyphen and no "…" */
+:root:not(:lang(en)) :is(.nm-callout, .nm-error) { overflow-wrap: break-word; }
 /* #100: the sign-in help's heading wraps (a banner's heading keeps one line in English), even where the pseudo-locale's fits */
 :root:not(:lang(en)) .nm-help > b { white-space: normal; overflow-wrap: break-word; }

@@ -19,6 +19,9 @@
  *                      how far its words sit inside the tab's top and bottom
  *   sentenceStress(w)  the first limit card's pace line, verdict and forecast each written as the one word w, read and put
  *                      back: how far each one's words run past the card
+ *   guardStress(w)     #102: each box of Settings' guard card (a note, .nm-callout, and a refusal, .nm-error, where Python's
+ *                      setup lines show) written as the one word w (GUARD_WORD), read and put back: how far each one's words
+ *                      run past the box and past the card, and how many lines they take
  *   rooms()            the room each constrained text has in the window: px, and about how many capitals fit
  *   chartText(tol)     each chart text in #main (#99) that runs past its chart or its card's content box, or over another
  *                      text of its chart, by more than CHART_TOLERANCE (its advance box: decision 1): [{chart, card, text,
@@ -50,8 +53,8 @@
  *                      and its words' box against the button: {selects: [{key, left, right, w}], accents: [{accent, text,
  *                      width, out, lines}], swatches} (GATES_ACCENTS: how many Gates shows)
  *
- * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(); header(), meterStress(), burnStress(), navStress(),
- * sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
+ * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(), and the guard boxes' test guardStress();
+ * header(), meterStress(), burnStress(), navStress(), sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
  * states, or compare with a record made in headless Chromium).
  */
 
@@ -893,6 +896,53 @@ function sentenceStress(word) {
   return out;
 }
 
+/* #102: one word of 160 letters, longer than any guard box's line holds at any of the three windows in any look (night_city's
+ * holds 150 at 1200 x 780, gates' 92 at 720 x 480; headless Chromium), and than the pseudo-locale's pad of a 250-letter line. */
+var GUARD_WORD = "AbcdefghijklmnopqrstuvwxyzAbcdefghijklmnopqrstuvwxyzAbcdefghijklmnopqrstuvwxyzAbcdefghijklmnopqrstuvwxyzAbcdefghijklmnopqrstuvwxyzAbcdefghijklmnopqrstuvwxyzAbcd";
+
+/* #102: Settings' guard card with each of its boxes (its notes, .nm-callout, and its refusals, .nm-error, where Python's setup
+ * lines show) written as one word far longer than a line, read, and put back (#98's rule: a word longer than its line breaks):
+ * how far each one's words run past the box and past the card, at either side, and how many lines they take (more than one: the
+ * word broke). A kind of box the card shows none of gets one of its own at the end of #guard-setup for the reading, taken out
+ * after. null: no guard card. */
+function guardStress(word) {
+  var card = document.querySelector('#main section[data-card="guard"] .nm-card-in');
+  var setup = card && card.querySelector("#guard-setup");
+  if (!setup) { return null; }
+  var made = [];
+  ["nm-callout", "nm-error"].forEach(function (cls) {
+    if (!card.querySelector("." + cls)) {
+      var el = document.createElement(cls === "nm-error" ? "p" : "div");
+      el.className = cls;
+      setup.appendChild(el);
+      made.push(el);
+    }
+  });
+  var boxes = Array.prototype.slice.call(card.querySelectorAll(".nm-callout, .nm-error"));
+  var kept = boxes.map(function (b) { return b.innerHTML; });
+  boxes.forEach(function (b) { b.textContent = word; });
+  var c = card.getBoundingClientRect();
+  var out = boxes.map(function (b) {
+    var range = document.createRange();
+    range.selectNodeContents(b);
+    var left = Infinity, right = -Infinity, tops = [];
+    Array.prototype.forEach.call(range.getClientRects(), function (q) {
+      if (q.width > 0) {
+        left = Math.min(left, q.left);
+        right = Math.max(right, q.right);
+        if (!tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); }
+      }
+    });
+    var r = b.getBoundingClientRect();
+    var past = function (box) { return isFinite(left) ? +Math.max(right - box.right, box.left - left, 0).toFixed(1) : 0; };
+    return { box: b.classList.contains("nm-error") ? "error" : "callout", made: made.indexOf(b) >= 0, out: past(r), card: past(c),
+      lines: tops.length };
+  });
+  boxes.forEach(function (b, i) { b.innerHTML = kept[i]; });
+  made.forEach(function (el) { el.parentNode.removeChild(el); });
+  return out;
+}
+
 /* The room each constrained text has in the window, as en.json's notes give it to translators (#98's owner question 1):
  * px, and about how many capitals of the element's font fit (its letter spacing included). nav: a tab's words, from their
  * left edge to the tab's padding; metas: an Overview card's meta beside its title (the row's width less the title and the
@@ -1048,6 +1098,6 @@ if (typeof module !== "undefined") {
     regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, CAPS_STATE_BOUND: CAPS_STATE_BOUND,
     CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, CAPS_STATE_BOUND_FORMS: CAPS_STATE_BOUND_FORMS, writeLines: writeLines,
     readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress,
-    sentenceStress: sentenceStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
+    sentenceStress: sentenceStress, GUARD_WORD: GUARD_WORD, guardStress: guardStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
     EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS, formChecks: formChecks };
 }

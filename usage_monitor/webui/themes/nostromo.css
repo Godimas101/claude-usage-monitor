@@ -615,7 +615,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* the pace chip in a limit card's facts, on the Overview's fixed rows: cut with "…" when it is wider than the column (a
    designed cut: app.js puts its word in its title and in the card's name) */
 :root:not(:lang(en)) .nm-grid .nm-row2 > .nm-facts > .nm-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-:root:not(:lang(en)) .nm-error { overflow-wrap: break-word; }     /* a word longer than the line breaks (mono is wide) */
+:root:not(:lang(en)) :is(.nm-callout, .nm-error) { overflow-wrap: break-word; }     /* a word longer than the line breaks (mono is
+   wide): in a refusal, and since #102 in a note (the guard card's boxes show Python's setup lines) */
 /* the header's one row: the data age gives way first, below the width where longer words leave Refresh no room (#98's
    review: a pseudo-locale bar needs 1048 px with its longest link word), then the brand mark (a pseudo-locale bar with no
    data age needs 860 px); under 800 px every language hides both already. Past that the link's words wrap (two lines fit

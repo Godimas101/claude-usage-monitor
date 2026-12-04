@@ -5439,7 +5439,8 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 # (exportLines()) written into its line. "forms" (#100): Settings' and About's regions (every card, by its data-card) and CSS
 # capitals at the first size, and on Settings the status lines (exportLines(STATUS_LINES)) written into its line. "run"
 # (#114): on each page, once the running update's block shows (Settings' or the banner's), the update texts with the run's
-# chips, sizes and line (readUpdate()).
+# chips, sizes and line (readUpdate()). "guard" (#102): on each page at each size, the page's language and the guard card's
+# boxes each written as GUARD_WORD (guardStress()).
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -5521,6 +5522,15 @@ def probe(window):
                     result["status"] = {"lines": lines, "said": ask(window, "writeLines(%s)" % json.dumps(
                         ["#set-status", [line["text"] for line in lines]]))}
                 results.append(result)
+        elif MODE == "guard":
+            for page in PAGES:
+                settled = open_page(window, page)
+                for width, height in SIZES:
+                    window.resize(width, height)
+                    time.sleep(1.0)
+                    results.append({"page": page, "size": [width, height], "settled": settled,
+                                    "lang": ask(window, "document.documentElement.lang"),
+                                    "stress": steady(window, "guardStress(GUARD_WORD)")})
         elif MODE == "run":
             for page in PAGES:
                 settled = open_page(window, page)
@@ -6808,6 +6818,78 @@ def test_settings_and_about_read_as_todays_english_in_the_real_web_view(tmp_path
         settings.close()
     assert [result["page"] for result in results] == FORM_PAGES
     problems = forms_caps_problems(look, results)
+    assert not problems, f"{look}: " + "; ".join(problems[:20])
+
+
+GUARD_WORD_LETTERS = 160                                             # page_checks.js's GUARD_WORD: longer than any box's line
+
+
+def guard_stress_problems(results: list[dict[str, Any]]) -> list[str]:
+    """What guardStress() (tests/browser/page_checks.js, #102) found in ``results`` (Settings at each size): a box of the guard
+    card (a note, a refusal) whose one long word runs past the box or past the card at either side, or takes one line (the word,
+    longer than any box's line, did not break: the box was not written, or it held the word whole, and judged nothing). A result
+    that read no guard card is one too, and so is a reading with no note or no refusal in it (it judged nothing of that kind)."""
+    problems = []
+    for result in results:
+        where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
+        boxes = result.get("stress")
+        if boxes is None:
+            problems.append(f"{where}: no guard card was read")
+            continue
+        for kind in ("callout", "error"):
+            if not any(box["box"] == kind for box in boxes):
+                problems.append(f"{where}: no {kind} box was read")
+        for box in boxes:
+            if box["out"] > 0.5 or box["card"] > 0.5:
+                problems.append(f"{where}: one long word in a guard {box['box']} box{' (made for the reading)' if box['made'] else ''} "
+                                f"runs {box['out']} px past it and {box['card']} px past the card")
+            elif box["lines"] < 2:
+                problems.append(f"{where}: one long word in a guard {box['box']} box takes {box['lines']} line: it did not break")
+    return problems
+
+
+def test_the_guard_stress_judge_finds_a_word_past_its_box() -> None:
+    """guard_stress_problems, without a window (#102): every box with its word inside, broken over lines, passes; a word past its
+    box or past the card, or on one line, fails once per box; a reading of no card, or one without a note or a refusal, fails. The word is page_checks.js's
+    GUARD_WORD (one word, GUARD_WORD_LETTERS letters), the probe reads it in its "guard" mode, and each look's sheet breaks a
+    longer word in both kinds outside English."""
+    fits = [{"box": "callout", "made": False, "out": 0, "card": 0, "lines": 3}, {"box": "error", "made": True, "out": 0.4, "card": 0, "lines": 2}]
+
+    def judge(boxes: list[dict[str, Any]] | None) -> list[str]:
+        return guard_stress_problems([{"page": "settings", "size": [720, 480], "stress": boxes}])
+
+    assert judge(fits) == []
+    assert len(judge([dict(fits[0], out=37.5, card=12.0), fits[1]])) == 1 and "37.5 px past it" in judge([dict(fits[0], out=37.5), fits[1]])[0]
+    assert len(judge([fits[0], dict(fits[1], card=3)])) == 1 and "(made for the reading)" in judge([fits[0], dict(fits[1], card=3)])[0]
+    assert judge([fits[0], dict(fits[1], lines=1)]) == ["settings 720x480: one long word in a guard error box takes 1 line: it did not break"]
+    assert judge(None) == ["settings 720x480: no guard card was read"]
+    assert judge(fits[:1]) == ["settings 720x480: no error box was read"] and judge([]) == [
+        "settings 720x480: no callout box was read", "settings 720x480: no error box was read"]
+    checks = PAGE_CHECKS.read_text(encoding="utf-8")
+    word = json.loads(re.search(r'^var GUARD_WORD = ("[^"]*");$', checks, re.M).group(1))
+    assert len(word) == GUARD_WORD_LETTERS and word.isalpha()
+    assert '"stress": steady(window, "guardStress(GUARD_WORD)")' in _PAGE_PROBE
+    for theme_id in ("nostromo", "night_city", "gates"):
+        sheet = (Path(__file__).resolve().parents[1] / "usage_monitor" / "webui" / "themes" / f"{theme_id}.css").read_text(encoding="utf-8")
+        assert re.search(r"^:root:not\(:lang\(en\)\) :is\(\.nm-callout, \.nm-error\) \{ overflow-wrap: break-word; \}", sheet, re.M), theme_id
+
+
+@ui_only
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_the_guard_boxes_break_a_long_word_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, look: str) -> None:
+    """#102: Python's setup lines are in the page's language in the guard card's boxes (its notes and its refusals), and a
+    language may hold a word longer than a box's line. In WebView2, outside English (the pseudo-locale), the dev server's guard
+    scenario, Settings at the three windows: each box written as one word of GUARD_WORD_LETTERS letters, longer than its line,
+    keeps it inside the box and the card (guard_stress_problems: #98's rule, wrap first: the word breaks)."""
+    server, settings = held_server(tmp_path, monkeypatch, look, "pseudo", scenario="guard")
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "guard", OVERFLOW_SIZES, ["settings"])
+    finally:
+        server.stop()
+        settings.close()
+    assert len(results) == len(OVERFLOW_SIZES) and all(result["lang"] == "pseudo" for result in results), results
+    problems = guard_stress_problems(results)
     assert not problems, f"{look}: " + "; ".join(problems[:20])
 
 
