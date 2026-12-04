@@ -110,15 +110,18 @@ UPDATE_RUNS: tuple[str, ...] = ("downloading", "unknown", "connecting", "checkin
 # The monitor's answers to the update buttons (#97): one update-said pass each, in "normal".
 UPDATE_SAID: tuple[str, ...] = ("found", "none", "unchecked", "error", "internal", "unavailable", "token", "http", "lost", "hang")
 # The statuses the dev server's scenarios never show (#98): one status pass each, in "normal", with the detail the data
-# layer words for it (details.english; the next try five minutes after the scan's moment, as the usage API's clock writes
-# it). The detail is the data layer's English, which #102 words: these four are the only English the passes add.
+# layer sends for it, as /api/state does: its English (status_detail, details.english; the next try five minutes after the
+# scan's moment, as the usage API's clock writes it) and its code and values (detail), which the page words (#102).
 _NEXT_TRY = (SCAN_NOW + timedelta(minutes=5)).strftime("%H:%M:%S")
-STATUS_DETAILS: dict[str, str] = {
-    "offline": details.english(details.offline("timed_out").with_next_try(_NEXT_TRY)),
-    "rate_limited": details.english(details.Detail(details.RATE_LIMITED).with_next_try(_NEXT_TRY)),
-    "paused": details.english(details.Detail(details.PAUSED)),
-    "loading": details.english(details.Detail(details.LOADING)),
+_STATUS_DETAIL_OF: dict[str, details.Detail] = {
+    "offline": details.offline("timed_out").with_next_try(_NEXT_TRY),
+    "rate_limited": details.Detail(details.RATE_LIMITED).with_next_try(_NEXT_TRY),
+    "paused": details.Detail(details.PAUSED),
+    "loading": details.Detail(details.LOADING),
 }
+STATUS_DETAILS: dict[str, str] = {code: details.english(detail) for code, detail in _STATUS_DETAIL_OF.items()}
+STATUS_DETAIL_CODES: dict[str, dict[str, Any]] = {code: {"code": detail.code, "values": dict(detail.values)}
+                                                  for code, detail in _STATUS_DETAIL_OF.items()}
 # #98's passes besides the statuses: the link lost, the figures old, and the Gates theme (english_scan.js says what each does).
 # Since #99 they and the status passes open Cost & value, Efficiency and History too; since #100 the Gates pass opens Settings
 # and About as well and presses the theme picker's buttons.
@@ -668,7 +671,8 @@ def scan_dashboard(scenario: str, passes: Sequence[str], folder: Path) -> dict[s
     try:
         server.start()
         run = subprocess.run([node, str(SCAN_JS), str(WEBUI), server.url, str(int(SCAN_NOW.timestamp() * 1000)),
-                              json.dumps(list(passes)), json.dumps(STATUS_DETAILS)], env={**os.environ, "TZ": NODE_TZ},
+                              json.dumps(list(passes)), json.dumps(STATUS_DETAILS), json.dumps(STATUS_DETAIL_CODES)],
+                             env={**os.environ, "TZ": NODE_TZ},
                              capture_output=True,
                              encoding="utf-8", timeout=1200, check=False, creationflags=NO_WINDOW)
     finally:

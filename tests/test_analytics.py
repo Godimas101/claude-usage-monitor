@@ -337,7 +337,7 @@ def test_by_project_folds_everything_past_fifteen_into_other():
     assert rows[0]["project"] == "p16" and rows[0]["cost_usd"] == pytest.approx(68.0)
     assert rows[14]["project"] == "p02" and rows[14]["cost_usd"] == pytest.approx(12.0)
     other = rows[15]
-    assert other["project"] == "other" and other["name"] == "Other"
+    assert other["project"] == "other" and other["name"] is None          # an id: the page words it (#102)
     assert other["requests"] == 2 and other["tokens"] == 3 * M
     assert other["cost_usd"] == pytest.approx(12.0)
     assert other["share"] == pytest.approx(12.0 / 612.0)
@@ -1163,7 +1163,7 @@ def test_by_folder_finds_the_repository_of_each_working_directory(tmp_path, monk
     assert len(by_project) == 1                                      # by_project hides the split
     assert [(r["folder"], r["name"], r["requests"], r["cost_usd"]) for r in rows] == [
         (str(repo), "repo", 4, pytest.approx(18.0)),                 # its worktree's work is the repo's
-        ("(unknown)", "(unknown)", 1, pytest.approx(4.0)),           # equal cost: ordered by folder
+        ("(unknown)", None, 1, pytest.approx(4.0)),                  # equal cost: ordered by folder; an id, no name (#102)
         (str(plain), "inner", 1, pytest.approx(4.0)),                # no .git anywhere: the cwd itself
     ]
     assert set(rows[0]) == {"folder", "name", "requests", "tokens", "cost_usd", "share"}
@@ -1261,7 +1261,7 @@ def test_temp_directories_collapse_to_one_folder():
                      for i, cwd in enumerate(cwds)], PRICING)
     rows = folder_rows(store)
     store.close()
-    assert [(r["folder"], r["name"], r["requests"]) for r in rows] == [("(temp)", "(temp)", 5)]
+    assert [(r["folder"], r["name"], r["requests"]) for r in rows] == [("(temp)", None, 5)]     # an id, no name (#102)
     assert an._folder_of("C:\\Users\\someone\\AppData\\Local\\Tempo\\x") != "(temp)"   # whole segments only
     assert an._folder_of("C:\\Users\\someone\\AppData\\Roaming\\Temp") != "(temp)"
 
@@ -1292,7 +1292,7 @@ def test_by_folder_folds_everything_past_fifteen_into_other(monkeypatch):
     assert rows[0]["folder"] == "C:/work/p16" and rows[0]["name"] == "p16"
     assert rows[14]["cost_usd"] == pytest.approx(12.0)
     other = rows[15]
-    assert (other["folder"], other["name"], other["requests"]) == ("other", "Other", 2)
+    assert (other["folder"], other["name"], other["requests"]) == ("other", None, 2)          # an id, no name (#102)
     assert other["cost_usd"] == pytest.approx(12.0) and other["tokens"] == 3 * M
     assert other["share"] == pytest.approx(12.0 / 612.0)
 

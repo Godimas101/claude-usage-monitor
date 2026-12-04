@@ -96,7 +96,7 @@ function stateWith(extra) {
 
 function readAll(name) {
   const P = load(name);
-  const out = { setup: [], http: [], export: [], detail: [], supporters: [], over: [], themes: [], codes: {} };
+  const out = { setup: [], http: [], export: [], detail: [], supporters: [], over: [], themes: [], reports: [], codes: {} };
   for (const c of ANSWERS.cases) {
     const a = c.answer;
     if (c.kind === "setup-status" || c.kind === "setup" || c.kind === "uninstall") {
@@ -131,6 +131,13 @@ function readAll(name) {
       const withModel = a.over.map(P.overLine);
       const withNeither = a.over.map((item) => Object.assign({}, item, { model: undefined })).map(P.overLine);
       out.over.push({ case: c.name, items: a.over, withCard, withModel, withNeither });
+    } else if (c.kind === "report" && (c.part === "by_folder" || c.part === "by_project")) {
+      const key = c.part === "by_folder" ? "folder" : "project";
+      // the first eleven rows and the folded one, as a chart of twelve shows them
+      const rows = a.slice(0, 11).concat(a.slice(-1));
+      P.breakdownList(rows, key, key === "folder" ? "folder" : "launch").list.forEach((item, i) => {
+        out.reports.push({ part: c.part, id: rows[i][key], given: rows[i].name, label: item.label, tip: item.tip, name: item.name });
+      });
     } else if (c.kind === "themes") {
       a.themes.forEach((t) => {
         const line = P.taglineLine(t);

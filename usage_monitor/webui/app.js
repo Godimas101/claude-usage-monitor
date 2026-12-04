@@ -3673,11 +3673,27 @@
 
   /* A breakdown's rows for the bar chart: a name (a model, a folder: data, as written, marked as a name off English) or the
    * page's own word for a row with none, its cost and share, and its tip. */
+  // A row the report names by an id, not a name (#102): the folded rest, a folder unknown or temporary. A word of the page's,
+  // never a name; one literal key a line.
+  var ROW_WORDS = {
+    other: function () { return t("cost.breakdown.other"); },
+    "(unknown)": function () { return t("cost.breakdown.unknown"); },
+    "(temp)": function () { return t("cost.breakdown.temp"); }
+  };
+
+  /* The page's word for a breakdown row's id, or "" for a row with a name of its own (a model, a folder). */
+  function rowWord(r) {
+    var id = r.model ? "" : r.folder !== undefined ? r.folder : r.project;
+    return typeof id === "string" && Object.prototype.hasOwnProperty.call(ROW_WORDS, id) && (id !== "(unknown)" || r.folder !== undefined)
+      ? ROW_WORDS[id]() : "";
+  }
+
   function breakdownList(rows, key, noun) {
     var list = rows.slice(0, 12).map(function (r) {
       var share = (num(r.share) || 0) * 100;
       var where = r.folder || r.project || "";
-      var name = r.name || r.model || "";
+      var word = rowWord(r);
+      var name = word || r.name || r.model || "";
       return {
         label: name || t("cost.breakdown.unknown"), value: num(r.cost_usd) || 0, text: fmtUsd(r.cost_usd) + " · " + fmtPct(share),
         tip: where && noun === "folder"
@@ -3685,7 +3701,7 @@
             tokens: fmtCount(r.tokens), where: where })
           : tPlural("cost.breakdown.tip", countOf(r.requests), { name: name, cost: fmtUsdExact(r.cost_usd), share: fmtPct(share, 1), count: fmtInt(r.requests),
             tokens: fmtCount(r.tokens) }),
-        name: !!name && I18N.language !== "en"
+        name: !!name && !word && I18N.language !== "en"
       };
     });
     return { list: list, more: Math.max(0, rows.length - list.length) };
@@ -4004,9 +4020,11 @@
     });
     // The effort levels as Claude Code names them, its setting's own values (low, medium, high, xhigh): names, as written, marked
     // as names off English (#99's owner question 1, its default).
+    // The report's own id "default" (requests with no level set) is a word of the page's (#102), never a name.
     var effort = (d.effort || []).map(function (x) {
-      return { label: x.effort, value: num(x.cost_usd) || 0, text: fmtUsd(x.cost_usd), name: named,
-        tip: tPlural("efficiency.effort.tip", countOf(x.requests), { effort: x.effort, cost: fmtUsdExact(x.cost_usd), count: fmtInt(x.requests) }) };
+      var level = x.effort === "default" ? t("efficiency.effort.default") : x.effort;
+      return { label: level, value: num(x.cost_usd) || 0, text: fmtUsd(x.cost_usd), name: named && x.effort !== "default",
+        tip: tPlural("efficiency.effort.tip", countOf(x.requests), { effort: level, cost: fmtUsdExact(x.cost_usd), count: fmtInt(x.requests) }) };
     });
     add("effort", function () {
       return card({
@@ -7161,8 +7179,11 @@
       var tip = accentTipLine(a);
       var short = full ? null : accentShortLine(a);
       var other = [tip, short].filter(function (line) { return line && line.lang && line.lang !== I18N.language; })[0];
+      // a variant's name (Nostromo's) or its cut (Night City's, a colour Gates' words do not name) is a name outside English (#102)
+      var named = I18N.language !== "en" && (full || !Object.prototype.hasOwnProperty.call(ACCENT_SHORT, a));
       return '<button type="button" data-accent="' + esc(a) + '" class="' + (a === active ? "on" : "") + '" aria-pressed="' + (a === active ? "true" : "false") +
-        '" title="' + esc(tip.text) + '"' + (other ? lineLangAttr(other.lang) : "") + ">" + esc(full ? accentLabel(meta, a) : short.text) + "</button>";
+        '" title="' + esc(tip.text) + '"' + (other ? lineLangAttr(other.lang) : "") + (named ? ' translate="no"' : "") + ">" +
+        esc(full ? accentLabel(meta, a) : short.text) + "</button>";
     }).join("");
     if (box.getAttribute("data-sig") !== html) {
       box.setAttribute("data-sig", html);

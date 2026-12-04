@@ -177,7 +177,8 @@ def test_the_update_said_passes_reach_every_outcome(tmp_path: Path) -> None:
 def test_the_status_passes_show_only_pseudo_and_102s_details(tmp_path: Path) -> None:
     """#98: the passes for the statuses no scenario shows, a link that is lost, figures gone old and the Gates theme. Each shows
     its own words in the pseudo-locale (the header's link word, the old figures' banner, Gates' own link word, in the Gates
-    theme), and the only English they add to the record is #102's: the four status details the data layer words."""
+    theme). Since #102 the status detail too: the page words the detail the data layer sends beside its English, so none of
+    the four English details shows and the passes add no English to the record."""
     node()
     english = json.loads((english_left.WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     statuses = [f"status:{code}" for code in english_left.STATUS_DETAILS]
@@ -193,7 +194,9 @@ def test_the_status_passes_show_only_pseudo_and_102s_details(tmp_path: Path) -> 
 
     for code, detail in english_left.STATUS_DETAILS.items():
         assert shows(f"status:{code}", P(english[f"header.link.{code}"])), code
-        assert shows(f"status:{code}", detail), code
+        assert not shows(f"status:{code}", detail), code
+        lead = {"offline": "status.detail.offline_next", "rate_limited": "status.detail.rate_limited_next"}.get(code, f"status.detail.{code}")
+        assert shows(f"status:{code}", P(english[lead]).split("{")[0]), code
     assert shows("link-lost", P(english["header.link.lost"]))
     assert shows("reports-stale", P(english["banner.stats.old_title"]))
     gates = by_pass.get("gates", [])
@@ -202,9 +205,8 @@ def test_the_status_passes_show_only_pseudo_and_102s_details(tmp_path: Path) -> 
     found = set(scan_english(result))
     four = {entry(text) for text in english_left.STATUS_DETAILS.values()}
     recorded = set(english_left.recorded()["dashboard"])
-    assert four <= found, sorted(four - found)
-    assert four <= recorded, sorted(four - recorded)
-    assert found - four <= recorded, f"English these passes add besides #102's details: {sorted(found - four - recorded)}"
+    assert not four & found and not four & recorded, sorted(four & (found | recorded))
+    assert found <= recorded, f"English these passes add: {sorted(found - recorded)}"
 
 
 @ui_only
@@ -214,7 +216,7 @@ def test_the_statistics_passes_show_only_pseudo_and_102s(tmp_path: Path) -> None
     the pseudo-locale; in the stale pass, after Refresh, the old figures' banner; in Gates, the Gates theme. Each export pass
     shows its line's pseudo words, and the export line's data English (DATA_ENGLISH: the browser's "Failed to fetch", decision
     6, and the save dialog's Python error) shows as it came, marked as data (lang="en" translate="no", as a path), so the
-    scan skips it. The only English these passes add to the record is #102's four status details."""
+    scan skips it. They add no English to the record: #102 words the four status details."""
     node()
     english = json.loads((english_left.WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     statuses = [f"status:{code}" for code in english_left.STATUS_DETAILS]
@@ -254,10 +256,9 @@ def test_the_statistics_passes_show_only_pseudo_and_102s(tmp_path: Path) -> None
         marked = '<span class="nm-path" lang="en" translate="no">' + html.escape(text, quote=False) + "</span>"
         assert shows(name, P(english["history.export.failed"]).split("{")[0]) and any(marked in snap["body"] for snap in snaps[name]), name
     found = set(scan_english(result))
-    four = {entry(text) for text in english_left.STATUS_DETAILS.values()}
     recorded = set(english_left.recorded()["dashboard"])
     assert not {entry(text) for text in english_left.DATA_ENGLISH.values()} & found
-    assert found - four <= recorded, f"English these passes add besides #102's details: {sorted(found - four - recorded)}"
+    assert found <= recorded, f"English these passes add: {sorted(found - recorded)}"     # #102 words the status details
 
 
 @ui_only
@@ -471,12 +472,14 @@ def test_the_export_passes_are_the_scans_own() -> None:
     assert set(english_left.DATA_ENGLISH) <= {f"export:{answer}" for answer in english_left.EXPORT_ANSWERS}
 
 
-def test_the_status_details_are_the_data_layers_and_on_record() -> None:
-    """#98's status passes show the detail the data layer words for each status (details.english; the dashboard shows it as
-    given until #102 words the codes), and the record holds the four as the dashboard's English, digits folded."""
+def test_the_status_details_are_the_data_layers_and_off_the_record() -> None:
+    """#98's status passes send the detail the data layer gives each status: its English (details.english) and, since #102,
+    its code and values beside it, which the page words, so the record holds none of the four any more."""
     from usage_monitor.data import details
 
-    assert set(english_left.STATUS_DETAILS) == {"offline", "rate_limited", "paused", "loading"}
+    assert set(english_left.STATUS_DETAILS) == set(english_left.STATUS_DETAIL_CODES) == {"offline", "rate_limited", "paused", "loading"}
+    for code, sent in english_left.STATUS_DETAIL_CODES.items():
+        assert details.english(details.Detail(sent["code"], sent["values"])) == english_left.STATUS_DETAILS[code], code
     assert english_left.STATUS_DETAILS["paused"] == details.english(details.Detail(details.PAUSED))
     assert english_left.STATUS_DETAILS["loading"] == details.english(details.Detail(details.LOADING))
     offline, limited = details.offline("timed_out"), details.Detail(details.RATE_LIMITED)
@@ -484,7 +487,7 @@ def test_the_status_details_are_the_data_layers_and_on_record() -> None:
     assert english_left.STATUS_DETAILS["rate_limited"].startswith(details.english(limited) + "; next try at ")
     recorded = set(english_left.recorded()["dashboard"])
     for text in english_left.STATUS_DETAILS.values():
-        assert entry(text) in recorded and english([text]), text
+        assert entry(text) not in recorded and english([text]), text
 
 
 def test_the_record_holds_sorted_entries_each_of_them_english() -> None:
@@ -737,15 +740,13 @@ def test_the_statistics_pages_names_are_the_dev_servers_report_names() -> None:
     assert "/compact" in i18n.COMMANDS
 
 
-def test_the_effort_mix_keeps_only_102s_default_as_english() -> None:
+def test_the_effort_mix_keeps_no_english_default() -> None:
     """#99 moved the effort mix's tip into the catalog (efficiency.effort.tip): its levels are names, but the report names the
-    requests with no level "default", the report's own English, which #102 words. So the record holds those tips with the tip
-    in the pseudo-locale: the English in them is that one word alone."""
-    lines = [line for line in english_left.recorded()["dashboard"] if line.startswith("[default: ")]
-    assert lines
-    names = (PRODUCT, *english_left.dashboard_names())
-    for line in lines:
-        assert english([line], names) == {line} and english([line.replace("default", " ", 1)], names) == set(), line
+    requests with no level "default", the report's own id, which #102 words (efficiency.effort.default). So the record holds
+    no effort row or tip with that English in it; the levels Claude Code names stay names."""
+    recorded = english_left.recorded()["dashboard"]
+    assert not [line for line in recorded if line == "default" or line.startswith("[default: ")]
+    assert english(["[default: x]"]) == {"[default: x]"}                   # the scan would still see the word
 
 
 def test_the_widget_half_draws_in_the_pseudo_locale_and_reads_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:

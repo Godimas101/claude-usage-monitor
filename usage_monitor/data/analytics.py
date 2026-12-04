@@ -471,15 +471,15 @@ def _project_rows(totals: dict[str, list[float]], cwds: dict[str, Counter]) -> l
     rest = [item for _, item in ranked[TOP_PROJECTS:]]
     if rest:
         folded = [sum(values) for values in zip(*rest)]
-        rows.append(_row({"project": "other", "name": "Other"}, int(folded[0]), folded[2],
+        rows.append(_row({"project": "other", "name": None}, int(folded[0]), folded[2],     # an id: the page words it
                          folded[1], grand))
     return rows
 
 
 _FOLDER_CACHE: dict[str | None, str] = {}   # request cwd -> folder; filled lazily, cleared when large
 _FOLDER_CACHE_MAX = 4096
-TEMP_FOLDER = "(temp)"
-UNKNOWN_FOLDER = "(unknown)"
+TEMP_FOLDER = "(temp)"          # ids of a folder row with no folder of its own: the page words them (#102), so the row
+UNKNOWN_FOLDER = "(unknown)"    # has no name
 _APPDATA_TEMP = "\\appdata\\local\\temp\\"
 
 
@@ -497,11 +497,12 @@ def _by_folder(groups: Sequence[tuple]) -> list[dict]:
     rows = []
     for key, item in ranked[:TOP_FOLDERS]:
         folder = min(spelled[key].items(), key=lambda spelling: (-spelling[1], spelling[0]))[0]
-        rows.append(_row({"folder": folder, "name": _folder_name(folder)}, int(item[0]), item[2], item[1], grand))
+        name = None if folder in (TEMP_FOLDER, UNKNOWN_FOLDER) else _folder_name(folder)
+        rows.append(_row({"folder": folder, "name": name}, int(item[0]), item[2], item[1], grand))
     rest = [item for _, item in ranked[TOP_FOLDERS:]]
     if rest:
         folded = [sum(values) for values in zip(*rest)]
-        rows.append(_row({"folder": "other", "name": "Other"}, int(folded[0]), folded[2],
+        rows.append(_row({"folder": "other", "name": None}, int(folded[0]), folded[2],     # an id: the page words it
                          folded[1], grand))
     return rows
 
@@ -940,12 +941,9 @@ def history_report(store: Store, *, now: datetime, tz: tzinfo | None = None,
         "total_tokens": total.total_tokens, "output_tokens": total.output,
         "requests": total.requests, "cost_usd": total.cost_usd,
         "comparisons": [
-            {"key": "war_and_peace", "label": "War and Peace (copies)",
-             "value": total.output / 783_000},
-            {"key": "britannica", "label": "Encyclopaedia Britannica (sets)",
-             "value": total.total_tokens / 58_700_000},
-            {"key": "page_stack_m", "label": "Stack of printed pages (m)",
-             "value": total.output * 0.75 / 500 * 0.0001},
+            {"key": "war_and_peace", "value": total.output / 783_000},          # the page words each by its key (#102)
+            {"key": "britannica", "value": total.total_tokens / 58_700_000},
+            {"key": "page_stack_m", "value": total.output * 0.75 / 500 * 0.0001},
         ],
     }
     return _clean({

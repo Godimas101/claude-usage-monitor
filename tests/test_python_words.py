@@ -247,7 +247,7 @@ def test_the_python_record_is_whole(source: str, now: list[dict]) -> None:
     ids = {case["part"]: case["ids"] for case in cases if case["kind"] == "report"}
     assert {"other", analytics.UNKNOWN_FOLDER, analytics.TEMP_FOLDER} <= set(ids["by_folder"]) and "other" in ids["by_project"]
     assert "default" in ids["effort"] and "'default'" in Path(analytics.__file__).read_text(encoding="utf-8")
-    assert ids["comparisons"] == re.findall(r'\{"key": "([a-z_]+)", "label"', Path(analytics.__file__).read_text(encoding="utf-8"))
+    assert ids["comparisons"] == re.findall(r'\{"key": "([a-z_]+)", ', Path(analytics.__file__).read_text(encoding="utf-8"))
     # each theme file's name, tagline and variant names
     themes = [case for case in cases if case["kind"] == "themes"]
     assert len(themes) == 1

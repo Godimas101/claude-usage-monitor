@@ -64,13 +64,14 @@
 const vm = require("vm");
 const D = require("./mini_dom.js");
 
-const [, , webui, pageUrl, nowArg, passesArg, detailsArg] = process.argv;
+const [, , webui, pageUrl, nowArg, passesArg, detailsArg, detailCodesArg] = process.argv;
 const NOW = Number(nowArg);
 if (!webui || !pageUrl || !Number.isFinite(NOW)) {
   throw new Error("usage: node tests/english_scan.js <webui folder> <page URL> <now in ms> <passes as JSON>");
 }
 const PASSES = JSON.parse(passesArg || '["installed"]');
 const DETAILS = JSON.parse(detailsArg || "{}");          // each status pass's detail, as the data layer words it
+const DETAIL_CODES = JSON.parse(detailCodesArg || "{}");  // and its code and values, which the page words (#102)
 const flags = { failing: false };                        // reports-stale: the reports fail from the moment this is set
 const page = new URL(pageUrl);
 if (page.hostname !== "127.0.0.1") {
@@ -161,7 +162,8 @@ function rulesFor(pass) {
     }
     if (pass.startsWith("status:") && api === "/api/state") {
       const code = pass.slice("status:".length);
-      return state((data) => ({ dev: false, state: Object.assign(data.state, { status: code, status_detail: DETAILS[code] }) }));
+      return state((data) => ({ dev: false, state: Object.assign(data.state, { status: code, status_detail: DETAILS[code],
+        detail: DETAIL_CODES[code] || data.state.detail }) }));
     }
     if (pass === "link-lost" && api === "/api/state") {
       return "fail";

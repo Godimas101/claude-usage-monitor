@@ -349,3 +349,21 @@ def test_a_supporters_list_too_large_is_its_own_code(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(server.urllib.request, "urlopen", lambda request, timeout=0: Huge())
     answer = server._Supporters("https://example.com/supporters.json", server._default_opener, Clock()).get()
     assert (answer["code"], answer["error"]) == ("too_large", "ValueError: supporters.json is larger than 512 KB")
+
+
+# ── G11: the reports name no row by a word of their own ──────────────────────────────────────────────────────────────
+
+def test_the_reports_name_no_row_in_english(now: list[dict]) -> None:
+    """#102: the reports name no row with an English word of their own: the folded rest ("other"), a folder unknown or
+    temporary are ids with no name, which the page words; the effort level of no setting is the id "default"; the odometer's
+    comparisons are keys with no label. Every other row keeps its name."""
+    from usage_monitor.data import analytics
+
+    reports = {case["part"]: case["answer"] for case in now if case["kind"] == "report"}
+    ids = {"other", analytics.UNKNOWN_FOLDER, analytics.TEMP_FOLDER}
+    for part, key in (("by_folder", "folder"), ("by_project", "project")):
+        assert any(row[key] in ids for row in reports[part]), part
+        for row in reports[part]:
+            assert (row["name"] is None) == (row[key] in ids), (part, row[key], row["name"])
+    assert "default" in [row["effort"] for row in reports["effort"]]
+    assert reports["comparisons"] and all(sorted(row) == ["key", "value"] for row in reports["comparisons"])

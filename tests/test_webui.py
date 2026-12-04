@@ -6968,6 +6968,11 @@ def approved(key: str, name: str, then: str, markup: bool) -> str:
     return then.replace(old, new)
 
 
+def digestless(key: str, markup: str) -> str:
+    """A report case's markup with its charts' data digests (data-d) left out; any other case's as it is."""
+    return re.sub(r' data-d="[^"]*"', ' data-d=""', markup) if key.startswith("report-") else markup
+
+
 def test_the_approved_change_is_to_the_supporters_failures_alone() -> None:
     """The owner's one change (APPROVED_SUPPORTERS) names each supporters failure the record holds, in every look, and its new
     words are the catalog's for Python's code of it (about.supporters.failure.*)."""
@@ -7009,6 +7014,10 @@ def test_pythons_words_keep_todays_english_markup(python_page_words: dict[str, A
     then, now = python_page_html(PYTHON_PAGE_RECORD), python_page_html(python_page_words)
     assert list(now) == list(then)
     then = {key: {name: approved(key, name, markup, True) for name, markup in regions.items()} for key, regions in then.items()}
+    # A chart's host holds a digest of the report it drew (data-d, which the page compares to redraw only what changed): the
+    # reports' id rows lost their English names (#102, b3), so a breakdown's digest is another; nothing people read.
+    then, now = ({key: {name: digestless(key, markup) for name, markup in regions.items()} for key, regions in side.items()}
+                 for side in (then, now))
     differences = [f"{key} {name}:\n  then {then[key].get(name, '')[:600]}\n  now  {now[key].get(name, '')[:600]}"
                    for key in then for name in sorted(set(then[key]) | set(now[key])) if then[key].get(name) != now[key].get(name)]
     assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
@@ -7238,3 +7247,34 @@ def test_a_tagline_wraps_in_its_theme_card_outside_english() -> None:
         assert "overflow-wrap: break-word" in rules.get(":root:not(:lang(en)) .nm-theme small", ""), theme_id
     checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
     assert "const theme = el.closest('.nm-theme');" in checks_js and "const box = theme || card || bar || nav || msg;" in checks_js
+
+
+@ui_only
+def test_variant_names_are_names_in_the_sidebar(checks: dict[str, Any]) -> None:
+    """#102 (D2: names stay names): outside English a variant's name in the sidebar (Nostromo's phosphors) and Night City's cut
+    of one are marked translate="no", so they stay as written; Gates' colour words are words, never marked. English's
+    markup carries no mark (the page record holds it)."""
+    french = checks["sidebarFrench"]
+    for theme in ("nostromo", "nightCity"):
+        buttons = Markup(french[theme]["html"]).find("button")
+        assert buttons and all(b.get("translate") == "no" for b in buttons), theme
+    assert all(b.get("translate") is None for b in Markup(french["gates"]["html"]).find("button"))
+    for theme in ("nostromo", "nightCity", "gates"):
+        assert "translate=" not in checks["sidebar"][theme]["html"], theme
+
+
+@ui_only
+def test_the_breakdown_words_its_own_rows(python_words_checks: dict[str, Any]) -> None:
+    """#102 (G12): a breakdown's row the report names by an id (the folded rest, a folder unknown or temporary) is labelled with
+    the page's word for it, in its tip too, and is a word, not a name (never marked translate="no"); every other row keeps its
+    name, a name outside English. In English the words are the ones the report used to send."""
+    words = {"other": "cost.breakdown.other", "(unknown)": "cost.breakdown.unknown", "(temp)": "cost.breakdown.temp"}
+    for language in ("en", "fr", "pseudo"):
+        rows = python_words_checks[language]["reports"]
+        assert {row["id"] for row in rows} >= set(words), language
+        for row in rows:
+            if row["id"] in words:
+                word = ENGLISH_CATALOG[words[row["id"]]] if language != "pseudo" else i18n.pseudo_text(ENGLISH_CATALOG[words[row["id"]]])
+                assert row["label"] == word and word in row["tip"] and row["name"] is False, (language, row)
+            else:
+                assert row["label"] == row["given"] and row["name"] is (language != "en"), (language, row)

@@ -1,20 +1,4 @@
 {
  "widgets": [],
- "dashboard": [
-  "ALERT",
-  "CRYO",
-  "Loading usage",
-  "PLASMA",
-  "Paused",
-  "RAY TUBE",
-  "STATIC",
-  "TERMINAL",
-  "Usage API rate limited; next try at ##:##:##",
-  "Usage API unreachable (timed out); next try at ##:##:##",
-  "[default: $##.## ÁPİ-éqüıváléñt, ### réqüéştş ıİğşéñıİğşéñ]",
-  "[default: $#,###.## ÁPİ-éqüıváléñt, ##,### réqüéştş ıİğşéñıİğşéñ]",
-  "[default: $#.## ÁPİ-éqüıváléñt, # réqüéştş ıİğşéñıİğşéñ]",
-  "[default: $#.## ÁPİ-éqüıváléñt, ## réqüéştş ıİğşéñıİğşéñ]",
-  "default"
- ]
+ "dashboard": []
 }
