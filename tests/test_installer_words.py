@@ -217,8 +217,9 @@ def test_the_still_running_box_is_two_whole_messages():
 
 def test_the_uninstaller_passes_its_language_to_remove_setup():
     """The uninstaller calls the exe with the report's path, then --lang and its language (ActiveLanguage: that of the
-    last Setup run), for #102 to word the report in. The path stays the word after --remove-setup, so today's main.py,
-    which ignores --lang, still writes the report; and a language it does not know never makes the call an error."""
+    last Setup run), which main.py words the report in when the app offers it (#102). The path stays the word after
+    --remove-setup, so main.py writes the report whatever --lang says; and a language it does not know never makes the call
+    an error."""
     import ctypes
 
     import main

@@ -2805,7 +2805,7 @@ def test_the_update_lines_render_todays_english(checks: dict[str, Any]) -> None:
 
 @ui_only
 def test_each_answer_is_worded_by_its_status(checks: dict[str, Any]) -> None:
-    """The failure lines word the HTTP status of the monitor's answer (#97; the server's codes are #102's): on the update routes
+    """The failure lines word the HTTP status of the monitor's answer (#97; an answer with a code is worded by it, #102): on the update routes
     501 is a step this monitor does not have, 500 a step that failed, or its rare "internal error" (that exact error only), 401
     the dashboard's token; any other status is named by its number, and no answer at all is a lost link."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))

@@ -889,8 +889,8 @@ end;
 // stops the uninstall, and nothing here waits for ever: with its bundle broken the exe sits behind the bootloader's error
 // dialog, which no switch answers, and an uninstall is how people get out of that. EndOtherProcesses ends what is left.
 // The exe writes its report last, empty when all of it went. No report means all that is known is that it may be there.
-// --lang after the report's path names the uninstaller's language (that of the last Setup run), for the exe to word the
-// report in (#102); until then main.py ignores it, and an id it does not offer must never turn the call into an error.
+// --lang after the report's path names the uninstaller's language (that of the last Setup run): the exe words the report
+// in it when the app offers it, else in English (#102); an id it does not offer never turns the call into an error.
 procedure RemoveFromClaudeCode;
 var
   Report, Left, Status: String;

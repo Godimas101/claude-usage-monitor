@@ -4,8 +4,9 @@
     main.py --dashboard --port N         the dashboard window (a child process of the monitor)
     main.py --print-version FILE         write the version to FILE and exit (frozen-build check;
                                          exit code 1 when it cannot be written or the build has no VERSION)
-    main.py --remove-setup [FILE]        take this app's hooks and MCP tool out of Claude Code (the uninstaller runs this;
-                                         what could not be done goes to FILE, and the exit code is 1)
+    main.py --remove-setup [FILE] [--lang ID]  take this app's hooks and MCP tool out of Claude Code (the uninstaller
+                                         runs this; what could not be done goes to FILE, in the language ID when the
+                                         app offers it, else English, and the exit code is 1)
     main.py --dump-frames DIR [--lang ID]  render every theme, variant, state and scale to PNGs, in English or
                                          the language ID (en, fr, es, tr or pseudo) with its base format tag and
                                          its own clock, as the dev server's --lang shows it (i18n.dev_locale)

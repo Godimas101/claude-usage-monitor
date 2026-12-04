@@ -21,7 +21,9 @@
  * one (use text-transform). The words of the overview and limits cards and of the banners are the catalog's (#98), and so
  * are Cost & value's, Efficiency's, History's (its export lines too) and the charts' (#99), and Settings', the guard card's, the
  * sign-in help's and About's (#100), in natural case: Nostromo and Night City set the cards' approved capitals with
- * text-transform. What CSS cannot case is written in the look's case: a list's choices and a box's placeholder (syncOptions);
+ * text-transform. Python's own words (the guard card's setup lines, the local API's refusals, the status detail, the export's and
+ * the supporters list's failures) come with codes the page words outside English (#102; the supporters list's failure in English
+ * too, the owner's one English change); an English page shows Python's other text as before. What CSS cannot case is written in the look's case: a list's choices and a box's placeholder (syncOptions);
  * in Gates' English the status line and a guard card's scoped over label are written in capitals, for gates.js, until #101.
  * What stays in capitals in the markup is data and figures:
  * English's limit labels (identity strings), names (FMT.upper, #91), dates and the badges' durations. An element a theme's
@@ -941,7 +943,7 @@
   }
 
   /* The reason in a line that says the monitor refused something (#100: a change, Refresh now, Resume now, the guard's setup,
-   * the supporters list): the monitor's own words as they came (Python's English, #102's to word), or settings.status.reason_http
+   * the supporters list): the monitor's own words as they came (Python's English), or settings.status.reason_http
    * when it gave none. Markup, for a placeholder: on another language's page the monitor's English is in a span marked lang="en".
    * #102: on another language's page a code the page knows is worded first (serverReason); English reads as it always did. */
   function failReason(res) {
@@ -4181,7 +4183,7 @@
 
   /* The odometer's comparisons, by the report's keys: { n: the figure, u: its unit, t: a sentence, and the language of each
    * text, uLang and tLang }. A unit takes the plural form of its figure as shown (a language may make it agree with the number;
-   * English's forms are the same). A key the page does not know shows the report's own label, which is English data (#102's to word). */
+   * English's forms are the same). A key the page does not know shows as it came, English data (the report sends no label since #102). */
   function comparisonList(od) {
     var out = [];
     ((od && od.comparisons) || []).forEach(function (c) {

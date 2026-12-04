@@ -394,7 +394,7 @@ can read over 100.
 | `scoped` | The model-scoped weekly limits, such as Fable: the `weekly` fields plus `label`, `model`, `allowance_pct` and `used_pct_of_weekly` |
 | `burn` | `output_tokens_per_min`, `usd_per_hour` (API-equivalent), `velocity` and `window_minutes`; null when a reader fetched the numbers itself |
 | `extra_usage` | Usage credits: `enabled`, `used`, `limit`, `percent` and `currency`, or null |
-| `guard` | The usage guard: `state` (`off`, `armed` or `holding`), `over` (each watched limit at or past its cap: `name`, `label`, `percent`, `cap`, `resets_at`), `resume_at` (the latest of their resets) and `policy` (the caps and the stagger set in Settings). Null when a reader wrote the file; readers then take the caps from the monitor's own `settings.json` in the app data folder |
+| `guard` | The usage guard: `state` (`off`, `armed` or `holding`), `over` (each watched limit at or past its cap: `name`, `label`, `percent`, `cap`, `resets_at`, and a model-scoped limit's `model`), `resume_at` (the latest of their resets) and `policy` (the caps and the stagger set in Settings). Null when a reader wrote the file; readers then take the caps from the monitor's own `settings.json` in the app data folder |
 
 `--status --json` and the MCP tool add `monitor_running`, `usage_age_s`, `stale` and `summary`.
 

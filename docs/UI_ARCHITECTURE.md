@@ -586,8 +586,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   theme, state and surface in Turkish and finds no U+0307. On the page, `formats.js`'s `upper` and `lower` follow the
   same rule (for a language or a tag; the page's language when none is given): `app.js` cases a name in capitals by the
   page's language (`FMT.upper(name)`: a model, a plan, a surface), English words by English's (`FMT.upper(text, "en")`,
-  until the text tickets #98 to #101 give each its catalog's language), and theme and accent names English's until
-  #102. `test_webui.py` lists each bare case call `app.js` may make. Each one cases an id, never words, by the plain
+  until the text tickets #98 to #101 give each its catalog's language), and theme and accent names English's (they
+  stay names, #102). `test_webui.py` lists each bare case call `app.js` may make. Each one cases an id, never words, by the plain
   mapping on purpose: a currency code, a severity, a colour's name against its id, an export format, an accent id. Three
   of them reach the page as text made from an id: `PREPARING CSV…`, an accent button's three letters, and a currency
   code Intl does not know.
@@ -695,7 +695,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   the monitor does not answer, and the data age), `nav.*` (the health box, the colour heading, and the sidebar's colour
   buttons: `nav.colour.title.<id>` words an accent or a phosphor from its id, `nav.colour.short.<id>` Gates' three
   letters, each button marked `lang="en"` while its tooltip or Gates' letters on it are English on another language's
-  page; Night City's cuts of its variant names stay its own, #102's), `heading.<page>.title` and `.sub`,
+  page; `night_city`'s cuts of its variant names stay its own, names marked `translate="no"` off English since #102),
+  `heading.<page>.title` and `.sub`,
   `banner.stats.*` (the problem and stale banners), `stats.*` (the problem lines, the cards' short lines, the reasons),
   `limit.*` (shared by Overview's limit cards and Limits' pacing cards), `overview.*`, `limits.*`, `plan.unknown`,
   `ratio.*`, `format.now` and `page.gates.*`. No key is also the start of another (`a.b` and `a.b.c` never both:
@@ -712,12 +713,12 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   (Gates draws the split run as before, pixel for pixel); the update banner keeps `tName`'s span in English, as #97
   wrote it. A
   report's failure is worded by the page where the page knows it
-  (`statReason`): no answer is `lost`; each of the five texts the statistics routes answer with (501, the two 503s, 500
-  and 401: `STAT_ERRORS`, which a test holds to `server.py`) is its reason when its status matches; any other text the
-  monitor sends (a query it refused, a report it does not know: `e.sent`) is shown as it came, Python's English, marked
-  `lang="en"` on another language's page (#102's to give it a code); `HTTP {status}` names only an answer with no text. So
-  English reads as before for every answer (`page_words_english_more.json` holds the 400 and 404 texts). A reason is one
-  placeholder in a whole sentence, and #102 may give the answers codes in `statReason` alone. `fmtRemain(ms,
+  (`statReason`): no answer is `lost`; each of the five reasons the statistics routes answer with (501, the two 503s, 500
+  and 401) is known by the answer's `code` (#102, `STAT_CODES`, in every language) or, from an answer without one, by its
+  text (`STAT_ERRORS`, which a test holds to `server.py`), each only with its own status; any other text the monitor sends
+  (a query it refused, a report it does not know: `e.sent`) is shown as it came, Python's English, marked `lang="en"` on
+  another language's page; `HTTP {status}` names only an answer with no text. So English reads as before for every answer
+  (`page_words_english_more.json` holds the 400 and 404 texts). A reason is one placeholder in a whole sentence. `fmtRemain(ms,
   inSentence)` keeps the badge form (`3 H 27 M`, `NOW`) and has a sentence form, its units in lower case (`In 3 h 27 m`,
   `format.now`). In English a limit's tag is its own label (the
   identity string); another language names it from its kind and scope (`limit.name.*`). A plan whose sign-in names no
@@ -755,9 +756,11 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   catalog check refuses it written inside a string); a session's title, a folder, a model, a tool, an MCP server and an
   effort level (Claude Code's own setting values, owner question 1) are marked `translate="no"` off English (an element's
   own mark; a bar chart's row label through its `name`, which `charts.js` writes on the `<text>`), and English's markup is
-  as it was. The report's `default` effort, `Other`, `(unknown)`, an
-  unknown comparison's label, LAST ERROR (marked `nm-data` while an error is shown, and `lang="en"`) and the save dialog's
-  error stay the monitor's English, #102's to give codes. The export line is one catalog sentence each time:
+  as it was. Since #102 the reports send ids with no English name (effort's
+  `default`, a folded `other` row, the folders `(unknown)` and `(temp)`) and no comparison label: the page words them
+  (`ROW_WORDS`, `efficiency.effort.default`, a word and never a name; a comparison by its key, an unknown key as it came).
+  LAST ERROR (marked `nm-data` while an error is shown, and `lang="en"`) stays the monitor's English; the save dialog's
+  error is worded by its code outside English (#102). The export line is one catalog sentence each time:
   `S.exportStatus` keeps `{html, lang, error}`, and `setExportStatus` marks the line's language (`markLineLang`); a path,
   a file name and Python's error are `tPath` (`lang="en" translate="no"`), and a phrase of the page's own in the line (the
   file you chose, a reason) is `exportPhrase`, the same span with its language and no `translate`. A download the browser
@@ -780,8 +783,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   sentence each time (`settings.status.*`: `Saved {setting}`, `Refresh failed: {reason}` ...): `setStatus` keeps
   `{html, lang, error, gates}` (`gates`: written in Gates' case, which `syncStatus` reads), and `{setting}` is the setting's words as before (`SETTING_WORDS`: `show floating`, `poll
   interval ms`, which the start comment kept), a theme's or a colour's name, or Gates' colour word. The monitor's reason
-  in a failure line is `failReason`: its own text as it came (Python's English, in a span marked `lang="en"` off English,
-  #102's to give codes), or `HTTP {status}` when it sent none; a lost link has a sentence of its own. Numbers that are
+  in a failure line is `failReason`: its own text as it came (Python's English, in a span marked `lang="en"` off English;
+  since #102 a code the page knows is worded first off English, `serverReason`), or `HTTP {status}` when it sent
+  none; a lost link has a sentence of its own. Numbers that are
   the checks' own limits are placeholders filled from the same constants (`PRICE_MAX`, `PERCENT_MIN`, `PERCENT_MAX`,
   `LEVELS_MAX`, `STAGGER_MAX`). The guard's counts and work words are plural keys, and a list of amounts joins as the
   language joins units (`FMT.list(items, "unit")`: English's `1 workflow, 2 agents` as before, other languages
@@ -791,12 +795,49 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   types on Settings or About), and Claude Code is
   `{product}` (`nameInLine`, plain text in English). The sign-in help's commands are `{command}` and `{login}`
   (`i18n.COMMANDS`, `tCode`), and the button a sentence names is `{check}`, filled with the button's own words. Python's
-  texts stay data, marked `lang="en"` off English (#102's): the setup's results and reasons, the status detail, the
-  supporters list's error, a scoped over label, the theme taglines. A row's label that is data carries `nm-data`
+  texts were data here, marked `lang="en"` off English: the setup's results and reasons, the status detail, the
+  supporters list's error, a scoped over label, the theme taglines; #102 words them (below). A row's label that is
+  data carries `nm-data`
   (`kvGrid`'s sixth item, the markup contract in `app.js`). English is unchanged on screen in every look, as
   `tests/fixtures/page_words_english_forms.json` holds it ("Test tools"), but for #98's one recorded difference: Gates
   before its first state shows the catalog's natural case at once (28 regions of Settings and About, letter case only; 8
   of them in a placeholder's letter case too, `Auto` and `Off`, what Gates showed).
+- **Python's words (#102).** What the monitor's Python says to a person, on the dashboard or in the uninstaller, goes out
+  with a code and its values, and the catalog words it: 98 keys with notes, `setup.*` 49, `server.*` 13,
+  `status.detail.*` 15, `history.export.*` 9 (six reasons, three `.filter` labels), `about.supporters.failure.*` 6,
+  `settings.theme.tagline.<theme id>` 3, `cost.breakdown.other` and `.temp`, `efficiency.effort.default`. Who words what:
+  - The page, by code, outside English: the guard card's setup lines (each line of `agent/setup.py` a `Note` with its
+    `code` and `values`, sent as `{text, code, values}`: `noteLine`, `SETUP_WORDS`), the status line's reasons
+    (`failReason`, through `serverReason`), the status detail in the banner and the sign-in help (`detailHtml`, only for the
+    detail of the state's status, #90's pairs), the export line's reason (`exportReason`) and a scoped over label
+    (`overLine`: as its limit card is named, else `limit.name.scoped` with the `model` the guard sends, else as the
+    monitor said it). On an English page each of them takes the path it had, so English's text and markup are as before.
+    `statReason` and `updateRefusal` read the code in every language (their English was the catalog's already). A body
+    without a code, a line that came as a string, or a detail of another status takes the old rule in every language, so
+    every older record and world passes unedited.
+  - The page, in every language: the supporters list's failure (`supportersReason`, by `code`: `timed_out`,
+    `unreachable`, `http` with `{status}`, `too_large`, `not_understood`, `failed`; the 5-minute failure cache keeps the
+    code). It is #102's one English change, the owner's (2026-12-03): `Reason: the list did not answer in time` where
+    Python's exception text stood. `error` still carries that text, for the log and curl.
+  - Python, in a language it is given: the uninstaller's report (`--remove-setup <report> --lang <id>`: each line by
+    `setup.worded` in that language when `i18n.OFFERED` has it, else English, never an error), the save dialog's labels
+    (`save_export(fmt, lang)` with the page's language: `export_filters` reads the `.filter` keys, each held to
+    pywebview's rule, `i18n.FILE_FILTER`, else English's; the pseudo-locale's keep the rule, `pseudo_filter`), and the
+    page for an address without its key (`server.key_page` in the monitor's language, `KEY_PAGE` where a catalog lacks
+    it).
+  - A line Python cannot word whole stays English: a `Note` goes out with its code only when en.json's key, filled with
+    its values, is its text (`setup.note_json`), and the uninstaller words it by the same check (`setup.worded`).
+  A value is marked by its placeholder (`PY_MARKS`): commands, programs, paths, the tool and addresses by `tPath`; the
+  editor's name by `tName`; a name from Claude Code (`{product}`, `{event}`) by `claudeName`, `translate="no"` with no
+  language of its own, so a Turkish page's CSS capitals follow Turkish's rules (the owner, 2026-11-21 and 2026-12-03);
+  Claude Code's and the operating system's own words as data (`translate="no"`); codes, versions and statuses as written
+  (`String()`, never `FMT`). Theme and variant names stay names in the theme files (the owner, 2026-11-21 and 2026-11-27):
+  `nostromo`'s sidebar names and `night_city`'s cuts are marked `translate="no"` off English. A tagline comes from the
+  catalog (`TAGLINES`, `night_city`'s two variant names in it as placeholders) only when the catalog's English, filled
+  with the theme's variants' names, is the tagline the monitor sent; else it shows as it came. Python's English stays in
+  `status_detail` (for `state.json` and the agent modes), in `error`, in the logs, in LAST ERROR and in Claude Code's own
+  output inside a setup line. `tests/fixtures/python_words_english.json` and `tests/fixtures/page_words_english_python.json`
+  hold the English from before the change ("Test tools").
 - **Longer words (#98, owner question 1).** As the owner decided on #98, after a look at what other apps do: outside
   English a line longer than its room wraps and its box grows first; the translator writes a short form to the room its
   key's note gives (below); an ellipsis comes last, only where a row's height is fixed and the whole text can still be
@@ -900,6 +941,11 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   inside its card at every size in every language (a `<select>` is as wide as its widest choice; the pseudo-locale's at
   720 x 480 too). English's record names the form pages' own overflow: Night City's heading on Settings and About (3 px, the
   same decision); nothing else on them, nor on Limits with the sign-in help.
+  #102, Settings: a theme's tagline, now in the page's language, wraps inside its theme card (`.nm-theme small`), and the
+  guard card's boxes, where Python's setup lines show, break a word longer than their line (`:is(.nm-callout, .nm-error)`),
+  each with `overflow-wrap: break-word` in all three sheets. `measure()` holds a theme card's words to that card, and
+  `guardStress` writes each box as one word of 160 letters, more than any box holds at any window (headless Chromium:
+  `night_city`'s 150 letters at 1200 x 780, `gates`' 92 at 720 x 480). Python's longest real lines fit in every look.
 - **Rendering never reads Windows.** The locale rides on the view model (#91, not #93: it is the first ticket in which
   the widgets draw something that depends on the language): `build_model(..., locale=)` fills `WidgetModel.locale`,
   English by default, and the app passes `MonitorApp.locale()`. A locale change redraws, since the frame caches key on
@@ -1109,7 +1155,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   Windows' display language, the app's pick for the same display language; the inputs can differ, as "Detection"
   says. The uninstaller speaks the language of the last Setup run (Setup records it and hands it
   that language's messages) and passes it to the exe as `--remove-setup <report> --lang <name>`, after the report's
-  path, for #102 to word the report in; `main.py` ignores it until then. Inno Setup has no plural forms: each count has
+  path, and `main.py` words the report in it when the app offers it, else in English (#102). Inno Setup has no plural
+  forms: each count has
   two messages, `...One` for 1 and `...Other` (the count as `%1`) for more, chosen in `EndedNote`: CLDR's choice for
   every count from 1 to 999,999 in all four languages. Setup's boxes are all `SuppressibleMsgBox`: in a silent run with
   `/SUPPRESSMSGBOXES` (every update passes it) a box is not shown but logged with its text
@@ -1225,8 +1272,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `--allow-new`). #98's passes open Overview and Limits: `status:offline`, `status:rate_limited`, `status:paused` and
   `status:loading` (each with the detail the data layer words for it, `english_left.STATUS_DETAILS`), `link-lost` (the
   monitor never answers the state), `reports-stale` (Refresh pressed while every report fails) and `gates` (the state's
-  theme and the shell's). The only English they add is those four details (#102's), recorded with `--allow-new` and held
-  by `test_english_left.py`. The dashboard half also takes out, as whole words, the page's weekday and month names and
+  theme and the shell's). Since #102 each status pass also sends the detail's code and values
+  (`english_left.STATUS_DETAIL_CODES`), which the page words, so they add no English. The dashboard half also takes
+  out, as whole words, the page's weekday and month names and
   AM/PM, and the dev server's plan, scope and surface names (`dashboard_format_words`, `dashboard_names`), which the
   catalog's sentences hold as plain text. About shows the dev server's made-up supporters list, whose tiers and names are
   data, taken out as names too (`dashboard_supporter_names`, #121). The scan never leaves 127.0.0.1: `scan_dashboard` runs
@@ -1378,6 +1426,23 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   record's world arms it: each region against the record's dev-instance view, the dev server's claude path read as the
   record's and its version held at the record's, `pin_record_version`, so a release's VERSION bump changes no English
   there; the CSS capitals with no form word stored in capitals, the status lines written into their line).
+  #102 recorded Python's English before it gave a line a code, from the code at ff2fa46 (a copy of it: `git archive`),
+  never to be recorded again. `tests/python_words.py` (`python tests/net_guard.py -m tests.python_words`) drives every
+  branch that words a line, in-process on fakes (setup's status, install and remove; each refusal of the local API; the
+  export's results; each status detail; the supporters list's failures; the report ids; a scoped over item), and wrote
+  `tests/fixtures/python_words_english.json` (`--record`; `--answers` prints each answer as its route gives it).
+  `tests/test_python_words.py` holds the record's bytes, that Python says what it holds, and that each site of
+  `setup.py`, `server.py` and `dashboard.py` that words a line is said by a case (a scan of the source).
+  `tests/page_words.js --record-python <answers>` wrote `tests/fixtures/page_words_english_python.json`, the page's views
+  of those answers in the five looks: each region's text, attributes and markup. The gated
+  `test_the_page_shows_pythons_words_as_recorded` and `test_pythons_words_keep_todays_english_markup` hold the page to it,
+  with the owner's one change applied to the supporters failure's three cases and any other difference failing;
+  `tests/test_python_codes.py` holds Python's side (every line has a code, and its key filled with its values is its text).
+  The stand-in reads the record's cases in a browser (`--worlds python:<name> --python <answers>`: `PYTHON_RECORD_CASES`
+  in the record step, `PYTHON_WIDTH_CASES`, the guard card with Python's longest lines, in the widths step) and writes
+  each guard box as one long word (`guardStress`); its status-offline state sends the detail's code beside its English.
+  `test_the_guard_boxes_break_a_long_word_in_the_real_web_view` does the last in WebView2 (the pseudo-locale, every look,
+  the three windows).
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95
   and Gates since #96) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating
@@ -1453,7 +1518,8 @@ Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / syste
   compared in constant time, and `ApiServer.url` is `http://127.0.0.1:<port>/?k=<token>`. The dashboard process
   opens that address (it has the token in `USAGE_MONITOR_DASHBOARD_TOKEN`, which only the same user can read), and so does the
   browser fallback; the dev server prints it. The key stays in the address, so a reload works; `Referrer-Policy:
-  no-referrer` keeps it from leaving, and the request log drops the query. `/static/` holds only the app's own files
+  no-referrer` keeps it from leaving, and the request log drops the query. The `401` page is in the monitor's language
+  (`server.key_page`, #102). `/static/` holds only the app's own files
   and needs no key.
 - **The shell.** `GET /` serves `index.html` with the per-run token and the active theme already in
   it: `data-theme` and `data-variant` on `<html>`, the colour tokens as inline custom properties
@@ -1468,7 +1534,13 @@ Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / syste
 - Errors are JSON, `{"error": "<reason>"}`: `400` a bad query or body, `404` an unknown route or
   report, `405` the wrong method (with `Allow`), `413` a body over 64 KB, `501` a route that is not
   configured, `503` the statistics database cannot be used right now (the next request tries
-  again), `500` a bug (logged, no details sent).
+  again), `500` a bug (logged, no details sent). Since #102 the body also carries `code`, and `values` for a formatted
+  one: `ERROR_CODES` names each fixed text by its status and text, and a formatted raise passes its own (`unknown_setting`
+  `{key}`, `invalid_setting` `{key}`, `setting_refused` `{key, value}`, the query's, `setup_failed` and
+  `setup_unavailable` `{action}`, `update_failed` and `update_unavailable` `{operation}`; `unknown_theme` and
+  `variant_not_theirs` carry `{setting}`,
+  `ERROR_VALUES`). The page words the codes it
+  knows; `error` stays English for the log, curl and a page without them.
 - **A hang-up is not an error.** A client that closes the connection mid-request or mid-reply (a closed
   dashboard window, an aborted fetch: `ConnectionError`, `TimeoutError`) is logged at debug and nothing more
   is sent. A bug still answers `500` and is logged with its traceback. The server's `handle_error` treats a
@@ -1492,7 +1564,7 @@ Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / syste
 | GET | `/api/themes` | themes with variants and tokens; the Gates `system-*` variants show the live Windows accent, as applied |
 | GET | `/api/analytics/<name>` | statistics report: `cost`, `efficiency`, `pacing`, `history`, `sessions` (below) |
 | GET | `/api/export?format=csv\|json` | daily rollups download (below) |
-| GET | `/api/supporters` | supporters list (cached for an hour; failures come back as an empty list plus the reason, and the About page asks again at its next visit) |
+| GET | `/api/supporters` | supporters list (cached for an hour; failures come back as an empty list plus the reason, `error`, and since #102 its `code` and `values`, which About words; the failure is kept 5 minutes, as its code, and the About page asks again at its next visit) |
 | POST | `/api/settings` | validated partial settings update (below) |
 | POST | `/api/refresh` | `DataService.refresh_now()` |
 | POST | `/api/dashboard/closed` | `{"pid": n}`: the dashboard process says its window is gone (`dashboard_closed_cb`, wired to `DashboardLauncher.window_closed`); `400` without a pid, `501` where nothing manages the dashboard |
@@ -1503,7 +1575,8 @@ Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / syste
 | POST | `/api/guard/setup` | `{"action": "install" \| "remove"}`: the one-click setup (below) |
 
 The MonitorState's `detail` (#90) is the status as a code and its values (`{"code": "offline", "values": {...}}`, or null);
-`status_detail` is its English text. The dashboard still reads `status_detail`; it does not read `detail` yet.
+`status_detail` is its English text. The page shows `status_detail` on an English page and words `detail` elsewhere
+(#102: the banner and the sign-in help, only when it is the detail of the state's status).
 
 ### The usage guard: `/api/guard` (#27)
 
@@ -1523,7 +1596,9 @@ The MonitorState's `detail` (#90) is the status as a code and its values (`{"cod
   asks every `GUARD_POLL_MS` (3 s) while it is on screen, so the setup part fills in at a later ask.
 - **`POST /api/guard/setup`** answers `setup.install()` or `setup.remove()` as it is: `ok: false` with
   `errors` is a refusal in plain words (Claude Code too old, a settings file that is not JSON), shown beside
-  the buttons, not an HTTP error. An unknown action is `400`.
+  the buttons, not an HTTP error. An unknown action is `400`. Each line of the status and of a result (`reason`,
+  `errors`, `warnings`, `changed`, `unchanged`) is `{text, code, values}` when en.json's `setup.<code>` filled with the
+  values is its text, else its English as a string (#102, `setup.note_json`); the page words the code off English.
 - **A dev instance never edits Claude Code's settings.** Unless it is handed a `setup_cb` (the dev server
   hands it its sandbox), it answers that setup is off and refuses both clicks, as it never touches the Run
   entry either. `setup.py` itself also refuses outside the frozen build: from source there is no exe to point
@@ -1747,20 +1822,22 @@ default browser instead, and the exit code says so (below).
   the fallback when the state cannot be read or holds no `#rrggbb` (pywebview takes nothing else).
 - **`DashboardApi` (the page's `pywebview.api`).** `get_token()`, `set_chrome(caption, text,
   border, dark)`, `open_external(url)` (https links to an allow-list of hosts) and
-  `save_export(fmt)` (`dashboard.BRIDGE_FUNCTIONS`). They are registered one by one with `window.expose()`
+  `save_export(fmt, lang)` (`dashboard.BRIDGE_FUNCTIONS`). They are registered one by one with `window.expose()`
   (`expose_api`); the object is **not** passed as `js_api`. pywebview resolves a `js_api` call with plain `getattr`
   over a dotted name and checks no leading underscore (only the list it advertises to the page leaves those out), and
   the api object holds the window, whose `gui` is a module that imports `os`: a script in the page could call
   `_window.gui.os.system`. With `expose()` only the four names resolve. A test sends that name through pywebview's own
   `js_bridge_call` and asserts that nothing runs.
-  - `save_export("csv" | "json")` fetches `/api/export?format=<fmt>` from the monitor (127.0.0.1
+  - `save_export("csv" | "json", lang)` fetches `/api/export?format=<fmt>` from the monitor (127.0.0.1
     only, `X-Monitor-Token` header, redirects refused, 16 MB cap), then shows the native save
     dialog (`FileDialog.SAVE`, or the older `SAVE_DIALOG` where pywebview has no `FileDialog`)
     suggesting the name the monitor sent in `Content-Disposition`, and writes the chosen file
     through a temporary file, so a file
     that is overwritten survives a failed write. A name without an extension gets the format's. It
     returns `{"ok": bool, "path": str | null, "error": str | null}`; a cancelled dialog is `ok` false
-    with `error` null, and a failure is `ok` false with a short reason (never a stack trace). The
+    with `error` null, and a failure is `ok` false with a short reason (never a stack trace), and since #102 its `code`
+    and `values` (`http` `{status}`, `write_failed` `{name, reason}`), which the page words outside English. The
+    dialog's labels are in `lang`, the page's language (`export_filters`, "Python's words (#102)"). The
     page names only the format: the path written to is the user's choice in the dialog. One dialog is
     open at a time. Fetching comes first, so a failed fetch never asks where to save nothing.
 - **The window's language (#88, #98).** `dashboard_main` sets `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` before pywebview
@@ -1848,8 +1925,9 @@ default browser instead, and the exit code says so (below).
   answer, never by the English `error` it carries (`updateRefusal`): on these routes 501 is a step this monitor does not
   have, 500 a step that failed (`error`) or, when the error is exactly "internal error", a handler that raised
   (`internal`), 401 the dashboard's token (`token`), any other status `http` with its number, and no answer `lost`. The
-  English reads as before (`tests/fixtures/update_lines_english.json`, recorded from the code before the move). Error
-  codes in the server's replies are #102's: it would change `updateRefusal` alone. Since #100 a failed refresh, resume or
+  English reads as before (`tests/fixtures/update_lines_english.json`, recorded from the code before the move). Since
+  #102 `updateRefusal` reads the answer's `code` first (`UPDATE_CODES`), in every language; an answer without one is
+  worded as above. Since #100 a failed refresh, resume or
   save is one `settings.status.*` sentence (a lost link one of its own), and the guard's setup and About's supporters list
   say theirs in their own keys; the monitor's reason in each is `failReason`'s ("The form pages' words (#100)").
 - **A running update on Settings (#58).** The System card has `#set-update-progress` (`.nm-uprog`) between its buttons and

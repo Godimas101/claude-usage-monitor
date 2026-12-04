@@ -132,7 +132,7 @@ EXPORT_ANSWERS: tuple[str, ...] = ("preparing", "saved", "unnamed", "cancelled",
                                    "failed", "unreadable")
 # English the export line shows as data (#99's decision 6), marked lang="en" translate="no" as a path is (tPath), so the scan
 # skips it and the record never holds it: by pass, the browser's own words for a request that could not be made ("Failed to
-# fetch", Chromium's and WebView2's) and the save dialog's error, Python's text (#102's to word). Held by
+# fetch", Chromium's and WebView2's) and the save dialog's error, Python's text (it has no code: #102 words a coded one). Held by
 # test_the_statistics_passes_show_only_pseudo_and_102s.
 DATA_ENGLISH: dict[str, str] = {"export:failed": "Failed to fetch",
                                 "export:error": r"[Errno 13] Permission denied: 'C:\\Users\\demo\\x.csv'"}

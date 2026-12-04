@@ -432,7 +432,9 @@ Shared rules:
 - `breakdowns` (for `breakdown_window`): `window`; `by_model` `[{model, name, requests,
   tokens, cost_usd, share}]` (cost desc; `name` = `pricing.display_name`; `share` is the share of
   the window's cost, not of requests or tokens); `by_project` (same shape with `project` and `name`;
-  top 15, then one `"other"` row); `by_folder` (same shape with `folder` and `name`; see below);
+  top 15, then one `"other"` row); `by_folder` (same shape with `folder` and `name`; see below; top 15, then one
+  `"other"` row). A row whose id is a word, not a name (the folded `"other"`, the folders `"(temp)"` and `"(unknown)"`),
+  has `name` null: the dashboard words it (#102);
   `by_thread` `{main,
   subagent}`; `haiku` `{main, subagent}` (Haiku-family models only); `fast` `{requests,
   cost_usd}` (`speed == "fast"`). Thread and haiku values are `{requests, tokens, cost_usd}`.
@@ -484,7 +486,7 @@ tools, productivity, effort, api_errors, web}`
   push runs, so the error is far more often a rejected push after a good commit. The push (and
   PR) of that call is not counted. The heuristic can over-count a commit that itself failed. PRs stay as they were: distinct `pull_requests` URLs whose `ts` is in
   the window, never `gh pr create` commands. Ratios are None when the divisor is 0.
-- `effort` = `[{effort, requests, cost_usd}]` (a None effort is reported as `"default"`);
+- `effort` = `[{effort, requests, cost_usd}]` (a None effort is reported as `"default"`, an id the dashboard words);
   `api_errors` = count; `web` = `{searches, fetches}`.
 - An empty window gives zeros and None ratios, never an exception.
 
@@ -517,9 +519,9 @@ tools, productivity, effort, api_errors, web}`
 - `busiest_day` = `{date, cost_usd, tokens}` by cost over all time (None when empty);
   `first_use` = the first request ts; `active_days` = the all-time count.
 - `odometer` = `{total_tokens, output_tokens, requests, cost_usd, comparisons}`. Comparisons
-  are `[{key, label, value}]` for `war_and_peace` (output tokens / 783,000), `britannica`
+  are `[{key, value}]` for `war_and_peace` (output tokens / 783,000), `britannica`
   (total tokens / 58,700,000) and `page_stack_m` (output tokens × 0.75 / 500 pages ×
-  0.0001 m).
+  0.0001 m); no English label since #102: the dashboard words each by its key.
 
 `sessions_report` → `{start, end, basis, sessions: [...]}`: sessions with requests in the
 window, cost desc, at most `limit` rows: `{session_id, title, project, project_name, first_ts,
