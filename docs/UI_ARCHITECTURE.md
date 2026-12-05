@@ -1395,9 +1395,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   line, About's supporters list in each answer, the help's buttons pressed). Its small server answers the form pages'
   routes (`/api/guard`, its resume and setup, `/api/supporters`, a change saved) in a forms world only, and its cases take
   steps (`fill`, `change`, `click` with `nth` and `optional`) and a clipboard that takes the text, refuses it, throws or is
-  missing. `test_webui.py` holds it by its sha256, and the page to it (Gates' first frame by #98's rule). `--forms-gates`
-  reads Gates once the state is in with `gates.js` held back, and the page stores what Gates shows but the three
-  differences "Case" names (#100's critic 4). `--worlds forms:<name>` prints a forms case's world for the stand-in.
+  missing. `test_webui.py` holds it by its sha256, and the page to it (Gates' first frame by #98's rule). `--gates-held`
+  reads Gates once the state is in with `gates.js` held back, in every record `run()` reads (#101; #100's critic 4 for
+  the forms): the page stores what Gates shows. `--worlds forms:<name>` prints a forms case's world for the stand-in.
   The stand-in's steps open Settings, About and the help too (`--pages ...,settings,about,help`; the help on Limits, where
   Overview's own English entries, #117's and #118's, stay out): widths in the normal scenario (Settings, About), the guard
   scenario (Settings) and no_login and refused (the help; stale is the step's own scenario), and in each of

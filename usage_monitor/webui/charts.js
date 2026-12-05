@@ -38,19 +38,38 @@
  *
  * Accessibility: an item is `.mon-item` with an aria-label (the tooltip text) and a roving tabindex, so
  * one Tab stop enters a chart and the arrow keys move between its items; the tooltip shows on hover and
- * on focus. bind() wires the tooltip and the arrow keys once for a whole container.
+ * on focus. bind() wires the tooltip and the arrow keys once for a whole container. An item's tip may be
+ * {text, look}: text is its aria-label, and look (data-tip-look) what its tooltip shows instead, a dated tip in
+ * the look's case where the label keeps the page's capitals (Gates, #101).
  */
 (function (root) {
   "use strict";
 
   var doc = root.document;
   var pipsOn = false;
-  // The calendar's month and weekday names in the page's capitals: the page's formats (formats.js, loaded first: #91), or
-  // English's where a page has none.
+  // The page's formats (formats.js, loaded first: #91), or none (English's names then).
   var FORMATS = root.MonitorFormats ? root.MonitorFormats.active() : null;
-  var MONTHS = FORMATS ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return FORMATS.upper(FORMATS.month(i)); }) :
-    ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-  var ROW_DAYS = FORMATS ? [0, 2, 4].map(function (i) { return FORMATS.upper(FORMATS.weekday(i)); }) : ["MON", "WED", "FRI"];
+  // The look a chart is drawn in, asked at each draw (setLook): { formats, upper } for a look that writes the page's words
+  // otherwise (Gates: English's names in natural case, and words as written), or null for the page's formats and capitals.
+  var lookOf = null;
+
+  function look() {
+    var given = lookOf ? lookOf() : null;
+    return given || { formats: FORMATS, upper: FORMATS ? FORMATS.upper : null };
+  }
+
+  /* The calendar's month and weekday names in the look's case: the page's formats in its capitals, or English's where a page
+   * has none. */
+  function monthsNow() {
+    var l = look();
+    return l.formats ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return l.upper(l.formats.month(i)); }) :
+      ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  }
+
+  function rowDaysNow() {
+    var l = look();
+    return l.formats ? [0, 2, 4].map(function (i) { return l.upper(l.formats.weekday(i)); }) : ["MON", "WED", "FRI"];
+  }
   // A page in English's formats (or none: the script tests; the pseudo-locale's are English's too). It keeps the code it
   // had before #99 where another language's labels need more (the line chart's x labels).
   var ENGLISH = !FORMATS || !!FORMATS.english;
@@ -159,9 +178,11 @@
     return other ? ' lang="' + esc(other) + '"' : "";
   }
 
-  /* A word in the capitals of the language it comes from (as app.js's tUpper: a chart's label). */
+  /* A word in the capitals of the language it comes from, or as written in a look that shows it so (as app.js's tUpper: a
+   * chart's label). */
   function capitals(w) {
-    return FORMATS ? FORMATS.upper(w.text, w.lang) : String(w.text).toUpperCase();
+    var l = look();
+    return l.formats ? l.upper(w.text, w.lang) : String(w.text).toUpperCase();
   }
 
   /* text with its {named} placeholders filled from values. */
@@ -291,9 +312,12 @@
       (o.cols ? ' data-cols="' + o.cols + '"' : "") + ">";
   }
 
-  /* Attributes that make a drawn element a tooltip and keyboard stop (a roving tabindex: one Tab stop per chart). */
+  /* Attributes that make a drawn element a tooltip and keyboard stop (a roving tabindex: one Tab stop per chart). tip is the
+   * text, or {text, look}: the text names the item and look is what its tooltip shows (data-tip-look). */
   function item(cls, tip, index, tabbable, r, c) {
-    return ' class="' + cls + ' mon-item" tabindex="' + (tabbable ? 0 : -1) + '" role="img" aria-label="' + esc(tip || "") + '" data-i="' + index + '"' +
+    var shown = tip && typeof tip === "object" ? tip : { text: tip, look: null };
+    return ' class="' + cls + ' mon-item" tabindex="' + (tabbable ? 0 : -1) + '" role="img" aria-label="' + esc(shown.text || "") + '"' +
+      (shown.look ? ' data-tip-look="' + esc(shown.look) + '"' : "") + ' data-i="' + index + '"' +
       (r !== undefined ? ' data-r="' + r + '" data-c="' + c + '"' : "");
   }
 
@@ -731,6 +755,7 @@
       return open("mon-calendar", 200, 40, opts.label || word("chart.label.calendar", "calendar").text) + "</svg>";
     }
     // the weekday labels end 8 px left of the cells: 34 px, or more for a language's wider names (French "LUN.")
+    var ROW_DAYS = rowDaysNow(), MONTHS = monthsNow(), L = look();
     var gap = num(opts.gap, 3), gutter = Math.max(34, Math.ceil(widest(ROW_DAYS, "mon-calendar")) + 8), top = 20;
     var dow0 = (first.getDay() + 6) % 7;
     var cols = Math.ceil((dow0 + days.length) / 7);
@@ -755,7 +780,7 @@
     var labelEnd = -1e9;        // a month name is dropped when the one before it (a year is added in January) still reaches there
     marks.forEach(function (m) {
       var january = m.dt.getMonth() === 0;
-      var name = january && FORMATS ? FORMATS.upper(FORMATS.monthYear(m.dt.getFullYear(), 0)) :
+      var name = january && L.formats ? L.upper(L.formats.monthYear(m.dt.getFullYear(), 0)) :
         MONTHS[m.dt.getMonth()] + (january ? " " + String(m.dt.getFullYear()).slice(2) : "");
       var tw = textWidth(name, "mon-calendar", false);
       var x = Math.min(gutter + m.col * pitch, width - tw);          // a month that starts in the last column is pulled back inside
@@ -831,7 +856,7 @@
   // ── tooltip and keyboard binding ─────────────────────────────────────────────
 
   /* Wires one container once: a tooltip on hover and focus for anything with data-tip (or a .mon-item
-   * with an aria-label), Escape to dismiss, and arrow-key movement between the items of a [data-nav] chart.
+   * with a data-tip-look or an aria-label), Escape to dismiss, and arrow-key movement between the items of a [data-nav] chart.
    * `tipEl` is the tooltip element (role="tooltip"). Returns {hide}: call it when the container's content is
    * replaced, so a tooltip never points at a node that is gone. Safe to call again for another container. */
   function bind(container, tipEl) {
@@ -842,7 +867,7 @@
     var holdTimer = 0;
 
     function textOf(el) {
-      return el.getAttribute("data-tip") || el.getAttribute("aria-label") || "";
+      return el.getAttribute("data-tip") || el.getAttribute("data-tip-look") || el.getAttribute("aria-label") || "";
     }
 
     function targetOf(node) {
@@ -998,6 +1023,8 @@
   root.MonitorCharts = {
     sparkline: sparkline, line: line, columns: columns, bars: bars, hbars: hbars, stackedBar: stackedBar,
     ring: ring, heatmap: heatmap, calendar: calendar, matrix: matrix,
-    niceStep: niceStep, levels: levels, refresh: refresh, bind: bind, pips: function () { return pipsOn; }
+    niceStep: niceStep, levels: levels, refresh: refresh, bind: bind, pips: function () { return pipsOn; },
+    // the page's look for each draw from now on (app.js: Gates'): a function giving { formats, upper } or null
+    setLook: function (fn) { lookOf = typeof fn === "function" ? fn : null; }
   };
 })(window);

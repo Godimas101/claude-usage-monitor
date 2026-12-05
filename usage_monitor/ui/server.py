@@ -1306,7 +1306,9 @@ class ApiServer:
     def _localized_shell(self, text: str) -> str:
         """The page in the app's language (#87): ``<html lang>``, the ``monitor-locale`` meta, the catalog script, the
         stylesheet of the words the looks draw with CSS (#101) and the shell's own words, so the first paint is in that
-        language. Written before the theme, which can give up on a page it cannot resolve.
+        language. Written before the theme, which can give up on a page it cannot resolve. On another language's page the
+        header's brand (the product's name and #86's mark, kept as written) is marked ``lang="en" translate="no"``, so a
+        look's capitals follow English's rule there and a translator leaves it (#101).
 
         A marked element holds text only. ``data-i18n="<key>"`` replaces its text; ``data-i18n-title``,
         ``-aria-label``, ``-placeholder`` and ``-alt`` set that attribute. A word whose catalog lacks the key keeps its
@@ -1332,6 +1334,10 @@ class ApiServer:
                               lambda m: m.group(1) + catalog.language + m.group(2), text, count=1)
         if count != 1:
             log.warning("index.html has no stylesheet of the looks' words")
+        if locale.language != i18n.DEFAULT:
+            text, count = re.subn(r'<div class="nm-brand">', '<div class="nm-brand" lang="en" translate="no">', text, count=1)
+            if count != 1:
+                log.warning("index.html has no brand to mark")
 
         marked = _I18N_MARK.findall(text)
         unread = len(_I18N_ANY.findall(text)) - len(marked) - len(_I18N_ATTRIBUTE.findall(text))

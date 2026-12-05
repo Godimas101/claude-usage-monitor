@@ -58,6 +58,9 @@
  *   node tests/page_words.js <webui folder> --record-gates-tips
  *                                                            writes tests/fixtures/gates_tips_english.json from them, on the
  *                                                            code at 923f04d (a copy of it: git archive), refused once it exists
+ *   node tests/page_words.js <webui folder> --gates-held     prints Gates' views of the main, more, statistics, forms and update
+ *                                                            records' cases once the state is in, with gates.js held back
+ *                                                            (#101: what the page stores, for runGatesHeld's test)
  *
  * Both records have since gained one deliberate change, derived from them and never re-recorded (Chris on #98, 2026-11-27):
  * every Overview card subtitle carries its full text in a title. test_webui.py's
@@ -99,7 +102,7 @@ const RECORD_STATS = process.argv.includes("--record-stats");
 const REFRESH = process.argv.includes("--refresh");
 const FORMS = process.argv.includes("--forms");
 const RECORD_FORMS = process.argv.includes("--record-forms");
-const FORMS_GATES = process.argv.includes("--forms-gates");
+const GATES_HELD = process.argv.includes("--gates-held");
 const UPDATE = process.argv.includes("--update");
 const RECORD_UPDATE = process.argv.includes("--record-update");
 const PYTHON_FLAG = ["--python", "--record-python"].filter((flag) => process.argv.includes(flag))[0];
@@ -1876,11 +1879,13 @@ async function hoverAll(view, page, seen) {
 
 /* Every case of TIPS_RECORDS on its pages with charts, in both Gates looks, each page a fresh page as run() makes it (a view
  * before the first state runs gates.js as gatesOver does); each view's tooltip targets (hoverAll). Views are
- * record:case|look|page. */
+ * record:case|look|page. tipLooks counts the targets that carry data-tip-look (#101: the tooltip a dated tip shows in Gates):
+ * in these views, and in the other looks' views of the main record's live case on the same pages (none there). */
 async function runGatesTips() {
   const views = {};
   const cases = [];
   const problems = [];
+  const tipLooks = { gates: 0, other: 0 };
   for (const [record, list] of TIPS_RECORDS) {
     for (const c of list) {
       const pages = c.pages.filter((p) => TIPS_CARDS[p]);
@@ -1905,12 +1910,28 @@ async function runGatesTips() {
             await settle(view);
           }
           views[key] = await hoverAll(view, page, seen);
+          tipLooks.gates += view.doc.getElementById("main").querySelectorAll("[data-tip-look]").length;
           seen.forEach((p) => problems.push(key + ": " + p));
         }
       }
     }
   }
-  return { views, cases, problems };
+  const live = CASES.filter((c) => c.name === "live")[0];
+  for (const look of LOOKS.filter((l) => l.theme !== "gates")) {
+    for (const page of live.pages.filter((p) => TIPS_CARDS[p])) {
+      const w = world();
+      w.state.theme = themeView(w, look);
+      Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
+      if (live.world) { live.world(w); }
+      const seen = [];
+      const view = load(w, look, seen, {});
+      await settle(view);
+      await open(view, page);
+      tipLooks.other += view.doc.getElementById("main").querySelectorAll("[data-tip-look]").length;
+      seen.forEach((p) => problems.push("main:live|" + look.name + "|" + page + ": " + p));
+    }
+  }
+  return { views, cases, problems, tipLooks };
 }
 
 /* The tooltip record: every distinct text once (strings), every distinct region's targets once (lists: [label, tip, shown]
@@ -2013,7 +2034,7 @@ async function main() {
     return;
   }
   if (GATES_TIPS || RECORD_GATES_TIPS) {
-    const { views, cases, problems } = await runGatesTips();
+    const { views, cases, problems, tipLooks } = await runGatesTips();
     const record = {
       _about: ["Gates' chart tooltips before #101 took gates.js' re-casing out: every case of the main, more and statistics " +
         "records on its pages with charts (Overview, Limits, Cost & value, Efficiency, History), in gates-dark and gates-light. " +
@@ -2034,7 +2055,7 @@ async function main() {
       process.stdout.write(JSON.stringify({ recorded: GATES_TIPS_FIXTURE, views: Object.keys(views).length, strings: record.strings.length }) + "\n");
       return;
     }
-    process.stdout.write(JSON.stringify({ ...record, problems }));
+    process.stdout.write(JSON.stringify({ ...record, problems, tipLooks }));
     return;
   }
   if (REFRESH) {
@@ -2118,13 +2139,20 @@ async function main() {
     process.stdout.write(JSON.stringify({ ...stats, problems, marked }));
     return;
   }
-  if (FORMS_GATES) {
-    // Gates once the state is in, with gates.js held back: what the page stores (#100's critic 4)
-    const cases = FORMS_CASES.filter((c) => ["before-state", "first-poll-failed"].indexOf(c.name) < 0);
-    const { views, problems } = await run(cases, { cards: FORMS_CARDS, chrome: false, world: formsWorld, noGates: true,
-      looks: LOOKS.filter((look) => look.theme === "gates") });
-    process.stdout.write(JSON.stringify({ looks: LOOKS.filter((look) => look.theme === "gates"), cases: cases.map((c) => ({ name: c.name, pages: c.pages })),
-      ...pack(views), problems }));
+  if (GATES_HELD) {
+    // Gates once the state is in, with gates.js held back, for each record run() reads: what the page stores (#100's critic 4),
+    // which is what Gates shows (#101). A case before the first state is left out: gates.js comes with the state.
+    const gates = LOOKS.filter((look) => look.theme === "gates");
+    const records = {};
+    const problems = [];
+    for (const [name, list, opts] of [["main", CASES, {}], ["more", MORE_CASES, {}], ["stats", STATS_CASES, { cards: STATS_CARDS, chrome: false }],
+      ["forms", FORMS_CASES, { cards: FORMS_CARDS, chrome: false, world: formsWorld }], ["update", UPDATE_CASES, { chrome: false, extra: UPDATE_EXTRA }]]) {
+      const cases = list.filter((c) => ["before-state", "before-state-tick", "first-poll-failed"].indexOf(c.name) < 0);
+      const held = await run(cases, Object.assign({ noGates: true, looks: gates }, opts));
+      held.problems.forEach((p) => problems.push(name + ": " + p));
+      records[name] = { cases: cases.map((c) => ({ name: c.name, pages: c.pages })), ...pack(held.views) };
+    }
+    process.stdout.write(JSON.stringify({ looks: gates, records, problems }));
     return;
   }
   if (FORMS || RECORD_FORMS) {

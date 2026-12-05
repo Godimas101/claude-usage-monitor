@@ -1118,8 +1118,8 @@ out.firstIngest = { overview: states("overview"), cost: states("cost"), efficien
 forget();
 
 // ── a failure's line is one sentence of the catalog in natural case (#100; the update buttons' since #97), the monitor's reason in
-// it as it came ("update apply failed"), and worded by the answer's status where it gave none (updateSaid below). isCaps is
-// gates.js's own test: the page never stores a line in capitals (Gates' English writes the status line in capitals, writeHtmlLine).
+// it as it came ("update apply failed"), and worded by the answer's status where it gave none (updateSaid below). isCaps: a line
+// all in capitals, which the page never stores (every look shows a line as written or sets its capitals by CSS).
 const isCaps = (text) => /[A-Z]/.test(text) && !/[a-z]/.test(text);
 const answer = (status, body) => () => Promise.resolve({ ok: status >= 200 && status < 300, status, headers: { get: () => null }, text: () => Promise.resolve(body === undefined ? "" : JSON.stringify(body)) });
 const settle = async () => { for (let i = 0; i < 12; i++) { await new Promise((resolve) => setImmediate(resolve)); } };
@@ -1596,7 +1596,7 @@ async function guardActions() {
     return calls.map((c) => c.key + (c.body ? " " + JSON.stringify(c.body) : ""));
   };
   const GOOD = [200, guardAnswer(holding([SESSION_OVER]), toldN(2), [waiterOf("77b0aa10-9d3e", "C:\\Demo\\atlas-web")], SETUP_OK)];
-  const fresh = () => { reset(); S.page = "settings"; S.formKey = "settings"; S.setup = { busy: "", result: null, failure: null }; S.guard = null; S.resumeBusy = false; S.guardFlight = false; S.status = { html: "", lang: "", error: false, gates: false }; };
+  const fresh = () => { reset(); S.page = "settings"; S.formKey = "settings"; S.setup = { busy: "", result: null, failure: null }; S.guard = null; S.resumeBusy = false; S.guardFlight = false; S.status = { html: "", lang: "", error: false }; };
   const actions = {};
 
   fresh();
@@ -3300,11 +3300,99 @@ const themeState = (id, variant) => {
   return { id, name: theme.name, variant, variant_name: v.name, mode: "dark", css_vars: {}, assets: { css: true, js: false } };
 };
 
+// ── Gates' case without gates.js (#101). On another language's page Gates writes each chart label as the formats and the catalog
+// give it (Intl's names as Intl writes them, the catalog's words as stored; the other looks: the language's capitals), Cost's cycle
+// range too; a Turkish capital stays whole. An English identity label is labelCase's in Gates (names as the data gave them kept),
+// its attributes today's capitals; a catalog word and a name on another language's page are never re-cased ──
+{
+  const SPANISH = { setting: "es", language: "es", system: "es", format: "es-ES", clock: 24, offered: ["en", "es"] };
+  const texts = (svg) => Array.from(String(svg).matchAll(/<text[^>]*>([^<]*)<\/text>/g), (m) => unesc(m[1]));
+  const limitOf = (kind, extra) => Object.assign({ kind, label: kind === "session" ? "SESSION" : "WEEKLY", percent: 40, severity: "normal",
+    window_seconds: kind === "session" ? 18000 : 604800, resets_at: new Date(Date.now() + (kind === "session" ? 3 : 50) * 3600 * 1000).toISOString() }, extra || {});
+  const entry = { data: null, error: "", digest: "d", key: "pacing" };
+  const pageIn = (locale, strings, look) => {
+    const L = statsPage(locale, strings);
+    L.box.document.documentElement.setAttribute("data-theme", look);
+    L.api.S.data = { state: STATS_STATE(), settings: {} };
+    L.api.S.stats = {};
+    return L.api;
+  };
+  // every chart label of the Overview's daily chart, History's calendar and matrix, Cost's monthly bars and Limits' two line charts
+  const labels = (P) => {
+    const he = P.statEntry("history");
+    he.data = P.skelHistory();
+    he.data.days.forEach((x, i) => { x.cost_usd = 1 + (i % 4); x.requests = 1 + (i % 3); x.tokens = 1000 * (1 + (i % 5)); });
+    const out = {};
+    P.S.nextCharts = {};
+    P.dailyChart(null);
+    out.daily = drawnCharts(P).map(texts).flat();
+    P.historyPage();
+    out.history = drawnCharts(P).map(texts).flat();
+    P.monthlyCard({ monthly: Array.from({ length: 12 }, (_, i) => ({ month: "2026-" + String(i + 1).padStart(2, "0"), cost_usd: 100 + i, multiplier: 1.5,
+      requests: 10, tokens: 1e6 })) }, { digest: "d" });
+    out.monthly = drawnCharts(P).map(texts).flat();
+    P.pacingCard(limitOf("session"), null, "session", entry, Date.now());
+    P.pacingCard(limitOf("weekly_all"), null, "weekly", entry, Date.now());
+    out.limits = drawnCharts(P).map(texts).flat();
+    he.data = null;
+    return out;
+  };
+  out.gates101 = { labels: {}, names: {}, range: {} };
+  for (const [lang, locale] of [["fr", FORMS_FRENCH], ["es", SPANISH], ["tr", FORMS_TURKISH]]) {
+    out.gates101.labels[lang] = {};
+    for (const look of ["gates", "nostromo"]) {
+      const P = pageIn(locale, {}, look);
+      out.gates101.labels[lang][look] = labels(P);
+      out.gates101.range[lang + "-" + look] = P.rangeText("2026-12-01T12:00:00Z", "2027-01-01T12:00:00Z");
+      if (look === "gates") {
+        // the formats' own names, as Intl writes them: what Gates' labels are made of
+        out.gates101.names[lang] = { months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => P.FMT.month(i)),
+          weekdays: [0, 1, 2, 3, 4, 5, 6].map((i) => P.FMT.weekday(i)) };
+      }
+    }
+  }
+  // a Turkish catalog's own words with a dotted capital (made up here): Gates keeps them as stored, Nostromo in Turkish capitals
+  const TURKISH_WORDS = { "chart.calendar.less": "İz", "chart.calendar.more": "İleri", "overview.daily.today": "Bugün" };
+  out.gates101.turkish = { gates: labels(pageIn(FORMS_TURKISH, TURKISH_WORDS, "gates")), nostromo: labels(pageIn(FORMS_TURKISH, TURKISH_WORDS, "nostromo")) };
+  out.gates101.range["en-gates"] = pageIn(FORMS_ENGLISH, {}, "gates").rangeText("2026-12-01T12:00:00Z", "2027-01-01T12:00:00Z");
+  out.gates101.range["en-nostromo"] = pageIn(FORMS_ENGLISH, {}, "nostromo").rangeText("2026-12-01T12:00:00Z", "2027-01-01T12:00:00Z");
+
+  // the label rule: English's identity labels in Gates, the same in Nostromo, and the attributes that say them
+  const LIMITS = {
+    fable: { label: "FABLE WEEKLY", scope_model: "Fable" }, api: { label: "API WEEKLY", scope_model: "API" },
+    github: { label: "GITHUB WEEKLY", scope_model: "GitHub" }, sonnet: { label: "SONNET 1M WEEKLY", scope_model: "Sonnet 1M" },
+    surface: { label: "CLAUDE_CODE WEEKLY", scope_surface: "claude_code" }, session: { label: "SESSION" },
+  };
+  const rule = (P) => {
+    const out = { tags: {}, cards: {}, plans: {}, over: {} };
+    for (const [name, extra] of Object.entries(LIMITS)) {
+      const limit = limitOf(name === "session" ? "session" : "weekly_scoped", extra);
+      out.tags[name] = P.limitTag(limit).text;
+      P.S.nextCharts = {};
+      out.cards[name] = (/^<section [^>]*aria-label="([^"]*)"/.exec(P.pacingCard(limit, null, name === "session" ? "session" : "weekly", entry, Date.now())) || [])[1];
+    }
+    out.tags.kind = P.limitTag({ kind: "weekly_api_thing", percent: 1 }).text;           // a kind the page has no words for, unlabelled
+    for (const plan of ["Max 5x", "Team Premium", "Pro", "Context 1M"]) {          // a plan takes no name: 1M by the magnitude rule
+      out.plans[plan] = P.pipelinePlan({ plan: { name: plan, subscription_type: "max" } }).text;
+    }
+    out.over.api = P.overLine({ name: "API WEEKLY", label: "API WEEKLY", model: "API" }).text;
+    out.over.code = P.overLine({ name: "CLAUDE CODE WEEKLY", label: "CLAUDE CODE WEEKLY", model: "Claude Code" }).text;
+    P.S.nextCharts = {};
+    return out;
+  };
+  // a French page whose catalog words a limit with an acronym and a name with inner capitals (made up here)
+  const FRENCH_LIMITS = { "limit.name.session": "Fenêtre de 5 h (IA)", "limit.name.scoped": "{name} : semaine", "limit.name.weekly": "Semaine (TOUS)" };
+  out.gates101.rule = {
+    gates: rule(pageIn(FORMS_ENGLISH, {}, "gates")), nostromo: rule(pageIn(FORMS_ENGLISH, {}, "nostromo")),
+    frGates: rule(pageIn(FORMS_FRENCH, FRENCH_LIMITS, "gates")), frNostromo: rule(pageIn(FORMS_FRENCH, FRENCH_LIMITS, "nostromo")),
+  };
+}
+
 async function forms100() {
   const result = {};
 
   // ── the status line and the line under a field: one catalog sentence each time; the setting's words, a name or the monitor's
-  // reason in it, each marked when it is not the page's language; in Gates' English the line in capitals, for gates.js ──
+  // reason in it, each marked when it is not the page's language; the same line in every look (#101) ──
   const said = async (L, look, act, reply) => {
     const P = L.api;
     L.box.document.documentElement.setAttribute("data-theme", look);
@@ -3347,9 +3435,9 @@ async function forms100() {
     frOwn: await lines(formsPage(FORMS_FRENCH, FRENCH_LINES), "nostromo"),
     frOwnGates: await lines(formsPage(FORMS_FRENCH, FRENCH_LINES), "gates"),
   };
-  // the look changed under a line (#100's review): an English page writes it again in the new look's case at Settings' next sync
-  // (syncSettings), once (what gates.js then makes of it stays), and not into a line the page has since emptied; another
-  // language's line stays
+  // the look changed under a line (#101): the line is written once, as said, the same in every look (said in Gates, it reads as
+  // said elsewhere); Settings' next sync (syncSettings) never writes it again, in English or in another language, and the line
+  // the page keeps (S.status) names no look
   const relook = async (locale) => {
     const L = formsPage(locale);
     const P = L.api;
@@ -3358,8 +3446,7 @@ async function forms100() {
     const main = L.els["#main"];
     main.querySelector = (sel) => L.els[sel] || null;                    // Settings' sync finds the line in #main
     const seen = {};
-    const english = locale === FORMS_ENGLISH;
-    const read = () => (english ? el.textContent : el.innerHTML);
+    const read = () => (locale === FORMS_ENGLISH ? el.textContent : el.innerHTML);
     root.setAttribute("data-theme", "night_city");
     L.box.fetch = SAVED;
     P.S.themes = FORMS_THEMES;
@@ -3367,20 +3454,18 @@ async function forms100() {
     P.applyThemeChoice("night_city", "relic");
     await settle();
     seen.written = read();
+    seen.kept = Object.keys(P.S.status).sort();
     root.setAttribute("data-theme", "gates");
-    if (!english) { el.innerHTML = "kept"; el.textContent = "kept"; }       // a line written again would not read so
+    el.innerHTML = ""; el.textContent = "";
+    P.applyThemeChoice("night_city", "relic");
+    await settle();
+    seen.inGates = read();
+    el.innerHTML = "kept"; el.textContent = "kept";                       // a line written again would not read so
     P.syncSettings(main);
     seen.gates = read();
-    if (english) { el.textContent = "Saved night city"; }                    // gates.js's sentence case
-    P.syncSettings(main);
-    seen.recased = read();
     root.setAttribute("data-theme", "nostromo");
     P.syncSettings(main);
     seen.back = read();
-    el.textContent = ""; el.innerHTML = "";                                    // the page was built again
-    root.setAttribute("data-theme", "gates");
-    P.syncSettings(main);
-    seen.rebuilt = el.textContent + el.innerHTML;
     seen.lang = el.getAttribute("lang");
     return seen;
   };

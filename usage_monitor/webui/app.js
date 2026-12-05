@@ -24,9 +24,9 @@
  * text-transform. Python's own words (the guard card's setup lines, the local API's refusals, the status detail, the export's and
  * the supporters list's failures) come with codes the page words outside English (#102; the supporters list's failure in English
  * too, the owner's one English change); an English page shows Python's other text as before. What CSS cannot case is written in the look's case: a list's choices and a box's placeholder (syncOptions);
- * in Gates' English the status line and a guard card's scoped over label are written in capitals, for gates.js, until #101.
- * What stays in capitals in the markup is data and figures:
- * English's limit labels (identity strings), names (FMT.upper, #91), dates and the badges' durations. An element a theme's
+ * Gates shows the page's words as written (#101: no script re-cases them). What stays in capitals in the markup is data and
+ * figures, in the looks that set capitals: English's limit labels (identity strings), names (FMT.upper, #91), dates and the
+ * badges' durations; Gates writes them in its own case (lookUpper, lookFmt, labelCase), its attributes in the capitals. An element a theme's
  * entrance moves (.nm-tag .nm-ttl .nm-meta-t .nm-mrow .k, .nm-kv-grid b, .nm-stat-v) holds its words as its own text.
  * On another language's page the element itself carries lang="en" for English's words and translate="no" for a name, never a
  * span inside it; an English page's markup has neither.
@@ -196,6 +196,8 @@
   var LOCALE = LOCALE_META || { setting: "system", language: "en", system: "en", format: "en-US", clock: 12, offered: ["en"] };
   // Its numbers, percents and money (#91): formats.js, loaded before this file. English keeps the page's own shapes.
   var FMT = window.MonitorFormats.make(LOCALE);
+  // The same with English's weekday and month names in natural case, as Gates shows them (lookFmt, #101).
+  var FMT_N = window.MonitorFormats.make(LOCALE, { names: "natural" });
   var NO_GROUP = { group: false };
   // The money boxes sized for English's figures, the cost tiles and the big cost figure, take the "$" without its space
   // (Chris's decision on #91; tests/budgets.py measures them so).
@@ -262,10 +264,16 @@
     all: function () { return tLine("window.all.phrase"); }
   };
   // The weekdays and months in the page's capitals (#91): English's MON and JAN, else the language's own short names,
-  // cased by its rule (Turkish NİS, EKİ). WEEKDAYS_MON is Monday first; DAYS is Sunday first, as Date.getDay() counts.
+  // cased by its rule (Turkish NİS, EKİ). WEEKDAYS_MON is Monday first; DAYS is Sunday first, as Date.getDay() counts. An
+  // attribute and the test hook read them; a chart's shown labels are the look's (lookWeekdays).
   var WEEKDAYS_MON = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return FMT.upper(FMT.weekday(i)); });
   var DAYS = [6, 0, 1, 2, 3, 4, 5].map(function (i) { return WEEKDAYS_MON[i]; });
   var MONTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return FMT.upper(FMT.month(i)); });
+
+  /* The weekdays, Monday first, in the look's case (lookUpper of lookFmt's): a chart's labels, read at each draw. */
+  function lookWeekdays() {
+    return [0, 1, 2, 3, 4, 5, 6].map(function (i) { return lookUpper(lookFmt().weekday(i)); });
+  }
   var LINKS = {
     repo: "https://github.com/Godimas101/claude-usage-monitor",
     bug: "https://github.com/Godimas101/claude-usage-monitor/issues/new?template=bug_report.md&labels=bug",
@@ -412,7 +420,7 @@
     page: null,
     formKey: null,
     minuteKey: "",
-    status: { html: "", lang: "", error: false, gates: false },
+    status: { html: "", lang: "", error: false },
     update: { text: "" },
     supporters: null,
     supportersRequested: false,
@@ -511,11 +519,9 @@
     return I18N.language === "en" ? markup(esc(text)) : tName(text);
   }
 
-  /* The cost card's plan name in its line, in the page's capitals (#91): as nameInLine, but in Gates' English a span of its
-   * own, with no mark, so gates.js sets the capitals in sentence case as it did the whole line before #98 ("Max 5x"; #101
-   * retires that re-casing). */
+  /* The cost card's plan name in its line, in the look's case (costCard): as nameInLine. */
   function planNameInLine(text) {
-    return I18N.language === "en" && gatesLook() ? markup("<span>" + esc(text) + "</span>") : nameInLine(text);
+    return nameInLine(text);
   }
 
   /* The CLDR plural category of count in language: i18n.plural_category's rules, so the page and the app agree whatever
@@ -608,15 +614,15 @@
   }
 
   /* The text for key in its language's capitals, its placeholders filled after, so a value keeps its own case ("1,2 k$"): for
-   * a chart's SVG label, which a theme cannot set in capitals with text-transform everywhere (#98). The key itself when no
-   * catalog has it. */
+   * a chart's SVG label, which a theme cannot set in capitals with text-transform everywhere (#98). As written in Gates
+   * (lookUpper). The key itself when no catalog has it. */
   function tUpper(key, values) {
     var found = lookupText(key);
     if (!found || typeof found.value !== "string") {
       return key;
     }
     var cased = found.value.split(/(\{[A-Za-z_][A-Za-z0-9_]*\})/).map(function (part, i) {
-      return i % 2 ? part : FMT.upper(part, found.lang);
+      return i % 2 ? part : lookUpper(part, found.lang);
     }).join("");
     return fillText(cased, values);
   }
@@ -794,15 +800,17 @@
 
   /* The time left in a window: "3 H 27 M" on its own (a badge, which a theme may show as it is), or inside a sentence
    * (inSentence) "3 h 27 m", which a theme sets in capitals with the words around it (#98: "In {time}"). Under a minute it is
-   * format.now: "NOW" and "now". */
-  function fmtRemain(ms, inSentence) {
+   * format.now: "NOW" and "now". Gates' badge is the sentence's units, "Now" with its first letter raised (#101); attr: an
+   * attribute's, today's capitals in every look. */
+  function fmtRemain(ms, inSentence, attr) {
     if (ms === null || !isFinite(ms)) {
       return "--";
     }
+    var gates = gatesLook() && !attr && !inSentence;
     var minutes = Math.floor(ms / 60000);
     if (minutes <= 0) {
       var now = tLine("format.now");
-      return inSentence ? now.text : FMT.upper(now.text, now.lang);
+      return inSentence ? now.text : gates ? FMT.upper(now.text.charAt(0), now.lang) + now.text.slice(1) : FMT.upper(now.text, now.lang);
     }
     var days = Math.floor(minutes / 1440);
     var hours = Math.floor((minutes % 1440) / 60);
@@ -811,9 +819,9 @@
       // CLDR's narrow units in capitals (#91: "2J 3H" in French), with the widgets' parts: no zero tail (countdown_units).
       var parts = days >= 1 ? [[days, "d"], [hours, "h"]] : hours >= 1 ? [[hours, "h"], [mins, "m"]] : [[mins, "m"]];
       var words = FMT.duration(parts[1] && parts[1][0] === 0 ? parts.slice(0, 1) : parts);
-      return inSentence ? words : FMT.upper(words);
+      return inSentence || gates ? words : FMT.upper(words);
     }
-    var unit = inSentence ? AGE_UNIT_IN_SENTENCE : AGE_UNIT;
+    var unit = inSentence || gates ? AGE_UNIT_IN_SENTENCE : AGE_UNIT;
     if (days >= 1) {
       return days + " " + unit.D + " " + hours + " " + unit.H;
     }
@@ -883,22 +891,24 @@
   }
 
   /* Dates and times (#91) are the formats' (English as the page always wrote them, else the locale's on the monitor's
-   * clock), in the page's capitals. */
-  function clockText(ms) {
+   * clock), in the look's case: the page's capitals, or in Gates as the formats write them (lookFmt, lookUpper: #101).
+   * attr: for an attribute, the page's capitals in every look. */
+  function clockText(ms, attr) {
     if (ms === null) {
       return "--";
     }
     var d = new Date(ms);
     var now = new Date();
     var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    return FMT.upper(sameDay ? FMT.clock(d) : FMT.dayClock(d));
+    var f = attr ? FMT : lookFmt();
+    return attr ? FMT.upper(sameDay ? f.clock(d) : f.dayClock(d)) : lookUpper(sameDay ? f.clock(d) : f.dayClock(d));
   }
 
-  function stampText(ms) {
+  function stampText(ms, attr) {
     if (ms === null) {
       return "--";
     }
-    return FMT.upper(FMT.stamp(new Date(ms)));
+    return attr ? FMT.upper(FMT.stamp(new Date(ms))) : lookUpper(lookFmt().stamp(new Date(ms)));
   }
 
   /* "YYYY-MM-DD" as a local date (new Date("YYYY-MM-DD") would read it as UTC and shift the day). */
@@ -911,23 +921,23 @@
     return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
   }
 
-  function dayText(ymd, withYear) {
+  function dayText(ymd, withYear, attr) {
     var d = parseYmd(ymd);
     if (!d) {
       return "--";
     }
-    return FMT.upper(FMT.dayDate(d, withYear));
+    return attr ? FMT.upper(FMT.dayDate(d, withYear)) : lookUpper(lookFmt().dayDate(d, withYear));
   }
 
-  function dateText(ms) {
+  function dateText(ms, attr) {
     if (ms === null) {
       return "--";
     }
-    return FMT.upper(FMT.date(new Date(ms)));
+    return attr ? FMT.upper(FMT.date(new Date(ms))) : lookUpper(lookFmt().date(new Date(ms)));
   }
 
-  function hourText(ms) {
-    return FMT.upper(FMT.hour(new Date(ms)));
+  function hourText(ms, attr) {
+    return attr ? FMT.upper(FMT.hour(new Date(ms))) : lookUpper(lookFmt().hour(new Date(ms)));
   }
 
   function accentOf(variantId) {
@@ -1163,15 +1173,13 @@
   }
 
   /* A line of markup ({ html, lang }, from tHtmlLine) in an element that shows a sentence the page writes as it goes (the status
-   * line, a line under a field). On an English page its text, one text node, as before #100; in Gates' English the status line in
-   * capitals (caps), which gates.js sets in sentence case as it always did ("Saved night city"; #101 retires that re-casing), and
-   * written again in the new look's case when the look changes (syncStatus). On
+   * line, a line under a field). On an English page its text, one text node, as before #100, the same in every look (Gates
+   * shows it as written, #101). On
    * another language's page its markup (the monitor's English in a span marked lang="en"), and the element marked lang="en"
    * when the sentence itself is English. */
-  function writeHtmlLine(el, line, caps) {
+  function writeHtmlLine(el, line) {
     if (I18N.language === "en") {
-      var text = unesc(line.html);
-      el.textContent = caps && gatesLook() ? FMT.upper(text, "en") : text;
+      el.textContent = unesc(line.html);
     } else {
       el.innerHTML = line.html;
     }
@@ -1321,6 +1329,62 @@
     return document.documentElement.getAttribute("data-theme") === "gates";
   }
 
+  /* #101: the case of the text the page writes in code. Gates shows it as written: the formats' natural case (English's names
+   * as "Wed", "Oct"), the catalog's words as stored, names as given. The other looks write the page's capitals, as before.
+   * Attributes (aria-label, title, a chart item's label) keep the page's capitals in every look (FMT, FMT.upper; an attr
+   * argument). */
+  function lookFmt() {
+    return gatesLook() ? FMT_N : FMT;
+  }
+
+  function lookUpper(text, lang) {
+    return gatesLook() ? String(text) : FMT.upper(text, lang);
+  }
+
+  /* English identity text the data layer writes in capitals (a limit's label, a plan's name, a velocity's or a window's code,
+   * a scoped limit's label over its cap, an unknown accent's three letters) as Gates shows it: the first letter upper and
+   * the rest lower, by English's rule, but for a magnitude after its digits ("Sonnet 1M") and each word of the name the text
+   * holds that has a capital after its first letter, kept as the data gave it (name: "API" -> "API weekly", "GitHub"). A
+   * case rule, not a word list. */
+  function labelCase(text, name) {
+    var s = String(text);
+    var kept = {};
+    String(name || "").split(/[^A-Za-z0-9]+/).forEach(function (word) {
+      if (/^[A-Za-z0-9].*[A-Z]/.test(word)) {
+        kept[FMT.lower(word, "en")] = word;
+      }
+    });
+    var first = true, raise = true;
+    var low = s.replace(/[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*/g, function (word, at) {
+      var lower = FMT.lower(word, "en");
+      var own = Object.prototype.hasOwnProperty.call(kept, lower);
+      if (first) {
+        raise = !own;
+        first = false;
+      }
+      if (own) {
+        return kept[lower];
+      }
+      return word.replace(/[A-Za-z]+/g, function (part, i) {
+        return /^[KMBT]$/.test(part) && /[\d.][\u00a0\u202f]?$/.test(s.slice(0, at + i)) ? part : FMT.lower(part, "en");
+      });
+    });
+    return raise ? low.replace(/^([^A-Za-z0-9]*)([a-z])/, function (all, lead, letter) { return lead + FMT.upper(letter, "en"); }) : low;
+  }
+
+  /* A chart item's tip (charts.js's {text, look}): its label in the page's capitals, built by make(true), and in Gates the
+   * tooltip in the look's case, built by make(false) (#101: a dated tip, "Fri, Oct 16: ..." where its label says "FRI, OCT
+   * 16"). Elsewhere the label alone. */
+  function lookTip(make) {
+    var label = make(true);
+    return gatesLook() ? { text: label, look: make(false) } : label;
+  }
+
+  // the charts' month and weekday names and their capitals, asked at each draw: Gates' natural case, else the page's
+  if (CHARTS && CHARTS.setLook) {
+    CHARTS.setLook(function () { return gatesLook() ? { formats: FMT_N, upper: function (text) { return String(text); } } : null; });
+  }
+
   // The link's words for each status code, and for "lost": the dashboard gets no answer from the monitor.
   var LINK_WORDS = {
     live: function () { return tLine("header.link.live"); },
@@ -1420,7 +1484,8 @@
 
   /* A colour button's short label (Gates, Night City) as a line: Gates' three letters, or an id's first three. */
   function accentShortLine(accent) {
-    return Object.prototype.hasOwnProperty.call(ACCENT_SHORT, accent) ? ACCENT_SHORT[accent]() : bareLine(accent.slice(0, 3).toUpperCase());
+    return Object.prototype.hasOwnProperty.call(ACCENT_SHORT, accent) ? ACCENT_SHORT[accent]() :
+      bareLine(gatesLook() ? labelCase(accent.slice(0, 3)) : accent.slice(0, 3).toUpperCase());
   }
 
   function accentTip(accent) {
@@ -1979,7 +2044,7 @@
       return "";
     }
     var left = fmtRemain(p.remain);
-    var text = t("limit.remain.label", { time: left, reset: clockText(p.reset) });   // the bar's own forms: 3 H 45 M
+    var text = t("limit.remain.label", { time: fmtRemain(p.remain, false, true), reset: clockText(p.reset, true) });   // the bar's own forms: 3 H 45 M
     var label = tLine("limit.remain.title");
     return '<div class="nm-remain" style="--r:' + ((1 - p.elapsed) * 100).toFixed(1) + '%" role="img" aria-label="' + esc(text) + '" title="' + esc(text) +
       '"><span class="l"' + lineAttrs(label) + ">" + esc(label.text) + '</span><span class="v">' + esc(left) + "</span></div>";
@@ -2037,10 +2102,13 @@
   /* The tag of a limit's card (a line). English shows the limit's own label, the identity string the data layer gives (#90:
    * "SESSION", "FABLE WEEKLY"), as a name. Another language names the limit from its kind and scope, as the widgets do (#93),
    * the scope as the usage API names it; a kind it has no words for keeps the limit's label. The scoped limit of a page that
-   * waits for its first reading is "Scoped". */
-  function limitTag(limit) {
+   * waits for its first reading is "Scoped". Gates shows the label by labelCase ("Fable weekly"); attr: the tag an attribute
+   * says, today's in every look. */
+  function limitTag(limit, attr) {
+    var gates = gatesLook() && !attr;
+    var name = limit.scope_model || limit.scope_surface || "";
     if (limit.label && I18N.language === "en") {
-      return nameLine(limit.label);
+      return nameLine(gates ? labelCase(limit.label, name) : limit.label);
     }
     if (limit.kind === "session") {
       return tLine("limit.name.session");
@@ -2053,14 +2121,15 @@
       return limit.placeholder ? tLine("limit.name.scoped_pending") : scope ? tLine("limit.name.scoped", { name: scope }) :
         tLine("limit.name.scoped_unnamed");
     }
-    return nameLine(limit.label || FMT.upper(String(limit.kind || "").replace(/_/g, " "), "en"));
+    var kind = String(limit.kind || "").replace(/_/g, " ");
+    return nameLine(limit.label ? (gates ? labelCase(limit.label, name) : limit.label) : gates ? labelCase(kind) : FMT.upper(kind, "en"));
   }
 
   /* The attributes of an Overview card's meta (its subtitle, .nm-meta-t): its line's, and its whole text in a title, in every
    * language (Chris on #98, 2026-11-27: a cut subtitle can be read). English's own rule cuts a meta with "…" where its row
    * has no room (#118 moves it under the title instead); outside English the Overview's rows keep their height, so a meta
    * longer than its room is cut there too (#98's owner question 1: a designed cut), its whole text in the element, in this
-   * title and in the card's name (cardName). In Gates, gates.js gives the title the words it re-cases (fixTitle). */
+   * title and in the card's name (cardName). In every look the title is the words the subtitle shows. */
   function metaAttrs(line) {
     var text = lineText(line);
     return lineAttrs(line) + (text ? ' title="' + esc(text) + '"' : "");
@@ -2125,7 +2194,7 @@
     var pace = tLine("limit.pace.line", { used: fmtPct(pct), elapsed: p.elapsed === null ? "--" : fmtPct(p.elapsed * 100) });
     var pending = tLine("limit.forecast.more_readings");
     return '<section class="nm-card' + (opts.wide ? " wide" : "") + sevClass(limit) + '" data-limit="' + esc(limit.kind) + '"' +
-      (I18N.language !== "en" ? ' aria-label="' + esc(cardName(tag.text, opts.meta, chip)) + '"' : "") + ">" +
+      (I18N.language !== "en" ? ' aria-label="' + esc(cardName(limitTag(limit, true).text, opts.meta, chip)) + '"' : "") + ">" +
       '<div class="nm-card-in">' +
       '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + '</span><span class="nm-meta-t"' + metaAttrs(opts.meta) + ">" +
       esc(lineText(opts.meta) || "") + "</span>" + sevWord(sevClass(limit)) + "</div>" +
@@ -2952,12 +3021,12 @@
 
   /* plan.unknown inside the cost card's plan line: in the capitals of the language it came from, and marked with that
    * language when it is not the line's own (outer: the language of the line around it). Never translate="no": it is the
-   * catalog's word, not a name. In Gates a span of its own, as planNameInLine's, for gates.js's sentence case. */
+   * catalog's word, not a name. In the look's case (lookUpper). */
   function unknownPlanHtml(outer) {
     var line = tLine("plan.unknown");
-    var html = esc(FMT.upper(line.text, line.lang));
+    var html = esc(lookUpper(line.text, line.lang));
     var lang = line.lang !== outer ? ' lang="' + esc(line.lang) + '"' : "";
-    return markup(lang || gatesLook() ? "<span" + lang + ">" + html + "</span>" : html);
+    return markup(lang ? "<span" + lang + ">" + html + "</span>" : html);
   }
 
   /* The cost figures the overview shows: from the cost report once it is in, from the data service's own
@@ -3025,7 +3094,7 @@
     if (a === null || b === null) {
       return "";
     }
-    return t("format.span", { start: FMT.upper(FMT.monthDay(new Date(a))), end: FMT.upper(FMT.monthDay(new Date(b))) });
+    return t("format.span", { start: lookUpper(lookFmt().monthDay(new Date(a))), end: lookUpper(lookFmt().monthDay(new Date(b))) });
   }
 
   /* The last 30 days of cost as columns (one pip is a round dollar amount), with the average as a dashed line. */
@@ -3056,7 +3125,9 @@
     }
     labels.push({ i: 0, text: dayLabel(days[0] && days[0].date) });
     var tips = days.map(function (x) {
-      return tPlural("overview.daily.tip", Math.round(num(x.requests) || 0), { day: dayText(x.date), cost: fmtUsd(x.cost_usd), count: fmtInt(x.requests) });
+      return lookTip(function (attr) {
+        return tPlural("overview.daily.tip", Math.round(num(x.requests) || 0), { day: dayText(x.date, false, attr), cost: fmtUsd(x.cost_usd), count: fmtInt(x.requests) });
+      });
     });
     var avgText = avg >= 1000 ? fmtUsdShort(avg) : avg < 10 ? fmtUsd(avg) :
       FMT.english ? "$" + Math.round(avg) : FMT.usd(String(Math.round(avg)));
@@ -3074,7 +3145,7 @@
 
   function dayLabel(ymd) {
     var d = parseYmd(ymd);
-    return d ? FMT.upper(FMT.monthDay(d)) : "";
+    return d ? lookUpper(lookFmt().monthDay(d)) : "";
   }
 
   function costCard(n) {
@@ -3085,8 +3156,10 @@
         tHtml("overview.cost.set_price") + "</span></div></div>";
     } else {
       var proj = n.projected !== null ? t("overview.cost.projection", { amount: fmtUsd(n.projected), multiple: fmtMult(n.projected / n.price) }) : "";
-      // the plan's name in the page's capitals, as written (#91); an unknown plan and a plan with no name are the catalog's
-      var plan = n.planUnknown ? unknownPlanHtml(tLang("overview.cost.plan_price")) : n.planName ? planNameInLine(FMT.upper(n.planName)) :
+      // the plan's name in the page's capitals, as written (#91), in Gates by labelCase; an unknown plan and a plan with no
+      // name are the catalog's
+      var plan = n.planUnknown ? unknownPlanHtml(tLang("overview.cost.plan_price")) :
+        n.planName ? planNameInLine(gatesLook() ? labelCase(n.planName) : FMT.upper(n.planName)) :
         markup(tHtml("overview.cost.plan_fallback"));
       planBlock = '<div class="nm-plan"><div class="nm-big m"' + (proj ? ' title="' + esc(proj) + '"' : "") + ">" + esc(fmtMult(n.multiplier)) + '</div><div class="nm-facts"><span>' +
         tHtml("overview.cost.your_plan") + "</span><span>" + tHtml("overview.cost.plan_price", { plan: plan, price: fmtPlanPrice(n.price) }) + "</span></div></div>";
@@ -3128,7 +3201,7 @@
     var rows = n.models;
     var body = rows.length
       ? rows.map(function (r) {
-        var name = nameLine(FMT.upper(r.name));
+        var name = nameLine(lookUpper(r.name));
         return '<div class="nm-mrow"><span class="k" title="' + esc(r.id) + '"' + lineAttrs(name) + ">" + esc(name.text) + '</span><div class="nm-cells" aria-hidden="true">' +
           cellsHTML(20, r.share) + '</div><span class="v">' + esc(fmtPct(r.share)) + "</span></div>";
       }).join("")
@@ -3144,7 +3217,7 @@
     var rows = u && u.breakdown ? u.breakdown : [];
     var body = rows.length
       ? rows.map(function (r) {
-        var name = nameLine(FMT.upper(String(r.name || r.key || "")));
+        var name = nameLine(lookUpper(String(r.name || r.key || "")));
         return '<div class="nm-mrow"><span class="k"' + lineAttrs(name) + ">" + esc(name.text) + '</span><div class="nm-cells" aria-hidden="true">' +
           cellsHTML(20, r.percent) + '</div><span class="v">' + esc(fmtPct(r.percent)) + "</span></div>";
       }).join("")
@@ -3172,7 +3245,8 @@
     var velocity = burn ? String(burn.velocity || "IDLE") : "IDLE";
     var unit = burnUnitLine();
     var title = tLine("overview.burn.title");
-    var chip = Object.prototype.hasOwnProperty.call(VELOCITY_WORDS, velocity) ? VELOCITY_WORDS[velocity]() : nameLine(velocity);
+    var chip = Object.prototype.hasOwnProperty.call(VELOCITY_WORDS, velocity) ? VELOCITY_WORDS[velocity]() :
+      nameLine(gatesLook() ? labelCase(velocity) : velocity);
     var hour = burnHourLine(burn);
     // Until two samples are in (one every poll), the trace is its frame alone.
     var spark = S.samples.length > 1
@@ -3365,7 +3439,7 @@
     var d = new Date(t0);
     d.setHours(24, 0, 0, 0);
     while (d.getTime() < t1 && out.length < 9) {
-      out.push({ t: d.getTime(), label: DAYS[d.getDay()] });
+      out.push({ t: d.getTime(), label: lookWeekdays()[(d.getDay() + 6) % 7] });
       d.setDate(d.getDate() + 1);
     }
     return out;
@@ -3423,19 +3497,24 @@
       forecast = averageRateForecast(blk, nowMs);
     }
     var forecastText = "";
+    var endTip = "";
     if (forecast) {
       var at = forecast.reaches === null ? "" : clockText(forecast.reaches);
-      forecastText = forecast.reaches === null ? "" : t("limits.chart.reaches", { percent: FMT.percent("100"), time: at });
+      var reaches = function (attr) {
+        return t("limits.chart.reaches", { percent: FMT.percent("100"), time: clockText(forecast.reaches, attr) });
+      };
+      forecastText = forecast.reaches === null ? "" : reaches(true);
+      endTip = forecast.reaches === null ? "" : lookTip(reaches);
       series.push({
         kind: "forecast", points: forecast.points,
-        endLabel: forecast.reaches === null ? "" : t("limits.chart.end_label", { percent: FMT.percent("100"), time: at }), endTip: forecastText
+        endLabel: forecast.reaches === null ? "" : t("limits.chart.end_label", { percent: FMT.percent("100"), time: at }), endTip: endTip
       });
     }
     var every = Math.max(1, Math.ceil(pts.length / 24));
     var marks = [];
     pts.forEach(function (p, i) {
       if (i % every === 0 || i === pts.length - 1) {
-        marks.push({ i: i, tip: t("limits.chart.reading", { time: clockText(p[0]), percent: fmtPct(p[1], 1) }) });
+        marks.push({ i: i, tip: lookTip(function (attr) { return t("limits.chart.reading", { time: clockText(p[0], attr), percent: fmtPct(p[1], 1) }); }) });
       }
     });
     series.push({ kind: "actual", points: pts, marks: marks });
@@ -3518,7 +3597,7 @@
     var meta = limit.scope_model ? tLine("limits.meta.scoped", { name: limit.scope_model }) : kind === "session" ? tLine("limit.meta.session") : tLine("limit.meta.weekly");
     var chart;
     if (blk) {
-      chart = pacingChart(blk, kind, nowMs, entry.digest + "|" + tag.text, waiting) || '<p class="nm-empty">' + tHtml("limits.chart.none") + "</p>";
+      chart = pacingChart(blk, kind, nowMs, entry.digest + "|" + limitTag(limit, true).text, waiting) || '<p class="nm-empty">' + tHtml("limits.chart.none") + "</p>";
     } else if (entry.error && !entry.data) {
       chart = '<p class="nm-error" role="status">' + htmlOf(statProblem(entry)) + "</p>";
     } else {
@@ -3529,7 +3608,7 @@
       (said.chip ? '<span class="nm-chip solid' + said.tone + '" data-tone="' + said.toneId + '"' + hold + lineLangAttr(said.chipLang) + ">" + esc(said.chip) + "</span>" : "") + "</div></div>" +
       '<p class="nm-story"' + hold + lineLangAttr(said.lang) + ">" + esc(said.text) + "</p>" +
       (elapsed === null ? "" : meterHTML(elapsed, pct)) + chart + limitFacts(limit, blk, kind, p, waiting);
-    return '<section class="nm-card span-6' + sevClass(limit) + '" data-limit="' + esc(limit.kind) + '" aria-label="' + esc(tag.text) + '"><div class="nm-card-in">' +
+    return '<section class="nm-card span-6' + sevClass(limit) + '" data-limit="' + esc(limit.kind) + '" aria-label="' + esc(limitTag(limit, true).text) + '"><div class="nm-card-in">' +
       '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + '</span><span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) + "</span>" +
       sevWord(sevClass(limit)) + "</div>" + body + "</div></section>";
   }
@@ -3584,7 +3663,7 @@
       }), { width: 520, height: 16, label: t("limits.surfaces.label") })
       : '<p class="nm-empty">' + tHtml("limits.surfaces.none") + "</p>";
     var legend = breakdown.map(function (r) {
-      return mixRow(nameLine(FMT.upper(String(r.name || r.key || ""))), r.percent, fmtPct(r.percent));
+      return mixRow(nameLine(lookUpper(String(r.name || r.key || ""))), r.percent, fmtPct(r.percent));
     }).join("");
     var surfaceCard = card({
       key: "surfaces", title: tLine("limits.surfaces.title"), meta: tLine("limits.surfaces.meta"),
@@ -3611,10 +3690,11 @@
   /* A row of the windows table: the window's words (Nostromo and Night City set them in capitals, #99's rule) and, in their
    * title, its times. */
   function windowRow(name, w) {
-    var label = Object.prototype.hasOwnProperty.call(WINDOW_LABEL, name) ? WINDOW_LABEL[name]() : bareLine(FMT.upper(name, "en"));
+    var label = Object.prototype.hasOwnProperty.call(WINDOW_LABEL, name) ? WINDOW_LABEL[name]() :
+      bareLine(gatesLook() ? labelCase(name) : FMT.upper(name, "en"));
     var title = !w.start ? t("cost.windows.since_start")
-      : w.end ? t("format.range", { start: stampText(parseTime(w.start)), end: stampText(parseTime(w.end)) })
-      : t("cost.windows.to_now", { start: stampText(parseTime(w.start)) });
+      : w.end ? t("format.range", { start: stampText(parseTime(w.start), true), end: stampText(parseTime(w.end), true) })
+      : t("cost.windows.to_now", { start: stampText(parseTime(w.start), true) });
     var lead = '<td class="lead"' + lineAttrs(label) + ' title="' + esc(title) + '">' + esc(label.text) + "</td>";
     if (w.start && w.end && w.start === w.end) {
       var closed = tLine("cost.windows.not_open");
@@ -3667,20 +3747,25 @@
       body: body + '<p class="nm-note nm-disc">' + tHtml("overview.cost.basis") + "</p>" });
   }
 
-  function monthLabel(ym) {
+  function monthLabel(ym, attr) {
     var m = /^(\d{4})-(\d{2})$/.exec(String(ym || ""));
-    return m ? FMT.upper(FMT.monthYear(m[1], +m[2] - 1)) : String(ym || "");
+    if (!m) {
+      return String(ym || "");
+    }
+    return attr ? FMT.upper(FMT.monthYear(m[1], +m[2] - 1)) : lookUpper(lookFmt().monthYear(m[1], +m[2] - 1));
   }
 
   function monthlyCard(d, e) {
     var rows = (d.monthly || []).map(function (m, i, all) {
       var last = i === all.length - 1;
       var mult = num(m.multiplier);
-      var month = last ? t("cost.monthly.so_far", { month: monthLabel(m.month) }) : monthLabel(m.month);
-      var tip = mult === null
-        ? tPlural("cost.monthly.tip_no_plan", countOf(m.requests), { month: month, cost: fmtUsdExact(m.cost_usd), count: fmtInt(m.requests), tokens: fmtCount(m.tokens) })
-        : tPlural("cost.monthly.tip", countOf(m.requests), { month: month, cost: fmtUsdExact(m.cost_usd), multiple: fmtMult(mult), count: fmtInt(m.requests),
-          tokens: fmtCount(m.tokens) });
+      var tip = lookTip(function (attr) {
+        var month = last ? t("cost.monthly.so_far", { month: monthLabel(m.month, attr) }) : monthLabel(m.month, attr);
+        return mult === null
+          ? tPlural("cost.monthly.tip_no_plan", countOf(m.requests), { month: month, cost: fmtUsdExact(m.cost_usd), count: fmtInt(m.requests), tokens: fmtCount(m.tokens) })
+          : tPlural("cost.monthly.tip", countOf(m.requests), { month: month, cost: fmtUsdExact(m.cost_usd), multiple: fmtMult(mult), count: fmtInt(m.requests),
+            tokens: fmtCount(m.tokens) });
+      });
       return { label: monthLabel(m.month), value: num(m.cost_usd) || 0, text: fmtUsdShort(m.cost_usd) + (mult === null ? "" : " · " + fmtMult(mult)), tip: tip, alt: last };
     });
     var body = rows.length
@@ -4097,7 +4182,8 @@
     if (!s || !s.plan || !s.plan.name) {
       return bareLine("--");
     }
-    return planUnknown(s.plan) ? tLine("plan.unknown") : nameLine(FMT.upper(String(s.plan.name)));
+    var name = String(s.plan.name);
+    return planUnknown(s.plan) ? tLine("plan.unknown") : nameLine(gatesLook() ? labelCase(name) : FMT.upper(name));
   }
 
   /* The pipeline card: how the monitor's own data is doing. The plan is named by its plan name ("Max 5x"), never by the
@@ -4323,8 +4409,8 @@
   }
 
   /* The hour of a column (0 to 23) and the next, local time: "4 PM to 5 PM" (format.range). */
-  function hourRange(c) {
-    return t("format.range", { start: hourText(new Date(2026, 0, 1, c).getTime()), end: hourText(new Date(2026, 0, 1, c + 1).getTime()) });
+  function hourRange(c, attr) {
+    return t("format.range", { start: hourText(new Date(2026, 0, 1, c).getTime(), attr), end: hourText(new Date(2026, 0, 1, c + 1).getTime(), attr) });
   }
 
   /* A figure in bold inside one of the odometer's facts. */
@@ -4362,11 +4448,13 @@
     var metric = S.ui.calMetric;
     var days = h.days.map(function (x) {
       var has = (num(x.requests) || 0) > 0;
-      var day = dayText(x.date, true);
       return {
         date: x.date, value: metric === "cost" ? num(x.cost_usd) || 0 : num(x.tokens) || 0,
-        tip: has ? tPlural("history.calendar.tip", countOf(x.requests), { day: day, cost: fmtUsd(x.cost_usd), tokens: fmtCount(x.tokens), count: fmtInt(x.requests) })
-          : t("history.calendar.tip_none", { day: day })
+        tip: lookTip(function (attr) {
+          var day = dayText(x.date, true, attr);
+          return has ? tPlural("history.calendar.tip", countOf(x.requests), { day: day, cost: fmtUsd(x.cost_usd), tokens: fmtCount(x.tokens), count: fmtInt(x.requests) })
+            : t("history.calendar.tip_none", { day: day });
+        })
       };
     });
     cards.push(cardPart("calendar", state, [e], function () {
@@ -4394,12 +4482,14 @@
         metaHtml: seg("matrix-metric", tLine("history.matrix.seg"), [["cost", tLine("history.metric.cost")], ["requests", tLine("history.metric.requests")]], mm),
         body: chartHost(function (w) {
           return CHARTS.matrix(grid, {
-            width: w, maxCell: 34, rowLabels: WEEKDAYS_MON, colLabels: colLabels, label: t("history.matrix.label"),
+            width: w, maxCell: 34, rowLabels: lookWeekdays(), colLabels: colLabels, label: t("history.matrix.label"),
             tip: function (r, c, v) {
-              var when = t("history.matrix.when", { day: WEEKDAYS_MON[r], hours: hourRange(c) });
-              return !(num(v) > 0) ? t("history.matrix.tip_none", { when: when })
-                : mm === "cost" ? t("history.matrix.tip_cost", { when: when, cost: fmtUsd(v) })
-                : tPlural("history.matrix.tip_requests", countOf(v), { when: when, count: fmtInt(v) });
+              return lookTip(function (attr) {
+                var when = t("history.matrix.when", { day: attr ? WEEKDAYS_MON[r] : lookWeekdays()[r], hours: hourRange(c, attr) });
+                return !(num(v) > 0) ? t("history.matrix.tip_none", { when: when })
+                  : mm === "cost" ? t("history.matrix.tip_cost", { when: when, cost: fmtUsd(v) })
+                  : tPlural("history.matrix.tip_requests", countOf(v), { when: when, count: fmtInt(v) });
+              });
             }
           });
         }, [e.digest, mm], "nm-matrix") + '<p class="nm-note">' + tHtmlPlural("history.matrix.note", h.days.length, { count: fmtInt(h.days.length) }) + "</p>"
@@ -4740,7 +4830,6 @@
       }
     });
     syncOptions(main);
-    syncStatus(main);
     syncHints(main);
     syncThemePicker(main);
     syncAlerts(main);
@@ -5003,9 +5092,8 @@
   /* A limit over its cap, by its name: the session and weekly limits in the catalog's words; a scoped limit's label as the
    * monitor gives it (its English: "Fable weekly", "claude code weekly"), which nostromo and night_city set in capitals; none
    * at all is Limit. On another language's page (#102) a scoped limit is named as its card is (limitTag of the state's limit
-   * of that name), else by the model the guard sends (limit.name.scoped), else as the monitor said it. In gates' English the
-   * scoped label is written in capitals, as before #100, so gates.js sets it in sentence case ("Claude code weekly") until
-   * #101 retires that re-casing. */
+   * of that name), else by the model the guard sends (limit.name.scoped), else as the monitor said it; in Gates' English by
+   * labelCase ("Claude code weekly"). */
   function overLine(item) {
     var name = item && item.name;
     var label = item && item.label;
@@ -5028,7 +5116,7 @@
         return tLine("limit.name.scoped", { name: String(item.model) });
       }
     }
-    return { text: I18N.language === "en" && gatesLook() ? FMT.upper(said, "en") : said, lang: "en" };
+    return { text: I18N.language === "en" && gatesLook() ? labelCase(said, item.model) : said, lang: "en" };
   }
 
   /* A session id as a row's label (a name: nm-data, as written), or "unknown session" when the monitor gave none. */
@@ -5946,36 +6034,21 @@
 
   // ── Settings actions ────────────────────────────────────────────────────────────
 
-  /* Settings' status line: the line, and whether it was written in Gates' case (syncStatus). */
+  /* Settings' status line: the line, written once, the same in every look (#101). */
   function setStatus(line, isError) {
-    S.status = { html: line.html, lang: line.lang, error: !!isError, gates: gatesLook() };
+    S.status = { html: line.html, lang: line.lang, error: !!isError };
     var el = $("#set-status");
     if (el) {
-      writeHtmlLine(el, line, true);
+      writeHtmlLine(el, line);
       el.className = "nm-status" + (isError ? " is-err" : "");
     }
-  }
-
-  /* The status line written again when the look changed under it (#100's review), as syncOptions writes a list: on an English
-   * page Gates' line is in capitals for gates.js and the others' in natural case (writeHtmlLine), so a line said before the look
-   * changed (from the tray or a widget's menu, or by a theme card, whose look comes with the next state) would keep the old
-   * look's case, and Gates would show "Saved Relic" where it showed "Saved relic". Only a line that is showing; another
-   * language's line is the same in every look. */
-  function syncStatus(main) {
-    var el = $("#set-status", main);
-    var gates = gatesLook();
-    if (!el || I18N.language !== "en" || !S.status.html || S.status.gates === gates || !el.textContent) {
-      return;
-    }
-    S.status.gates = gates;
-    writeHtmlLine(el, S.status, true);
   }
 
   /* An inline message under a setting, with the field marked invalid for assistive technology. */
   function fieldError(key, line) {
     var shown = document.getElementById("err-" + key);
     if (shown) {
-      writeHtmlLine(shown, line || { html: "", lang: "" }, false);
+      writeHtmlLine(shown, line || { html: "", lang: "" });
       shown.hidden = !line;
     }
     var fields = document.querySelectorAll('[data-key="' + key + '"]');
@@ -7705,7 +7778,7 @@
       UPDATE_POLL_MS: UPDATE_POLL_MS, UPDATE_IDLE_POLL_MS: UPDATE_IDLE_POLL_MS, UPDATE_LOST_AFTER: UPDATE_LOST_AFTER,
       UPDATE_CLICK_GRACE_MS: UPDATE_CLICK_GRACE_MS, UPDATE_CHECK_HOLD_MS: UPDATE_CHECK_HOLD_MS,
       // the form pages' words (#100)
-      setStatus: setStatus, syncStatus: syncStatus, fieldError: fieldError, saveSettings: saveSettings, SETTING_WORDS: SETTING_WORDS, optionLine: optionLine,
+      setStatus: setStatus, fieldError: fieldError, saveSettings: saveSettings, SETTING_WORDS: SETTING_WORDS, optionLine: optionLine,
       syncOptions: syncOptions, syncSettings: syncSettings, lookCase: lookCase, accentButtonLine: accentButtonLine,
       accentSettingLine: accentSettingLine, guardLivePlaceholder: guardLivePlaceholder, overLine: overLine, toldCount: toldCount,
       signInHelp: signInHelp, copyButton: copyButton, renderSupporters: renderSupporters, fontsCardBody: fontsCardBody,
@@ -7713,7 +7786,10 @@
       startupHintLine: startupHintLine, quietRangeHtml: quietRangeHtml, alertsCard: alertsCard, applyThemeChoice: applyThemeChoice,
       // Python's words (#102)
       noteText: noteText, noteLine: noteLine, claudeName: claudeName, serverReason: serverReason, statReasonHtml: statReasonHtml,
-      detailHtml: detailHtml, supportersReason: supportersReason, exportReason: exportReason, taglineLine: taglineLine, FMT: FMT
+      detailHtml: detailHtml, supportersReason: supportersReason, exportReason: exportReason, taglineLine: taglineLine, FMT: FMT,
+      // Gates' case without gates.js (#101)
+      FMT_N: FMT_N, lookFmt: lookFmt, lookUpper: lookUpper, labelCase: labelCase, lookTip: lookTip, lookWeekdays: lookWeekdays,
+      pipelinePlan: pipelinePlan
     };
     return;
   }

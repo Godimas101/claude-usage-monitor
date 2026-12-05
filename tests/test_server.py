@@ -675,6 +675,34 @@ def test_the_server_serves_the_css_words_in_the_pages_language(make_server: Any,
         assert request(server, "GET", "/static/i18n/pseudo.css")[0] == 404           # never offered: a dev instance's only
 
 
+def turkish() -> i18n.Locale:
+    return i18n.Locale(setting="tr", language="tr", system="en", format="tr-TR", clock=24, offered=("en", "tr"))
+
+
+@pytest.mark.parametrize("lang", ["en", "fr", "tr", "pseudo"])
+def test_the_brand_is_kept_as_written_on_another_languages_page(make_server: Any, caplog: pytest.LogCaptureFixture,
+                                                                monkeypatch: pytest.MonkeyPatch, lang: str) -> None:
+    """#101: the header's brand (the product's name and #86's mark, stored in natural case, a look's capitals by CSS) is English
+    as written in every language: on another language's page the server marks it lang="en" translate="no" before the first
+    paint, so its capitals are English's (a Turkish page's would write MONİTOR) and a translator leaves it. An English page's
+    brand carries neither, as before; nothing is logged."""
+    if lang == "pseudo":
+        monkeypatch.setenv(i18n.DEV_INSTANCE_ENV, "1")
+        monkeypatch.setenv(i18n.DEV_LANG_ENV, "pseudo")
+    else:
+        monkeypatch.delenv(i18n.DEV_INSTANCE_ENV, raising=False)
+    shipped = (i18n.CATALOG_DIR.parent / "index.html").read_text(encoding="utf-8")
+    assert shipped.count('<div class="nm-brand">') == 1 and " Claude Usage Monitor<em" in shipped
+    providers = {"fr": french, "tr": turkish}
+    server, _ = make_server(webui_dir=i18n.CATALOG_DIR.parent, locale_provider=providers.get(lang))
+    with caplog.at_level(logging.WARNING):
+        page = request(server, "GET", "/")[2].decode("utf-8")
+    assert [r.getMessage() for r in caplog.records if "index.html" in r.getMessage()] == []
+    brand = re.search(r'<div class="nm-brand"[^>]*>', page).group(0)
+    assert brand == ('<div class="nm-brand">' if lang == "en" else '<div class="nm-brand" lang="en" translate="no">'), lang
+    assert page.count('class="nm-brand"') == 1 and " Claude Usage Monitor<em" in page
+
+
 def test_the_state_carries_the_locale(make_server: Any, localized: Path) -> None:
     server, _ = make_server(locale_provider=french)
     state = json.loads(request(server, "GET", "/api/state")[2])

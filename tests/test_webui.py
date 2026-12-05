@@ -2788,8 +2788,8 @@ def test_the_update_lines_record_is_whole() -> None:
 @ui_only
 def test_the_update_lines_render_todays_english(checks: dict[str, Any]) -> None:
     """#87's case rule for the update lines (#97): each update button's answer, through the page's real click paths, is its
-    catalog key's sentence in natural case, which is what the Gates theme showed before the move (gates.js leaves it as it
-    is: test_motion.py), and in English's capitals, which Nostromo and Night City set by CSS
+    catalog key's sentence in natural case, which is what the Gates theme showed before the move (and shows, as written:
+    test_gates_js_changes_no_word_and_no_title), and in English's capitals, which Nostromo and Night City set by CSS
     (test_the_update_texts_take_their_capitals_from_css_in_every_look), it is the line they showed."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     said = checks["updateSaid"]
@@ -3531,7 +3531,7 @@ def test_the_sidebar_names_nostromos_phosphors_and_keeps_the_short_labels_elsewh
     assert [b["data-accent"] for b in buttons] == NOSTROMO_PHOSPHORS == [b["title"] for b in buttons]   # the tooltip says the colour
     assert [b["aria-pressed"] for b in buttons] == ["false", "false", "false", "false", "true", "false"]
     assert sidebar["nightCity"]["label"] == "Accent" and Markup(sidebar["nightCity"]["html"]).text == ["BLA", "REL", "EDG", "MOX"]
-    assert Markup(sidebar["gates"]["html"]).text == ["SYS", "BLU", "TEA", "PUR", "ROS", "ORG", "GRN"]
+    assert Markup(sidebar["gates"]["html"]).text == ["Sys", "Blu", "Tea", "Pur", "Ros", "Org", "Grn"]   # #101: as stored
     assert all("lang" not in b for key in sidebar for b in Markup(sidebar[key]["html"]).find("button"))     # English: as before
 
 
@@ -3546,7 +3546,7 @@ def test_the_sidebar_colour_buttons_mark_englishs_words_on_another_languages_pag
         ("amber", "amber", "en"), ("green", "green", "en"), ("white", "white", "en"), ("red", "red", "en"), ("blue", "bleu", None),
         ("purple", "purple", "en")]
     gates = Markup(french["gates"]["html"])
-    assert gates.text == ["SYS", "BLE", "TEA", "PUR", "ROS", "ORG", "GRN"]
+    assert gates.text == ["Sys", "BLE", "Tea", "Pur", "Ros", "Org", "Grn"]     # #101: as stored (the test catalog's BLE too)
     assert [(b["title"], b.get("lang")) for b in gates.find("button")] == [
         ("system", "en"), ("bleu", None), ("sarcelle", "en"), ("purple", "en"), ("rose", "en"), ("orange", "en"), ("green", "en")]
     assert all(b.get("lang") is None for b in Markup(french["nightCity"]["html"]).find("button"))
@@ -4000,12 +4000,12 @@ def test_the_card_asks_for_the_guard_once_the_page_is_up_and_visible_and_it_is_t
 def test_resume_now_posts_once_says_so_and_asks_for_the_new_state(checks: dict[str, Any]) -> None:
     actions = checks["guard"]["actions"]
     assert actions["resume"]["calls"] == ["POST /api/guard/resume", "GET /api/guard"] and actions["resume"]["learned"] is True
-    assert actions["resume"]["status"] == {"html": "Resume requested", "lang": "en", "error": False, "gates": False} and actions["resume"]["busy"] is False
+    assert actions["resume"]["status"] == {"html": "Resume requested", "lang": "en", "error": False} and actions["resume"]["busy"] is False
     assert actions["resumeTwice"] == []                                                  # a click while one is on its way is ignored
     for name, text in (("resumeRefused", "Resume failed: could not record the resume request"),
                        ("resumeLost", "Resume failed: the dashboard lost its link")):
-        # one sentence, the monitor's reason as it came (#100): Gates' English writes the line in capitals (writeHtmlLine)
-        assert actions[name]["status"] == {"html": text, "lang": "en", "error": True, "gates": False} and actions[name]["busy"] is False, name
+        # one sentence, the monitor's reason as it came (#100), the same in every look (#101)
+        assert actions[name]["status"] == {"html": text, "lang": "en", "error": True} and actions[name]["busy"] is False, name
 
 
 @ui_only
@@ -4666,8 +4666,8 @@ def test_each_stats_answer_is_worded_by_its_status(checks: dict[str, Any]) -> No
 def test_a_time_left_inside_a_sentence_is_in_lower_case(checks: dict[str, Any]) -> None:
     """#98: inside a sentence ("In {time}") the time left is written as a sentence writes it (English "3 h 27 m", CLDR's
     units as they are elsewhere), so Nostromo and Night City set it in capitals with the words around it and Gates shows it
-    as written; alone (a badge, the facts' value) it keeps today's form, which gates.js still re-cases there. Under a minute
-    it is format.now: "now" and "NOW"."""
+    as written; alone (a badge, the facts' value) it keeps today's form in the default look (Gates writes the sentence's
+    units there, #101: "Now" with its first letter raised). Under a minute it is format.now: "now" and "NOW"."""
     remain = checks["stageB"]["remain"]
     assert remain["en"] == {"sentence": ["3 h 27 m", "2 d 3 h", "59 m", "now", "now"], "badge": ["3 H 27 M", "2 D 3 H", "59 M", "NOW", "NOW"]}
     fr = remain["fr"]
@@ -4949,6 +4949,13 @@ def gates_first_frame(key: str) -> bool:
     return case in BEFORE_STATE and look.startswith("gates")
 
 
+# The main record's Gates first frames (#101): every region's first text is what Gates shows once its state is in. Against the
+# record's first text (the shell's or the page's capitals then) 106 regions differ: #98's 100 (critic 11) and the brand's 6 (M8,
+# letter case only: the brand is stored in natural case now, as Gates showed it once gates.js had run).
+FIRST_FRAMES_MAIN = 106
+BRAND_FIRST = ("CLAUDE USAGE MONITOR// ONBOARD COMPUTER", "Claude Usage Monitor// Onboard Computer")
+
+
 @ui_only
 def test_the_page_shows_todays_english_in_every_look(page_words: dict[str, Any]) -> None:
     """#98: the shell, the header, the sidebar, the page headings and banners, Overview and Limits (and the cards elsewhere
@@ -4959,25 +4966,30 @@ def test_the_page_shows_todays_english_in_every_look(page_words: dict[str, Any])
     One difference is recorded (#98's critic 11): before its first state, Gates showed the shell's own capitals until
     gates.js came with the theme ("ACQUIRING", "REFRESH", "OVERVIEW"); now its words are Gates' from app.js's first render
     (init, before any state; the served shell's own words show until app.js has run). What
-    it shows once gates.js runs is still the record's, byte for byte, and the header's and the sidebar's words are already
-    the ones gates.js would make of them."""
+    it shows once its state is in is still the record's, byte for byte. Since #101 every region of Gates' first frame shows
+    that already (the brand too: M8, BRAND_FIRST), FIRST_FRAMES_MAIN of them other than the record's first text."""
     assert page_words["problems"] == []
     now = page_views(page_words)
     assert list(now) == list(THEN)
-    differences = []
+    differences, first_frames, brand = [], 0, []
     for key, regions in THEN.items():
         for name in sorted(set(regions) | set(now[key])):
             then, shown = regions.get(name), now[key].get(name)
             if gates_first_frame(key) and then and shown:
-                same = then["attrs"] == shown["attrs"] and then["gates"] == shown["gates"]
-                if name.startswith("chrome:") and name != "chrome:brand":       # the product's name is kept as written
-                    same = same and shown["text"] == shown["gates"]
+                same = then["attrs"] == shown["attrs"] and then["gates"] == shown["gates"] == shown["text"]
+                if then["text"] != shown["text"]:
+                    first_frames += 1
+                    if name == "chrome:brand":
+                        brand.append((key, then["text"].strip(), shown["text"].strip()))
             else:
                 same = then == shown
             if not same:
                 differences.append(f"{key} {name}:\n  then {json.dumps(then, ensure_ascii=False)[:600]}\n"
                                    f"  now  {json.dumps(shown, ensure_ascii=False)[:600]}")
     assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
+    assert first_frames == FIRST_FRAMES_MAIN
+    assert sorted(brand) == sorted((f"{case}|{look}|overview", *BRAND_FIRST) for case in BEFORE_STATE
+                                   for look in ("gates-dark", "gates-light"))
 
 
 def test_the_later_record_holds_the_answers_the_first_lacked() -> None:
@@ -5543,7 +5555,9 @@ def test_the_statistics_pages_show_todays_english_in_every_look(stats_words: dic
     catalog's natural case now, as Gates shows them. So there each region's attributes and its text once gates.js has run
     are the record's, byte for byte, and its first text is the record's letter for letter, only some of them in another case
     (the page's old capitals; and the hidden range under Efficiency's toolbar, "OCT 00 - NOV 00" as the real one is written
-    now, where it was a literal "Oct 00 - Nov 00")."""
+    now, where it was a literal "Oct 00 - Nov 00"). Since #101 each first text is what Gates shows once its state is in, so 40
+    regions differ (M5: the four more are the streaks card's range, "WED, MAY 20 to WED, AUG 26" then "Wed, May 20 to Wed, Aug
+    26", before the state and after a first poll that failed, two Gates looks)."""
     assert stats_words["problems"] == []
     now = page_views(stats_words)
     assert list(now) == list(STATS_THEN)
@@ -5552,7 +5566,7 @@ def test_the_statistics_pages_show_todays_english_in_every_look(stats_words: dic
         for name in sorted(set(then) | set(now[key])):
             was, shown = then.get(name), now[key].get(name)
             if gates_first_frame(key) and was and shown:
-                same = was["attrs"] == shown["attrs"] and was["gates"] == shown["gates"]
+                same = was["attrs"] == shown["attrs"] and was["gates"] == shown["gates"] == shown["text"]
                 if was["text"] != shown["text"]:
                     first_frames += 1
                     same = same and recased_alike(was["text"], shown["text"])
@@ -5562,7 +5576,7 @@ def test_the_statistics_pages_show_todays_english_in_every_look(stats_words: dic
                 differences.append(f"{key} {name}:\n  then {json.dumps(was, ensure_ascii=False)[:600]}\n"
                                    f"  now  {json.dumps(shown, ensure_ascii=False)[:600]}")
     assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:12])
-    assert first_frames == 36          # 9 regions of the three pages, before the state and after a first poll that failed, two Gates looks
+    assert first_frames == 40          # 10 regions of the three pages, before the state and after a first poll that failed, two Gates looks
 
 
 def recased_alike(then: str, now: str) -> bool:
@@ -5941,6 +5955,36 @@ def forms_words() -> dict[str, Any]:
     return json.loads(run.stdout)
 
 
+# The owner's change (#101, Q1, 2026-12-04): Gates shows the status line as written, as the other looks do, no longer lower-cased by
+# gates.js. In the forms record, Settings' status line in both Gates looks of two cases, letter case only: old for new.
+FORMS_APPROVED_101 = {
+    "saved-theme-night_city": ("Saved night city", "Saved Night City"),
+    "not-saved-capitals": ("Not saved: invalid value for setting 'show_floating': nonetype none",
+                           "Not saved: invalid value for setting 'show_floating': NoneType None"),
+}
+STATUS_REGION = "top:set-status"
+
+
+def approved_101(key: str, name: str, region: dict[str, Any], table: dict[str, tuple[str, str]]) -> dict[str, Any]:
+    """A region of a record as the owner's change of #101 makes it: in Gates' looks, the status line of a case the table names,
+    its old text for its new (letter case only); every other region as recorded."""
+    case, look, _ = key.split("|")
+    if case not in table or name != STATUS_REGION or not look.startswith("gates"):
+        return region
+    old, new = table[case]
+    assert region["text"] == old and recased_alike(old, new), (key, region)
+    return dict(region, text=new)
+
+
+def test_the_owners_status_line_change_names_its_forms_regions_exactly() -> None:
+    """#101's moved pins M1 and M2: the forms record's regions the owner's change moves are exactly the status line of
+    FORMS_APPROVED_101's cases in the two Gates looks."""
+    moved = sorted(key + " " + name for key, regions in FORMS_THEN.items() for name, region in regions.items()
+                   if approved_101(key, name, region, FORMS_APPROVED_101) != region)
+    assert moved == sorted(f"{case}|{look}|settings {STATUS_REGION}" for case in FORMS_APPROVED_101
+                           for look in ("gates-dark", "gates-light"))
+
+
 @ui_only
 def test_settings_about_and_the_help_show_todays_english_in_every_look(forms_words: dict[str, Any]) -> None:
     """#100: Settings (every card and the status line), About and the sign-in help read as they did before their words moved
@@ -5953,7 +5997,8 @@ def test_settings_about_and_the_help_show_todays_english_in_every_look(forms_wor
     MONTH, the guard's ARMED and HOOKS, About's VERSION -- and AUTHORS) and the placeholders AUTO and OFF, which the script then
     set in sentence case; they are the catalog's natural case now, as Gates shows them (the placeholders as stored: #100's
     critic 1). So there each region's text once gates.js has run is the record's byte for byte, and its first text and its
-    attributes are the record's letter for letter, only some of them in another case."""
+    attributes are the record's letter for letter, only some of them in another case. Since #101 each first text is what Gates
+    shows once its state is in, and Gates shows the status line as written: the owner's change, FORMS_APPROVED_101 (M1, M2)."""
     assert forms_words["problems"] == []
     now = page_views(forms_words)
     assert list(now) == list(FORMS_THEN)
@@ -5961,7 +6006,10 @@ def test_settings_about_and_the_help_show_todays_english_in_every_look(forms_wor
     for key, then in FORMS_THEN.items():
         for name in sorted(set(then) | set(now[key])):
             was, shown = then.get(name), now[key].get(name)
-            if gates_first_frame(key) and was and shown and was != shown:
+            was = approved_101(key, name, was, FORMS_APPROVED_101) if was else was
+            if gates_first_frame(key) and was and shown and shown["text"] != shown["gates"]:
+                same = False
+            elif gates_first_frame(key) and was and shown and was != shown:
                 first_frames += 1
                 first_attrs += was["attrs"] != shown["attrs"]
                 same = (was["gates"] == shown["gates"] and (was["text"] == shown["text"] or recased_alike(was["text"], shown["text"])) and
@@ -6168,8 +6216,8 @@ def test_the_status_line_is_one_sentence_each_time(checks: dict[str, Any]) -> No
     """#100 (plan 2.3, critic 5 and 6): each status line is one catalog sentence (Saving {setting}…, Saved {setting}, Not saved:
     {reason}, Refresh failed: {reason}, Resume requested), the setting's words its own line (settings.setting.*, an id with none as
     its words, in English), a theme's or a colour's name as written, the monitor's reason as it came or HTTP and its status. On an
-    English page it is one text node, as before #100: in Gates' English in capitals, for gates.js (Saved night city, until #101);
-    elsewhere in natural case, the capitals the theme's. On another language's page it is markup: the setting's English words, the
+    English page it is one text node, as before #100, in natural case in every look (#101: Gates shows it as written, the other
+    looks set capitals by CSS). On another language's page it is markup: the setting's English words, the
     monitor's reason and a name each in a span marked as they are, the element marked lang="en" only when the sentence itself is
     English. The line under a field is the same sentence's other form."""
     status = checks["forms100"]["status"]
@@ -6179,12 +6227,11 @@ def test_the_status_line_is_one_sentence_each_time(checks: dict[str, Any]) -> No
         "unknown": "Saved new thing", "refused": "Not saved: invalid value for setting 'show_floating': NoneType None",
         "badGateway": "Not saved: HTTP 502", "lost": "Not saved: the dashboard lost its link", "refresh": "Refresh failed: internal error",
         "resumed": "Resume requested"}
-    assert {name: line["text"] for name, line in gates.items()} == {name: line["text"].upper() for name, line in en.items()}
+    assert gates == en                                                                   # #101: one line in every look
     for page in (en, gates):
         assert all(line["lang"] is None and line["html"] == "" for line in page.values())
     assert en["refused"]["field"] == ["Not saved: invalid value for setting 'show_floating': NoneType None.", "", None]
     assert en["badGateway"]["field"][0] == "Not saved: HTTP 502." and en["lost"]["field"][0] == "Not saved: the dashboard lost its link to the monitor."
-    assert gates["refused"]["field"][0] == en["refused"]["field"][0]                     # the line under a field is not a status line
     # a French page whose catalog has none of these words: English sentences, the element marked; their parts marked too
     fr = status["fr"]
     assert fr["saved"]["html"] == 'Saved <span lang="en">show floating</span>' and fr["saved"]["lang"] == "en"
@@ -6203,19 +6250,17 @@ def test_the_status_line_is_one_sentence_each_time(checks: dict[str, Any]) -> No
 
 
 @ui_only
-def test_the_status_line_takes_the_new_looks_case_when_the_look_changes(checks: dict[str, Any]) -> None:
-    """#100's review: a line said in one look and still showing when the look changes (the tray or a widget's menu, or a theme
-    card, whose look comes with the next state) is written again in the new look's case at the next sync (syncStatus), as a
-    list's choices are: on an English page in capitals for gates.js in Gates (which shows "Saved night city", as before #100,
-    where the line in natural case would read "Saved Night City") and in natural case again outside it, once each change (what
-    gates.js made of it stays), never into a line the page has since emptied. Another language's line is the same in every
-    look and is left alone."""
+def test_the_status_line_is_written_once_in_every_look(checks: dict[str, Any]) -> None:
+    """#101 (replaces #100's review's rewrite on a look change): the status line is written once, as said, and reads the same
+    in every look: said in Gates it is the line said in Night City, and a look that changes under it never writes it again
+    (Settings' next sync leaves what is there), in English and in another language. The line the page keeps (S.status) is
+    the line and whether it is an error, with no look of its own."""
     relook = checks["forms100"]["relook"]
-    assert relook["en"] == {"written": "Saved Night City", "gates": "SAVED NIGHT CITY", "recased": "Saved night city",
-                            "back": "Saved Night City", "rebuilt": "", "lang": None}
-    fr = relook["fr"]
-    assert fr["written"] == 'Saved <span translate="no">Night City</span>' and fr["gates"] == fr["recased"] == fr["back"] == "kept"
-    assert fr["rebuilt"] == ""
+    en, fr = relook["en"], relook["fr"]
+    assert en == {"written": "Saved Night City", "kept": ["error", "html", "lang"], "inGates": "Saved Night City", "gates": "kept",
+                  "back": "kept", "lang": None}
+    assert fr["written"] == fr["inGates"] == 'Saved <span translate="no">Night City</span>'
+    assert fr["kept"] == ["error", "html", "lang"] and fr["gates"] == fr["back"] == "kept"
 
 
 @ui_only
@@ -6302,45 +6347,55 @@ def test_english_on_a_french_page_is_marked_on_the_forms(page_words: dict[str, A
 
 
 @pytest.fixture(scope="module")
-def forms_gates_words() -> dict[str, Any]:
-    """Gates' views of the forms record's cases once the state is in, with gates.js held back (tests/page_words.js --forms-gates)."""
-    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--forms-gates"], capture_output=True, text=True, timeout=600,
+def gates_held_words() -> dict[str, Any]:
+    """Gates' views of the main, more, statistics, forms and update records' cases once the state is in, with gates.js held back
+    (tests/page_words.js --gates-held: one node run for the module, the records' TZ)."""
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--gates-held"], capture_output=True, text=True, timeout=900,
                          check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
     assert run.returncode == 0, run.stderr[-2000:]
     return json.loads(run.stdout)
 
 
 @ui_only
-def test_gates_shows_the_forms_words_as_they_are_stored(forms_words: dict[str, Any], forms_gates_words: dict[str, Any]) -> None:
-    """#100's critic 4: once the state is in, every Gates view of the form pages with gates.js held back is the view with it, so
-    a catalog text stored in capitals (which Nostromo's and Night City's rules would set in capitals anyway and gates.js would
-    set in sentence case) cannot hide: Gates shows what the page stores, and #101 can retire the re-casing here. Three
-    differences are named, each what gates.js still does for Gates' English until #101: the status line, which Gates' English
-    writes in capitals as before #100 (Saved night city); a scoped limit's label over its cap, the monitor's English (Fable
-    weekly, claude code weekly), written in capitals for the same reason; and a weekday in a sentence (FRI 6:12 PM), which
-    clockText writes in the page's capitals and gates.js repairs."""
-    assert forms_gates_words["problems"] == []
-    held = page_views(forms_gates_words)
-    shown = page_views(forms_words)
-    assert held and all(key.split("|")[1].startswith("gates") for key in held)
-    named: dict[str, int] = {}
-    for key, regions in held.items():
-        for name, region in regions.items():
-            after = shown[key][name]
-            if region == {"text": after["text"], "attrs": after["attrs"]}:
-                continue
-            assert region["attrs"] == after["attrs"], (key, name)
-            if name == "top:set-status":
-                assert region["text"] == region["text"].upper() and after["text"].upper() == region["text"], (key, region["text"])
-                kind = "status"
-            else:
-                assert name == "card:guard" and recased_alike(after["text"], region["text"]), (key, name)
-                phrases = [m.span() for m in re.finditer(r"FABLE WEEKLY|CLAUDE CODE WEEKLY|MON|TUE|WED|THU|FRI|SAT|SUN", region["text"])]
-                changed = [i for i, (a, b) in enumerate(zip(after["text"], region["text"])) if a != b]
-                assert all(any(start <= i < end for start, end in phrases) for i in changed), (key, region["text"])
-                kind = "guard"
-            named[kind] = named.get(kind, 0) + 1
-    assert named == {"status": 2 * 56, "guard": 2 * 2}, named          # 56 cases with a status line, two Gates looks
+def test_gates_shows_what_the_page_stores_in_every_record(page_words: dict[str, Any], stats_words: dict[str, Any],
+                                                          forms_words: dict[str, Any], update_words: dict[str, Any],
+                                                          gates_held_words: dict[str, Any]) -> None:
+    """#101 (#100's critic 4, whose count of what gates.js still changed, 112 status lines and 4 guard cards, is none now: M6):
+    once the state is in, every Gates view of the main, more, statistics, forms and update records' cases reads the same with
+    gates.js held back as with it, each region's text and attributes. Gates shows what the page stores: a word written in
+    capitals cannot hide behind the script."""
+    assert gates_held_words["problems"] == []
+    shown = {"main": page_views(page_words), "more": page_views(page_words["more"]), "stats": page_views(stats_words),
+             "forms": page_views(forms_words), "update": page_views(update_words)}
+    assert set(gates_held_words["records"]) == set(shown)
+    differences = []
+    for record, pack in gates_held_words["records"].items():
+        held = page_views(pack)
+        assert held and all(key.split("|")[1].startswith("gates") for key in held), record
+        assert {key.split("|")[0] for key in held}.isdisjoint(BEFORE_STATE), record
+        for key, regions in held.items():
+            for name, region in regions.items():
+                after = shown[record][key][name]
+                if region != {"text": after["text"], "attrs": after["attrs"]}:
+                    differences.append(f"{record} {key} {name}:\n  held {json.dumps(region, ensure_ascii=False)[:400]}\n"
+                                       f"  with {json.dumps(after, ensure_ascii=False)[:400]}")
+    assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:10])
+    assert sum(len(page_views(pack)) for pack in gates_held_words["records"].values()) > 500
+
+
+# What gates.js may still hold of case: the swatch colour's hex, lowered (a colour, not a word: gates.js' swatchRules)
+GATES_CASE_CALLS = ("v.colors.accent.slice(0, 7).toLowerCase()",)
+
+
+def test_gates_js_holds_no_word_list_and_no_case_call() -> None:
+    """#101 (B2-1, the source): gates.js changes no word, so it holds no list of words (an object keyed by a word in capitals, a
+    string of capital words) and calls no toLowerCase or toUpperCase but GATES_CASE_CALLS (a check of the source; the small DOM
+    test below runs it)."""
+    code = strip_comments(read("themes/gates.js"))
+    calls = re.findall(r"[\w.()\[\], ]*\.to(?:Lower|Upper)Case\(\)", code)
+    assert [call.strip() for call in calls] == list(GATES_CASE_CALLS)
+    assert not re.findall(r"[{,]\s*['\"]?[A-Z]{2,}(?: [A-Z]+)*['\"]?\s*:", code)         # { SUN: "Sun", "UPLINK LIVE": ... }
+    assert not re.findall(r"(['\"])[A-Z]{2,}(?: [A-Z/]+)*\1", code)                       # "CLAUDE CODE", 'MON'
 
 
 MINI_DOM_JS = Path(__file__).resolve().parent / "mini_dom.js"
@@ -6417,17 +6472,21 @@ def test_the_small_dom_ends_a_script_where_its_closing_tag_is_after_a_dotted_cap
     assert json.loads(run.stdout) == {"scripts": [["a.js", ""], ["b.js", "x</b"]], "style": "p{}", "after": "z"}
 
 
-GATES_SUBTITLE_TITLES = r"""
+GATES_LEAVES_WORDS = r"""
 const fs = require("fs");
 const vm = require("vm");
 const D = require(process.argv[1]);
 const doc = D.createDocument('<html lang="en" data-theme="gates"><head></head><body><div id="screen"><main id="main">' +
   '<section data-card="cost"><div class="nm-card-t"><h2 class="nm-ttl">Cost</h2><span class="nm-meta-t" id="range" ' +
-  'title="OCT 1 - NOV 1 · at list prices">OCT 1 - NOV 1 · at list prices</span></div></section>' +
+  'title="OCT 1 - NOV 1 · at list prices, as app.js wrote it">OCT 1 - NOV 1 · at list prices</span></div>' +
+  '<div class="nm-big" id="big">13%</div></section>' +
   '<section data-card="limit-session"><div class="nm-card-t"><span class="nm-tag" id="tag" title="SESSION">SESSION</span>' +
-  '<span class="nm-meta-t" id="window" title="5-hour window">5-hour window</span></div></section>' +
+  '<span class="nm-meta-t" id="window" title="5-hour window">5-hour window</span></div>' +
+  '<span class="nm-chip" id="chip" data-tone="ok">UNDER PACE</span><div class="nm-mrow"><span class="k" id="model">OPUS 5.5</span></div>' +
+  '<p class="nm-story" id="story">RESETS WED 7:39 PM. 3 MIN, 1.5M, UPLINK LIVE, DATA AGE 3 H</p>' +
+  '<svg class="mon-chart"><text class="mon-t" id="svg">TODAY</text></svg><input id="box" placeholder="AUTO"></section>' +
   '<section data-card="surfaces"><div class="nm-card-t"><span class="nm-meta-t" id="bare">SHARE, 7 DAYS</span></div></section>' +
-  '</main></div></body></html>');
+  '</main><div class="nm-tip" id="tip">FRI, OCT 2: $1.20 api-equivalent</div></div></body></html>');
 const box = { document: doc, MutationObserver: D.MutationObserver, NodeFilter: D.NodeFilter, WeakRef, console,
   fetch: () => Promise.reject(new Error("no server here")) };
 Object.setPrototypeOf(box, D.Target.prototype);
@@ -6436,60 +6495,63 @@ box.self = box;
 doc.defaultView = box;
 vm.createContext(box);
 vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), box, { filename: "gates.js" });
-const read = () => Object.fromEntries(["range", "tag", "window", "bare"].map((id) => {
-  const el = doc.getElementById(id);
-  return [id, [el.textContent, el.getAttribute("title")]];
-}));
+const IDS = ["range", "tag", "window", "model", "story", "svg", "bare", "tip"];
+const read = () => {
+  const out = Object.fromEntries(IDS.map((id) => {
+    const el = doc.getElementById(id);
+    return [id, [el.textContent, el.getAttribute("title")]];
+  }));
+  out.box = doc.getElementById("box").getAttribute("placeholder");
+  out.tone = doc.getElementById("chip").getAttribute("data-g-tone");
+  out.big = doc.getElementById("big").childNodes.map((n) => (n.nodeType === 3 ? n.nodeValue : n.localName + ":" + n.textContent));
+  return out;
+};
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const out = {};
 (async () => {
   box.USAGE_MONITOR_THEME_FX.gates.start();
+  await tick();
   out.started = read();
-  // app.js draws the card again: its new subtitle comes in capitals, its title with it
+  // app.js draws the card again in capitals, and changes words in place
   doc.querySelector('[data-card="cost"] .nm-card-t').innerHTML = '<h2 class="nm-ttl">Cost</h2><span class="nm-meta-t" id="range" ' +
-    'title="SEP 1 - OCT 1 · at list prices">SEP 1 - OCT 1 · at list prices</span>';
+    'title="SEP 1 - OCT 1 · at list prices, as app.js wrote it">SEP 1 - OCT 1 · at list prices</span>';
+  doc.getElementById("model").firstChild.nodeValue = "SONNET 4.5";
+  doc.getElementById("tip").textContent = "SAT, OCT 3: $2.40 api-equivalent";
   await tick();
   out.redrawn = read();
-  // the subtitle's words change in place, the title this script gave it still on it
-  doc.getElementById("range").firstChild.nodeValue = "AUG 1 - SEP 1 · at list prices";
-  await tick();
-  out.changed = read();
-  doc.documentElement.setAttribute("data-theme", "nostromo");     // another look: every word and title as app.js wrote it
+  doc.documentElement.setAttribute("data-theme", "nostromo");     // another look: what this script changed goes back
   await tick();
   out.left = read();
   doc.documentElement.setAttribute("data-theme", "gates");
   await tick();
   out.back = read();
-  doc.documentElement.setAttribute("data-theme", "nostromo");
-  await tick();
-  out.leftAgain = read();
   console.log(JSON.stringify(out));
 })();
 """
 
 
 @ui_only
-def test_gates_gives_an_overview_subtitles_title_the_words_it_shows_and_puts_both_back() -> None:
-    """#98's third review: every Overview card subtitle carries its whole text in a title (Chris on #98, 2026-11-27), and in
-    Gates the title says what the card shows. gates.js re-cases a subtitle's words ("OCT 1 - NOV 1" -> "Oct 1 - Nov 1"), so it
-    gives the title the same words, again whenever app.js draws the subtitle anew or changes its words; when another look
-    takes over, the words and the title app.js wrote come back (a title gates.js set is never what it puts back). A subtitle
-    whose words it leaves alone keeps its title; it adds no title, and re-cases no title but a subtitle's."""
-    run = subprocess.run([node_binary(), "-e", GATES_SUBTITLE_TITLES, str(MINI_DOM_JS), str(WEBUI / "themes" / "gates.js")],
+def test_gates_js_changes_no_word_and_no_title() -> None:
+    """#101 (B2-1 on the small DOM, and #98's subtitle titles): gates.js changes no word the page writes, whatever its case:
+    capitals given to it directly in a card's tag and subtitle, a model row, a story with dates, units, a magnitude, a link
+    state and a data age, a chart's text, a placeholder, a subtitle with no title, and the tooltip, as app.js first draws them,
+    draws them again and changes them in place; and no title (a subtitle keeps the title app.js gave it, which says the words
+    it shows in every look since #101). It still does its own work: a chip's tone, a big percentage's small sign (put back
+    when another look takes over)."""
+    run = subprocess.run([node_binary(), "-e", GATES_LEAVES_WORDS, str(MINI_DOM_JS), str(WEBUI / "themes" / "gates.js")],
                          capture_output=True, encoding="utf-8", timeout=60, check=False, creationflags=NO_WINDOW)
     assert run.returncode == 0, run.stderr[-2000:]
     out = json.loads(run.stdout)
-    rest = {"tag": ["Session", "SESSION"], "window": ["5-hour window", "5-hour window"], "bare": ["Share, 7 days", None]}
-    app = {"tag": ["SESSION", "SESSION"], "window": ["5-hour window", "5-hour window"], "bare": ["SHARE, 7 DAYS", None]}
-    shown = "Oct 1 - Nov 1 · at list prices"
-    assert out["started"] == dict(rest, range=[shown, shown])
-    shown = "Sep 1 - Oct 1 · at list prices"
-    assert out["redrawn"] == dict(rest, range=[shown, shown])
-    shown = "Aug 1 - Sep 1 · at list prices"
-    assert out["changed"] == dict(rest, range=[shown, shown])
-    assert out["left"] == dict(app, range=["AUG 1 - SEP 1 · at list prices", "SEP 1 - OCT 1 · at list prices"])
-    assert out["back"] == out["changed"]
-    assert out["leftAgain"] == out["left"]
+    written = {"range": ["OCT 1 - NOV 1 · at list prices", "OCT 1 - NOV 1 · at list prices, as app.js wrote it"],
+               "tag": ["SESSION", "SESSION"], "window": ["5-hour window", "5-hour window"], "model": ["OPUS 5.5", None],
+               "story": ["RESETS WED 7:39 PM. 3 MIN, 1.5M, UPLINK LIVE, DATA AGE 3 H", None], "svg": ["TODAY", None],
+               "bare": ["SHARE, 7 DAYS", None], "tip": ["FRI, OCT 2: $1.20 api-equivalent", None], "box": "AUTO"}
+    redrawn = dict(written, range=["SEP 1 - OCT 1 · at list prices", "SEP 1 - OCT 1 · at list prices, as app.js wrote it"],
+                   model=["SONNET 4.5", None], tip=["SAT, OCT 3: $2.40 api-equivalent", None])
+    assert out["started"] == dict(written, tone="ok", big=["13", "small:%"])
+    assert out["redrawn"] == dict(redrawn, tone="ok", big=["13", "small:%"])
+    assert out["left"] == dict(redrawn, tone=None, big=["13%"])
+    assert out["back"] == out["redrawn"]
 
 
 CASE_RESET_JS = r"""
@@ -7006,17 +7068,89 @@ def test_the_approved_change_is_to_the_supporters_failures_alone() -> None:
     assert {code: ENGLISH_CATALOG["about.supporters.failure." + code] for code in APPROVED_SUPPORTERS_CODES} == APPROVED_SUPPORTERS_CODES
 
 
+# The owner's change of #101 (Q1, 2026-12-04) in this record: Gates shows Settings' status line as written, Python's own text with
+# its capitals, no longer lower-cased by gates.js (M3): seven cases, both Gates looks, letter case only, old for new.
+PYTHON_APPROVED_101 = {
+    "http-settings-theme": ("Not saved: unknown theme_ID", "Not saved: unknown theme_id"),
+    "http-settings-refused": ("Not saved: invalid value for setting 'show_floating': nonetype none",
+                              "Not saved: invalid value for setting 'show_floating': NoneType None"),
+    "http-body-chunked": ("Not saved: content-length is required", "Not saved: Content-Length is required"),
+    "http-body-length": ("Not saved: bad content-length", "Not saved: bad Content-Length"),
+    "http-body-negative": ("Not saved: bad content-length", "Not saved: bad Content-Length"),
+    "http-body-large": ("Not saved: request body is larger than 64 kb", "Not saved: request body is larger than 64 KB"),
+    "http-body-not-json": ("Not saved: request body must be JSON (jsondecodeerror)", "Not saved: request body must be JSON (JSONDecodeError)"),
+}
+# And in its markup (M4), attributes nobody reads that hold what Gates shows: the facts' figures of three Limits cards (data-final,
+# the roll's last frame) in the eleven statistics failures' cases, and the sidebar's colour buttons (data-sig, the markup's
+# signature) in the theme list's case, each in both Gates looks; letter case only, old for new.
+PYTHON_FINAL_CASES_101 = ("http-internal@analytics", "http-query-bad", "http-query-days", "http-query-repeated", "http-query-unknown",
+                          "http-query-window", "http-stats-busy", "http-stats-closed", "http-stats-unavailable", "http-token@analytics",
+                          "http-unknown-report")
+PYTHON_FINAL_101 = {
+    "card:limit-session": (("3 H 27 M", "3 h 27 m"), ("OCT 21 2:39 PM", "Oct 21 2:39 PM"), ("OCT 21 7:39 PM", "Oct 21 7:39 PM")),
+    "card:limit-weekly": (("2 D 23 H", "2 d 23 h"), ("OCT 17 3:12 PM", "Oct 17 3:12 PM"), ("OCT 24 3:12 PM", "Oct 24 3:12 PM")),
+    "card:limit-scoped-0": (("2 D 23 H", "2 d 23 h"), ("OCT 17 3:12 PM", "Oct 17 3:12 PM"), ("OCT 24 3:12 PM", "Oct 24 3:12 PM")),
+}
+PYTHON_SIG_CASE_101, PYTHON_SIG_REGION_101 = "themes", "chrome:nav"
+SIDEBAR_SHORT_101 = (("SYS", "Sys"), ("BLU", "Blu"), ("TEA", "Tea"), ("PUR", "Pur"), ("ROS", "Ros"), ("ORG", "Org"), ("GRN", "Grn"))
+
+
+def approved_markup_101(key: str, name: str, markup: str) -> str:
+    """A region's markup of #102's Python record as the owner's change of #101 makes it (M3, M4); every other region as recorded."""
+    case, look, _ = key.split("|")
+    if not look.startswith("gates"):
+        return markup
+    if case in PYTHON_APPROVED_101 and name == STATUS_REGION:
+        old, new = PYTHON_APPROVED_101[case]
+        assert markup.count(text_node(old)) == 1, (key, markup)
+        return markup.replace(text_node(old), text_node(new))
+    if case in PYTHON_FINAL_CASES_101 and name in PYTHON_FINAL_101:
+        for old, new in PYTHON_FINAL_101[name]:
+            assert f'data-final="{old}"' in markup, (key, name, old)
+            markup = markup.replace(f'data-final="{old}"', f'data-final="{new}"')
+        return markup
+    if case == PYTHON_SIG_CASE_101 and name == PYTHON_SIG_REGION_101:
+        sigs = [sig for sig in re.findall(r' data-sig="[^"]*"', markup) if "&gt;SYS&lt;" in sig]     # the colour buttons' signature
+        assert len(sigs) == 1, (key, markup[:200])
+        value = sigs[0]
+        for old, new in SIDEBAR_SHORT_101:
+            assert value.count(f"&gt;{old}&lt;") == 1, (key, old)
+            value = value.replace(f"&gt;{old}&lt;", f"&gt;{new}&lt;")
+        return markup.replace(sigs[0], value)
+    return markup
+
+
+def test_the_owners_status_line_change_names_its_python_regions_exactly() -> None:
+    """#101's moved pins M3 and M4 in #102's Python record: the text that moves is the status line of PYTHON_APPROVED_101's seven
+    cases in both Gates looks (14 regions); the markup that moves is those, the three Limits cards' figures in eleven cases (66)
+    and the sidebar's signature in one (2), 82 in all; each a change of letter case alone."""
+    moved = sorted(key + " " + name for key, regions in PYTHON_PAGE_THEN.items() for name, region in regions.items()
+                   if approved_101(key, name, region, PYTHON_APPROVED_101) != region)
+    gates = ("gates-dark", "gates-light")
+    assert moved == sorted(f"{case}|{look}|settings {STATUS_REGION}" for case in PYTHON_APPROVED_101 for look in gates)
+    then = python_page_html(PYTHON_PAGE_RECORD)
+    changed = {}
+    for key, regions in then.items():
+        for name, markup in regions.items():
+            new = approved_markup_101(key, name, markup)
+            if new != markup:
+                assert recased_alike(markup, new), (key, name)
+                changed[key.split("|")[0] + " " + name] = changed.get(key.split("|")[0] + " " + name, 0) + 1
+    assert len(changed) == 7 + 3 * 11 + 1 and set(changed.values()) == {2} and sum(changed.values()) == 82
+    assert {name.split(" ")[1] for name in changed} == {STATUS_REGION, PYTHON_SIG_REGION_101, *PYTHON_FINAL_101}
+
+
 @ui_only
 def test_the_page_shows_pythons_words_as_recorded(python_page_words: dict[str, Any]) -> None:
     """#102: Python's words, as the code answers now, read on the page as the record has them, byte for byte, in every look and
     every case: each region's text as drawn (the look's CSS capitals, gates after gates.js) and every attribute people read,
-    but for the owner's one change (APPROVED_SUPPORTERS: the supporters list's failure, now worded by its code). The page met
-    no error on the way."""
+    but for the owner's one change (APPROVED_SUPPORTERS: the supporters list's failure, now worded by its code), and #101's
+    (PYTHON_APPROVED_101: Gates shows the status line as written). The page met no error on the way."""
     assert python_page_words["problems"] == []
     now = page_views(python_page_words)
     assert list(now) == list(PYTHON_PAGE_THEN)
-    expected = {key: {name: dict(region, text=approved(key, name, region["text"], False)) for name, region in regions.items()}
-                for key, regions in PYTHON_PAGE_THEN.items()}
+    expected = {key: {name: approved_101(key, name, dict(region, text=approved(key, name, region["text"], False)), PYTHON_APPROVED_101)
+                      for name, region in regions.items()} for key, regions in PYTHON_PAGE_THEN.items()}
     differences = [f"{key} {name}:\n  then {json.dumps(then.get(name), ensure_ascii=False)[:600]}\n"
                    f"  now  {json.dumps(now[key].get(name), ensure_ascii=False)[:600]}"
                    for key, then in expected.items() for name in sorted(set(then) | set(now[key])) if then.get(name) != now[key].get(name)]
@@ -7027,10 +7161,12 @@ def test_the_page_shows_pythons_words_as_recorded(python_page_words: dict[str, A
 def test_pythons_words_keep_todays_english_markup(python_page_words: dict[str, Any]) -> None:
     """#102 (critic 9): in English the readers of Python's words draw today's markup, byte for byte, in every look and case:
     the same elements, classes, lang and translate marks (a command or a path in its span as today, no span where there was
-    none), not only the same text; but for the owner's one change (APPROVED_SUPPORTERS), whose words change and nothing else."""
+    none), not only the same text; but for the owner's one change (APPROVED_SUPPORTERS), whose words change and nothing else,
+    and #101's in Gates' looks (approved_markup_101: the status line's text, two attributes nobody reads, letter case only)."""
     then, now = python_page_html(PYTHON_PAGE_RECORD), python_page_html(python_page_words)
     assert list(now) == list(then)
-    then = {key: {name: approved(key, name, markup, True) for name, markup in regions.items()} for key, regions in then.items()}
+    then = {key: {name: approved_markup_101(key, name, approved(key, name, markup, True)) for name, markup in regions.items()}
+            for key, regions in then.items()}
     # A chart's host holds a digest of the report it drew (data-d, which the page compares to redraw only what changed): the
     # reports' id rows lost their English names (#102, b3), so a breakdown's digest is another; nothing people read.
     then, now = ({key: {name: digestless(key, markup) for name, markup in regions.items()} for key, regions in side.items()}
@@ -7631,8 +7767,11 @@ def gates_tips_now() -> dict[str, Any]:
 @ui_only
 def test_gates_tooltips_read_as_recorded(gates_tips_now: dict[str, Any]) -> None:
     """#101: Gates' tooltips read now as the record has them, target for target in every view: the same aria-label and
-    data-tip on each, and the same text in #tip once it is hovered and gates.js has run. The page met no error on the way."""
+    data-tip on each, and the same text in #tip once it is hovered and gates.js has run. Since b2 that text is bind's own
+    (data-tip, else data-tip-look, else aria-label): the six dated tips carry their Gates case in data-tip-look, which no other
+    look's chart has. The page met no error on the way."""
     assert gates_tips_now["problems"] == []
+    assert gates_tips_now["tipLooks"]["gates"] > 0 and gates_tips_now["tipLooks"]["other"] == 0
     assert gates_tips_now["looks"] == GATES_TIPS_RECORD["looks"] and gates_tips_now["cases"] == GATES_TIPS_RECORD["cases"]
     now = gates_tips(gates_tips_now)
     assert list(now) == list(GATES_TIPS_THEN)
@@ -7866,3 +8005,134 @@ def test_a_severity_chip_that_is_english_on_another_page_is_said_in_english(chec
     for theme_id in ("nostromo", "gates"):
         rules = [(selectors, body) for selectors, body in sheet_rules(THEME_CSS[theme_id]) if any("nm-sev" in s for s in selectors)]
         assert rules == [([".nm-sev"], " display: none; ")], (theme_id, rules)
+
+
+# ── Gates' case without gates.js (#101, b2) ───────────────────────────────────────────────────────────────────────
+
+FORMATS_NATURAL_JS = r"""
+const fs = require("fs");
+const vm = require("vm");
+const box = { console };
+box.window = box;
+vm.createContext(box);
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), box, { filename: "formats.js" });
+const english = { language: "en", format: "en-US", clock: 12 };
+const caps = box.MonitorFormats.make(english), natural = box.MonitorFormats.make(english, { names: "natural" });
+const pairs = [];
+const at = (f, ...args) => pairs.push([f + "(" + args.join(", ") + ")", caps[f](...args), natural[f](...args)]);
+for (let day = 0; day < 366; day += 1) {
+  for (const hour of [0, 9, 12, 23]) {
+    const d = new Date(Date.UTC(2026, 0, 1 + day, hour, 39));
+    for (const f of ["clock", "dayClock", "hour", "stamp", "monthDay", "date"]) { at(f, d.getTime()); }
+    at("dayDate", d.getTime(), true);
+    at("dayDate", d.getTime(), false);
+  }
+}
+for (let i = 0; i < 12; i += 1) { at("monthYear", 2026, i); at("month", i); }
+for (let i = 0; i < 7; i += 1) { at("weekday", i); }
+for (const n of ["0", "1234.5", "-0.25", "1000000000"]) { at("number", n); at("percent", n); at("usd", n); }
+console.log(JSON.stringify({ pairs, upper: pairs.map((p) => caps.upper(p[2])), lower: pairs.map((p) => caps.lower(p[1])) }));
+"""
+
+
+@ui_only
+def test_englishs_natural_formats_are_its_capitals() -> None:
+    """#101: Gates' English formats (formats.js' make(locale, {names: "natural"}), app.js's FMT_N) are the page's English
+    formats in natural case: every date, time, weekday and month of a year, and the figures, in English's capitals are the
+    page's byte for byte; each weekday and month name is its capitals' first letter and the rest lowered ("Wed", "Oct"); and
+    no other word moves (a figure is the same)."""
+    run = subprocess.run([node_binary(), "-e", FORMATS_NATURAL_JS, str(WEBUI / "formats.js")], capture_output=True, encoding="utf-8",
+                         timeout=120, check=False, env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    out = json.loads(run.stdout)
+    pairs = out["pairs"]
+    assert len(pairs) == 366 * 4 * 8 + 12 * 2 + 7 + 4 * 3
+    differ = [(call, caps, natural) for (call, caps, natural), upper in zip(pairs, out["upper"]) if upper != caps]
+    assert not differ, differ[:5]
+    names = {call: natural for call, caps, natural in pairs if call.startswith(("month(", "weekday("))}
+    assert list(names.values()) == ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+                                    "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    for call, caps, natural in pairs:
+        words = re.findall(r"[A-Za-z]+", natural)
+        assert all(w in ("AM", "PM") or w == w[0] + w[1:].lower() for w in words), (call, natural)
+        if not re.search(r"[A-Za-z]", caps):
+            assert natural == caps, (call, caps, natural)
+    assert next(p for p in pairs if p[0].startswith("dayDate(") and p[0].endswith("true)"))[1:] == ["THU, JAN 1, 2026", "Thu, Jan 1, 2026"]
+
+
+@ui_only
+def test_a_gates_page_in_another_language_writes_each_chart_label_in_one_case(checks: dict[str, Any]) -> None:
+    """#101: on a French, Spanish or Turkish page whose catalog has none of the charts' words, Gates writes each chart label as
+    the formats and the catalog give it, and Nostromo the same labels in the language's capitals: the daily chart's dates,
+    Today and Avg, the calendar's months, weekdays and legend, the matrix's weekdays, the monthly bars' months, Limits' hours,
+    days and Now. Each Gates month and weekday is Intl's own name as Intl writes it ("janv.", "lun."), never in capitals: before
+    #101 gates.js left another language's capitals as they were (LUN., JANV.) and only set English's in sentence case."""
+    found = checks["gates101"]
+    for lang in ("fr", "es", "tr"):
+        gates, nostromo = found["labels"][lang]["gates"], found["labels"][lang]["nostromo"]
+        names = found["names"][lang]
+        assert set(gates) == {"daily", "history", "monthly", "limits"}
+        for chart, labels in gates.items():
+            assert labels and [casing.upper(text, lang) for text in labels] == nostromo[chart] != labels, (lang, chart)
+        assert "Today" in gates["daily"] and any(text.startswith("Avg ") for text in gates["daily"])
+        assert "Now" in gates["limits"] and {"Less", "More"} <= set(gates["history"])
+        assert set(names["weekdays"]) <= set(gates["history"]) and set(names["weekdays"]) <= set(gates["limits"])
+        months = {text.split(" ")[0] for text in gates["monthly"] + gates["history"] if not re.search(r"\d.*[$%×]", text)}
+        assert set(names["months"]) <= months, (lang, sorted(months))
+        for text in gates["daily"] + gates["history"] + gates["monthly"] + gates["limits"]:
+            letters = re.sub(r"[^\w]|\d|_", "", text)
+            assert len(letters) < 2 or letters != casing.upper(letters, lang), (lang, text)     # never all capitals
+
+
+@ui_only
+def test_gates_keeps_a_french_month_and_a_turkish_capital_whole(checks: dict[str, Any]) -> None:
+    """#101: Cost's cycle range on a Gates page is the formats' own text in the catalog's span (format.span: English's
+    "{start} - {end}" while French has none of its own): "1 déc. - 1 janv." in French where Nostromo writes "1 DÉC. - 1
+    JANV."; English's "Dec 1 - Jan 1" in Gates, "DEC 1 - JAN 1" elsewhere. A Turkish catalog's word with a dotted capital is
+    shown as stored in Gates ("İleri", never a small i with a combining dot), in Turkish capitals in Nostromo ("İLERİ")."""
+    found = checks["gates101"]
+    assert found["range"] == {"fr-gates": "1 déc. - 1 janv.", "fr-nostromo": "1 DÉC. - 1 JANV.", "es-gates": "1 dic - 1 ene",
+                              "es-nostromo": "1 DIC - 1 ENE", "tr-gates": "1 Ara - 1 Oca", "tr-nostromo": "1 ARA - 1 OCA",
+                              "en-gates": "Dec 1 - Jan 1", "en-nostromo": "DEC 1 - JAN 1"}
+    gates, nostromo = found["turkish"]["gates"], found["turkish"]["nostromo"]
+    assert {"İz", "İleri"} <= set(gates["history"]) and {"İZ", "İLERİ"} <= set(nostromo["history"])
+    assert "Bugün" in gates["daily"] and "BUGÜN" in nostromo["daily"]
+    assert all("\u0307" not in text and unicodedata.normalize("NFC", text) == text for chart in gates.values() for text in chart)
+
+
+@ui_only
+def test_the_label_rule_is_for_englishs_identity_text_only(checks: dict[str, Any]) -> None:
+    """#101: Gates shows English's identity labels (the data layer's capitals: a limit's label, a plan's name, the guard's over
+    label, a kind with no words) by labelCase: the first letter upper and the rest lower, but a magnitude after its digits
+    (Sonnet 1M) and each word of the limit's name that has a capital after its first letter, as the data gave it (API, GitHub:
+    never "Api weekly"). Nostromo shows them as the data gives them, in capitals. The attributes that say a label (the Limits
+    card's name) keep today's capitals in every look. On a French page a catalog word and a name are never re-cased (a French
+    tag with an acronym, a name with inner capitals); only English's identity text is."""
+    rule = checks["gates101"]["rule"]
+    assert rule["gates"]["tags"] == {"fable": "Fable weekly", "api": "API weekly", "github": "GitHub weekly", "sonnet": "Sonnet 1M weekly",
+                                     "surface": "Claude_code weekly", "session": "Session", "kind": "Weekly api thing"}
+    assert rule["nostromo"]["tags"] == {"fable": "FABLE WEEKLY", "api": "API WEEKLY", "github": "GITHUB WEEKLY", "sonnet": "SONNET 1M WEEKLY",
+                                        "surface": "CLAUDE_CODE WEEKLY", "session": "SESSION", "kind": "WEEKLY API THING"}
+    assert rule["gates"]["cards"] == rule["nostromo"]["cards"] == {name: tag for name, tag in rule["nostromo"]["tags"].items() if name != "kind"}
+    assert rule["gates"]["plans"] == {"Max 5x": "Max 5x", "Team Premium": "Team premium", "Pro": "Pro", "Context 1M": "Context 1M"}
+    assert rule["nostromo"]["plans"] == {"Max 5x": "MAX 5X", "Team Premium": "TEAM PREMIUM", "Pro": "PRO", "Context 1M": "CONTEXT 1M"}
+    assert rule["gates"]["over"] == {"api": "API weekly", "code": "Claude code weekly"}
+    assert rule["nostromo"]["over"] == {"api": "API WEEKLY", "code": "CLAUDE CODE WEEKLY"}
+    french = {"fable": "Fable : semaine", "api": "API : semaine", "github": "GitHub : semaine", "sonnet": "Sonnet 1M : semaine",
+              "surface": "claude_code : semaine", "session": "Fenêtre de 5 h (IA)"}
+    for look in ("frGates", "frNostromo"):
+        assert {name: tag for name, tag in rule[look]["tags"].items() if name != "kind"} == french == rule[look]["cards"], look
+        assert rule[look]["over"] == {"api": "API : semaine", "code": "Claude Code : semaine"}, look
+    assert rule["frGates"]["tags"]["kind"] == "Weekly api thing" and rule["frNostromo"]["tags"]["kind"] == "WEEKLY API THING"
+    assert rule["frGates"]["plans"] == rule["gates"]["plans"] and rule["frNostromo"]["plans"] == rule["nostromo"]["plans"]
+
+
+def test_the_sidebars_colour_words_are_stored_as_gates_shows_them() -> None:
+    """#101: Gates' sidebar shows its seven colour words as the catalog stores them (no script re-cases them now), so English
+    stores them as Gates showed them: three letters, the first a capital (Sys, Blu, ...), and each note says so."""
+    short = {key: value for key, value in ENGLISH_CATALOG.items() if key.startswith("nav.colour.short.")}
+    assert list(short.values()) == ["Sys", "Blu", "Tea", "Pur", "Ros", "Org", "Grn"]
+    for key, value in short.items():
+        assert len(value) == 3 and value == value[0].upper() + value[1:].lower(), key
+        note = ENGLISH_CATALOG["_note." + key]
+        assert "the first a capital, as Gates shows them" in note and "sentence case" not in note, key

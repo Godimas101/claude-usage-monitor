@@ -94,9 +94,10 @@ MAPPED_LETTERS = frozenset(ch for ch in string.ascii_letters if i18n.pseudo_text
 # The marks a cut ends with: the ellipsis, and Night City's three dots (its own mark, kept by #95).
 CUT_MARKS: tuple[str, ...] = ("…", "...")
 PRODUCT = "Claude Usage Monitor"
-# #86's brand marks, kept as written. The dashboard header draws its mark, "CLAUDE USAGE MONITOR // ONBOARD COMPUTER",
-# in two pieces. Night City's NC//USAGE and Usage // Monitor sit in its stylesheet and boot script, outside this scan.
-DASHBOARD_MARKS: tuple[str, ...] = ("CLAUDE USAGE MONITOR", "// ONBOARD COMPUTER")
+# #86's brand marks, kept as written. The dashboard header writes its mark in two pieces, the product's name and
+# "// Onboard Computer" (shell.brand.mark), in natural case since #101 (Nostromo and Night City set capitals by CSS). Night
+# City's NC//USAGE and Usage // Monitor sit in its stylesheet and boot script, outside this scan.
+DASHBOARD_MARKS: tuple[str, ...] = ("Claude Usage Monitor", "// Onboard Computer")
 WIDGET_MARKS: tuple[str, ...] = ("CLAUDE//USAGE", "Claude usage")          # Night City's widget, Gates' widget
 DEV_MARK = "(dev)"          # a dev instance's tray tooltip ends with it (app.DEV_MARK): a developer's mark, not a word
 ATTRIBUTES = ("aria-label", "title", "data-tip", "placeholder", "alt")

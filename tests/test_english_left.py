@@ -594,7 +594,7 @@ def test_a_wrapped_percent_folds_as_a_glued_one() -> None:
 
 def test_names_are_taken_out_before_a_run_is_judged() -> None:
     dashboard = (PRODUCT, *DASHBOARD_MARKS)
-    assert english(["Claude Usage Monitor", "CLAUDE USAGE MONITOR", "// ONBOARD COMPUTER"], dashboard) == set()
+    assert english(["Claude Usage Monitor", "// Onboard Computer"], dashboard) == set()       # #101: the header's marks as written
     assert english(["About Claude Usage Monitor", "Claude usage"], dashboard) == {"About Claude Usage Monitor",
                                                                                    "Claude usage"}   # a widget mark
     widget = (PRODUCT, *WIDGET_MARKS, *english_left.skin_names())

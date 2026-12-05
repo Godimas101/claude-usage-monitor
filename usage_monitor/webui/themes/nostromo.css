@@ -82,7 +82,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   padding: 0 12px 0 16px; border-bottom: 1px solid var(--edge);
   font: 400 12px/1 var(--f-body); letter-spacing: .12em; color: var(--label); }
 .nm-brand { display: flex; align-items: center; gap: 10px; font: 400 11px/1 var(--f-display);
-  letter-spacing: .18em; color: var(--main); text-shadow: 0 0 6px var(--glow-soft); white-space: nowrap; }
+  letter-spacing: .18em; color: var(--main); text-shadow: 0 0 6px var(--glow-soft); white-space: nowrap; text-transform: uppercase; }
 .nm-brand em { font: 400 11px/1 var(--f-body); font-style: normal; letter-spacing: .12em; color: var(--label); }
 .nm-brand svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--main); stroke-width: 1; }
 .nm-bar-r { display: flex; align-items: center; gap: 18px; white-space: nowrap; }

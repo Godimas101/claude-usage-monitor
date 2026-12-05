@@ -1729,34 +1729,6 @@ def test_an_amount_in_its_currencys_own_decimal_sign_rolls_and_is_written_back_s
 
 
 @ui_only
-def test_gates_keeps_a_magnitudes_capital_after_the_no_break_space_of_a_localized_figure(theme_scripts: dict[str, Any]) -> None:
-    """#91's review: Gates' sentence case keeps K, M, B and T after a figure's digits, as it did for English's "1.5M", and
-    after the no-break space the page's formats put before them in French, Spanish and Turkish ("1,5 M", Turkish "1,5 B"
-    for a thousand, es-US "$1.2 K"): lowered, millions would read as milli. Other words after a figure are lowered as
-    before ("3 min")."""
-    found = theme_scripts["gatesCase"]
-    assert found.pop("thrown") == []
-    assert found.pop(f"3{NB}MIN") == f"3{NB}min" and found.pop("12 M") == "12 m"
-    assert found == {text: text for text in found}, {k: v for k, v in found.items() if k != v}
-    assert {"1.5M", "$1.2K", f"1,5{NB}M", f"1,5{NB}B", f"$1.2{NB}K", f"1{NNB}234{NB}M", f"1,5{NNB}M"} <= set(found)
-
-
-@ui_only
-def test_gates_shows_each_update_line_as_it_did_before_97(theme_scripts: dict[str, Any]) -> None:
-    """#97 moved the update lines to the catalog in natural case. gates.js re-cased the capitals app.js wrote before (the
-    Gates column of tests/fixtures/update_lines_english.json is what it showed of them) and leaves the catalog's English
-    alone, so Gates shows each line as it did. (When #101 ends the re-casing, the first half goes.)"""
-    found = theme_scripts["gatesUpdateLines"]
-    assert found["thrown"] == []
-    lines = json.loads((Path(__file__).resolve().parent / "fixtures" / "update_lines_english.json").read_text(
-        encoding="utf-8"))["lines"]
-    assert [shown["said"] for shown in found["lines"]] == [line["said"] for line in lines]
-    for line, shown in zip(lines, found["lines"]):
-        assert shown["today"] == line["gates"], line["said"]
-        assert shown["stored"] == line["gates"], line["said"]
-
-
-@ui_only
 def test_gates_sets_a_big_percents_sign_smaller_on_the_side_its_language_writes_it(theme_scripts: dict[str, Any]) -> None:
     """#91 step 2.6: Gates' small percent sign (splitPercent) stays where the page's language writes it, with its space:
     13% in English, 34 % in French (U+00A0, grouped digits too), %34 in Turkish. Anything else is left as it is."""

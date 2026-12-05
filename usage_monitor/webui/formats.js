@@ -46,10 +46,12 @@
   var SCALES = { 3: "K", 6: "M", 9: "B" };
   var DIGITS = /^(-?)(\d+)(?:\.(\d+))?$/;
   var NUMERIC = { integer: true, group: true, decimal: true, fraction: true, nan: true, infinity: true };
-  // English's weekday and month names as the page writes them, in capitals. Weekdays count from Monday, as formats.py's
-  // (datetime.weekday()); Date.getDay() counts from Sunday.
+  // English's weekday and month names as the page writes them, in capitals, and in natural case as Gates shows them (make's
+  // names: "natural"). Weekdays count from Monday, as formats.py's (datetime.weekday()); Date.getDay() counts from Sunday.
   var WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
   var MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  var WEEKDAYS_NATURAL = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  var MONTHS_NATURAL = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var MONDAY = Date.UTC(2026, 9, 19, 12);        // a Monday at noon, UTC: the weekdays Intl names
   var DAY_MS = 86400000;
   // formats.py's duration units (countdown_units and age_unit's codes), as Intl's NumberFormat and DurationFormat name them.
@@ -139,9 +141,14 @@
     return out;
   }
 
-  /* The formats of a locale: { language, format } as the monitor-locale meta holds it; anything else is English. */
-  function make(locale) {
+  /* The formats of a locale: { language, format } as the monitor-locale meta holds it; anything else is English. options.names
+   * "natural": English's weekday and month names in natural case ("Wed", "Oct"), for a look that shows text as written
+   * (Gates); every other format is the same. Other languages' names are Intl's, natural already. */
+  function make(locale, options) {
     var given = locale !== null && typeof locale === "object" ? locale : {};
+    var natural = !!options && options.names === "natural";
+    var weekdays = natural ? WEEKDAYS_NATURAL : WEEKDAYS;
+    var months = natural ? MONTHS_NATURAL : MONTHS;
     var language = typeof given.language === "string" ? given.language : "en";
     var cldr = own(BASES, language);
     var pseudo = language === PSEUDO;
@@ -386,7 +393,7 @@
      * Turkish. */
     function dayClock(value) {
       var d = at(value);
-      return cldr ? timeOf({ weekday: "short" }).format(d) : WEEKDAYS[(d.getDay() + 6) % 7] + " " + clock(d);
+      return cldr ? timeOf({ weekday: "short" }).format(d) : weekdays[(d.getDay() + 6) % 7] + " " + clock(d);
     }
 
     /* The hour alone, for a chart's axis: "4 PM" in English, "16 h" in fr-FR, "16" in es-ES and Turkish. */
@@ -402,20 +409,20 @@
     /* The date and the time: "OCT 21 7:39 PM" in English, "21 oct., 19:39" in fr-FR. */
     function stamp(value) {
       var d = at(value);
-      return cldr ? timeOf({ month: "short", day: "numeric" }).format(d) : MONTHS[d.getMonth()] + " " + d.getDate() + " " + clock(d);
+      return cldr ? timeOf({ month: "short", day: "numeric" }).format(d) : months[d.getMonth()] + " " + d.getDate() + " " + clock(d);
     }
 
     /* The day and the month: "OCT 21" in English, "21 oct." in French, "21 Eki" in Turkish. */
     function monthDay(value) {
       var d = at(value);
-      return cldr ? dtf({ month: "short", day: "numeric" }).format(d) : MONTHS[d.getMonth()] + " " + d.getDate();
+      return cldr ? dtf({ month: "short", day: "numeric" }).format(d) : months[d.getMonth()] + " " + d.getDate();
     }
 
     /* A date with its year: "OCT 21, 2026" in English, "21 oct. 2026" in French. */
     function date(value) {
       var d = at(value);
       return cldr ? dtf({ month: "short", day: "numeric", year: "numeric" }).format(d) :
-        MONTHS[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear();
+        months[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear();
     }
 
     /* A date with its weekday, and its year when withYear: "WED, OCT 21" or "WED, OCT 21, 2026" in English, "mer. 21
@@ -423,7 +430,7 @@
     function dayDate(value, withYear) {
       var d = at(value);
       if (!cldr) {
-        return WEEKDAYS[(d.getDay() + 6) % 7] + ", " + MONTHS[d.getMonth()] + " " + d.getDate() + (withYear ? ", " + d.getFullYear() : "");
+        return weekdays[(d.getDay() + 6) % 7] + ", " + months[d.getMonth()] + " " + d.getDate() + (withYear ? ", " + d.getFullYear() : "");
       }
       var options = { weekday: "short", month: "short", day: "numeric" };
       if (withYear) {
@@ -435,12 +442,12 @@
     /* A month of a year (month 0 is January), the year in two digits: "OCT 26" in English, "oct. 26" in French. */
     function monthYear(year, month) {
       return cldr ? dtf({ month: "short", year: "2-digit", timeZone: "UTC" }).format(Date.UTC(+year, month, 15)) :
-        MONTHS[month] + " " + String(year).slice(2);
+        months[month] + " " + String(year).slice(2);
     }
 
     /* A weekday's short name, 0 for Monday: "MON" in English, "lun." in French, "lun" in Spanish, "Pzt" in Turkish. */
     function weekday(index) {
-      return cldr ? dtf({ weekday: "short", timeZone: "UTC" }).format(MONDAY + index * DAY_MS) : WEEKDAYS[index];
+      return cldr ? dtf({ weekday: "short", timeZone: "UTC" }).format(MONDAY + index * DAY_MS) : weekdays[index];
     }
 
     /* A month's short name, 0 for January: "JAN" in English, "janv." in French, "ene" in Spanish, "Oca" in Turkish. The
@@ -448,7 +455,7 @@
      * few tags write otherwise (es-CL "ene."). */
     function month(index) {
       if (!cldr) {
-        return MONTHS[index];
+        return months[index];
       }
       var parts = dtf({ month: "short", day: "numeric", timeZone: "UTC" }).formatToParts(Date.UTC(2026, index, 15));
       for (var i = 0; i < parts.length; i++) {
