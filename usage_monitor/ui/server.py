@@ -1304,9 +1304,9 @@ class ApiServer:
                    {"Content-Security-Policy": _CSP})
 
     def _localized_shell(self, text: str) -> str:
-        """The page in the app's language (#87): ``<html lang>``, the ``monitor-locale`` meta, the catalog script and the
-        shell's own words, so the first paint is in that language. Written before the theme, which can give up on a page
-        it cannot resolve.
+        """The page in the app's language (#87): ``<html lang>``, the ``monitor-locale`` meta, the catalog script, the
+        stylesheet of the words the looks draw with CSS (#101) and the shell's own words, so the first paint is in that
+        language. Written before the theme, which can give up on a page it cannot resolve.
 
         A marked element holds text only. ``data-i18n="<key>"`` replaces its text; ``data-i18n-title``,
         ``-aria-label``, ``-placeholder`` and ``-alt`` set that attribute. A word whose catalog lacks the key keeps its
@@ -1328,6 +1328,10 @@ class ApiServer:
                               lambda m: m.group(1) + catalog.language + m.group(2), text, count=1)
         if count != 1:
             log.warning("index.html has no catalog script")
+        text, count = re.subn(r'(<link id="words-css" rel="stylesheet" href="/static/i18n/)[a-z]+(\.css">)',
+                              lambda m: m.group(1) + catalog.language + m.group(2), text, count=1)
+        if count != 1:
+            log.warning("index.html has no stylesheet of the looks' words")
 
         marked = _I18N_MARK.findall(text)
         unread = len(_I18N_ANY.findall(text)) - len(marked) - len(_I18N_ATTRIBUTE.findall(text))
@@ -1357,14 +1361,17 @@ class ApiServer:
         return _OPENING_TAG.sub(lambda m: _localized_attributes(m.group(0), catalog), text)
 
     def _send_static(self, req: _Handler, relative: str) -> None:
-        catalog = re.fullmatch(r"i18n/([a-z]+)\.js", relative)
+        catalog = re.fullmatch(r"i18n/([a-z]+)\.(js|css)", relative)
         if catalog is not None:
-            # The catalog as a script (#87), built from its JSON so each catalog exists once; script-src stays 'self'.
-            # The pseudo-locale (#89) only for a dev instance: it is never offered.
+            # The catalog as a script (#87), built from its JSON so each catalog exists once; script-src stays 'self'. The
+            # words the looks' stylesheets draw as a stylesheet (#101), built from the same JSON. The pseudo-locale (#89)
+            # only for a dev instance: it is never offered.
             if catalog.group(1) not in (i18n.DEV_LANGUAGES if self._dev else i18n.LANGUAGES):
                 raise _HttpError(404, "not found", plain=True)
-            body = i18n.page_script(catalog.group(1), self._webui_root / "i18n").encode("utf-8")
-            self._send(req, 200, body, _CONTENT_TYPES[".js"], {"Cache-Control": "no-store" if self._dev else "no-cache"})
+            build = i18n.page_script if catalog.group(2) == "js" else i18n.page_css
+            body = build(catalog.group(1), self._webui_root / "i18n").encode("utf-8")
+            self._send(req, 200, body, _CONTENT_TYPES["." + catalog.group(2)],
+                       {"Cache-Control": "no-store" if self._dev else "no-cache"})
             return
         target = self._static_file(relative)
         suffix = target.suffix.lower()

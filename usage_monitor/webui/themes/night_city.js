@@ -16,6 +16,9 @@
  *    shown) and a bar shows a faint scan along its track.
  * 4. The boot: a jack-in sequence (a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, access
  *    granted) once per browser session, a click or Esc skips it, never under reduced motion. The page enters as it collapses.
+ * The words of the boot and of the code matrix's label are the catalog's (window.USAGE_MONITOR_WORDS, which app.js sets before
+ * it adds this file), in natural case: night_city.css and night_city.motion.css set them in capitals. Without it they are empty
+ * and the boot still ends.
  *
  * app.js calls window.USAGE_MONITOR_THEME_FX.night_city.start() after this file loads, and again whenever the theme is
  * applied, so start() is safe to call many times. It reads only the text of figures already on the page and never
@@ -37,10 +40,39 @@
     '<path d="M32 3v11M32 50v11M3 32h11M50 32h11"/><path d="M7 15V7h8M57 15V7h-8M7 49v8h8M57 49v8h-8"/></svg>';
 
   var FX = window.USAGE_MONITOR_FX || null;
+  var WORDS = window.USAGE_MONITOR_WORDS || null;
   var started = false;
   var memory = {};        // figure key -> the text it showed last, for the page on screen
   var memoryPage = null;
   var queued = 0;
+
+  /* A word of the catalog, as tLine gives it: { text, lang } (no text without window.USAGE_MONITOR_WORDS). */
+  function word(key) {
+    return WORDS ? WORDS.line(key) : { text: "", lang: "" };
+  }
+
+  /* The marks of an element that shows a word, on another language's page: lang="en" while it is English standing in, so it
+   * is set in English's capitals; a brand mark (#86), kept as written in every language, lang="en" translate="no". */
+  function markWord(el, lang, brand) {
+    if (!el || !WORDS || WORDS.page === "en") {
+      return;
+    }
+    if (brand) {
+      el.setAttribute("lang", "en");
+      el.setAttribute("translate", "no");
+    } else if (lang && lang !== WORDS.page) {
+      el.setAttribute("lang", lang);
+    }
+  }
+
+  /* Puts key's word in el, as text (never markup), with its marks. */
+  function putWord(el, key, brand) {
+    if (el) {
+      var line = word(key);
+      el.textContent = line.text;
+      markWord(el, line.lang, brand);
+    }
+  }
 
   function reducedMotion() {
     if (document.documentElement.getAttribute("data-reduce-motion") === "1") {
@@ -111,11 +143,12 @@
 
   // ── the nav decoration ───────────────────────────────────────────────────────────
 
+  /* The matrix, its label empty: addDecoration puts the label's word in (putWord). */
   function matrixHtml() {
     var cells = CODES.map(function (code, i) {
       return "<i" + (LIT[i] ? ' class="hi"' : "") + ">" + code + "</i>";
     }).join("");
-    return '<div class="nc-matrix"><span class="mh">Code matrix</span><div class="nc-mx">' + cells + "</div>" +
+    return '<div class="nc-matrix"><span class="mh"></span><div class="nc-mx">' + cells + "</div>" +
       '<div class="nc-buf"><i class="on">BD</i><i class="on">E9</i><i class="on">1C</i><i>55</i></div></div>';
   }
 
@@ -130,6 +163,7 @@
     box.setAttribute("aria-hidden", "true");
     box.style.display = "none";              // night_city.css shows it (with !important); other themes never do
     box.innerHTML = RETICLE + matrixHtml();
+    putWord(box.querySelector(".nc-matrix .mh"), "page.night_city.nav.matrix");
     nav.insertBefore(box, nav.querySelector(".nm-health"));
   }
 
@@ -243,13 +277,7 @@
 
   // ── the boot: jack-in ────────────────────────────────────────────────────────────
 
-  var BOOT_LINES = [
-    ["JACK-IN .........................", "OK"],
-    ["ICE BYPASSED ....................", "OK"],
-    ["DAEMONS LOADED ..................", "4/4"],
-    ["RAM ALLOCATED ...................", "32/32"],
-    ["COSTS ARE API-EQUIVALENT AT LIST PRICES", ""]
-  ];
+  var LEADER_COLUMN = 32;       // a log step's label, a space and its dots end here (English's: 25, 20, 18 and 19 dots), three at least
   var BOOT_NOISE = ["BD", "E9", "1C", "55", "FF", "7A", "A1", "00"];
   /* ms from the first frame: the title resolves, the log lines resolve one after another, the RAM fills, the matrix locks
    * column by column, the buffer slots light, access is granted, one RGB split, then the screen collapses to a line */
@@ -258,7 +286,28 @@
   var bootChecked = false;
   var bootAbort = null;
 
-  function buildBoot() {
+  /* The log's lines: a step's label, a space and its dots, then its status (the catalog's OK, or a count), and the prices
+   * sentence with no status. Each part with the language it came from (lang; none for a count). */
+  function bootLines() {
+    function logStep(key, status) {
+      var label = word(key);
+      return { text: label.text + " " + new Array(Math.max(3, LEADER_COLUMN - label.text.length) + 1).join("."), lang: label.lang,
+        status: status.text, statusLang: status.lang };
+    }
+    var ok = word("page.night_city.boot.ok");
+    var prices = word("page.night_city.boot.prices");
+    return [
+      logStep("page.night_city.boot.jack_in", ok),
+      logStep("page.night_city.boot.ice", ok),
+      logStep("page.night_city.boot.daemons", { text: "4/4", lang: "" }),
+      logStep("page.night_city.boot.ram_allocated", { text: "32/32", lang: "" }),
+      { text: prices.text, lang: prices.lang, status: "", statusLang: "" }
+    ];
+  }
+
+  /* The overlay: its markup holds no words; they go in as text (putWord, and the job for the decoded title and log), each
+   * element marked on another language's page (markWord). */
+  function buildBoot(lines, title) {
     var box = document.createElement("div");
     box.className = "nc-boot";
     box.setAttribute("aria-hidden", "true");
@@ -268,16 +317,27 @@
     for (var i = 0; i < 32; i++) {
       ram += "<i></i>";
     }
-    var log = BOOT_LINES.map(function () {
+    var log = lines.map(function () {
       return '<span class="ln"><span class="pfx">&gt; </span><span class="tx"></span><span class="st"></span></span>';
     }).join("");
     box.innerHTML = '<div class="nc-b-hz"></div><div class="nc-b-scan"></div><div class="nc-b-wrap"><div class="nc-b-in"><div class="nc-b-pan">' +
-      '<div class="nc-b-head"><span class="nc-b-plate">NC//USAGE</span><span class="nc-b-title"></span><span class="nc-b-rev">NETRUNNER LINK &nbsp;REV 2</span></div>' +
-      '<div class="nc-b-main"><pre class="nc-b-log">' + log + '</pre><div class="nc-b-side"><span class="mh">Breach protocol</span>' +
+      '<div class="nc-b-head"><span class="nc-b-plate"></span><span class="nc-b-title"></span><span class="nc-b-rev"></span></div>' +
+      '<div class="nc-b-main"><pre class="nc-b-log">' + log + '</pre><div class="nc-b-side"><span class="mh"></span>' +
       '<div class="nc-mx nc-b-mx">' + cells + '</div><div class="nc-buf nc-b-buf"><i>BD</i><i>E9</i><i>1C</i><i>55</i></div></div></div>' +
-      '<div class="nc-b-ram"><span class="nc-b-lab">RAM</span><div class="nc-b-cells">' + ram + '</div><span class="nc-b-cnt">00/32</span></div>' +
-      '<div class="nc-b-grant"><span class="nc-b-plate">ACCESS GRANTED</span><span class="tag">// STAY SHARP</span></div>' +
+      '<div class="nc-b-ram"><span class="nc-b-lab"></span><div class="nc-b-cells">' + ram + '</div><span class="nc-b-cnt">00/32</span></div>' +
+      '<div class="nc-b-grant"><span class="nc-b-plate"></span><span class="tag"></span></div>' +
       "</div></div></div>";
+    putWord(box.querySelector(".nc-b-head .nc-b-plate"), "page.night_city.brand", true);
+    markWord(box.querySelector(".nc-b-title"), title.lang);
+    putWord(box.querySelector(".nc-b-rev"), "page.night_city.boot.rev");
+    putWord(box.querySelector(".nc-b-side .mh"), "page.night_city.boot.breach");
+    putWord(box.querySelector(".nc-b-lab"), "page.night_city.boot.ram");
+    putWord(box.querySelector(".nc-b-grant .nc-b-plate"), "page.night_city.boot.granted");
+    putWord(box.querySelector(".nc-b-grant .tag"), "page.night_city.boot.sharp");
+    sel(box, ".ln").forEach(function (ln, j) {
+      markWord(ln.querySelector(".tx"), lines[j].lang);
+      markWord(ln.querySelector(".st"), lines[j].statusLang);
+    });
     return box;
   }
 
@@ -286,7 +346,9 @@
   }
 
   function playBoot(screen) {
-    var ov = buildBoot();
+    var logLines = bootLines();
+    var heading = word("page.night_city.boot.title");
+    var ov = buildBoot(logLines, heading);
     screen.appendChild(ov);
     var title = ov.querySelector(".nc-b-title");
     var lines = sel(ov, ".ln");
@@ -386,7 +448,7 @@
         if (went) {
           return false;                      // the collapse is CSS; hide() ends the job
         }
-        title.textContent = scr("JACKING IN", Math.max(0, Math.min(1, t / BT.title)));
+        title.textContent = scr(heading.text, Math.max(0, Math.min(1, t / BT.title)));
         var j;
         var p;
         for (j = 0; j < lines.length; j++) {
@@ -396,9 +458,9 @@
           }
           lines[j].classList.add("is-on");
           p = Math.max(0, Math.min(1, (t - at) / BT.lineDur));
-          lines[j].querySelector(".tx").textContent = scr(BOOT_LINES[j][0], p);
+          lines[j].querySelector(".tx").textContent = scr(logLines[j].text, p);
           var st = lines[j].querySelector(".st");
-          st.textContent = scr(BOOT_LINES[j][1], p);
+          st.textContent = scr(logLines[j].status, p);
           if (p >= 1) {
             st.classList.add("is-hot");
           }

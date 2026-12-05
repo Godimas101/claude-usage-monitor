@@ -347,6 +347,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   transform-origin: 50% 50%; transition: transform .6s cubic-bezier(.6, 0, .9, .4), opacity .5s .25s; }
 .nm-boot.is-on { display: block; }
 .nm-boot.is-done { transform: scaleY(.004); opacity: 0; pointer-events: none; }
+/* the log's words are the catalog's, stored in natural case (#101): the log sets them in capitals */
+#boot-text { text-transform: uppercase; }
 .nm-boot-cur { display: inline-block; width: .55em; height: .9em; margin-left: 2px; vertical-align: -.08em; background: var(--bright); animation: nm-blink 1s steps(1) infinite; }
 
 /* stale, offline and paused: every tone drops to --stale, as on the widget */
@@ -448,6 +450,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 .nm-stat-s { font: 400 11px/1.35 var(--f-body); letter-spacing: .04em; color: var(--label); }
 .nm-stat .nm-cells { margin-top: 4px; }
 .nm-stat.is-block .nm-stat-k { margin-bottom: 6px; }
+/* a severity chip's word for a screen reader (app.js's sevWord, #101): this look draws no chip, so it says none */
+.nm-sev { display: none; }
 .nm-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* the one tooltip: stat explanations and chart values */
@@ -612,6 +616,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    line */
 :root:not(:lang(en)) .nm-row2 > .nm-facts { min-width: 0; max-width: 60%; white-space: normal; overflow-wrap: break-word; }
 :root:not(:lang(en)) .nm-row2 > .nm-facts b { white-space: nowrap; }
+/* #101, the boot: a line of the log too long for the window wraps, and a word longer than the line breaks (English's
+   lines never do) */
+:root:not(:lang(en)) .nm-boot { white-space: pre-wrap; overflow-wrap: break-word; }
 /* the pace chip in a limit card's facts, on the Overview's fixed rows: cut with "…" when it is wider than the column (a
    designed cut: app.js puts its word in its title and in the card's name) */
 :root:not(:lang(en)) .nm-grid .nm-row2 > .nm-facts > .nm-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

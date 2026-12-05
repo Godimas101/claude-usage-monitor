@@ -749,7 +749,10 @@ def test_the_gates_sheet_uses_the_fluent_curves_and_durations() -> None:
 
 def test_the_gates_loading_screen_is_the_glyph_the_name_five_dots_and_a_status_line() -> None:
     code = read("themes/gates.js")
-    assert "Claude Usage Monitor" in code and "Getting your usage ready" in code
+    # the product's name as app.js gives it, and the status line the catalog's (#101)
+    assert "WORDS.product" in code and 'WORDS.line("page.gates.boot.status")' in code
+    english = json.loads(read("i18n/en.json"))
+    assert english["page.gates.boot.status"] == "Getting your usage ready"
     assert code.count("<i></i>") == 5
     assert 'querySelector(".nm-brand svg")' in code                  # the dashboard's own glyph, so the two never differ
     hold = int(re.search(r"BOOT_HOLD_MS = (\d+)", code).group(1))
@@ -764,7 +767,10 @@ def test_the_gates_loading_screen_is_the_glyph_the_name_five_dots_and_a_status_l
 
 def test_the_night_city_jack_in_ends_in_a_collapse_and_can_be_skipped() -> None:
     code = read("themes/night_city.js")
-    assert "JACKING IN" in code and "ACCESS GRANTED" in code
+    # its heading and its last plate are the catalog's (#101), set in capitals by night_city.motion.css
+    assert 'word("page.night_city.boot.title")' in code and '"page.night_city.boot.granted"' in code
+    english = json.loads(read("i18n/en.json"))
+    assert (english["page.night_city.boot.title"], english["page.night_city.boot.granted"]) == ("Jacking in", "Access granted")
     assert re.search(r"go: 2040", code) and re.search(r"hide: 240", code)
     for key in ('"click"', '"Escape"', '"Enter"', '" "'):
         assert key in code, key
@@ -1625,8 +1631,12 @@ def test_the_nostromo_boot_finishes_and_flags_the_session_with_no_engine_to_tell
     boot = theme_scripts["nostromoBoot"]
     assert boot["thrown"] == [] and boot["settled"] is True
     assert boot["flagged"] is True and boot["overlayHidden"] is True        # the log typed itself, the overlay left and the flag is set
+    assert boot["typed"].upper() == NOSTROMO_LOG                             # the catalog's words, in natural case (#101)
     seen = theme_scripts["nostromoSeen"]
     assert seen["thrown"] == [] and seen["overlayHidden"] is True           # a second visit in the session shows no boot
+    bare = theme_scripts["nostromoBootNoWords"]                             # no words from app.js: an empty log, and it still ends
+    assert bare["thrown"] == [] and bare["settled"] is True and bare["flagged"] is True and bare["overlayHidden"] is True
+    assert bare["typed"] == ""
 
 
 @ui_only
@@ -2029,3 +2039,116 @@ def test_the_boots_read_as_todays_english(boots_now: dict[str, Any]) -> None:
                    for look, then in BOOTS_RECORD["boots"].items()
                    for field in sorted(set(then) | set(boots_now["boots"][look])) if then.get(field) != boots_now["boots"][look].get(field)]
     assert not differences, f"{len(differences)} fields differ:\n" + "\n".join(differences[:10])
+
+
+# ── The boots' words on another language's page (#101) ────────────────────────────────────────────────────────────────
+
+# The theme scripts' made-up noise: night_city's code matrix and its buffer cells (CODES, BOOT_NOISE), which hold no words.
+NIGHT_CITY_NOISE = ("BD", "E9", "1C", "55", "FF", "7A", "A1", "00")
+# A Turkish page's catalog with three of the boots' words (made up here), the rest English's
+TURKISH_BOOT_WORDS = {"page.nostromo.boot.rev": "Sürüm 2", "page.night_city.boot.granted": "Erişim verildi",
+                      "page.gates.boot.status": "Kullanımınız hazırlanıyor"}
+# Each word element of the boots and the nav decoration, as its opening tag reads on a page in another language while its word
+# is English standing in: lang="en" (set in English's capitals), and the brand mark and the product's name, kept as written,
+# translate="no" too (the product's name in Gates, which writes no capitals, translate="no" only).
+MARKED_ENGLISH = {
+    "night_city": ['<span class="nc-b-plate" lang="en" translate="no">', '<span class="nc-b-title" lang="en">',
+                   '<span class="nc-b-rev" lang="en">', '<span class="mh" lang="en">', '<span class="nc-b-lab" lang="en">',
+                   '<div class="nc-b-grant is-on"><span class="nc-b-plate" lang="en">', '<span class="tag" lang="en">'],
+    "gates": ['<div class="g-b-title" translate="no">', '<div class="g-b-status" lang="en">'],
+}
+
+
+@pytest.fixture(scope="module")
+def boots_elsewhere(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]]:
+    """tests/page_words.js --boots on pages in other languages (--catalog): Turkish with an empty catalog, Turkish with
+    TURKISH_BOOT_WORDS, and the pseudo-locale (every word made longer). One node run each."""
+    from usage_monitor import i18n
+
+    folder = tmp_path_factory.mktemp("boots")
+    english = i18n.load_catalog("en").english()
+    pages = {"tr": ("tr", {}), "tr-words": ("tr", TURKISH_BOOT_WORDS), "pseudo": ("pseudo", i18n.load_catalog("pseudo").own())}
+    found = {}
+    for name, (language, strings) in pages.items():
+        page = folder / f"{name}.json"
+        page.write_text(json.dumps({"locale": i18n.dev_locale(language).as_json(),
+                                    "catalog": {"language": language, "strings": strings, "fallback": english}}), encoding="utf-8")
+        run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--boots", "--catalog", str(page)], capture_output=True,
+                             text=True, timeout=300, check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+        assert run.returncode == 0, run.stderr[-2000:]
+        found[name] = json.loads(run.stdout)
+    return found
+
+
+@ui_only
+def test_every_boot_word_on_a_turkish_page_is_marked(boots_elsewhere: dict[str, dict[str, Any]]) -> None:
+    """#101: on a Turkish page whose catalog has none of the boots' words, every word element carries its mark (MARKED_ENGLISH;
+    nostromo's log one element a word, its brand mark lang="en" translate="no", each other word lang="en", the marks between
+    them plain text), so each is drawn in English's capitals: every boot reads as English's record does, with no dotted İ and
+    in English's time. Where the catalog has a word (TURKISH_BOOT_WORDS: nostromo's revision, night_city's last plate, Gates'
+    status line), its element has no mark and is drawn in Turkish capitals; the brand mark beside the revision keeps its own."""
+    empty, words = boots_elsewhere["tr"], boots_elsewhere["tr-words"]
+    assert empty["problems"] == [] and words["problems"] == []
+    for look, then in BOOTS_RECORD["boots"].items():
+        now = empty["boots"][look]
+        assert (now["text"], now["ms"], now["gone"], now.get("steps")) == (then["text"], then["ms"], then["gone"], then.get("steps")), look
+        assert "\u0130" not in now["text"] + now["markup"] + now.get("deco", {}).get("markup", ""), look
+        for opening in MARKED_ENGLISH.get(then["theme"], []):
+            assert opening in now["markup"], (look, opening)
+        if then["theme"] == "night_city":
+            assert now["deco"]["text"] == then["deco"]["text"] and '<span class="mh" lang="en">CODE MATRIX</span>' in now["deco"]["markup"]
+            assert now["markup"].count('<span class="tx" lang="en">') == 5, look
+            assert now["markup"].count('<span class="st is-hot" lang="en">OK</span>') == 2, look          # the counts are figures: no mark
+            assert '<span class="st is-hot">4/4</span>' in now["markup"] and '<span class="st is-hot">32/32</span>' in now["markup"], look
+    english = json.loads(read("i18n/en.json"))
+    log = re.search(r'<span id="boot-text">(.*)<span class="nm-boot-cur"', empty["boots"]["nostromo"]["markup"], flags=re.S).group(1)
+    spans = re.findall(r"<span([^>]*)>([^<]*)</span>", log)
+    assert spans == [(' lang="en" translate="no"', english["page.nostromo.boot.mark"].upper())] + [
+        (' lang="en"', english[f"page.nostromo.boot.{key}"].upper()) for key in
+        ("rev", "link", "ok", "log", "ok", "pace", "ok", "prices", "nominal")]
+    assert not re.search(r"[A-Za-z]", re.sub(r"<span[^>]*>[^<]*</span>", "", log).replace("&gt;", ">"))      # between the words: marks only
+    nostromo = words["boots"]["nostromo"]["markup"]
+    assert '<span lang="en" translate="no">CLAUDE USAGE MONITOR  //  ONBOARD COMPUTER</span>  <span>SÜRÜM 2</span>' in nostromo
+    for look in ("night_city", "edgerun"):
+        city = words["boots"][look]["markup"]
+        assert '<div class="nc-b-grant is-on"><span class="nc-b-plate">ERİŞİM VERİLDİ</span>' in city, look
+        assert '<span class="nc-b-plate" lang="en" translate="no">NC//USAGE</span>' in city, look
+    for look in ("gates-dark", "gates-light"):
+        gates = words["boots"][look]["markup"]
+        assert '<div class="g-b-title" translate="no">Claude Usage Monitor</div>' in gates, look
+        assert '<div class="g-b-status">Kullanımınız hazırlanıyor</div>' in gates, look
+
+
+def i18n_pseudo(key: str) -> str:
+    """key's English in the pseudo-locale."""
+    from usage_monitor import i18n
+
+    return i18n.pseudo_text(json.loads(read("i18n/en.json"))[key])
+
+
+@ui_only
+def test_the_nostromo_boot_types_in_englishs_time_in_any_language(boots_elsewhere: dict[str, dict[str, Any]]) -> None:
+    """#101: a longer log types more characters a step, never for longer: the pseudo-locale's log (every word about 40 %
+    longer) is typed whole in at most English's 135 steps, and ends no later than English's (1,876 ms)."""
+    pseudo = boots_elsewhere["pseudo"]["boots"]["nostromo"]
+    english = BOOTS_RECORD["boots"]["nostromo"]
+    assert len(pseudo["text"]) > len(english["text"]) * 1.25
+    assert pseudo["steps"] <= english["steps"] == 135 and pseudo["ms"] <= english["ms"] == 1876
+    assert all(i18n_pseudo(f"page.nostromo.boot.{key}").upper() in pseudo["text"] for key in
+               ("mark", "rev", "link", "log", "pace", "ok", "prices", "nominal"))                   # typed whole
+
+
+@ui_only
+def test_the_boots_show_no_english_in_the_pseudo_locale(boots_elsewhere: dict[str, dict[str, Any]]) -> None:
+    """#101: in the pseudo-locale every boot and the nav decoration hold no English, as tests/english_left.py judges a page:
+    the words are the catalog's; the product's name in Gates (translate="no"), the brand marks the scan takes out, the counts
+    (figures) and night_city's matrix noise (NIGHT_CITY_NOISE, made up, no words) are all that is not pseudo."""
+    import english_left
+
+    found = boots_elsewhere["pseudo"]
+    assert found["problems"] == []
+    names = (english_left.PRODUCT, *NIGHT_CITY_NOISE)
+    for look, boot in found["boots"].items():
+        for markup in (boot["markup"], boot.get("deco", {}).get("markup", "")):
+            assert set(re.findall(r"<i[^>]*>([^<]+)</i>", markup)) <= set(NIGHT_CITY_NOISE), look
+            assert english_left.html_english(markup, "pseudo", names) == set(), look

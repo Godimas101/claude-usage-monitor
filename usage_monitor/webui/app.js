@@ -68,7 +68,8 @@
  *             panel has one after its p) + .nm-actions (button.nm-btn.solid [data-action=check-again], .nm-links > a[data-external])
  *             + p.nm-status[role=status] (what a check found). A code is a command the user types; it keeps its case.
  * Card        section.nm-card[data-card=<key>][.wide|.span-N][.is-warn|.is-crit|.is-real] > .nm-card-in > .nm-card-t
- *             (.nm-tag | h2.nm-ttl, and .nm-meta-t) + the body. .is-real marks the one card of real money.
+ *             (.nm-tag | h2.nm-ttl, and .nm-meta-t; on a warned card .nm-sr.nm-sev, the severity chip's word outside English
+ *             while it is English: sevWord) + the body. .is-real marks the one card of real money.
  * Values      .nm-big (sizes .h .m .s), .nm-big-row, .nm-row2 (.is-base), .nm-facts, .nm-chip (.solid
  *             .is-ok .is-warn .is-crit; [data-tone=ok|warn|alert|acc|neutral]), .nm-verdict, .nm-note, .nm-disc (a disclaimer), .nm-lede,
  *             .nm-story (a sentence), .nm-kv-grid (.is-one) > .nm-kv > span + b, .nm-kpi (.is-row) > .nm-kl,
@@ -1190,6 +1191,12 @@
     return { text: found && typeof found.value === "string" ? fillText(found.value, values) : key, lang: found ? found.lang : "en" };
   }
 
+  /* The theme scripts' words (#101): the boots' and the nav decoration's words are the catalog's, read through this, which is
+   * here before loadThemeScript adds any theme script. line(key) is tLine's { text, lang } (a script marks an element lang="en"
+   * while its text is English on another language's page), product the product's name as written, page the page's language.
+   * Each script reads its keys as literals (WORDS.line("page.<theme id>...")), so the key scan reads them. */
+  window.USAGE_MONITOR_WORDS = { line: tLine, product: APP_NAME, page: I18N.language };
+
   /* S.update: a line and the release it is about. A click on Install update or Skip this version gives "version" (the banner
    * shows its line too); a check gives "offered" (its words stay out of the banner; see updateLine). */
   function updateAnswer(line, about, version) {
@@ -2066,6 +2073,17 @@
     return lineAttrs(line) + (I18N.language !== "en" && text ? ' title="' + esc(text) + '"' : "");
   }
 
+  /* The word of night_city's severity chip (a card's .is-warn or .is-crit, #101) for a screen reader on another language's
+   * page while the word is English standing in: the look draws it silent there (its alt text, i18n.page_css), and nothing
+   * else in the card says it, so this says it in an element of its own, marked lang="en", which only night_city shows
+   * (.nm-sev). Nothing in English, when the page's catalog has the word (the chip is read in the page's own voice), or for a
+   * card with neither class. cls: the card's classes. */
+  function sevWord(cls) {
+    var classes = " " + (cls || "") + " ";
+    var word = classes.indexOf(" is-crit ") >= 0 ? tLine("page.night_city.chip.crit") : classes.indexOf(" is-warn ") >= 0 ? tLine("page.night_city.chip.warn") : null;
+    return word && word.lang !== I18N.language ? '<span class="nm-sr nm-sev"' + lineLangAttr(word.lang) + ">" + esc(word.text) + "</span>" : "";
+  }
+
   /* The name (aria-label) of an Overview card with a meta: the card's own name, and outside English the meta's whole text with
    * it (overview.card.name), and a limit card's chip word (overview.card.name_chip), since the Overview may cut them. English
    * keeps the card's own name. */
@@ -2110,7 +2128,7 @@
       (I18N.language !== "en" ? ' aria-label="' + esc(cardName(tag.text, opts.meta, chip)) + '"' : "") + ">" +
       '<div class="nm-card-in">' +
       '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + '</span><span class="nm-meta-t"' + metaAttrs(opts.meta) + ">" +
-      esc(lineText(opts.meta) || "") + "</span></div>" +
+      esc(lineText(opts.meta) || "") + "</span>" + sevWord(sevClass(limit)) + "</div>" +
       '<div class="nm-row2"><div class="nm-big">' + esc(fmtPct(pct)) + '</div><div class="nm-facts">' + facts.join("") + "</div></div>" +
       remainHTML(p) +
       '<div class="nm-pace"><span' + lineAttrs(pace) + ">" + esc(pace.text) + "</span><b" + lineAttrs(diff) + ">" + esc(diff.text) + "</b>" +
@@ -2138,8 +2156,8 @@
     // title, tag, meta and label may be lines (tLine): an English one on another language's page marks its element itself
     var meta = o.metaHtml !== undefined ? o.metaHtml : '<span class="nm-meta-t"' + lineAttrs(o.meta) + ">" + esc(lineText(o.meta) || "") + "</span>";
     var head = o.tag
-      ? '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(o.tag) + ">" + esc(lineText(o.tag)) + "</span>" + meta + "</div>"
-      : '<div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(o.title) + ">" + esc(lineText(o.title)) + "</h2>" + meta + "</div>";
+      ? '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(o.tag) + ">" + esc(lineText(o.tag)) + "</span>" + meta + sevWord(o.cls) + "</div>"
+      : '<div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(o.title) + ">" + esc(lineText(o.title)) + "</h2>" + meta + sevWord(o.cls) + "</div>";
     return '<section class="nm-card' + (o.cls ? " " + o.cls : "") + '"' + (o.id ? ' id="' + o.id + '"' : "") +
       ' aria-label="' + esc(lineText(o.label) || lineText(o.title) || lineText(o.tag) || "") + '" data-card="' + esc(o.key) + '"><div class="nm-card-in">' + head + o.body +
       "</div></section>";
@@ -3512,8 +3530,8 @@
       '<p class="nm-story"' + hold + lineLangAttr(said.lang) + ">" + esc(said.text) + "</p>" +
       (elapsed === null ? "" : meterHTML(elapsed, pct)) + chart + limitFacts(limit, blk, kind, p, waiting);
     return '<section class="nm-card span-6' + sevClass(limit) + '" data-limit="' + esc(limit.kind) + '" aria-label="' + esc(tag.text) + '"><div class="nm-card-in">' +
-      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + '</span><span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) + "</span></div>" +
-      body + "</div></section>";
+      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + '</span><span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) + "</span>" +
+      sevWord(sevClass(limit)) + "</div>" + body + "</div></section>";
   }
 
   /* The credits card's body. pending is the placeholder, the shape of the common case (credits off). */
@@ -7626,7 +7644,7 @@
       renderHealth: renderHealth, weeklyStory: weeklyStory, effectivePlanPrice: effectivePlanPrice,
       planFromState: planFromState, pipelineCard: pipelineCard, topModels: topModels, railHTML: railHTML,
       limitCard: limitCard, remainHTML: remainHTML, buildModel: buildModel, matchScoped: matchScoped, paceChip: paceChip,
-      emptyLimitCard: emptyLimitCard, cardName: cardName,
+      emptyLimitCard: emptyLimitCard, cardName: cardName, sevWord: sevWord, card: card,
       sessionStory: sessionStory, weeklyStory: weeklyStory, fmtAge: fmtAge, ageWords: ageWords, AGE_UNIT: AGE_UNIT,
       AGE_UNIT_IN_SENTENCE: AGE_UNIT_IN_SENTENCE, staleBanner: staleBanner, renderHealth: renderHealth, accentName: accentName,
       accentTitled: accentTitled, entryOf: entryOf, statEntry: statEntry, entryState: entryState,

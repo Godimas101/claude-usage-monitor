@@ -46,6 +46,10 @@
  *                                                            archive), refused once it exists
  *   node tests/page_words.js <webui folder> --boots          prints each look's boot as drawn (#101): motion.js and the look's
  *                                                            theme script run with motion not reduced (runBoots)
+ *   node tests/page_words.js <webui folder> --boots --catalog <page.json>
+ *                                                            the same on a page in another language: page.json holds the
+ *                                                            locale meta's value and the catalog ({locale, catalog}), and each
+ *                                                            text node is drawn in its own language's capitals (drawnMarkup)
  *   node tests/page_words.js <webui folder> --record-boots   writes tests/fixtures/page_words_english_boots.json from them, on
  *                                                            the code at 923f04d (a copy of it: git archive), refused once it
  *                                                            exists
@@ -104,6 +108,7 @@ const RECORD_PYTHON = PYTHON_FLAG === "--record-python";
 const PYTHON_ANSWERS = PYTHON_FLAG ? process.argv[process.argv.indexOf(PYTHON_FLAG) + 1] : null;
 const BOOTS = process.argv.includes("--boots");
 const RECORD_BOOTS = process.argv.includes("--record-boots");
+const BOOT_PAGE = process.argv.includes("--catalog") ? JSON.parse(fs.readFileSync(process.argv[process.argv.indexOf("--catalog") + 1], "utf8")) : null;
 const GATES_TIPS = process.argv.includes("--gates-tips");
 const RECORD_GATES_TIPS = process.argv.includes("--record-gates-tips");
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
@@ -1115,12 +1120,15 @@ const FRENCH_CATALOG = { language: "fr", strings: {}, fallback: EN_CATALOG.fallb
  * run too, and each theme's entrance (its FX.director settings) is kept in box.__directors, by theme. opts.moving (with
  * opts.motion): motion is not reduced, so the look's boot plays (#101's boots; play() moves the clock). opts.requests: a list
  * that gets every request the page makes, as [ms since the page opened, "METHOD /path?query"]. opts.noGates: gates.js is held
- * back, so Gates shows what the page stores (#100's critic 4). */
+ * back, so Gates shows what the page stores (#100's critic 4). opts.page: a page in another language, { locale, catalog } (the
+ * locale meta's value and the catalog the page loads: --boots --catalog). */
 function load(w, look, problems, opts) {
   opts = opts || {};
   if (opts.lang === "fr") { w.state.locale = clone(FRENCH); }
+  if (opts.page) { w.state.locale = clone(opts.page.locale); }
   let html = shell(w, look);
   if (opts.lang === "fr") { html = html.replace('<html lang="en"', '<html lang="fr"'); }
+  if (opts.page) { html = html.replace('<html lang="en"', '<html lang="' + opts.page.locale.language + '"'); }
   const doc = D.createDocument(html, { width: WIDTH, report: (e) => problems.push("a listener threw: " + describe(e)) });
   const clock = { now: NOW };
   const timers = [];
@@ -1191,7 +1199,7 @@ function load(w, look, problems, opts) {
     }
     return added;
   };
-  box.MonitorI18n = opts.lang === "fr" ? FRENCH_CATALOG : EN_CATALOG;
+  box.MonitorI18n = opts.page ? opts.page.catalog : opts.lang === "fr" ? FRENCH_CATALOG : EN_CATALOG;
   script("formats.js").runInContext(box);
   if (opts.motion) {
     script("motion.js").runInContext(box);
@@ -1666,13 +1674,16 @@ function unmarkedText(root) {
 // ── the boots and Gates' chart tooltips (#101) ─────────────────────────────────────────────────────────────────────
 
 /* root's markup as drawn in the look: each element with every attribute, each text node in the case its element takes from the
- * look's stylesheets (tests/css_case.js), so a word stored in another case under a CSS capital reads as the literal did. */
-function drawnMarkup(root, rules, memo) {
+ * look's stylesheets (tests/css_case.js), so a word stored in another case under a CSS capital reads as the literal did.
+ * pageLang (a page in another language, --boots --catalog): a text node is cased by the rules of its language (the nearest
+ * lang, else the page's), as a browser's text-transform does it: Turkish capitals keep the dot of i (İ). */
+function drawnMarkup(root, rules, memo, pageLang) {
   const esc = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const walk = (node) => {
     if (node.nodeType === 3) {
       const host = node.parentNode;
-      return esc(CSS_CASE.shownIn(node.data, host && host.nodeType === 1 ? CSS_CASE.caseOf(host, rules, memo).value : "none"));
+      const value = host && host.nodeType === 1 ? CSS_CASE.caseOf(host, rules, memo).value : "none";
+      return esc(pageLang ? shownInLang(node.data, value, langOf(host, pageLang)) : CSS_CASE.shownIn(node.data, value));
     }
     if (node.nodeType !== 1) { return ""; }
     const attrs = node.attributes.map((a) => " " + a.name + '="' + esc(a.value).replace(/"/g, "&quot;") + '"').join("");
@@ -1681,11 +1692,48 @@ function drawnMarkup(root, rules, memo) {
   return walk(root);
 }
 
-/* An element as drawn: its text and the attributes people read (region), and its markup (drawnMarkup). */
+/* The language an element's text is in: its own lang, else its nearest ancestor's, else the page's. */
+function langOf(el, pageLang) {
+  for (let n = el; n && n.nodeType === 1; n = n.parentNode) {
+    if (n.hasAttribute("lang") && n.getAttribute("lang")) { return n.getAttribute("lang"); }
+  }
+  return pageLang;
+}
+
+/* text as an element drawn in `value` shows it in language lang: Turkish and Azerbaijani capitals write i as İ (and lower
+ * case I as ı), as usage_monitor/casing.py and a browser do; every other language takes the default rules. */
+function shownInLang(text, value, lang) {
+  const turkic = ["tr", "az"].indexOf(String(lang).split("-")[0].toLowerCase()) >= 0;
+  if (value === "uppercase") { return (turkic ? text.replace(/i/g, "\u0130") : text).toUpperCase(); }
+  if (value === "lowercase") { return (turkic ? text.replace(/\u0130/g, "i").replace(/I/g, "\u0131") : text).toLowerCase(); }
+  return text;
+}
+
+/* The text of root as drawn on a page in another language (drawnMarkup's pageLang): its text nodes, each in its language's case. */
+function drawnText(root, rules, memo, pageLang) {
+  let text = "";
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      const host = node.parentNode;
+      text += shownInLang(node.data, host && host.nodeType === 1 ? CSS_CASE.caseOf(host, rules, memo).value : "none", langOf(host, pageLang));
+    } else if (node.nodeType === 1 && node.localName !== "script" && node.localName !== "style") {
+      node.childNodes.forEach(walk);
+    }
+  };
+  walk(root);
+  return text;
+}
+
+/* An element as drawn: its text and the attributes people read (region), and its markup (drawnMarkup). On a page in another
+ * language (view.pageLang) its text and markup are drawn by each text node's language. */
 function drawn(view, root) {
   const rules = rulesOf(view.look.theme);
   const memo = new Map();
-  return { ...region(root, rules, memo), markup: drawnMarkup(root, rules, memo) };
+  const shown = region(root, rules, memo);
+  if (view.pageLang) {
+    shown.text = drawnText(root, rules, memo, view.pageLang);
+  }
+  return { ...shown, markup: drawnMarkup(root, rules, memo, view.pageLang) };
 }
 
 const drain = async () => { for (let i = 0; i < 3; i++) { await new Promise((resolve) => setImmediate(resolve)); } };
@@ -1733,7 +1781,7 @@ const BOOT_PLAY_MS = 5000;
  * (play). Each change of the overlay as drawn is a shot (ms since the page opened); the record keeps BOOT_KEPT's and when the
  * overlay went (gone: hidden or taken out), nostromo's typed frames (TYPED_STEPS: each typing step one shot, until the log is
  * done) and their count, and night_city's nav decoration (#nc-deco, which its script adds with the theme). */
-async function runBoots() {
+async function runBoots(page) {
   const boots = {};
   const problems = [];
   for (const look of LOOKS) {
@@ -1741,7 +1789,8 @@ async function runBoots() {
     w.state.theme = themeView(w, look);
     Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
     const seen = [];
-    const view = load(w, look, seen, { motion: true, moving: true });
+    const view = load(w, look, seen, { motion: true, moving: true, page });
+    view.pageLang = page ? page.locale.language : null;
     const box = () => view.doc.querySelector(BOOT_OF[look.theme]);
     const shots = [];
     let gone = null;
@@ -1934,7 +1983,10 @@ async function main() {
     return;
   }
   if (BOOTS || RECORD_BOOTS) {
-    const { boots, problems } = await runBoots();
+    if (BOOT_PAGE && RECORD_BOOTS) {
+      throw new Error("--record-boots records English: no --catalog");
+    }
+    const { boots, problems } = await runBoots(BOOT_PAGE);
     const record = {
       _about: ["The boots' English before #101 moved their words into the catalog: each look's boot as drawn, nostromo's typed " +
         "log, night_city's jack-in and gates' loading screen, and night_city's nav decoration. tests/page_words.js " +

@@ -129,7 +129,7 @@ html[data-theme="night_city"] .nm-chart-host[data-fx-pend="chart"] {
   min-height: 60px; overflow: hidden; background: repeating-linear-gradient(180deg, var(--nc-hair) 0 1px, transparent 1px 22px);
 }
 html[data-theme="night_city"] .nm-chart-host[data-fx-pend="chart"]::before {
-  content: "SYNCING"; position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  content: var(--nm-word-night_city-chart-waiting); position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
   font: 400 11px/1 var(--f-data); letter-spacing: .2em; color: var(--nc-ink-3);
 }
 html[data-theme="night_city"] .nm-chart-host[data-fx-pend="chart"]::after {
@@ -204,9 +204,9 @@ html[data-theme="night_city"] .nc-b-pan {
 html[data-theme="night_city"] .nc-b-head { display: flex; align-items: center; gap: 14px; }
 html[data-theme="night_city"] .nc-b-plate { display: inline-block; transform: skewX(-12deg); padding: 5px 11px 4px; background: var(--nc-signal); color: var(--nc-ink); font: 700 13px/1 var(--f-label); letter-spacing: .14em; }
 html[data-theme="night_city"] .nc-b-title { font: 700 26px/1 var(--f-display); letter-spacing: .08em; text-transform: uppercase; color: var(--nc-fg-hi); white-space: nowrap; }
-html[data-theme="night_city"] .nc-b-rev { margin-left: auto; font: 400 12px/1 var(--f-data); letter-spacing: .1em; color: var(--nc-ink-2); white-space: nowrap; }
+html[data-theme="night_city"] .nc-b-rev { margin-left: auto; font: 400 12px/1 var(--f-data); letter-spacing: .1em; color: var(--nc-ink-2); white-space: nowrap; text-transform: uppercase; }
 html[data-theme="night_city"] .nc-b-main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 26px; align-items: start; }
-html[data-theme="night_city"] .nc-b-log { margin: 0; font: 400 14px/1.75 var(--f-data); letter-spacing: .04em; color: var(--nc-fg); white-space: pre; min-height: 9.6em; overflow: hidden; }
+html[data-theme="night_city"] .nc-b-log { margin: 0; font: 400 14px/1.75 var(--f-data); letter-spacing: .04em; color: var(--nc-fg); white-space: pre; min-height: 9.6em; overflow: hidden; text-transform: uppercase; }
 html[data-theme="night_city"] .nc-b-log .ln { display: block; height: 1.75em; white-space: pre; opacity: 0; }
 html[data-theme="night_city"] .nc-b-log .ln.is-on { opacity: 1; }
 html[data-theme="night_city"] .nc-b-log .pfx { color: var(--nc-signal); }
@@ -221,7 +221,7 @@ html[data-theme="night_city"] .nc-b-buf i { height: 26px !important; font-size: 
 html[data-theme="night_city"] .nc-b-buf i.on { animation: ncx-flash 220ms steps(2, end) 1; }
 @keyframes ncx-flash { 0% { background: var(--nc-fg-hi); } 50% { background: var(--nc-yg); transform: translateX(1px); } }
 html[data-theme="night_city"] .nc-b-ram { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-html[data-theme="night_city"] .nc-b-lab { font: 700 12px/1 var(--f-label); letter-spacing: .16em; color: var(--nc-fg-hi); }
+html[data-theme="night_city"] .nc-b-lab { font: 700 12px/1 var(--f-label); letter-spacing: .16em; color: var(--nc-fg-hi); text-transform: uppercase; }
 html[data-theme="night_city"] .nc-b-cells { display: flex; gap: 2px; height: 14px; }
 html[data-theme="night_city"] .nc-b-cells i { flex: 1 1 0; display: block; background: var(--nc-track); }
 html[data-theme="night_city"] .nc-b-cells i.on { background: var(--nc-bar); }
@@ -229,9 +229,9 @@ html[data-theme="night_city"] .nc-b-cells i.lead { background: var(--nc-fg-hi); 
 html[data-theme="night_city"] .nc-b-cnt { min-width: 5.2em; text-align: right; font: 400 13px/1 var(--f-data); letter-spacing: .06em; color: var(--nc-fg-hi); }
 html[data-theme="night_city"] .nc-b-grant { display: flex; align-items: center; gap: 14px; min-height: 30px; visibility: hidden; }
 html[data-theme="night_city"] .nc-b-grant.is-on { visibility: visible; }
-html[data-theme="night_city"] .nc-b-grant .nc-b-plate { font-size: 16px; padding: 7px 16px 6px; background: var(--nc-bar); }
+html[data-theme="night_city"] .nc-b-grant .nc-b-plate { font-size: 16px; padding: 7px 16px 6px; background: var(--nc-bar); text-transform: uppercase; }
 html[data-theme="night_city"] .nc-b-grant.is-on .nc-b-plate { animation: ncx-plate 240ms steps(1, end) 1 both; }
-html[data-theme="night_city"] .nc-b-grant .tag { font: 400 13px/1 var(--f-data); letter-spacing: .08em; color: var(--nc-ink-2); }
+html[data-theme="night_city"] .nc-b-grant .tag { font: 400 13px/1 var(--f-data); letter-spacing: .08em; color: var(--nc-ink-2); text-transform: uppercase; }
 html[data-theme="night_city"] .nc-b-head .nc-b-plate { animation: ncx-plate 260ms steps(1, end) 1 both; }
 @keyframes ncx-plate {
   0%   { opacity: 0; }
@@ -261,6 +261,12 @@ html[data-theme="night_city"] .nc-boot.is-collapse { animation: ncx-bout 240ms c
   62%  { clip-path: inset(49% 0 49% 0); opacity: 1; }
   100% { clip-path: inset(49.6% 0 49.6% 0); opacity: 0; }
 }
+/* #101: the boot's words are the catalog's, in natural case under the capitals above. Outside English a longer line of the log,
+   the heading and the link's name wrap and the log grows (English's never do); the held chart's word wraps in its place */
+html[data-theme="night_city"]:not(:lang(en)) .nc-b-log { white-space: pre-wrap; overflow-wrap: break-word; }
+html[data-theme="night_city"]:not(:lang(en)) .nc-b-log .ln { height: auto; min-height: 1.75em; white-space: pre-wrap; }
+html[data-theme="night_city"]:not(:lang(en)) :is(.nc-b-title, .nc-b-rev) { white-space: normal; }
+html[data-theme="night_city"]:not(:lang(en)) .nm-chart-host[data-fx-pend="chart"]::before { white-space: normal; text-align: center; }
 @media (max-width: 560px), (max-height: 540px) {
   html[data-theme="night_city"] .nc-b-pan { padding: 16px 16px 18px; gap: 14px; }
   html[data-theme="night_city"] .nc-b-main { grid-template-columns: minmax(0, 1fr); gap: 14px; }

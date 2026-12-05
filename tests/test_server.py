@@ -647,6 +647,34 @@ def test_only_a_dev_instance_serves_the_pseudo_locale(make_server: Any, localize
     assert request(server, "GET", "/static/i18n/en.js")[0] == 200
 
 
+@pytest.mark.parametrize("lang", ["en", "fr", "pseudo"])
+def test_the_server_serves_the_css_words_in_the_pages_language(make_server: Any, caplog: pytest.LogCaptureFixture,
+                                                               monkeypatch: pytest.MonkeyPatch, lang: str) -> None:
+    """#101: the words the looks' stylesheets draw come from a stylesheet of the page's language, built from its catalog
+    (i18n.page_css), as the catalog script is: the shipped shell links /static/i18n/en.css, the server swaps it for the page's
+    language before the first paint, with no log line, and serves it as CSS. A language that is no catalog's is not found,
+    and the pseudo-locale is served to a dev instance only."""
+    if lang == "pseudo":
+        monkeypatch.setenv(i18n.DEV_INSTANCE_ENV, "1")
+        monkeypatch.setenv(i18n.DEV_LANG_ENV, "pseudo")
+    else:
+        monkeypatch.delenv(i18n.DEV_INSTANCE_ENV, raising=False)
+    shipped = (i18n.CATALOG_DIR.parent / "index.html").read_text(encoding="utf-8")
+    assert shipped.count('<link id="words-css" rel="stylesheet" href="/static/i18n/en.css">') == 1
+    server, _ = make_server(webui_dir=i18n.CATALOG_DIR.parent, locale_provider=french if lang == "fr" else None)
+    with caplog.at_level(logging.WARNING):
+        page = request(server, "GET", "/")[2].decode("utf-8")
+    assert [r.getMessage() for r in caplog.records if "index.html" in r.getMessage()] == []
+    assert page.count(f'<link id="words-css" rel="stylesheet" href="/static/i18n/{lang}.css">') == 1
+    assert "/static/i18n/en.css" not in page or lang == "en"
+    status, headers, body = request(server, "GET", f"/static/i18n/{lang}.css")
+    assert status == 200 and headers["content-type"].startswith("text/css")
+    assert body.decode("utf-8") == i18n.page_css(lang)
+    assert request(server, "GET", "/static/i18n/de.css")[0] == 404                   # not a catalog language
+    if lang != "pseudo":
+        assert request(server, "GET", "/static/i18n/pseudo.css")[0] == 404           # never offered: a dev instance's only
+
+
 def test_the_state_carries_the_locale(make_server: Any, localized: Path) -> None:
     server, _ = make_server(locale_provider=french)
     state = json.loads(request(server, "GET", "/api/state")[2])

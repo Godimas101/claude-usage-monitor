@@ -283,11 +283,48 @@ function pseudoWinner(rules, host, pseudo, property) {
   return best;
 }
 
+/* The custom properties a sheet's :root rules set, as written: {name: value} (#101: the words' sheet, i18n.page_css). */
+function rootVars(file) {
+  const css = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const vars = {};
+  let i = 0;
+  while (i < css.length) {
+    const open = css.indexOf("{", i);
+    if (open < 0) { break; }
+    const prelude = css.slice(i, open).trim();
+    let j = open + 1;
+    for (let quote = null; j < css.length && (quote || css[j] !== "}"); j++) {
+      if (quote) { if (css[j] === "\\") { j++; } else if (css[j] === quote) { quote = null; } } else if (css[j] === '"' || css[j] === "'") { quote = css[j]; }
+    }
+    if (prelude === ":root") {
+      for (const declaration of splitTopLevel(css.slice(open + 1, j), ";")) {
+        const colon = declaration.indexOf(":");
+        if (colon > 0 && declaration.slice(0, colon).trim().startsWith("--")) { vars[declaration.slice(0, colon).trim()] = declaration.slice(colon + 1).trim(); }
+      }
+    }
+    i = j + 1;
+  }
+  return vars;
+}
+
+/* A content value with each var(--nm-word-...) replaced by the variable's value (vars); one the words' sheet lacks is an error.
+ * Other variables (Gates' icons, --g-ico) hold no words and stay as written. */
+function resolveVars(value, vars, where) {
+  return value.replace(/var\(\s*(--nm-word-[\w-]+)\s*\)/g, (whole, name) => {
+    if (!vars || !Object.prototype.hasOwnProperty.call(vars, name)) {
+      throw new Error(where + ": content " + value + " reads " + name + ", which no --vars sheet sets");
+    }
+    return vars[name];
+  });
+}
+
 /* Every word a look's sheets draw with `content` (a string holding a letter, on ::before or ::after), as drawn: for each
  * selector of such a rule, its host (hostFor), the rule that wins the pseudo-element's content there and the text-transform
  * it takes (its own rule's, else its host's: the property is inherited). One entry per winning rule and look: {look, sheet,
- * selector, pseudo, host, content (as written), text, case, drawn}. A word inside an at-rule is an error (no rule unread). */
-function cssWords(webui) {
+ * selector, pseudo, host, content (as written), text, case, drawn}. A word inside an at-rule is an error (no rule unread).
+ * vars (#101: rootVars of the words' sheet): a content that reads a variable (var(--nm-word-...)) is read through it, its text
+ * the variable's string (before any "/", the alt text); without vars such a content is an error, never a word left out. */
+function cssWords(webui, vars) {
   const words = [];
   const wanted = new Set();
   const placed = new Set();
@@ -298,7 +335,7 @@ function cssWords(webui) {
     const seen = new Set();
     for (const rule of rules) {
       const content = declared(rule.body, "content");
-      if (!content || !contentStrings(content.raw).some((s) => /\p{L}/u.test(s))) { continue; }
+      if (!content || !contentStrings(resolveVars(content.raw, vars, rule.sheet)).some((s) => /\p{L}/u.test(s))) { continue; }
       if (rule.at) { throw new Error(rule.sheet + ": a word in content inside " + rule.at + ", which the words check cannot judge"); }
       for (const selector of splitTopLevel(rule.prelude, ",")) {
         const m = PSEUDO.exec(selector);
@@ -310,7 +347,7 @@ function cssWords(webui) {
         if (!host) { continue; }                                // a rule of another theme's look
         const win = pseudoWinner(rules, host.el, pseudo, "content");
         const own = pseudoWinner(rules, host.el, pseudo, "text-transform");
-        const text = contentStrings(win.raw).join("");
+        const text = contentStrings(resolveVars(win.raw, vars, win.rule.sheet)).join("");
         const value = own && own.value !== "inherit" && own.value !== "unset" ? (own.value === "initial" ? "none" : own.value)
           : caseOf(host.el, cases).value;
         const key = win.rule.sheet + " " + win.selector;
@@ -340,14 +377,18 @@ function formatWords(record) {
 }
 
 /*   node tests/css_case.js <webui folder> --words          prints the words the looks' sheets draw with content (cssWords)
+ *   node tests/css_case.js <webui folder> --words --vars <sheet>
+ *                                                          the same, each var(--name) read from the :root rule of <sheet>
+ *                                                          (#101: the words' sheet a page loads, i18n.page_css)
  *   node tests/css_case.js <webui folder> --record-words   writes tests/fixtures/css_words_english.json from them, on the
  *                                                          code at 923f04d (a copy of it: git archive), refused once it exists */
 if (require.main === module) {
   const webui = process.argv[2];
   const record = process.argv.includes("--record-words");
   if (!webui || !(record || process.argv.includes("--words"))) {
-    throw new Error("usage: node tests/css_case.js <webui folder> --words | --record-words");
+    throw new Error("usage: node tests/css_case.js <webui folder> --words [--vars <sheet>] | --record-words");
   }
+  const vars = process.argv.includes("--vars") ? rootVars(process.argv[process.argv.indexOf("--vars") + 1]) : null;
   const words = {
     _about: ["The words the looks' stylesheets drew with CSS content before #101 moved them into the catalog: in each look, " +
       "each rule whose content string holds a letter, on the host the rule's selector names (the page's own element, else " +
@@ -355,7 +396,7 @@ if (require.main === module) {
       "inherited) and the word as drawn. tests/css_case.js --record-words on the code at 923f04d (a copy of it). Each word: " +
       "look, sheet, selector and pseudo-element of the rule that wins the content, host, the content as written, its text, " +
       "case and drawn. Never re-recorded."],
-    looks: WORD_LOOKS, words: cssWords(webui),
+    looks: WORD_LOOKS, words: cssWords(webui, vars),
   };
   if (record) {
     if (fs.existsSync(WORDS_FIXTURE)) {
@@ -368,4 +409,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { caseRules, caseOf, shownIn, SHEETS, UA_RESET, cssWords, contentStrings };
+module.exports = { caseRules, caseOf, shownIn, SHEETS, UA_RESET, cssWords, contentStrings, rootVars };

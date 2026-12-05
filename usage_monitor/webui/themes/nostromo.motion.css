@@ -83,10 +83,12 @@ html[data-theme="nostromo"] .nm-chart-host[data-fx-pend="chart"] {
   min-height: 60px; background: repeating-linear-gradient(180deg, var(--ghost) 0 1px, transparent 1px 22px);
 }
 html[data-theme="nostromo"] .nm-chart-host[data-fx-pend="chart"]::before {
-  content: "AWAITING DATA"; position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  content: var(--nm-word-nostromo-chart-waiting); position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
   font: 600 11px/1 var(--f-body); letter-spacing: .16em; color: var(--label);
 }
 html[data-theme="nostromo"] svg.mon-spark[data-fx-pend="chart"] { opacity: .45; }
+/* #101: outside English the held chart's words wrap in its place */
+html[data-theme="nostromo"]:not(:lang(en)) .nm-chart-host[data-fx-pend="chart"]::before { white-space: normal; text-align: center; }
 
 /* ── hover: phosphor brightens, the card settles by 1 px (down, up, home: 200 ms, no spring). Only where a pointer can hover;
    the menu's nudge only with motion (below). ── */

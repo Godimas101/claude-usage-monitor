@@ -138,7 +138,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 }
 .nm-brand { display: flex; align-items: center; gap: 12px; font: 600 12px/1 var(--f-display); letter-spacing: .2em; text-transform: uppercase; color: var(--nc-fg-hi); white-space: nowrap; }
 .nm-brand::before {
-  content: "NC//USAGE"; display: inline-block; transform: skewX(-12deg); padding: 4px 9px 3px; background: var(--nc-signal); color: var(--nc-ink);
+  content: var(--nm-word-night_city-brand); display: inline-block; transform: skewX(-12deg); padding: 4px 9px 3px; background: var(--nc-signal); color: var(--nc-ink);
   font: 700 12px/1 var(--f-label); letter-spacing: .14em;
 }
 .nm-brand svg, .nm-brand em { display: none; }
@@ -180,9 +180,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 /* the heading block of the nav ("USAGE // MONITOR"): the MODULES kicker is replaced by it */
 .nm-nav > .nm-kick { margin: 0; padding: 0 18px; font-size: 0; line-height: 0; color: var(--nc-fg-hi); text-transform: uppercase; }
 .nm-nav > .nm-kick::before, .nm-nav > .nm-kick::after { display: block; font: 700 23px/1.02 var(--f-display); letter-spacing: .05em; color: var(--nc-fg-hi); }
-.nm-nav > .nm-kick::before { content: "Usage"; }
+.nm-nav > .nm-kick::before { content: var(--nm-word-night_city-nav-top); }
 .nm-nav > .nm-kick::after {
-  content: "// Monitor"; background: linear-gradient(90deg, var(--nc-signal) 0 1.18em, var(--nc-fg-hi) 1.18em);
+  content: var(--nm-word-night_city-nav-bottom); background: linear-gradient(90deg, var(--nc-signal) 0 1.18em, var(--nc-fg-hi) 1.18em);
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 }
 .nm-menu { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 24px 0 0; }
@@ -378,10 +378,13 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-card-in:has(.nm-facts > .nm-chip.solid) .nm-pace > b { --oc: var(--nc-warn); color: var(--nc-warn); }
 /* a limit that is warning or critical says so in a chip after its name */
 .nm-card.is-warn > .nm-card-in > .nm-card-t::after, .nm-card.is-crit > .nm-card-in > .nm-card-t::after {
-  content: "WARN"; order: 2; margin-right: auto; padding: 1px 6px 0; font: 700 11px/13px var(--f-label); letter-spacing: .08em; background: var(--nc-warn); color: var(--nc-ink);
+  content: var(--nm-word-night_city-chip-warn); order: 2; margin-right: auto; padding: 1px 6px 0; font: 700 11px/13px var(--f-label); letter-spacing: .08em; background: var(--nc-warn); color: var(--nc-ink);
   clip-path: polygon(5px 0, 100% 0, 100% 100%, 0 100%, 0 5px);
 }
-.nm-card.is-crit > .nm-card-in > .nm-card-t::after { content: "CRIT"; background: var(--nc-ink); color: var(--nc-hz-a); box-shadow: inset 7px 0 0 var(--nc-hz-a); padding-left: 12px; }
+.nm-card.is-crit > .nm-card-in > .nm-card-t::after { content: var(--nm-word-night_city-chip-crit); background: var(--nc-ink); color: var(--nc-hz-a); box-shadow: inset 7px 0 0 var(--nc-hz-a); padding-left: 12px; }
+/* outside English, a chip word that is English standing in is silent (its alt text, i18n.page_css): app.js says it in an
+   element of its own marked lang="en" (.nm-sr.nm-sev, which the other looks hide), as this look's English says it (#101) */
+.nm-card.is-warn > .nm-card-in > .nm-card-t > .nm-sev, .nm-card.is-crit > .nm-card-in > .nm-card-t > .nm-sev { display: block; }
 .nm-card-t > .nm-tag, .nm-card-t > .nm-ttl { order: 1; }
 .nm-card-t > .nm-meta-t { order: 3; }
 .nm-card-t > .nm-chip, .nm-card-t > .nm-seg { order: 3; margin-left: auto; }
@@ -551,7 +554,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-theme[aria-pressed="true"]::after { inset: 2px; clip-path: polygon(8.6px 0, 100% 0, 100% calc(100% - 8.6px), calc(100% - 8.6px) 100%, 0 100%, 0 8.6px); }
 .nm-theme b { font: 700 14px/1.2 var(--f-display); letter-spacing: .12em; text-transform: uppercase; color: var(--nc-fg-hi); }
 .nm-theme small { font: 500 13px/1.35 var(--f-label); color: var(--nc-ink-2); }
-.nm-theme[aria-pressed="true"] b::after { content: "ACTIVE"; margin-left: 10px; padding: 1px 6px 0; vertical-align: 2px; background: var(--nc-signal); color: var(--nc-ink); font: 700 10px/12px var(--f-label); letter-spacing: .14em; display: inline-block; }
+.nm-theme[aria-pressed="true"] b::after { content: var(--nm-word-night_city-theme-active); margin-left: 10px; padding: 1px 6px 0; vertical-align: 2px; background: var(--nc-signal); color: var(--nc-ink); font: 700 10px/12px var(--f-label); letter-spacing: .14em; display: inline-block; }
 .nm-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
 .nm-swatches i { display: block; height: 10px; box-shadow: inset 0 0 0 1px var(--nc-hair); }
 .nm-variants { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -602,7 +605,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-empty { font: 500 14px/1.5 var(--f-label); letter-spacing: .04em; color: var(--nc-ink-2); }
 .nm-error { padding: 8px 12px; background: var(--nc-bg-1); box-shadow: inset 0 0 0 1px var(--nc-hair), inset 3px 0 0 var(--nc-danger); font: 500 13px/1.45 var(--f-label); color: var(--nc-fg-hi); }
 .nm-err { padding: 5px 10px; background: var(--nc-bg-1); box-shadow: inset 0 0 0 1px var(--nc-hair), inset 3px 0 0 var(--nc-danger); font: 600 12px/1.4 var(--f-label); letter-spacing: .04em; color: var(--nc-fg-hi); }
-.nm-err::before { content: "ERR // "; color: var(--nc-danger); font-weight: 700; letter-spacing: .12em; }
+.nm-err::before { content: var(--nm-word-night_city-error-mark); color: var(--nc-danger); font-weight: 700; letter-spacing: .12em; }
 .nm-set > .nm-err { margin: 4px 0 8px; }
 
 /* ── history: odometer, comparison ───────────────────────────────────────────── */
@@ -671,7 +674,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 14px 8px 12px; background: var(--nc-bg-1);
   box-shadow: inset 0 0 0 1px var(--nc-line-a), inset 0 -2px 0 var(--nc-signal); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
 }
-.nm-update::before { content: "UPDATE"; flex: none; transform: skewX(-12deg); padding: 4px 9px 3px; background: var(--nc-signal); color: var(--nc-ink); font: 700 12px/1 var(--f-label); letter-spacing: .14em; }
+.nm-update::before { content: var(--nm-word-night_city-update-mark); flex: none; transform: skewX(-12deg); padding: 4px 9px 3px; background: var(--nc-signal); color: var(--nc-ink); font: 700 12px/1 var(--f-label); letter-spacing: .14em; }
 .nm-update-t { display: flex; flex-direction: column; gap: 1px; flex: 1 1 300px; min-width: 0; font: 500 13px/1.35 var(--f-label); color: var(--nc-ink-2); }
 .nm-update-t b { font: 700 14px/1.3 var(--f-label); letter-spacing: .08em; text-transform: uppercase; color: var(--nc-fg-hi); }
 .nm-update .nm-actions { justify-content: flex-end; }
@@ -888,6 +891,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* and the Fast mode card's heading, which takes the WARN chip only when the report has fast-mode requests: its note has a
    line of its own outside English, so the chip never moves it to a second line once the report lands */
 :root:not(:lang(en)) .nm-pgrid > .nm-card[data-card="fast"] > .nm-card-in > .nm-card-t > .nm-meta-t { flex-basis: 100%; }
+/* #101: the severity chip after a card's title keeps one line, and outside the Overview (whose meta is cut, #98) its card's
+   note takes a line of its own, as the Fast mode card's does */
+:root:not(:lang(en)) :is(.nm-card.is-warn, .nm-card.is-crit) > .nm-card-in > .nm-card-t::after { white-space: nowrap; }
+:root:not(:lang(en)) .nm-pgrid > :is(.nm-card.is-warn, .nm-card.is-crit) > .nm-card-in > .nm-card-t > .nm-meta-t { flex-basis: 100%; }
 /* #100, About: a word longer than its line breaks in the cost note, with no hyphen and no "…" */
 :root:not(:lang(en)) .nm-disc { overflow-wrap: break-word; }
 /* #102, Settings: a theme's tagline (now in the page's language) wraps inside its card, and a word longer than its line

@@ -607,6 +607,62 @@ def page_script(language: str, directory: Path = CATALOG_DIR) -> str:
     return "window.MonitorI18n = " + body.replace("</", "<\\/") + ";\n"
 
 
+# The words the looks' stylesheets draw with CSS content (#101), by key: each sheet writes `content: var(--nm-word-<name>)`,
+# where <name> is the key after "page." with its dots as "-" (css_word_name). MARKS are #86's brand marks, kept as written
+# in every language.
+PAGE_CSS_WORDS: tuple[str, ...] = (
+    "page.night_city.brand", "page.night_city.nav.top", "page.night_city.nav.bottom", "page.night_city.chip.warn",
+    "page.night_city.chip.crit", "page.night_city.theme.active", "page.night_city.error.mark",
+    "page.night_city.update.mark", "page.night_city.chart.waiting", "page.nostromo.chart.waiting",
+)
+PAGE_CSS_MARKS: frozenset[str] = frozenset({"page.night_city.brand", "page.night_city.nav.top", "page.night_city.nav.bottom"})
+
+
+def css_word_name(key: str) -> str:
+    """The custom property a stylesheet reads ``key``'s word from: "page.night_city.chip.warn" -> "--nm-word-night_city-chip-warn"."""
+    return "--nm-word-" + key.removeprefix("page.").replace(".", "-")
+
+
+def _css_string(text: str) -> str:
+    """``text`` as a CSS string: a backslash, a double quote and every control character escaped (a hex escape ends with
+    a space, which the parser drops)."""
+    out = []
+    for ch in text:
+        if ch in '\\"':
+            out.append("\\" + ch)
+        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
+            out.append(f"\\{ord(ch):x} ")
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
+
+
+def page_css(language: str, directory: Path = CATALOG_DIR) -> str:
+    """The words the looks' stylesheets draw (#101) as the dashboard loads them (``/static/i18n/<lang>.css``): one rule of
+    custom properties on :root, PAGE_CSS_WORDS's in the capitals of the language each comes from. These are the page's one
+    set of capitals made in code, not by text-transform: a pseudo-element takes its host's language, so text-transform
+    would case English standing in by the page's rules (a Turkish page's ACTİVE).
+    A brand mark (PAGE_CSS_MARKS) is as written, in English's capitals. A word that is English standing in on another
+    language's page is drawn and silent: its alt text is empty, and the page says its state another way (the field's
+    aria-invalid and its error line, the theme button's pressed state, the banner's name, a held chart's aria-hidden) or,
+    for the severity chip, in an element of its own marked lang="en" (app.js, sevWord)."""
+    from usage_monitor import casing   # casing imports this module
+
+    catalog = load_catalog(language, directory)
+    rules = []
+    for key in PAGE_CSS_WORDS:
+        found = catalog.lookup(key)
+        text = found.value if found is not None and isinstance(found.value, str) else ""
+        if key in PAGE_CSS_MARKS:
+            value = _css_string(casing.upper(text, DEFAULT))
+        elif found is not None and found.language != catalog.language:
+            value = _css_string(casing.upper(text, found.language)) + ' / ""'
+        else:
+            value = _css_string(casing.upper(text, catalog.language))
+        rules.append(f"{css_word_name(key)}:{value};")
+    return f"/* The words the looks' stylesheets draw, in {catalog.language} (#101) */\n:root{{{''.join(rules)}}}\n"
+
+
 # ── The catalog check (#89) ───────────────────────────────────────────────────
 
 @dataclass(frozen=True)

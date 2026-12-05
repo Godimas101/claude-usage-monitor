@@ -26,6 +26,7 @@ import os
 import re
 import shutil
 import subprocess
+import unicodedata
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -7527,20 +7528,45 @@ def test_the_css_words_record_is_whole() -> None:
     assert found <= {(w["sheet"], w["text"]) for w in words}, found
 
 
+# Each word of the CSS words record by its catalog key (#101): the sheets draw it from the variable i18n.css_word_name(key)
+# names, which the words sheet an English page loads (i18n.page_css("en")) sets in English's capitals.
+CSS_WORD_KEYS = {"AWAITING DATA": "page.nostromo.chart.waiting", "NC//USAGE": "page.night_city.brand",
+                 "Usage": "page.night_city.nav.top", "// Monitor": "page.night_city.nav.bottom", "WARN": "page.night_city.chip.warn",
+                 "CRIT": "page.night_city.chip.crit", "ACTIVE": "page.night_city.theme.active",
+                 "ERR // ": "page.night_city.error.mark", "UPDATE": "page.night_city.update.mark",
+                 "SYNCING": "page.night_city.chart.waiting"}
+
+
+def page_css_values(css: str) -> dict[str, str]:
+    """The custom properties a words sheet (i18n.page_css) sets on :root, each value as written."""
+    body = re.search(r":root\{(.*)\}", css, flags=re.S).group(1)
+    return {m.group(1): m.group(2).strip() for m in re.finditer(r'(--[\w-]+):((?:"(?:[^"\\]|\\.)*"|[^;"])*);', body)}
+
+
 @ui_only
-def test_the_css_words_read_as_todays_english() -> None:
+def test_the_css_words_read_as_todays_english(tmp_path: Path) -> None:
     """#101: the words the looks' sheets draw with content read now as the record has them, rule for rule and look for look:
-    the same content, the same case and the same word as drawn (tests/css_case.js --words: each rule's host, and the case its
-    pseudo-element takes there, as a browser's cascade decides it)."""
-    run = subprocess.run([node_binary(), str(CSS_CASE_JS), str(WEBUI), "--words"], capture_output=True, text=True, timeout=120,
-                         check=False, encoding="utf-8", creationflags=NO_WINDOW)
+    the same rule, host and case and the same word as drawn (tests/css_case.js --words: each rule's host, and the case its
+    pseudo-element takes there, as a browser's cascade decides it; each variable read from the words sheet an English page
+    loads, i18n.page_css("en")). Each rule draws its word from its variable now (content: var(--nm-word-...)), stored in
+    capitals: the nav heading's two marks, written "Usage" and "// Monitor" before under the heading's capitals, are stored
+    "USAGE" and "// MONITOR" and drawn the same."""
+    words_css = tmp_path / "en.css"
+    words_css.write_text(i18n.page_css("en"), encoding="utf-8")
+    run = subprocess.run([node_binary(), str(CSS_CASE_JS), str(WEBUI), "--words", "--vars", str(words_css)], capture_output=True,
+                         text=True, timeout=120, check=False, encoding="utf-8", creationflags=NO_WINDOW)
     assert run.returncode == 0, run.stderr[-2000:]
     now = json.loads(run.stdout)
     assert now["looks"] == CSS_WORDS_RECORD["looks"]
     then, shown = CSS_WORDS_RECORD["words"], now["words"]
+    held = ("look", "sheet", "selector", "pseudo", "host", "case", "drawn")
+    assert len(shown) == len(then), [(w["look"], w["text"]) for w in shown]
     differences = [f"then {json.dumps(a, ensure_ascii=False)}\n  now  {json.dumps(b, ensure_ascii=False)}"
-                   for a, b in zip(then + [None] * len(shown), shown + [None] * len(then)) if a != b]
+                   for a, b in zip(then, shown) if any(a[field] != b[field] for field in held)]
     assert not differences, f"{len(differences)} words differ:\n" + "\n".join(differences[:10])
+    for a, b in zip(then, shown):
+        assert b["content"] == f"var({i18n.css_word_name(CSS_WORD_KEYS[a['text']])})", b
+        assert b["text"] == (a["text"].upper() if a["case"] == "uppercase" else a["text"]), b
 
 
 def gates_tips(record: dict[str, Any]) -> dict[str, dict[str, list[list[str | None]]]]:
@@ -7615,3 +7641,228 @@ def test_gates_tooltips_read_as_recorded(gates_tips_now: dict[str, Any]) -> None
                    for key, then in GATES_TIPS_THEN.items() for name in sorted(set(then) | set(now[key]))
                    if then.get(name) != now[key].get(name)]
     assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:10])
+
+
+# ── The theme words from the catalog (#101): the boots, the nav decoration and the CSS words ─────────────────────────────
+
+THEME_SHEETS = ["motion.css"] + [f"themes/{theme_id}{kind}.css" for theme_id in THEME_IDS for kind in ("", ".motion")]
+
+
+def test_no_theme_sheet_writes_words_with_css_content() -> None:
+    """#101: no theme or motion sheet draws a word with a CSS content string any more (a string holding a letter, escapes read,
+    the alt text after "/" left out): the words are the catalog's, each from its variable (var(--nm-word-...)), which the words
+    sheet an English page or another language's page loads sets (i18n.page_css). Punctuation and icons ("// ", "> ", "! ",
+    "- - -", Gates' glyphs) are no words. Every variable a sheet reads is one i18n.PAGE_CSS_WORDS names, and each of those is
+    read."""
+    found = [(sheet, text) for sheet in THEME_SHEETS for _, body in sheet_rules(read(sheet))
+             for m in re.finditer(r"(?:^|;)\s*content\s*:\s*([^;]+)", body) for text in css_strings(m.group(1))
+             if any(c.isalpha() for c in text)]
+    assert found == []
+    read_vars = {m.group(1) for sheet in THEME_SHEETS for m in re.finditer(r"var\(\s*(--nm-word-[\w-]+)\s*\)", read(sheet))}
+    assert read_vars == {i18n.css_word_name(key) for key in i18n.PAGE_CSS_WORDS}
+
+
+def test_the_css_words_are_todays_as_drawn() -> None:
+    """#101: each word of the CSS words record is drawn now from its variable: the rule the record names (its sheet, its
+    selector) writes content: var(--nm-word-<key>) and nothing else, and the value an English page's words sheet
+    (i18n.page_css("en")) gives that variable, through the case the record found there, is the word as the record has it
+    drawn. The record's ten words are i18n.PAGE_CSS_WORDS's ten keys."""
+    values = page_css_values(i18n.page_css("en"))
+    assert sorted(set(CSS_WORD_KEYS.values())) == sorted(i18n.PAGE_CSS_WORDS) and len(i18n.PAGE_CSS_WORDS) == 10
+    assert set(values) == {i18n.css_word_name(key) for key in i18n.PAGE_CSS_WORDS}
+    for w in CSS_WORDS_RECORD["words"]:
+        name = i18n.css_word_name(CSS_WORD_KEYS[w["text"]])
+        contents = [m.group(1).strip() for selectors, body in sheet_rules(read(w["sheet"])) if w["selector"] in selectors
+                    for m in re.finditer(r"(?:^|;)\s*content\s*:\s*([^;]+)", body)]
+        # the rule that wins is the last of them (the WARN rule names the critical card too; the CRIT rule after it wins there)
+        assert contents and contents[-1] == f"var({name})" and all(c.startswith("var(--nm-word-") for c in contents), w
+        stored = css_strings(values[name])
+        assert values[name].endswith('"') and len(stored) == 1, (w, values[name])
+        assert (stored[0].upper() if w["case"] == "uppercase" else stored[0]) == w["drawn"], w
+
+
+def test_the_css_words_take_their_languages_capitals_and_fallback_is_silent(tmp_path: Path) -> None:
+    """#101: i18n.page_css writes each word as a CSS string in the capitals of the language it comes from. On a Turkish page a
+    word its catalog has is in Turkish capitals (Etkin: ETKİN) and plain; one it lacks is English's, in English's capitals,
+    drawn and silent (its alt text is empty: the page says its state another way, or for the severity chip in an element of
+    its own, app.js's sevWord). A brand mark is as written in English's capitals in every language, never silent (a Turkish
+    catalog's // Monitor is // MONITOR, never MONİTOR). An English page's words are all plain. A double quote, a backslash and
+    a control character are escaped (a hex escape ends with a space)."""
+    english = json.loads((i18n.CATALOG_DIR / "en.json").read_text(encoding="utf-8"))
+    (tmp_path / "en.json").write_text(json.dumps(english, ensure_ascii=False), encoding="utf-8")
+    turkish = {"page.night_city.theme.active": "Etkin", "page.night_city.nav.bottom": "// Monitor",
+               "page.night_city.update.mark": 'Yeni "sürüm" \\ var\n'}
+    (tmp_path / "tr.json").write_text(json.dumps(turkish, ensure_ascii=False), encoding="utf-8")
+    tr = page_css_values(i18n.page_css("tr", tmp_path))
+    en = page_css_values(i18n.page_css("en", tmp_path))
+    name = i18n.css_word_name
+    assert set(tr) == set(en) == {name(key) for key in i18n.PAGE_CSS_WORDS}
+    assert tr[name("page.night_city.theme.active")] == '"ETKİN"'
+    assert tr[name("page.night_city.nav.bottom")] == '"// MONITOR"' and tr[name("page.night_city.brand")] == '"NC//USAGE"'
+    assert tr[name("page.night_city.update.mark")] == '"YENİ \\"SÜRÜM\\" \\\\ VAR\\a "'
+    assert css_strings(tr[name("page.night_city.update.mark")]) == [casing.upper(turkish["page.night_city.update.mark"], "tr")]
+    for key in i18n.PAGE_CSS_WORDS:
+        upper = casing.upper(english[key], "en")
+        assert en[name(key)] == '"' + upper + '"', key                                       # English: plain, in its capitals
+        if key in i18n.PAGE_CSS_MARKS:
+            assert tr[name(key)] == '"' + upper + '"', key                                   # a mark: as written, never silent
+        elif key not in turkish:
+            assert tr[name(key)] == '"' + upper + '" / ""', key                              # English standing in: silent
+    assert tr[name("page.night_city.chip.crit")] == '"CRIT" / ""'
+
+
+def test_the_words_sheet_follows_the_catalog_check() -> None:
+    """#101: every key the words sheet reads is in en.json, a plain string; the variables' names are the keys' (a key's part
+    after "page.", its dots as "-"), so no two keys share one."""
+    english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    assert all(isinstance(english.get(key), str) for key in i18n.PAGE_CSS_WORDS)
+    assert i18n.PAGE_CSS_MARKS <= set(i18n.PAGE_CSS_WORDS)
+    names = [i18n.css_word_name(key) for key in i18n.PAGE_CSS_WORDS]
+    assert len(set(names)) == len(names) and i18n.css_word_name("page.night_city.chip.warn") == "--nm-word-night_city-chip-warn"
+
+
+# The theme scripts' keys: their helpers read a key the caller names (word(key), logStep(key), putWord(el, key), WORDS.line(key));
+# every other call names its key as a literal, so the scan below (and a translator's tools) read them all.
+THEME_WORD_CALL = re.compile(r"\b(?:WORDS\.line|word|logStep)\(\s*([^,)]*)|\bputWord\([^,()]*(?:\([^()]*\))?[^,()]*,\s*([^,)]*)")
+
+
+def theme_word_keys(code: str) -> list[str]:
+    """The keys a theme script reads its words by: each literal of a word call, and none but the helpers' own `key` that is not."""
+    keys = []
+    for m in THEME_WORD_CALL.finditer(strip_comments(code)):
+        arg = (m.group(1) if m.group(1) is not None else m.group(2)).strip()
+        literal = re.fullmatch(r'"([a-z0-9_.]+)"', arg)
+        assert literal or arg == "key", f"a word read by a key that is not a literal: {m.group(0)}"
+        if literal:
+            keys.append(literal.group(1))
+    return keys
+
+
+def test_every_key_the_theme_scripts_and_the_words_sheet_read_is_in_english() -> None:
+    """#101, the key scan's half for the theme scripts and the words sheet: each key a theme script reads its words by
+    (theme_word_keys: literals only) is in en.json as a plain string, and so is each key of i18n.PAGE_CSS_WORDS."""
+    english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    read_keys = {theme_id: theme_word_keys(THEME_JS[theme_id]) for theme_id in THEME_IDS}
+    assert all(read_keys.values()), read_keys
+    for theme_id, keys in read_keys.items():
+        for key in keys:
+            assert isinstance(english.get(key), str), (theme_id, key)
+            assert key.startswith("page."), (theme_id, key)
+    for key in i18n.PAGE_CSS_WORDS:
+        assert isinstance(english.get(key), str), key
+    samples = [('word("page.a.b")', ["page.a.b"]), ('putWord(box.querySelector(".x .y"), "page.c.d", true)', ["page.c.d"]),
+               ("WORDS.line(key)", []), ('putWord(el, "page.e.f")', ["page.e.f"]), ('logStep("page.g.h", ok)', ["page.g.h"])]
+    for code, keys in samples:
+        assert theme_word_keys(code) == keys, code
+    with pytest.raises(AssertionError):
+        theme_word_keys('word("page." + part)')
+
+
+# Overseer's 10 boot keys (#81's boot, owner on #101, 2026-12-04): in en.json now so the translations take them in one pass, read
+# by nothing until #81 builds Overseer's boot. #81 takes them out of this allowance as its boot reads them.
+OVERSEER_BOOT_KEYS = tuple(f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "denied", "in_place",
+                                                                     "accepted", "words", "answer", "guesses"))
+
+
+def test_every_page_word_key_is_read_but_overseers_boot_keys_until_81() -> None:
+    """#101: each key of a theme's own words (page.<theme id>.*) is read: by app.js (a literal key), by a theme script
+    (theme_word_keys) or by the words sheet (i18n.PAGE_CSS_WORDS). Overseer's boot keys are the one allowance (#81's, read by
+    nothing until #81 builds the boot): none of them is read yet, so #81 takes each out of OVERSEER_BOOT_KEYS as it reads it."""
+    english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    page_keys = {key for key in english if key.startswith("page.")}
+    app_keys = {key for _, key, _ in i18n_calls(strip_comments(APP_CODE))}
+    read_keys = app_keys | set(i18n.PAGE_CSS_WORDS) | {key for theme_id in THEME_IDS for key in theme_word_keys(THEME_JS[theme_id])}
+    assert page_keys - read_keys == set(OVERSEER_BOOT_KEYS)
+    assert not set(OVERSEER_BOOT_KEYS) & read_keys
+
+
+def test_overseers_boot_words_follow_their_list_rules() -> None:
+    """#101 (owner, 2026-12-04; #81's boot): Overseer's 10 boot keys are in en.json, each with its note, stored in capitals and
+    NFC. The word list is eleven words of one length, none twice, each of six letters at most (a slot's place plus the word's
+    length is at most 12, and the demo's slots start as late as 6), with one space between each; the code is one of them, and
+    so are the three guesses, the last of which is the code and the first two not. The name keeps a {version}; the in-place
+    count's figures are {n} and {len}, worked out by the page; no other key has a placeholder."""
+    raw = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    for key in OVERSEER_BOOT_KEYS:
+        value = raw[key]
+        assert isinstance(value, str) and raw.get(f"_note.{key}"), key
+        assert value == casing.cased(value, "upper", "en") and unicodedata.normalize("NFC", value) == value, key
+        assert "#81" in raw[f"_note.{key}"] and "capitals" in raw[f"_note.{key}"], key
+    words = raw["page.overseer.boot.words"].split(" ")
+    assert len(words) == 11 and len(set(words)) == 11 and len({len(word) for word in words}) == 1
+    assert all(word.isalpha() and len(word) <= 6 for word in words)
+    answer = raw["page.overseer.boot.answer"]
+    guesses = raw["page.overseer.boot.guesses"].split(" ")
+    assert answer in words and len(guesses) == 3 and all(guess in words for guess in guesses)
+    assert guesses[-1] == answer and answer not in guesses[:2]
+    placeholders = {key: set(re.findall(r"\{(\w+)\}", raw[key])) for key in OVERSEER_BOOT_KEYS}
+    assert placeholders.pop("page.overseer.boot.name") == {"version"}
+    assert placeholders.pop("page.overseer.boot.in_place") == {"n", "len"}
+    assert all(not names for names in placeholders.values()), placeholders
+
+
+# The words today's boots and the nav decoration draw (#101's boots record), each run of words of a text node as drawn: the marks
+# between them (a line's "> ", its leader dots, the line ends) taken out, and night_city's matrix noise and counts, no words.
+BOOTS_RECORD_101 = json.loads((FIXTURES_DIR / "page_words_english_boots.json").read_text(encoding="utf-8"))
+MATRIX_NOISE = {"BD", "E9", "1C", "55", "FF", "7A", "A1", "00"}
+# Theme-script literals that read like one of those words but are code (#100's FORMS_LITERALS_KEPT pattern), with the reason
+BOOT_LITERALS_KEPT = {("gates", "ok"): "gates.js: a chip's tone id (data-tone), not a word",
+                      ("gates", "warn"): "gates.js: a chip's tone id (data-tone), not a word"}
+
+
+def drawn_phrases() -> set[str]:
+    """The boots record's words as drawn and the CSS words record's words, each run with its spaces made single."""
+    phrases = set()
+    for boot in BOOTS_RECORD_101["boots"].values():
+        for markup in (boot["markup"], boot.get("deco", {}).get("markup", "")):
+            for text in re.findall(r">([^<]+)<", markup):
+                for line in unescape(text).split("\n"):
+                    for part in re.split(r"\s*\.{3,}\s*", re.sub(r"^>\s", "", line)):
+                        part = " ".join(part.split())
+                        if re.search(r"[A-Za-z]{2}", part) and part not in MATRIX_NOISE:
+                            phrases.add(part)
+    return phrases | {" ".join(w["text"].split()) for w in CSS_WORDS_RECORD["words"]}
+
+
+def test_the_boots_take_their_words_from_the_catalog() -> None:
+    """#101: no word today's boots, the nav decoration or the looks' CSS draw (the boots and CSS words records, as drawn) is
+    a quoted literal of a theme script any more, in any case, nor a sentence of them inside one: their words are the
+    catalog's (and Gates' title the product's name app.js gives). Two of Gates' tone ids read like a word and are kept
+    (BOOT_LITERALS_KEPT, each with its reason)."""
+    phrases = {phrase.casefold(): phrase for phrase in drawn_phrases()}
+    assert {"getting your usage ready", "jacking in", "link established", "code matrix", "awaiting data"} <= set(phrases)
+    left = []
+    for theme_id in THEME_IDS:
+        for literal in js_literals(strip_comments(THEME_JS[theme_id])):
+            flat = " ".join(literal.split()).casefold()
+            hit = [p for p in phrases if flat == p or (" " in p and p in flat)]
+            if hit and (theme_id, literal) not in BOOT_LITERALS_KEPT:
+                left.append((theme_id, literal, hit))
+    assert not left, left
+    kept = {theme_id: js_literals(strip_comments(THEME_JS[theme_id])) for theme_id in THEME_IDS}
+    assert all(literal in kept[theme_id] for theme_id, literal in BOOT_LITERALS_KEPT)
+
+
+@ui_only
+def test_a_severity_chip_that_is_english_on_another_page_is_said_in_english(checks: dict[str, Any]) -> None:
+    """#101: night_city draws a warning or critical card's chip word from the words sheet, where a word that is English standing
+    in on another language's page is silent (i18n.page_css), and nothing else in those cards says the severity (measured on
+    #101). So app.js says it there in an element of its own at the end of the card's title row, marked lang="en" (sevWord), on
+    each card that takes the chip: the Overview's and Limits' limit cards and a card() with the class (Cost's Fast mode card).
+    Nothing in English (the chip is read as it always was), when the page's catalog has the word (read in the page's own
+    voice), or on a card with neither class. Only night_city says it: nostromo's and Gates' sheets hide .nm-sev, and
+    night_city.css shows it on those cards (visually hidden, .nm-sr)."""
+    said = {"warn": '<span class="nm-sr nm-sev" lang="en">Warn</span>', "crit": '<span class="nm-sr nm-sev" lang="en">Crit</span>'}
+    want = {"overview-warning": "warn", "limits-warning": "warn", "card-warn": "warn", "overview-critical": "crit", "limits-critical": "crit"}
+    words = checks["sevWords"]
+    assert set(words) == {"en", "fr", "frOwn"}
+    for name, rows in words.items():
+        assert set(rows) == {*want, "overview-normal", "limits-normal", "card-plain"}, name
+        for row, html in rows.items():
+            expect = said[want[row]] if name == "fr" and row in want else ""
+            assert html.count("nm-sev") == (1 if expect else 0) and html.endswith(expect), (name, row, html)
+    assert (".nm-card.is-warn > .nm-card-in > .nm-card-t > .nm-sev, .nm-card.is-crit > .nm-card-in > .nm-card-t > .nm-sev "
+            "{ display: block; }") in THEME_CSS["night_city"]
+    for theme_id in ("nostromo", "gates"):
+        rules = [(selectors, body) for selectors, body in sheet_rules(THEME_CSS[theme_id]) if any("nm-sev" in s for s in selectors)]
+        assert rules == [([".nm-sev"], " display: none; ")], (theme_id, rules)

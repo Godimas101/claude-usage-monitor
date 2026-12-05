@@ -20,7 +20,8 @@
  * and arrive(card) plays the roll and the fill for a card whose data has just landed (until then a figure and a bar are the
  * Fluent shimmer skeleton). The loading screen is Windows 11's: a full-window Mica surface with the app glyph, the name,
  * the five dots that orbit and a line of status, once per browser session, a click or Esc skips it, never under reduced
- * motion; the dashboard's entrance plays as it fades.
+ * motion; the dashboard's entrance plays as it fades. Its name and status are the page's (window.USAGE_MONITOR_WORDS, which
+ * app.js sets before it adds this file: the product's name and the catalog's line); without it they are empty.
  */
 (function () {
   "use strict";
@@ -48,6 +49,7 @@
   var SVG_WORDS = { TODAY: "Today", NOW: "Now", LESS: "Less", MORE: "More", AVG: "Avg" };
 
   var FX = window.USAGE_MONITOR_FX || null;
+  var WORDS = window.USAGE_MONITOR_WORDS || null;
   var active = false;
   var screen = null;
   var observer = null;
@@ -435,13 +437,28 @@
       glyph.setAttribute("class", "g-b-glyph");
       inner.appendChild(glyph);
     }
-    var rest = document.createElement("div");
-    rest.innerHTML = '<div class="g-b-title">Claude Usage Monitor</div>' +
-      '<div class="g-ring"><i></i><i></i><i></i><i></i><i></i></div>' +
-      '<div class="g-b-status">Getting your usage ready</div>';
-    while (rest.firstChild) {
-      inner.appendChild(rest.firstChild);
+    // the product's name as written (a name: translate="no" on another language's page) and the status line, the catalog's
+    // (lang="en" there while it is English standing in): text, never markup
+    var other = !!WORDS && WORDS.page !== "en";
+    var title = document.createElement("div");
+    title.className = "g-b-title";
+    title.textContent = WORDS ? WORDS.product : "";
+    if (other) {
+      title.setAttribute("translate", "no");
     }
+    inner.appendChild(title);
+    var ring = document.createElement("div");
+    ring.className = "g-ring";
+    ring.innerHTML = "<i></i><i></i><i></i><i></i><i></i>";
+    inner.appendChild(ring);
+    var status = document.createElement("div");
+    status.className = "g-b-status";
+    var line = WORDS ? WORDS.line("page.gates.boot.status") : { text: "", lang: "" };
+    status.textContent = line.text;
+    if (other && line.lang && line.lang !== WORDS.page) {
+      status.setAttribute("lang", line.lang);
+    }
+    inner.appendChild(status);
     box.appendChild(inner);
     return box;
   }

@@ -89,6 +89,8 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* a severity chip's word for a screen reader (app.js's sevWord, #101): this look draws no chip, so it says none */
+.nm-sev { display: none; }
 .nm-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .nm-why { white-space: normal; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 400 14px/20px var(--g-font); }

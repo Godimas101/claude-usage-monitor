@@ -31,6 +31,14 @@ const EN_CATALOG = (() => {
   return { language: "en", strings: {}, fallback };
 })();
 
+// The theme scripts' words as app.js gives them (#101, window.USAGE_MONITOR_WORDS: tLine's { text, lang }, the product's name,
+// the page's language), from the English catalog. Every page here gets it, as in the app, unless a check says none (noWords).
+const WORDS = {
+  line: (key) => (Object.prototype.hasOwnProperty.call(EN_CATALOG.fallback, key) ? { text: EN_CATALOG.fallback[key], lang: "en" } : { text: key, lang: "en" }),
+  product: "Claude Usage Monitor",
+  page: "en",
+};
+
 class El {
   constructor(tag) {
     this.tagName = String(tag).toUpperCase();
@@ -126,6 +134,9 @@ function world(theme, opts) {
     MonitorI18n: EN_CATALOG,                       // the catalog the page loads before any theme script (#87)
     addEventListener() {},
   };
+  if (!opts.noWords) {
+    sandbox.USAGE_MONITOR_WORDS = WORDS;           // what app.js sets before it adds any theme script (#101)
+  }
   sandbox.window = sandbox;
   w.root = root;
   w.sandbox = sandbox;
@@ -220,7 +231,13 @@ for (const theme of ["nostromo", "night_city", "gates"]) {
 {
   const boot = run("nostromo", {}, { before: (w) => { w.element("boot", "div"); w.element("boot-text", "pre"); } });
   out.nostromoBoot = { start: boot.result.start, restart: boot.result.restart, thrown: boot.result.thrown, settled: boot.result.settled,
-    flagged: boot.w.store["nm-boot-session"] === "1", overlayHidden: boot.w.sandbox.document.getElementById("boot").hasAttribute("hidden") };
+    flagged: boot.w.store["nm-boot-session"] === "1", overlayHidden: boot.w.sandbox.document.getElementById("boot").hasAttribute("hidden"),
+    typed: boot.w.sandbox.document.getElementById("boot-text").textContent };
+  // and with no words (a page whose app.js gave none, #101): the log is empty and the boot still ends
+  const bare = run("nostromo", { noWords: true }, { before: (w) => { w.element("boot", "div"); w.element("boot-text", "pre"); } });
+  out.nostromoBootNoWords = { thrown: bare.result.thrown, settled: bare.result.settled, flagged: bare.w.store["nm-boot-session"] === "1",
+    overlayHidden: bare.w.sandbox.document.getElementById("boot").hasAttribute("hidden"),
+    typed: bare.w.sandbox.document.getElementById("boot-text").textContent };
   const seen = run("nostromo", { store: { "nm-boot-session": "1" } }, { before: (w) => { w.element("boot", "div"); w.element("boot-text", "pre"); } });
   out.nostromoSeen = { thrown: seen.result.thrown, overlayHidden: seen.w.sandbox.document.getElementById("boot").hasAttribute("hidden") };
 }

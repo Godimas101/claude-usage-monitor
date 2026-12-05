@@ -3681,4 +3681,34 @@ async function refreshStale() {
   out.refreshStale = result;
 }
 
+// ── #101: night_city's severity chip word for a screen reader (sevWord) ─────────────────────────────────────────────────
+// A warning and a critical limit's cards (the Overview's, Limits') and a warned card() (Cost's Fast mode card), in English, on a
+// French page whose catalog lacks the chip words (English stands in) and on one that has them (made up here).
+{
+  const french = { setting: "fr", language: "fr", system: "fr", format: "fr-FR", clock: 24, offered: ["en", "fr"] };
+  const meta = (sel) => (sel === 'meta[name="monitor-locale"]' ? { getAttribute: (k) => (k === "content" ? JSON.stringify(french) : null) } : null);
+  const own = { "page.night_city.chip.warn": "Alerte", "page.night_city.chip.crit": "Critique" };
+  const pages = {
+    en: api,
+    fr: load(meta, { MonitorI18n: { language: "fr", strings: {}, fallback: EN_CATALOG.fallback } }).api,
+    frOwn: load(meta, { MonitorI18n: { language: "fr", strings: own, fallback: EN_CATALOG.fallback } }).api,
+  };
+  const limit = (severity) => ({ kind: "weekly_all", label: "WEEKLY", percent: 90, severity, window_seconds: 604800,
+    resets_at: new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString() });
+  const entry = { data: null, error: "", digest: "d", key: "pacing" };
+  const titleRow = (html) => (/<div class="nm-card-t">([\s\S]*?)<\/div>/.exec(html) || [])[1] || null;
+  out.sevWords = {};
+  for (const [name, P] of Object.entries(pages)) {
+    const rows = {};
+    P.S.nextCharts = {};                             // where a card's chart waits to be drawn (chartHost)
+    for (const severity of ["warning", "critical", "normal"]) {
+      rows["overview-" + severity] = titleRow(P.limitCard(limit(severity), { meta: P.tLine("limit.meta.weekly") }));
+      rows["limits-" + severity] = titleRow(P.pacingCard(limit(severity), null, "weekly", entry, Date.now()));
+    }
+    rows["card-warn"] = titleRow(P.card({ key: "fast", title: P.tLine("cost.fast.title"), meta: P.tLine("cost.fast.meta"), cls: "span-4 is-warn", body: "" }));
+    rows["card-plain"] = titleRow(P.card({ key: "fast", title: P.tLine("cost.fast.title"), meta: P.tLine("cost.fast.meta"), cls: "span-4", body: "" }));
+    out.sevWords[name] = rows;
+  }
+}
+
 failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(forms100).then(refreshStale).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });
