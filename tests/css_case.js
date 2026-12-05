@@ -8,7 +8,8 @@
  * is inherited), as a browser's cascade does. A text-transform inside an at-rule, on ::first-letter or ::first-line, or behind a
  * pseudo-class this cannot judge is an error, so no rule is skipped unread.
  *
- * Used by tests/webui_checks.js (the update texts, #97) and tests/page_words.js (the page's English in every look, #98).
+ * Used by tests/webui_checks.js (the update texts, #97) and tests/page_words.js (the page's English in every look, #98). Run on
+ * its own, it reads the words the looks' sheets draw with `content`, as drawn (--words, --record-words: #101, at the end).
  */
 const fs = require("fs");
 const path = require("path");
@@ -43,7 +44,8 @@ function declared(body, property) {
       const value = declaration.slice(colon + 1).trim();
       const important = /!\s*important$/i.test(value);
       if (!found || important || !found.important) {
-        found = { value: value.replace(/!\s*important$/i, "").trim().toLowerCase(), important };
+        const raw = value.replace(/!\s*important$/i, "").trim();
+        found = { value: raw.toLowerCase(), raw, important };
       }
     }
   }
@@ -161,4 +163,209 @@ function shownIn(text, value) {
   return value === "uppercase" ? text.toUpperCase() : value === "lowercase" ? text.toLowerCase() : text;
 }
 
-module.exports = { caseRules, caseOf, shownIn, SHEETS, UA_RESET };
+// ── The words a look's sheets draw with `content` (#101) ─────────────────────────────────────────────────────────────
+
+const WORD_LOOKS = [
+  { name: "nostromo", theme: "nostromo", variant: "amber" },
+  { name: "night_city", theme: "night_city", variant: "blackwall" },
+  { name: "edgerun", theme: "night_city", variant: "edgerun" },
+  { name: "gates-dark", theme: "gates", variant: "blue-dark" },
+  { name: "gates-light", theme: "gates", variant: "blue-light" },
+];
+const PSEUDO = /::?(before|after)$/;
+
+/* Every style rule of a look's sheets, in cascade order: {sheet, prelude, body, at, order}. at: the at-rule around it ("" when
+ * none). */
+function styleRules(webui, theme) {
+  const rules = [];
+  for (const sheet of SHEETS(theme)) {
+    const css = fs.readFileSync(path.join(webui, sheet), "utf8").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
+    const block = (text, at) => {
+      let i = 0;
+      while (i < text.length) {
+        const open = text.indexOf("{", i);
+        if (open < 0) { break; }
+        const prelude = text.slice(i, open).trim();
+        let depth = 0;
+        let j = open;
+        for (; j < text.length; j++) {
+          if (text[j] === "{") { depth += 1; } else if (text[j] === "}") { depth -= 1; if (depth === 0) { break; } }
+        }
+        const body = text.slice(open + 1, j);
+        i = j + 1;
+        if (prelude.startsWith("@")) {
+          if (/^@(media|supports|container|layer|scope)\b/.test(prelude)) { block(body, prelude); }
+          continue;
+        }
+        rules.push({ sheet, prelude, body, at, order: rules.length });
+      }
+    };
+    block(css, "");
+  }
+  return rules;
+}
+
+/* The strings of a `content` value, decoded (CSS escapes: a backslash and up to six hex digits with one optional space, or a
+ * backslash and the character), before any "/" (the alt text). [] when the value holds no string (var(), attr(), none). */
+function contentStrings(value) {
+  const out = [];
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i];
+    if (c === "/") { break; }
+    if (c !== '"' && c !== "'") { continue; }
+    let text = "";
+    for (i += 1; i < value.length && value[i] !== c; i++) {
+      if (value[i] !== "\\") { text += value[i]; continue; }
+      const hex = /^[0-9a-fA-F]{1,6}\s?/.exec(value.slice(i + 1));
+      if (hex) { text += String.fromCodePoint(parseInt(hex[0], 16)); i += hex[0].length; } else { i += 1; text += value[i]; }
+    }
+    out.push(text);
+  }
+  return out;
+}
+
+/* The look's own page as the server serves it (index.html, its theme and variant on <html>). */
+function lookShell(webui, look) {
+  const html = fs.readFileSync(path.join(webui, "index.html"), "utf8").replace(/\r\n/g, "\n")
+    .replace(/<html\b[^>]*>/, '<html lang="en" data-theme="' + look.theme + '" data-variant="' + look.variant + '">');
+  return DOM.createDocument(html, { width: 1184 });
+}
+
+/* An element for a host selector: the page's own when it has one, else a chain of elements made from the selector's
+ * compounds under #main (where every host of a CSS word sits), its first compound the root when it names html or :root.
+ * Gives {el, made} (made: the top of the chain to take out again), or null when the selector cannot match in this look. */
+function hostFor(doc, selector) {
+  const test = DOM.compile(selector.replace(/:root\b/g, "html"));
+  const real = doc.querySelectorAll(selector.replace(/:root\b/g, "html")).filter(test)[0];
+  if (real) { return { el: real, made: null }; }
+  const parts = splitTopLevel(selector.replace(/\s*([>+~])\s*/g, " $1 "), " ");
+  let parent = doc.getElementById("main");
+  let made = null;
+  let el = null;
+  parts.forEach((part, i) => {
+    if (part === ">") { return; }
+    if (part === "+" || part === "~") { throw new Error(selector + ": a sibling combinator, which the words check cannot place"); }
+    if (i === 0 && /^(html|:root)\b/.test(part)) { parent = doc.documentElement; return; }
+    const tag = /^[A-Za-z][\w-]*/.exec(part);
+    el = doc.createElement(tag ? tag[0] : "div");
+    const bare = part.replace(/:not\([^()]*\)/g, "");
+    for (const m of bare.matchAll(/\.([\w-]+)/g)) { el.classList.add(m[1]); }
+    for (const m of bare.matchAll(/#([\w-]+)/g)) { el.setAttribute("id", m[1]); }
+    for (const m of bare.matchAll(/\[\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+)))?\s*\]/g)) {
+      el.setAttribute(m[1], m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : "");
+    }
+    parent.appendChild(el);
+    made = made || el;
+    parent = el;
+  });
+  if (el && test(el)) { return { el, made }; }
+  if (made) { made.parentNode.removeChild(made); }
+  return null;
+}
+
+/* The rule that wins a property on a host's pseudo-element (::before or ::after), or null. */
+function pseudoWinner(rules, host, pseudo, property) {
+  let best = null;
+  const rank = (r) => [r.important ? 1 : 0, ...r.spec, r.order];
+  const higher = (x, y) => { for (let i = 0; i < x.length; i++) { if (x[i] !== y[i]) { return x[i] > y[i]; } } return false; };
+  for (const rule of rules) {
+    const found = declared(rule.body, property);
+    if (!found) { continue; }
+    for (const selector of splitTopLevel(rule.prelude, ",")) {
+      const m = PSEUDO.exec(selector);
+      if (!m || "::" + m[1] !== pseudo) { continue; }
+      const hostSel = selector.slice(0, m.index).trim() || "*";
+      if (!DOM.compile(hostSel.replace(/:root\b/g, "html"))(host)) { continue; }
+      const cand = { rule, selector, value: found.value, raw: found.raw, important: found.important, spec: specificity(selector), order: rule.order };
+      if (!best || higher(rank(cand), rank(best))) { best = cand; }
+    }
+  }
+  return best;
+}
+
+/* Every word a look's sheets draw with `content` (a string holding a letter, on ::before or ::after), as drawn: for each
+ * selector of such a rule, its host (hostFor), the rule that wins the pseudo-element's content there and the text-transform
+ * it takes (its own rule's, else its host's: the property is inherited). One entry per winning rule and look: {look, sheet,
+ * selector, pseudo, host, content (as written), text, case, drawn}. A word inside an at-rule is an error (no rule unread). */
+function cssWords(webui) {
+  const words = [];
+  const wanted = new Set();
+  const placed = new Set();
+  for (const look of WORD_LOOKS) {
+    const doc = lookShell(webui, look);
+    const rules = styleRules(webui, look.theme);
+    const cases = caseRules(webui, look.theme);
+    const seen = new Set();
+    for (const rule of rules) {
+      const content = declared(rule.body, "content");
+      if (!content || !contentStrings(content.raw).some((s) => /\p{L}/u.test(s))) { continue; }
+      if (rule.at) { throw new Error(rule.sheet + ": a word in content inside " + rule.at + ", which the words check cannot judge"); }
+      for (const selector of splitTopLevel(rule.prelude, ",")) {
+        const m = PSEUDO.exec(selector);
+        if (!m) { throw new Error(rule.sheet + ": " + selector + " draws a word with content outside ::before and ::after"); }
+        const pseudo = "::" + m[1];
+        const hostSel = selector.slice(0, m.index).trim();
+        wanted.add(rule.sheet + " " + selector);
+        const host = hostFor(doc, hostSel);
+        if (!host) { continue; }                                // a rule of another theme's look
+        const win = pseudoWinner(rules, host.el, pseudo, "content");
+        const own = pseudoWinner(rules, host.el, pseudo, "text-transform");
+        const text = contentStrings(win.raw).join("");
+        const value = own && own.value !== "inherit" && own.value !== "unset" ? (own.value === "initial" ? "none" : own.value)
+          : caseOf(host.el, cases).value;
+        const key = win.rule.sheet + " " + win.selector;
+        if (host.made) { host.made.parentNode.removeChild(host.made); }
+        placed.add(rule.sheet + " " + selector);
+        if (seen.has(key) || !/\p{L}/u.test(text)) { continue; }
+        seen.add(key);
+        words.push({ look: look.name, sheet: win.rule.sheet, selector: win.selector, pseudo,
+          host: win.selector.slice(0, PSEUDO.exec(win.selector).index).trim(), content: win.raw, text, case: value,
+          drawn: shownIn(text, value) });
+      }
+    }
+  }
+  // a word's selector that found its host in no look (one this cannot read) is an error, not a word left out
+  wanted.forEach((key) => { if (!placed.has(key)) { throw new Error(key + ": a word whose selector found its host in no look"); } });
+  return words;
+}
+
+const WORDS_FIXTURE = path.join(__dirname, "fixtures", "css_words_english.json");
+
+/* The record: the looks, then one word a line. */
+function formatWords(record) {
+  return "{\n" +
+    ' "_about": ' + JSON.stringify(record._about) + ",\n" +
+    ' "looks": ' + JSON.stringify(record.looks) + ",\n" +
+    ' "words": [\n' + record.words.map((w, i) => "  " + JSON.stringify(w) + (i < record.words.length - 1 ? "," : "")).join("\n") + "\n ]\n}\n";
+}
+
+/*   node tests/css_case.js <webui folder> --words          prints the words the looks' sheets draw with content (cssWords)
+ *   node tests/css_case.js <webui folder> --record-words   writes tests/fixtures/css_words_english.json from them, on the
+ *                                                          code at 923f04d (a copy of it: git archive), refused once it exists */
+if (require.main === module) {
+  const webui = process.argv[2];
+  const record = process.argv.includes("--record-words");
+  if (!webui || !(record || process.argv.includes("--words"))) {
+    throw new Error("usage: node tests/css_case.js <webui folder> --words | --record-words");
+  }
+  const words = {
+    _about: ["The words the looks' stylesheets drew with CSS content before #101 moved them into the catalog: in each look, " +
+      "each rule whose content string holds a letter, on the host the rule's selector names (the page's own element, else " +
+      "one made from the selector under #main), with the text-transform its pseudo-element takes there (its host's, " +
+      "inherited) and the word as drawn. tests/css_case.js --record-words on the code at 923f04d (a copy of it). Each word: " +
+      "look, sheet, selector and pseudo-element of the rule that wins the content, host, the content as written, its text, " +
+      "case and drawn. Never re-recorded."],
+    looks: WORD_LOOKS, words: cssWords(webui),
+  };
+  if (record) {
+    if (fs.existsSync(WORDS_FIXTURE)) {
+      throw new Error(WORDS_FIXTURE + " exists: the record is made once, from the code before the change");
+    }
+    fs.writeFileSync(WORDS_FIXTURE, formatWords(words));
+    process.stdout.write(JSON.stringify({ recorded: WORDS_FIXTURE, words: words.words.length }) + "\n");
+  } else {
+    process.stdout.write(JSON.stringify(words) + "\n");
+  }
+}
+
+module.exports = { caseRules, caseOf, shownIn, SHEETS, UA_RESET, cssWords, contentStrings };

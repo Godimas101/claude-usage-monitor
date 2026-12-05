@@ -214,6 +214,18 @@ class Node extends Target {
     return p ? p.childNodes[p.childNodes.indexOf(this) + step] || null : null;
   }
   hasChildNodes() { return this.childNodes.length > 0; }
+  /* An element (its attributes; with deep, its children too), a text or a comment, detached; no form state (gates' boot
+   * clones the brand's glyph). */
+  cloneNode(deep) {
+    const doc = this.ownerDocument;
+    if (this.nodeType === 3) { return doc.createTextNode(this.data); }
+    if (this.nodeType === 8) { return doc.createComment(this.data); }
+    if (this.nodeType !== 1) { throw new Error("cloneNode: only elements, texts and comments"); }
+    const copy = new Element(doc, this.localName, this.namespaceURI);
+    this._attrs.forEach((a) => copy._attrs.push({ name: a.name, value: a.value }));
+    if (deep) { this.childNodes.forEach((c) => copy.appendChild(c.cloneNode(true))); }
+    return copy;
+  }
   appendChild(child) { return this.insertBefore(child, null); }
   append(...items) { items.forEach((i) => this.appendChild(typeof i === "string" ? this.ownerDocument.createTextNode(i) : i)); }
   insertBefore(child, ref) {

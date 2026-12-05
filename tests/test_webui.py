@@ -7453,3 +7453,165 @@ def test_the_page_words_python_where_it_shows_it(python_words_checks: dict[str, 
         assert cards["gates-other"] == '<small lang="en">Fluent surfaces.</small>', language
     for line in python_words_checks["en"]["exportLines"]:
         assert line["error"] and f'translate="no">{page_esc(line["text"])}</span>' in line["line"], line
+
+
+# ── The theme words before #101: the CSS words as drawn, and Gates' chart tooltips ──────────────────────────────────────
+
+# The words the looks' stylesheets draw with CSS content, as drawn, before #101 moved them into the catalog:
+# tests/css_case.js --record-words on the code at 923f04d (tests/fixtures/css_words_english.json). And Gates' chart tooltips
+# as gates.js re-cased them: tests/page_words.js --record-gates-tips on the same code (tests/fixtures/gates_tips_english.json).
+# Never re-recorded: each is held to the sha256 it was made with (the recorder's LF form).
+RECORDS_101 = {"css_words_english.json": "eee8931201f49c8ca1cc968c92391e91d2cf977e5c671ce526f23aab77780d3c",
+               "gates_tips_english.json": "ca8d7499eb1ab4bb29c4b712b098456b56c288b6acb0ca391fbd08a1717eafb5"}
+CSS_WORDS_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "css_words_english.json").read_text(encoding="utf-8"))
+GATES_TIPS_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "gates_tips_english.json").read_text(encoding="utf-8"))
+CSS_CASE_JS = Path(__file__).resolve().parent / "css_case.js"
+# The ten words (#101's plan, 1.2) in each look that draws them, in the record's order: (look, sheet, text, case)
+CSS_WORDS_THEN = [("nostromo", "themes/nostromo.motion.css", "AWAITING DATA", "none")] + [
+    (look, sheet, text, case) for look in ("night_city", "edgerun") for sheet, text, case in (
+        ("themes/night_city.css", "NC//USAGE", "uppercase"), ("themes/night_city.css", "Usage", "uppercase"),
+        ("themes/night_city.css", "// Monitor", "uppercase"), ("themes/night_city.css", "WARN", "none"),
+        ("themes/night_city.css", "CRIT", "none"), ("themes/night_city.css", "ACTIVE", "uppercase"),
+        ("themes/night_city.css", "ERR // ", "none"), ("themes/night_city.css", "UPDATE", "none"),
+        ("themes/night_city.motion.css", "SYNCING", "none"))]
+GATES_LOOKS = [look for look in PAGE_LOOKS if look["theme"] == "gates"]
+CHART_PAGES = ["overview", "limits", "cost", "efficiency", "history"]
+
+
+def css_strings(value: str) -> list[str]:
+    """The strings of a CSS content value, decoded (an escape: a backslash and up to six hex digits with one optional space,
+    or a backslash and the character), before any "/" (the alt text)."""
+    out = []
+    for m in re.finditer(r'/|"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'', value, flags=re.S):
+        if m.group(0) == "/":
+            break
+        raw = m.group(1) if m.group(1) is not None else m.group(2)
+        out.append(re.sub(r"\\([0-9a-fA-F]{1,6})\s?|\\(.)", lambda e: chr(int(e.group(1), 16)) if e.group(1) else e.group(2), raw))
+    return out
+
+
+def sheet_rules(css: str) -> list[tuple[list[str], str]]:
+    """Each style rule of a sheet (those inside @media and the like too): its selectors, whitespace made single, and its body."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return [([" ".join(s.split()) for s in re.split(r",(?![^()\[\]]*[)\]])", m.group(1)) if s.strip()], m.group(2))
+            for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css) if not m.group(1).strip().startswith("@")]
+
+
+def test_the_theme_word_records_are_as_their_recorders_made_them() -> None:
+    """#101's records of the CSS words and of Gates' tooltips are never re-recorded or edited: each file is, byte for byte,
+    what its recorder wrote on the code at 923f04d (in the recorder's LF form, whatever line ends the checkout gave it)."""
+    for name, sha in RECORDS_101.items():
+        data = (FIXTURES_DIR / name).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(data).hexdigest() == sha, f"{name} is not the file its recorder made"
+
+
+def test_the_css_words_record_is_whole() -> None:
+    """The record holds the ten words of #101 in each look that draws them: night_city's nine in blackwall and edgerun,
+    nostromo's one, gates' none. Each as drawn: its text in its pseudo-element's case (the host's: the brand, the nav's heading
+    and the theme card's name are upper case in night_city). Every word a theme or motion sheet writes with content today is
+    in it, and each rule it names is still a rule of its sheet."""
+    record = CSS_WORDS_RECORD
+    assert record["_about"][0].startswith("The words the looks' stylesheets drew with CSS content before #101")
+    assert record["looks"] == PAGE_LOOKS
+    words = record["words"]
+    assert [(w["look"], w["sheet"], w["text"], w["case"]) for w in words] == CSS_WORDS_THEN
+    for w in words:
+        assert w["drawn"] == (w["text"].upper() if w["case"] == "uppercase" else w["text"]), w
+        assert css_strings(w["content"]) == [w["text"]] and w["selector"] == w["host"] + w["pseudo"], w
+        assert w["pseudo"] in ("::before", "::after"), w
+        assert any(w["selector"] in selectors for selectors, _ in sheet_rules(read(w["sheet"]))), w
+    sheets = ["motion.css"] + [f"themes/{theme_id}{kind}.css" for theme_id in THEME_IDS for kind in ("", ".motion")]
+    found = {(sheet, text) for sheet in sheets for _, body in sheet_rules(read(sheet))
+             for m in re.finditer(r"(?:^|;)\s*content\s*:\s*([^;]+)", body) for text in css_strings(m.group(1))
+             if any(c.isalpha() for c in text)}
+    assert found <= {(w["sheet"], w["text"]) for w in words}, found
+
+
+@ui_only
+def test_the_css_words_read_as_todays_english() -> None:
+    """#101: the words the looks' sheets draw with content read now as the record has them, rule for rule and look for look:
+    the same content, the same case and the same word as drawn (tests/css_case.js --words: each rule's host, and the case its
+    pseudo-element takes there, as a browser's cascade decides it)."""
+    run = subprocess.run([node_binary(), str(CSS_CASE_JS), str(WEBUI), "--words"], capture_output=True, text=True, timeout=120,
+                         check=False, encoding="utf-8", creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    now = json.loads(run.stdout)
+    assert now["looks"] == CSS_WORDS_RECORD["looks"]
+    then, shown = CSS_WORDS_RECORD["words"], now["words"]
+    differences = [f"then {json.dumps(a, ensure_ascii=False)}\n  now  {json.dumps(b, ensure_ascii=False)}"
+                   for a, b in zip(then + [None] * len(shown), shown + [None] * len(then)) if a != b]
+    assert not differences, f"{len(differences)} words differ:\n" + "\n".join(differences[:10])
+
+
+def gates_tips(record: dict[str, Any]) -> dict[str, dict[str, list[list[str | None]]]]:
+    """record:case|look|page -> region -> its tooltip targets in document order, each [aria-label, data-tip, shown]."""
+    strings, lists = record["strings"], record["lists"]
+    return {key: {name: [[None if i is None else strings[i] for i in item] for item in lists[ref]] for name, ref in regions.items()}
+            for key, regions in record["views"].items()}
+
+
+GATES_TIPS_THEN = gates_tips(GATES_TIPS_RECORD)
+# Each region whose tooltips gates.js re-cased, with one target of it as bind showed it and as Gates did: the six dated tips of
+# #101's plan (2.5), the daily chart's, Limits' readings and forecast, the monthly bars', the calendar's and the matrix's
+GATES_TIPS_RECASED = {
+    ("overview", "card:cost"): ("FRI, OCT 16: $0.00 API-equivalent, 0 requests", "Fri, Oct 16: $0.00 API-equivalent, 0 requests"),
+    ("limits", "card:limit-weekly"): ("Reaches 100% about THU 7:33 PM at this rate", "Reaches 100% about Thu 7:33 PM at this rate"),
+    ("limits", "card:limit-scoped-0"): ("MON 11:00 PM: 0.0% used", "Mon 11:00 PM: 0.0% used"),
+    ("limits", "card:limit-scoped-1"): ("MON 11:00 PM: 0.0% used", "Mon 11:00 PM: 0.0% used"),
+    ("cost", "card:monthly"): ("APR 26: $1,165.79 API-equivalent, 11.7\u00d7 the plan, 4,403 requests, 1.48B tokens",
+                               "Apr 26: $1,165.79 API-equivalent, 11.7\u00d7 the plan, 4,403 requests, 1.48B tokens"),
+    ("history", "card:calendar"): ("FRI, APR 10, 2026: no activity", "Fri, Apr 10, 2026: no activity"),
+    ("history", "card:matrix"): ("FRI 1 AM to 2 AM: no activity", "Fri 1 AM to 2 AM: no activity"),
+}
+
+
+def test_the_gates_tips_record_is_whole() -> None:
+    """The record holds every case of the main, more and statistics records (#98, #99) on its pages with charts, in both Gates
+    looks, each view's tooltip targets by region. Every target showed a tooltip whose words are what bind shows (its data-tip,
+    else its aria-label) but for letter case, and the regions whose case gates.js changed are those of the six dated tips."""
+    record = GATES_TIPS_RECORD
+    assert record["_about"][0].startswith("Gates' chart tooltips before #101") and record["looks"] == GATES_LOOKS
+    cases = [(prefix + c["name"], [p for p in c["pages"] if p in CHART_PAGES])
+             for prefix, source in (("main:", PAGE_WORDS_RECORD), ("more:", PAGE_WORDS_MORE), ("stats:", STATS_RECORD))
+             for c in source["cases"]]
+    assert [(c["name"], c["pages"]) for c in record["cases"]] == [(name, pages) for name, pages in cases if pages]
+    keys = [c["name"] + "|" + look["name"] + "|" + page for c in record["cases"] for look in GATES_LOOKS for page in c["pages"]]
+    assert list(GATES_TIPS_THEN) == keys
+    assert len(record["strings"]) == len(set(record["strings"]))
+    assert len(record["lists"]) == len({json.dumps(items) for items in record["lists"]})
+    recased: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    for key, regions in GATES_TIPS_THEN.items():
+        for name, items in regions.items():
+            assert items, (key, name)
+            for label, tip, shown in items:
+                said = tip or label
+                assert said and shown is not None and shown.casefold() == said.casefold(), (key, name, label, tip, shown)
+                if shown != said:
+                    recased.setdefault((key.split("|")[2], name), set()).add((said, shown))
+    assert set(recased) == set(GATES_TIPS_RECASED)
+    assert all(pair in recased[region] for region, pair in GATES_TIPS_RECASED.items())
+    assert sum(len(pairs) for pairs in recased.values()) == 916
+
+
+@pytest.fixture(scope="module")
+def gates_tips_now() -> dict[str, Any]:
+    """What tests/page_words.js --gates-tips reads off Gates' tooltips now (one node run for the module, the record's TZ)."""
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--gates-tips"], capture_output=True, text=True,
+                         timeout=600, check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+@ui_only
+def test_gates_tooltips_read_as_recorded(gates_tips_now: dict[str, Any]) -> None:
+    """#101: Gates' tooltips read now as the record has them, target for target in every view: the same aria-label and
+    data-tip on each, and the same text in #tip once it is hovered and gates.js has run. The page met no error on the way."""
+    assert gates_tips_now["problems"] == []
+    assert gates_tips_now["looks"] == GATES_TIPS_RECORD["looks"] and gates_tips_now["cases"] == GATES_TIPS_RECORD["cases"]
+    now = gates_tips(gates_tips_now)
+    assert list(now) == list(GATES_TIPS_THEN)
+    differences = [f"{key} {name}:\n  then {json.dumps(then.get(name), ensure_ascii=False)[:600]}\n"
+                   f"  now  {json.dumps(now[key].get(name), ensure_ascii=False)[:600]}"
+                   for key, then in GATES_TIPS_THEN.items() for name in sorted(set(then) | set(now[key]))
+                   if then.get(name) != now[key].get(name)]
+    assert not differences, f"{len(differences)} regions differ:\n" + "\n".join(differences[:10])

@@ -44,6 +44,16 @@
  *                                                            writes tests/fixtures/page_words_english_python.json from them,
  *                                                            on the code at ff2fa46 and its answers (a copy of it: git
  *                                                            archive), refused once it exists
+ *   node tests/page_words.js <webui folder> --boots          prints each look's boot as drawn (#101): motion.js and the look's
+ *                                                            theme script run with motion not reduced (runBoots)
+ *   node tests/page_words.js <webui folder> --record-boots   writes tests/fixtures/page_words_english_boots.json from them, on
+ *                                                            the code at 923f04d (a copy of it: git archive), refused once it
+ *                                                            exists
+ *   node tests/page_words.js <webui folder> --gates-tips     prints Gates' chart tooltips (#101): every tooltip target of the
+ *                                                            pages with charts, hovered, in both Gates looks (runGatesTips)
+ *   node tests/page_words.js <webui folder> --record-gates-tips
+ *                                                            writes tests/fixtures/gates_tips_english.json from them, on the
+ *                                                            code at 923f04d (a copy of it: git archive), refused once it exists
  *
  * Both records have since gained one deliberate change, derived from them and never re-recorded (Chris on #98, 2026-11-27):
  * every Overview card subtitle carries its full text in a title. test_webui.py's
@@ -67,7 +77,8 @@
  * the state's theme) also gives the text once gates.js has run over it.
  *
  * motion.js and the other theme scripts do not run: they move and decorate what app.js draws, and the record is the settled
- * page. Nothing here reads a user's data or needs a browser, a window or the network.
+ * page. The boots are the exception (--boots, #101): there motion.js and the look's theme script run with motion not reduced,
+ * and the clock moves a frame at a time. Nothing here reads a user's data or needs a browser, a window or the network.
  */
 const fs = require("fs");
 const path = require("path");
@@ -91,12 +102,18 @@ const PYTHON_FLAG = ["--python", "--record-python"].filter((flag) => process.arg
 const PYTHON = PYTHON_FLAG === "--python";
 const RECORD_PYTHON = PYTHON_FLAG === "--record-python";
 const PYTHON_ANSWERS = PYTHON_FLAG ? process.argv[process.argv.indexOf(PYTHON_FLAG) + 1] : null;
+const BOOTS = process.argv.includes("--boots");
+const RECORD_BOOTS = process.argv.includes("--record-boots");
+const GATES_TIPS = process.argv.includes("--gates-tips");
+const RECORD_GATES_TIPS = process.argv.includes("--record-gates-tips");
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
 const MORE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_more.json");
 const STATS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_stats.json");
 const FORMS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_forms.json");
 const UPDATE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_update.json");
 const PYTHON_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_python.json");
+const BOOTS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_boots.json");
+const GATES_TIPS_FIXTURE = path.join(__dirname, "fixtures", "gates_tips_english.json");
 const INPUTS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "page_words_inputs.json"), "utf8"));
 const NOW = Date.parse(INPUTS.now);
 const WIDTH = 1184;
@@ -1095,7 +1112,8 @@ const FRENCH = { setting: "fr", language: "fr", system: "fr", format: "fr-FR", c
 const FRENCH_CATALOG = { language: "fr", strings: {}, fallback: EN_CATALOG.fallback };
 
 /* A fresh page for one case in one look. opts.lang "fr": the French page above. opts.motion: motion.js and every theme script
- * run too, and each theme's entrance (its FX.director settings) is kept in box.__directors, by theme. opts.requests: a list
+ * run too, and each theme's entrance (its FX.director settings) is kept in box.__directors, by theme. opts.moving (with
+ * opts.motion): motion is not reduced, so the look's boot plays (#101's boots; play() moves the clock). opts.requests: a list
  * that gets every request the page makes, as [ms since the page opened, "METHOD /path?query"]. opts.noGates: gates.js is held
  * back, so Gates shows what the page stores (#100's critic 4). */
 function load(w, look, problems, opts) {
@@ -1120,9 +1138,9 @@ function load(w, look, problems, opts) {
     history: { replaceState: (_s, _t, url) => { if (typeof url === "string" && url[0] === "#") { box.location.hash = url; } }, pushState() {} },
     navigator: { userAgent: "node (tests/page_words.js)", language: "en-US", clipboard: clipboardOf(w.clipboard) },
     // with the motion layer, motion is reduced: the clock stands still, so a boot or an entrance would never end; the
-    // directors are made either way
-    matchMedia: (media) => ({ media, matches: !!opts.motion && /prefers-reduced-motion:\s*reduce/.test(media), addEventListener() {},
-      removeEventListener() {}, addListener() {}, removeListener() {} }),
+    // directors are made either way (opts.moving: not reduced, for the boots, whose clock play() moves)
+    matchMedia: (media) => ({ media, matches: !!opts.motion && !opts.moving && /prefers-reduced-motion:\s*reduce/.test(media),
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
     performance: { now: () => clock.now - NOW },
     getComputedStyle: () => ({ getPropertyValue: (name) => (name === "--chart-pips" ? PIPS[doc.documentElement.getAttribute("data-theme")] || "" : "") }),
     requestAnimationFrame: (fn) => { timers.push({ id: ++timerId, at: clock.now, fn, frame: true }); return timerId; },
@@ -1645,6 +1663,242 @@ function unmarkedText(root) {
   return found;
 }
 
+// ── the boots and Gates' chart tooltips (#101) ─────────────────────────────────────────────────────────────────────
+
+/* root's markup as drawn in the look: each element with every attribute, each text node in the case its element takes from the
+ * look's stylesheets (tests/css_case.js), so a word stored in another case under a CSS capital reads as the literal did. */
+function drawnMarkup(root, rules, memo) {
+  const esc = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      const host = node.parentNode;
+      return esc(CSS_CASE.shownIn(node.data, host && host.nodeType === 1 ? CSS_CASE.caseOf(host, rules, memo).value : "none"));
+    }
+    if (node.nodeType !== 1) { return ""; }
+    const attrs = node.attributes.map((a) => " " + a.name + '="' + esc(a.value).replace(/"/g, "&quot;") + '"').join("");
+    return "<" + node.localName + attrs + ">" + node.childNodes.map(walk).join("") + "</" + node.localName + ">";
+  };
+  return walk(root);
+}
+
+/* An element as drawn: its text and the attributes people read (region), and its markup (drawnMarkup). */
+function drawn(view, root) {
+  const rules = rulesOf(view.look.theme);
+  const memo = new Map();
+  return { ...region(root, rules, memo), markup: drawnMarkup(root, rules, memo) };
+}
+
+const drain = async () => { for (let i = 0; i < 3; i++) { await new Promise((resolve) => setImmediate(resolve)); } };
+const FRAME_MS = 16;
+
+/* The page left alone for ms as a browser runs it: the clock moves a frame (FRAME_MS) at a time; the timers that fall due
+ * fire in order, then each frame asked for before, once, with the frame's time (performance.now()'s). watch() runs after each.
+ * (settle() fires frames until none is asked for, which a playing boot always asks for.) */
+async function play(view, ms, watch, problems) {
+  const end = view.clock.now + ms;
+  const run = async (fn, arg) => {
+    try { fn(arg); } catch (e) { problems.push("a timer or frame threw: " + describe(e)); }
+    await drain();
+    watch();
+  };
+  while (view.clock.now < end) {
+    const to = Math.min(end, view.clock.now + FRAME_MS);
+    for (;;) {
+      const next = view.timers.filter((t) => !t.frame && t.at <= to).sort((a, b) => a.at - b.at || a.id - b.id)[0];
+      if (!next) { break; }
+      view.clock.now = Math.max(view.clock.now, next.at);
+      if (next.every) { next.at += next.every; } else { view.timers.splice(view.timers.indexOf(next), 1); }
+      await run(next.fn);
+    }
+    view.clock.now = to;
+    const frames = view.timers.filter((t) => t.frame);
+    frames.forEach((t) => view.timers.splice(view.timers.indexOf(t), 1));
+    for (const t of frames) { await run(t.fn, view.clock.now - NOW); }
+  }
+}
+
+// Each theme's boot: its overlay, and the frame the record keeps of it (the last before it leaves; night_city's at access
+// granted, before its split and collapse).
+const BOOT_OF = { nostromo: "#boot", night_city: ".nc-boot", gates: ".g-boot" };
+const BOOT_KEPT = {
+  nostromo: (shots) => shots.filter((s) => !/\bis-done\b/.test(s.cls)).pop(),
+  night_city: (shots) => shots.filter((s) => s.granted)[0],
+  gates: (shots) => shots.filter((s) => !/\bis-out\b/.test(s.cls)).pop(),
+};
+const TYPED_STEPS = [1, 2, 67, 134, 135];         // nostromo's typed frames the record keeps (135 steps in English)
+const BOOT_PLAY_MS = 5000;
+
+/* Each look's boot as it plays on a fresh live page: motion.js and the look's theme script (load's opts.motion and moving), no
+ * session storage (every boot is due), the clock moved a frame at a time from the moment the theme script starts the boot
+ * (play). Each change of the overlay as drawn is a shot (ms since the page opened); the record keeps BOOT_KEPT's and when the
+ * overlay went (gone: hidden or taken out), nostromo's typed frames (TYPED_STEPS: each typing step one shot, until the log is
+ * done) and their count, and night_city's nav decoration (#nc-deco, which its script adds with the theme). */
+async function runBoots() {
+  const boots = {};
+  const problems = [];
+  for (const look of LOOKS) {
+    const w = world();
+    w.state.theme = themeView(w, look);
+    Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
+    const seen = [];
+    const view = load(w, look, seen, { motion: true, moving: true });
+    const box = () => view.doc.querySelector(BOOT_OF[look.theme]);
+    const shots = [];
+    let gone = null;
+    const watch = () => {
+      const el = box();
+      const up = !!el && el.isConnected && !el.hidden && el.classList.contains("is-on");
+      if (!up) {
+        if (shots.length && gone === null) { gone = view.clock.now - NOW; }
+        return;
+      }
+      const shot = { ms: view.clock.now - NOW, ...drawn(view, el), cls: el.className, granted: !!el.querySelector(".nc-b-grant.is-on") };
+      const last = shots[shots.length - 1];
+      if (!last || last.text !== shot.text || last.markup !== shot.markup) { shots.push(shot); }
+    };
+    await drain();
+    watch();
+    await play(view, BOOT_PLAY_MS, watch, seen);
+    const kept = BOOT_KEPT[look.theme](shots);
+    const boot = { theme: look.theme, overlay: BOOT_OF[look.theme] };
+    if (!kept || gone === null) {
+      seen.push("the boot did not play and end in " + BOOT_PLAY_MS + " ms");
+    } else {
+      Object.assign(boot, { ms: kept.ms, text: kept.text, attrs: kept.attrs, markup: kept.markup, gone });
+    }
+    if (look.theme === "nostromo") {
+      const typed = shots.filter((s) => !/\bis-done\b/.test(s.cls));
+      boot.steps = typed.length;
+      boot.typed = TYPED_STEPS.filter((n) => n <= typed.length).map((n) => ({ step: n, ms: typed[n - 1].ms, text: typed[n - 1].text,
+        markup: typed[n - 1].markup }));
+    }
+    if (look.theme === "night_city") {
+      const deco = view.doc.getElementById("nc-deco");
+      if (deco) { boot.deco = drawn(view, deco); } else { seen.push("no nav decoration"); }
+    }
+    boots[look.name] = boot;
+    seen.forEach((p) => problems.push(look.name + ": " + p));
+  }
+  return { boots, problems };
+}
+
+function formatBoots(record) {
+  const names = Object.keys(record.boots);
+  return "{\n" +
+    ' "_about": ' + JSON.stringify(record._about) + ",\n" +
+    ' "looks": ' + JSON.stringify(record.looks) + ",\n" +
+    ' "boots": {\n' + names.map((k, i) => "  " + JSON.stringify(k) + ": " + JSON.stringify(record.boots[k]) +
+      (i < names.length - 1 ? "," : "")).join("\n") + "\n }\n}\n";
+}
+
+// Gates' chart tooltips: the main, more and statistics records' cases on the pages with charts, every card kept
+const TIPS_RECORDS = [["main", CASES], ["more", MORE_CASES], ["stats", STATS_CASES]];
+const TIPS_CARDS = { overview: "*", limits: "*", cost: "*", efficiency: "*", history: "*" };
+const TIP_TARGETS = "[data-tip], .mon-item";      // what charts.js's bind shows a tooltip for (targetOf)
+
+/* Each tooltip target of a view, by the region (mainParts) it is in and in document order: [aria-label, data-tip, shown]. shown
+ * is #tip's text once the target was hovered (a mouseover, as bind hears it) and gates.js has run over it; null for a target
+ * with neither attribute (bind shows nothing). */
+async function hoverAll(view, page, seen) {
+  const tip = view.doc.getElementById("tip");
+  const out = {};
+  let count = 0;
+  for (const [name, el] of mainParts(view.doc, page, TIPS_CARDS)) {
+    const items = (el.matches(TIP_TARGETS) ? [el] : []).concat(el.querySelectorAll(TIP_TARGETS));
+    if (!items.length) { continue; }
+    out[name] = [];
+    for (const item of items) {
+      const label = item.getAttribute("aria-label");
+      const own = item.getAttribute("data-tip");
+      let shown = null;
+      if (label || own) {
+        item.dispatchEvent(new D.Event("mouseover", { bubbles: true }));
+        await settle(view);
+        shown = tip.hasAttribute("hidden") ? null : tip.textContent;
+      }
+      out[name].push([label, own, shown]);
+    }
+    count += items.length;
+  }
+  const all = view.doc.getElementById("main").querySelectorAll(TIP_TARGETS).length;
+  if (all !== count) { seen.push((all - count) + " tooltip targets outside the regions read"); }
+  return out;
+}
+
+/* Every case of TIPS_RECORDS on its pages with charts, in both Gates looks, each page a fresh page as run() makes it (a view
+ * before the first state runs gates.js as gatesOver does); each view's tooltip targets (hoverAll). Views are
+ * record:case|look|page. */
+async function runGatesTips() {
+  const views = {};
+  const cases = [];
+  const problems = [];
+  for (const [record, list] of TIPS_RECORDS) {
+    for (const c of list) {
+      const pages = c.pages.filter((p) => TIPS_CARDS[p]);
+      if (!pages.length) { continue; }
+      cases.push({ name: record + ":" + c.name, pages });
+      for (const look of LOOKS.filter((l) => l.theme === "gates")) {
+        for (const page of pages) {
+          const w = world();
+          w.state.theme = themeView(w, look);
+          Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
+          if (c.world) { c.world(w); }
+          const seen = [];
+          const key = record + ":" + c.name + "|" + look.name + "|" + page;
+          const view = load(w, look, seen, {});
+          await settle(view);
+          await open(view, page);
+          if (Object.prototype.hasOwnProperty.call(c, "bridge")) { view.box.pywebview = bridgeOf(c.bridge); }
+          for (const s of c.steps || []) { await step(view, s, page); }
+          if (!view.box.USAGE_MONITOR_THEME_FX) {
+            script("themes/gates.js").runInContext(view.box);
+            view.box.USAGE_MONITOR_THEME_FX.gates.start();
+            await settle(view);
+          }
+          views[key] = await hoverAll(view, page, seen);
+          seen.forEach((p) => problems.push(key + ": " + p));
+        }
+      }
+    }
+  }
+  return { views, cases, problems };
+}
+
+/* The tooltip record: every distinct text once (strings), every distinct region's targets once (lists: [label, tip, shown]
+ * as indexes into strings, null for none), each view's regions as indexes into lists. */
+function packTips(views) {
+  const strings = [];
+  const index = new Map();
+  const ref = (text) => {
+    if (text === null) { return null; }
+    if (!index.has(text)) { index.set(text, strings.length); strings.push(text); }
+    return index.get(text);
+  };
+  const lists = [];
+  const listIndex = new Map();
+  const packed = {};
+  Object.keys(views).forEach((key) => {
+    packed[key] = {};
+    Object.keys(views[key]).forEach((name) => {
+      const list = JSON.stringify(views[key][name].map((item) => item.map(ref)));
+      if (!listIndex.has(list)) { listIndex.set(list, lists.length); lists.push(list); }
+      packed[key][name] = listIndex.get(list);
+    });
+  });
+  return { strings, lists: lists.map((l) => JSON.parse(l)), views: packed };
+}
+
+function formatTips(record) {
+  const list = (items) => items.map((item, i) => "  " + item + (i < items.length - 1 ? "," : "")).join("\n");
+  return "{\n" +
+    ' "_about": ' + JSON.stringify(record._about) + ",\n" +
+    ' "looks": ' + JSON.stringify(record.looks) + ",\n" +
+    ' "cases": [\n' + list(record.cases.map((c) => JSON.stringify(c))) + "\n ],\n" +
+    ' "strings": [\n' + list(record.strings.map((s) => JSON.stringify(s))) + "\n ],\n" +
+    ' "lists": [\n' + list(record.lists.map((l) => JSON.stringify(l))) + "\n ],\n" +
+    ' "views": {\n' + list(Object.keys(record.views).map((k) => JSON.stringify(k) + ": " + JSON.stringify(record.views[k]))) + "\n }\n}\n";
+}
+
 let PY_CASES = null;            // --worlds' python:<name> cases, read once from the answers file
 
 async function main() {
@@ -1677,6 +1931,58 @@ async function main() {
       }
     }
     process.stdout.write(JSON.stringify(out));
+    return;
+  }
+  if (BOOTS || RECORD_BOOTS) {
+    const { boots, problems } = await runBoots();
+    const record = {
+      _about: ["The boots' English before #101 moved their words into the catalog: each look's boot as drawn, nostromo's typed " +
+        "log, night_city's jack-in and gates' loading screen, and night_city's nav decoration. tests/page_words.js " +
+        "--record-boots on the code at 923f04d (a copy of it), with TZ=UTC: a fresh live page with motion.js and the look's " +
+        "theme script, motion not reduced, no session storage, the clock moved a frame (16 ms) at a time. Each look: its boot's " +
+        "theme and overlay, the frame kept (nostromo's once its log is typed, night_city's at access granted, gates' before it " +
+        "leaves: ms since the page opened, text and attributes as drawn, markup with each text node as drawn), when the " +
+        "overlay went; nostromo's step count and typed frames at steps 1, 2, 67, 134 and 135; night_city's decoration. Never " +
+        "re-recorded."],
+      looks: LOOKS, boots,
+    };
+    if (RECORD_BOOTS) {
+      if (fs.existsSync(BOOTS_FIXTURE)) {
+        throw new Error(BOOTS_FIXTURE + " exists: the record is made once, from the code before the change");
+      }
+      if (problems.length) {
+        throw new Error("the page met problems; nothing recorded:\n" + problems.slice(0, 20).join("\n"));
+      }
+      fs.writeFileSync(BOOTS_FIXTURE, formatBoots(record));
+      process.stdout.write(JSON.stringify({ recorded: BOOTS_FIXTURE, looks: Object.keys(boots).length }) + "\n");
+      return;
+    }
+    process.stdout.write(JSON.stringify({ ...record, problems }));
+    return;
+  }
+  if (GATES_TIPS || RECORD_GATES_TIPS) {
+    const { views, cases, problems } = await runGatesTips();
+    const record = {
+      _about: ["Gates' chart tooltips before #101 took gates.js' re-casing out: every case of the main, more and statistics " +
+        "records on its pages with charts (Overview, Limits, Cost & value, Efficiency, History), in gates-dark and gates-light. " +
+        "tests/page_words.js --record-gates-tips on the code at 923f04d (a copy of it), with TZ=UTC. Each view is " +
+        "record:case|look|page; each region (as the records name them) an index into lists; each list its tooltip targets " +
+        "([data-tip] or .mon-item) in document order as [aria-label, data-tip, the text #tip showed once the target was hovered " +
+        "and gates.js had run], indexes into strings (null: none). Never re-recorded."],
+      looks: LOOKS.filter((l) => l.theme === "gates"), cases, ...packTips(views),
+    };
+    if (RECORD_GATES_TIPS) {
+      if (fs.existsSync(GATES_TIPS_FIXTURE)) {
+        throw new Error(GATES_TIPS_FIXTURE + " exists: the record is made once, from the code before the change");
+      }
+      if (problems.length) {
+        throw new Error("the page met problems; nothing recorded:\n" + problems.slice(0, 20).join("\n"));
+      }
+      fs.writeFileSync(GATES_TIPS_FIXTURE, formatTips(record));
+      process.stdout.write(JSON.stringify({ recorded: GATES_TIPS_FIXTURE, views: Object.keys(views).length, strings: record.strings.length }) + "\n");
+      return;
+    }
+    process.stdout.write(JSON.stringify({ ...record, problems }));
     return;
   }
   if (REFRESH) {

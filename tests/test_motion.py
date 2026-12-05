@@ -15,6 +15,7 @@ tests/browser/hover_probe.js, and reduced motion under the pointer another, test
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -1934,3 +1935,97 @@ def test_nothing_stays_lit_when_the_pointer_leaves_the_window_the_window_blurs_o
     assert w["both"] == [True, True]
     assert w["afterWindowLeave"] == [False, False]
     assert w["afterBlur"] is False and w["afterHidden"] is False
+
+
+# ── The boots' English (#101) ─────────────────────────────────────────────────────
+
+# Each look's boot as drawn before #101 moved its words into the catalog: tests/page_words.js --record-boots on the code at
+# 923f04d (tests/fixtures/page_words_english_boots.json), motion.js and the look's theme script on the small DOM with motion
+# not reduced. Never re-recorded: held to the sha256 it was made with (the recorder's LF form).
+PAGE_WORDS_JS = Path(__file__).resolve().parent / "page_words.js"
+BOOTS_RECORD_FILE = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots.json"
+BOOTS_RECORD_SHA = "6c542985b7b4f154f701dbc7905829f4782721703b5246e0d8b039cb9403c975"
+BOOTS_RECORD: dict[str, Any] = json.loads(BOOTS_RECORD_FILE.read_text(encoding="utf-8"))
+BOOT_LOOKS = [{"name": "nostromo", "theme": "nostromo", "variant": "amber"},
+              {"name": "night_city", "theme": "night_city", "variant": "blackwall"},
+              {"name": "edgerun", "theme": "night_city", "variant": "edgerun"},
+              {"name": "gates-dark", "theme": "gates", "variant": "blue-dark"},
+              {"name": "gates-light", "theme": "gates", "variant": "blue-light"}]
+BOOT_OVERLAYS = {"nostromo": "#boot", "night_city": ".nc-boot", "gates": ".g-boot"}
+NOSTROMO_LOG = ("CLAUDE USAGE MONITOR  //  ONBOARD COMPUTER  REV 2\n\n"
+                "> LINK ESTABLISHED ................. OK\n"
+                "> READING SESSION LOG .............. OK\n"
+                "> PACE CURVES CALIBRATED ........... OK\n"
+                "> MONEY FIGURES ARE API-EQUIVALENT AT LIST PRICES\n\n"
+                "> ALL SYSTEMS NOMINAL. HAVE A PRODUCTIVE SHIFT.")
+NIGHT_CITY_BOOT_WORDS = ("NC//USAGE", "JACKING IN", "NETRUNNER LINK  REV 2", "> JACK-IN " + "." * 25 + "OK",
+                         "> ICE BYPASSED " + "." * 20 + "OK", "> DAEMONS LOADED " + "." * 18 + "4/4",
+                         "> RAM ALLOCATED " + "." * 19 + "32/32", "> COSTS ARE API-EQUIVALENT AT LIST PRICES",
+                         "BREACH PROTOCOL", "RAM32/32", "ACCESS GRANTED// STAY SHARP")
+
+
+def test_the_boot_record_is_as_its_recorder_made_it() -> None:
+    """#101's boots record is never re-recorded or edited: the file is, byte for byte, what tests/page_words.js --record-boots
+    wrote on the code at 923f04d (in the recorder's LF form, whatever line ends the checkout gave it)."""
+    data = BOOTS_RECORD_FILE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == BOOTS_RECORD_SHA, "page_words_english_boots.json is not the file its recorder made"
+
+
+def test_the_boot_record_is_whole() -> None:
+    """The record holds every look's boot, its theme's: nostromo's typed log, night_city's jack-in in both its looks and gates'
+    loading screen in both, each at the frame it keeps (nostromo once typed, night_city at access granted, gates before it
+    leaves) with its text, attributes and markup as drawn, and the boots' timing: nostromo types in 135 steps of 14 ms and its
+    overlay goes 900 + 700 ms later, night_city grants at its first frame from 1640 ms and goes 240 ms after its collapse at
+    2040, gates goes 1350 + 373 ms in. Beside them nostromo's typed frames and night_city's nav decoration, every word of
+    today's boots as drawn (the CSS capitals of .mh and the decoration's heading included)."""
+    record = BOOTS_RECORD
+    assert record["_about"][0].startswith("The boots' English before #101") and record["looks"] == BOOT_LOOKS
+    assert list(record["boots"]) == [look["name"] for look in BOOT_LOOKS]
+    for look in BOOT_LOOKS:
+        boot = record["boots"][look["name"]]
+        assert boot["theme"] == look["theme"] and boot["overlay"] == BOOT_OVERLAYS[look["theme"]], look
+        assert boot["text"] and boot["attrs"] == [] and boot["markup"].startswith("<div class=") and 'is-on"' in boot["markup"], look
+        assert ("typed" in boot) == ("steps" in boot) == (look["theme"] == "nostromo"), look
+        assert ("deco" in boot) == (look["theme"] == "night_city"), look
+    nostromo = record["boots"]["nostromo"]
+    assert nostromo["text"] == NOSTROMO_LOG and (nostromo["ms"], nostromo["gone"]) == (1876, 3476)
+    assert nostromo["markup"].startswith('<div class="nm-boot is-on" id="boot" aria-live="polite"><span id="boot-text">CLAUDE')
+    assert nostromo["steps"] == 135
+    assert [(f["step"], f["ms"], f["text"]) for f in nostromo["typed"]] == [
+        (1, 0, NOSTROMO_LOG[:2]), (2, 14, NOSTROMO_LOG[:4]), (67, 924, NOSTROMO_LOG[:134]), (134, 1862, NOSTROMO_LOG[:268]),
+        (135, 1876, NOSTROMO_LOG)]
+    for name in ("night_city", "edgerun"):
+        city = record["boots"][name]
+        assert (city["ms"], city["gone"]) == (1648, 2288), name
+        assert all(word in city["text"] for word in NIGHT_CITY_BOOT_WORDS), name
+        assert '<div class="nc-b-grant is-on">' in city["markup"] and 'class="mh">BREACH PROTOCOL<' in city["markup"], name
+        assert city["deco"]["text"].startswith("CODE MATRIX") and city["deco"]["attrs"] == [], name
+        assert city["deco"]["markup"].startswith('<div id="nc-deco" class="nc-deco" aria-hidden="true">'), name
+    for name in ("gates-dark", "gates-light"):
+        gates = record["boots"][name]
+        assert gates["text"] == "Claude Usage MonitorGetting your usage ready" and (gates["ms"], gates["gone"]) == (0, 1723), name
+        assert '<div class="g-b-title">Claude Usage Monitor</div>' in gates["markup"], name
+        assert '<div class="g-b-status">Getting your usage ready</div>' in gates["markup"], name
+
+
+@pytest.fixture(scope="module")
+def boots_now() -> dict[str, Any]:
+    """What tests/page_words.js --boots reads off each look's boot now (one node run for the module, the record's TZ)."""
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--boots"], capture_output=True, text=True, timeout=300,
+                         check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+@ui_only
+def test_the_boots_read_as_todays_english(boots_now: dict[str, Any]) -> None:
+    """#101: each look's boot as the page plays it now reads as the record has it, byte for byte: the frame kept, its text,
+    attributes and markup as drawn (a word stored in another case under a CSS capital reads as the literal did), when the
+    overlay went, nostromo's step count and typed frames, night_city's decoration. The page met no error on the way."""
+    assert boots_now["problems"] == []
+    assert boots_now["looks"] == BOOTS_RECORD["looks"] and list(boots_now["boots"]) == list(BOOTS_RECORD["boots"])
+    differences = [f"{look} {field}:\n  then {json.dumps(then.get(field), ensure_ascii=False)[:700]}\n"
+                   f"  now  {json.dumps(boots_now['boots'][look].get(field), ensure_ascii=False)[:700]}"
+                   for look, then in BOOTS_RECORD["boots"].items()
+                   for field in sorted(set(then) | set(boots_now["boots"][look])) if then.get(field) != boots_now["boots"][look].get(field)]
+    assert not differences, f"{len(differences)} fields differ:\n" + "\n".join(differences[:10])
