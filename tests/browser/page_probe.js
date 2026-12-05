@@ -2193,7 +2193,7 @@ async function wordsView(browser, server, lang, look, state, hash, opts, seen) {
         const what = `${where}: ${w.word} "${w.text}" (${w.at})`;
         if (w.widest > w.room + WORD_TOLERANCE) { fail(`${what}: a word ${w.widest} px wide in ${w.room} px`); }
         if (w.out > 1) { fail(`${what}: runs ${w.out} px past its host`); }
-        if (w.past > 1) { fail(`${what}: its box's content runs ${w.past} px past it`); }
+        if (w.past > 1) { fail(`${what}: its host runs ${w.past} px past the box`); }
         if (w.one && w.lines !== null && w.lines > 1) { fail(`${what}: takes ${w.lines} lines (it keeps one)`); }
       });
       const rows = await page.evaluate(CHECKS.metaRows);

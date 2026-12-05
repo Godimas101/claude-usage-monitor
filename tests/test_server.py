@@ -7081,7 +7081,7 @@ def words_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[
             if w["widest"] > w["room"] + WORD_TOLERANCE:
                 problems.append(f"{what}: a word {w['widest']} px wide in {w['room']} px")
             if w["out"] > 1 or w["past"] > 1:
-                problems.append(f"{what}: runs {w['out']} px past its host, its box's content {w['past']} px past the box")
+                problems.append(f"{what}: runs {w['out']} px past its host, its host {w['past']} px past the box")
             if w["one"] and w["lines"] is not None and w["lines"] > 1:
                 problems.append(f"{what}: takes {w['lines']} lines (it keeps one)")
         for row in result.get("rows") or []:

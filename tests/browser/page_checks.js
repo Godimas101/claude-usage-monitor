@@ -1241,8 +1241,9 @@ function readWords(entries) {
 
 /* #101: each CSS word the page draws now (WORD_HOSTS: its rule's host, pseudo-element and the box it must stay in), measured:
  * its words as drawn, how many lines they take, the widest of its words against the room it has (the pseudo-element's
- * content box, else its host's), how far its host's content runs past the host (a host that cuts) and how far the box's
- * content runs past the box: [{word, at, text, lines, one, widest, room, out, past}]. one: the word must keep one line (a
+ * content box, else its host's), how far its host's content runs past the host (a host that cuts) and how far the host runs
+ * past the box's inner edges (its client area, so a scrollbar the box draws is not the word's: Night City's nav, in WebView2,
+ * at a short window): [{word, at, text, lines, one, widest, room, out, past}]. one: the word must keep one line (a
  * chip or a plate). */
 var WORD_HOSTS = [
   ["chip", ".nm-card.is-warn > .nm-card-in > .nm-card-t, .nm-card.is-crit > .nm-card-in > .nm-card-t", "::after", ".nm-card", true],
@@ -1291,9 +1292,11 @@ function wordHosts(hosts) {
       var lines = cs.height !== "auto" && cs.position !== "absolute" ?
         Math.round((num(cs.height) - num(cs.paddingTop) - num(cs.paddingBottom)) / lh) : null;
       var box = el.closest(h[3]) || el;
+      var br = box.getBoundingClientRect(), hr = el.getBoundingClientRect();
+      var inLeft = br.left + box.clientLeft, inRight = inLeft + box.clientWidth;
       out.push({ word: h[0], at: (el.closest("[data-card]") || box).getAttribute("data-card") || box.className.split(" ")[0],
         text: text, lines: lines, one: h[4], widest: px(widest), room: px(room),
-        out: el.clientWidth > 0 ? Math.max(0, el.scrollWidth - el.clientWidth) : 0, past: Math.max(0, box.scrollWidth - box.clientWidth) });
+        out: el.clientWidth > 0 ? Math.max(0, el.scrollWidth - el.clientWidth) : 0, past: box === el ? 0 : px(Math.max(0, hr.right - inRight, inLeft - hr.left)) });
     });
   });
   return out;
