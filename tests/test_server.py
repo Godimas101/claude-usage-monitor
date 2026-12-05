@@ -5523,10 +5523,10 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 # (#114): on each page, once the running update's block shows (Settings' or the banner's), the update texts with the run's
 # chips, sizes and line (readUpdate()). "guard" (#102): on each page at each size, the page's language and the guard card's
 # boxes each written as GUARD_WORD (guardStress()). #101: "words", the boot the page played as it loaded (bootCaught(): the
-# served copy runs catchBoot() first), then on each page at the window's size the CSS words drawn now (wordHosts()), and with
-# the CSS words record's [host, pseudo] pairs (the argument of the lines) each of them as drawn (readWords()); "tips", on each
-# page every chart item hovered and what the tooltip shows (gatesTips()); "case", on each page the month and weekday names
-# of #main as Intl writes them and in capitals (oneCase()).
+# served copy runs catchBoot() first), then on each page at the window's size the CSS words drawn now (wordHosts()) and where a
+# warning or critical card's note sits (metaRows()), and with the CSS words record's [host, pseudo] pairs (the argument of the
+# lines) each of them as drawn (readWords()); "tips", on each page every chart item hovered and what the tooltip shows
+# (gatesTips()); "case", on each page the month and weekday names of #main as Intl writes them and in capitals (oneCase()).
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -5624,7 +5624,8 @@ def probe(window):
             results.append({"page": "boot", "size": SIZES[0], "caught": ask(window, "bootCaught()")})
             for page in PAGES:
                 settled = open_page(window, page)
-                result = {"page": page, "size": SIZES[0], "settled": settled, "hosts": steady(window, "wordHosts(WORD_HOSTS)")}
+                result = {"page": page, "size": SIZES[0], "settled": settled, "hosts": steady(window, "wordHosts(WORD_HOSTS)"),
+                          "rows": ask(window, "metaRows()")}
                 if LINES and page == PAGES[0]:
                     result["drawn"] = ask(window, "readWords(%s)" % json.dumps(LINES))
                 results.append(result)
@@ -7027,8 +7028,10 @@ CAPS_DATE_WORD = re.compile(r"\b(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|D
 
 
 def boot_problems(look: str, lang: str, caught: dict[str, Any] | None) -> list[str]:
-    """What bootCaught() found wrong with ``look``'s boot: none caught (the page asks for reduced motion is the caller's to
-    skip), another theme's, a word element run past its room, and in English its words as drawn not the boots record's."""
+    """What bootCaught() found wrong with ``look``'s boot: none caught (a boot the page did not play under reduced motion is
+    the caller's to leave out, boots_played), another theme's, a word element run past its room, outside English night_city's
+    heading and link name written long (the frame's stress) on one line or past their room, or the heading not written long,
+    and in English its words as drawn not the boots record's."""
     if not caught or not caught.get("installed"):
         return ["the boot catcher did not run"]
     frame = caught.get("frame")
@@ -7041,6 +7044,12 @@ def boot_problems(look: str, lang: str, caught: dict[str, Any] | None) -> list[s
         problems.append("no word element of the boot was measured")
     problems += [f"the boot's {w['sel']} {w['text'][:60]!r} runs {w['past']} px past its room" for w in frame["words"]
                  if w["past"] > WORD_TOLERANCE]
+    if lang != "en":
+        stress = frame.get("stress") or []
+        problems += [f"the boot's {w['sel']} written long takes {w['lines']} line(s) and runs {w['past']} px past its room (it wraps "
+                     f"inside it)" for w in stress if w["lines"] < 2 or w["past"] > WORD_TOLERANCE]
+        if frame["theme"] == "night_city" and not any(w["sel"] == ".nc-b-title" for w in stress):
+            problems.append("the boot's heading was not written long")
     if lang == "en":
         want = json.loads(BOOTS_RECORD.read_text(encoding="utf-8"))["boots"][look]["text"]
         if frame["text"] != want:
@@ -7051,10 +7060,13 @@ def boot_problems(look: str, lang: str, caught: dict[str, Any] | None) -> list[s
 def words_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[str]:
     """What the "words" mode found wrong: each boot (boot_problems); each CSS word drawn now whose widest word is wider than its
     room, whose host or box runs past (more than 1 px), or that takes more than one line where it keeps one (a chip, a plate);
-    a word ``look`` draws that no page showed (WORDS_SEEN); and in English each word of the CSS words record read as drawn
-    (readWords) not the record's, in its text or its text-transform."""
+    a word ``look`` draws that no page showed (WORDS_SEEN); outside English a warning or critical card of a page grid whose
+    note sits beside its name and chip (metaRows: it takes a line of its own), or, in a look of WORDS_SEEN, no such card read;
+    and in English each word of the CSS words record read as drawn (readWords) not the record's, in its text or its
+    text-transform."""
     problems: list[str] = []
     seen: set[str] = set()
+    rows = 0
     record = [w for w in json.loads(CSS_WORDS_RECORD.read_text(encoding="utf-8"))["words"] if w["look"] == look]
     for result in results:
         where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
@@ -7072,6 +7084,11 @@ def words_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[
                 problems.append(f"{what}: runs {w['out']} px past its host, its box's content {w['past']} px past the box")
             if w["one"] and w["lines"] is not None and w["lines"] > 1:
                 problems.append(f"{what}: takes {w['lines']} lines (it keeps one)")
+        for row in result.get("rows") or []:
+            rows += 1
+            if lang != "en" and not row["own"]:
+                problems.append(f"{where}: {row['at']}'s note sits beside its name ({row['by']} px from its foot; it takes a line of "
+                                f"its own)")
         if "drawn" in result and lang == "en":
             drawn = result["drawn"] or []
             if len(drawn) != len(record):
@@ -7083,7 +7100,16 @@ def words_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[
     missing = sorted(WORDS_SEEN.get(look, set()) - seen)
     if missing:
         problems.append(f"never drawn: {', '.join(missing)}")
+    if lang != "en" and look in WORDS_SEEN and not rows:
+        problems.append("no warning or critical card's note read on a page grid")
     return problems
+
+
+def boots_played(results: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], bool]:
+    """The "words" mode's results less each boot the page did not play because it asks for reduced motion (none caught, and
+    reduced), and whether one was left out: the CSS words are still judged, the boot is not."""
+    unplayed = [r for r in results if r["page"] == "boot" and not (r["caught"] or {}).get("frame") and (r["caught"] or {}).get("reduced")]
+    return [r for r in results if all(r is not u for u in unplayed)], bool(unplayed)
 
 
 def gates_tips_problems(results: list[dict[str, Any]]) -> list[str]:
@@ -7130,14 +7156,18 @@ def one_case_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
 def test_the_words_judges_find_what_they_should() -> None:
     """The judges of #101's real-web-view tests, without a window: a boot as the record has it, CSS words inside their rooms and
     the record's words as drawn pass; a boot not caught, another's, one run past or with other words, a word too wide, past its
-    box or on two lines, a look's word never drawn and a word drawn in other capitals fail, each once. The tooltip judge passes a
-    dated tip shown in Gates' case and fails one that shows its label's capitals; the one-case judge fails a capital month."""
+    box or on two lines, a look's word never drawn and a word drawn in other capitals fail, each once. Outside English
+    night_city's heading written long on one line or past its room, or not written long, a card's note beside its name, and
+    no such card read fail, each once. A boot the page did not play under reduced motion is left out and the words are still
+    judged (boots_played). The tooltip judge passes a dated tip shown in Gates' case and fails one that shows its label's
+    capitals or another date's words; the one-case judge fails a capital month."""
     boots = json.loads(BOOTS_RECORD.read_text(encoding="utf-8"))["boots"]
     record = [w for w in json.loads(CSS_WORDS_RECORD.read_text(encoding="utf-8"))["words"] if w["look"] == "night_city"]
 
     def boot(**change: Any) -> dict[str, Any]:
         frame = {"theme": "night_city", "text": boots["night_city"]["text"],
-                 "words": [{"sel": ".nc-b-title", "text": "JACKING IN", "lang": None, "lines": 1, "past": 0}]}
+                 "words": [{"sel": ".nc-b-title", "text": "JACKING IN", "lang": None, "lines": 1, "past": 0}],
+                 "stress": [{"sel": ".nc-b-title", "lines": 4, "past": 0}, {"sel": ".nc-b-rev", "lines": 9, "past": 0}]}
         return {"page": "boot", "size": [1200, 780], "caught": {"installed": True, "began": True, "reduced": False,
                                                                   "frame": dict(frame, **change)}}
 
@@ -7145,8 +7175,10 @@ def test_the_words_judges_find_what_they_should() -> None:
         return dict({"word": word, "at": "limit-session", "text": "WARN", "lines": 1, "one": word != "nav-top", "widest": 31,
                      "room": 31, "out": 0, "past": 0}, **change)
 
-    def page(hosts: list[dict[str, Any]], drawn: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-        out = {"page": "overview", "size": [1200, 780], "settled": True, "hosts": hosts}
+    def page(hosts: list[dict[str, Any]], drawn: list[dict[str, Any]] | None = None,
+             rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        out = {"page": "overview", "size": [1200, 780], "settled": True, "hosts": hosts,
+               "rows": [{"at": "limit-session", "own": True, "by": 2}] if rows is None else rows}
         if drawn is not None:
             out["drawn"] = drawn
         return out
@@ -7172,6 +7204,24 @@ def test_the_words_judges_find_what_they_should() -> None:
     natural[3]["drawn"] = natural[3]["drawn"].title()
     found = words_problems("night_city", "en", [boot(), page(every, natural)])
     assert len(found) == 1 and record[3]["selector"] in found[0], found
+    # outside English: the heading written long wraps inside its room, a card's note has a line of its own (English: neither)
+    for stress in ([{"sel": ".nc-b-title", "lines": 1, "past": 0}], [{"sel": ".nc-b-title", "lines": 3, "past": 2}],
+                   [{"sel": ".nc-b-rev", "lines": 1, "past": 0}, {"sel": ".nc-b-title", "lines": 4, "past": 0}], []):
+        assert len(words_problems("night_city", "pseudo", [boot(stress=stress), page(every)])) == 1, stress
+        assert words_problems("night_city", "en", [boot(stress=stress), page(every, drawn)]) == []
+    beside = [{"at": "limit-weekly", "own": False, "by": -16}]
+    found = words_problems("edgerun", "fr", [page(every, rows=beside)])
+    assert len(found) == 1 and "limit-weekly's note" in found[0], found
+    assert words_problems("edgerun", "en", [page(every, rows=beside)]) == []
+    assert words_problems("edgerun", "fr", [page(every, rows=[])]) == ["no warning or critical card's note read on a page grid"]
+    assert words_problems("nostromo", "fr", [page([], rows=[])]) == []
+    # a boot the page did not play under reduced motion is left out; the words are judged all the same
+    reduced = boot()
+    reduced["caught"].update(frame=None, reduced=True)
+    kept, unplayed = boots_played([reduced, page([host("chip", widest=40), *every])])
+    assert unplayed and [r["page"] for r in kept] == ["overview"]
+    assert len(words_problems("night_city", "fr", kept)) == 1
+    assert boots_played([caught, page(every)]) == ([caught, page(every)], False)     # with motion on, no boot is the judge's
     tips = [{"aria": "FRI, OCT 2: $1.20", "tip": None, "look": "Fri, Oct 2: $1.20", "shown": "Fri, Oct 2: $1.20"},
             {"aria": "Sonnet 4.5: 12%", "tip": None, "look": None, "shown": "Sonnet 4.5: 12%"}]
     assert gates_tips_problems([{"page": "overview", "settled": True, "tips": tips}]) == []
@@ -7179,6 +7229,8 @@ def test_the_words_judges_find_what_they_should() -> None:
     assert len(gates_tips_problems([{"page": "overview", "settled": True, "tips": shown}])) == 1
     capitals = [dict(tips[0], look="FRI, OCT 2: $1.20", shown="FRI, OCT 2: $1.20"), tips[1]]
     assert len(gates_tips_problems([{"page": "overview", "settled": True, "tips": capitals}])) == 1
+    other = [dict(tips[0], look="Sat, Oct 3: $1.20", shown="Sat, Oct 3: $1.20"), tips[1]]
+    assert len(gates_tips_problems([{"page": "overview", "settled": True, "tips": other}])) == 1
     assert gates_tips_problems([{"page": "overview", "settled": True, "tips": tips[1:]}]) == ["overview: no dated tip (data-tip-look)"]
     case = {"lang": "fr", "natural": ["oct.", "nov."], "upper": []}
     assert one_case_problems("fr", [{"page": "cost", "settled": True, "case": case}]) == []
@@ -7202,7 +7254,7 @@ def test_the_words_tests_serve_the_catcher_and_the_test_words(tmp_path: Path, mo
     assert page.index('<script src="/static/boot-catch.js"></script>') < page.index('<script src="/static/held-clock.js"></script>') < \
         page.index('<script src="/static/formats.js"></script>')
     assert '--nm-word-night_city-chip-warn:"LIMITE PROCHE";' in sheet and '--nm-word-night_city-chip-crit:"LIMITE ATTEINTE";' in sheet
-    assert all(f'MODE == "{mode}"' in _PAGE_PROBE for mode in ("words", "tips", "case"))
+    assert all(f'MODE == "{mode}"' in _PAGE_PROBE for mode in ("words", "tips", "case")) and '"metaRows()"' in _PAGE_PROBE
 
 
 @ui_only
@@ -7215,8 +7267,8 @@ def test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view(tmp
     (catchBoot, before the page's scripts), reads as tests/fixtures/page_words_english_boots.json's, each text node as drawn;
     each CSS word of tests/fixtures/css_words_english.json, read on its host (a warning card, a held chart: one made for the
     reading where the page has none) through its computed content and the pseudo-element's computed text-transform, draws the
-    record's words; and nothing the words tests measure runs past its room (words_problems). Skips when Windows asks for
-    reduced motion (no boot plays)."""
+    record's words; and nothing the words tests measure runs past its room (words_problems). Where Windows asks for reduced
+    motion no boot plays: the CSS words are judged, then the test skips (the boot not judged, boots_played)."""
     server, settings = held_server(tmp_path, monkeypatch, look, "en", scenario="critical", catch_boot=True, update_demo="ok")
     server.start()
     try:
@@ -7225,12 +7277,12 @@ def test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view(tmp
     finally:
         server.stop()
         settings.close()
-    caught = results[0]["caught"] or {}
-    if not caught.get("frame") and caught.get("reduced"):
-        pytest.skip("Windows asks for reduced motion here: no boot plays")
     assert [result["page"] for result in results] == ["boot", *WORDS_PAGES]
+    results, unplayed = boots_played(results)
     problems = words_problems(look, "en", results)
     assert not problems, f"{look}: " + "; ".join(problems[:20])
+    if unplayed:
+        pytest.skip("Windows asks for reduced motion here: no boot played, so the CSS words alone were judged")
 
 
 @ui_only
@@ -7242,7 +7294,9 @@ def test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view(tmp_path:
     English's, silent, where the language has none: French's chips here are FRENCH_TEST_WORDS, two words each). In WebView2,
     at each of the three windows (a fresh window each, so each plays the boot): every word element of the look's boot inside
     its room, and on Overview, Limits and Settings in the critical scenario with a release on offer each CSS word drawn inside
-    its room and its box, a chip and a plate on one line (words_problems). Skips when Windows asks for reduced motion."""
+    its room and its box, a chip and a plate on one line, outside English night_city's boot heading written long wrapping
+    inside its room and a warning or critical Limits card's note on a line of its own (words_problems). Where Windows asks
+    for reduced motion no boot plays: the CSS words are judged, then the test skips (the boots not judged, boots_played)."""
     server, settings = held_server(tmp_path, monkeypatch, look, lang, scenario="critical", catch_boot=True, update_demo="ok",
                                    words={"fr": FRENCH_TEST_WORDS})
     server.start()
@@ -7251,11 +7305,12 @@ def test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view(tmp_path:
     finally:
         server.stop()
         settings.close()
-    if any(not (r["caught"] or {}).get("frame") and (r["caught"] or {}).get("reduced") for r in results if r["page"] == "boot"):
-        pytest.skip("Windows asks for reduced motion here: no boot plays")
     assert [r["page"] for r in results] == ["boot", *WORDS_PAGES] * len(OVERFLOW_SIZES)
+    results, unplayed = boots_played(results)
     problems = words_problems(look, lang, results)
     assert not problems, f"{look}-{lang}: " + "; ".join(problems[:20])
+    if unplayed:
+        pytest.skip("Windows asks for reduced motion here: no boot played, so the CSS words alone were judged")
 
 
 @ui_only

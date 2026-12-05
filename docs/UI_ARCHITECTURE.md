@@ -684,15 +684,17 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   month names in natural case, `Wed`, `Oct`; other languages' `Intl` names are natural already; `make(locale)` is byte for
   byte as before), `lookUpper(text, lang)` a word it sets in capitals (as written in Gates, `FMT.upper` elsewhere), and
   `labelCase(text, name)` English's identity text from the data layer (a limit's label, a kind's words, a plan, the
-  pipeline's plan, a velocity code, an unknown accent's letters): its first letter up and the rest down by English's rule
-  through the formats, a word of the limit's scope name with a capital after its first letter kept as given (`API weekly`,
-  `GitHub weekly`), a K, M, B or T straight after digits kept (`Sonnet 1M`). Model, surface and tool rows show their names
-  as given (`WebFetch`). Attributes keep today's capitals (the owner, 2026-12-04): the date helpers and `fmtRemain` take
-  `attr`, and a dated chart tip is built twice in Gates, its `aria-label` in today's capitals and `data-tip-look` in Gates'
-  case, which the tooltip shows (`bind`'s `textOf`: `data-tip`, then `data-tip-look`, then `aria-label`). `charts.js` reads
-  the look at each draw (`MonitorCharts.setLook`: its months, weekdays, January and the calendar legend). The status line is
-  written once, as stored, in every look (`S.status` is `{html, lang, error}`; no `syncStatus`), so Gates' English shows
-  names and Python's text with their own capitals (`Saved Night City`, `NoneType None`: the owner's change, 2026-12-04,
+  pipeline's plan, a velocity code, an unknown window's id or accent's letters): its first letter up and the rest down by
+  English's rule through the formats, a word of the limit's scope name with a capital after its first letter kept as given
+  (`API weekly`, `GitHub weekly`; the name as the data gives it, so a legacy codename's scope, which the data layer
+  title-cases, keeps none: `seven_day_api` reads `Api weekly`), a K, M, B or T straight after digits kept (`Sonnet 1M`).
+  Model, surface and tool rows show their names as given (`WebFetch`). Attributes keep today's capitals (the owner,
+  2026-12-04): the date helpers and `fmtRemain` take `attr`, and a dated chart tip is built twice in Gates, its
+  `aria-label` in today's capitals and `data-tip-look` in Gates' case, which the tooltip shows (`bind`'s `textOf`:
+  `data-tip`, then `data-tip-look`, then `aria-label`). `charts.js` reads the look at each draw (`MonitorCharts.setLook`:
+  its months, weekdays, January and the calendar legend). The status line is written once, as stored, in every look
+  (`S.status` is `{html, lang, error}`; no `syncStatus`), so Gates' English shows names and Python's text with their own
+  capitals (`Saved Night City`, `NoneType None`: the owner's change, 2026-12-04,
   `tests/fixtures/gates_status_approved.json`). The brand is stored `Claude Usage Monitor` and `// Onboard Computer`
   (`shell.brand.mark`; `nostromo`'s `.nm-brand` sets capitals, as `night_city`'s did), and the server marks it `lang="en"
   translate="no"` on another language's page, so a Turkish page draws no dotted İ in it. The sidebar's three letters
@@ -1494,7 +1496,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `tests/page_words.js --record-gates-tips` (`gates_tips_english.json`: every chart item's and tile's aria-label, data-tip
   and tooltip in Gates' views of the main, more and statistics records). `--boots --catalog <page.json>` draws the boots on
   a page in another language, `css_case.js --vars <sheet>` reads the words through a words sheet, and `--gates-tips`
-  prints each target's `data-tip-look` too. The owner's change to Gates' status line (M1-M3) is
+  also counts the targets that carry `data-tip-look` (`tipLooks`: in Gates' views, and none in the other looks). The
+  owner's change to Gates' status line (M1-M3) is
   `tests/fixtures/gates_status_approved.json`, which the record tests, the forms capitals judge and the stand-in read. The
   English scan's dashboard half also judges the words sheet and the boots in the pseudo-locale (`theme_words_english`).
   The stand-in's `words` step (`page_checks.js`: `catchBoot()` before the page's scripts keeps the boot at its record's
@@ -1511,7 +1514,10 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   French's chips two made-up words each: the boot and the CSS words at the three windows, `words_problems`),
   `test_gates_chart_tooltips_read_as_today_in_the_real_web_view` (every chart item hovered: the tooltip shows the item's
   tip, a dated one its label in Gates' case) and `test_a_french_gates_page_reads_in_one_case_in_the_real_web_view` (no
-  month or weekday name in capitals; `oneCase()`). They skip where Windows asks for reduced motion (no boot plays).
+  month or weekday name in capitals; `oneCase()`). Where Windows asks for reduced motion no boot plays: the two words
+  tests judge the CSS words, then skip (`boots_played`). Outside English the words step and the overflow test also write
+  `night_city`'s boot heading and link name far longer than their room (`catchBoot()`'s `stress`: they must wrap inside
+  it) and read where a warning or critical Limits card's note sits (`metaRows()`: on a line of its own).
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95
   and Gates since #96) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating

@@ -177,12 +177,15 @@
 //   words   Each look's boot at each size in each language, the page opened with motion on and catchBoot() (page_checks.js)
 //           before the page's scripts: the frame its record keeps (nostromo's once typed, night_city's at access granted,
 //           gates' before it leaves), every word element of the boot inside its room (the box that cuts it, else the boot's
-//           panel and the window: WORD_TOLERANCE), and in English its words as drawn equal to
+//           panel and the window: WORD_TOLERANCE), outside English night_city's heading and link name written far longer
+//           than their room wrapping inside it (catchBoot's stress), and in English its words as drawn equal to
 //           tests/fixtures/page_words_english_boots.json's. Then the CSS words of the looks that draw them (WORDS_DRAWN): the
 //           warning and critical scenarios' chips on Overview and Limits, Settings' chosen theme, a field's error (the forms
 //           record's field-cap-high), the charts held before their reports (Overview, Cost, History: the reports never
 //           answered) and the update banner, at each size: each word inside its room, its host and its box (a card, the
-//           banner, the theme card, the header bar, the nav), a chip or a plate on one line (wordHosts()); in English each
+//           banner, the theme card, the header bar, the nav), a chip or a plate on one line (wordHosts()); outside English a
+//           warning or critical card of a page grid with a chip after its name has its note on a line of its own (metaRows(),
+//           Limits; a look that draws the chip must show one such card, NOTE_ROWS); in English each
 //           word of tests/fixtures/css_words_english.json read as drawn (readWords(): computed content through the
 //           pseudo-element's text-transform) equals the record's. A word a look draws that no view showed fails.
 //   rooms   also night_city's chips (chip, chipCrit: on the Overview's limit cards, each made warning or critical for the
@@ -2118,10 +2121,14 @@ const WORD_TOLERANCE = 0.5;                  // px a word may run past its room 
 // The CSS words each look draws (by WORD_HOSTS' names), which the step must find drawn somewhere in its views.
 const WORDS_DRAWN = { nostromo: ['chart'], night_city: ['chip', 'active', 'update', 'brand', 'nav-top', 'nav-bottom', 'error', 'chart'] };
 WORDS_DRAWN.edgerun = WORDS_DRAWN.night_city;
+// The looks whose warning and critical cards on a page grid (Limits) draw a chip after the name: some view must read one
+// with its note (metaRows()), and the boots whose heading is written long outside English (catchBoot's stress).
+const NOTE_ROWS = ['night_city', 'edgerun'];
 
 /* A look's boot in a language at a size: the page opened afresh with motion (a new session: the boot is due) and catchBoot()
  * before the page's scripts; its kept frame (bootCaught()). Every word element of the boot inside its room (WORD_TOLERANCE),
- * and in English the frame's words as drawn equal the boots record's. */
+ * outside English each element written long (the frame's stress: night_city's heading, and its link name where it shows) on
+ * more than one line and inside its room, and in English the frame's words as drawn equal the boots record's. */
 async function bootView(browser, server, lang, look, size) {
   const where = `words/${lang}/${look}/boot/${sizeName(size)}`;
   const { context, page, errors } = await openPage(browser, server, look, 'overview', { size, reduced: false, wait: false, init: [CHECKS.catchBoot] });
@@ -2138,8 +2145,15 @@ async function bootView(browser, server, lang, look, size) {
       }
       if (!frame.words.length) { fail(`${where}: no word element of the boot was measured`); }
       frame.words.filter((w) => w.past > WORD_TOLERANCE).forEach((w) => fail(`${where}: ${w.sel} "${w.text.slice(0, 60)}" runs ${w.past} px past its room`));
+      if (lang !== 'en') {
+        frame.stress.filter((w) => w.lines < 2 || w.past > WORD_TOLERANCE).forEach((w) =>
+          fail(`${where}: ${w.sel} written long takes ${w.lines} line(s) and runs ${w.past} px past its room (it wraps inside it)`));
+        if (frame.theme === 'night_city' && !frame.stress.some((w) => w.sel === '.nc-b-title')) {
+          fail(`${where}: the heading was not written long`);
+        }
+      }
     }
-    result.words[where] = frame ? { words: frame.words.length, lines: frame.words.map((w) => w.lines) } : null;
+    result.words[where] = frame ? { words: frame.words.length, lines: frame.words.map((w) => w.lines), stress: frame.stress } : null;
   } catch (e) {
     fail(`${where}: ${String(e).split('\n')[0]}`);
   }
@@ -2182,7 +2196,14 @@ async function wordsView(browser, server, lang, look, state, hash, opts, seen) {
         if (w.past > 1) { fail(`${what}: its box's content runs ${w.past} px past it`); }
         if (w.one && w.lines !== null && w.lines > 1) { fail(`${what}: takes ${w.lines} lines (it keeps one)`); }
       });
-      result.words[where] = found;
+      const rows = await page.evaluate(CHECKS.metaRows);
+      rows.forEach((row) => {
+        (seen[look] = seen[look] || new Set()).add('note row');
+        if (lang !== 'en' && !row.own) {
+          fail(`${where}: ${row.at}'s note sits beside its name (${row.by} px from its foot; it takes a line of its own)`);
+        }
+      });
+      result.words[where] = rows.length ? { hosts: found, rows } : found;
     }
   } catch (e) {
     fail(`${at}: ${String(e).split('\n')[0]}`);
@@ -2215,10 +2236,12 @@ async function wordsLook(browser, server, lang, look, scenario, seen) {
   }
 }
 
-/* Each look that draws CSS words drew every one of them in some view of the step. */
+/* Each look that draws CSS words drew every one of them in some view of the step, and a look of NOTE_ROWS showed a warning or
+ * critical card of a page grid with its note ('note row', metaRows()). */
 function judgeWordsSeen(lang, seen) {
   LOOKS.filter((look) => WORDS_DRAWN[look]).forEach((look) => {
-    const missing = WORDS_DRAWN[look].filter((word) => !(seen[look] && seen[look].has(word)));
+    const want = WORDS_DRAWN[look].concat(NOTE_ROWS.includes(look) ? ['note row'] : []);
+    const missing = want.filter((word) => !(seen[look] && seen[look].has(word)));
     if (missing.length) { fail(`words/${lang}/${look}: never drawn in the step's views: ${missing.join(', ')}`); }
   });
 }

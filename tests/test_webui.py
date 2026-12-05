@@ -2793,7 +2793,7 @@ def test_the_update_lines_record_is_whole() -> None:
 def test_the_update_lines_render_todays_english(checks: dict[str, Any]) -> None:
     """#87's case rule for the update lines (#97): each update button's answer, through the page's real click paths, is its
     catalog key's sentence in natural case, which is what the Gates theme showed before the move (and shows, as written:
-    test_gates_js_changes_no_word_and_no_title), and in English's capitals, which Nostromo and Night City set by CSS
+    test_gates_js_changes_no_word_and_no_title), and in English's capitals, which nostromo and night_city set by CSS
     (test_the_update_texts_take_their_capitals_from_css_in_every_look), it is the line they showed."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     said = checks["updateSaid"]
@@ -6259,7 +6259,7 @@ def test_the_status_line_is_one_sentence_each_time(checks: dict[str, Any]) -> No
 @ui_only
 def test_the_status_line_is_written_once_in_every_look(checks: dict[str, Any]) -> None:
     """#101 (replaces #100's review's rewrite on a look change): the status line is written once, as said, and reads the same
-    in every look: said in Gates it is the line said in Night City, and a look that changes under it never writes it again
+    in every look: said in gates it is the line said in night_city, and a look that changes under it never writes it again
     (Settings' next sync leaves what is there), in English and in another language. The line the page keeps (S.status) is
     the line and whether it is an error, with no look of its own."""
     relook = checks["forms100"]["relook"]
@@ -7895,15 +7895,15 @@ def test_every_key_the_theme_scripts_and_the_words_sheet_read_is_in_english() ->
         theme_word_keys('word("page." + part)')
 
 
-# Overseer's 10 boot keys (#81's boot, owner on #101, 2026-12-04): in en.json now so the translations take them in one pass, read
-# by nothing until #81 builds Overseer's boot. #81 takes them out of this allowance as its boot reads them.
+# overseer's 10 boot keys (#81's boot, owner on #101, 2026-12-04): in en.json now so the translations take them in one pass, read
+# by nothing until #81 builds overseer's boot. #81 takes them out of this allowance as its boot reads them.
 OVERSEER_BOOT_KEYS = tuple(f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "denied", "in_place",
                                                                      "accepted", "words", "answer", "guesses"))
 
 
 def test_every_page_word_key_is_read_but_overseers_boot_keys_until_81() -> None:
     """#101: each key of a theme's own words (page.<theme id>.*) is read: by app.js (a literal key), by a theme script
-    (theme_word_keys) or by the words sheet (i18n.PAGE_CSS_WORDS). Overseer's boot keys are the one allowance (#81's, read by
+    (theme_word_keys) or by the words sheet (i18n.PAGE_CSS_WORDS). overseer's boot keys are the one allowance (#81's, read by
     nothing until #81 builds the boot): none of them is read yet, so #81 takes each out of OVERSEER_BOOT_KEYS as it reads it."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     page_keys = {key for key in english if key.startswith("page.")}
@@ -7914,7 +7914,7 @@ def test_every_page_word_key_is_read_but_overseers_boot_keys_until_81() -> None:
 
 
 def test_overseers_boot_words_follow_their_list_rules() -> None:
-    """#101 (owner, 2026-12-04; #81's boot): Overseer's 10 boot keys are in en.json, each with its note, stored in capitals and
+    """#101 (owner, 2026-12-04; #81's boot): overseer's 10 boot keys are in en.json, each with its note, stored in capitals and
     NFC. The word list is eleven words of one length, none twice, each of six letters at most (a slot's place plus the word's
     length is at most 12, and the demo's slots start as late as 6), with one space between each; the code is one of them, and
     so are the three guesses, the last of which is the code and the first two not. The name keeps a {version}; the in-place
@@ -8061,7 +8061,7 @@ def test_englishs_natural_formats_are_its_capitals() -> None:
 @ui_only
 def test_a_gates_page_in_another_language_writes_each_chart_label_in_one_case(checks: dict[str, Any]) -> None:
     """#101: on a French, Spanish or Turkish page whose catalog has none of the charts' words, Gates writes each chart label as
-    the formats and the catalog give it, and Nostromo the same labels in the language's capitals: the daily chart's dates,
+    the formats and the catalog give it, and nostromo the same labels in the language's capitals: the daily chart's dates,
     Today and Avg, the calendar's months, weekdays and legend, the matrix's weekdays, the monthly bars' months, Limits' hours,
     days and Now. Each Gates month and weekday is Intl's own name as Intl writes it ("janv.", "lun."), never in capitals: before
     #101 gates.js left another language's capitals as they were (LUN., JANV.) and only set English's in sentence case."""
@@ -8085,9 +8085,9 @@ def test_a_gates_page_in_another_language_writes_each_chart_label_in_one_case(ch
 @ui_only
 def test_gates_keeps_a_french_month_and_a_turkish_capital_whole(checks: dict[str, Any]) -> None:
     """#101: Cost's cycle range on a Gates page is the formats' own text in the catalog's span (format.span: English's
-    "{start} - {end}" while French has none of its own): "1 déc. - 1 janv." in French where Nostromo writes "1 DÉC. - 1
+    "{start} - {end}" while French has none of its own): "1 déc. - 1 janv." in French where nostromo writes "1 DÉC. - 1
     JANV."; English's "Dec 1 - Jan 1" in Gates, "DEC 1 - JAN 1" elsewhere. A Turkish catalog's word with a dotted capital is
-    shown as stored in Gates ("İleri", never a small i with a combining dot), in Turkish capitals in Nostromo ("İLERİ")."""
+    shown as stored in gates ("İleri", never a small i with a combining dot), in Turkish capitals in nostromo ("İLERİ")."""
     found = checks["gates101"]
     assert found["range"] == {"fr-gates": "1 déc. - 1 janv.", "fr-nostromo": "1 DÉC. - 1 JANV.", "es-gates": "1 dic - 1 ene",
                               "es-nostromo": "1 DIC - 1 ENE", "tr-gates": "1 Ara - 1 Oca", "tr-nostromo": "1 ARA - 1 OCA",
@@ -8103,9 +8103,11 @@ def test_the_label_rule_is_for_englishs_identity_text_only(checks: dict[str, Any
     """#101: Gates shows English's identity labels (the data layer's capitals: a limit's label, a plan's name, the guard's over
     label, a kind with no words) by labelCase: the first letter upper and the rest lower, but a magnitude after its digits
     (Sonnet 1M) and each word of the limit's name that has a capital after its first letter, as the data gave it (API, GitHub:
-    never "Api weekly"). Nostromo shows them as the data gives them, in capitals. The attributes that say a label (the Limits
+    never "Api weekly"). nostromo shows them as the data gives them, in capitals. The attributes that say a label (the Limits
     card's name) keep today's capitals in every look. On a French page a catalog word and a name are never re-cased (a French
-    tag with an acronym, a name with inner capitals); only English's identity text is."""
+    tag with an acronym, a name with inner capitals); only English's identity text is. An id no table words (made up: the
+    windows table's row and a colour button's three letters) is labelCase's in gates and in capitals in night_city and
+    nostromo; an id's acronym with no name to keep it by is lowered (Api_week)."""
     rule = checks["gates101"]["rule"]
     assert rule["gates"]["tags"] == {"fable": "Fable weekly", "api": "API weekly", "github": "GitHub weekly", "sonnet": "Sonnet 1M weekly",
                                      "surface": "Claude_code weekly", "session": "Session", "kind": "Weekly api thing"}
@@ -8123,6 +8125,10 @@ def test_the_label_rule_is_for_englishs_identity_text_only(checks: dict[str, Any
         assert rule[look]["over"] == {"api": "API : semaine", "code": "Claude Code : semaine"}, look
     assert rule["frGates"]["tags"]["kind"] == "Weekly api thing" and rule["frNostromo"]["tags"]["kind"] == "WEEKLY API THING"
     assert rule["frGates"]["plans"] == rule["gates"]["plans"] and rule["frNostromo"]["plans"] == rule["nostromo"]["plans"]
+    unknown = checks["gates101"]["unknown"]
+    assert unknown["gates"] == {"windows": {"fortnight": "Fortnight", "api_week": "Api_week"}, "accent": "Cya"}
+    for look in ("night_city", "nostromo"):
+        assert unknown[look] == {"windows": {"fortnight": "FORTNIGHT", "api_week": "API_WEEK"}, "accent": "CYA"}, look
 
 
 def test_the_sidebars_colour_words_are_stored_as_gates_shows_them() -> None:

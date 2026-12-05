@@ -58,12 +58,16 @@
  *   wordHosts(hosts)   #101: each CSS word drawn now (WORD_HOSTS): its words as drawn, lines, widest word against its room,
  *                      how far its host and its box run past
  *   catchBoot()        #101: run before the page's scripts, keeps the boot at the frame its record keeps; bootCaught() gives
- *                      it, with each word element of the boot measured against its room
+ *                      it, with each word element of the boot measured against its room, and outside English night_city's
+ *                      heading and link name each written long, read and put back (stress)
+ *   metaRows()         #101: each warning or critical card of a page grid that draws a severity chip after its name: where its
+ *                      note (.nm-meta-t) sits against its name
  *   gatesTips()        #101: every chart item and tile hovered: its aria-label, data-tip, data-tip-look and the tooltip shown
  *   oneCase()          #101: the page's month and weekday names in #main as Intl writes them and in capitals
  *
  * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(), and the guard boxes' test guardStress();
- * #101's read readWords(), wordHosts(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and oneCase();
+ * #101's read readWords(), wordHosts(), metaRows(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and
+ * oneCase();
  * header(), meterStress(), burnStress(), navStress(), sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
  * states, or compare with a record made in headless Chromium).
  */
@@ -1301,17 +1305,22 @@ function wordHosts(hosts) {
  * granted (when .nc-b-grant takes is-on), gates' before it leaves (when .g-boot takes is-out). The frame (bootCaught()):
  * {theme, text: each text node as drawn (its element's computed text-transform), words: each word element of the boot with
  * its words as drawn, its language, how many lines its words take and how far they run past their room (the box that cuts
- * them, else the boot's panel, else the window): [{sel, text, lang, lines, past}]}. */
+ * them, else the boot's panel, else the window): [{sel, text, lang, lines, past}], stress: outside English, each element
+ * of the look's stress list shown (night_city's heading and link name, which wrap there) with words far longer than its
+ * room added (LONG), measured the same way and put back, one at a time: [{sel, lines, past}]}. */
 function catchBoot() {
   if (window.__bootCatch) { return; }
   var state = window.__bootCatch = { frame: null, began: false };
   var BOOTS = [
     ["nostromo", "#boot", function (o) { return o.classList.contains("is-done"); }, "#boot",
-      ["#boot-text", "#boot-text > :not(.nm-boot-cur)"]],
+      ["#boot-text", "#boot-text > :not(.nm-boot-cur)"], []],
     ["night_city", ".nc-boot", function (o) { var g = o.querySelector(".nc-b-grant"); return !!g && g.classList.contains("is-on"); }, ".nc-b-pan",
-      [".nc-b-head .nc-b-plate", ".nc-b-title", ".nc-b-rev", ".nc-b-log .ln", ".nc-b-side .mh", ".nc-b-lab", ".nc-b-grant .nc-b-plate", ".nc-b-grant .tag"]],
-    ["gates", ".g-boot", function (o) { return o.classList.contains("is-out"); }, ".g-boot", [".g-b-title", ".g-b-status"]]
+      [".nc-b-head .nc-b-plate", ".nc-b-title", ".nc-b-rev", ".nc-b-log .ln", ".nc-b-side .mh", ".nc-b-lab", ".nc-b-grant .nc-b-plate", ".nc-b-grant .tag"],
+      [".nc-b-title", ".nc-b-rev"]],
+    ["gates", ".g-boot", function (o) { return o.classList.contains("is-out"); }, ".g-boot", [".g-b-title", ".g-b-status"], []]
   ];
+  // twenty words of eight letters: far wider than any boot's panel, each word narrower than its line
+  var LONG = new Array(21).join(" Wxyzabcd");
   var shownIn = function (text, tt) { return tt === "uppercase" ? text.toUpperCase() : tt === "lowercase" ? text.toLowerCase() : text; };
   var drawn = function (root) {
     var text = "";
@@ -1333,38 +1342,55 @@ function catchBoot() {
     }
     return panel;
   };
+  // an element's runs of ink (not white space, which pre-wrap lets hang past a line's end) as drawn: how many lines they take
+  // and how far they run past its room; null when none is drawn
+  var measured = function (el, panel) {
+    var rects = [];
+    var walk = function (n) {
+      if (n.nodeType === 1) { Array.prototype.forEach.call(n.childNodes, walk); return; }
+      if (n.nodeType !== 3) { return; }
+      var run = /\S+/g;
+      var m;
+      while ((m = run.exec(n.data))) {
+        var range = document.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        Array.prototype.forEach.call(range.getClientRects(), function (r) { if (r.width > 0) { rects.push(r); } });
+      }
+    };
+    walk(el);
+    if (!rects.length) { return null; }
+    var clip = inner(clipOf(el, panel));
+    var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
+    var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
+    var tops = [];
+    rects.forEach(function (r) { if (!tops.some(function (t) { return Math.abs(t - r.top) < 2; })) { tops.push(r.top); } });
+    return { lines: tops.length, past: +Math.max(0, right - Math.min(clip.right, window.innerWidth), clip.left - left).toFixed(1) };
+  };
   var frame = function (boot, overlay) {
     var panel = overlay.querySelector(boot[3]) || overlay;
     var words = [];
     boot[4].forEach(function (sel) {
       Array.prototype.forEach.call(overlay.querySelectorAll(sel), function (el) {
-        // each run of ink (not white space, which pre-wrap lets hang past a line's end) as drawn
-        var rects = [];
-        var walk = function (n) {
-          if (n.nodeType === 1) { Array.prototype.forEach.call(n.childNodes, walk); return; }
-          if (n.nodeType !== 3) { return; }
-          var run = /\S+/g;
-          var m;
-          while ((m = run.exec(n.data))) {
-            var range = document.createRange();
-            range.setStart(n, m.index);
-            range.setEnd(n, m.index + m[0].length);
-            Array.prototype.forEach.call(range.getClientRects(), function (r) { if (r.width > 0) { rects.push(r); } });
-          }
-        };
-        walk(el);
-        if (!rects.length) { return; }
-        var clip = inner(clipOf(el, panel));
-        var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
-        var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
-        var tops = [];
-        rects.forEach(function (r) { if (!tops.some(function (t) { return Math.abs(t - r.top) < 2; })) { tops.push(r.top); } });
+        var m = measured(el, panel);
+        if (!m) { return; }
         var marked = el.closest("[lang]");
-        words.push({ sel: sel, text: drawn(el), lang: marked ? marked.getAttribute("lang") : null, lines: tops.length,
-          past: +Math.max(0, right - Math.min(clip.right, window.innerWidth), clip.left - left).toFixed(1) });
+        words.push({ sel: sel, text: drawn(el), lang: marked ? marked.getAttribute("lang") : null, lines: m.lines, past: m.past });
       });
     });
-    return { theme: boot[0], text: drawn(overlay), words: words };
+    var out = { theme: boot[0], text: drawn(overlay), words: words, stress: [] };
+    if (!/^en(-|$)/i.test(document.documentElement.lang || "")) {
+      boot[5].forEach(function (sel) {
+        var el = overlay.querySelector(sel);
+        if (!el || !el.getClientRects().length) { return; }
+        var added = document.createTextNode(LONG);
+        el.appendChild(added);
+        var m = measured(el, panel);
+        el.removeChild(added);
+        if (m) { out.stress.push({ sel: sel, lines: m.lines, past: m.past }); }
+      });
+    }
+    return out;
   };
   var look = function () {
     if (state.frame) { return; }
@@ -1417,6 +1443,25 @@ function oneCase() {
   return out;
 }
 
+/* #101: each warning or critical card of a page grid (.nm-pgrid: the pages but the Overview) whose look draws a word after its
+ * name (the title row's ::after: night_city's severity chip) and whose title row holds a note (.nm-meta-t): how far the note's
+ * top sits below its name's foot (by) and whether it is on a line of its own (own: its top past the name's middle, as a look's
+ * line boxes may overlap by a px or two; outside English night_city gives it one, so the chip never moves it): [{at, own, by}]. */
+function metaRows() {
+  var out = [];
+  var rows = document.querySelectorAll("#main .nm-pgrid > :is(.nm-card.is-warn, .nm-card.is-crit) > .nm-card-in > .nm-card-t");
+  Array.prototype.forEach.call(rows, function (row) {
+    var meta = row.querySelector(":scope > .nm-meta-t");
+    var name = row.querySelector(":scope > :is(.nm-ttl, .nm-tag)");
+    var word = /^\s*"((?:[^"\\]|\\.)*)"/.exec(getComputedStyle(row, "::after").content);     // none or normal: no word
+    if (!meta || !name || !meta.getClientRects().length || !word || !/\p{L}/u.test(word[1])) { return; }
+    var m = meta.getBoundingClientRect(), n = name.getBoundingClientRect();
+    out.push({ at: (row.closest("[data-card]") || row).getAttribute("data-card"), own: m.top >= (n.top + n.bottom) / 2,
+      by: +(m.top - n.bottom).toFixed(1) });
+  });
+  return out;
+}
+
 /* The boot catchBoot() kept, and whether one began and whether the page asks for reduced motion (no boot plays then). */
 function bootCaught() {
   var state = window.__bootCatch || null;
@@ -1432,6 +1477,6 @@ if (typeof module !== "undefined") {
     readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress,
     sentenceStress: sentenceStress, GUARD_WORD: GUARD_WORD, guardStress: guardStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
     EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS, formChecks: formChecks,
-    readWords: readWords, WORD_HOSTS: WORD_HOSTS, wordHosts: wordHosts, catchBoot: catchBoot, bootCaught: bootCaught, gatesTips: gatesTips,
+    readWords: readWords, WORD_HOSTS: WORD_HOSTS, wordHosts: wordHosts, metaRows: metaRows, catchBoot: catchBoot, bootCaught: bootCaught, gatesTips: gatesTips,
     oneCase: oneCase };
 }

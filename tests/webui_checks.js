@@ -3351,13 +3351,13 @@ const themeState = (id, variant) => {
       }
     }
   }
-  // a Turkish catalog's own words with a dotted capital (made up here): Gates keeps them as stored, Nostromo in Turkish capitals
+  // a Turkish catalog's own words with a dotted capital (made up here): gates keeps them as stored, nostromo in Turkish capitals
   const TURKISH_WORDS = { "chart.calendar.less": "İz", "chart.calendar.more": "İleri", "overview.daily.today": "Bugün" };
   out.gates101.turkish = { gates: labels(pageIn(FORMS_TURKISH, TURKISH_WORDS, "gates")), nostromo: labels(pageIn(FORMS_TURKISH, TURKISH_WORDS, "nostromo")) };
   out.gates101.range["en-gates"] = pageIn(FORMS_ENGLISH, {}, "gates").rangeText("2026-12-01T12:00:00Z", "2027-01-01T12:00:00Z");
   out.gates101.range["en-nostromo"] = pageIn(FORMS_ENGLISH, {}, "nostromo").rangeText("2026-12-01T12:00:00Z", "2027-01-01T12:00:00Z");
 
-  // the label rule: English's identity labels in Gates, the same in Nostromo, and the attributes that say them
+  // the label rule: English's identity labels in gates, the same in nostromo, and the attributes that say them
   const LIMITS = {
     fable: { label: "FABLE WEEKLY", scope_model: "Fable" }, api: { label: "API WEEKLY", scope_model: "API" },
     github: { label: "GITHUB WEEKLY", scope_model: "GitHub" }, sonnet: { label: "SONNET 1M WEEKLY", scope_model: "Sonnet 1M" },
@@ -3386,6 +3386,16 @@ const themeState = (id, variant) => {
     gates: rule(pageIn(FORMS_ENGLISH, {}, "gates")), nostromo: rule(pageIn(FORMS_ENGLISH, {}, "nostromo")),
     frGates: rule(pageIn(FORMS_FRENCH, FRENCH_LIMITS, "gates")), frNostromo: rule(pageIn(FORMS_FRENCH, FRENCH_LIMITS, "nostromo")),
   };
+  // ids no table words (made up here: the branches are defensive, as WINDOW_ORDER is the server's windows and gates' accents are
+  // all in ACCENT_SHORT): the windows table's row label and a colour button's three letters, by labelCase in gates, in capitals
+  // in night_city (which shows an accent's three letters) and nostromo; "api_week" has an acronym but no name to keep it by
+  const unknown = (P) => ({
+    windows: Object.fromEntries(["fortnight", "api_week"].map((id) =>
+      [id, unesc((/<td class="lead"[^>]*>([^<]*)<\/td>/.exec(P.windowRow(id, { start: null, end: null, tokens: {} })) || [])[1])])),
+    accent: P.accentShortLine("cyan").text,
+  });
+  out.gates101.unknown = { gates: unknown(pageIn(FORMS_ENGLISH, {}, "gates")), night_city: unknown(pageIn(FORMS_ENGLISH, {}, "night_city")),
+    nostromo: unknown(pageIn(FORMS_ENGLISH, {}, "nostromo")) };
 }
 
 async function forms100() {

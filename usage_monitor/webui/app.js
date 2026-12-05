@@ -7789,7 +7789,7 @@
       detailHtml: detailHtml, supportersReason: supportersReason, exportReason: exportReason, taglineLine: taglineLine, FMT: FMT,
       // Gates' case without gates.js (#101)
       FMT_N: FMT_N, lookFmt: lookFmt, lookUpper: lookUpper, labelCase: labelCase, lookTip: lookTip, lookWeekdays: lookWeekdays,
-      pipelinePlan: pipelinePlan
+      pipelinePlan: pipelinePlan, accentShortLine: accentShortLine
     };
     return;
   }
