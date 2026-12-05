@@ -24,7 +24,7 @@
 //   --scenarios a,b     the dev server's scenarios the widths step shows (default normal,warning,critical,stale)
 //   --routed a,b        the states the probe makes by answering the page itself (default status-offline,link-lost,
 //                       reports-failed,reports-stale; "none": none)
-//   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift by default
+//   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift,words by default
 //   --pages a,b         the pages the steps open (default every one a step has: overview,limits,cost,efficiency,history,
 //                       settings,about, and help: the sign-in help, which #100's steps show on Limits)
 //   --shots all|narrow|none   which views of the widths step are shot (default narrow: the narrowest size; all: every size)
@@ -124,7 +124,7 @@
 //           (decision 2: the same set in every look and size) and every text with its x, y and class. #99's review: charts.js's
 //           own words and the tool mix's other row (Efficiency again, with more tools than it names) in the language they come
 //           from (lang="en" where English stands in), none marked in English; Gates' calendar legend "Less" and "More" in
-//           English's words and in capitals in a translation (gates.js re-cases English's words only, #101's).
+//           each language's words as its catalog writes them (#101: Gates writes what the page stores).
 //   caps    also the three pages: their CSS_CAPS (Cost's facts, the segments, the windows table's row labels and "Not open",
 //           the pipeline's rows but LAST ERROR's text, the not-priced list's "None", the export line), their heading against
 //           the statistics record's live view, and the export card's lines (EXPORT_LINES, as the catalog words them) written
@@ -172,6 +172,26 @@
 //           keeps against tests/fixtures/page_words_english_python.json (text and attributes; its markup is the gated
 //           test_webui.py tests' to hold).
 //
+// #101 adds the looks' own words (the boots, gates' loading line, night_city's decoration and the ten words the stylesheets
+// draw with CSS content, now the catalog's) and Gates' case without gates.js' re-casing:
+//   words   Each look's boot at each size in each language, the page opened with motion on and catchBoot() (page_checks.js)
+//           before the page's scripts: the frame its record keeps (nostromo's once typed, night_city's at access granted,
+//           gates' before it leaves), every word element of the boot inside its room (the box that cuts it, else the boot's
+//           panel and the window: WORD_TOLERANCE), and in English its words as drawn equal to
+//           tests/fixtures/page_words_english_boots.json's. Then the CSS words of the looks that draw them (WORDS_DRAWN): the
+//           warning and critical scenarios' chips on Overview and Limits, Settings' chosen theme, a field's error (the forms
+//           record's field-cap-high), the charts held before their reports (Overview, Cost, History: the reports never
+//           answered) and the update banner, at each size: each word inside its room, its host and its box (a card, the
+//           banner, the theme card, the header bar, the nav), a chip or a plate on one line (wordHosts()); in English each
+//           word of tests/fixtures/css_words_english.json read as drawn (readWords(): computed content through the
+//           pseudo-element's text-transform) equals the record's. A word a look draws that no view showed fails.
+//   rooms   also night_city's chips (chip, chipCrit: on the Overview's limit cards, each made warning or critical for the
+//           reading), the chosen theme's chip (active) and the update banner's plate (update, on a banner made for it).
+//   record, caps  Gates' status line as the owner's change has it (tests/fixtures/gates_status_approved.json: approve101, the
+//           table the record tests read): the forms record's not-saved-capitals and #102's http-settings-refused and
+//           http-settings-theme in the Gates looks; the caps step also writes the three themes' saved lines (STATUS_LINES).
+//   charts  Gates' calendar legend: each word as its catalog writes it.
+//
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
 // Exit code 1 and "VERDICT: FAIL" when any check fails.
@@ -194,7 +214,7 @@ const LANGS = list('langs', 'en,pseudo,fr');
 const SIZES = list('sizes', '1200x780,1060x640,720x480').map((s) => s.split('x').map(Number));
 const SCENARIOS = list('scenarios', 'normal,warning,critical,stale');
 const ROUTED = list('routed', 'status-offline,link-lost,reports-failed,reports-stale');
-const STEPS = list('steps', 'widths,header,clip,caps,record,update,motion,rooms,charts,shift');
+const STEPS = list('steps', 'widths,header,clip,caps,record,update,motion,rooms,charts,shift,words');
 const SHOTS = opt('shots', 'narrow');
 const RECORD_CHARTS = opt('record-charts', '');
 const ZONE = opt('zone', 'UTC');
@@ -666,7 +686,8 @@ const CHART_LANGS = () => {
   const texts = cal ? [...cal.querySelectorAll('text.mon-t')] : [];
   if (texts.length >= 2) {                     // the legend's words are the calendar's last two texts: less, then more
     [[texts[texts.length - 2], 'chart.calendar.less'], [texts[texts.length - 1], 'chart.calendar.more']].forEach(([el, key]) => {
-      out.legend.push({ key, text: el.textContent, want: from(key), got: inLang(el) });
+      const words = (I.strings || {})[key] !== undefined ? I.strings[key] : (I.fallback || {})[key];
+      out.legend.push({ key, text: el.textContent, want: from(key), got: inLang(el), words });
     });
   }
   document.querySelectorAll('#main [data-card="tool-mix"] svg.mon-hbars g.mon-row').forEach((row) => {
@@ -682,8 +703,8 @@ const MORE_TOOLS = ['NotebookEdit', 'MultiEdit', 'BashOutput', 'KillShell', 'Exi
 
 /* charts.js's own words and the tool mix's other row in their language (#99's review): in English no chart element carries a
  * lang attribute (as 12245c9 drew them); in another language each of these words is in the language it comes from
- * (lang="en" where English stands in). The calendar legend in Gates: English's words "Less" and "More" on any page
- * (gates.js re-cases them), a translation still in capitals (gates.js knows English's words only: #101's to change). */
+ * (lang="en" where English stands in). The calendar legend in Gates: each word as its catalog writes it, in that language's
+ * own case (#101: Gates writes what the page stores; the other looks set the legend in capitals). */
 function judgeChartLangs(where, lang, look, hash, got) {
   if (lang === 'en' && got.marked) { fail(`${where}: ${got.marked} chart elements carry a lang attribute in English`); }
   if (hash === 'history' && got.legend.length !== 2) { fail(`${where}: the calendar legend not found`); }
@@ -691,13 +712,10 @@ function judgeChartLangs(where, lang, look, hash, got) {
   got.legend.concat(got.other).forEach((t) => {
     if (t.got !== t.want) { fail(`${where}: "${t.text}" (${t.key}) is in ${t.got}, its words are ${t.want}`); }
   });
-  if (look.startsWith('gates') && got.legend.length) {
-    const texts = got.legend.map((t) => t.text);
-    const english = got.legend.every((t) => t.want === 'en');          // English's words, on any page (a catalog without them)
-    const capitals = texts.every((t) => t === t.toUpperCase() && t !== t.toLowerCase());
-    if (english ? JSON.stringify(texts) !== '["Less","More"]' : !capitals) {
-      fail(`${where}: Gates' calendar legend ${JSON.stringify(texts)} (want ${english ? 'Less, More' : 'capitals, until #101'})`);
-    }
+  if (look.startsWith('gates')) {
+    got.legend.forEach((t) => {
+      if (t.text !== t.words) { fail(`${where}: Gates' calendar legend shows "${t.text}" (${t.key}), its catalog's words are "${t.words}"`); }
+    });
   }
   result.chartLangs[where] = got;
 }
@@ -1377,7 +1395,10 @@ async function updateLook(browser, server, look) {
 // legend's "more" word, the same at every width: a longer one moves the shades left). #100's, on Settings: accent (Gates' colour
 // buttons: each one's content box, ACCENT_WIDTH wide; a longer word wraps inside it) and switch (a switch's word at its least
 // width: a longer one widens the switch). The guard card's row labels have none: each row spans the card, so a label has
-// 373 px or more beside its value even at 720 x 480 (measured), and a longer one wraps there.
+// 373 px or more beside its value even at 720 x 480 (measured), and a longer one wraps there. #101's, the words night_city's
+// stylesheet draws: chip and chipCrit (the severity chip after a limit card's title on the Overview: it keeps one line), active
+// (the chip after the chosen theme's name) and update (the update banner's plate). The boots' lines wrap outside English and
+// their leaders shrink (their notes give the column), so they have no px room.
 const ROOM_KEYS = {
   nav: ['shell.nav.overview', 'shell.nav.limits', 'shell.nav.cost', 'shell.nav.efficiency', 'shell.nav.history', 'shell.nav.settings', 'shell.nav.about'],
   'meta:limit-session': ['limit.meta.session'],
@@ -1405,6 +1426,10 @@ const ROOM_KEYS = {
   accent: ['settings.theme.accent.system', 'settings.theme.accent.blue', 'settings.theme.accent.teal', 'settings.theme.accent.purple',
     'settings.theme.accent.rose', 'settings.theme.accent.orange', 'settings.theme.accent.green'],
   switch: ['settings.switch.on', 'settings.switch.off'],
+  chip: ['page.night_city.chip.warn'],
+  chipCrit: ['page.night_city.chip.crit'],
+  active: ['page.night_city.theme.active'],
+  update: ['page.night_city.update.mark'],
 };
 // The windows table's columns: which head group each one's header is in (its first column's is windows:head0), and the
 // top sessions table's number columns'.
@@ -1425,6 +1450,9 @@ async function roomsLook(browser, server, look) {
         found.facts = r.facts;
         found['facts:chip'] = r.facts.filter((f) => f.chipCaps !== null).map((f) => ({ card: f.card, room: f.chipRoom, caps: f.chipCaps }));
         found.burn = r.burn;
+        found.chip = r.chip;                     // #101: night_city's chips and the update banner's plate
+        found.chipCrit = r.chipCrit;
+        found.update = r.update;
       } else if (hash === 'limits') {
         found.meter = r.meter;
       } else if (hash === 'cost') {
@@ -1790,9 +1818,9 @@ async function formsWidthsLook(browser, server, lang, look, scenario) {
 }
 
 /* A forms region as the browser draws it against the forms record's (or #102's record's): text and attributes equal. */
-function judgeRecordRegions(where, got, want, record) {
+function judgeRecordRegions(where, got, want, record, approved) {
   for (const name of Object.keys(want)) {
-    const text = record.strings[want[name][0]];
+    const text = approved ? approved(name, record.strings[want[name][0]]) : record.strings[want[name][0]];
     const attrs = record.strings[want[name][1]];
     if (!got[name]) { fail(`${where}: no region ${name}`); continue; }
     if (got[name].text !== text) { fail(`${where}: ${name} shows ${JSON.stringify(got[name].text).slice(0, 400)}, the record ${JSON.stringify(text).slice(0, 400)}`); }
@@ -1801,6 +1829,17 @@ function judgeRecordRegions(where, got, want, record) {
   const extra = Object.keys(got).filter((n) => !want[n]);
   if (extra.length) { fail(`${where}: regions the record does not have: ${extra}`); }
 }
+
+// #101, the owner's change (Q1, 2026-12-04): Gates shows Settings' status line as written. The records keep the line gates.js
+// made; tests/fixtures/gates_status_approved.json names each case whose Gates line moved (letter case only), old for new, as the
+// record tests in tests/test_webui.py read it (M1-M3). approve101(kind, name, look) gives the judges the line Gates shows now.
+const APPROVED_101 = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'gates_status_approved.json'), 'utf8'));
+const approve101 = (kind, name, look) => (region, text) => {
+  const pair = look.startsWith('gates') && region === 'top:set-status' ? APPROVED_101[kind][name] : null;
+  if (!pair) { return text; }
+  if (text !== pair[0]) { fail(`${kind}:${name}/${look}: the record's status line ${JSON.stringify(text)} is not the approved change's old one ${JSON.stringify(pair[0])}`); }
+  return pair[1];
+};
 
 /* The forms record's case in a look, on one of its pages, answered as the record was made: every region the record keeps
  * (Settings' and About's cards, the help's parts above Overview's cards) and, on the form pages, the CSS capitals. */
@@ -1815,7 +1854,8 @@ async function formsCaseLook(browser, server, look, name, recorded, step) {
     await formsSettle(page);
     const want = FORMS_RECORD.views[name + '|' + look + '|' + recorded];
     if (!want) { fail(`${where}: the forms record has no view of it`); } else {
-      judgeRecordRegions(where, await page.evaluate(CHECKS.regions, [recorded, false, FORMS_KEPT[recorded]]), want, FORMS_RECORD);
+      judgeRecordRegions(where, await page.evaluate(CHECKS.regions, [recorded, false, FORMS_KEPT[recorded]]), want, FORMS_RECORD,
+        approve101('forms', name, look));
     }
     if (FORM_PAGES.includes(recorded)) {
       const sels = CHECKS.CSS_CAPS.filter(([, p]) => p === '*' || p === recorded).map(([sel]) => sel);
@@ -1830,13 +1870,14 @@ async function formsCaseLook(browser, server, look, name, recorded, step) {
 }
 
 /* The status lines written into Settings' line (#100: STATUS_LINES, as the catalog words them): each stored as that, which is
- * the forms record's natural English (Gates' status line of the case), shown in capitals where the look sets them. */
+ * the forms record's natural English (Gates' status line of the case, as Gates shows it since #101: approve101), shown in
+ * capitals where the look sets them. */
 function judgeStatusLines(where, look, lines, said) {
   if (!said || said.length !== lines.length) { fail(`${where}: ${said ? said.length : 0} of ${lines.length} status lines read`); return; }
   lines.forEach((line, i) => {
     const got = said[i];
     const view = FORMS_RECORD.views[line.case + '|gates-dark|settings'];
-    const gates = view && view['top:set-status'] ? FORMS_RECORD.strings[view['top:set-status'][0]] : null;
+    const gates = view && view['top:set-status'] ? approve101('forms', line.case, 'gates-dark')('top:set-status', FORMS_RECORD.strings[view['top:set-status'][0]]) : null;
     if (gates === null) { fail(`${where}: the forms record has no Gates status line of ${line.case}`); return; }
     if (got.stored !== line.text) { fail(`${where}/${line.case}: stores "${got.stored}" (want "${line.text}")`); }
     if (gates !== line.text) { fail(`${where}/${line.case}: "${line.text}" is not the record's natural English (Gates: "${gates}")`); }
@@ -1880,6 +1921,7 @@ async function formsRoomsLook(browser, server, look, found) {
     const r = await page.evaluate(CHECKS.rooms);
     found.accent = r.accent;
     found.switch = r.switch;
+    found.active = r.active;                     // #101
   } catch (e) {
     fail(`rooms/${look}/settings: ${String(e).split('\n')[0]}`);
   }
@@ -2050,7 +2092,7 @@ async function pythonRecordLook(browser, server, look) {
           // on a statistics page each chart's text is a part of its own, judged as the statistics record's (judgeStatsRegion)
           const stats = ['cost', 'efficiency', 'history'].includes(hash);
           const got = Object.fromEntries(Object.entries(await page.evaluate(CHECKS.regions, [hash, !!w.chrome, '*', stats])).filter(([region]) => kept(region)));
-          if (!stats) { judgeRecordRegions(where, got, want, PY_RECORD); } else {
+          if (!stats) { judgeRecordRegions(where, got, want, PY_RECORD, approve101('python', name, look)); } else {
             Object.keys(want).forEach((region) => judgeStatsRegion(where, region, got[region], PY_RECORD.strings[want[region][0]], PY_RECORD.strings[want[region][1]]));
             const extra = Object.keys(got).filter((region) => !want[region]);
             if (extra.length) { fail(`${where}: regions the record does not have: ${extra}`); }
@@ -2066,10 +2108,125 @@ async function pythonRecordLook(browser, server, look) {
   }
 }
 
+// ── step words (#101): the boots and the CSS words ──────────────────────────────────────────────────────────────────
+
+// English's boots and CSS words as the code at 923f04d drew them (tests/page_words.js --record-boots and tests/css_case.js
+// --record-words made them on the small DOM; tests/test_motion.py and tests/test_webui.py hold the code to them there).
+const BOOTS_RECORD = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_words_english_boots.json'), 'utf8')).boots;
+const CSS_WORDS = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'css_words_english.json'), 'utf8')).words;
+const WORD_TOLERANCE = 0.5;                  // px a word may run past its room (a rounding of the browser's)
+// The CSS words each look draws (by WORD_HOSTS' names), which the step must find drawn somewhere in its views.
+const WORDS_DRAWN = { nostromo: ['chart'], night_city: ['chip', 'active', 'update', 'brand', 'nav-top', 'nav-bottom', 'error', 'chart'] };
+WORDS_DRAWN.edgerun = WORDS_DRAWN.night_city;
+
+/* A look's boot in a language at a size: the page opened afresh with motion (a new session: the boot is due) and catchBoot()
+ * before the page's scripts; its kept frame (bootCaught()). Every word element of the boot inside its room (WORD_TOLERANCE),
+ * and in English the frame's words as drawn equal the boots record's. */
+async function bootView(browser, server, lang, look, size) {
+  const where = `words/${lang}/${look}/boot/${sizeName(size)}`;
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size, reduced: false, wait: false, init: [CHECKS.catchBoot] });
+  try {
+    await page.waitForFunction(() => !!(window.__bootCatch && window.__bootCatch.frame), null, { timeout: 15000 }).catch(() => {});
+    const caught = await page.evaluate(CHECKS.bootCaught);
+    const frame = caught.frame;
+    if (!frame) {
+      fail(`${where}: no boot was caught (began: ${caught.began}, reduced motion: ${caught.reduced})`);
+    } else {
+      if (frame.theme !== LOOK[look].settings.theme_id) { fail(`${where}: the boot caught is ${frame.theme}'s`); }
+      if (lang === 'en' && frame.text !== BOOTS_RECORD[look].text) {
+        fail(`${where}: the boot reads ${JSON.stringify(frame.text).slice(0, 300)}, the record ${JSON.stringify(BOOTS_RECORD[look].text).slice(0, 300)}`);
+      }
+      if (!frame.words.length) { fail(`${where}: no word element of the boot was measured`); }
+      frame.words.filter((w) => w.past > WORD_TOLERANCE).forEach((w) => fail(`${where}: ${w.sel} "${w.text.slice(0, 60)}" runs ${w.past} px past its room`));
+    }
+    result.words[where] = frame ? { words: frame.words.length, lines: frame.words.map((w) => w.lines) } : null;
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+/* The CSS words a view draws, at each size: each word's widest word inside its room, its host and its box (a card, the banner,
+ * the theme card, the header bar, the nav) not run past, a chip's or a plate's word on one line (wordHosts()). In English,
+ * the look's words as drawn equal the CSS words record's (readWords(), on its hosts or ones made for the reading). */
+async function wordsView(browser, server, lang, look, state, hash, opts, seen) {
+  const at = `words/${lang}/${look}/${state}/${hash}`;
+  const { context, page, errors } = await openPage(browser, server, look, hash, Object.assign({ size: SIZES[0] }, opts.open || {}));
+  try {
+    if (opts.world) {
+      await formsSettle(page);
+      await formsSteps(page, opts.world.steps);
+      await formsSettle(page);
+    }
+    if (opts.ready) { await page.waitForFunction(opts.ready, null, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(400); }
+    if (lang === 'en' && opts.record) {
+      const entries = CSS_WORDS.filter((w) => w.look === look);
+      const got = await page.evaluate(CHECKS.readWords, entries.map((w) => [w.host, w.pseudo]));
+      entries.forEach((w, i) => {
+        if (got[i].drawn !== w.drawn || got[i].case !== w.case) {
+          fail(`${at}: ${w.selector} draws "${got[i].drawn}" (${got[i].case}), the record "${w.drawn}" (${w.case})`);
+        }
+      });
+    }
+    for (const size of SIZES) {
+      await page.setViewportSize({ width: size[0] - FRAME[0], height: size[1] - FRAME[1] });
+      await page.waitForTimeout(400);
+      const where = `${at}/${sizeName(size)}`;
+      const found = await page.evaluate(CHECKS.wordHosts, CHECKS.WORD_HOSTS);
+      found.forEach((w) => {
+        (seen[look] = seen[look] || new Set()).add(w.word);
+        const what = `${where}: ${w.word} "${w.text}" (${w.at})`;
+        if (w.widest > w.room + WORD_TOLERANCE) { fail(`${what}: a word ${w.widest} px wide in ${w.room} px`); }
+        if (w.out > 1) { fail(`${what}: runs ${w.out} px past its host`); }
+        if (w.past > 1) { fail(`${what}: its box's content runs ${w.past} px past it`); }
+        if (w.one && w.lines !== null && w.lines > 1) { fail(`${what}: takes ${w.lines} lines (it keeps one)`); }
+      });
+      result.words[where] = found;
+    }
+  } catch (e) {
+    fail(`${at}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+/* A scenario's views of the CSS words in a look (the looks that draw some): warning and critical, the limit cards' chips on
+ * Overview and Limits; normal, Settings' theme card, a field's error (the forms record's field-cap-high) and the charts held
+ * before their reports (Overview, Cost and History, the reports never answered); "update", the banner on Overview. */
+async function wordsLook(browser, server, lang, look, scenario, seen) {
+  if (!WORDS_DRAWN[look]) { return; }
+  const held = { open: { wait: false, routes: async (page) => { await page.route('**/api/analytics/**', () => {}); } },
+    ready: () => !!document.querySelector('.nm-chart-host[data-fx-pend="chart"]') };
+  if (scenario === 'warning' || scenario === 'critical') {
+    for (const hash of PAGES) { await wordsView(browser, server, lang, look, scenario, hash, { record: scenario === 'warning' && hash === 'overview' }, seen); }
+  } else if (scenario === 'update') {
+    await wordsView(browser, server, lang, look, scenario, 'overview', { ready: () => !!document.querySelector('.nm-update') }, seen);
+  } else {
+    if (FORM_PAGES.includes('settings')) {
+      await wordsView(browser, server, lang, look, scenario, 'settings', {}, seen);
+      const w = worlds()['forms:field-cap-high'];
+      await wordsView(browser, server, lang, look, 'forms:field-cap-high', 'settings', { world: w, open: { wait: false, routes: formsRoutes(w),
+        clipboard: w.clipboard, clock: w.now } }, seen);
+    }
+    for (const hash of ['overview', 'cost', 'history'].filter((h) => ONLY.includes(h))) {
+      await wordsView(browser, server, lang, look, 'held', hash, held, seen);
+    }
+  }
+}
+
+/* Each look that draws CSS words drew every one of them in some view of the step. */
+function judgeWordsSeen(lang, seen) {
+  LOOKS.filter((look) => WORDS_DRAWN[look]).forEach((look) => {
+    const missing = WORDS_DRAWN[look].filter((word) => !(seen[look] && seen[look].has(word)));
+    if (missing.length) { fail(`words/${lang}/${look}: never drawn in the step's views: ${missing.join(', ')}`); }
+  });
+}
+
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
-  chartLangs: {}, cuts: [], ageGaps: [], forms: {}, guard: {} };
+  chartLangs: {}, cuts: [], ageGaps: [], forms: {}, guard: {}, words: {} };
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -2137,6 +2294,22 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         } finally {
           await stopServer(server);
         }
+      }
+      if (STEPS.includes('words')) {                                     // #101
+        const seen = {};
+        for (const [scenario, demo] of [['normal', ''], ['warning', ''], ['critical', ''], ['update', 'ok']]) {
+          const server = await startServer(scenario === 'update' ? 'normal' : scenario, lang, demo);
+          try {
+            for (const look of LOOKS) {
+              if (scenario === 'normal') { for (const size of SIZES) { await bootView(browser, server, lang, look, size); } }
+              await wordsLook(browser, server, lang, look, scenario, seen);
+            }
+            console.log('words', lang, scenario, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
+          } finally {
+            await stopServer(server);
+          }
+        }
+        judgeWordsSeen(lang, seen);
       }
       if (STEPS.includes('update') && lang === 'en') {
         const server = await startServer('normal', 'en', 'ok');

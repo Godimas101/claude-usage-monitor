@@ -53,7 +53,17 @@
  *                      and its words' box against the button: {selects: [{key, left, right, w}], accents: [{accent, text,
  *                      width, out, lines}], swatches} (GATES_ACCENTS: how many Gates shows)
  *
+ *   readWords(entries) #101: each CSS word of the record's entries ([host, pseudo]) read as drawn on its host (the page's
+ *                      own, else one made for the reading): computed content through the pseudo-element's text-transform
+ *   wordHosts(hosts)   #101: each CSS word drawn now (WORD_HOSTS): its words as drawn, lines, widest word against its room,
+ *                      how far its host and its box run past
+ *   catchBoot()        #101: run before the page's scripts, keeps the boot at the frame its record keeps; bootCaught() gives
+ *                      it, with each word element of the boot measured against its room
+ *   gatesTips()        #101: every chart item and tile hovered: its aria-label, data-tip, data-tip-look and the tooltip shown
+ *   oneCase()          #101: the page's month and weekday names in #main as Intl writes them and in capitals
+ *
  * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(), and the guard boxes' test guardStress();
+ * #101's read readWords(), wordHosts(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and oneCase();
  * header(), meterStress(), burnStress(), navStress(), sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
  * states, or compare with a record made in headless Chromium).
  */
@@ -400,7 +410,8 @@ function regions(args) {
  * cell, the pipeline's rows (but LAST ERROR's text, nm-data: data as it came), the not-priced list's "None" item and the
  * export line (whose lines the stand-in and the real-web-view test write in). #100 adds the form pages': the switches' words,
  * the guard card's rows (but a label or a value that is data, nm-data), About's authors line, and the status line, the theme
- * meta and About's version meta by name (#main .nm-meta-t holds the two metas already; the status lines are written in too). */
+ * meta and About's version meta by name (#main .nm-meta-t holds the two metas already; the status lines are written in too).
+ * #101 adds the brand's mark (.nm-brand em: nostromo's capitals are its sheet's since #101; night_city and gates hide it). */
 var CSS_CAPS = [
   ["#uplink-text", "*"], ["#data-age", "*"], ["#refresh", "*"], [".nm-menu a > span", "*"], [".nm-nav > .nm-kick", "*"],
   [".nm-health .nm-kick", "*"], [".nm-health .nm-kv span", "*"], [".nm-health .nm-kv b", "*"], ["#phos-label", "*"], [".nm-h1", "*"],
@@ -413,7 +424,7 @@ var CSS_CAPS = [
   ["#main .nm-supp li.nm-none", "efficiency"], ["#export-status", "history"],
   ["#main .nm-toggle .lbl", "settings"], ["#main .nm-card[data-card=\"guard\"] .nm-kv span:not(.nm-data)", "settings"],
   ["#main .nm-card[data-card=\"guard\"] .nm-kv b:not(.nm-data)", "settings"], ["#set-status", "settings"], ["#set-theme-meta", "settings"],
-  ["#main .nm-authors span", "about"], ["#main .nm-authors b", "about"], ["#about-version", "about"]
+  ["#main .nm-authors span", "about"], ["#main .nm-authors b", "about"], ["#about-version", "about"], [".nm-brand em", "*"]
 ];
 
 /* The CSS_CAPS selectors a page draws only in some of its states, so a page may show none of them: a banner's message, a
@@ -461,9 +472,10 @@ var EXPORT_LINES = [
 ];
 
 /* Settings' status line (#100), one for each of these cases of tests/fixtures/page_words_english_forms.json, as EXPORT_LINES
- * (the "@key" values the setting's words): written into #set-status, each is stored as the catalog words it, which is the
- * record's natural English (Gates' status line of that case, once gates.js has re-cased the capitals Gates' English still
- * writes until #101), and shown in capitals in Nostromo, Night City and Edgerun. */
+ * (the "@key" values the setting's words; "=theme:<id>" a theme's name as its card on Settings gives it): written into
+ * #set-status, each is stored as the catalog words it, which is the record's natural English (Gates' status line of that
+ * case: Gates shows the line as written since #101, the owner's change in tests/fixtures/gates_status_approved.json), and
+ * shown in capitals in nostromo, night_city and edgerun. */
 var STATUS_LINES = [
   ["saved-show_floating", "settings.status.saved", { setting: "@settings.setting.show_floating" }],
   ["saved-guard_resume_stagger_s", "settings.status.saved", { setting: "@settings.setting.guard_resume_stagger_s" }],
@@ -476,7 +488,10 @@ var STATUS_LINES = [
   ["refresh-lost", "settings.status.refresh_lost", {}],
   ["guard-resume", "settings.status.resume_requested", {}],
   ["guard-resume-failed", "settings.status.resume_failed", { reason: "could not record the resume request" }],
-  ["guard-resume-lost", "settings.status.resume_lost", {}]
+  ["guard-resume-lost", "settings.status.resume_lost", {}],
+  ["saved-theme-nostromo", "settings.status.saved", { setting: "=theme:nostromo" }],
+  ["saved-theme-night_city", "settings.status.saved", { setting: "=theme:night_city" }],
+  ["saved-theme-gates", "settings.status.saved", { setting: "=theme:gates" }]
 ];
 
 function exportLines(lines) {
@@ -489,6 +504,10 @@ function exportLines(lines) {
     return words.replace(/\{(\w+)\}/g, function (all, name) {
       if (!Object.prototype.hasOwnProperty.call(values, name)) { return all; }
       var v = String(values[name]);
+      if (v.indexOf("=theme:") === 0) {
+        var card = document.querySelector('.nm-theme[data-theme-id="' + v.slice(7) + '"] b');
+        return card ? card.firstChild.nodeValue : all;
+      }
       return v.charAt(0) === "@" ? fill(text(v.slice(1)), { status: "404" }) : v;
     });
   };
@@ -953,7 +972,10 @@ function guardStress(word) {
  * tables: each header's content box by column, the windows table's row label and its "Not open" cell), toolMix (the tool
  * mix chart's label column) and calendarMore (the calendar legend's "more" word). #100's, on Settings: accent (Gates' colour
  * buttons, each one's content box, in Gates alone: elsewhere a colour button holds the theme's name for it) and switch (a
- * switch's word, its least width: a longer word widens it). */
+ * switch's word, its least width: a longer word widens it). #101 adds the words night_city's stylesheet draws: chip and
+ * chipCrit (the severity chip after a limit card's title on the Overview, its card made warning or critical for the reading),
+ * active (the chip after the chosen theme's name on Settings) and update (the update banner's plate, on a banner made for the
+ * reading), each from its pseudo-element's own font. */
 function rooms() {
   var canvas = document.createElement("canvas");
   var ctx = canvas.getContext("2d");
@@ -1090,7 +1112,317 @@ function rooms() {
     var least = parseFloat(getComputedStyle(l).minWidth) || 0;
     if (shown(l) && least > 0) { out.switch.push({ key: l.getAttribute("data-lbl-for") || "quiet", room: px(least), caps: caps(l, least) }); }
   });
+  // #101, the words a look's stylesheet draws (night_city's): a capital's width from the pseudo-element's own font
+  var capsOf = function (cs, room) {
+    ctx.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    return Math.floor(room / (ctx.measureText("ABCDEFGHIJKLMNOPQRSTUVWXYZ").width / 26 + (parseFloat(cs.letterSpacing) || 0)));
+  };
+  var drawsWord = function (cs) { return cs.content !== "none" && cs.content !== "normal" && /[A-Za-z]/.test(cs.content); };
+  var padX = function (cs) { return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); };
+  // the severity chip after a limit card's title on the Overview (each card made warning, then critical, for the reading and
+  // put back): the title row's content box after the card's name and a gap, less the chip's padding (the card's meta gives way
+  // first: it is cut, or outside English it takes a line of its own; the chip keeps one line and must not leave the row)
+  out.chip = [];
+  out.chipCrit = [];
+  [["is-warn", out.chip], ["is-crit", out.chipCrit]].forEach(function (pair) {
+    Array.prototype.forEach.call(document.querySelectorAll("#main .nm-grid > [data-limit]"), function (card) {
+      var row = card.querySelector(":scope > .nm-card-in > .nm-card-t");
+      var name = row && row.querySelector(":scope > .nm-tag, :scope > .nm-ttl");
+      if (!row || !name || !shown(row)) { return; }
+      var had = card.className;
+      card.classList.remove("is-warn", "is-crit");
+      card.classList.add(pair[0]);
+      var cs = getComputedStyle(row, "::after");
+      if (drawsWord(cs)) {
+        var room = inner(row).right - name.getBoundingClientRect().right - (parseFloat(getComputedStyle(row).columnGap) || 0) - padX(cs);
+        pair[1].push({ card: card.getAttribute("data-card"), room: px(room), caps: capsOf(cs, room) });
+      }
+      card.className = had;
+    });
+  });
+  // the chip after the chosen theme's name on Settings: the button's content box after the name, less the chip's margin and
+  // padding
+  out.active = [];
+  Array.prototype.forEach.call(document.querySelectorAll('#main .nm-theme[aria-pressed="true"] b'), function (b) {
+    var cs = getComputedStyle(b, "::after");
+    if (!drawsWord(cs) || !shown(b) || !b.firstChild) { return; }
+    var range = document.createRange();
+    range.selectNodeContents(b.firstChild);
+    var room = inner(b.closest(".nm-theme")).right - range.getBoundingClientRect().right - parseFloat(cs.marginLeft) - padX(cs);
+    out.active.push({ theme: b.closest(".nm-theme").getAttribute("data-theme-id"), room: px(room), caps: capsOf(cs, room) });
+  });
+  // the update banner's plate: a banner made at the end of #main for the reading (the plate may take the banner's row), its
+  // content box less the plate's padding
+  out.update = [];
+  var main = document.getElementById("main");
+  if (main) {
+    var banner = document.createElement("div");
+    banner.className = "nm-update";
+    main.appendChild(banner);
+    var ucs = getComputedStyle(banner, "::before");
+    if (drawsWord(ucs)) {
+      var ub = inner(banner);
+      out.update.push({ room: px(ub.right - ub.left - padX(ucs)), caps: capsOf(ucs, ub.right - ub.left - padX(ucs)) });
+    }
+    banner.remove();
+  }
   return out;
+}
+
+/* #101: the words the looks' stylesheets draw with CSS content, as drawn. entries: [[host, pseudo], ...], each a rule's host as
+ * its selector names it and its pseudo-element (tests/fixtures/css_words_english.json's, the look's own). Each is read on the
+ * page's own element where it has one, else on a chain of elements made from the selector's compounds under #main (as the
+ * record was made, tests/css_case.js) and taken out again: the computed content (its strings before an alt text's "/"), the
+ * pseudo-element's computed text-transform, and the words as drawn: [{host, pseudo, content, text, alt, case, drawn, built}]. */
+function readWords(entries) {
+  var strings = function (content) {
+    var out = "";
+    var i = 0;
+    while (i < content.length) {
+      var ch = content.charAt(i);
+      if (ch === '"' || ch === "'") {
+        i += 1;
+        while (i < content.length && content.charAt(i) !== ch) {
+          if (content.charAt(i) === "\\") {
+            var hex = /^[0-9a-fA-F]{1,6} ?/.exec(content.slice(i + 1));
+            if (hex) { out += String.fromCodePoint(parseInt(hex[0], 16)); i += 1 + hex[0].length; continue; }
+            out += content.charAt(i + 1);
+            i += 2;
+            continue;
+          }
+          out += content.charAt(i);
+          i += 1;
+        }
+        i += 1;
+      } else if (ch === "/") {
+        return { text: out, alt: true };
+      } else {
+        i += 1;
+      }
+    }
+    return { text: out, alt: false };
+  };
+  var made = [];
+  var hostOf = function (host) {
+    var own = document.querySelector(host);
+    if (own) { return own; }
+    var parts = host.replace(/\s*>\s*/g, " ").trim().split(/\s+/);
+    if (/^(html|:root)(\[|$)/.test(parts[0])) { parts.shift(); }
+    var parent = document.getElementById("main");
+    parts.forEach(function (part) {
+      var tag = /^[a-z][a-z0-9]*/.exec(part);
+      var el = document.createElement(tag ? tag[0] : "div");
+      (part.replace(/\[[^\]]*\]/g, "").match(/\.[\w-]+/g) || []).forEach(function (c) { el.classList.add(c.slice(1)); });
+      var attr = /\[([\w-]+)(?:="([^"]*)")?\]/g;
+      var a;
+      while ((a = attr.exec(part))) { el.setAttribute(a[1], a[2] || ""); }
+      parent.appendChild(el);
+      if (parent.id === "main") { made.push(el); }
+      parent = el;
+    });
+    return parent;
+  };
+  var out = entries.map(function (entry) {
+    var el = hostOf(entry[0]);
+    var cs = getComputedStyle(el, entry[1]);
+    var got = strings(cs.content);
+    var tt = cs.textTransform;
+    return { host: entry[0], pseudo: entry[1], content: cs.content, text: got.text, alt: got.alt, "case": tt,
+      drawn: tt === "uppercase" ? got.text.toUpperCase() : tt === "lowercase" ? got.text.toLowerCase() : got.text,
+      built: made.length > 0 && made.some(function (m) { return m.contains(el); }) };
+  });
+  made.forEach(function (m) { m.remove(); });
+  return out;
+}
+
+/* #101: each CSS word the page draws now (WORD_HOSTS: its rule's host, pseudo-element and the box it must stay in), measured:
+ * its words as drawn, how many lines they take, the widest of its words against the room it has (the pseudo-element's
+ * content box, else its host's), how far its host's content runs past the host (a host that cuts) and how far the box's
+ * content runs past the box: [{word, at, text, lines, one, widest, room, out, past}]. one: the word must keep one line (a
+ * chip or a plate). */
+var WORD_HOSTS = [
+  ["chip", ".nm-card.is-warn > .nm-card-in > .nm-card-t, .nm-card.is-crit > .nm-card-in > .nm-card-t", "::after", ".nm-card", true],
+  ["active", '.nm-theme[aria-pressed="true"] b', "::after", ".nm-theme", true],
+  ["update", ".nm-update", "::before", ".nm-update", true],
+  ["brand", ".nm-brand", "::before", ".nm-bar", true],
+  ["nav-top", ".nm-nav > .nm-kick", "::before", ".nm-nav", false],
+  ["nav-bottom", ".nm-nav > .nm-kick", "::after", ".nm-nav", false],
+  ["error", ".nm-err", "::before", ".nm-err", false],
+  ["chart", '.nm-chart-host[data-fx-pend="chart"]', "::before", ".nm-chart-host", false]
+];
+
+function wordHosts(hosts) {
+  var canvas = document.createElement("canvas");
+  var ctx = canvas.getContext("2d");
+  var num = function (v) { return parseFloat(v) || 0; };
+  var px = function (n) { return +n.toFixed(1); };
+  var words = function (content) {
+    var m = /^\s*"((?:[^"\\]|\\.)*)"/.exec(content);
+    return m ? m[1].replace(/\\(.)/g, "$1") : "";
+  };
+  var shown = function (el) {
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      var cs = getComputedStyle(n);
+      if (cs.display === "none" || cs.visibility === "hidden") { return false; }
+    }
+    return el.getClientRects().length > 0;
+  };
+  var out = [];
+  (hosts || WORD_HOSTS).forEach(function (h) {
+    Array.prototype.forEach.call(document.querySelectorAll(h[1]), function (el) {
+      var cs = getComputedStyle(el, h[2]);
+      if (cs.content === "none" || cs.content === "normal" || cs.display === "none" || !shown(el)) { return; }
+      var tt = cs.textTransform;
+      var raw = words(cs.content);
+      if (!/\p{L}/u.test(raw)) { return; }      // a mark of punctuation (another look's "! "), not a word
+      var text = tt === "uppercase" ? raw.toUpperCase() : tt === "lowercase" ? raw.toLowerCase() : raw;
+      ctx.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+      var spacing = num(cs.letterSpacing);
+      var widest = 0;
+      text.split(/\s+/).forEach(function (w) { if (w) { widest = Math.max(widest, ctx.measureText(w).width + spacing * w.length); } });
+      var padX = num(cs.paddingLeft) + num(cs.paddingRight);
+      var room = cs.width !== "auto" && cs.position !== "absolute" ? num(cs.width) - padX :
+        el.clientWidth - num(getComputedStyle(el).paddingLeft) - num(getComputedStyle(el).paddingRight);
+      var lh = num(cs.lineHeight) || num(cs.fontSize) * 1.2;
+      var lines = cs.height !== "auto" && cs.position !== "absolute" ?
+        Math.round((num(cs.height) - num(cs.paddingTop) - num(cs.paddingBottom)) / lh) : null;
+      var box = el.closest(h[3]) || el;
+      out.push({ word: h[0], at: (el.closest("[data-card]") || box).getAttribute("data-card") || box.className.split(" ")[0],
+        text: text, lines: lines, one: h[4], widest: px(widest), room: px(room),
+        out: el.clientWidth > 0 ? Math.max(0, el.scrollWidth - el.clientWidth) : 0, past: Math.max(0, box.scrollWidth - box.clientWidth) });
+    });
+  });
+  return out;
+}
+
+/* #101: the boots. Runs before the page's own scripts (an init script in the stand-in; a script of its own, before formats.js,
+ * in the real-web-view test's copy of the page) and keeps each look's boot at the frame tests/fixtures/
+ * page_words_english_boots.json keeps: nostromo's once its log is typed (when #boot takes is-done), night_city's at access
+ * granted (when .nc-b-grant takes is-on), gates' before it leaves (when .g-boot takes is-out). The frame (bootCaught()):
+ * {theme, text: each text node as drawn (its element's computed text-transform), words: each word element of the boot with
+ * its words as drawn, its language, how many lines its words take and how far they run past their room (the box that cuts
+ * them, else the boot's panel, else the window): [{sel, text, lang, lines, past}]}. */
+function catchBoot() {
+  if (window.__bootCatch) { return; }
+  var state = window.__bootCatch = { frame: null, began: false };
+  var BOOTS = [
+    ["nostromo", "#boot", function (o) { return o.classList.contains("is-done"); }, "#boot",
+      ["#boot-text", "#boot-text > :not(.nm-boot-cur)"]],
+    ["night_city", ".nc-boot", function (o) { var g = o.querySelector(".nc-b-grant"); return !!g && g.classList.contains("is-on"); }, ".nc-b-pan",
+      [".nc-b-head .nc-b-plate", ".nc-b-title", ".nc-b-rev", ".nc-b-log .ln", ".nc-b-side .mh", ".nc-b-lab", ".nc-b-grant .nc-b-plate", ".nc-b-grant .tag"]],
+    ["gates", ".g-boot", function (o) { return o.classList.contains("is-out"); }, ".g-boot", [".g-b-title", ".g-b-status"]]
+  ];
+  var shownIn = function (text, tt) { return tt === "uppercase" ? text.toUpperCase() : tt === "lowercase" ? text.toLowerCase() : text; };
+  var drawn = function (root) {
+    var text = "";
+    var walk = function (n) {
+      if (n.nodeType === 3) { text += shownIn(n.data, getComputedStyle(n.parentNode).textTransform); return; }
+      if (n.nodeType === 1) { Array.prototype.forEach.call(n.childNodes, walk); }
+    };
+    walk(root);
+    return text;
+  };
+  var inner = function (el) {
+    var b = el.getBoundingClientRect();
+    var cs = getComputedStyle(el);
+    return { left: b.left + parseFloat(cs.paddingLeft), right: b.right - parseFloat(cs.paddingRight), bottom: b.bottom };
+  };
+  var clipOf = function (el, panel) {
+    for (var n = el.parentElement; n && n !== panel; n = n.parentElement) {
+      if (getComputedStyle(n).overflowX !== "visible") { return n; }
+    }
+    return panel;
+  };
+  var frame = function (boot, overlay) {
+    var panel = overlay.querySelector(boot[3]) || overlay;
+    var words = [];
+    boot[4].forEach(function (sel) {
+      Array.prototype.forEach.call(overlay.querySelectorAll(sel), function (el) {
+        // each run of ink (not white space, which pre-wrap lets hang past a line's end) as drawn
+        var rects = [];
+        var walk = function (n) {
+          if (n.nodeType === 1) { Array.prototype.forEach.call(n.childNodes, walk); return; }
+          if (n.nodeType !== 3) { return; }
+          var run = /\S+/g;
+          var m;
+          while ((m = run.exec(n.data))) {
+            var range = document.createRange();
+            range.setStart(n, m.index);
+            range.setEnd(n, m.index + m[0].length);
+            Array.prototype.forEach.call(range.getClientRects(), function (r) { if (r.width > 0) { rects.push(r); } });
+          }
+        };
+        walk(el);
+        if (!rects.length) { return; }
+        var clip = inner(clipOf(el, panel));
+        var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
+        var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
+        var tops = [];
+        rects.forEach(function (r) { if (!tops.some(function (t) { return Math.abs(t - r.top) < 2; })) { tops.push(r.top); } });
+        var marked = el.closest("[lang]");
+        words.push({ sel: sel, text: drawn(el), lang: marked ? marked.getAttribute("lang") : null, lines: tops.length,
+          past: +Math.max(0, right - Math.min(clip.right, window.innerWidth), clip.left - left).toFixed(1) });
+      });
+    });
+    return { theme: boot[0], text: drawn(overlay), words: words };
+  };
+  var look = function () {
+    if (state.frame) { return; }
+    BOOTS.forEach(function (boot) {
+      var overlay = document.querySelector(boot[1]);
+      if (!overlay || state.frame) { return; }
+      if (overlay.classList.contains("is-on")) { state.began = true; }
+      if (boot[2](overlay)) { state.frame = frame(boot, overlay); }
+    });
+  };
+  new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+}
+
+/* #101: each chart item and stat tile of #main hovered (a bubbling mouseover, as a pointer gives charts.js' bind), and what the
+ * tooltip (#tip) then shows, with the item's aria-label, data-tip and data-tip-look (Gates' own case for a dated tip, which its
+ * aria-label keeps in today's capitals): [{aria, tip, look, shown}]; null without a tooltip. */
+function gatesTips() {
+  var tip = document.getElementById("tip");
+  if (!tip) { return null; }
+  return Array.prototype.map.call(document.querySelectorAll("#main [data-tip], #main .mon-item"), function (el) {
+    el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    var shown = tip.textContent;
+    el.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    return { aria: el.getAttribute("aria-label"), tip: el.getAttribute("data-tip"), look: el.getAttribute("data-tip-look"), shown: shown };
+  });
+}
+
+/* #101: the page's month and weekday names (Intl's short ones in the page's language, as formats.js writes them) in #main's
+ * text: those found as Intl writes them (natural) and those found in capitals (upper), which a look that writes what the page
+ * stores (Gates) never shows: {lang, natural, upper}. */
+function oneCase() {
+  var lang = document.documentElement.lang || "en";
+  var month = new Intl.DateTimeFormat(lang, { month: "short", timeZone: "UTC" });
+  var day = new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" });
+  var names = [];
+  for (var m = 0; m < 12; m++) { names.push(month.format(new Date(Date.UTC(2026, m, 15, 12)))); }
+  for (var d = 0; d < 7; d++) { names.push(day.format(new Date(Date.UTC(2026, 0, 5 + d, 12)))); }
+  var main = document.getElementById("main");
+  var text = main ? main.textContent : "";
+  var found = function (word) {
+    var pattern = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp("(^|[^\\p{L}])" + pattern + "(?![\\p{L}])", "u").test(text);
+  };
+  var out = { lang: lang, natural: [], upper: [] };
+  names.forEach(function (name) {
+    var upper = name.toLocaleUpperCase(lang);
+    if (found(name)) { out.natural.push(name); }
+    if (upper !== name && found(upper)) { out.upper.push(upper); }
+  });
+  return out;
+}
+
+/* The boot catchBoot() kept, and whether one began and whether the page asks for reduced motion (no boot plays then). */
+function bootCaught() {
+  var state = window.__bootCatch || null;
+  return { installed: !!state, began: !!state && state.began, frame: state ? state.frame : null,
+    reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    lang: document.documentElement.lang };
 }
 
 if (typeof module !== "undefined") {
@@ -1099,5 +1431,7 @@ if (typeof module !== "undefined") {
     CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, CAPS_STATE_BOUND_FORMS: CAPS_STATE_BOUND_FORMS, writeLines: writeLines,
     readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress,
     sentenceStress: sentenceStress, GUARD_WORD: GUARD_WORD, guardStress: guardStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
-    EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS, formChecks: formChecks };
+    EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS, formChecks: formChecks,
+    readWords: readWords, WORD_HOSTS: WORD_HOSTS, wordHosts: wordHosts, catchBoot: catchBoot, bootCaught: bootCaught, gatesTips: gatesTips,
+    oneCase: oneCase };
 }

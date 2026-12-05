@@ -667,9 +667,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   they sit under change. These rules use classes, attributes and `:not()` only, the selectors `tests/css_case.js` reads.
   The pipeline's link row is `linkLine`'s (Gates' words in Gates). Of the
   charts' words, only the calendar legend's were in capitals in the code: `charts.js` writes them in their language's
-  capitals (`tUpper`'s rule), and in Gates `gates.js` turns only English's `LESS` and `MORE` back into `Less` and `More`
-  (its `SVG_WORDS`), so a translated legend stays in capitals there until #101 changes Gates' casing; the tool mix's "N
-  other built-in tools" row is natural case, its capitals from CSS. #100 did the same for Settings (the guard card and the
+  capitals (`tUpper`'s rule), and since #101 Gates shows the catalog's words as written (below); the tool mix's "N other
+  built-in tools" row is natural case, its capitals from CSS. #100 did the same for Settings (the guard card and the
   theme picker among it), the sign-in help and About, with four rules: Nostromo and Night City on the switches' words
   (`.nm-toggle .lbl`), Nostromo on the guard card's rows (`.nm-card[data-card="guard"] .nm-kv span:not(.nm-data)` and
   `.nm-kv b:not(.nm-data)`: a session id, a folder and a bare version are `nm-data`, as written in Nostromo and Gates, in
@@ -678,18 +677,27 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   and may not take `text-transform`) and a box's placeholder (an attribute), in their language's capitals outside Gates and
   as stored in Gates (`Auto`, `Off`, what Gates showed), and again when the look changes (`syncOptions`, which reads only
   `select[data-key]`: #87's Language list names each language in itself and is left alone); an English choice on another
-  language's page carries `lang="en"`. Three things these pages still write in capitals for `gates.js`, in Gates' English
-  only, keep Gates' English as it was until #101: the status line (one all-capitals text node, `writeHtmlLine`'s `caps`,
-  so a click on the Night City card still reads `Saved night city`; a line still showing when the look changes is written
-  again in the new look's case, `syncStatus`, so a look picked from the tray or by a theme card leaves Gates `Saved relic`,
-  never `Saved Relic`), a scoped limit's over label in the guard card
-  (`overLine`), and the weekday `clockText` writes (#98's). `gates.js`'s `.nm-authors` and `#set-theme-meta` branches give
-  back the natural text they are given now. `gates.js` re-cases what the pages leave in capitals (English limit tags,
-  names, dates, the SVG labels, and those three) through `VOCAB` and `PHRASES`. It keeps a compact figure's magnitude in capitals (`1.5M`, and
-  `1,5 M` or Turkish `1,5 B` after the formats' no-break space). That re-casing lowers ASCII letters only, by English's
-  rule, so on a non-English page it breaks words the page writes in its language's capitals: the formats' dates (Turkish
-  `24 ekİ`, `AĞu 9`; Spanish `SÁb, 16:12`, `MiÉ`) and, on a Turkish page, the model and product names in the model rows
-  (`Haİku 4.5`, `Claude İn Chrome`, where English capitals gave `Haiku`). It goes with those tickets (#101 for Gates).
+  language's page carries `lang="en"`.
+  #101 took `gates.js`' re-casing out (its word lists and every case call but a swatch's hex): Gates shows what the page
+  stores, in every language, and where the page wrote capitals in code it writes Gates' own case, never by a word list.
+  `lookFmt()` gives the dates (`FMT_N` in Gates: `MonitorFormats.make(LOCALE, {names: "natural"})`, English's weekday and
+  month names in natural case, `Wed`, `Oct`; other languages' `Intl` names are natural already; `make(locale)` is byte for
+  byte as before), `lookUpper(text, lang)` a word it sets in capitals (as written in Gates, `FMT.upper` elsewhere), and
+  `labelCase(text, name)` English's identity text from the data layer (a limit's label, a kind's words, a plan, the
+  pipeline's plan, a velocity code, an unknown accent's letters): its first letter up and the rest down by English's rule
+  through the formats, a word of the limit's scope name with a capital after its first letter kept as given (`API weekly`,
+  `GitHub weekly`), a K, M, B or T straight after digits kept (`Sonnet 1M`). Model, surface and tool rows show their names
+  as given (`WebFetch`). Attributes keep today's capitals (the owner, 2026-12-04): the date helpers and `fmtRemain` take
+  `attr`, and a dated chart tip is built twice in Gates, its `aria-label` in today's capitals and `data-tip-look` in Gates'
+  case, which the tooltip shows (`bind`'s `textOf`: `data-tip`, then `data-tip-look`, then `aria-label`). `charts.js` reads
+  the look at each draw (`MonitorCharts.setLook`: its months, weekdays, January and the calendar legend). The status line is
+  written once, as stored, in every look (`S.status` is `{html, lang, error}`; no `syncStatus`), so Gates' English shows
+  names and Python's text with their own capitals (`Saved Night City`, `NoneType None`: the owner's change, 2026-12-04,
+  `tests/fixtures/gates_status_approved.json`). The brand is stored `Claude Usage Monitor` and `// Onboard Computer`
+  (`shell.brand.mark`; `nostromo`'s `.nm-brand` sets capitals, as `night_city`'s did), and the server marks it `lang="en"
+  translate="no"` on another language's page, so a Turkish page draws no dotted İ in it. The sidebar's three letters
+  (`nav.colour.short.*`) are stored as Gates shows them (`Sys`). Gates before its first state now shows at once what it
+  shows once its state is in.
 - **The page's words (#98).** The shell, the header, the sidebar, every page's heading and banners, Overview and Limits
   take their words from the catalog: `shell.*` (the shell's marks), `header.*` (the link word by status code, `lost` when
   the monitor does not answer, and the data age), `nav.*` (the health box, the colour heading, and the sidebar's colour
@@ -708,10 +716,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   markup and language, and `lineAttrs` puts `lang="en"` and, for a name (`nameLine`), `translate="no"` on the element
   itself, off English only, so English's markup is as it was. A name inside one of these sentences (the cost card's plan,
   Claude Code in the no-activity line: `nameInLine`) is plain text in English, as English drew it (a span of its own splits
-  the text run and moves its glyphs a sub-pixel), and `tName`'s span (`translate="no"`) elsewhere. In Gates' English the
-  plan's name has a bare span of its own (`planNameInLine`, no attribute), so `gates.js` still sets it in sentence case
-  (Gates draws the split run as before, pixel for pixel); the update banner keeps `tName`'s span in English, as #97
-  wrote it. A
+  the text run and moves its glyphs a sub-pixel), and `tName`'s span (`translate="no"`) elsewhere. Gates' English writes
+  the plan's name as the other looks do since #101 (the bare span `gates.js` re-cased is gone; nothing styles it); the
+  update banner keeps `tName`'s span in English, as #97 wrote it. A
   report's failure is worded by the page where the page knows it
   (`statReason`): no answer is `lost`; each of the five reasons the statistics routes answer with (501, the two 503s, 500
   and 401) is known by the answer's `code` (#102, `STAT_CODES`, in every language) or, from an answer without one, by its
@@ -719,8 +726,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   (a query it refused, a report it does not know: `e.sent`) is shown as it came, Python's English, marked `lang="en"` on
   another language's page; `HTTP {status}` names only an answer with no text. So English reads as before for every answer
   (`page_words_english_more.json` holds the 400 and 404 texts). A reason is one placeholder in a whole sentence. `fmtRemain(ms,
-  inSentence)` keeps the badge form (`3 H 27 M`, `NOW`) and has a sentence form, its units in lower case (`In 3 h 27 m`,
-  `format.now`). In English a limit's tag is its own label (the
+  inSentence, attr)` keeps the badge form (`3 H 27 M`, `NOW`; in Gates the sentence form's units, `3 h 27 m`, and an
+  attribute's in today's capitals, #101) and has a sentence form, its units in lower case (`In 3 h 27 m`, `format.now`). In English a limit's tag is its own label (the
   identity string); another language names it from its kind and scope (`limit.name.*`). A plan whose sign-in names no
   subscription shows `plan.unknown` (`planWords`, #90's hand-off): a catalog word, not a name, so the cost card never marks
   it `translate="no"` and marks it with its language where that is not the plan line's. `ratioNote` stays plain text,
@@ -732,9 +739,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   instead of the shell's capitals until `gates.js` arrived. One deliberate change, attributes only (Chris on #98,
   2026-11-27): every Overview card subtitle (`.nm-meta-t` on the Overview's cards, the cost card's daily chart's too) carries
   its full text in a `title` in every language (`metaAttrs`), so a subtitle English's own rule cuts with "…" can be read;
-  nothing on screen moves (#118 moves a subtitle that does not fit under its title). In Gates the title follows
-  `gates.js`'s re-casing of the subtitle's words (the cost card's `Oct 1 - Nov 1 · at list prices`, where `app.js`
-  writes `OCT 1`), so the tooltip says what the card shows; `app.js`'s title comes back with the words in another look.
+  nothing on screen moves (#118 moves a subtitle that does not fit under its title). The title is the subtitle's own words
+  in every look, Gates' case in Gates (the cost card's `Oct 1 - Nov 1 · at list prices`: `app.js` writes it so since #101),
+  so the tooltip says what the card shows.
   Both records gained those titles, derived from the records, not re-recorded. Three English forms changed that cannot
   show: the one forms of `limits.fact.value.days` and `.hours` (`1 day`, `1 hour`; the windows are 5 hours and 7 days)
   and of `ratio.scaled` (a cell of one month is never scaled).
@@ -773,7 +780,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   in its middle where its column is too narrow, as it always was. English is unchanged on screen in every look, as
   `tests/fixtures/page_words_english_stats.json` and `tests/fixtures/charts_english.json` hold it ("Test tools"), but for
   #98's one recorded difference: Gates before its first state shows the catalog's natural case at once on these pages too
-  (36 regions, letter case only), where the old capitals showed until `gates.js` arrived.
+  (36 regions, letter case only; 40 since #101, the streaks card's dates), where the old capitals showed until `gates.js`
+  arrived.
 - **The form pages' words (#100).** Settings (its cards, the theme picker, the guard card, the status line and the lines
   under a field), the sign-in help and About take theirs from the catalog: 278 keys, 11 of them plural, in `settings.*`
   (132: the cards, `settings.row.<setting id>.*` for each row, the switches' `On`/`Off`, the field lines, the status line's
@@ -782,7 +790,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   label the guard's rows); no English changed. The code's tables over ids are one literal key a line (`SETTING_WORDS`,
   the Scoped rows choices, the placeholders, the colour and mode words, the setup states). The status line is one
   sentence each time (`settings.status.*`: `Saved {setting}`, `Refresh failed: {reason}` ...): `setStatus` keeps
-  `{html, lang, error, gates}` (`gates`: written in Gates' case, which `syncStatus` reads), and `{setting}` is the setting's words as before (`SETTING_WORDS`: `show floating`, `poll
+  `{html, lang, error}` (written once, as stored, in every look since #101), and `{setting}` is the setting's words as before (`SETTING_WORDS`: `show floating`, `poll
   interval ms`, which the start comment kept), a theme's or a colour's name, or Gates' colour word. The monitor's reason
   in a failure line is `failReason`: its own text as it came (Python's English, in a span marked `lang="en"` off English;
   since #102 a code the page knows is worded first off English, `serverReason`), or `HTTP {status}` when it sent
@@ -839,6 +847,31 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `status_detail` (for `state.json` and the agent modes), in `error`, in the logs, in LAST ERROR and in Claude Code's own
   output inside a setup line. `tests/fixtures/python_words_english.json` and `tests/fixtures/page_words_english_python.json`
   hold the English from before the change ("Test tools").
+- **The looks' own words (#101).** The boots, `gates`' loading line, `night_city`'s sidebar decoration and the ten words the
+  stylesheets draw with CSS `content` are catalog keys, `page.<theme id>.*` (42: `nostromo` 9, `night_city` 22, `gates` 1,
+  and the 10 `page.overseer.boot.*` keys of #81's boot, unused until #81 draws it, their notes giving the word list's
+  rules; a test holds the list to them now). Stored in natural case: the boots take their capitals from CSS (`#boot-text`
+  in `nostromo.css`; `.nc-b-log`, `.nc-b-rev`, `.nc-b-lab` and the granted plate and tag in `night_city.motion.css`).
+  `app.js` publishes the words before it loads a theme script, `window.USAGE_MONITOR_WORDS` (`line(key)` gives `{text,
+  lang}` as `tLine` does, `product`, `page`); a theme script reads it as it reads `FX` and writes each word as text
+  (`textContent`), and without it a boot shows no words and still ends. A log line is label, leader and status: the page
+  adds dots to English's column (a label and its dots make 33 characters in `nostromo`, 32 in `night_city`), three at least,
+  and outside
+  English `nostromo` types its log in English's time at most (135 steps: `max(2, ceil(length / 135))` characters a step). Off
+  English each word element carries `lang="en"` while English stands in (`nostromo`'s log is then one element a word, so its
+  typer never types a span inside a word), the brand marks `lang="en" translate="no"` (#86: kept as written), `gates`' title
+  `translate="no"`. The CSS words are `content: var(--nm-word-<key after "page.", dots as "-">)` (`i18n.css_word_name`), set
+  by a stylesheet per language that the server builds from the catalog as it builds the catalog's script (`i18n.page_css`,
+  `/static/i18n/<lang>.css`, the head's `#words-css` link swapped by `_localized_shell`; the pseudo-locale for a dev
+  instance only): each word in the capitals of the language it comes from, the marks (`NC//USAGE`, `Usage`, `// Monitor`)
+  in English's. These are the page's one set of capitals made in code: a pseudo-element takes its host's language, so
+  `text-transform` would case English standing in by the page's rules (`ACTİVE` on a Turkish page). A word that is English
+  standing in on another language's page is drawn and silent (its alt text is empty, `"WARN" / ""`); each says its state
+  another way (a field's `aria-invalid` and its line, the theme button's pressed state, the banner's name, a held chart is
+  `aria-hidden`), and `night_city`'s severity chip, which nothing else words, gets `sevWord` from `app.js`: off English, while
+  its word is English, an element of its own after the card's title, `<span class="nm-sr nm-sev" lang="en">Warn</span>`
+  (`nostromo` and `gates` hide `.nm-sev`; they draw no chip). English's boots and CSS words are as before, held by records
+  made from the untouched code ("Test tools").
 - **Longer words (#98, owner question 1).** As the owner decided on #98, after a look at what other apps do: outside
   English a line longer than its room wraps and its box grows first; the translator writes a short form to the room its
   key's note gives (below); an ellipsis comes last, only where a row's height is fixed and the whole text can still be
@@ -947,6 +980,13 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   each with `overflow-wrap: break-word` in all three sheets. `measure()` holds a theme card's words to that card, and
   `guardStress` writes each box as one word of 160 letters, more than any box holds at any window (headless Chromium:
   `night_city`'s 150 letters at 1200 x 780, `gates`' 92 at 720 x 480). Python's longest real lines fit in every look.
+  #101, the looks' own words: the boots' lines wrap and their words break (`nostromo`'s `.nm-boot` and `night_city`'s log
+  `pre-wrap`, the log's lines growing; `night_city`'s heading and link name wrap), and the leaders shrink to three dots
+  first. A held chart's word wraps in its place. `night_city`'s severity chip keeps one line (`white-space: nowrap`), and
+  outside the Overview (whose meta is #98's cut) its card's note takes a line of its own, as the Fast mode card's does;
+  the chosen theme's chip and the update banner's plate move under the name or the banner's words. Rooms in the notes,
+  the stand-in's rooms step at the default window: the warning chip 127 px, 18 capitals, the critical one 121 px, 17
+  (`edgerun`'s scoped Overview card, after the card's name), the theme's chip 148 px, 21, the banner's plate 886 px, 108.
 - **Rendering never reads Windows.** The locale rides on the view model (#91, not #93: it is the first ticket in which
   the widgets draw something that depends on the language): `build_model(..., locale=)` fills `WidgetModel.locale`,
   English by default, and the app passes `MonitorApp.locale()`. A locale change redraws, since the frame caches key on
@@ -1446,6 +1486,32 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   each guard box as one long word (`guardStress`); its status-offline state sends the detail's code beside its English.
   `test_the_guard_boxes_break_a_long_word_in_the_real_web_view` does the last in WebView2 (the pseudo-locale, every look,
   the three windows).
+  #101 recorded what its change touches from the code at 923f04d (a `git archive` copy) before any other change, never to
+  be recorded again: `tests/page_words.js --record-boots` (`page_words_english_boots.json`: each look's boot as drawn on
+  the small DOM with `motion.js` and its theme script, motion on, a frame at a time, at the frame it keeps, with `nostromo`'s
+  typed frames and step count and `night_city`'s decoration), `tests/css_case.js --record-words` (`css_words_english.json`:
+  each word a stylesheet draws with `content`, on its host, with the text-transform it takes and the words as drawn) and
+  `tests/page_words.js --record-gates-tips` (`gates_tips_english.json`: every chart item's and tile's aria-label, data-tip
+  and tooltip in Gates' views of the main, more and statistics records). `--boots --catalog <page.json>` draws the boots on
+  a page in another language, `css_case.js --vars <sheet>` reads the words through a words sheet, and `--gates-tips`
+  prints each target's `data-tip-look` too. The owner's change to Gates' status line (M1-M3) is
+  `tests/fixtures/gates_status_approved.json`, which the record tests, the forms capitals judge and the stand-in read. The
+  English scan's dashboard half also judges the words sheet and the boots in the pseudo-locale (`theme_words_english`).
+  The stand-in's `words` step (`page_checks.js`: `catchBoot()` before the page's scripts keeps the boot at its record's
+  frame, `bootCaught()`; `wordHosts()` measures each CSS word drawn; `readWords()` reads a record's words on their hosts,
+  or ones made for the reading) plays each look's boot at the three windows in English, the pseudo-locale and French
+  (every word element inside its room; in English the record's words), and shows the CSS words in the warning and
+  critical scenarios (Overview and Limits), on Settings, a field's error (`forms:field-cap-high`), the charts held before
+  their reports and the update banner (each word inside its room and box, a chip or a plate on one line, in English the
+  record's words); its rooms step measures the four new rooms (`chip`, `chipCrit`, `active`, `update`), its caps step
+  writes the three themes' saved lines too (`STATUS_LINES`), and Gates' calendar legend is held to its catalog's words.
+  The real-web-view tests gain `test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view` (every look: the
+  boot against its record, caught by a script of the served copy, `held_webui(catch_boot=True)`; each CSS word as drawn),
+  `test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view` (every look in English, the pseudo-locale and French,
+  French's chips two made-up words each: the boot and the CSS words at the three windows, `words_problems`),
+  `test_gates_chart_tooltips_read_as_today_in_the_real_web_view` (every chart item hovered: the tooltip shows the item's
+  tip, a dated one its label in Gates' case) and `test_a_french_gates_page_reads_in_one_case_in_the_real_web_view` (no
+  month or weekday name in capitals; `oneCase()`). They skip where Windows asks for reduced motion (no boot plays).
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95
   and Gates since #96) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating
@@ -1923,8 +1989,8 @@ default browser instead, and the exit code says so (below).
   Its words, the System card's update row, buttons and line, and what each click says are the catalog's since #97
   (`banner.update.*`, `settings.update.*`; "Languages"), stored in natural case: Nostromo sets the banner's heading,
   sentence, buttons and line, Settings' buttons, the row's title and the line under them in capitals, Night City all of
-  those but the banner's sentence, and Gates shows them as stored, which is what `gates.js` made of the capitals the page
-  wrote before. A refusal is worded by the HTTP status of the monitor's
+  those but the banner's sentence, and Gates shows them as stored (since #101 with no `gates.js` between; before, it made
+  the same of the capitals the page wrote). A refusal is worded by the HTTP status of the monitor's
   answer, never by the English `error` it carries (`updateRefusal`): on these routes 501 is a step this monitor does not
   have, 500 a step that failed (`error`) or, when the error is exactly "internal error", a handler that raised
   (`internal`), 401 the dashboard's token (`token`), any other status `http` with its number, and no answer `lost`. The
@@ -2041,8 +2107,8 @@ default browser instead, and the exit code says so (below).
   and it ends when a request is counted. Cost & value, Efficiency and History are then one wide card that explains it, and
   the Overview's cost, efficiency and model cards keep their frame and title with one `.nm-empty` line (`data-state="ready"`,
   no `data-needs`). No cost, efficiency or history report is asked for; the limits, the pace and the alerts are as before.
-- **Ids, not words (#90, part 3).** `app.js` decides nothing from English text on the page; `gates.js`'s re-casing still
-  reads the English words until #101. Every card carries `data-card="<key>"`: `card({key, ...})` writes it, every card
+- **Ids, not words (#90, part 3).** `app.js` decides nothing from English text on the page, and since #101 neither does
+  `gates.js`, which re-cases nothing. Every card carries `data-card="<key>"`: `card({key, ...})` writes it, every card
   written out by hand (the Overview's, the Settings sections, Supporters) sets it itself, and a page part's `tagCard` sets
   its part key on the card it builds (`cost`, `value`, `by-model` ...). `gates.css` picks each card's icon by
   `[data-card="..."]`, never by `aria-label` (which keeps the title), and `tests/test_webui.py` pins every key's icon.
@@ -2192,7 +2258,8 @@ that changes value without having been pending first is not animated (it just ch
 `g-boot-session`, always inside `try`) and never under reduced motion; a click, Esc, Enter or Space skips it. While a boot is
 due and the theme's script has not taken over, `html[data-fx-boot]` hides the dashboard (`.nm-content`) so it never flashes
 before the overlay (the curtain also lifts after 3.5 s whatever happens), and the entrance parks until the overlay starts to
-leave (`FX.boot.begin()`, `end()`).
+leave (`FX.boot.begin()`, `end()`). Their words are the catalog's since #101 ("Languages", the looks' own words), with the
+same timings in every language: `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length.
 
 | | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent |
 |---|---|---|---|

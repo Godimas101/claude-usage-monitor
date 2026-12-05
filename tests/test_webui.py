@@ -680,11 +680,15 @@ def test_the_constrained_keys_notes_give_their_room() -> None:
     tool mix chart's whole row and the calendar legend's "more" word. The segment buttons' words have no px room (one or two
     words; the control wraps under its card's title): not in ROOM_KEYS. #100 adds Settings' 9: Gates' seven colour buttons
     (86 px each, a longer word wraps inside) and the switches' two words (a longer one widens the switch). The guard card's
-    row labels have none: each row spans the card (373 px or more beside its value at 720 x 480), so they are not in it."""
+    row labels have none: each row spans the card (373 px or more beside its value at 720 x 480), so they are not in it. #101
+    adds the 4 words night_city's stylesheet draws that keep one line: the two severity chips, the chosen theme's chip and the
+    update banner's plate; its boots' lines wrap outside English (their notes give the leader's column), so they are not in it."""
     probe = (Path(__file__).resolve().parent / "browser" / "page_probe.js").read_text(encoding="utf-8")
     listed = re.search(r"^const ROOM_KEYS = \{(.*?)^\};$", probe, re.S | re.M).group(1)
     keys = re.findall(r"'([a-z_]+(?:\.[a-z_]+)+)'", listed)
-    assert len(keys) == len(set(keys)) == 57
+    assert len(keys) == len(set(keys)) == 61
+    assert {"page.night_city.chip.warn", "page.night_city.chip.crit", "page.night_city.theme.active", "page.night_city.update.mark"} <= set(keys)
+    assert not any(key.startswith(("page.nostromo.boot.", "page.night_city.boot.", "page.gates.")) for key in keys)
     assert {f"settings.theme.accent.{accent}" for accent in ("system", "blue", "teal", "purple", "rose", "orange", "green")} | {
         "settings.switch.on", "settings.switch.off"} <= set(keys)
     assert not any(key.startswith(("settings.guard.", "settings.theme.mode.")) for key in keys)
@@ -4960,8 +4964,8 @@ BRAND_FIRST = ("CLAUDE USAGE MONITOR// ONBOARD COMPUTER", "Claude Usage Monitor/
 def test_the_page_shows_todays_english_in_every_look(page_words: dict[str, Any]) -> None:
     """#98: the shell, the header, the sidebar, the page headings and banners, Overview and Limits (and the cards elsewhere
     that share their code) read as they did before their words moved into the catalog, byte for byte, in every look: each
-    region's text as drawn (the look's CSS capitals, and in Gates what gates.js makes of it) and every attribute people read.
-    The page met no error on the way.
+    region's text as drawn (the look's CSS capitals, and in Gates what it shows: gates.js' re-casing when recorded, the
+    page's own case since #101) and every attribute people read. The page met no error on the way.
 
     One difference is recorded (#98's critic 11): before its first state, Gates showed the shell's own capitals until
     gates.js came with the theme ("ACQUIRING", "REFRESH", "OVERVIEW"); now its words are Gates' from app.js's first render
@@ -5061,7 +5065,8 @@ def test_the_records_differ_from_their_first_making_by_the_subtitle_titles_alone
     sits on an Overview card, is a subtitle the card's text shows (en.json's English for one of the meta keys), and every
     card has its subtitle's: one on each card but the burn card (none) and the cost card (two where its daily chart shows
     a subtitle beside its title). In Gates, which draws no capitals of its own, each is the subtitle as the card shows it
-    (gates.js re-cases the title with the words: the cost card's "Oct 1 - Nov 1 · at list prices", not app.js's "OCT 1")."""
+    (the title follows the words: the cost card's "Oct 1 - Nov 1 · at list prices", not "OCT 1"; gates.js made it so when
+    recorded, app.js since #101)."""
     english = ENGLISH_CATALOG
 
     def pattern(key: str) -> re.Pattern[str]:
@@ -5094,8 +5099,9 @@ def test_the_records_differ_from_their_first_making_by_the_subtitle_titles_alone
                 assert len(titles) == 1 + with_daily, (name, key, region, titles)
                 assert any(shape.fullmatch(titles[0]) for shape in shapes[group]), (name, key, region, titles)
                 assert not with_daily or any(shape.fullmatch(titles[1]) for shape in shapes["daily"]), (name, key, titles)
-                # Gates draws no capitals of its own (gates.js re-cases the words, and the subtitle's title with them, #98's
-                # third review): each title is the subtitle exactly as the card shows it, once the first state has come
+                # Gates draws no capitals of its own (the subtitle's words and its title in Gates' case: gates.js' when
+                # recorded, app.js' since #101; #98's third review): each title is the subtitle exactly as the card shows it,
+                # once the first state has come
                 if key.split("|")[1].startswith("gates") and "gates" not in r:
                     assert all(title in r["text"] for title in titles), (name, key, region, titles)
         assert taken > 0, name
@@ -5546,8 +5552,9 @@ def stats_words() -> dict[str, Any]:
 @ui_only
 def test_the_statistics_pages_show_todays_english_in_every_look(stats_words: dict[str, Any]) -> None:
     """#99: Cost & value, Efficiency and History read as they did before their words moved into the catalog, byte for byte,
-    in every look and every case of the record: each region's text as drawn (the look's CSS capitals, and in Gates what
-    gates.js makes of it), every attribute people read (titles, labels, tips, the charts' labels and their text) and the
+    in every look and every case of the record: each region's text as drawn (the look's CSS capitals, and in Gates what it
+    shows: gates.js' re-casing when recorded, the page's own case since #101), every attribute people read (titles, labels,
+    tips, the charts' labels and their text) and the
     export card's lines. The page met no error on the way.
 
     Gates before its first state is held as #98's record holds it (critic 11): its theme script comes with the state, and
@@ -5665,7 +5672,7 @@ FORMS_REGIONS = {
 }
 # What the status line says once each change is saved (labelFor, a theme's or an accent's name, the mode), by case, in
 # Nostromo; in Gates the theme picker's own words (its accents and modes) and the Night City card's line (#100's start
-# comment: Gates writes it as today until #101)
+# comment; since #101 Gates shows the line as written: FORMS_APPROVED_101)
 FORMS_TOGGLES = ("show_floating", "show_taskbar", "float_transparent_bg", "float_text_fx", "taskbar_transparent_bg", "taskbar_text_fx",
                  "hide_floating_in_fullscreen", "reduce_motion", "alerts_enabled", "alert_on_threshold", "alert_on_reset",
                  "alert_on_credits", "guard_enabled", "launch_on_startup", "check_updates")
@@ -5956,12 +5963,11 @@ def forms_words() -> dict[str, Any]:
 
 
 # The owner's change (#101, Q1, 2026-12-04): Gates shows the status line as written, as the other looks do, no longer lower-cased by
-# gates.js. In the forms record, Settings' status line in both Gates looks of two cases, letter case only: old for new.
-FORMS_APPROVED_101 = {
-    "saved-theme-night_city": ("Saved night city", "Saved Night City"),
-    "not-saved-capitals": ("Not saved: invalid value for setting 'show_floating': nonetype none",
-                           "Not saved: invalid value for setting 'show_floating': NoneType None"),
-}
+# gates.js. In the forms record, Settings' status line in both Gates looks of two cases, letter case only: old for new. The table is
+# tests/fixtures/gates_status_approved.json's, which the stand-in (tests/browser/page_probe.js) and test_server.py's forms
+# capitals judge read too.
+GATES_STATUS_APPROVED = json.loads((Path(__file__).resolve().parent / "fixtures" / "gates_status_approved.json").read_text(encoding="utf-8"))
+FORMS_APPROVED_101 = {case: (old, new) for case, (old, new) in GATES_STATUS_APPROVED["forms"].items()}
 STATUS_REGION = "top:set-status"
 
 
@@ -5989,7 +5995,8 @@ def test_the_owners_status_line_change_names_its_forms_regions_exactly() -> None
 def test_settings_about_and_the_help_show_todays_english_in_every_look(forms_words: dict[str, Any]) -> None:
     """#100: Settings (every card and the status line), About and the sign-in help read as they did before their words moved
     into the catalog, byte for byte, in every look and every case of the record: each region's text as drawn (the look's CSS
-    capitals, and in Gates what gates.js makes of it, and before the first state what it makes of it once it has run) and
+    capitals, and in Gates what it shows once its state is in: gates.js' re-casing when recorded, the page's own case since
+    #101) and
     every attribute people read (titles, labels, placeholders). The page met no error on the way.
 
     Gates before its first state is held as #98's and #99's records hold it (#98's critic 11): its theme script comes with the
@@ -7070,16 +7077,7 @@ def test_the_approved_change_is_to_the_supporters_failures_alone() -> None:
 
 # The owner's change of #101 (Q1, 2026-12-04) in this record: Gates shows Settings' status line as written, Python's own text with
 # its capitals, no longer lower-cased by gates.js (M3): seven cases, both Gates looks, letter case only, old for new.
-PYTHON_APPROVED_101 = {
-    "http-settings-theme": ("Not saved: unknown theme_ID", "Not saved: unknown theme_id"),
-    "http-settings-refused": ("Not saved: invalid value for setting 'show_floating': nonetype none",
-                              "Not saved: invalid value for setting 'show_floating': NoneType None"),
-    "http-body-chunked": ("Not saved: content-length is required", "Not saved: Content-Length is required"),
-    "http-body-length": ("Not saved: bad content-length", "Not saved: bad Content-Length"),
-    "http-body-negative": ("Not saved: bad content-length", "Not saved: bad Content-Length"),
-    "http-body-large": ("Not saved: request body is larger than 64 kb", "Not saved: request body is larger than 64 KB"),
-    "http-body-not-json": ("Not saved: request body must be JSON (jsondecodeerror)", "Not saved: request body must be JSON (JSONDecodeError)"),
-}
+PYTHON_APPROVED_101 = {case: (old, new) for case, (old, new) in GATES_STATUS_APPROVED["python"].items()}
 # And in its markup (M4), attributes nobody reads that hold what Gates shows: the facts' figures of three Limits cards (data-final,
 # the roll's last frame) in the eleven statistics failures' cases, and the sidebar's colour buttons (data-sig, the markup's
 # signature) in the theme list's case, each in both Gates looks; letter case only, old for new.

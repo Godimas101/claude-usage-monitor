@@ -915,3 +915,26 @@ def test_the_small_dom_reads_writes_finds_and_dispatches_as_a_browser_does() -> 
                    "svg": '<linearGradient id="g"></linearGradient><text x="1">LBL</text>', "hover": False, "not": "b",
                    "written": '<span data-lbl-for="k">ON &lt;b&gt;</span>', "script": 'var a = "<b>";',
                    "bad": "SyntaxError"}
+
+
+# ── The looks' own words (#101) ────────────────────────────────────────────────────────────────────────────────────
+
+def test_the_words_sheet_is_judged_word_by_word() -> None:
+    """#101: the dashboard half reads the words the looks' stylesheets draw from i18n.page_css's sheet: each word of the
+    pseudo-locale's is pseudo, and on a page whose catalog has none of them (French today) each English word is found, the
+    alt text's empty string no word; night_city's matrix noise is night_city.js' made-up hex, taken out as names."""
+    assert english_left.css_words_english(i18n.page_css(i18n.PSEUDO)) == set()
+    english = i18n.load_catalog("en").english()
+    drawn = {english[key].upper() for key in i18n.PAGE_CSS_WORDS if key not in i18n.PAGE_CSS_MARKS}
+    assert english_left.css_words_english(i18n.page_css("fr")) == {text.strip() for text in drawn} | {"NC//USAGE", "USAGE", "// MONITOR"}
+    assert english_left.css_words_english(':root{--nm-word-x:"WARN" / "";--nm-word-y:"[ŴÁŘÑ]";}') == {"WARN"}
+    assert set(english_left.boot_noise()) == {"BD", "E9", "1C", "55", "FF", "7A", "A1", "00"}
+    assert "Claude Usage Monitor  //  Onboard Computer" in DASHBOARD_MARKS
+
+
+@ui_only
+def test_the_looks_own_words_show_no_english_in_the_pseudo_locale(tmp_path: Path) -> None:
+    """#101: the words sheet and every look's boot and the nav decoration on a pseudo-locale page (tests/page_words.js --boots,
+    the catalog the dev server serves) show no English to the scan but the product, the marks and the matrix noise."""
+    node()
+    assert english_left.theme_words_english(tmp_path) == {}

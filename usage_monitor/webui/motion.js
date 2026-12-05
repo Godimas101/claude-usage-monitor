@@ -680,7 +680,7 @@
 
   /* cfg: id, c0 / step (ms: card i starts at c0 + i * step), total (ms the entrance lasts), head / card (text groups:
    * { sel, at (ms after the card starts), ... }), make(el, at, group, style, early) -> job, ghost (the figures need
-   * their resting colour read first), defer (schedule the text in a microtask: gates.js re-cases the page first),
+   * their resting colour read first), defer (schedule the text in a microtask: gates.js splits the percent signs first),
    * barMs (Gates' bar timing), landMs (how long a landing slot keeps .fx-land), fallback (the group of a figure no
    * group names), pend / unpend (Night City's placeholder noise). Returns { enter, cancel, arrive, pend, unpend }. */
   FX.director = function (cfg) {
@@ -809,7 +809,7 @@
         timer: window.setTimeout(function () { if (running && running.main === main) { endRun(); } }, cfg.total + 40)
       };
       if (cfg.defer) {
-        /* gates.js re-cases the page's text and splits "13%" into "13" and a small "%" in a MutationObserver that runs
+        /* gates.js splits "13%" into "13" and a small "%" in a MutationObserver that runs
          * right after the render task: the figures are read after it, still before the first frame */
         main.classList.add("fx-run");
         window.queueMicrotask(go);

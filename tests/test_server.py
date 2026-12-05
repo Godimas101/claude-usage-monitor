@@ -5445,11 +5445,14 @@ CAPS_STATE_BOUND = r"nm-msg|nm-remain|nm-chip|nm-tile|\.fc|nm-pace"
 CAPS_STATE_BOUND_STATS = r"nm-tag|nm-closed|nm-none"
 
 
-def held_webui(folder: Path, moment: datetime = NOW) -> Path:
+def held_webui(folder: Path, moment: datetime = NOW, catch_boot: bool = False,
+               words: dict[str, dict[str, str]] | None = None) -> Path:
     """A copy of the dashboard's files whose page keeps its clock at ``moment``, where its dev server's clock is held (the page
     would count down to resets from today's date otherwise, and draw other words than its stand-in, which holds both clocks
     the same way). Only the copy's index.html changes: a script file of its own (script-src is 'self') replaces Date before
-    formats.js loads."""
+    formats.js loads. #101: with ``catch_boot`` a second script before it runs page_checks.js' catchBoot() (the boot as its
+    record keeps it, caught before the page's scripts run); ``words`` adds test words to a language's catalog in the copy
+    ({language: {key: words}}, a translation the repo does not have yet)."""
     copy = folder / "webui"
     shutil.copytree(server_mod.default_webui_dir(), copy)
     (copy / "held-clock.js").write_text(
@@ -5460,15 +5463,30 @@ def held_webui(folder: Path, moment: datetime = NOW) -> Path:
     text = index.read_text(encoding="utf-8")
     first = '<script src="/static/formats.js"></script>'
     assert text.count(first) == 1
-    index.write_text(text.replace(first, '<script src="/static/held-clock.js"></script>\n' + first), encoding="utf-8",
-                     newline="\n")
+    scripts = '<script src="/static/held-clock.js"></script>\n'
+    if catch_boot:
+        (copy / "boot-catch.js").write_text(page_checks_function("catchBoot") + "catchBoot();\n", encoding="utf-8", newline="\n")
+        scripts = '<script src="/static/boot-catch.js"></script>\n' + scripts
+    index.write_text(text.replace(first, scripts + first), encoding="utf-8", newline="\n")
+    for language, strings in (words or {}).items():
+        catalog = copy / "i18n" / f"{language}.json"
+        catalog.write_text(json.dumps({**json.loads(catalog.read_text(encoding="utf-8")), **strings}, ensure_ascii=False, indent=2),
+                           encoding="utf-8", newline="\n")
     return copy
 
 
+def page_checks_function(name: str) -> str:
+    """A function of tests/browser/page_checks.js as written (each uses nothing outside itself)."""
+    found = re.search(rf"^function {name}\(\) \{{\n.*?^\}}\n", PAGE_CHECKS.read_text(encoding="utf-8"), re.S | re.M)
+    assert found, name
+    return found.group(0)
+
+
 def held_server(folder: Path, monkeypatch: pytest.MonkeyPatch, look: str, lang: str, scenario: str = "normal",
+                catch_boot: bool = False, words: dict[str, dict[str, str]] | None = None,
                 **options: Any) -> tuple[ApiServer, Settings]:
     """The dev server's ``scenario`` (normal by default) in ``look`` and ``lang`` at NOW, serving held_webui's copy."""
-    webui_copy = held_webui(folder)
+    webui_copy = held_webui(folder, catch_boot=catch_boot, words=words)
     monkeypatch.setattr(server_mod, "default_webui_dir", lambda: webui_copy)
     return devserver.make_server(scenario, 0, settings_dir=folder / "dev", theme=LOOKS_98[look], lang=lang,
                                  clock=lambda: NOW, **options)
@@ -5504,7 +5522,11 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 # capitals at the first size, and on Settings the status lines (exportLines(STATUS_LINES)) written into its line. "run"
 # (#114): on each page, once the running update's block shows (Settings' or the banner's), the update texts with the run's
 # chips, sizes and line (readUpdate()). "guard" (#102): on each page at each size, the page's language and the guard card's
-# boxes each written as GUARD_WORD (guardStress()).
+# boxes each written as GUARD_WORD (guardStress()). #101: "words", the boot the page played as it loaded (bootCaught(): the
+# served copy runs catchBoot() first), then on each page at the window's size the CSS words drawn now (wordHosts()), and with
+# the CSS words record's [host, pseudo] pairs (the argument of the lines) each of them as drawn (readWords()); "tips", on each
+# page every chart item hovered and what the tooltip shows (gatesTips()); "case", on each page the month and weekday names
+# of #main as Intl writes them and in capitals (oneCase()).
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -5595,6 +5617,25 @@ def probe(window):
                     results.append({"page": page, "size": [width, height], "settled": settled,
                                     "lang": ask(window, "document.documentElement.lang"),
                                     "stress": steady(window, "guardStress(GUARD_WORD)")})
+        elif MODE == "words":
+            # the boot the page played as it loaded (the served copy's catchBoot), then each page's CSS words at the window's
+            # one size; with entries (the CSS words record's [host, pseudo]), each read as drawn on the first page
+            wait_for(window, "!!(window.__bootCatch && window.__bootCatch.frame)", 15)
+            results.append({"page": "boot", "size": SIZES[0], "caught": ask(window, "bootCaught()")})
+            for page in PAGES:
+                settled = open_page(window, page)
+                result = {"page": page, "size": SIZES[0], "settled": settled, "hosts": steady(window, "wordHosts(WORD_HOSTS)")}
+                if LINES and page == PAGES[0]:
+                    result["drawn"] = ask(window, "readWords(%s)" % json.dumps(LINES))
+                results.append(result)
+        elif MODE == "tips":
+            for page in PAGES:
+                settled = open_page(window, page)
+                results.append({"page": page, "settled": settled, "tips": ask(window, "gatesTips()")})
+        elif MODE == "case":
+            for page in PAGES:
+                settled = open_page(window, page)
+                results.append({"page": page, "settled": settled, "case": ask(window, "oneCase()")})
         elif MODE == "run":
             for page in PAGES:
                 settled = open_page(window, page)
@@ -6189,7 +6230,7 @@ def test_css_capitals_read_as_todays_english_in_the_real_web_view(tmp_path: Path
                                                                     look: str) -> None:
     """#98 moved words the page stored in capitals into the catalog in natural case, the capitals now from each look's
     stylesheet; #97 did the same for the update texts and left this check to #98. In WebView2 (the static cascade check,
-    tests/css_case.js, runs no browser, and gates.js re-cases at run time only), in English: the header, the sidebar and the
+    tests/css_case.js, runs no browser), in English: the header, the sidebar and the
     page heading of Overview and Limits equal the page-words record's live view, region by region (text as drawn and the
     attributes people read; the clocks held at NOW, so the data age is the record's); every element of CSS_CAPS shows
     capitals over natural-case text in Nostromo, Night City and Edgerun, and what it stores in Gates; Settings' update row
@@ -6275,7 +6316,7 @@ def test_the_run_caps_judge_finds_what_it_should() -> None:
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_a_running_update_reads_as_settings_in_the_banner_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                                look: str) -> None:
-    """#114, in WebView2 (the static cascade check runs no browser, and gates.js re-cases at run time only), in English: with
+    """#114, in WebView2 (the static cascade check runs no browser), in English: with
     a run going (the dev server's update demo, its record held at 4.2 of 21.0 MB of 9.9.9 on a clock that stands still, so it
     never stalls), Settings' block and the update banner's on Overview show the same steps, sizes and status line, each in
     the look's case (run_caps_problems). A view of its own: test_css_capitals_read_as_todays_english_in_the_real_web_view
@@ -6563,6 +6604,9 @@ def test_the_statistics_pages_read_as_todays_english_in_the_real_web_view(tmp_pa
 # The form pages' English as the code at 70a1783 drew it (made on the small DOM, every card of Settings and About, the status
 # line and the sign-in help, every look).
 FORMS_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_english_forms.json"
+# #101, the owner's change (Q1): Gates shows Settings' status line as written; the forms record's Gates line of these cases, old
+# for new (tests/fixtures/gates_status_approved.json, which test_webui.py's record tests and the stand-in read too)
+GATES_STATUS_APPROVED = Path(__file__).resolve().parent / "fixtures" / "gates_status_approved.json"
 FORM_PAGES = ["settings", "about"]
 # What the overflow test measures, by the dev server's scenario: Settings and About in the normal scenario, Settings with the
 # guard holding, and the sign-in help on Limits with no sign-in, an expired one and a refused one (on Limits, not Overview:
@@ -6667,9 +6711,11 @@ def forms_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
     always draws found (but CAPS_STATE_BOUND's and CAPS_STATE_BOUND_FORMS'), and the form pages' own ones never stored in
     capitals (the catalog's words are natural case: a word stored in capitals reads the same in a look that sets capitals); and
     on Settings the status lines written into its line (STATUS_LINES, as the catalog words them): each stored as that, which
-    is the record's natural English (Gates' status line of the case), shown in capitals where the look sets them."""
+    is the record's natural English (Gates' status line of the case, as the owner's change of #101 has Gates show it:
+    GATES_STATUS_APPROVED), shown in capitals where the look sets them."""
     record = json.loads(FORMS_RECORD.read_text(encoding="utf-8"))
     strings = record["strings"]
+    approved = json.loads(GATES_STATUS_APPROVED.read_text(encoding="utf-8"))["forms"]
     caps = look in CAPS_LOOKS
     own = {sel for sel, where in page_checks_css_caps() if where in FORM_PAGES}
     problems: list[str] = []
@@ -6717,6 +6763,8 @@ def forms_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
         for line, got in zip(lines, said):
             gates = record["views"].get(f"{line['case']}|gates-dark|settings", {}).get("top:set-status")
             natural = strings[gates[0]] if gates else None
+            if line["case"] in approved and natural == approved[line["case"]][0]:
+                natural = approved[line["case"]][1]
             if got["stored"] != line["text"] or natural != line["text"]:
                 problems.append(f"settings: the status line of {line['case']} stores {got['stored']!r}, the catalog's "
                                 f"{line['text']!r} (the record's natural English {natural!r})")
@@ -6792,13 +6840,16 @@ def test_the_forms_capitals_judge_holds_the_record_the_css_and_the_status_lines(
     about["text"] = about["text"].replace(f"VERSION {version}", "VERSION 9.9.9")
     found = forms_caps_problems("nostromo", bumped)
     assert len(found) == 1 and found[0].startswith("about: card:about-app shows") and "9.9.9" in found[0], found
-    # a status line that is not the record's natural English: Gates' Night City card still reads "Saved night city" (#100's
-    # critic 6), so its catalog line written in is not the record's
+    # #101: Gates' night_city card reads "Saved Night City" now (the owner's change: the record's "Saved night city" was
+    # gates.js' lowering), so its catalog line written in is the record's natural English as approved; the old line is not
     night = results("gates-dark")
     line = {"case": "saved-theme-night_city", "text": english["settings.status.saved"].replace("{setting}", "Night City")}
     night[0]["status"] = {"lines": [line], "said": [{"stored": line["text"], "shown": line["text"]}]}
+    assert forms_caps_problems("gates-dark", night) == []
+    old_line = dict(line, text="Saved night city")
+    night[0]["status"] = {"lines": [old_line], "said": [{"stored": old_line["text"], "shown": old_line["text"]}]}
     found = forms_caps_problems("gates-dark", night)
-    assert len(found) == 1 and "'Saved night city'" in found[0], found
+    assert len(found) == 1 and "'Saved Night City'" in found[0], found
     gone = results("gates-dark")
     gone[1]["caps"] = [[] for _ in gone[1]["sels"]]
     required = [sel for sel, where in css_caps if where in ("*", "about") and not state_bound(sel)]
@@ -6863,7 +6914,7 @@ def test_settings_and_about_read_as_todays_english_in_the_real_web_view(tmp_path
     """#100 moved Settings', the guard card's, the theme picker's, the sign-in help's and About's words into the catalog in
     natural case, their capitals from each look's stylesheet (four new rules: the switches' words in Nostromo and Night City,
     the guard card's rows and About's authors line in Nostromo). In WebView2, in English (the static cascade check,
-    tests/css_case.js, runs no browser, and gates.js re-cases at run time only): the dev server's Settings and About, the
+    tests/css_case.js, runs no browser): the dev server's Settings and About, the
     guard armed as the forms record's world arms it (devserver.GUARD_SETTINGS), equal the forms record's dev-instance view
     region by region, every card (no time in them, so in any time zone); every element of CSS_CAPS shows capitals over
     natural-case text in Nostromo, Night City and Edgerun, and what it stores in Gates, and no form word is stored in
@@ -6954,6 +7005,295 @@ def test_the_guard_boxes_break_a_long_word_in_the_real_web_view(tmp_path: Path, 
         settings.close()
     assert len(results) == len(OVERFLOW_SIZES) and all(result["lang"] == "pseudo" for result in results), results
     problems = guard_stress_problems(results)
+    assert not problems, f"{look}: " + "; ".join(problems[:20])
+
+
+# ── #101: the boots, the CSS words and Gates' tooltips (real web view) ────────────
+
+BOOTS_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots.json"
+CSS_WORDS_RECORD = Path(__file__).resolve().parent / "fixtures" / "css_words_english.json"
+WORD_TOLERANCE = 0.5                                                 # px a word may run past its room (page_probe.js's)
+# The CSS words a look draws in the words tests' views (page_checks.js' WORD_HOSTS' names): the critical scenario's cards (a
+# critical and a warning chip), Settings' chosen theme, the update banner, the header's plate and the nav's heading. A field's
+# error and a held chart are the stand-in's (it answers the page itself: tests/browser/page_probe.js, the words step).
+WORDS_SEEN = {"night_city": {"chip", "active", "update", "brand", "nav-top", "nav-bottom"},
+              "edgerun": {"chip", "active", "update", "brand", "nav-top", "nav-bottom"}}
+WORDS_PAGES = ["overview", "limits", "settings"]
+# Made-up French for night_city's two chips, two words each (fr.json has none yet): the French page's chips then hold the
+# page's own words, which must keep one line (W6).
+FRENCH_TEST_WORDS = {"page.night_city.chip.warn": "Limite proche", "page.night_city.chip.crit": "Limite atteinte"}
+# English's month and weekday names in capitals, which Gates never shows in a tooltip since #101 (its own case, Q1)
+CAPS_DATE_WORD = re.compile(r"\b(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|MON|TUE|WED|THU|FRI|SAT|SUN)\b")
+
+
+def boot_problems(look: str, lang: str, caught: dict[str, Any] | None) -> list[str]:
+    """What bootCaught() found wrong with ``look``'s boot: none caught (the page asks for reduced motion is the caller's to
+    skip), another theme's, a word element run past its room, and in English its words as drawn not the boots record's."""
+    if not caught or not caught.get("installed"):
+        return ["the boot catcher did not run"]
+    frame = caught.get("frame")
+    if not frame:
+        return [f"no boot was caught (one began: {caught.get('began')}, reduced motion: {caught.get('reduced')})"]
+    problems = []
+    if frame["theme"] != LOOKS_98[look].split("/")[0]:
+        problems.append(f"the boot caught is {frame['theme']}'s")
+    if not frame["words"]:
+        problems.append("no word element of the boot was measured")
+    problems += [f"the boot's {w['sel']} {w['text'][:60]!r} runs {w['past']} px past its room" for w in frame["words"]
+                 if w["past"] > WORD_TOLERANCE]
+    if lang == "en":
+        want = json.loads(BOOTS_RECORD.read_text(encoding="utf-8"))["boots"][look]["text"]
+        if frame["text"] != want:
+            problems.append(f"the boot reads {frame['text'][:200]!r}, the record {want[:200]!r}")
+    return problems
+
+
+def words_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[str]:
+    """What the "words" mode found wrong: each boot (boot_problems); each CSS word drawn now whose widest word is wider than its
+    room, whose host or box runs past (more than 1 px), or that takes more than one line where it keeps one (a chip, a plate);
+    a word ``look`` draws that no page showed (WORDS_SEEN); and in English each word of the CSS words record read as drawn
+    (readWords) not the record's, in its text or its text-transform."""
+    problems: list[str] = []
+    seen: set[str] = set()
+    record = [w for w in json.loads(CSS_WORDS_RECORD.read_text(encoding="utf-8"))["words"] if w["look"] == look]
+    for result in results:
+        where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
+        if result["page"] == "boot":
+            problems += [f"{where}: {p}" for p in boot_problems(look, lang, result["caught"])]
+            continue
+        if not result["settled"]:
+            problems.append(f"{where}: the page did not settle")
+        for w in result["hosts"] or []:
+            seen.add(w["word"])
+            what = f"{where}: {w['word']} {w['text']!r} ({w['at']})"
+            if w["widest"] > w["room"] + WORD_TOLERANCE:
+                problems.append(f"{what}: a word {w['widest']} px wide in {w['room']} px")
+            if w["out"] > 1 or w["past"] > 1:
+                problems.append(f"{what}: runs {w['out']} px past its host, its box's content {w['past']} px past the box")
+            if w["one"] and w["lines"] is not None and w["lines"] > 1:
+                problems.append(f"{what}: takes {w['lines']} lines (it keeps one)")
+        if "drawn" in result and lang == "en":
+            drawn = result["drawn"] or []
+            if len(drawn) != len(record):
+                problems.append(f"{where}: {len(drawn)} of the record's {len(record)} CSS words read")
+            for want, got in zip(record, drawn):
+                if (got["drawn"], got["case"]) != (want["drawn"], want["case"]):
+                    problems.append(f"{where}: {want['selector']} draws {got['drawn']!r} ({got['case']}), the record "
+                                    f"{want['drawn']!r} ({want['case']})")
+    missing = sorted(WORDS_SEEN.get(look, set()) - seen)
+    if missing:
+        problems.append(f"never drawn: {', '.join(missing)}")
+    return problems
+
+
+def gates_tips_problems(results: list[dict[str, Any]]) -> list[str]:
+    """What the "tips" mode found wrong in Gates (#101, B2-4's rule in the real web view): a tooltip that does not show the
+    item's own tip (data-tip, else data-tip-look, else aria-label, as charts.js' bind reads them); a dated tip (data-tip-look)
+    whose words are not its aria-label's but for letter case; a tooltip with a month or weekday in English's capitals; a page
+    with no item, or with none dated."""
+    problems = []
+    for result in results:
+        page, tips = result["page"], result["tips"]
+        if not result["settled"]:
+            problems.append(f"{page}: the page did not settle")
+        if not tips:
+            problems.append(f"{page}: no chart item or tile read")
+            continue
+        if not any(tip["look"] for tip in tips):
+            problems.append(f"{page}: no dated tip (data-tip-look)")
+        for tip in tips:
+            want = tip["tip"] or tip["look"] or tip["aria"] or ""
+            if tip["shown"] != want:
+                problems.append(f"{page}: the tooltip shows {tip['shown'][:120]!r}, the item's tip is {want[:120]!r}")
+            elif tip["look"] and (tip["look"].lower() != (tip["aria"] or "").lower() or CAPS_DATE_WORD.search(tip["shown"])):
+                problems.append(f"{page}: the tooltip {tip['shown'][:120]!r} is not its label {tip['aria'][:120]!r} in Gates' case")
+    return problems
+
+
+def one_case_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
+    """What the "case" mode found wrong on a Gates page in another language (#101): a month or weekday name in capitals in
+    #main, a page in another language than ``lang``, and Cost or History with no such name as Intl writes it (nothing read)."""
+    problems = []
+    for result in results:
+        page, found = result["page"], result["case"] or {}
+        if not result["settled"]:
+            problems.append(f"{page}: the page did not settle")
+        if found.get("lang") != lang:
+            problems.append(f"{page}: the page is in {found.get('lang')!r}")
+        if found.get("upper"):
+            problems.append(f"{page}: {', '.join(found['upper'])} in capitals (Intl writes {', '.join(found.get('natural', [])) or 'none'})")
+        if page in ("cost", "history") and not found.get("natural"):
+            problems.append(f"{page}: no month or weekday name read")
+    return problems
+
+
+def test_the_words_judges_find_what_they_should() -> None:
+    """The judges of #101's real-web-view tests, without a window: a boot as the record has it, CSS words inside their rooms and
+    the record's words as drawn pass; a boot not caught, another's, one run past or with other words, a word too wide, past its
+    box or on two lines, a look's word never drawn and a word drawn in other capitals fail, each once. The tooltip judge passes a
+    dated tip shown in Gates' case and fails one that shows its label's capitals; the one-case judge fails a capital month."""
+    boots = json.loads(BOOTS_RECORD.read_text(encoding="utf-8"))["boots"]
+    record = [w for w in json.loads(CSS_WORDS_RECORD.read_text(encoding="utf-8"))["words"] if w["look"] == "night_city"]
+
+    def boot(**change: Any) -> dict[str, Any]:
+        frame = {"theme": "night_city", "text": boots["night_city"]["text"],
+                 "words": [{"sel": ".nc-b-title", "text": "JACKING IN", "lang": None, "lines": 1, "past": 0}]}
+        return {"page": "boot", "size": [1200, 780], "caught": {"installed": True, "began": True, "reduced": False,
+                                                                  "frame": dict(frame, **change)}}
+
+    def host(word: str, **change: Any) -> dict[str, Any]:
+        return dict({"word": word, "at": "limit-session", "text": "WARN", "lines": 1, "one": word != "nav-top", "widest": 31,
+                     "room": 31, "out": 0, "past": 0}, **change)
+
+    def page(hosts: list[dict[str, Any]], drawn: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        out = {"page": "overview", "size": [1200, 780], "settled": True, "hosts": hosts}
+        if drawn is not None:
+            out["drawn"] = drawn
+        return out
+
+    every = [host(word) for word in sorted(WORDS_SEEN["night_city"])]
+    drawn = [{"drawn": w["drawn"], "case": w["case"]} for w in record]
+    assert words_problems("night_city", "en", [boot(), page(every, drawn)]) == []
+    assert words_problems("night_city", "fr", [boot(text="other"), page(every)]) == []      # English's record is English's
+    found = words_problems("night_city", "en", [boot(text="JACKING IN"), page(every, drawn)])
+    assert len(found) == 1 and "the record" in found[0], found
+    assert len(words_problems("night_city", "en", [boot(theme="gates"), page(every)])) == 1
+    assert len(words_problems("night_city", "en", [boot(words=[{"sel": ".ln", "text": "X", "lang": None, "lines": 2, "past": 3.5}]),
+                                                    page(every)])) == 1
+    caught = boot()
+    caught["caught"]["frame"] = None
+    assert ["boot 1200x780: no boot was caught (one began: True, reduced motion: False)"] == words_problems("night_city", "pseudo", [caught, page(every)])
+    for change in ({"widest": 40}, {"out": 3}, {"past": 2}, {"lines": 2}):
+        found = words_problems("night_city", "fr", [boot(), page([host("chip", **change), *every])])
+        assert len(found) == 1, (change, found)
+    assert words_problems("night_city", "fr", [boot(), page([host("nav-top", lines=2), *every])]) == []   # a heading may wrap
+    assert words_problems("night_city", "fr", [boot(), page(every[1:])]) == [f"never drawn: {sorted(WORDS_SEEN['night_city'])[0]}"]
+    natural = [dict(d) for d in drawn]
+    natural[3]["drawn"] = natural[3]["drawn"].title()
+    found = words_problems("night_city", "en", [boot(), page(every, natural)])
+    assert len(found) == 1 and record[3]["selector"] in found[0], found
+    tips = [{"aria": "FRI, OCT 2: $1.20", "tip": None, "look": "Fri, Oct 2: $1.20", "shown": "Fri, Oct 2: $1.20"},
+            {"aria": "Sonnet 4.5: 12%", "tip": None, "look": None, "shown": "Sonnet 4.5: 12%"}]
+    assert gates_tips_problems([{"page": "overview", "settled": True, "tips": tips}]) == []
+    shown = [dict(tips[0], shown=tips[0]["aria"]), tips[1]]
+    assert len(gates_tips_problems([{"page": "overview", "settled": True, "tips": shown}])) == 1
+    capitals = [dict(tips[0], look="FRI, OCT 2: $1.20", shown="FRI, OCT 2: $1.20"), tips[1]]
+    assert len(gates_tips_problems([{"page": "overview", "settled": True, "tips": capitals}])) == 1
+    assert gates_tips_problems([{"page": "overview", "settled": True, "tips": tips[1:]}]) == ["overview: no dated tip (data-tip-look)"]
+    case = {"lang": "fr", "natural": ["oct.", "nov."], "upper": []}
+    assert one_case_problems("fr", [{"page": "cost", "settled": True, "case": case}]) == []
+    assert len(one_case_problems("fr", [{"page": "cost", "settled": True, "case": dict(case, upper=["OCT."])}])) == 1
+    assert len(one_case_problems("fr", [{"page": "history", "settled": True, "case": dict(case, natural=[])}])) == 1
+
+
+def test_the_words_tests_serve_the_catcher_and_the_test_words(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The copy the words tests serve runs catchBoot() (page_checks.js' own, as written) before the page's scripts, and a French
+    page there has FRENCH_TEST_WORDS for night_city's chips, in French capitals in the words sheet (i18n.page_css)."""
+    server, settings = held_server(tmp_path, monkeypatch, "night_city", "fr", catch_boot=True, words={"fr": FRENCH_TEST_WORDS})
+    server.start()
+    try:
+        page = request(server, "GET", "/")[2].decode("utf-8")
+        status, _, script = request(server, "GET", "/static/boot-catch.js")
+        sheet = request(server, "GET", "/static/i18n/fr.css")[2].decode("utf-8")
+    finally:
+        server.stop()
+        settings.close()
+    assert status == 200 and script.decode("utf-8") == page_checks_function("catchBoot") + "catchBoot();\n"
+    assert page.index('<script src="/static/boot-catch.js"></script>') < page.index('<script src="/static/held-clock.js"></script>') < \
+        page.index('<script src="/static/formats.js"></script>')
+    assert '--nm-word-night_city-chip-warn:"LIMITE PROCHE";' in sheet and '--nm-word-night_city-chip-crit:"LIMITE ATTEINTE";' in sheet
+    assert all(f'MODE == "{mode}"' in _PAGE_PROBE for mode in ("words", "tips", "case"))
+
+
+@ui_only
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                              look: str) -> None:
+    """#101 moved the boots' words and the ten CSS content words into the catalog (natural case, capitals from each look's
+    stylesheet or, for the CSS words, written in the language's capitals by the words sheet). In WebView2, in English, with
+    motion (a boot plays once a session: a fresh window is a new one): the look's boot, caught at the frame its record keeps
+    (catchBoot, before the page's scripts), reads as tests/fixtures/page_words_english_boots.json's, each text node as drawn;
+    each CSS word of tests/fixtures/css_words_english.json, read on its host (a warning card, a held chart: one made for the
+    reading where the page has none) through its computed content and the pseudo-element's computed text-transform, draws the
+    record's words; and nothing the words tests measure runs past its room (words_problems). Skips when Windows asks for
+    reduced motion (no boot plays)."""
+    server, settings = held_server(tmp_path, monkeypatch, look, "en", scenario="critical", catch_boot=True, update_demo="ok")
+    server.start()
+    try:
+        entries = [[w["host"], w["pseudo"]] for w in json.loads(CSS_WORDS_RECORD.read_text(encoding="utf-8"))["words"] if w["look"] == look]
+        results = run_page_probe(server, tmp_path, "words", [[1200, 780]], WORDS_PAGES, entries)
+    finally:
+        server.stop()
+        settings.close()
+    caught = results[0]["caught"] or {}
+    if not caught.get("frame") and caught.get("reduced"):
+        pytest.skip("Windows asks for reduced motion here: no boot plays")
+    assert [result["page"] for result in results] == ["boot", *WORDS_PAGES]
+    problems = words_problems(look, "en", results)
+    assert not problems, f"{look}: " + "; ".join(problems[:20])
+
+
+@ui_only
+@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                        look: str, lang: str) -> None:
+    """#101: outside English the boots' lines wrap and their words may be longer, and the CSS words are the language's (or
+    English's, silent, where the language has none: French's chips here are FRENCH_TEST_WORDS, two words each). In WebView2,
+    at each of the three windows (a fresh window each, so each plays the boot): every word element of the look's boot inside
+    its room, and on Overview, Limits and Settings in the critical scenario with a release on offer each CSS word drawn inside
+    its room and its box, a chip and a plate on one line (words_problems). Skips when Windows asks for reduced motion."""
+    server, settings = held_server(tmp_path, monkeypatch, look, lang, scenario="critical", catch_boot=True, update_demo="ok",
+                                   words={"fr": FRENCH_TEST_WORDS})
+    server.start()
+    try:
+        results = [result for size in OVERFLOW_SIZES for result in run_page_probe(server, tmp_path, "words", [size], WORDS_PAGES)]
+    finally:
+        server.stop()
+        settings.close()
+    if any(not (r["caught"] or {}).get("frame") and (r["caught"] or {}).get("reduced") for r in results if r["page"] == "boot"):
+        pytest.skip("Windows asks for reduced motion here: no boot plays")
+    assert [r["page"] for r in results] == ["boot", *WORDS_PAGES] * len(OVERFLOW_SIZES)
+    problems = words_problems(look, lang, results)
+    assert not problems, f"{look}-{lang}: " + "; ".join(problems[:20])
+
+
+@ui_only
+@pytest.mark.parametrize("look", ["gates-dark", "gates-light"])
+def test_gates_chart_tooltips_read_as_today_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, look: str) -> None:
+    """#101 took gates.js' re-casing out: Gates' dated chart tips (the daily columns, Limits' line points, the monthly bars, the
+    calendar's days and the matrix's cells) carry Gates' own case beside their aria-label (data-tip-look), which keeps today's
+    capitals (Q2). In WebView2, English, every chart item and stat tile of Overview, Limits, Cost & value and History hovered:
+    the tooltip shows the item's own tip as charts.js' bind reads it, and a dated one is its label in natural case
+    (gates_tips_problems). The machine's time zone moves the dates, so the words are held against the item's own label here
+    and against tests/fixtures/gates_tips_english.json in UTC by test_webui.py's gated test."""
+    server, settings = held_server(tmp_path, monkeypatch, look, "en")
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "tips", [[1200, 780]], ["overview", "limits", "cost", "history"])
+    finally:
+        server.stop()
+        settings.close()
+    problems = gates_tips_problems(results)
+    assert not problems, f"{look}: " + "; ".join(problems[:20])
+
+
+@ui_only
+@pytest.mark.parametrize("look", ["gates-dark", "gates-light"])
+def test_a_french_gates_page_reads_in_one_case_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, look: str) -> None:
+    """#101: Gates writes what the page stores, and outside English the page writes dates as Intl does (#99's QA: "dÉc." and
+    "MAR." came from gates.js re-casing French). In WebView2, French (fr.json has no words yet; the formats are French's): on
+    Overview, Cost & value (its cycle, with the catalog's span, and the monthly bars) and History (the calendar's months, the
+    matrix's weekdays), no month or weekday name in capitals, and Cost and History show some as Intl writes them
+    (one_case_problems)."""
+    server, settings = held_server(tmp_path, monkeypatch, look, "fr")
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "case", [[1200, 780]], ["overview", "cost", "history"])
+    finally:
+        server.stop()
+        settings.close()
+    problems = one_case_problems("fr", results)
     assert not problems, f"{look}: " + "; ".join(problems[:20])
 
 

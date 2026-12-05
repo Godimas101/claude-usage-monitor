@@ -35,8 +35,10 @@ for every answer the monitor gives (#97), the reports' loading and failed states
 #98 the statuses no scenario shows (with the data layer's detail, STATUS_DETAILS), the link lost, the figures old after a
 failed refresh and the Gates theme, on Overview and Limits, and since #99 on Cost & value, Efficiency and History too, with
 every outcome of History's export (EXPORT_ANSWERS); since #100 the actions pass presses the theme picker's buttons too, and
-the Gates pass opens Settings and About and presses Gates' own colours and modes. The theme scripts'
-boot texts and the words in the stylesheets are not in it (#101 moves them). Besides the names, the dashboard half takes out
+the Gates pass opens Settings and About and presses Gates' own colours and modes. Since #101 the half also judges the words
+the looks' stylesheets draw (i18n.page_css's sheet for the pseudo-locale) and every look's boot as drawn on a pseudo-locale
+page (tests/page_words.js --boots, the nav decoration with it), night_city's matrix noise (night_city.js' CODES and
+BOOT_NOISE, made-up hex) taken out as names (theme_words_english). Besides the names, the dashboard half takes out
 the page's format words, as whole words (its weekday and month names and AM/PM, English's in the pseudo-locale since #91),
 and the dev server's data names that the catalog's sentences hold (#98: a plan's name, a limit's scope), which a sentence
 holds as plain text (a theme's entrance moves an element's own text). About's supporters list is the dev server's made-up
@@ -95,9 +97,10 @@ MAPPED_LETTERS = frozenset(ch for ch in string.ascii_letters if i18n.pseudo_text
 CUT_MARKS: tuple[str, ...] = ("…", "...")
 PRODUCT = "Claude Usage Monitor"
 # #86's brand marks, kept as written. The dashboard header writes its mark in two pieces, the product's name and
-# "// Onboard Computer" (shell.brand.mark), in natural case since #101 (Nostromo and Night City set capitals by CSS). Night
-# City's NC//USAGE and Usage // Monitor sit in its stylesheet and boot script, outside this scan.
-DASHBOARD_MARKS: tuple[str, ...] = ("Claude Usage Monitor", "// Onboard Computer")
+# "// Onboard Computer" (shell.brand.mark), in natural case since #101 (nostromo and night_city set capitals by CSS), and
+# nostromo's boot writes it whole on its first line (page.nostromo.boot.mark). night_city's NC//USAGE and Usage // Monitor
+# are catalog words since #101 (page.night_city.brand, .nav.*), which the pseudo-locale makes pseudo as it does every word.
+DASHBOARD_MARKS: tuple[str, ...] = ("Claude Usage Monitor", "// Onboard Computer", "Claude Usage Monitor  //  Onboard Computer")
 WIDGET_MARKS: tuple[str, ...] = ("CLAUDE//USAGE", "Claude usage")          # Night City's widget, Gates' widget
 DEV_MARK = "(dev)"          # a dev instance's tray tooltip ends with it (app.DEV_MARK): a developer's mark, not a word
 ATTRIBUTES = ("aria-label", "title", "data-tip", "placeholder", "alt")
@@ -702,7 +705,63 @@ def _dashboard_english() -> dict[str, str]:
             result = scan_dashboard(scenario, PASSES.get(scenario, EVERY_SCENARIO), Path(folder))
             for text, where in scan_english(result).items():
                 found.setdefault(text, f"{scenario}/{where}")
+        for text, where in theme_words_english(Path(folder)).items():
+            found.setdefault(text, where)
     return dict(sorted(found.items()))
+
+
+# ── The looks' own words (#101) ──────────────────────────────────────────────────────────────────────────────────
+
+def boot_noise() -> tuple[str, ...]:
+    """night_city's made-up hex in its boot's code matrix and the sidebar's decoration (night_city.js' CODES and
+    BOOT_NOISE): no words, taken out as names."""
+    source = (WEBUI / "themes" / "night_city.js").read_text(encoding="utf-8")
+    noise: list[str] = []
+    for table in ("CODES", "BOOT_NOISE"):
+        found = re.search(rf"var {table} = \[([^\]]*)\];", source)
+        codes = re.findall(r'"([0-9A-F]{2})"', found.group(1)) if found else []
+        if not codes:
+            raise RuntimeError(f"webui/themes/night_city.js's {table} is not the hex the scan expects")
+        noise += codes
+    return tuple(dict.fromkeys(noise))
+
+
+def css_words_english(sheet: str, names: Iterable[str] = (PRODUCT, *DASHBOARD_MARKS)) -> set[str]:
+    """The English among the words a stylesheet of i18n.page_css draws: each custom property's strings (before an alt
+    text's "/")."""
+    texts = [re.sub(r"\\(.)", r"\1", value) for value in re.findall(r'--nm-word-[\w-]+:"((?:[^"\\]|\\.)*)"', sheet)]
+    if not texts:
+        raise RuntimeError("the words sheet holds no word the scan can read")
+    return english(texts, names)
+
+
+def theme_words_english(folder: Path) -> dict[str, str]:
+    """The English the looks' own words show in the pseudo-locale (#101), each with where it was seen: the words sheet
+    (i18n.page_css), and each look's boot and the nav decoration as tests/page_words.js --boots draws them on a pseudo-locale
+    page (the catalog's own strings, English's as its fallback, as the dev server serves it), the product's name, the marks
+    and night_city's matrix noise taken out. Raises when node is missing or a boot was not drawn."""
+    node = shutil.which("node")
+    if node is None:
+        raise RuntimeError("node is not installed, so the boots cannot be scanned")
+    found = {text: "words sheet" for text in css_words_english(i18n.page_css(i18n.PSEUDO))}
+    page = folder / "boots-pseudo.json"
+    page.write_text(json.dumps({"locale": i18n.dev_locale(i18n.PSEUDO).as_json(),
+                                "catalog": {"language": i18n.PSEUDO, "strings": i18n.load_catalog(i18n.PSEUDO).own(),
+                                            "fallback": i18n.load_catalog(i18n.DEFAULT).english()}}), encoding="utf-8")
+    run = subprocess.run([node, str(Path(__file__).resolve().parent / "page_words.js"), str(WEBUI), "--boots", "--catalog", str(page)],
+                         env={**os.environ, "TZ": NODE_TZ}, capture_output=True, encoding="utf-8", timeout=300, check=False,
+                         creationflags=NO_WINDOW)
+    if run.returncode:
+        raise RuntimeError(f"tests/page_words.js --boots failed:\n{run.stderr[-3000:]}")
+    boots = json.loads(run.stdout)
+    if boots["problems"] or not boots["boots"]:
+        raise RuntimeError(f"the boots met problems: {boots['problems'][:20]}")
+    names = (PRODUCT, *DASHBOARD_MARKS, *boot_noise())
+    for look, boot in boots["boots"].items():
+        for part, markup in (("boot", boot["markup"]), ("decoration", boot.get("deco", {}).get("markup", ""))):
+            for text in html_english(markup, i18n.PSEUDO, names):
+                found.setdefault(text, f"{part}/{look}")
+    return found
 
 
 # ── Running ──────────────────────────────────────────────────────────────────────────────────────────────────────

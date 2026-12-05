@@ -1,0 +1,16 @@
+{
+ "_about": ["The owner's change of #101 (Q1, 2026-12-04): Gates shows Settings' status line as written, as the other looks do, no longer lower-cased by gates.js. Letter case only, in Gates' English only (gates-dark and gates-light), region top:set-status of each case named: [the record's text, the text Gates shows now]. forms: tests/fixtures/page_words_english_forms.json (M1, M2); python: tests/fixtures/page_words_english_python.json (M3). Read by tests/test_webui.py (the record tests), tests/test_server.py (the forms capitals judge) and tests/browser/page_probe.js (the stand-in's record, caps and status-line judges); the records are never edited."],
+ "forms": {
+  "saved-theme-night_city": ["Saved night city", "Saved Night City"],
+  "not-saved-capitals": ["Not saved: invalid value for setting 'show_floating': nonetype none", "Not saved: invalid value for setting 'show_floating': NoneType None"]
+ },
+ "python": {
+  "http-settings-theme": ["Not saved: unknown theme_ID", "Not saved: unknown theme_id"],
+  "http-settings-refused": ["Not saved: invalid value for setting 'show_floating': nonetype none", "Not saved: invalid value for setting 'show_floating': NoneType None"],
+  "http-body-chunked": ["Not saved: content-length is required", "Not saved: Content-Length is required"],
+  "http-body-length": ["Not saved: bad content-length", "Not saved: bad Content-Length"],
+  "http-body-negative": ["Not saved: bad content-length", "Not saved: bad Content-Length"],
+  "http-body-large": ["Not saved: request body is larger than 64 kb", "Not saved: request body is larger than 64 KB"],
+  "http-body-not-json": ["Not saved: request body must be JSON (jsondecodeerror)", "Not saved: request body must be JSON (JSONDecodeError)"]
+ }
+}
