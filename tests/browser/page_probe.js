@@ -43,7 +43,10 @@
 //                       the code at c07f51d (git archive) with --repo, it made tests/fixtures/odometer_layout.json
 //   --record-sidebar <file>   #124: the sidebar step writes every look's sidebar as laid out to <file> (refused as
 //                       --record-odometer is): run on that copy with --repo, it made tests/fixtures/sidebar_layout.json
-//   CHROMIUM_PATH       a Chromium to launch instead of Playwright's own
+//   --record-cost <file>      #112: the cost step writes the Overview's cost card as laid out to <file> (refused as
+//                       --record-odometer is): run on a copy of the code at 7b9aab7 (git archive) with --repo, it made
+//                       tests/fixtures/cost_card_layout.json
+//   CHROMIUM_PATH      a Chromium to launch instead of Playwright's own
 //
 // The steps (each view: one page load, then the window's sizes one after the other):
 //   widths  Overview and Limits in each language, look, scenario and routed state, at each size. Fails on: an element that
@@ -283,6 +286,20 @@
 //           pointer, the sidebar read for 300 ms (navJitter): read in 5 frames or more, the tab moved, the sidebar's inner
 //           height never dropping (a sideways scrollbar for a moment), never wider inside than its inner width, the tab
 //           never past its inner edge (jitterProblem).
+//
+// #112 adds the Overview's cost card (a step of its own, not among the default steps; its languages are COST_LANGS unless
+// --langs names them):
+//   cost     The Overview in each language and look, the normal scenario, with reduced motion, at each of COST_SIZES (every
+//           10 px from 1010 to 1200 px wide and 1017, 640 px tall; the default window, the narrow one and 1400 x 900):
+//           costStress() (page_checks.js) as shown, with the widest figure (widest), with it in the second tile only
+//           (beside) and in English with English's known "$1000.0K" (known), then as shown again, which must equal the first
+//           reading (the figures put back). It fails where the browser writes French's, Spanish's or Turkish's widest
+//           figure otherwise than COST_WIDEST (Turkish's "$" on either side), and in English and the pseudo-locale where a
+//           reading is not tests/fixtures/cost_card_layout.json's (COST_TOLERANCE). French is not held to the record: its
+//           words change as its catalog fills (#104); French, Spanish and Turkish are #112's rules' to judge. With
+//           --record-cost every reading is written down in place of comparing them. Each reading goes to page_probe.json;
+//           where the widest figure runs past its tile is printed, and the card with it is saved at 1200 x 780, 1060 x 640
+//           and 720 x 480 (<out>/cost/<look>-<lang>-<size>.png).
 //
 // #117 and #118 add the Overview's layout as English drew it before them:
 //   layout  English, the Overview in every look, in the widths step's scenarios and routed states, at 1200 x 780 and
@@ -1948,6 +1965,145 @@ async function shiftOverviewLook(browser, server, lang, look) {
     if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
     await context.close();
   }
+}
+
+// ── step cost: the Overview's cost card (#112) ───────────────────────────────────────────────────────────────────────
+
+// The windows the cost card is read at: every 10 px from 1010 to 1200 px wide and 1017 (the first two-column page), 640 px
+// tall; then the default window, the narrow one and 1400 x 900.
+const COST_SIZES = (() => {
+  const widths = [1017];
+  for (let w = 1010; w <= 1200; w += 10) { widths.push(w); }
+  return [...new Set(widths)].sort((a, b) => a - b).map((w) => [w, 640]).concat([[1200, 780], [720, 480], [1400, 900]]);
+})();
+const COST_LANGS = ['en', 'pseudo', 'fr', 'es', 'tr'];
+const COST_RECORD_LANGS = ['en', 'pseudo', 'fr'];               // the record's languages
+// The languages held to the record: English, and the pseudo-locale, whose words are en.json's (English's rule keeps them).
+// French's words change as its catalog fills (#104): its readings are #112's rules' to judge, not the record's.
+const COST_COMPARED = ['en', 'pseudo'];
+const costModes = (lang) => (lang === 'en' ? ['shown', 'widest', 'beside', 'known'] : ['shown', 'widest', 'beside']);
+const COST_SHOTS = ['1200x780', '1060x640', '720x480'];        // the windows the card is saved at with the widest figure
+const RECORD_COST = opt('record-cost', '');
+const COST_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'cost_card_layout.json');
+const COST_RECORD = !RECORD_COST && fs.existsSync(COST_RECORD_FILE) ? JSON.parse(fs.readFileSync(COST_RECORD_FILE, 'utf8')).views : null;
+const COST_TOLERANCE = 0.15;      // px: grid and flex lay a row out in 1/64 px steps (#112's critic, finding 19)
+const costMade = {};
+// costStress() uses costCard() and COST_WIDEST beside it: the step evaluates the whole file, as the real-web-view tests do.
+const CHECKS_SOURCE = fs.readFileSync(path.join(__dirname, 'page_checks.js'), 'utf8');
+const costAsk = (page, expression) => page.evaluate('(function () {\n' + CHECKS_SOURCE + '\nreturn ' + expression + ';\n})()');
+
+/* The fields of a costCard() reading that differ from the record's (numbers by more than COST_TOLERANCE px, anything else at
+ * all), by path: each field the record has (a field a later reader adds is not the record's to hold). */
+function costDiffers(got, want, at = '') {
+  if (typeof want === 'number' && typeof got === 'number') { return Math.abs(got - want) > COST_TOLERANCE ? [at] : []; }
+  if (want === null || got === null || typeof want !== 'object' || typeof got !== 'object' || Array.isArray(want) !== Array.isArray(got)) {
+    return got === want ? [] : [at];
+  }
+  if (Array.isArray(want) && want.length !== got.length) { return [at]; }
+  return Object.keys(want).flatMap((k) => (k in got ? costDiffers(got[k], want[k], at ? `${at}.${k}` : k) : [at ? `${at}.${k}` : k]));
+}
+
+/* Where the browser writes French's, Spanish's or Turkish's widest figure (a widest reading's writes: [at $99,949, at
+ * $99,940,000] in fr-FR, es-ES and tr-TR) otherwise than COST_WIDEST has it, or null. Turkish's "$" may sit on either side. */
+function costWidestProblem(writes) {
+  for (const [lang, at] of [['fr', 0], ['es', 0], ['tr', 1]]) {
+    const got = writes && writes[lang] ? writes[lang][at] : null;
+    const want = CHECKS.COST_WIDEST[lang];
+    if (got !== want && !(lang === 'tr' && got === '$' + want.replace(/\$$/, ''))) {
+      return `the browser writes ${lang}'s widest figure ${JSON.stringify(got)} where COST_WIDEST has ${JSON.stringify(want)}: ` +
+        'update COST_WIDEST and PAGE_MONEY and run the cost step again';
+    }
+  }
+  return null;
+}
+
+/* Whether a reading's tile figure runs past its tile's content box (0.5 px) or its own box (sw > cw + 1). */
+const costTilePast = (r, i) => {
+  const t = r.tiles[i];
+  return !!t.figure.rect && (t.figure.rect[0] + t.figure.rect[2] > t.inner[1] + 0.5 || t.figure.sw > t.figure.cw + 1);
+};
+
+/* The Overview in a look at each of COST_SIZES: costStress() in each of its modes, then as shown again (the put-back
+ * check); in the widest mode the browser's figures against COST_WIDEST; with --record-cost each reading is kept for the
+ * record, otherwise English's and the pseudo-locale's are held to it. Prints where the widest figure runs past its tile. */
+async function costLook(browser, server, lang, look) {
+  const at = `cost/${lang}/${look}`;
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: COST_SIZES[0] });
+  const got = {};
+  try {
+    for (const size of COST_SIZES) {
+      await resize(page, size);
+      const name = sizeName(size);
+      const first = await costAsk(page, "costStress(['shown', 0])");
+      if (!first) { fail(`${at} ${name}: the cost card was not read`); continue; }
+      got[`shown|${name}`] = first;
+      for (const mode of costModes(lang).slice(1)) {
+        const r = await costAsk(page, `costStress(['${mode}', 0])`);
+        got[`${mode}|${name}`] = r;
+        const why = mode === 'widest' ? costWidestProblem(r && r.writes) : null;
+        if (why) { fail(`${at} ${name}: ${why}`); }
+      }
+      if (COST_SHOTS.includes(name)) {
+        fs.mkdirSync(path.join(OUT, 'cost'), { recursive: true });
+        await costAsk(page, "costStress(['widest', 0, true])");
+        try {
+          await page.locator('#cost').screenshot({ path: path.join(OUT, 'cost', `${look}-${lang}-${name}.png`) });
+        } finally {
+          await costAsk(page, "costStress(['put-back'])");
+        }
+      }
+      const again = await costAsk(page, "costStress(['shown', 0])");
+      if (JSON.stringify(again) !== JSON.stringify(first)) {
+        fail(`${at} ${name}: the card is not as it was once the figures are put back (${costDiffers(again, first).slice(0, 6).join(', ') || 'its fields'})`);
+      }
+    }
+  } catch (e) {
+    fail(`${at}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+  (result.cost = result.cost || {})[at] = got;
+  Object.keys(got).forEach((key) => { costMade[`${look}|${lang}|${key}`] = got[key]; });
+  const past = COST_SIZES.map(sizeName).filter((name) => got[`widest|${name}`] && costTilePast(got[`widest|${name}`], 0));
+  const w = got['widest|1200x780'];
+  console.log(`${at}: the widest figure ${w ? JSON.stringify(w.tiles[0].figure.text) : '?'} runs past its tile in ${past.length} of ` +
+    `${COST_SIZES.length} windows${past.length ? ` (${past.join(' ')})` : ''}` +
+    (w ? `; 1200x780: column ${Math.round((w.costL[1] - w.costL[0]) * 10) / 10} px, tiles ${w.tiles.map((t) => Math.round((t.inner[1] - t.inner[0]) * 10) / 10).join(' + ')}, ` +
+      `need ${w.need} of ${w.room}` : ''));
+  if (RECORD_COST || !COST_COMPARED.includes(lang)) { return; }
+  if (!COST_RECORD) { fail(`${at}: no record to hold the card to (${COST_RECORD_FILE})`); return; }
+  for (const [key, reading] of Object.entries(got)) {
+    const want = COST_RECORD[`${look}|${lang}|${key}`];
+    const differs = want ? costDiffers(reading, want) : ['the view'];
+    if (differs.length) { fail(`${at} ${key}: not the record's reading (${differs.slice(0, 6).join(', ')})`); }
+  }
+}
+
+/* --record-cost: every look's cost card in English, the pseudo-locale and French, in each mode, at each of COST_SIZES. */
+function writeCostRecord() {
+  const file = path.resolve(RECORD_COST);
+  if (fs.existsSync(file)) { fail(`--record-cost: ${file} exists; it is never made again`); return; }
+  const keys = [];
+  Object.keys(LOOK).forEach((look) => COST_RECORD_LANGS.forEach((lang) => costModes(lang).forEach((mode) => COST_SIZES.forEach((size) =>
+    keys.push(`${look}|${lang}|${mode}|${sizeName(size)}`)))));
+  const missing = keys.filter((key) => !costMade[key]);
+  if (missing.length || failures.length) {
+    fail(`--record-cost: ${file} not written: ${missing.length} views not read (every look in en, pseudo and fr is), ` +
+      `${failures.length} failures`);
+    return;
+  }
+  const about = 'The Overview\'s cost card as the dashboard laid it out before #112 (the code at 7b9aab7, a copy made with git ' +
+    'archive), in headless Chromium at a device pixel ratio of 1 with reduced motion, by tests/browser/page_probe.js\'s cost step ' +
+    'with --record-cost: the dev server\'s normal scenario (the plan Max 5x at $100 a month; at that moment English shows $11.84 ' +
+    'today and $211 for the week), its clock and the page\'s held at ' + MOMENT + ', the page in UTC, every look, in English, the ' +
+    'pseudo-locale and French, at ' +
+    'each window of sizes (the page is 16 x 39 px smaller), in each mode of modes (views: look|lang|mode|WxH): ' +
+    'costStress([mode, 0]) (tests/browser/page_checks.js, which names its modes and costCard()\'s fields). Never re-recorded.';
+  const modes = Object.fromEntries(COST_RECORD_LANGS.map((lang) => [lang, costModes(lang)]));
+  fs.writeFileSync(file, '{"_about": ' + JSON.stringify(about) + ',\n"sizes": ' + JSON.stringify(COST_SIZES.map(sizeName)) +
+    ',\n"modes": ' + JSON.stringify(modes) + ',\n"views": {\n' + keys.map((key) => ' ' + JSON.stringify(key) + ': ' +
+    JSON.stringify(costMade[key])).join(',\n') + '\n}}\n');
+  console.log('cost record written: ' + file + ' (' + keys.length + ' views)');
 }
 
 // ── step header: the header's one row at every width, with every link word ───────────────────────────────────────────
@@ -4260,6 +4416,21 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         }
       }
     }
+    if (STEPS.includes('cost') && PAGES.includes('overview')) {             // #112: its own languages, COST_LANGS
+      if (RECORD_COST && fs.existsSync(path.resolve(RECORD_COST))) {
+        fail(`--record-cost: ${path.resolve(RECORD_COST)} exists; it is never made again`);
+      } else {
+        for (const lang of args.includes('--langs') ? LANGS : COST_LANGS) {
+          const server = await startServer('normal', lang);
+          try {
+            for (const look of LOOKS) { await costLook(browser, server, lang, look); }
+            console.log('cost', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
+          } finally {
+            await stopServer(server);
+          }
+        }
+      }
+    }
     if (TRIAL_STEP) { await trialStep(browser, t0); }                 // #115
   } finally {
     await browser.close();
@@ -4267,6 +4438,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
   if (RECORD_CHARTS && STEPS.includes('charts')) { writeChartRecord(); }
   if (RECORD_ODOMETER) { writeOdometerRecord(); }                                 // #122
   if (RECORD_SIDEBAR) { writeSidebarRecord(); }                                   // #124
+  if (RECORD_COST && STEPS.includes('cost') && !fs.existsSync(path.resolve(RECORD_COST))) { writeCostRecord(); }    // #112
   result.failures = failures;
   result.notes = notes;
   if (result.cuts.length) { console.log('designed cuts that fired (passed):', result.cuts.length); }

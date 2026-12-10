@@ -33,6 +33,14 @@
  *   navJitter(args)    #124: args [i, pointer]: the sidebar's tab i as a pointer's entry leaves it (data-fx-hot and
  *                      data-fx-play; with pointer true a real pointer sets them), the sidebar read on each frame and between
  *                      them for 300 ms; navJitterSeen() gives those reads: {frames, painted, moved, reduced, ch, sw, cw, right}
+ *   costCard()         #112: the Overview's cost card as laid out: the cost column, the big figure, the plan block (its
+ *                      multiple and lines, its least width, beside or under the figure), each tile (its boxes, its label's and
+ *                      figure's words, its least width), the tiles side by side or stacked, the card's height and clip
+ *   costStress(args)   #112: args [mode, extra, keep]: the cost card with figures written in (shown: none; widest: the widest
+ *                      figure, COST_WIDEST's outside English, in both tiles and the big figure; beside: in the second tile;
+ *                      known: English's "$1000.0K"), read by costCard() and put back (with keep, by costStress(["put-back"])).
+ *                      It uses costCard() and COST_WIDEST: the stand-in's cost step evaluates the whole file with it, as the
+ *                      real-web-view tests do
  *   rooms()            the room each constrained text has in the window: px, and about how many capitals fit
  *   chartText(tol)     each chart text in #main (#99) that runs past its chart or its card's content box, or over another
  *                      text of its chart, by more than CHART_TOLERANCE (its advance box: decision 1): [{chart, card, text,
@@ -108,7 +116,8 @@
  *
  * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks() (and #117's factsStress() on the
  * Overview, which its sweep reads too), and the guard boxes' test guardStress();
- * History's odometer() (#122); the sidebar's test sidebar(), measure(), navJitter() and navJitterSeen() (#124);
+ * History's odometer() (#122); the sidebar's test sidebar(), measure(), navJitter() and navJitterSeen() (#124); the cost card's
+ * reading costStress() and measure() (#112);
  * #101's read readWords(), wordHosts(), metaRows(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and
  * oneCase();
  * header(), meterStress(), burnStress(), metaStress(), navStress(), sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
@@ -1024,6 +1033,11 @@ var ODO_STRESS = 2;
  * window (each look's sheet): beside it the comparison would have too little room. */
 var ODO_LONG = [13, 1100];
 
+/* #112: the widest tight figure each language's base tag writes in the cost card's boxes, as CLDR 47 writes it: what
+ * fmtUsdTile writes at $99,949 (fr-FR, es-ES), and Turkish's at $99,940,000 (tr-TR; CLDR 48 puts its "$" first).
+ * costStress writes the widest of them outside English; the cost step fails where the browser writes otherwise. */
+var COST_WIDEST = { fr: "99,9\u00a0k$", es: "99,9\u00a0mil$", tr: "99,9\u00a0Mn$" };
+
 /* #122: History's odometer row as drawn, or null on a page without one. Boxes in CSS px, to 0.01:
  *   narrow, stacked  the window is in the narrow layout (max-width: 1000px); the comparison sits below the odometer
  *   pending          the odometer is the placeholder, before History's report lands
@@ -1201,6 +1215,179 @@ function sidebar() {
   nav.scrollTop = kept[0];
   nav.scrollLeft = kept[1];
   return out;
+}
+
+/* #112: the Overview's cost card as laid out, or null on a page without one. Px from the card's top left, to 0.1; a box or
+ * a text is [left, top, width, height] (a text: the union of its lines' rects):
+ *   vw, vh, lang     the window's inner size and the page's language
+ *   n, heroPx        the big figure's --n (the length the markup gives it) and its font size
+ *   costL            [left, right] of the cost column's content box (.nm-cost-l)
+ *   hero             the big figure's text
+ *   multiple, plan   the plan block's multiple (.nm-big.m) and its lines (.nm-facts) as texts; null without a plan block
+ *   planMin          the plan block's least width: its multiple or the longest word of its lines, whichever is wider
+ *   planUnder        the plan block's top is under the big figure's bottom (their boxes)
+ *   tiles            each tile: box; inner, its content box's [left, right]; label and figure, each {rect: its text, sw, cw:
+ *                    its scroll and client widths, text}; minW, the tile's least width: its figure or its label's longest word,
+ *                    whichever is wider, with its padding
+ *   stacked          the second tile's top is under the first's bottom
+ *   colGap, need     the tiles' column gap; the two tiles' minW and that gap
+ *   room             the tiles' content width
+ *   card, clip       the card's height; how far its content runs past its inner box (.nm-card-in: scrollHeight - clientHeight)
+ *   bottom           from the lowest tile figure's bottom to the inner box's bottom (the clip test's 4 px)
+ * A least width is read with the element's width set to min-content and flex to none, its style attribute then put back
+ * (taken off where it had none). */
+function costCard() {
+  var card = document.querySelector("#main #cost");
+  var left = card && card.querySelector(".nm-cost-l");
+  var heroEl = left && left.querySelector(".nm-hero > .nm-big.h");
+  var tileEls = left ? Array.prototype.slice.call(left.querySelectorAll(".nm-tiles > .nm-tile")) : [];
+  if (!heroEl || tileEls.length !== 2) { return null; }
+  var k = card.getBoundingClientRect();
+  var px = function (v) { return Math.round(v * 10) / 10; };
+  var box = function (left, top, right, bottom) { return [px(left - k.left), px(top - k.top), px(right - left), px(bottom - top)]; };
+  var text = function (el) {
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    var r = null;
+    Array.prototype.forEach.call(range.getClientRects(), function (q) {
+      if (q.width > 0 && q.height > 0) {
+        r = r ? [Math.min(r[0], q.left), Math.min(r[1], q.top), Math.max(r[2], q.right), Math.max(r[3], q.bottom)] : [q.left, q.top, q.right, q.bottom];
+      }
+    });
+    return r ? box(r[0], r[1], r[2], r[3]) : null;
+  };
+  var content = function (el) {
+    var r = el.getBoundingClientRect();
+    var cs = getComputedStyle(el);
+    return [r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft), r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight)];
+  };
+  var least = function (el) {
+    var kept = el.getAttribute("style");
+    el.style.width = "min-content";
+    el.style.flex = "none";
+    var w = el.getBoundingClientRect().width;
+    if (kept === null) { el.removeAttribute("style"); } else { el.setAttribute("style", kept); }
+    return px(w);
+  };
+  var words = function (el) { return el ? { rect: text(el), sw: el.scrollWidth, cw: el.clientWidth, text: el.textContent } : null; };
+  var tiles = tileEls.map(function (t) {
+    var r = t.getBoundingClientRect();
+    var c = content(t);
+    return { box: box(r.left, r.top, r.right, r.bottom), inner: [px(c[0] - k.left), px(c[1] - k.left)], label: words(t.querySelector("small")),
+      figure: words(t.querySelector(".nm-big")) };
+  });
+  var plan = left.querySelector(".nm-hero > .nm-plan");
+  var mult = plan && plan.querySelector(".nm-big.m");
+  var facts = plan && plan.querySelector(".nm-facts");
+  var hb = heroEl.getBoundingClientRect();
+  var t0 = tileEls[0].getBoundingClientRect();
+  var t1 = tileEls[1].getBoundingClientRect();
+  var row = left.querySelector(".nm-tiles");
+  var rc = content(row);
+  var colGap = parseFloat(getComputedStyle(row).columnGap) || 0;
+  var col = content(left);
+  var inner = card.querySelector(".nm-card-in");
+  var lowest = Math.max.apply(null, tileEls.map(function (t) { var f = t.querySelector(".nm-big"); return f ? f.getBoundingClientRect().bottom : -1e9; }));
+  var out = {
+    vw: window.innerWidth, vh: window.innerHeight, lang: document.documentElement.lang,
+    n: parseFloat(heroEl.style.getPropertyValue("--n")) || null, heroPx: parseFloat(getComputedStyle(heroEl).fontSize),
+    costL: [px(col[0] - k.left), px(col[1] - k.left)], hero: text(heroEl), multiple: mult ? text(mult) : null,
+    plan: facts ? text(facts) : null, planMin: null, planUnder: plan ? plan.getBoundingClientRect().top >= hb.bottom - 0.5 : null,
+    tiles: tiles, stacked: t1.top >= t0.bottom - 0.5, colGap: colGap, need: null, room: px(rc[1] - rc[0]), card: px(k.height),
+    clip: inner ? inner.scrollHeight - inner.clientHeight : null, bottom: inner ? px(inner.getBoundingClientRect().bottom - lowest) : null
+  };
+  // the least widths last: each one sets a width for the moment it is read
+  tileEls.forEach(function (t, i) { tiles[i].minW = least(t); });
+  out.planMin = plan ? least(plan) : null;
+  out.need = px(tiles[0].minW + colGap + tiles[1].minW);
+  return out;
+}
+
+/* #112: costStress([mode, extra, keep]): the Overview's cost card with figures written in, read by costCard() and put back
+ * as it was (the figures' words and the big figure's --n); with keep true left written until costStress(["put-back"]), which
+ * puts it back and gives costCard(). null on a page without the card. The modes:
+ *   shown    nothing written
+ *   widest   the widest figure by its drawn width in the first tile, written into both tiles and the big figure (its --n its
+ *            length), and the multiple the page's number("99.9") and "×". In English the page's own widest (usd("99.9") in
+ *            thousands and in millions, tight); outside English the widest of those and COST_WIDEST's (a tie goes to the
+ *            first: the page's own, then fr, es, tr). The reading also has widths (each of them drawn in the first tile,
+ *            COST_WIDEST's in English too: the real web view's widths for the owner) and writes (what fr-FR's, es-ES's and
+ *            tr-TR's formats write in the browser at $99,949 and $99,940,000, for the step's check of COST_WIDEST)
+ *   beside   that widest figure in the second tile only, and the page's own usd("5.96", tight) in the first (widths too)
+ *   known    English's known overrun "$1000.0K" (tests/budgets.py's KNOWN_ENGLISH_OVERRUNS) in both tiles and the big figure
+ * extra is #112's stage b (more digits); 0 reads the figures as written. It uses costCard() and COST_WIDEST, so it is
+ * evaluated with the whole file. */
+function costStress(args) {
+  var a = Array.isArray(args) ? args : [args];
+  var mode = a[0];
+  var keep = a[2] === true;
+  if (mode === "put-back") {
+    var back = window.__costStressBack;
+    window.__costStressBack = null;
+    if (back) { back(); }
+    return costCard();
+  }
+  var left = document.querySelector("#main #cost .nm-cost-l");
+  var hero = left && left.querySelector(".nm-hero > .nm-big.h");
+  var figs = left ? Array.prototype.map.call(left.querySelectorAll(".nm-tiles > .nm-tile"), function (t) { return t.querySelector(".nm-big"); }) : [];
+  var mult = left && left.querySelector(".nm-hero > .nm-plan .nm-big.m");
+  if (!hero || figs.length !== 2 || !figs[0] || !figs[1]) { return null; }
+  var F = window.MonitorFormats.active();
+  var outside = document.documentElement.lang !== "en";
+  var kept = [hero, figs[0], figs[1]].concat(mult ? [mult] : []).map(function (el) { return [el, el.innerHTML]; });
+  var style = hero.getAttribute("style");
+  var putBack = function () {
+    kept.forEach(function (k) { k[0].innerHTML = k[1]; });
+    if (style === null) { hero.removeAttribute("style"); } else { hero.setAttribute("style", style); }
+  };
+  var drawn = function (el) {
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().width;
+  };
+  var written = false;
+  try {
+    var widths = null, writes = null, pick = null;
+    if (mode === "widest" || mode === "beside") {
+      var own = [F.usd("99.9", { scale: 3, tight: true }), F.usd("99.9", { scale: 6, tight: true })];
+      var best = -1;
+      widths = {};
+      written = true;
+      own.concat([COST_WIDEST.fr, COST_WIDEST.es, COST_WIDEST.tr]).forEach(function (s, i) {
+        figs[0].textContent = s;
+        var w = drawn(figs[0]);
+        widths[s] = Math.round(w * 10) / 10;
+        if ((i < own.length || outside) && w > best) { best = w; pick = s; }
+      });
+      figs[0].innerHTML = kept[1][1];
+    }
+    if (mode === "widest") {
+      writes = {};
+      [["fr", "fr-FR"], ["es", "es-ES"], ["tr", "tr-TR"]].forEach(function (p) {
+        var G = window.MonitorFormats.make({ language: p[0], format: p[1] });
+        writes[p[0]] = [G.usd("99.9", { scale: 3, tight: true }), G.usd("99.9", { scale: 6, tight: true })];
+      });
+      [hero, figs[0], figs[1]].forEach(function (el) { el.textContent = pick; });
+      hero.style.setProperty("--n", String(pick.length));
+      if (mult) { mult.textContent = F.number("99.9") + "\u00d7"; }
+    } else if (mode === "beside") {
+      figs[0].textContent = F.usd("5.96", { tight: true });
+      figs[1].textContent = pick;
+    } else if (mode === "known") {
+      written = true;
+      [hero, figs[0], figs[1]].forEach(function (el) { el.textContent = "$1000.0K"; });
+      hero.style.setProperty("--n", "8");
+    } else if (mode !== "shown") {
+      throw new Error("costStress: no mode " + mode);
+    }
+    var out = costCard();
+    out.mode = mode;
+    if (widths) { out.widths = widths; }
+    if (writes) { out.writes = writes; }
+    return out;
+  } finally {
+    if (written && keep) { window.__costStressBack = putBack; } else if (written) { putBack(); }
+  }
 }
 
 /* #124: each look's tab moves on a pointer's entry (night_city's one-shot jitter steps it 3 px right, then 2 px left and 1 px
@@ -2444,6 +2631,7 @@ if (typeof module !== "undefined") {
   Object.assign(module.exports, { ODO_STRESS: ODO_STRESS, ODO_LONG: ODO_LONG, odometer: odometer, sidebar: sidebar });
   Object.assign(module.exports, { navJitter: navJitter, navJitterSeen: navJitterSeen });
 }
+if (typeof module !== "undefined") { Object.assign(module.exports, { COST_WIDEST: COST_WIDEST, costCard: costCard, costStress: costStress }); }    // #112
 if (typeof module !== "undefined") { module.exports.layout = layout; }        // #117 and #118's layout step
 if (typeof module !== "undefined") { module.exports.metaStress = metaStress; }        // #118's long notes on the Overview
 if (typeof module !== "undefined") { module.exports.factsStress = factsStress; }        // #117's limit facts at their widest

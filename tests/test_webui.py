@@ -6328,6 +6328,110 @@ def test_the_sidebar_rules_keep_night_citys_tabs_inside_it() -> None:
         assert not re.search(r"(?:^|[\s;])(?:min-|max-)?width:", css_rule_body(THEME_CSS[theme_id], ".nm-menu a")[1]), theme_id
 
 
+# ── The Overview's cost card as found (#112) ──────────────────────────────────────
+
+# The Overview's cost card as the code at 7b9aab7 laid it out in headless Chromium: tests/browser/page_probe.js --steps cost
+# --record-cost on a git archive of that code (tests/fixtures/cost_card_layout.json), every look in English, the pseudo-locale
+# and French, at each window of the cost step, in each of costStress()'s modes (tests/browser/page_checks.js): as shown, with
+# the widest figure in both tiles and the big figure, with it in the second tile only, and in English with English's known
+# "$1000.0K". Never re-recorded: held to the sha256 it was made with (the recorder's LF form).
+COST_RECORD_SHA = "4e79e87da0aad211dd1a455f140bea6d7131619fa69042cf30144e79ef60e21f"
+COST_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "cost_card_layout.json").read_text(encoding="utf-8"))
+COST_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"]
+COST_FIELDS = ["vw", "vh", "lang", "n", "heroPx", "costL", "hero", "multiple", "plan", "planMin", "planUnder", "tiles", "stacked",
+               "colGap", "need", "room", "card", "clip", "bottom", "mode"]
+
+
+def test_the_cost_record_is_as_its_recorder_made_it() -> None:
+    """#112's record is never re-recorded or edited: the file is, byte for byte, what page_probe.js --record-cost wrote on the
+    code at 7b9aab7 (in the recorder's LF form)."""
+    data = (FIXTURES_DIR / "cost_card_layout.json").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == COST_RECORD_SHA, "cost_card_layout.json is not the file its recorder made"
+
+
+def cost_runs_past(view: dict[str, Any]) -> dict[str, bool]:
+    """What runs past in a view of the cost record: a tile's figure past its tile's content box (by more than 0.5 px) or its own
+    box (sw > cw + 1), the first tile's figure over the second's (side by side), the plan block's multiple or the big figure
+    past the cost column (0.5 px)."""
+    tiles = view["tiles"]
+    first, second = tiles[0]["figure"]["rect"], tiles[1]["figure"]["rect"]
+    return {
+        "tile": any(t["figure"]["rect"][0] + t["figure"]["rect"][2] > t["inner"][1] + 0.5 or t["figure"]["sw"] > t["figure"]["cw"] + 1
+                    for t in tiles),
+        "over": not view["stacked"] and first[0] + first[2] > second[0],
+        "multiple": view["multiple"] is not None and view["multiple"][0] + view["multiple"][2] > view["costL"][1] + 0.5,
+        "hero": view["hero"][0] + view["hero"][2] > view["costL"][1] + 0.5,
+    }
+
+
+def test_the_cost_record_is_whole() -> None:
+    """The cost record holds every look in English, the pseudo-locale and French at each window of the cost step (every 10 px
+    from 1010 to 1200 px wide and 1017, 640 px tall; the default window, the narrow one and 1400 x 900) in each mode: costCard()'s
+    fields, two tiles each, the page the window less its frame. The widest figure is English's own in English ("$99.9K" in
+    Nostromo, "$99.9M" where a proportional font draws it wider) and outside English the widest drawn of English's and
+    COST_WIDEST's (Spanish's "99,9 mil$", in Gates Turkish's "99,9 Mn$"); the browser wrote COST_WIDEST's figures (its
+    Turkish "$" first). It holds the card as found before #112: the tiles side by side in a grid and Nostromo's plan block
+    beside the figure everywhere; English's widest fits every look at every size, and so do the figures as shown in every
+    language; English's "$1000.0K" runs past its tile in Nostromo from 1017 to 1190 px and in Night City from 1017 to 1150 px;
+    outside English the widest runs past its tile (into the next one's figure in Nostromo) in Nostromo at every two-column
+    window up to the default one but not at 1400 x 900, in Night City up to 1130 px, in Gates never, and Nostromo's multiple
+    runs past the column up to 1190 px; in one column (1010 x 640, 720 x 480) nothing runs past; and the card cuts its
+    content (4 px) only in Gates' pseudo-locale with the widest figure at 1120 to 1140 px."""
+    record = COST_RECORD
+    assert record["_about"].startswith("The Overview's cost card as the dashboard laid it out before #112 (the code at 7b9aab7")
+    sizes = record["sizes"]
+    assert sizes == [f"{w}x640" for w in sorted({1017, *range(1010, 1201, 10)})] + ["1200x780", "720x480", "1400x900"]
+    modes = {"en": ["shown", "widest", "beside", "known"], "pseudo": ["shown", "widest", "beside"], "fr": ["shown", "widest", "beside"]}
+    assert record["modes"] == modes
+    views = record["views"]
+    assert list(views) == [f"{look}|{lang}|{mode}|{size}" for look in COST_LOOKS for lang in modes for mode in modes[lang] for size in sizes]
+    checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
+    widest = json.loads(re.search(r"^var COST_WIDEST = (\{.*\});$", checks_js, re.M).group(1).replace("fr:", '"fr":')
+                        .replace("es:", '"es":').replace("tr:", '"tr":'))
+    width = lambda size: int(size.split("x")[0])
+    for key, view in views.items():
+        look, lang, mode, size = key.split("|")
+        w, h = map(int, size.split("x"))
+        assert list(view) == COST_FIELDS + {"widest": ["widths", "writes"], "beside": ["widths"]}.get(mode, []), key
+        assert len(view["tiles"]) == 2 and all(list(tile) == ["box", "inner", "label", "figure", "minW"] for tile in view["tiles"]), key
+        assert (view["vw"], view["vh"], view["lang"], view["mode"]) == (w - 16, h - 39, lang, mode), key
+        assert view["stacked"] is False and abs(view["need"] - (view["tiles"][0]["minW"] + view["colGap"] + view["tiles"][1]["minW"])) < 0.11, key
+        texts = [tile["figure"]["text"] for tile in view["tiles"]]
+        if mode == "widest":
+            want = ("$99.9K" if look == "nostromo" else "$99.9M") if lang == "en" else ("99,9\u00a0Mn$" if look.startswith("gates") else "99,9\u00a0mil$")
+            assert texts == [want, want] and view["n"] == len(want), key
+            assert [view["writes"][x][0] for x in ("fr", "es")] == [widest["fr"], widest["es"]], key
+            assert view["writes"]["tr"][1] in (widest["tr"], "$" + widest["tr"][:-1]), key
+        if mode == "known":
+            assert texts == ["$1000.0K", "$1000.0K"] and view["n"] == 8, key
+        if mode == "beside":
+            assert texts[1] == views[f"{look}|{lang}|widest|{size}"]["tiles"][0]["figure"]["text"], key
+            assert texts[0] == ("$5.96" if lang in ("en", "pseudo") else "5,96$"), key
+        if mode == "shown" and lang == "pseudo":
+            assert texts == [tile["figure"]["text"] for tile in views[f"{look}|en|shown|{size}"]["tiles"]], key    # English's money
+        assert view["planUnder"] is {"nostromo": False, "night_city": True, "edgerun": True}.get(look, view["planUnder"]), key
+        past = cost_runs_past(view)
+        if mode == "shown" or (lang == "en" and mode != "known") or width(size) < 1017:
+            assert not any(past.values()), (key, past)
+    two = [size for size in sizes if 1017 <= width(size) <= 1200]
+    tile_past = {"nostromo": two, "night_city": [size for size in two if width(size) <= 1130 and size.endswith("x640")], "gates-dark": []}
+    known_past = {"nostromo": [size for size in two if width(size) <= 1190 and size.endswith("x640")],
+                  "night_city": [size for size in two if width(size) <= 1150 and size.endswith("x640")], "gates-dark": []}
+    for theirs, same in (("edgerun", "night_city"), ("gates-light", "gates-dark")):
+        tile_past[theirs], known_past[theirs] = tile_past[same], known_past[same]
+    found = lambda look, lang, mode, what: [size for size in sizes if cost_runs_past(views[f"{look}|{lang}|{mode}|{size}"])[what]]
+    for look in COST_LOOKS:
+        assert found(look, "en", "known", "tile") == known_past[look], look
+        for lang in ("pseudo", "fr"):
+            assert found(look, lang, "widest", "tile") == found(look, lang, "beside", "tile") == tile_past[look], (look, lang)
+            assert found(look, lang, "widest", "over") == (two if look == "nostromo" else []), (look, lang)
+            assert found(look, lang, "beside", "over") == [], (look, lang)
+            assert found(look, lang, "widest", "multiple") == (tile_past["nostromo"][:-2] if look == "nostromo" else []), (look, lang)
+            assert found(look, lang, "widest", "hero") == [], (look, lang)
+    clipped = [key for key, view in views.items() if view["clip"] > 0 or view["bottom"] < 4]
+    assert clipped == [f"{look}|pseudo|widest|{w}x640" for look in ("gates-dark", "gates-light") for w in (1120, 1130, 1140)]
+
+
 # ── The form pages' English (#100) ────────────────────────────────────────────────
 
 # Settings (every card, the theme picker and the guard card among them, and the status line under them), About and the

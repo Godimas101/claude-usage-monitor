@@ -5969,6 +5969,9 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 # #122: "overflow" reads History's odometer row at each size too, with ODO_STRESS more digits (odometer(ODO_STRESS)), and with
 # the longest figure a total of its digits, one more and ODO_STRESS more gives (odometer([extra, true])).
 # #124: "sidebar", on the first page at each size, sidebar(), measure() and each tab's hover read (navJitter, navJitterSeen).
+# #112: "cost", on the first page at each size (the window resized again, up to three times, until its page is the size asked:
+# the window less its 16 x 39 px frame), the cost card as shown and with the widest figure (costStress()), measure() and #main's
+# scrollbar gutter.
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -6187,6 +6190,26 @@ def probe(window):
                     wait_for(window, "!!navJitterSeen()", 5)
                     result["jitter"].append(ask(window, "navJitterSeen()"))
                 results.append(result)
+        elif MODE == "cost":
+            # #112: the Overview's cost card at each size, its page the size asked where the screen lets it
+            settled = open_page(window, PAGES[0])
+            for width, height in SIZES:
+                asked, outer = [width - 16, height - 39], [width, height]
+                window.resize(*outer)
+                time.sleep(1.0)
+                page = ask(window, "[innerWidth, innerHeight]") or [0, 0]
+                for _ in range(3):
+                    if page == asked or page[0] <= 0:
+                        break
+                    outer = [outer[0] + asked[0] - page[0], outer[1] + asked[1] - page[1]]
+                    window.resize(*outer)
+                    time.sleep(1.0)
+                    page = ask(window, "[innerWidth, innerHeight]") or [0, 0]
+                results.append({"page": PAGES[0], "size": [width, height], "window": outer, "vw": page[0], "vh": page[1],
+                                "settled": settled, "shown": steady(window, "costStress(['shown', 0])"),
+                                "widest": steady(window, "costStress(['widest', 0])"), "measured": steady(window, "measure()"),
+                                "gutter": ask(window, "document.getElementById('main').offsetWidth - "
+                                                      "document.getElementById('main').clientWidth")})
         else:
             for page in PAGES:
                 settled = open_page(window, page)
@@ -6830,6 +6853,121 @@ def test_the_overview_limit_facts_make_room_at_every_width_in_the_real_web_view(
     print(f"{look} in {lang}: #main's scrollbar gutter {sorted({result['gutter'] for result in results}, key=str)} px (headless: 10)")
     problems = [f"{'%dx%d' % tuple(result['size'])}: {why}" for result in results for why in facts_problems(result["facts"])]
     assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
+
+
+# #112 (stage a0): the windows the Overview's cost card is read at, as the stand-in's cost step reads them (COST_SIZES in
+# tests/browser/page_probe.js, the sizes of tests/fixtures/cost_card_layout.json): every 10 px from 1010 to 1200 px wide and
+# 1017 (the first two-column page), 640 px tall; then the default window, the narrow one and 1400 x 900. 1017 x 640 and
+# 1060 x 640 must be reached at every display scaling.
+COST_SIZES = [[width, 640] for width in sorted({1017, *range(1010, 1201, 10)})] + [[1200, 780], [720, 480], [1400, 900]]
+COST_MUST_REACH = ("1017x640", "1060x640")
+COST_RECORD = Path(__file__).resolve().parent / "fixtures" / "cost_card_layout.json"
+
+
+def cost_as_found(look: str, results: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """#112, a0: the cost card's window reading (_PAGE_PROBE's "cost" mode) in English, judged and said. A size is judged
+    only where its page is the size asked (the window less its 16 x 39 px frame, 1 px either way); elsewhere it is said to be
+    out of reach at this display scaling, with the page's size, and 1017 x 640 and 1060 x 640 must be reached. Where judged,
+    the card must be read as shown and with the widest figure, and nothing may run past its room: at the sizes English's
+    overflow record names (OVERFLOW_SIZES) whatever overflow_problems finds on the Overview, at the others an item of
+    measure() in the cost card (the record names English's known overflows at those three sizes only: an item outside the
+    card is said, not judged). Returns (problems, lines to print), a line a size: the page and the window, #main's scrollbar
+    gutter, the cost column, the tiles, the widest figure's need and room, the big figure beside the plan block's least
+    width, and COST_WIDEST's figures drawn in a tile."""
+    problems: list[str] = []
+    lines: list[str] = []
+    record_sizes = {"%dx%d" % tuple(size) for size in OVERFLOW_SIZES}
+    width = lambda pair: round(pair[1] - pair[0], 1)
+    for result in results:
+        size = "%dx%d" % tuple(result["size"])
+        asked = [result["size"][0] - 16, result["size"][1] - 39]
+        page = f"page {result['vw']}x{result['vh']}, window {'%dx%d' % tuple(result['window'])}"
+        if abs(result["vw"] - asked[0]) > 1 or abs(result["vh"] - asked[1]) > 1:
+            lines.append(f"{size}: not reachable at this scaling ({page})")
+            if size in COST_MUST_REACH:
+                problems.append(f"{size}: not reached ({page}); it must be")
+            continue
+        shown, widest = result["shown"], result["widest"]
+        if not shown or not widest:
+            problems.append(f"{size}: the cost card was not read")
+            continue
+        if size in record_sizes:
+            problems.extend(overflow_problems(look, "en", [result]))
+            outside = []
+        else:
+            items = result["measured"]["over"]
+            problems.extend(f"{size}: in the cost card: {item}" for item in items if "nm-cost" in item["at"])
+            outside = [item["at"] for item in items if "nm-cost" not in item["at"]]
+        hero = widest["hero"][2] if widest["hero"] else None
+        lines.append(f"{size}: {page}, gutter {result['gutter']}: cost column {width(shown['costL'])}, tiles "
+                     f"{' + '.join(str(width(tile['inner'])) for tile in shown['tiles'])}, gap {shown['colGap']}; widest "
+                     f"{widest['tiles'][0]['figure']['text']!r} need {widest['need']} of {widest['room']}; big figure {hero} + 20 + "
+                     f"plan {widest['planMin']} in {width(widest['costL'])}; in a tile {widest.get('widths')}"
+                     + (f"; outside #112, not judged: {outside}" if outside else ""))
+    return problems, lines
+
+
+def test_the_cost_card_reading_is_judged_as_found() -> None:
+    """#112, a0: cost_as_found judges a size only where its page is the size asked (1 px either way), says the rest is out of
+    reach but fails 1017 x 640 or 1060 x 640 out of reach, fails a card not read, an item of measure() in the cost card at
+    any size and what overflow_problems finds at the overflow record's sizes, and says (not judges) an item outside the card
+    elsewhere. The window reading reads the card as shown and with the widest figure, at the stand-in's sizes."""
+    card = {"costL": [17, 311.8], "hero": [17, 81.6, 166.4, 52], "planMin": 70.4, "colGap": 14, "need": 225.2, "room": 294.8,
+            "tiles": [{"inner": [17, 157.4], "figure": {"text": "$99.9K"}}, {"inner": [171.4, 311.8], "figure": {"text": "$99.9K"}}]}
+    widest = dict(card, widths={"$99.9K": 105.6, "99,9\u00a0mil$": 158.4})
+
+    def at(size: list[int], vw: int | None = None, over: list[dict[str, Any]] | None = None, read: bool = True) -> dict[str, Any]:
+        return {"page": "overview", "size": size, "window": size, "vw": size[0] - 16 if vw is None else vw, "vh": size[1] - 39,
+                "settled": True, "shown": card if read else None, "widest": widest, "gutter": 10,
+                "measured": {"over": over or [], "styled": [], "bars": [], "dpr": 1}}
+
+    clean = [at(size) for size in COST_SIZES]
+    problems, lines = cost_as_found("nostromo", clean)
+    assert problems == [] and len(lines) == len(COST_SIZES)
+    assert lines[COST_SIZES.index([1200, 780])].startswith("1200x780: page 1184x741, window 1200x780, gutter 10: cost column 294.8, "
+                                                           "tiles 140.4 + 140.4, gap 14; widest '$99.9K' need 225.2 of 294.8")
+    far = [at(size, vw=size[0] - 18 if size == [1400, 900] else None) for size in COST_SIZES]
+    problems, lines = cost_as_found("nostromo", far)
+    assert problems == [] and "1400x900: not reachable at this scaling (page 1382x861" in lines[-1]
+    problems, lines = cost_as_found("nostromo", [at([1200, 780], vw=1185)])         # 1 px off: judged
+    assert problems == [] and lines[0].startswith("1200x780: page 1185x741, window 1200x780, gutter 10: cost column")
+    for size in ([1017, 640], [1060, 640]):
+        problems, _ = cost_as_found("nostromo", [at(size, vw=size[0] - 18)])
+        assert len(problems) == 1 and "not reached" in problems[0], (size, problems)
+    assert cost_as_found("nostromo", [at([1100, 640], read=False)])[0] == ["1100x640: the cost card was not read"]
+    tile = {"kind": "wide", "at": "div.nm-big.m>div.nm-tile>div.nm-tiles>div.nm-cost-l>div.nm-cost>div.nm-card-in", "sw": 141, "cw": 140}
+    heading = {"kind": "wide", "at": "div#screen.nm-screen>div.nm-content>div.nm-app>main#main.nm-main>div.nm-head>h1.nm-h1",
+               "sw": 120, "cw": 117}
+    problems, lines = cost_as_found("night_city", [at([1100, 640], over=[tile, heading])])
+    assert len(problems) == 1 and problems[0].startswith("1100x640: in the cost card:") and "outside #112, not judged" in lines[0]
+    assert cost_as_found("night_city", [at([1200, 780], over=[heading])])[0] == []         # English's known heading there
+    problems, _ = cost_as_found("nostromo", [at([1200, 780], over=[heading])])
+    assert len(problems) == 1 and "h1.nm-h1" in problems[0]
+    assert 'elif MODE == "cost":' in _PAGE_PROBE and "\"costStress(['shown', 0])\"" in _PAGE_PROBE
+    assert "\"costStress(['widest', 0])\"" in _PAGE_PROBE and '"measured": steady(window, "measure()")' in _PAGE_PROBE
+    assert json.loads(COST_RECORD.read_text(encoding="utf-8"))["sizes"] == ["%dx%d" % tuple(size) for size in COST_SIZES]
+
+
+@ui_only
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_the_cost_card_as_found_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, look: str) -> None:
+    """#112, stage a0 (read before the owner's question Q1 is put): the Overview's cost card in English as WebView2 draws it at
+    this machine's display scaling, at each of COST_SIZES, as shown and with the widest figure (costStress(),
+    tests/browser/page_checks.js): every size the screen lets the page reach is read, 1017 x 640 and 1060 x 640 among them,
+    and nothing runs past its room (cost_as_found). It prints, for Q1, each size's cost column, tiles, the widest figure's need
+    and room, the big figure beside the plan block's least width, COST_WIDEST's figures drawn in a tile and #main's scrollbar
+    gutter (pytest's -s shows them). The orchestrator runs it at 100, 125 and 150 % display scaling."""
+    server, settings = held_server(tmp_path, monkeypatch, look, "en")
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "cost", COST_SIZES, ["overview"], timeout=900)
+    finally:
+        server.stop()
+        settings.close()
+    assert len(results) == len(COST_SIZES), f"{look}: {len(results)} of {len(COST_SIZES)} sizes read"
+    problems, lines = cost_as_found(look, results)
+    print("\n".join([f"{look} (the cost card as found, #112):"] + lines))
+    assert not problems, f"{look}: " + "; ".join(problems[:20])
 
 
 def caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
