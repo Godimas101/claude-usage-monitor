@@ -882,7 +882,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   one-line layout, its own ellipses included. By element:
   - A nav tab wraps to a second line and grows (Night City's past 34 px, Gates' past 36 px; Nostromo's two lines fit its
     34 px); it is never cut, and a third line is a fault for the translator. While the sidebar scrolls (a short window)
-    a tab has less room than the notes' default window gives: about 111 px in `night_city` (its tab 177 px, #124) and
+    a tab has less room than the notes' default window gives: about 117 px in `night_city` (its tab 177 px, #124) and
     112 px in `nostromo`.
   - The header's link words: the data age gives way first (Nostromo's below 1101 px and then its brand mark below 901 px,
     Night City's below 801 px; a pseudo-locale bar with its longest link word needs 1048 px, and 860 px without the data
@@ -1385,30 +1385,35 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   daily chart's axis may draw a date fewer than the small DOM's (a note, not a failure).
   #122's odometer step (`--steps odometer`, not a default step) reads History's odometer row (`odometer()`) in every
   look, in English, the pseudo-locale and French, every 10 px from 720 to 1200 px wide (640 px tall) and in the default
-  and narrow windows, before the report lands and after, and fails: the comparison beside the odometer in a narrow
-  window, or below it in a wider one but with a long total (`ODO_LONG`); the digits past their box or over the
-  comparison's words, or the odometer's box into the comparison's, with `ODO_STRESS` more digits too; an item of
-  `measure()` on the odometer card (`measure()` reads `.nm-odo` as a box since #122); anything moving at landing but
-  what the facts under the odometer move, or a 12-digit total that would move the columns; a comparison's word past its
-  column or its figure on two lines (each comparison at 720, 1017 and 1060 px, and with 12 and 13 digits at 1017); the
-  same once with motion; and, where today's row was right and its column held 12 digits, a reading other than
-  `tests/fixtures/odometer_layout.json`'s (the code at c07f51d, made with `--record-odometer`, held by its sha256 in
-  `test_webui.py`). It prints the windows where the 12-digit room changed a row that fitted, and first checks
-  `odometer()` on a made-up row (`odometerSelfCheck`). The History overflow test in the real web view judges
-  `odometer(ODO_STRESS)` the same way (`odometer_problems`) and skips, saying so, where 1060 x 640 is the narrow layout
-  at the display's scaling. `test_webui.py` holds the rules (`test_the_odometer_row_rules_hold_in_every_sheet`) and that
-  no `@media` declaration of a look's sheet or motion sheet is undone by a later plain rule of the same selector
-  (`media_rules_undone`).
+  and narrow windows once the report has landed, and from 1000 px up and in those two windows before it lands too, and
+  fails: the comparison beside the odometer in a narrow window, or below it in a wider one but with a long total
+  (`ODO_LONG`); the digits past their box or over the comparison's words, or the odometer's box into the comparison's,
+  with `ODO_STRESS` more digits too (a reading with another count fails); an item of `measure()` on the odometer card
+  (`measure()` reads `.nm-odo` as a box since #122); anything that moves at landing, the facts under the odometer
+  included (`odometerLanding`), or a 12-digit total that would move the columns; a comparison's word past its column or
+  its figure on two lines (each comparison at 720, 1017 and 1060 px, and with 12 and 13 digits at 1017); with the
+  longest figure a total of 11, 12 and 13 digits gives (`odometer([extra, true])`, every window), a word past the
+  column, the figure on three lines, or on two outside `ODO_FIGURE_EDGE`; the same once with motion; and, where today's
+  row was right and its column held 12 digits, a reading other than `tests/fixtures/odometer_layout.json`'s (the code at
+  c07f51d, made with `--record-odometer`, held by its sha256 in `test_webui.py`; before the report only where today's
+  row did not move when it landed). It prints the windows where the 12-digit room changed a row that fitted and where
+  the longest figure takes two lines, and first checks `odometer()` on made-up rows (`odometerSelfCheck`). The History
+  overflow test in the real web view judges `odometer(ODO_STRESS)` and the longest figures the same way
+  (`odometer_problems`) and skips, saying so, where 1060 x 640 is the narrow layout at the display's scaling; it reads
+  the page after the report only (landing is the stand-in's). `test_webui.py` holds the rules
+  (`test_the_odometer_row_rules_hold_in_every_sheet`) and that no `@media` declaration of a look's sheet or motion
+  sheet is undone by a later plain rule of the same selector (`media_rules_undone`).
   #124's sidebar step (`--steps sidebar`, not a default step) reads every look's sidebar on the Overview (`sidebar()`) in
   English, the pseudo-locale and French, in the narrow window and in 1017, 1060 and 1200 px wide windows 480 to 780 px
   tall, in this browser and in one launched without `--hide-scrollbars`, whose scrollbars take room as WebView2's do
   (checked first to draw them). It fails: the sidebar wider inside than its inner width or a sideways scrollbar; a column
   sidebar taller than its box with no scrollbar; its end out of reach; a tab's words on two lines in English, three
-  elsewhere, or into its padding; an item of `measure()` in it (`measure()` reads the sidebar's own `scroll-x` since
-  #124, so every overflow test sees it); and where the record's view shows no scrollbar, a reading other than
-  `tests/fixtures/sidebar_layout.json`'s (the code at c07f51d, made with `--record-sidebar`). With motion, at 1060 x 640
-  and 1200 x 560, the pointer enters each tab and the sidebar is read for 300 ms (`navJitter()`): in 5 reads or more,
-  the tab moved, the inner height never dropping, never wider inside, the tab never past the inner edge.
+  elsewhere, or into its padding; its tabs read as other than seven; an item of `measure()` in it (`measure()` reads
+  the sidebar's own `scroll-x` since #124, so every overflow test sees it); and where the record's view shows no
+  scrollbar, a reading other than `tests/fixtures/sidebar_layout.json`'s (the code at c07f51d, made with
+  `--record-sidebar`). With motion, at 1060 x 640 and 1200 x 560, the pointer enters each tab and the sidebar is read
+  for 300 ms (`navJitter()`): in 5 reads or more, the tab moved, the inner height never dropping, never wider inside,
+  the tab never past the inner edge.
   `test_the_sidebar_scrolls_without_a_sideways_scrollbar_in_the_real_web_view` judges the same in WebView2
   (`sidebar_problems`; each tab's hover set as `motion.js` sets it), each look's sidebar scrolling in one window at
   least, and skips, saying so, where Windows reduces motion or every window is the narrow layout. `test_webui.py` holds
@@ -2037,12 +2042,25 @@ default browser instead, and the exit code says so (below).
   holds the reports back, lets them land and fails if any card changed height (`test_server.py`, `USAGE_MONITOR_UI_TESTS=1`).
   History's odometer (#122) keeps room for twelve digits and their three group signs (a `min-width` in each look's
   sheet), and its column is never narrower than its digits (`minmax(min-content, 1.7fr)`), so the ten-digit placeholder
-  and a total of up to twelve digits take the same column. What still moves when the report lands is the facts under the
-  odometer where the placeholder's take fewer lines than the real ones (in two columns the odometer moves by half a
-  line, the row being `align-items: center`; in one column the card grows), as before #122. Where 1.7 : 1 leaves the
+  and a total of up to twelve digits take the same column. A placeholder's figure in the facts under the odometer is
+  as wide as a real one of about six characters (`.nm-odo-facts b[data-pending]`: 6ch in `nostromo` and `gates`, whose
+  figures are monospaced, 5ch in `night_city`; the active days' 3ch), so with the dev server's figures ("41,911",
+  "216.2M", "$8,842", "233") the facts take as many lines before the report lands as after, and nothing moves at landing
+  in any look, language or window the odometer step reads (before #122, in English, the facts moved the odometer half a
+  line, or grew a one-column card, from 1130 px and at 720 x 480 in `night_city` and `edgerun`, from 1080 px in `gates`,
+  and at 1000 to 1016 px and 1200 px in `nostromo`). Figures much shorter or longer than those can still take another
+  line when they land, where the facts reach the end of their line: measured in English and French, "1,234", "12.3M",
+  "$123", "30" lose a line at 720 x 480 (at 1200 px in `gates`), and "12", "3.4K", "$0.12", "1" also at every
+  two-column width in `night_city` and `edgerun` and from 1150 px in `gates`; "123,456", "1.2B", "$12,345", "365" move
+  nothing. Where 1.7 : 1 leaves the
   digits too little room (windows of about 1017 px up to 1170 px in `nostromo`, 1190 px in `night_city` and `edgerun`,
   1130 px in `gates`) the comparison's column gives it up and its words wrap; a total of 13 digits or more sits above
   the comparison in a page up to 1100 px wide (`:has(.nm-od-d:nth-child(13 of .nm-od-d))`), as in a narrow window.
+  A known edge (`ODO_FIGURE_EDGE`): the room for twelve digits leaves the comparison less than a long figure needs, and
+  its figure (`overflow-wrap: anywhere`) takes two lines, in windows up to 1023 px (`nostromo`) and 1029 px (`night_city`,
+  `edgerun`) once the britannica comparison reaches 1,000 (a total of 58.7 billion tokens), up to 1049 and 1062 px
+  (1060 x 640 among them) from 10,000 (587 billion), and with a total of 13 digits beside the comparison (a page wider
+  than 1100 px) from 1117 px up to 1138 and 1164 px; `gates`' figure always fits.
   `nostromo`'s narrow rules for the row now come after its plain ones, which undid them before. The Overview's
   cost, efficiency and model cards draw from the cost report like the Cost page does: while it is on its way they are pending,
   and when it fails they say so (`data-state="error"` and the page's `problem` banner) instead of staying pending for good.
@@ -2284,7 +2302,8 @@ default browser instead, and the exit code says so (below).
   720 px of window height; the code matrix from 735 px with two rows, in full from 786 px). Nostromo drops the
   caption after the title and the data age at 800 px and below, so REFRESH stays on screen. A sidebar taller than the
   window scrolls up and down, never sideways: `night_city`'s tabs (186 px) narrow to 177 px while its 10 px scrollbar
-  shows, so the hover jitter's 3 px step stays inside, and its sidebar clips sideways (`overflow: hidden auto`, #124).
+  shows, so the hover jitter's 3 px step stays inside, their right padding then 10 px rather than 16 so English's
+  longest words keep about 6 px, and its sidebar clips sideways (`overflow: hidden auto`, #124).
 
 ## Motion
 

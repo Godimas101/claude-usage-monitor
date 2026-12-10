@@ -189,9 +189,10 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-menu { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 24px 0 0; }
 .nm-menu li { margin-left: 10px; }
 /* a tab is 186 px but leaves its item 3 px for the hover jitter's first step (#124): 177 px while the sidebar's 10 px
-   scrollbar shows, so nothing runs past or under it; 186 px (its 4 px gap) wherever none shows */
+   scrollbar shows, so nothing runs past or under it, and its right padding then 10 px (English's longest words keep about
+   6 px before it); 186 px (its 4 px gap) and 16 px wherever none shows */
 .nm-menu a {
-  position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; width: 186px; max-width: calc(100% - 3px); height: 34px; padding: 0 16px 0 22px;
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; width: 186px; max-width: calc(100% - 3px); height: 34px; padding: 0 clamp(10px, calc(100% - 174px), 16px) 0 22px;
   font: 600 15px/1 var(--f-label); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
   color: var(--nc-ink-2); background: var(--nc-bg-1); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
 }
@@ -687,6 +688,10 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-table td[data-pending] { background: linear-gradient(color-mix(in srgb, var(--nc-track) 70%, transparent), color-mix(in srgb, var(--nc-track) 70%, transparent)) left center / 70% 10px no-repeat; }
 .nm-table td.r[data-pending] { background-position: right center; background-size: 55% 10px; }
 .nm-odo[data-pending] { opacity: .55; }
+/* #122: a placeholder's figure in the facts under History's odometer is as wide as a real one of about six characters
+   (the active days' three), so the facts take as many lines before the report lands as after and nothing moves */
+.nm-odo-facts b[data-pending] { display: inline-block; min-width: 5ch; }
+.nm-odo-facts > span:last-child b[data-pending] { min-width: 3ch; }
 /* The invisible text colour of a placeholder must not take the cut of a bar with it: the segments are a mask of currentcolor. */
 [data-pending] .mon-hbars .mon-track, [data-pending] .mon-hbars .mon-mark, [data-pending] .mon-hbars .mon-mark-2 { color: var(--nc-ink) !important; }
 /* the numbers on screen are being refreshed and it is taking a while: the card's frame goes to the full line colour */

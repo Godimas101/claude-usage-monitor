@@ -245,12 +245,16 @@
 //           the comparison beside the odometer in a narrow window or below it in a wider one (but with a total of
 //           ODO_LONG[0] digits or more, below it in a page up to ODO_LONG[1] px); the digits past their box or over the
 //           comparison's words, or the odometer's box into the comparison's, with ODO_STRESS more too; an item of measure() on the odometer card; anything that moves when
-//           the report lands but what the facts under the odometer move when they take another line, and a 12-digit total
-//           that would move the columns; a comparison's word past its column or its figure on two lines (each comparison
-//           at ODO_COMPARE_SIZES, with 12 and 13 digits at ODO_LONG_SIZE); and where today's row was right and its column
-//           held 12 digits, a reading other than tests/fixtures/odometer_layout.json's (ODO_TOLERANCE). It prints where
-//           the odometer's room for 12 digits changed a row that fitted, reads the three windows once more with motion
-//           after the roll, and first checks odometer() on a made-up row (odometerSelfCheck).
+//           the report lands (odometerLanding: the facts under the odometer too), and a 12-digit total that would move the
+//           columns; a reading with ODO_STRESS or one more digit that has another count; a comparison's word past its
+//           column or its figure on two lines (each comparison at ODO_COMPARE_SIZES, with 12 and 13 digits at
+//           ODO_LONG_SIZE), and with the longest figure a total of 11, 12 and 13 digits gives (every window, and each
+//           comparison at ODO_COMPARE_SIZES) a word past its column, its figure on three lines, or on two outside
+//           ODO_FIGURE_EDGE; and where today's row was right and its column held 12 digits, a reading other than
+//           tests/fixtures/odometer_layout.json's (ODO_TOLERANCE; before the report only where today's row did not move
+//           when it landed). It prints where the odometer's room for 12 digits changed a row that fitted and where the
+//           longest figure takes two lines, reads the three windows once more with motion after the roll, and first
+//           checks odometer() on made-up rows (odometerSelfCheck).
 //
 // #124 adds the sidebar (a step of its own, not among the default steps):
 //   sidebar  The Overview in each language and look at each of SIDEBAR_SIZES (720 x 480, and 1017, 1060 and 1200 px wide
@@ -966,6 +970,16 @@ const ODO_COMPARE_SIZES = [[720, 640], [1017, 640], [1060, 640]];
 const ODO_LONG_SIZE = '1017x640';
 const ODO_MOTION_SIZES = [[1200, 780], [1060, 640], [720, 480]];
 const odometerReserved = {};             // look|lang: the windows where the odometer's room for 12 digits moves today's row
+// #122: where the longest figure a total of 11, 12 or 13 digits gives (odometer([extra, true])) may take two lines beside the
+// odometer: in a window up to these widths (px), by look and the total's digits, measured in headless Chromium in English,
+// the pseudo-locale and French (the last window it took two lines in, and one px). There the odometer's room for 12 digits
+// leaves the comparison less than its figure ("1,704" from 58.7 billion tokens, "17,036" from 587 billion), and a total of 13
+// digits beside it (from a page of ODO_LONG[1] px) leaves less than "170,358"; gates' figure always fits. A known edge, named
+// for the owner (docs/UI_ARCHITECTURE.md, the odometer step); never more than two lines, never stacked.
+const ODO_FIGURE_EDGE = { nostromo: { 11: 1024, 12: 1050, 13: 1139 }, night_city: { 11: 1030, 12: 1063, 13: 1165 } };
+ODO_FIGURE_EDGE.edgerun = ODO_FIGURE_EDGE.night_city;
+const odometerFigureEdge = (key, c, size) => !c.stacked && size[0] <= ((ODO_FIGURE_EDGE[key.split('|')[0]] || {})[c.n] || 0);
+const odometerFigureBroken = {};         // look|lang: the windows where the longest figure takes two lines (the step's report)
 
 /* Whether two odometer() readings differ (each field; numbers, the columns' among them, to ODO_TOLERANCE px): the names of
  * the fields that do. */
@@ -978,18 +992,29 @@ function odometerDiffers(got, want) {
   });
 }
 
+/* What changes in History's odometer row when its report lands, from reading b (the placeholder) to a (the total): the
+ * names of the fields that differ (odometerDiffers) of those that must not (#122, F1, the owner's answer of 2026-12-09:
+ * nothing moves): the columns, the odometer's box and the comparison's, the comparison's lines, the facts' top, height and
+ * lines, the row's height and the card's top and height. */
+function odometerLanding(b, a) {
+  const at = (r) => ({ cols: r.cols, box: r.box, cmp: r.cmp, cmpLines: r.cmpLines, facts: r.facts, rowH: r.rowH, card: r.card });
+  return odometerDiffers(at(a), at(b));
+}
+
 /* Whether the comparison should sit below the odometer in a reading at a window's size: in a narrow window, and with a total
  * of ODO_LONG[0] digits or more in a page up to ODO_LONG[1] px wide (#122). */
 const odometerStacks = (r, size) => r.narrow || (r.n >= ODO_LONG[0] && size[0] - FRAME[0] <= ODO_LONG[1]);
 
 /* The odometer step's judge (#122) for one window: the comparison below the odometer exactly where it should be (odometerStacks); the digits
- * inside their box and off the comparison's words, and the box clear of the comparison's, with ODO_STRESS more digits too; nothing of measure()'s on the odometer
- * card; when the report lands, nothing moves but what the facts under the odometer move when they take another line (the
- * columns, the odometer's box and the comparison's never), and a 12-digit total would move the columns no more; where
- * today's row was right and its column held 12 digits, the reading equal to the record's (ODO_TOLERANCE) before and after
- * the report; where today's digits fit in less, the odometer as wide as its room for 12 digits (the window kept for the
- * step's report); each comparison's words inside its column and its figure on one line, with 12 and 13 digits at
- * ODO_LONG_SIZE too. */
+ * inside their box and off the comparison's words, and the box clear of the comparison's, with ODO_STRESS more digits too
+ * (read with ODO_STRESS more: a reading with any other count fails); nothing of measure()'s on the odometer card; when the
+ * report lands, nothing moves (odometerLanding), and a 12-digit total would move the columns no more; where today's row was
+ * right and its column held 12 digits, the reading equal to the record's (ODO_TOLERANCE) after the report, and before it
+ * where today's row did not move when it landed (where it did, #122 holds it still); where today's digits fit in less, the
+ * odometer as wide as its room for 12 digits (the window kept for the step's report); each comparison's words inside its
+ * column and its figure on one line, with 12 and 13 digits at ODO_LONG_SIZE too; and with the longest figure a total of 11,
+ * 12 and 13 digits gives (odometer([extra, true])), the words inside the column and the figure on one line but in the
+ * known edge (odometerFigureEdge: printed, never more than two lines). */
 function judgeOdometer(where, key, v, reserve, size) {
   const a = v.after;
   if (!a) { fail(`${where}: History's odometer was not read`); return; }
@@ -1001,24 +1026,23 @@ function judgeOdometer(where, key, v, reserve, size) {
   };
   say(a, '');
   if (!v.stress) { fail(`${where}: the odometer was not read with ${ODO_STRESS} more digits`); } else { say(v.stress, ` (${ODO_STRESS} more digits)`); }
+  if (v.stress && v.stress.n !== a.n + ODO_STRESS) { fail(`${where}: read with ${ODO_STRESS} more digits, the odometer has ${v.stress.n}, not ${a.n + ODO_STRESS}`); }
   (v.items || []).forEach((item) => fail(`${where}: measure() finds ${item.kind} on the odometer card: ${item.at} ${JSON.stringify(item).slice(0, 160)}`));
   if (v.before) {
     const b = v.before;
-    const moved = odometerDiffers({ cols: a.cols, box: [a.box[0], a.box[2], a.box[3]], cmp: [a.cmp[0], a.cmp[2], a.cmp[3]], cmpLines: a.cmpLines },
-      { cols: b.cols, box: [b.box[0], b.box[2], b.box[3]], cmp: [b.cmp[0], b.cmp[2], b.cmp[3]], cmpLines: b.cmpLines });
-    if (!b.facts || !a.facts || Math.abs(a.facts[1] - b.facts[1]) <= ODO_TOLERANCE) {
-      moved.push(...odometerDiffers({ top: a.box[1], cmpTop: a.cmp[1], rowH: a.rowH, card: a.card }, { top: b.box[1], cmpTop: b.cmp[1], rowH: b.rowH, card: b.card }));
-    }
+    const moved = odometerLanding(b, a);
     if (moved.length) { fail(`${where}: when History's report lands, ${moved.join(', ')} change`); }
     if (!v.twelve || odometerDiffers({ cols: v.twelve.cols, w: v.twelve.box[2] }, { cols: b.cols, w: b.box[2] }).length) {
       fail(`${where}: a 12-digit total would move the columns when it lands (${v.twelve ? v.twelve.cols : 'not read'} against ${b.cols})`);
     }
+    if (v.twelve && v.twelve.n !== a.n + 1) { fail(`${where}: read with one more digit, the odometer has ${v.twelve.n}, not ${a.n + 1}`); }
   }
   const rec = ODO_RECORD && ODO_RECORD[key];
   if (rec) {
     const right = rec.after.stacked === rec.after.narrow && rec.after.past <= 0 && rec.after.over === 0;
     if (right && rec.after.box[2] >= reserve - ODO_TOLERANCE) {
-      ['after', 'before'].filter((state) => rec[state]).forEach((state) => {
+      const still = rec.before && !odometerLanding(rec.before, rec.after).length;
+      ['after', 'before'].filter((state) => rec[state] && (state === 'after' || still)).forEach((state) => {
         const differs = v[state] ? odometerDiffers(v[state], rec[state]) : ['all'];
         if (differs.length) { fail(`${where}: ${state} the report lands, ${differs.join(', ')} differ from the record (today's row, which fits)`); }
       });
@@ -1031,13 +1055,24 @@ function judgeOdometer(where, key, v, reserve, size) {
   }
   (v.compare || []).forEach((c) => {
     const what = `comparison ${c.dot}` + (c.extra ? ` with ${c.extra} more digits` : '');
+    if (c.n !== a.n + c.extra) { fail(`${where}: ${what}: the odometer has ${c.n} digits, not ${a.n + c.extra}`); }
     if (c.cmpPast === null || c.cmpPast > 0.5) { fail(`${where}: ${what}: its words run ${c.cmpPast} px past its column`); }
     if (c.cmpLines[0] !== 1) { fail(`${where}: ${what}: its figure takes ${c.cmpLines[0]} lines`); }
+  });
+  if (!v.figure || !v.figure.length) { fail(`${where}: the comparison was not read with the longest figures`); }
+  (v.figure || []).forEach((c) => {
+    const what = `comparison ${c.dot} with its figure ${JSON.stringify(c.figure)} (${c.n} digits)`;
+    if (c.n !== a.n + c.extra) { fail(`${where}: ${what}: the odometer has ${c.n} digits, not ${a.n + c.extra}`); }
+    if (c.cmpPast === null || c.cmpPast > 0.5) { fail(`${where}: ${what}: its words run ${c.cmpPast} px past its column`); }
+    if (c.cmpLines[0] > 2 || (c.cmpLines[0] === 2 && !odometerFigureEdge(key, c, size))) { fail(`${where}: ${what}: its figure takes ${c.cmpLines[0]} lines`); }
+    if (c.cmpLines[0] === 2) { (odometerFigureBroken[key.split('|').slice(0, 2).join('|')] = odometerFigureBroken[key.split('|').slice(0, 2).join('|')] || []).push(`${sizeName(size)} (${c.n})`); }
   });
 }
 
 /* The odometer step's own check (#122): odometer() reads a made-up row whose digits run 100 px past their box as past (about
- * 100), beside the comparison and over its words, and the same row in one column as stacked and inside its box. */
+ * 100), beside the comparison and over its words, and the same row in one column as stacked and inside its box; with
+ * ODO_STRESS more digits it reads 12 (10 and 2), and a row grouped in threes (9 digits, 2 signs) with 2 more reads 11
+ * digits and a third sign, its longest figure (odometer([ODO_STRESS, true])) "1,704", the row's own figure put back. */
 async function odometerSelfCheck(browser) {
   const context = await browser.newContext({ viewport: { width: 800, height: 400 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   try {
@@ -1052,14 +1087,37 @@ async function odometerSelfCheck(browser) {
     const beside = await page.evaluate(CHECKS.odometer, 0);
     await page.evaluate(() => { document.querySelector('.nm-odo-row').style.gridTemplateColumns = '420px'; });
     const stacked = await page.evaluate(CHECKS.odometer, 0);
-    result.odometerSelfCheck = { beside, stacked };
+    const twelve = (await page.evaluate(CHECKS.odometer, ODO_STRESS)).stress;
+    await page.evaluate(() => {
+      const sign = '<span class="nm-od-sep">,</span>';
+      const digit = document.querySelector('.nm-od-d').outerHTML;
+      document.querySelector('.nm-odo').innerHTML = [digit.repeat(3), digit.repeat(3), digit.repeat(3)].join(sign);
+    });
+    const grouped = await page.evaluate(CHECKS.odometer, [ODO_STRESS, true]);
+    const kept = await page.evaluate(() => document.querySelector('.nm-cmp-n').textContent);
+    result.odometerSelfCheck = { beside, stacked, twelve, grouped, kept };
     if (!beside || Math.abs(beside.past - 100) > 1 || beside.stacked || !(beside.over > 0)) {
       fail(`odometer: a row whose digits run 100 px past their box beside the comparison is read ${JSON.stringify(beside)}`);
     }
     if (!stacked || !stacked.stacked || stacked.past > 0) { fail(`odometer: the row in one column is read ${JSON.stringify(stacked)}`); }
+    if (!twelve || twelve.n !== 10 + ODO_STRESS) { fail(`odometer: with ${ODO_STRESS} more digits the 10-digit row is read ${JSON.stringify(twelve)}`); }
+    const long = grouped && grouped.stress;
+    if (!long || grouped.n !== 9 || long.n !== 9 + ODO_STRESS || long.chars !== 9 + ODO_STRESS + 3 || long.figure !== '1,704' || kept !== '287') {
+      fail(`odometer: the grouped 9-digit row with ${ODO_STRESS} more digits and its longest figure is read ${JSON.stringify(grouped)}, its figure put back as ${kept}`);
+    }
   } finally {
     await context.close();
   }
+}
+
+/* The comparison shown (dot) with the longest figure a total of its digits, one more and ODO_STRESS more gives
+ * (odometer([extra, true]), #122): each reading's digits, figure, words and lines, for judgeOdometer. */
+async function odometerFigures(page, dot) {
+  const one = await page.evaluate(CHECKS.odometer, [1, true]);
+  const more = await page.evaluate(CHECKS.odometer, [ODO_STRESS, true]);
+  if (!one || !more) { return [{ dot, extra: 0, n: null, figure: null, stacked: null, cmpPast: null, cmpLines: [null] }]; }
+  return [[0, one], [1, one.stress], [ODO_STRESS, more.stress]].map(([extra, c]) => (
+    { dot, extra, n: c.n, figure: c.figure, stacked: c.stacked, cmpPast: c.cmpPast, cmpLines: c.cmpLines }));
 }
 
 /* History in a look at each of ODO_SIZES: odometer() with History's report held back (before), then once it has landed
@@ -1104,6 +1162,7 @@ async function odometerLook(browser, server, lang, look) {
       got[sizeName(size)] = Object.assign({ after: read }, got[sizeName(size)]);
       more[sizeName(size)] = { stress, items: (await page.evaluate(CHECKS.measure, LISTS)).over.filter((item) => /\[data-card=odometer\]/.test(item.at)) };
       if (odometerBefore(size)) { more[sizeName(size)].twelve = (await page.evaluate(CHECKS.odometer, 1)).stress; }
+      more[sizeName(size)].figure = await odometerFigures(page, 'shown');
     }
     if (!RECORD_ODOMETER) {
       reserve = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#main .nm-odo')).minWidth));
@@ -1116,8 +1175,9 @@ async function odometerLook(browser, server, lang, look) {
           for (const extra of extras) {
             const r = await page.evaluate(CHECKS.odometer, extra);
             const c = extra ? r.stress : r;
-            (more[sizeName(size)].compare = more[sizeName(size)].compare || []).push({ dot, extra, cmpPast: c.cmpPast, cmpLines: c.cmpLines, cmp: c.cmp });
+            (more[sizeName(size)].compare = more[sizeName(size)].compare || []).push({ dot, extra, n: c.n, cmpPast: c.cmpPast, cmpLines: c.cmpLines, cmp: c.cmp });
           }
+          more[sizeName(size)].figure.push(...await odometerFigures(page, dot));
         }
       }
     }
@@ -1138,6 +1198,8 @@ async function odometerLook(browser, server, lang, look) {
   ODO_SIZES.forEach((size) => judgeOdometer(`${at} ${sizeName(size)}`, `${look}|${lang}|${sizeName(size)}`, Object.assign({}, got[sizeName(size)], more[sizeName(size)]), reserve, size));
   const kept = odometerReserved[`${look}|${lang}`] || [];
   console.log(`${at}: room for 12 digits (${reserve} px) moves today's fitting row at ${kept.length ? kept.join(' ') : 'no window'}`);
+  const broken = [...new Set(odometerFigureBroken[`${look}|${lang}`] || [])];
+  console.log(`${at}: the longest figure takes two lines (the known edge) at ${broken.length ? broken.join(' ') : 'no window'}`);
   await odometerMotion(browser, server, lang, look);
 }
 

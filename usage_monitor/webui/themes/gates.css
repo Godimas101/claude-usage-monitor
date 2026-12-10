@@ -630,6 +630,10 @@ html[data-g-swatches] .nm-variants .nm-btn[aria-pressed="true"]::before { box-sh
 .nm-card .nm-table tr.is-today td[data-pending] { background: linear-gradient(var(--g-skel), var(--g-skel)) left center / 70% 12px no-repeat, var(--accent-tint); }
 .nm-card .nm-table tr.is-today td.r[data-pending] { background-position: right center, 0 0; background-size: 55% 12px, auto; }
 .nm-card .nm-odo[data-pending] { opacity: .6; }
+/* #122: a placeholder's figure in the facts under History's odometer is as wide as a real one of about six characters
+   (the active days' three), so the facts take as many lines before the report lands as after and nothing moves */
+.nm-card .nm-odo-facts b[data-pending] { display: inline-block; min-width: 6ch; }
+.nm-card .nm-odo-facts > span:last-child b[data-pending] { min-width: 3ch; }
 .nm-card[data-pending], .nm-card [data-pending].nm-chart-host { min-height: 0; }
 /* the numbers on screen are being refreshed and it is taking a while: the card's frame takes the accent */
 .nm-card[data-updating] { border-color: color-mix(in srgb, var(--g-accent) 55%, var(--border)); }

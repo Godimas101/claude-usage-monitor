@@ -5859,14 +5859,22 @@ def css_rule_body(css: str, selector: str, media: str | None = None) -> tuple[in
     return found[0]
 
 
+# #122's review: how wide a placeholder's figure in the odometer's facts is in each sheet, as wide as a real figure of about
+# six characters (measured against the dev server's "41,911", "216.2M", "$8,842": nostromo's and gates' figures are
+# monospaced, night_city's are not)
+ODOMETER_PENDING_FIGURE = {"nostromo": "6ch", "night_city": "5ch", "gates": "6ch"}
+
+
 def test_the_odometer_row_rules_hold_in_every_sheet() -> None:
     """#122, the rules (the stand-in's odometer step and the History window test hold what they draw): in each look's sheet
     the odometer's column is never narrower than its digits (minmax(min-content, 1.7fr)), and the odometer keeps room for
     ODOMETER_RESERVE digits, their group signs and the gaps between them (as wide as the sheet's own digit, sign and gap), so
     the column does not move when the total replaces the placeholder; in a narrow window (up to 1000 px) the row is one
     column and the comparison drops its divider, in a rule after the plain ones (so they cannot undo it, as they did in
-    nostromo), and so with a total of page_checks.js's ODO_LONG[0] digits or more in a page up to ODO_LONG[1] px wide; and
-    outside English a word longer than the comparison's line breaks, in its sentence and its unit."""
+    nostromo), and so with a total of page_checks.js's ODO_LONG[0] digits or more in a page up to ODO_LONG[1] px wide;
+    outside English a word longer than the comparison's line breaks, in its sentence and its unit; and a placeholder's figure
+    in the facts under the odometer is as wide as a real one of about six characters (ODOMETER_PENDING_FIGURE; the active
+    days' three), so the facts take as many lines before the report lands as after (#122's review: nothing moves)."""
     checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
     digits, page = json.loads(re.search(r"^var ODO_LONG = (\[\d+, \d+\]);$", checks_js, re.M).group(1))
     long_row = f".nm-odo-row:has(.nm-od-d:nth-child({digits} of .nm-od-d))"
@@ -5893,6 +5901,10 @@ def test_the_odometer_row_rules_hold_in_every_sheet() -> None:
                                   f"{ODOMETER_RESERVE + signs - 1} * {gap});"), theme_id
         rules = dict(outside_english_rules(theme_id))
         assert rules.get(":root:not(:lang(en)) :is(.nm-cmp-t, .nm-cmp-u)", "").strip() == "overflow-wrap: break-word;", theme_id
+        scope = ".nm-card " if theme_id == "gates" else ""
+        pending = css_rule_body(css, f"{scope}.nm-odo-facts b[data-pending]")[1].strip()
+        assert pending == f"display: inline-block; min-width: {ODOMETER_PENDING_FIGURE[theme_id]};", theme_id
+        assert css_rule_body(css, f"{scope}.nm-odo-facts > span:last-child b[data-pending]")[1].strip() == "min-width: 3ch;", theme_id
 
 
 # ── The sidebar as laid out before #124 ───────────────────────────────────────────────────────────────────────────────
@@ -5975,14 +5987,16 @@ def test_the_sidebar_rules_keep_night_citys_tabs_inside_it() -> None:
     """#124, the rules (the stand-in's sidebar step and the sidebar window test hold what they draw): night_city's sidebar
     scrolls up and down, never sideways (overflow: hidden auto, its thin scrollbar kept); a tab, 10 px in from its left edge,
     is 186 px but leaves its item 3 px for its hover jitter's first step (max-width: calc(100% - 3px): 177 px while the 10 px
-    scrollbar shows, 186 px, as before, where none does); in the narrow row a tab is as wide as its words (width: auto,
-    max-width: none). nostromo's and gates' tabs set no width of their own: they follow their item, as before."""
+    scrollbar shows, 186 px, as before, where none does), and its right padding gives back 6 px of that while the scrollbar
+    shows (16 px, as before, in a 190 px item; 10 px in a 180 px one); in the narrow row a tab is as wide as its words
+    (width: auto, max-width: none) with its own padding. nostromo's and gates' tabs set no width of their own: they follow
+    their item, as before."""
     css = THEME_CSS["night_city"]
     nav = css_rule_body(css, ".nm-nav")[1]
     assert " overflow: hidden auto;" in nav and " scrollbar-width: thin;" in nav
     assert css_rule_body(css, ".nm-menu li")[1].strip() == "margin-left: 10px;"
-    assert " width: 186px; max-width: calc(100% - 3px); height: 34px;" in css_rule_body(css, ".nm-menu a")[1]
-    assert css_rule_body(css, ".nm-menu a", "@media (max-width: 1000px)")[1].startswith(" width: auto; max-width: none; height: 28px;")
+    assert " width: 186px; max-width: calc(100% - 3px); height: 34px; padding: 0 clamp(10px, calc(100% - 174px), 16px) 0 22px;" in css_rule_body(css, ".nm-menu a")[1]
+    assert css_rule_body(css, ".nm-menu a", "@media (max-width: 1000px)")[1].startswith(" width: auto; max-width: none; height: 28px; padding: 0 16px;")
     for theme_id in ("nostromo", "gates"):
         assert not re.search(r"(?:^|[\s;])(?:min-|max-)?width:", css_rule_body(THEME_CSS[theme_id], ".nm-menu a")[1]), theme_id
 

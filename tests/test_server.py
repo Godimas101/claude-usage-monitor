@@ -5529,7 +5529,8 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 # (gatesTips()); "case", on each page the month and weekday names of #main as Intl writes them and in capitals (oneCase()).
 # #123: "pin", Settings' status line at each size before and after a real save, then cleared by the page's clock (statusPin()
 # and the readers after it; status_pin_problems judges them).
-# #122: "overflow" reads History's odometer row at each size too, with ODO_STRESS more digits (odometer(ODO_STRESS)).
+# #122: "overflow" reads History's odometer row at each size too, with ODO_STRESS more digits (odometer(ODO_STRESS)), and with
+# the longest figure a total of its digits, one more and ODO_STRESS more gives (odometer([extra, true])).
 # #124: "sidebar", on the first page at each size, sidebar(), measure() and each tab's hover read (navJitter, navJitterSeen).
 _PAGE_PROBE = r"""
 import json, sys, time
@@ -5592,6 +5593,7 @@ def probe(window):
                                     "charts": steady(window, "chartText(CHART_TOLERANCE)"), "forms": steady(window, "formChecks()")})
                     if page == "history":
                         results[-1]["odometer"] = steady(window, "odometer(ODO_STRESS)")
+                        results[-1]["figures"] = steady(window, "[odometer([1, true]), odometer([ODO_STRESS, true])]")
         elif MODE == "stats":
             for page in PAGES:
                 settled = open_page(window, page)
@@ -6638,23 +6640,48 @@ def test_the_statistics_zone_bound_regions_are_the_records_and_hold_a_time() -> 
 
 ODO_STRESS = 2                                                       # page_checks.js's: the odometer read with 2 more digits too
 ODO_LONG = [13, 1100]               # page_checks.js's: a total of 13 digits or more sits above the comparison up to a 1100 px page
+# page_probe.js's: where the longest figure a total of 11, 12 or 13 digits gives may take two lines beside the odometer (a
+# window up to these widths, px, by look), the known edge #122's room for 12 digits leaves
+ODO_FIGURE_EDGE = {"nostromo": {11: 1024, 12: 1050, 13: 1139}, "night_city": {11: 1030, 12: 1063, 13: 1165}}
+ODO_FIGURE_EDGE["edgerun"] = ODO_FIGURE_EDGE["night_city"]
 
 
-def odometer_problems(results: list[dict[str, Any]]) -> list[str]:
+def odometer_problems(results: list[dict[str, Any]], look: str = "") -> list[str]:
     """What odometer() (tests/browser/page_checks.js, #122) read on History in ``results`` (each page at each size, the overflow
     mode's), as the stand-in's odometer step judges it: the comparison beside the odometer in a narrow window (up to 1000 px)
     or below it in a wider one (but with a total of ODO_LONG[0] digits or more, which sits above it in a page up to ODO_LONG[1]
     px wide, measure()'s vw); the odometer's digits past their box or across the comparison's words, its box into the
     comparison's (beside it), a word of the
     comparison past its column, or its figure on more than one line (more than 0.5 px; with ODO_STRESS more digits too). A
-    History result with no reading, or none with the longer total, is one too; the other pages are not read."""
+    History result with no reading, or none with the longer total, is one too; the other pages are not read. Read with
+    ODO_STRESS more digits, or with the longest figures (odometer([extra, true]): a total of the odometer's digits, one more
+    and ODO_STRESS more), the odometer must have that many more; with the longest figures the comparison's words stay in its
+    column and its figure on one line, or two beside the odometer in ``look``'s known edge (ODO_FIGURE_EDGE, by the window's
+    width)."""
     problems = []
     for result in results:
         if result["page"] != "history":
             continue
         where = f"history {'%dx%d' % tuple(result['size'])}"
         reading = result.get("odometer")
-        for what, read in (("", reading), (f" with {ODO_STRESS} more digits", (reading or {}).get("stress"))):
+        stress = (reading or {}).get("stress")
+        if reading and stress and stress["n"] != reading["n"] + ODO_STRESS:
+            problems.append(f"{where}: read with {ODO_STRESS} more digits, the odometer has {stress['n']}, not {reading['n'] + ODO_STRESS}")
+        figures = result.get("figures") or [None, None]
+        longest = [(0, figures[0]), (1, (figures[0] or {}).get("stress")), (ODO_STRESS, (figures[1] or {}).get("stress"))]
+        for extra, read in longest if reading else []:
+            what = f" with the longest figure of {reading['n'] + extra} digits"
+            if read is None:
+                problems.append(f"{where}: History's odometer was not read{what}")
+                break
+            edge = ODO_FIGURE_EDGE.get(look, {}).get(read["n"], 0)
+            if read["n"] != reading["n"] + extra:
+                problems.append(f"{where}{what}: the odometer has {read['n']} digits")
+            if read["cmpPast"] is None or read["cmpPast"] > 0.5 or read["cmpLines"][0] > 2 or (
+                    read["cmpLines"][0] == 2 and (read["stacked"] or result["size"][0] > edge)):
+                problems.append(f"{where}{what} ({read.get('figure')!r}): the comparison's words run {read['cmpPast']} px past its "
+                                f"column, its figure on {read['cmpLines'][0]} lines")
+        for what, read in (("", reading), (f" with {ODO_STRESS} more digits", stress)):
             if read is None:
                 problems.append(f"{where}: History's odometer was not read{what}")
                 break
@@ -6689,35 +6716,58 @@ def test_the_odometer_judge_finds_what_it_should() -> None:
     it in a narrow one, passes; the comparison beside the odometer in a narrow window or below it in a wide one, digits past
     their box or across the comparison's words, a word of the comparison past its column or its figure broken, each with
     ODO_STRESS more digits too, and the odometer's box running into the comparison's beside it, fail once each; no reading on
-    History fails, and the other pages are not judged.
-    ODO_STRESS is page_checks.js's, and the probe's overflow mode reads odometer(ODO_STRESS) on History."""
+    History fails, and the other pages are not judged. #122's review: a reading with ODO_STRESS more digits that has another
+    count fails; the longest figures (odometer([extra, true])) not read, with the wrong count, past the column, on three
+    lines, or on two stacked or outside the look's ODO_FIGURE_EDGE fail once each.
+    ODO_STRESS is page_checks.js's, ODO_FIGURE_EDGE page_probe.js's, and the probe's overflow mode reads odometer(ODO_STRESS)
+    and the longest figures on History."""
     fits = {"narrow": False, "stacked": False, "n": 11, "box": [262, 201, 528.31, 70.4], "past": -40.2, "over": 0,
             "cmp": [818.31, 160, 197.69, 160], "cmpPast": -10.3, "cmpLines": [1, 2, 5]}
 
-    def judge(reading: dict[str, Any] | None, page: str = "history", vw: int = 1044) -> list[str]:
-        return odometer_problems([{"page": page, "size": [1060, 640], "odometer": reading, "measured": {"vw": vw}}])
+    figure = dict(fits, figure="1,704", stress=dict(fits, n=12, figure="17,036"))
+    figures = [figure, dict(fits, stress=dict(fits, n=13, stacked=True, figure="170,358"))]
+
+    def judge(reading: dict[str, Any] | None, page: str = "history", vw: int = 1044, longest: list[Any] | None = None,
+              look: str = "nostromo", width: int = 1060) -> list[str]:
+        return odometer_problems([{"page": page, "size": [width, 640], "odometer": reading, "measured": {"vw": vw},
+                                   "figures": figures if longest is None else longest}], look)
 
     def one(problems: list[str], words: str) -> bool:
         return len(problems) == 1 and words in problems[0]
 
     reading = dict(fits, stress=dict(fits, n=13, stacked=True, past=-80, cmpPast=-149))
-    assert judge(reading) == [] and judge(dict(reading, narrow=True, stacked=True, stress=dict(fits, narrow=True, stacked=True))) == []
+    assert judge(reading) == [] and judge(dict(reading, narrow=True, stacked=True, stress=dict(fits, n=13, narrow=True, stacked=True))) == []
     # a long total (ODO_LONG) sits above the comparison in a page up to 1100 px wide, beside it in a wider one
     assert judge(dict(reading, stress=dict(fits, n=13, cmpPast=-1.9)), vw=1101) == []
     assert one(judge(dict(reading, stress=dict(fits, n=13, cmpPast=-1.9))), f"with {ODO_STRESS} more digits: the comparison sits beside the odometer (13 digits")
     assert one(judge(dict(reading, stress=dict(fits, n=13, stacked=True)), vw=1101), "sits below the odometer (13 digits, a two-column window)")
-    assert one(judge(dict(reading, narrow=True, stress=dict(fits, narrow=True, stacked=True))), "sits beside the odometer (11 digits, a narrow window)")
+    assert one(judge(dict(reading, narrow=True, stress=dict(fits, n=13, narrow=True, stacked=True))), "sits beside the odometer (11 digits, a narrow window)")
     assert one(judge(dict(reading, stacked=True)), "sits below the odometer (11 digits, a two-column window)")
     assert one(judge(dict(reading, past=0.6)), "run 0.6 px past their box") and one(judge(dict(reading, over=3.8)), "3.8 px across")
     # the odometer's box wider than its column (its room for 12 digits on a column that does not take it) runs into the comparison
     assert one(judge(dict(reading, cmp=[747.1, 160, 268.9, 160])), "box runs 43.21 px into the comparison's")
-    assert judge(dict(reading, stacked=True, narrow=True, cmp=[262, 300, 616, 160], stress=dict(fits, narrow=True, stacked=True,
+    assert judge(dict(reading, stacked=True, narrow=True, cmp=[262, 300, 616, 160], stress=dict(fits, n=13, narrow=True, stacked=True,
                                                                                              cmp=[262, 300, 616, 160]))) == []
     assert one(judge(dict(reading, cmpPast=7.6)), "run 7.6 px past its column") and one(judge(dict(reading, cmpLines=[2, 4, 13])), "on 2 lines")
-    assert one(judge(dict(reading, stress=dict(fits, past=70.1))), f"with {ODO_STRESS} more digits: the odometer's digits run 70.1 px")
-    assert one(judge(dict(reading, stress=dict(fits, cmpLines=[3, 4, 10]))), f"with {ODO_STRESS} more digits: the comparison's words")
+    assert one(judge(dict(reading, stress=dict(fits, n=13, stacked=True, past=70.1))), f"with {ODO_STRESS} more digits: the odometer's digits run 70.1 px")
+    assert one(judge(dict(reading, stress=dict(fits, n=13, stacked=True, cmpLines=[3, 4, 10]))), f"with {ODO_STRESS} more digits: the comparison's words")
+    # read with ODO_STRESS more digits, the odometer must have them (#122's review: odometer(extra) that adds none judged nothing)
+    for n in (11, 12):
+        assert one(judge(dict(reading, stress=dict(fits, n=n, cmpPast=-1.9)), vw=1101), f"read with {ODO_STRESS} more digits, the odometer has {n}, not 13")
     assert judge(None) == ["history 1060x640: History's odometer was not read"]
     assert judge(dict(fits)) == [f"history 1060x640: History's odometer was not read with {ODO_STRESS} more digits"]
+    # the longest figures (odometer([extra, true])): read, with their digits, the words in the column, the figure on one line or
+    # two in the look's known edge (ODO_FIGURE_EDGE: nostromo's 12 digits up to 1050, night_city's up to 1063)
+    assert one(judge(reading, longest=[]), "was not read with the longest figure of 11 digits")
+    assert one(judge(reading, longest=[figure, None]), "was not read with the longest figure of 13 digits")
+    assert one(judge(reading, longest=[dict(figure, stress=dict(figure["stress"], n=11)), figures[1]]), "of 12 digits: the odometer has 11 digits")
+    assert one(judge(reading, longest=[dict(figure, cmpPast=2.2), figures[1]]), "of 11 digits ('1,704'): the comparison's words run 2.2 px past")
+    broken = [dict(figure, stress=dict(figure["stress"], cmpLines=[2, 2, 5])), figures[1]]
+    assert judge(reading, longest=broken, width=1050) == [] and judge(reading, longest=broken, width=1060, look="night_city") == []
+    assert one(judge(reading, longest=broken), "of 12 digits ('17,036'): the comparison's words run -10.3 px past its column, its figure on 2 lines")
+    assert one(judge(reading, longest=broken, width=1050, look="gates-dark"), "its figure on 2 lines")
+    assert one(judge(reading, longest=[dict(figure, stress=dict(figure["stress"], cmpLines=[3, 2, 5])), figures[1]], width=1017), "on 3 lines")
+    assert one(judge(reading, longest=[figure, dict(fits, stress=dict(fits, n=13, stacked=True, cmpLines=[2, 2, 5]))], width=1017), "on 2 lines")
     assert judge(None, page="cost") == []
     # the History window test judges the 1017-1125 px band only where 1060 x 640 is two columns, else it says why it skips
     at = {"page": "history", "size": [1060, 640], "odometer": reading, "measured": {"vw": 832}}
@@ -6728,6 +6778,11 @@ def test_the_odometer_judge_finds_what_it_should() -> None:
     assert re.search(r"^var ODO_STRESS = (\d+);$", checks, re.M).group(1) == str(ODO_STRESS)
     assert json.loads(re.search(r"^var ODO_LONG = (\[\d+, \d+\]);$", checks, re.M).group(1)) == ODO_LONG
     assert 'results[-1]["odometer"] = steady(window, "odometer(ODO_STRESS)")' in _PAGE_PROBE
+    assert 'results[-1]["figures"] = steady(window, "[odometer([1, true]), odometer([ODO_STRESS, true])]")' in _PAGE_PROBE
+    probe = (PAGE_CHECKS.parent / "page_probe.js").read_text(encoding="utf-8")
+    edge = re.search(r"^const ODO_FIGURE_EDGE = (\{.*\});$", probe, re.M).group(1)
+    assert json.loads(re.sub(r"(\w+):", r'"\1":', edge)) == {look: {str(n): w for n, w in v.items()} for look, v in ODO_FIGURE_EDGE.items() if look != "edgerun"}
+    assert "ODO_FIGURE_EDGE.edgerun = ODO_FIGURE_EDGE.night_city;" in probe
 
 
 @ui_only
@@ -6747,8 +6802,11 @@ def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_p
     language: fr.json has none of #99's keys yet, so its pages show English's words marked lang="en", and French's own
     formats (the calendar's weekdays, the line chart's percents).
     #122: on History the odometer row too (odometer_problems: the comparison below the odometer exactly in a narrow window,
-    the digits inside their box and off the comparison's words, with ODO_STRESS more digits too); measure() reads the
-    odometer's box (WIDE). 1060 x 640 must be the two-column layout, where the digits ran past their box before #122; where
+    the digits inside their box and off the comparison's words, with ODO_STRESS more digits too, and the comparison's figure
+    on one line with the longest figure a total of 11, 12 and 13 digits gives, or two in the look's known edge,
+    ODO_FIGURE_EDGE); measure() reads the odometer's box (WIDE). It reads the page once the report has landed: what moves
+    at landing is the stand-in's odometer step's to judge.
+    1060 x 640 must be the two-column layout, where the digits ran past their box before #122; where
     the display's scaling makes it the narrow one, the rest is judged and the test then skips, saying so
     (odometer_band_unjudged)."""
     server, settings = held_server(tmp_path, monkeypatch, look, lang)
@@ -6761,7 +6819,7 @@ def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_p
     assert len(results) == 5 * len(OVERFLOW_SIZES)
     assert all(result["measured"]["lang"] == lang for result in results)
     stats = [result for result in results if result["page"] in STATS_PAGES]
-    problems = overflow_problems(look, lang, stats) + chart_problems(results) + odometer_problems(results)
+    problems = overflow_problems(look, lang, stats) + chart_problems(results) + odometer_problems(results, look)
     assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
     unjudged = odometer_band_unjudged(results)
     if unjudged:
@@ -6771,6 +6829,7 @@ def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_p
 # ── #124: the sidebar never scrolls sideways ────────────────────────────────────────────────────────────────────────
 
 SIDEBAR_SIZES = [[1200, 780], [1060, 640], [1060, 560], [1200, 560]]   # outer sizes: each look's sidebar scrolls in one at least
+SIDEBAR_TABS = 7                                                   # index.html's .nm-menu links: Overview to About
 
 
 def jitter_problem(seen: dict[str, Any] | None, rest: dict[str, Any]) -> str | None:
@@ -6801,9 +6860,10 @@ def sidebar_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
     """What sidebar(), measure() and navJitterSeen() (tests/browser/page_checks.js, #124) read in ``results`` (the "sidebar"
     mode's: a page at each size) that the sidebar must never do: run wider inside than its inner width (WebView2's 190 / 196
     px at 1060 x 640 in night_city, #124) or show a sideways scrollbar; be taller than its box (a column) with no scrollbar;
-    keep its end out of reach; put a tab's words on more lines than one in English, two in another language; anything
-    measure() finds in it; and in a column, each tab's hover (jitter_problem; every tab read). A view not read, a page that did
-    not settle, and a run where a column sidebar scrolled in no window (its scrollbar not judged) are problems too."""
+    keep its end out of reach; put a tab's words on more lines than one in English, two in another language, or into its
+    padding (the stand-in's judgeSidebar's rule); anything measure() finds in it; and in a column, each tab's hover
+    (jitter_problem; every tab read). A view not read, its tabs read as other than SIDEBAR_TABS, a page that did not settle,
+    and a run where a column sidebar scrolled in no window (its scrollbar not judged) are problems too."""
     problems = []
     for result in results:
         where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
@@ -6822,6 +6882,11 @@ def sidebar_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
             problems.append(f"{where}: the sidebar's end cannot be scrolled to ({side['end']} px past)")
         if side["lines"] > (1 if lang == "en" else 2):
             problems.append(f"{where}: a tab's words take {side['lines']} lines")
+        if len(side["tabs"]) != SIDEBAR_TABS:
+            problems.append(f"{where}: the sidebar's tabs were read as {len(side['tabs'])} of {SIDEBAR_TABS}")
+        for i, tab in enumerate(side["tabs"]):
+            if tab["room"] < 0:
+                problems.append(f"{where}: tab {i}'s words run {-tab['room']} px into its padding")
         for item in (result.get("measured") or {}).get("over", []):
             if "nm-nav" in item["at"]:
                 problems.append(f"{where}: measure() finds {item['kind']} in the sidebar: {item}")
@@ -6856,7 +6921,8 @@ def sidebar_unjudged(results: list[dict[str, Any]]) -> str | None:
 def test_the_sidebar_judge_finds_what_it_should() -> None:
     """sidebar_problems and sidebar_unjudged, without a window (#124): a sidebar that scrolls with its tabs inside and each
     tab's hover read in its frames, moving and staying inside, passes; the sidebar wider inside than its inner width (#124's
-    196 / 190), taller with no scrollbar, its end out of reach, a tab on too many lines, an item of measure() in it, and a
+    196 / 190), taller with no scrollbar, its end out of reach, a tab on too many lines or its words into its padding, the
+    tabs read as other than SIDEBAR_TABS (index.html's), an item of measure() in it, and a
     hover read in no frames, not moving, dropping the inner height, running the sidebar wider or the tab past its edge, each
     fail once; a sidebar that scrolls in no window fails. A row (the narrow layout) has no hover read; a page that asks for
     reduced motion passes unmoved and says so. The window test's probe has the "sidebar" mode, which plays each tab's hover."""
@@ -6884,6 +6950,17 @@ def test_the_sidebar_judge_finds_what_it_should() -> None:
     item = {"at": "nav.nm-nav", "kind": "scroll-x", "sw": 196, "cw": 190, "by": 6}
     assert one(sidebar_problems("en", [view(over=[item])]), "measure() finds scroll-x in the sidebar")
     assert sidebar_problems("en", [view(over=[dict(item, at="main#main>section.nm-card", kind="wide")])]) == []
+    # a tab's words into its padding (room 0.17: English's tightest tab at 177 px in headless Chromium, passes), and the
+    # tabs read as other than the page's seven (#124's review: a reader that found none judged no hover and no lines)
+    assert one(sidebar_problems("en", [view(dict(side, tabs=[tab] * 3 + [dict(tab, room=-6.5)] + [tab] * 3))]),
+               "tab 3's words run 6.5 px into its padding")
+    assert one(sidebar_problems("en", [view(dict(side, tabs=[tab] * 6 + [dict(tab, room=-0.2)]))]), "tab 6's words run 0.2 px into its padding")
+    assert one(sidebar_problems("en", [view(dict(row, tabs=[dict(tab, room=-1)] + [tab] * 6), [])]), "tab 0's words run 1 px into its padding")
+    assert one(sidebar_problems("en", [view(dict(side, tabs=[]), [])]), "the sidebar's tabs were read as 0 of 7")
+    assert one(sidebar_problems("en", [view(dict(side, tabs=[tab] * 6), [seen] * 6)]), "read as 6 of 7")
+    assert one(sidebar_problems("en", [view(dict(row, tabs=[tab] * 6), [])]), "read as 6 of 7")
+    index = (Path(__file__).resolve().parent.parent / "usage_monitor" / "webui" / "index.html").read_text(encoding="utf-8")
+    assert re.search(r'<ol class="nm-menu"[^>]*>(.*?)</ol>', index, re.S).group(1).count("<a ") == SIDEBAR_TABS
     # each tab's hover: read in its frames, moving, inside (#124's critic 3: a hover read in no frame, or one that never
     # played, judged nothing)
     for changed, words in (({"frames": 0}, "tab 3: read in 0 frames"), ({"frames": 4}, "read in 4 frames"),
@@ -6918,7 +6995,8 @@ def test_the_sidebar_scrolls_without_a_sideways_scrollbar_in_the_real_web_view(t
     than its inner width and shows no sideways scrollbar (night_city's was 196 px inside a 190 px inner width at 1060 x 640,
     its tabs 186 px in 180 px items once its 10 px scrollbar showed); it shows its scrollbar where it is taller than its box
     and its end can be scrolled to; its tabs' words keep to one line in English, two in the pseudo-locale; measure() finds
-    nothing in it; and each tab's hover (night_city's jitter steps it 3 px right; nostromo's and gates' hover move it), played
+    nothing in it; its seven tabs are read and their words never run into their padding; and each tab's hover (night_city's
+    jitter steps it 3 px right; nostromo's and gates' hover move it), played
     as a pointer's entry plays it and read on every frame for 300 ms, moves the tab without the sidebar running wider or its
     inner height dropping, and the tab stays inside (sidebar_problems). Each look's sidebar must scroll in one window at
     least. Where Windows asks for reduced motion (no tab moves) or every window is the narrow layout at the display's

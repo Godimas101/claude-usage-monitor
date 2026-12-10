@@ -566,6 +566,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 .nm-table td[data-pending] { background: linear-gradient(var(--ghost), var(--ghost)) left center / 70% 10px no-repeat; }
 .nm-table td.r[data-pending] { background-position: right center; background-size: 55% 10px; }
 .nm-odo[data-pending] { opacity: .55; }
+/* #122: a placeholder's figure in the facts under History's odometer is as wide as a real one of about six characters
+   (the active days' three), so the facts take as many lines before the report lands as after and nothing moves */
+.nm-odo-facts b[data-pending] { display: inline-block; min-width: 6ch; }
+.nm-odo-facts > span:last-child b[data-pending] { min-width: 3ch; }
 /* the numbers on screen are being refreshed and it is taking a while: the card's frame brightens */
 .nm-card[data-updating] { background: var(--label); }
 

@@ -26,7 +26,7 @@
  *   odometer(extra)    #122: History's odometer row: its digits against their box and the comparison's words, the columns,
  *                      the comparison's box and words, the row's and card's heights; with extra (ODO_STRESS), the same with
  *                      extra digits put before the total, read and taken out (ODO_LONG: where a long total sits above the
- *                      comparison)
+ *                      comparison); with [extra, true] each reading has the comparison's longest figure for its digits
  *   sidebar()          #124: the sidebar (.nm-nav): its client and scroll widths and heights, the room its scrollbars take,
  *                      whether its end can be scrolled to, each tab's and item's box with its words' lines and room, and
  *                      its other blocks' boxes
@@ -1028,8 +1028,14 @@ var ODO_LONG = [13, 1100];
  *   facts            the odometer's facts under it [top, height], and the lines they take
  *   rowH, card       the row's height; the odometer card's [top, height]
  * With extra > 0, stress: the same reading with extra digits put before the total (and the group signs a total that long
- * has), then taken out. */
+ * has), then taken out. With [extra, true] each reading is taken with the comparison's figure written as the longest a total
+ * of its digits gives (figure: the text; put back after): the britannica comparison's, the total over 58,700,000
+ * (usage_monitor/data/analytics.py), rounded as compareFigure rounds it and grouped with the odometer's own sign (11 digits
+ * "1,704", 12 "17,036", 13 "170,358"); its unit keeps the form the page gave it (the dev server's figure takes the same
+ * plural form in English, French and the pseudo-locale). */
 function odometer(extra) {
+  var long = Array.isArray(extra) && extra[1] === true;
+  extra = Array.isArray(extra) ? extra[0] : extra;
   var row = document.querySelector("#main .nm-odo-row");
   var odo = row && row.querySelector(".nm-odo");
   var cmp = row && row.querySelector(".nm-compare");
@@ -1097,7 +1103,18 @@ function odometer(extra) {
       rowH: px(row.getBoundingClientRect().height), card: k ? [px(k.top), px(k.height)] : null
     };
   };
-  var out = read();
+  var fig = long ? cmp.querySelector(".nm-cmp-n") : null;
+  var kept = fig ? fig.textContent : null;
+  var longest = function () {
+    if (!fig) { return read(); }
+    var sign = odo.querySelector(".nm-od-sep");
+    var most = String(Math.round((Math.pow(10, odo.querySelectorAll(".nm-od-d").length) - 1) / 58700000));
+    fig.textContent = sign ? most.replace(/\B(?=(\d{3})+(?!\d))/g, sign.textContent) : most;
+    var r;
+    try { r = read(); r.figure = fig.textContent; } finally { fig.textContent = kept; }
+    return r;
+  };
+  var out = longest();
   if (extra > 0) {
     // digits before the first, and a group sign before them wherever the leading group is full (threes; none without signs)
     var digit = odo.querySelector(".nm-od-d");
@@ -1110,7 +1127,7 @@ function odometer(extra) {
       added.push(odo.insertBefore(digit.cloneNode(true), odo.firstChild));
       lead += 1;
     }
-    try { out.stress = read(); } finally { added.forEach(function (el) { el.parentNode.removeChild(el); }); }
+    try { out.stress = longest(); } finally { added.forEach(function (el) { el.parentNode.removeChild(el); }); }
   }
   return out;
 }
