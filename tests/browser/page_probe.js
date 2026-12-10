@@ -195,6 +195,27 @@
 //           http-settings-theme in the Gates looks; the caps step also writes the three themes' saved lines (STATUS_LINES).
 //   charts  Gates' calendar legend: each word as its catalog writes it.
 //
+// #123 adds the pin step (not among the default steps: --steps pin; about 12 minutes for its 183 views): Settings' status
+// line in view wherever the page is scrolled, read by page_checks.js's statusPin functions:
+//   pin     Settings in each language and look, the normal scenario, at each window at each display scaling of --pin-scales
+//           (default 100,125,150: the page laid out at the window's size over the scaling, the frame taken off first, at
+//           that device pixel ratio, as WebView2 lays it out) with reduced motion, and at 100 % with motion too. In each
+//           window the empty line is read, then (in the first window) a real save: the floating widget's text effect
+//           switched twice, each to its saved line. Then in each window, at the page's top, middle and end: the line's
+//           words in #main's visible part, its bar on #main's bottom edge (1 px), as much room under its words as #main's
+//           bottom padding (1 px), the line drawn at three points of its box, its background opaque; at the end nothing
+//           covered, its words where today's sit (1 px: English against the record, every language against the empty
+//           line's slot read in the same run and the record's place of the words in it), the cards where they were (1 px)
+//           and the page as tall as with no line (2 px, either way). Its words, case, role, aria-live, class and lang
+//           against the record in English; no animation or transition on the line or #main at the write or 400 ms later.
+//           A control scrolled under the bar (one taller than the room above the bar is passed over) and reached with Tab
+//           stays clear of the bar and in view; the same with the catalog's "Not saved" line written four lines long, which
+//           stays in view and inside its bar. Once a language, a theme card pressed: the "Saved" line in view in the new
+//           look. Prints the bar's share of #main's visible part in each view (one line, and four). In English the empty
+//           line (its style, attributes, height and slot: below the lowest card and at the page's end) is today's:
+//           tests/fixtures/status_line_english.json, made from a copy of the code at c07f51d (git archive) by --record-pin
+//           <file> (refused once the file exists), never re-recorded; tests/test_webui.py holds it by its sha256.
+//
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
 // Exit code 1 and "VERDICT: FAIL" when any check fails.
@@ -2246,6 +2267,272 @@ function judgeWordsSeen(lang, seen) {
   });
 }
 
+// ── step pin: Settings' status line in view (#123) ───────────────────────────────────────────────────────────────────
+
+const RECORD_PIN = opt('record-pin', '');
+const PIN_SCALES = list('pin-scales', '100,125,150').map(Number);
+// English's status line as the code at c07f51d drew it, before #123 (a copy made with git archive): made by this step with
+// --record-pin, never re-recorded. Its empty line (style, attributes, height, slot) and its saved line's words.
+const PIN_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'status_line_english.json');
+const PIN_RECORD = !RECORD_PIN && fs.existsSync(PIN_RECORD_FILE) ? JSON.parse(fs.readFileSync(PIN_RECORD_FILE, 'utf8')) : null;
+const PIN_SWITCH = '#main input[data-key="float_text_fx"]';     // the save: this switch turned twice, back as it was
+const PIN_LONG_LINES = 4;                                       // Tab again with a line this many lines long
+const PIN_NEXT_THEME = { nostromo: 'night_city', night_city: 'gates', gates: 'nostromo' };
+const pinMade = {};
+const pinShares = [];
+const pinSeen = {};                                             // per language: views, and views with the line out of view
+const pinR2 = (x) => Math.round(x * 100) / 100;
+
+/* A window at a display scaling, as WebView2 lays out its page: the frame off, the rest over the scaling (CSS px). */
+const pinViewport = (size, scale) => [Math.round((size[0] - FRAME[0]) * 100 / scale), Math.round((size[1] - FRAME[1]) * 100 / scale)];
+
+/* Settings in a look, at a viewport and a device pixel ratio of its own (openPage's are a window's at 100 %). */
+async function pinOpen(browser, server, look, viewport, scale, motion) {
+  const context = await browser.newContext({ viewport: { width: viewport[0], height: viewport[1] }, deviceScaleFactor: scale / 100,
+    reducedMotion: motion ? 'no-preference' : 'reduce', timezoneId: ZONE, locale: 'en-US' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|ERR_CONNECTION_REFUSED|net::/.test(m.text())) { errors.push(m.text()); }
+  });
+  const token = decodeURIComponent((/[?&]k=([^&#]+)/.exec(server.url) || [])[1] || '');
+  const base = server.url.replace(/\/\?.*$/, '');
+  const set = await context.request.post(base + '/api/settings', { headers: { 'X-Monitor-Token': token, 'Content-Type': 'application/json' },
+    data: LOOK[look].settings });
+  if (!set.ok()) { throw new Error(look + ': settings ' + set.status() + ' ' + (await set.text())); }
+  await page.clock.setFixedTime(new Date(MOMENT));
+  await page.goto(server.url + '#settings', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForFunction((id) => document.documentElement.getAttribute('data-theme') === id, LOOK[look].settings.theme_id, { timeout: 15000 });
+  await settle(page, motion);
+  return { context, page, errors };
+}
+
+async function pinResize(page, viewport) {
+  await page.setViewportSize({ width: viewport[0], height: viewport[1] });
+  await page.waitForTimeout(400);
+  await page.waitForFunction(CHECKS.settled, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(150);
+}
+
+/* A button or switch of Settings clicked, and the save it starts awaited to its last word. */
+async function pinSave(page, selector) {
+  await page.evaluate(CHECKS.statusPinSaved, true);
+  await page.evaluate((sel) => document.querySelector(sel).click(), selector);
+  await page.waitForFunction(CHECKS.statusPinSaved, false, { timeout: 15000 });
+}
+
+async function pinAt(page, where) {
+  await page.evaluate(CHECKS.statusPinScroll, where);
+  await page.waitForTimeout(150);
+  return page.evaluate(CHECKS.statusPin);
+}
+
+/* A control scrolled under the line's box, the control before it focused, then Tab: where the focused control sits. */
+async function pinTab(page) {
+  const prepared = await page.evaluate(CHECKS.statusPinFocus, 'prepare');
+  if (!prepared || !prepared.found) { return Object.assign({ found: false }, prepared || {}); }
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(250);
+  return Object.assign(prepared, { after: await page.evaluate(CHECKS.statusPinFocus, 'read') });
+}
+
+/* The line's place: its height, from the lowest card's bottom to its top, from its bottom to the page's end. */
+const pinSlot = (r) => ({ h: r.box.h, below: pinR2(r.box.inTop - r.lastCard), toEnd: pinR2(r.scrollHeight - r.box.inBottom) });
+
+/* What the record keeps of a view: the empty line and the saved line's words (read at the page's end, its own place). */
+function pinRecordView(v) {
+  const e = v.empty, s = v.end;
+  return {
+    empty: Object.assign({ style: e.style, role: e.role, live: e.live, cls: e.cls, lang: e.lang }, pinSlot(e)),
+    shown: { stored: s.stored, shown: s.shown, cls: s.cls, lang: s.lang, lines: s.lines,
+      words: { h: s.words.h, below: pinR2(s.words.inTop - s.lastCard), inSlot: pinR2(s.words.inTop - e.box.inTop) } },
+  };
+}
+
+/* The bar at one reading: on #main's bottom edge, the room under its words, its words inside it, nothing drawn over it. */
+function judgePinBar(where, at, r) {
+  if (Math.abs(r.gap) > 1) { fail(`${where}: at the ${at} the line's box ends ${r.gap} px above #main's bottom edge`); }
+  if (r.room < r.padBottom - 1) { fail(`${where}: at the ${at} ${r.room} px under the line's words, #main's bottom padding ${r.padBottom} px`); }
+  if (r.words.top < r.box.top - 0.5) { fail(`${where}: at the ${at} the line's words start ${pinR2(r.box.top - r.words.top)} px above its box`); }
+  const over = (r.hits || []).filter((h) => !h.on);
+  if (over.length) { fail(`${where}: at the ${at} ${over.map((h) => h.at).join(', ')} drawn over the line`); }
+}
+
+function judgePinTab(where, what, t) {
+  if (!t.found) { fail(`${where}: Tab${what}: no control could be scrolled under the line's box`); return; }
+  const a = t.after;
+  if (!a || !a.focused) { fail(`${where}: Tab${what}: nothing in #main took the focus`); return; }
+  if (!a.clear || !a.inView) {
+    fail(`${where}: Tab${what}: ${a.key} focused ${a.clear ? 'above #main\'s visible part' : 'under the line'} (its box ${a.top}-${a.bottom} px, the line's top ${a.barTop} px)`);
+  }
+}
+
+/* One window's readings: the empty line (English: against the record), the saved line at the page's top, middle and end,
+ * its words, motion, Tab, and the long line. want: the record's view (null when recording). */
+function judgePin(where, lang, look, v, want) {
+  const e = v.empty;
+  if (!e) { fail(`${where}: no status line on Settings`); return; }
+  if (e.stored !== '') { fail(`${where}: the line shows "${e.stored}" before any change`); }
+  if (want) {
+    for (const k of ['role', 'live', 'cls']) { if (e[k] !== want.empty[k]) { fail(`${where}: the empty line's ${k} is ${e[k]}, today's ${want.empty[k]}`); } }
+    if (lang === 'en') {
+      for (const [p, value] of Object.entries(want.empty.style)) {
+        if (e.style[p] !== value) { fail(`${where}: the empty line's ${p} is ${e.style[p]}, today's ${value}`); }
+      }
+      if (e.lang !== want.empty.lang) { fail(`${where}: the empty line's lang is ${e.lang}, today's ${want.empty.lang}`); }
+      const slot = pinSlot(e);
+      for (const k of ['h', 'below', 'toEnd']) {
+        if (Math.abs(slot[k] - want.empty[k]) > 0.5) { fail(`${where}: the empty line's ${k} is ${slot[k]} px, today's ${want.empty[k]} px`); }
+      }
+    }
+  }
+  pinSeen[lang] = pinSeen[lang] || { views: 0, out: 0 };
+  pinSeen[lang].views += 1;
+  let out = false;
+  for (const at of ['top', 'middle']) {
+    const r = v[at];
+    if (!r.words) { fail(`${where}: no words in the line at the ${at}`); continue; }
+    if (!r.inView) {
+      out = true;
+      fail(`${where}: out of view at the ${at} of the page (its words ${r.words.top}-${r.words.bottom} px, #main shows ${r.visTop}-${r.visBottom} px)`);
+    }
+    judgePinBar(where, at, r);
+  }
+  if (out) { pinSeen[lang].out += 1; }
+  if (v.top.alpha < 1) { fail(`${where}: the line's background is not opaque (${v.top.style['background-color']})`); }
+  const end = v.end;
+  if (end.words) {
+    judgePinBar(where, 'end', end);
+    if (end.covered.length) { fail(`${where}: at the end the line covers ${end.covered.join(', ')}`); }
+    if (Math.abs(end.lastCard - e.lastCard) > 1) { fail(`${where}: the cards moved: the lowest ends at ${end.lastCard} px with a line, ${e.lastCard} px without`); }
+    const taller = end.scrollHeight - e.scrollHeight;
+    if (Math.abs(taller) > 2) { fail(`${where}: the page is ${Math.abs(taller)} px ${taller > 0 ? 'taller' : 'shorter'} with a line`); }
+    if (want) {
+      const inSlot = pinR2(end.words.inTop - e.box.inTop);
+      if (Math.abs(inSlot - want.shown.words.inSlot) > 1) {
+        fail(`${where}: at the end the line's words start ${inSlot} px into its empty slot, today's ${want.shown.words.inSlot} px`);
+      }
+      const below = pinR2(end.words.inTop - end.lastCard);
+      if (lang === 'en' && Math.abs(below - want.shown.words.below) > 1) {
+        fail(`${where}: at the end the line's words start ${below} px below the lowest card, today's ${want.shown.words.below} px`);
+      }
+    }
+  }
+  if (want && lang === 'en') {
+    for (const k of ['stored', 'shown', 'cls', 'lang', 'lines']) {
+      if (v.top[k] !== want.shown[k]) { fail(`${where}: the saved line's ${k} is ${JSON.stringify(v.top[k])}, today's ${JSON.stringify(want.shown[k])}`); }
+    }
+  }
+  if (v.top.role !== 'status' || v.top.live !== 'polite') { fail(`${where}: the saved line's role ${v.top.role}, aria-live ${v.top.live}`); }
+  if (v.fx.length) { fail(`${where}: the line moved when written: ${v.fx.join(', ')}`); }
+  judgePinTab(where, '', v.tab);
+  const long = v.longTop;
+  if (v.long.lines < PIN_LONG_LINES) { notes.push(`${where}: the long line took ${v.long.lines} lines (${v.long.repeats} reasons)`); }
+  if (!long.inView) { fail(`${where}: a ${v.long.lines}-line line runs out of view at the top (its words ${long.words.top}-${long.words.bottom} px, #main shows ${long.visTop}-${long.visBottom} px)`); }
+  judgePinBar(where, `top with a ${v.long.lines}-line line`, long);
+  judgePinTab(where, ` with a ${v.long.lines}-line line`, v.longTab);
+}
+
+/* Settings in a look at one display scaling, with or without motion: each window's empty line, a real save, then each
+ * window's readings, judged (and in English, with --record-pin, kept for the record instead of held to it). */
+async function pinLook(browser, server, lang, look, scale, motion) {
+  const tag = `pin/${lang}/${look}/${scale}%` + (motion ? '/motion' : '');
+  const views = SIZES.map((size) => ({ size, viewport: pinViewport(size, scale), where: `${tag}/${sizeName(size)}`, key: `${look}|${sizeName(size)}|${scale}` }));
+  const { context, page, errors } = await pinOpen(browser, server, look, views[0].viewport, scale, motion);
+  try {
+    for (const v of views) {
+      await pinResize(page, v.viewport);
+      v.empty = await pinAt(page, 'top');
+    }
+    await pinResize(page, views[0].viewport);
+    for (let i = 0; i < 2; i++) { await pinSave(page, PIN_SWITCH); }
+    await page.waitForTimeout(400);
+    const fx = (await page.evaluate(CHECKS.statusPin)).fx;
+    for (const v of views) {
+      await pinResize(page, v.viewport);
+      v.top = await pinAt(page, 'top');
+      v.middle = await pinAt(page, 'middle');
+      v.end = await pinAt(page, 'end');
+      v.tab = await pinTab(page);
+      v.long = await page.evaluate(CHECKS.statusPinLong, PIN_LONG_LINES);
+      v.longTop = await pinAt(page, 'top');
+      v.longTab = await pinTab(page);
+      await page.evaluate(CHECKS.statusPinLong, null);
+      v.fx = fx;
+      const recording = RECORD_PIN && lang === 'en';
+      if (recording && !motion) { pinMade[v.key] = pinRecordView(v); }
+      if (!recording && !PIN_RECORD) { fail(`${v.where}: no ${PIN_RECORD_FILE}`); }
+      judgePin(v.where, lang, look, v, recording || !PIN_RECORD ? null : PIN_RECORD.views[v.key]);
+      const share = (h) => pinR2(100 * h / v.top.clientHeight);
+      pinShares.push({ where: v.where, viewport: v.viewport.join('x'), client: v.top.clientHeight, bar: v.top.box.h, share: share(v.top.box.h),
+        long: v.long.lines, longBar: v.longTop.box.h, longShare: share(v.longTop.box.h), coveredAtTop: v.top.covered });
+      result.pin[v.where] = { empty: v.empty, top: v.top, middle: v.middle, end: v.end, tab: v.tab, long: v.long, longTop: v.longTop, longTab: v.longTab, fx };
+    }
+  } catch (e) {
+    fail(`${tag}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${tag}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+/* A theme card pressed on Settings (the look's next theme): its "Saved" line in view at the page's top in the new look. */
+async function pinThemeView(browser, server, lang, look) {
+  const next = PIN_NEXT_THEME[LOOK[look].settings.theme_id];
+  const where = `pin/${lang}/${look}/theme ${next}`;
+  const { context, page, errors } = await pinOpen(browser, server, look, pinViewport(SIZES[0], 100), 100, false);
+  try {
+    await pinSave(page, `.nm-theme[data-theme-id="${next}"]`);
+    await page.waitForFunction((id) => document.documentElement.getAttribute('data-theme') === id, next, { timeout: 15000 });
+    await settle(page, false);
+    const r = await pinAt(page, 'top');
+    if (!r.words) {
+      fail(`${where}: no words in the line`);
+    } else {
+      if (!r.inView) { fail(`${where}: "${r.stored}" out of view at the top of the page in ${next}`); }
+      judgePinBar(where, 'top', r);
+    }
+    result.pin[where] = r;
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+/* The bar's share of #main's visible part in each view (one line, and the long line), and the views out of view. */
+function reportPin(lang) {
+  pinShares.filter((s) => s.where.startsWith(`pin/${lang}/`)).forEach((s) => {
+    console.log(`pin share ${s.where} (${s.viewport}): #main ${s.client} px, line ${s.bar} px ${s.share} %, ${s.long} lines ${s.longBar} px ${s.longShare} %` +
+      (s.coveredAtTop.length ? `, covers at the top: ${s.coveredAtTop.join(' ')}` : ''));
+  });
+  const seen = pinSeen[lang] || { views: 0, out: 0 };
+  console.log(`pin/${lang}: the line out of view at the top or the middle of the page in ${seen.out} of ${seen.views} views`);
+  result.pin.seen = pinSeen;
+  result.pin.shares = pinShares;
+}
+
+/* --record-pin: English's status line, every look, window and scaling. */
+function writePinRecord() {
+  const file = path.resolve(RECORD_PIN);
+  if (fs.existsSync(file)) { fail(`--record-pin: ${file} exists; it is never made again`); return; }
+  const about = 'Settings\' status line (#set-status) in English as the dashboard drew it before #123 (the code at c07f51d, a copy ' +
+    'made with git archive), in headless Chromium, by tests/browser/page_probe.js\'s pin step with --record-pin: the dev ' +
+    'server\'s normal scenario, its clock and the page\'s held at ' + MOMENT + ', the page in UTC, reduced motion, every look, ' +
+    'at the 1200 x 780, 1060 x 640 and 720 x 480 windows at 100, 125 and 150 % display scaling (the page at the window\'s size ' +
+    'less its 16 x 39 px frame, over the scaling, at that device pixel ratio; views: look|window|scaling). empty: the line ' +
+    'before any change: its computed style, role, aria-live, class and lang, its height (h) and its slot: from the lowest ' +
+    'card\'s bottom to its top (below) and from its bottom to the page\'s end (toEnd). shown: after a real save (the floating ' +
+    'widget\'s text effect switched twice): its text as stored and as shown, class, lang, lines, and its words\' height, from ' +
+    'the lowest card\'s bottom to their top (below) and from the empty line\'s top to their top (inSlot), read at the page\'s ' +
+    'end. Px to 0.01. #123 holds English\'s empty line to it, and the saved line\'s words where they sit at the end. Never ' +
+    're-recorded.';
+  const views = Object.keys(pinMade).sort().map((key) => ' ' + JSON.stringify(key) + ': ' + JSON.stringify(pinMade[key]));
+  fs.writeFileSync(file, '{"_about": ' + JSON.stringify(about) + ',\n"views": {\n' + views.join(',\n') + '\n}}\n');
+  console.log('status line record written: ' + file + ' (' + Object.keys(pinMade).length + ' views)');
+}
+
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
@@ -2364,6 +2651,22 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         } finally {
           await stopServer(server);
         }
+      }
+      if (STEPS.includes('pin')) {                                       // #123
+        result.pin = result.pin || {};
+        const server = await startServer('normal', lang);
+        try {
+          for (const look of LOOKS) {
+            for (const scale of PIN_SCALES) { await pinLook(browser, server, lang, look, scale, false); }
+            if (!(RECORD_PIN && lang === 'en') && PIN_SCALES.includes(100)) { await pinLook(browser, server, lang, look, 100, true); }
+            console.log('pin', lang, look, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
+          }
+          if (!(RECORD_PIN && lang === 'en') && LOOKS.length) { await pinThemeView(browser, server, lang, LOOKS[0]); }
+        } finally {
+          await stopServer(server);
+        }
+        reportPin(lang);
+        if (RECORD_PIN && lang === 'en') { writePinRecord(); }
       }
     }
   } finally {

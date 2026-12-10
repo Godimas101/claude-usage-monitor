@@ -65,11 +65,26 @@
  *   gatesTips()        #101: every chart item and tile hovered: its aria-label, data-tip, data-tip-look and the tooltip shown
  *   oneCase()          #101: the page's month and weekday names in #main as Intl writes them and in capitals
  *
+ *   statusPin()        #123: Settings' status line (#set-status) against #main, the page's scroll box: its box and its words
+ *                      (in the window and in #main's content), in view or not, the gap under it, the room under its words, the
+ *                      lowest card's bottom, the page's height, its computed style and attributes, what is drawn at three
+ *                      points of its box, the controls it covers, and any animation or transition on it since statusPinSaved
+ *   statusPinScroll(w) #123: scrolls #main to its top, middle or end (w); gives the scroll offset
+ *   statusPinSaved(a)  #123: with a true, starts counting the line's writes (and watching it for motion) and gives its text;
+ *                      else whether it was written since and shows a line that is no longer "Saving ...": a wait's condition
+ *   statusPinLong(n)   #123: writes the catalog's "Not saved: {reason}" into the line with a made-up reason long enough for
+ *                      n lines (or as long as 16 reasons make it), keeping what it held; null puts that back
+ *   statusPinFocus(s)  #123: s "prepare": scrolls a control under the line's box and focuses the control before it (no
+ *                      scroll), for a Tab to reach it; "focus": focuses that control (it scrolls as Tab does); "read": where
+ *                      the focused control's box is against the line's
+ *
  * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(), and the guard boxes' test guardStress();
  * #101's read readWords(), wordHosts(), metaRows(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and
  * oneCase();
  * header(), meterStress(), burnStress(), navStress(), sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
  * states, or compare with a record made in headless Chromium).
+ * #123's statusPin functions are the stand-in's pin step's; each takes one argument at most and keeps its state on window,
+ * so a real-web-view test can call them one by one too.
  */
 
 function settled() {
@@ -1482,4 +1497,204 @@ if (typeof module !== "undefined") {
     EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS, formChecks: formChecks,
     readWords: readWords, WORD_HOSTS: WORD_HOSTS, wordHosts: wordHosts, metaRows: metaRows, catchBoot: catchBoot, bootCaught: bootCaught, gatesTips: gatesTips,
     oneCase: oneCase };
+}
+
+/* #123: Settings' status line (#set-status, #main's last part) where it sits in #main, the page's scroll box. Px are the
+ * window's (box, words: top, bottom) and #main's content's (inTop, inBottom: from the content's top edge, whatever the
+ * scroll). inView: its words inside #main's visible part (0.5 px); gap: from the line's bottom to that part's bottom edge;
+ * room: from its words' bottom to its own; lastCard: the lowest card's bottom (content). hits: at three points of its box
+ * (where the box is inside the window), whether the element drawn there is the line; covered: the controls its box covers
+ * (a switch by its whole switch). fx: each animation or transition on the line, in it or on #main since statusPinSaved(true). */
+function statusPin() {
+  var main = document.getElementById("main");
+  var line = document.getElementById("set-status");
+  if (!main || !line) { return null; }
+  var r2 = function (v) { return Math.round(v * 100) / 100; };
+  var mr = main.getBoundingClientRect();
+  var visTop = mr.top + main.clientTop;
+  var visBottom = visTop + main.clientHeight;
+  var inContent = function (y) { return r2(y - visTop + main.scrollTop); };
+  var b = line.getBoundingClientRect();
+  var range = document.createRange();
+  range.selectNodeContents(line);
+  var rects = Array.prototype.filter.call(range.getClientRects(), function (q) { return q.width > 0 && q.height > 0; });
+  var words = null, lines = 0;
+  if (rects.length) {
+    var top = Math.min.apply(null, rects.map(function (q) { return q.top; }));
+    var bottom = Math.max.apply(null, rects.map(function (q) { return q.bottom; }));
+    words = { top: r2(top), bottom: r2(bottom), h: r2(bottom - top), inTop: inContent(top), inBottom: inContent(bottom) };
+    var tops = rects.map(function (q) { return q.top; }).sort(function (x, y) { return x - y; });
+    lines = 1 + tops.filter(function (t, i) { return i > 0 && t - tops[i - 1] > 4; }).length;
+  }
+  var last = 0;
+  Array.prototype.forEach.call(main.querySelectorAll(".nm-card"), function (card) {
+    if (card.getClientRects().length) { last = Math.max(last, card.getBoundingClientRect().bottom); }
+  });
+  var st = getComputedStyle(line);
+  var style = {};
+  ["position", "z-index", "flex-shrink", "background-color", "padding-top", "padding-bottom", "margin-top", "margin-bottom",
+    "box-shadow", "text-transform", "color", "font", "letter-spacing", "min-height"].forEach(function (p) { style[p] = st.getPropertyValue(p); });
+  var alpha = (function (c) {
+    var m = /\/\s*([\d.]+)(%?)\s*\)$/.exec(c);
+    if (m) { return m[2] ? +m[1] / 100 : +m[1]; }
+    m = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c);
+    if (m) { return +m[1]; }
+    return c === "transparent" ? 0 : 1;
+  })(st.backgroundColor);
+  var name = function (el) {
+    if (!el) { return null; }
+    if (el.id) { return "#" + el.id; }
+    var cls = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).join(".") : "";
+    return el.tagName.toLowerCase() + cls;
+  };
+  var hits = null;
+  if (b.height > 3 && b.top >= 0 && b.bottom <= innerHeight + 0.5 && b.left >= 0 && b.right <= innerWidth + 0.5) {
+    hits = [[b.left + 3, b.bottom - 2], [(b.left + b.right) / 2, (b.top + b.bottom) / 2], [b.right - 3, b.top + 1]].map(function (p) {
+      var el = document.elementFromPoint(p[0], p[1]);
+      return { on: !!el && (el === line || line.contains(el)), at: name(el) };
+    });
+  }
+  var covered = [];
+  Array.prototype.forEach.call(main.querySelectorAll('input:not([type="hidden"]), select, textarea, button, a[href], summary, [tabindex]:not([tabindex="-1"])'), function (el) {
+    if (el.disabled || line.contains(el) || !el.getClientRects().length) { return; }
+    var r = (el.closest(".nm-toggle") || el).getBoundingClientRect();
+    if (r.bottom > b.top + 0.5 && r.top < b.bottom - 0.5 && r.right > b.left && r.left < b.right && r.top < visBottom && r.bottom > visTop) {
+      covered.push(el.getAttribute("data-key") || el.getAttribute("data-action") || el.getAttribute("data-theme-id") ||
+        el.getAttribute("data-accent") || el.getAttribute("data-mode") || name(el));
+    }
+  });
+  var ms = getComputedStyle(main);
+  return {
+    vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, scrollTop: r2(main.scrollTop), scrollHeight: main.scrollHeight,
+    clientHeight: main.clientHeight, visTop: r2(visTop), visBottom: r2(visBottom), padBottom: parseFloat(ms.paddingBottom),
+    scrollPadBottom: ms.scrollPaddingBottom,
+    box: { top: r2(b.top), bottom: r2(b.bottom), left: r2(b.left), right: r2(b.right), h: r2(b.height), inTop: inContent(b.top),
+      inBottom: inContent(b.bottom) },
+    words: words, lines: lines, lastCard: inContent(last),
+    inView: words ? words.top >= visTop - 0.5 && words.bottom <= visBottom + 0.5 : null,
+    gap: r2(visBottom - b.bottom), room: words ? r2(b.bottom - words.bottom) : null,
+    style: style, alpha: alpha, role: line.getAttribute("role"), live: line.getAttribute("aria-live"), cls: line.className,
+    lang: line.getAttribute("lang"), stored: line.textContent, shown: line.innerText, hits: hits, covered: covered,
+    fx: (window.__statusPinFx || []).slice()
+  };
+}
+
+/* #123: #main scrolled to its top, middle or end (where); the scroll offset it took. */
+function statusPinScroll(where) {
+  var main = document.getElementById("main");
+  if (!main) { return null; }
+  var most = main.scrollHeight - main.clientHeight;
+  main.scrollTop = where === "end" ? most : where === "middle" ? Math.round(most / 2) : 0;
+  return main.scrollTop;
+}
+
+/* #123: arm true: counts the status line's writes from now (and, once a page, records each animation or transition that
+ * starts on the line, in it or on #main itself, for statusPin's fx); gives the line's text. Otherwise: whether the line was
+ * written since and shows a line that is not "Saving ..." (its ellipsis): a save's last word, saved or not. */
+function statusPinSaved(arm) {
+  var line = document.getElementById("set-status");
+  if (!line) { return false; }
+  if (arm) {
+    window.__statusPinWrites = 0;
+    if (window.__statusPinWatch) { window.__statusPinWatch.disconnect(); }
+    window.__statusPinWatch = new MutationObserver(function () { window.__statusPinWrites += 1; });
+    window.__statusPinWatch.observe(line, { childList: true, characterData: true, subtree: true });
+    if (!window.__statusPinFx) {
+      window.__statusPinFx = [];
+      ["animationstart", "transitionrun"].forEach(function (type) {
+        document.addEventListener(type, function (e) {
+          var on = document.getElementById("set-status");
+          if (e.target === document.getElementById("main") || (on && (e.target === on || on.contains(e.target)))) {
+            window.__statusPinFx.push(type + ":" + (e.animationName || e.propertyName) + "@" + (e.target.id || e.target.tagName.toLowerCase()));
+          }
+        }, true);
+      });
+    }
+    return line.textContent;
+  }
+  var text = line.textContent;
+  return window.__statusPinWrites > 0 && text !== "" && !/…|\.\.\./.test(text);
+}
+
+/* #123: the catalog's "Not saved: {reason}" written into the status line (its text, as an English page writes a line),
+ * its reason a made-up one in English (the monitor's reasons are), repeated until the line takes at least want lines or
+ * 16 times; what the line held is kept. want null: the kept line put back. Gives the lines, the repeats and the text. */
+function statusPinLong(want) {
+  var line = document.getElementById("set-status");
+  if (!line) { return null; }
+  var count = function () {
+    var range = document.createRange();
+    range.selectNodeContents(line);
+    var tops = Array.prototype.filter.call(range.getClientRects(), function (q) { return q.width > 0 && q.height > 0; })
+      .map(function (q) { return q.top; }).sort(function (x, y) { return x - y; });
+    return tops.length ? 1 + tops.filter(function (t, i) { return i > 0 && t - tops[i - 1] > 4; }).length : 0;
+  };
+  if (want === null || want === undefined) {
+    if (window.__statusPinKept !== undefined) { line.innerHTML = window.__statusPinKept; }
+    window.__statusPinKept = undefined;
+    return { lines: count(), repeats: 0, text: line.textContent };
+  }
+  if (window.__statusPinKept === undefined) { window.__statusPinKept = line.innerHTML; }
+  var cat = window.MonitorI18n || {};
+  var key = "settings.status.not_saved";
+  var words = cat.strings && typeof cat.strings[key] === "string" ? cat.strings[key] : (cat.fallback || {})[key] || "Not saved: {reason}";
+  var reason = "invalid value for setting 'quiet_hours_start': the monitor could not read it as a time of day";
+  var k = 0;
+  do {
+    k += 1;
+    line.textContent = words.replace("{reason}", new Array(k + 1).join(reason + "; ").slice(0, -2));
+  } while (count() < want && k < 16);
+  return { lines: count(), repeats: k, text: line.textContent };
+}
+
+/* #123: Tab past the status line. step "prepare": each control of #main in turn (after the first; one taller than the room
+ * between #main's visible top and the line's top is skipped: no scroll can clear it) scrolled so its middle sits at the
+ * middle of the line's box, until one reaches under the box; the control before it is focused without a scroll, so a Tab
+ * moves to it. "focus": that control focused (focus() scrolls as Tab does). "read": the focused control's box (a switch: its
+ * whole switch) against the line's and #main's visible part. */
+function statusPinFocus(step) {
+  var main = document.getElementById("main");
+  var line = document.getElementById("set-status");
+  if (!main || !line) { return null; }
+  var r1 = function (v) { return Math.round(v * 10) / 10; };
+  var shown = function (el) { return (el.closest(".nm-toggle") || el).getBoundingClientRect(); };
+  var keyOf = function (el) {
+    return el.getAttribute("data-key") || el.getAttribute("data-action") || el.getAttribute("data-theme-id") ||
+      el.getAttribute("data-accent") || el.getAttribute("data-mode") || el.id || el.tagName.toLowerCase();
+  };
+  if (step === "prepare") {
+    window.__statusPinTarget = null;
+    var all = Array.prototype.filter.call(main.querySelectorAll('input:not([type="hidden"]), select, textarea, button, a[href], summary, [tabindex]:not([tabindex="-1"])'),
+      function (el) { return !el.disabled && !line.contains(el) && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden"; });
+    var top0 = main.getBoundingClientRect().top + main.clientTop, skipped = 0;
+    for (var i = 1; i < all.length; i++) {
+      var r = shown(all[i]), bar = line.getBoundingClientRect();
+      if (r.height > bar.top - top0 - 1) { skipped += 1; continue; }
+      main.scrollTop += (r.top + r.bottom) / 2 - (bar.top + bar.bottom) / 2;
+      r = shown(all[i]);
+      bar = line.getBoundingClientRect();
+      if (r.bottom > bar.top + 0.5 && r.top < bar.bottom - 0.5) {
+        all[i - 1].focus({ preventScroll: true });
+        window.__statusPinTarget = all[i];
+        return { found: true, key: keyOf(all[i]), before: keyOf(all[i - 1]), tried: i, skipped: skipped, scrollTop: main.scrollTop,
+          focused: document.activeElement === all[i - 1] };
+      }
+    }
+    return { found: false, tried: all.length - 1, skipped: skipped };
+  }
+  if (step === "focus") {
+    if (window.__statusPinTarget) { window.__statusPinTarget.focus(); }
+    return !!window.__statusPinTarget;
+  }
+  var a = document.activeElement;
+  if (!a || a === document.body || !main.contains(a)) { return { focused: false }; }
+  var box = shown(a), bar2 = line.getBoundingClientRect(), mr = main.getBoundingClientRect();
+  var visTop = mr.top + main.clientTop;
+  return { focused: true, same: a === window.__statusPinTarget, key: keyOf(a), top: r1(box.top), bottom: r1(box.bottom),
+    barTop: r1(bar2.top), visTop: r1(visTop), clear: box.bottom <= bar2.top + 0.5, inView: box.top >= visTop - 0.5 };
+}
+
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { statusPin: statusPin, statusPinScroll: statusPinScroll, statusPinSaved: statusPinSaved,
+    statusPinLong: statusPinLong, statusPinFocus: statusPinFocus });
 }

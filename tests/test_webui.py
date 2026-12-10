@@ -6270,6 +6270,56 @@ def test_the_status_line_is_written_once_in_every_look(checks: dict[str, Any]) -
     assert fr["kept"] == ["error", "html", "lang"] and fr["gates"] == fr["back"] == "kept"
 
 
+# Settings' status line in English as the code at c07f51d drew it, before #123 pinned it in view: the stand-in's pin step
+# (tests/browser/page_probe.js --steps pin --record-pin) on a copy of that code, every look at three windows at 100, 125 and
+# 150 % display scaling (tests/fixtures/status_line_english.json). The line and its slot only (critic F4): the empty line's
+# computed style, attributes, height and place, and the saved line's words. Never re-recorded: held to the sha256 it was
+# made with (the recorder's LF form).
+STATUS_LINE_RECORD_SHA = "4916d42cbc5cfbe76c6ba84c97e16affd9996601be172457c15f8475da4e79e3"
+STATUS_LINE_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "status_line_english.json").read_text(encoding="utf-8"))
+STATUS_LINE_STYLE = ["position", "z-index", "flex-shrink", "background-color", "padding-top", "padding-bottom", "margin-top",
+                     "margin-bottom", "box-shadow", "text-transform", "color", "font", "letter-spacing", "min-height"]
+
+
+def test_the_status_line_record_is_as_its_recorder_made_it() -> None:
+    """#123's record is never re-recorded or edited: byte for byte (in its recorder's LF form) what the stand-in's pin step
+    wrote on the code at c07f51d."""
+    data = (FIXTURES_DIR / "status_line_english.json").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == STATUS_LINE_RECORD_SHA, "status_line_english.json is not the file its recorder made"
+
+
+def test_the_status_line_record_is_whole() -> None:
+    """#123's record holds every look at every window and scaling (45 views), each with the empty line and the saved line.
+    Today's line: in the page's flow after the cards (static, no z-index), as app.js built it (role status, aria-live polite,
+    class nm-status, no lang), as tall as its look's min-height (Nostromo and Night City 14 px, Gates 16 px), below the
+    lowest card and before the page's end. The saved line is the catalog's "Saved {setting}" with the switch's words
+    (SETTING_WORDS.float_text_fx) on one line: shown in capitals where the look sets them, as stored in Gates."""
+    record = STATUS_LINE_RECORD
+    assert record["_about"].startswith("Settings' status line (#set-status) in English as the dashboard drew it before #123 "
+                                       "(the code at c07f51d, a copy made with git archive)")
+    looks = {"nostromo": "nostromo", "night_city": "night_city", "edgerun": "night_city", "gates-dark": "gates", "gates-light": "gates"}
+    views = record["views"]
+    assert set(views) == {f"{look}|{window}|{scale}" for look in looks for window in ("1200x780", "1060x640", "720x480")
+                          for scale in (100, 125, 150)}
+    assert re.search(r'\n    float_text_fx: function \(\) \{ return tLine\("settings\.setting\.float_text_fx"\); \}', APP_CODE)
+    saved = ENGLISH_CATALOG["settings.status.saved"].replace("{setting}", ENGLISH_CATALOG["settings.setting.float_text_fx"])
+    assert saved == "Saved float text fx"
+    for key, view in views.items():
+        theme = looks[key.split("|")[0]]
+        empty, shown = view["empty"], view["shown"]
+        assert set(view) == {"empty", "shown"} and set(empty) == {"style", "role", "live", "cls", "lang", "h", "below", "toEnd"}, key
+        assert list(empty["style"]) == STATUS_LINE_STYLE, key
+        assert (empty["style"]["position"], empty["style"]["z-index"], empty["style"]["flex-shrink"]) == ("static", "auto", "1"), key
+        assert (empty["role"], empty["live"], empty["cls"], empty["lang"]) == ("status", "polite", "nm-status", None), key
+        height = 16 if theme == "gates" else 14
+        assert empty["style"]["min-height"] == f"{height}px" and empty["h"] == height, key
+        assert empty["style"]["text-transform"] == ("none" if theme == "gates" else "uppercase"), key
+        assert empty["below"] > 0 and empty["toEnd"] > 0, key
+        assert set(shown) == {"stored", "shown", "cls", "lang", "lines", "words"} and set(shown["words"]) == {"h", "below", "inSlot"}, key
+        assert (shown["stored"], shown["shown"]) == (saved, saved if theme == "gates" else saved.upper()), key
+        assert (shown["cls"], shown["lang"], shown["lines"]) == ("nm-status", None, 1) and shown["words"]["h"] > 0, key
+
+
 @ui_only
 def test_the_hidden_guard_status_uses_the_catalogs_words(checks: dict[str, Any]) -> None:
     """#100: the guard's status block before the monitor answers is hidden sizing text of the common case's shape: the armed
