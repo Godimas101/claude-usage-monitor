@@ -1518,6 +1518,29 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   tests judge the CSS words, then skip (`boots_played`). Outside English the words step and the overflow test also write
   `night_city`'s boot heading and link name far longer than their room (`catchBoot()`'s `stress`: they must wrap inside
   it) and read where a warning or critical Limits card's note sits (`metaRows()`: on a line of its own).
+  #123 (Settings' status line pinned, and cleared after 6 s): `tests/fixtures/status_line_english.json` is English's line
+  as the code at c07f51d drew it, made first by the stand-in's `pin` step with `--record-pin` on a `git archive` copy and
+  never made again (`test_webui.py` holds it by its sha256 and its shape): the empty line's computed style, attributes,
+  height and slot, and the saved line's words and where they sit, in every look at the three windows at 100, 125 and
+  150 % display scaling. The `pin` step (not among the default steps: `--steps pin`, about 13 minutes) opens Settings in
+  every look and language at each window and scaling (the page at the window's size less its frame, over the scaling, at
+  that device pixel ratio) with reduced motion, and at 100 % with motion, and makes a real save: the line in view at the
+  page's top and middle, its bar on `#main`'s bottom edge with as much room under its words as `#main`'s bottom padding,
+  nothing of `#main` drawn over it or raised into its layer (`statusPinOver()`: `elementsFromPoint` along the bar with
+  every part of `#main` hit-testable, and each positive z-index outside a stacking context), at the end nothing covered,
+  the cards and the page's height as without a line (either way), English's empty line and saved words the record's, no
+  motion as it is written, and a control scrolled under the bar and reached with Tab clear of it, with a one-line and a
+  4-line line. It prints the bar's share of the page in each view. The line's count runs on the page's clock, which the
+  step holds, so the line stays while it is read; then in each look the clock is moved on a second at a time
+  (`statusPinClock()`): still there after 5 s, gone after 6 to 10, the empty page again and nothing moving, and once a
+  language the pointer resting on the bar holds it. `test_webui.py` holds the sheets' rules
+  (`test_the_status_line_is_pinned_while_it_shows_in_every_theme`, `test_the_pin_reaches_mains_bottom_edge_in_every_window`,
+  `test_no_pointer_state_raises_anything_over_the_status_line`) and, under node with a made-up clock (`webui_checks.js`'s
+  `statusClear`), the clear, its restart, its waits, its silence for a screen reader, the end on leaving Settings and
+  `--pin-h`. The real-web-view tests gain `test_settings_status_line_stays_in_view_in_the_real_web_view` (every look in
+  English, the pseudo-locale and French, at the machine's display scaling: the same readings, Tab done by `focus()`, which
+  scrolls as Tab does, then the held clock moved on until the line clears; `status_pin_problems`, which
+  `test_the_status_pin_judge_finds_a_line_out_of_view` holds without a window).
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95
   and Gates since #96) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating
@@ -2091,6 +2114,30 @@ default browser instead, and the exit code says so (below).
   here, nothing waiting; Remove needs `can_remove`, not Claude Code) and only `aria-disabled` while a click is on its way,
   so the focus stays. A blank cap is "not watched"; text a number box cannot hold (`validity.badInput`) is refused under the
   field instead of read as blank.
+- **Settings' status line (#123).** `#set-status`, `#main`'s last part, is a bar pinned to the foot of the page while it has
+  words, so the line that answers a change is in view wherever Settings is scrolled. Each look's sheet makes
+  `#set-status:not(:empty)` sticky at `#main`'s bottom edge; until a line shows, Settings is the page it was (the empty line
+  is untouched). The bar is an opaque band in the look's base colour (`--crt`, `--nc-bg-0`, `--g-layer`) with a 1 px hairline
+  above it: it hides what scrolls under it, Nostromo's grid and Night City's glow included, and at the end of the page the
+  hairline now shows above the line too. Its words, case and place at the end are as before: its margins take back its
+  padding, `flex: none` keeps it from shrinking under its words, and its bottom padding is `#main`'s (`--pin-b`, set beside
+  each of `#main`'s bottom paddings, held equal by a test), so the bar reaches the edge. It has no z-index: it is `#main`'s
+  last part, and nothing in a card sets a z-index outside the card's own stacking context (Night City's corner marks sit
+  in the card's, which its `clip-path` makes), measured in every look; no pointer state raises anything. While it shows,
+  `app.js` keeps the bar's height on `#main` (`--pin-h`, from a ResizeObserver on the line's border box), which each look's
+  `scroll-padding-bottom` reads with 8 px more, so a control Tab or `focus()` reaches stays above the bar however many lines
+  the line takes; PageDown and Space page by that much less. A fixed scroll padding cannot do it: one tall enough for a
+  4-line line leaves too little page at 720 x 480 at 125 and 150 % (measured). Where every control is taller than the room
+  left above the bar (a long line in the smallest window at 150 %), none can be kept clear. Nothing slides in, with or
+  without reduced motion. The line clears itself (the owner's answer): `STATUS_CLEAR_MS` (6 s) after its last change it
+  is taken away at once and the slot is the empty line again (`S.status` with it); a new line starts the count again,
+  every line alike, a refusal too; the count runs on the page's clock (`Date.now`, looked at every `STATUS_STEP_MS`, a
+  slow look counting one second at most) and waits while the pointer is on the line or the window is hidden; leaving
+  Settings ends it. A screen reader hears each line once, as it is written (`role="status"`, `aria-live="polite"`), and
+  nothing as it clears: its words are only removed. The bar's share of `#main`'s visible part, one line (the stand-in's
+  long refusal, 4 lines, 5 in some looks at 720 x 480 at 125 and 150 %): at the default window about 5 % (11-12 %) at 100 %
+  display scaling, 7-8 % (16-18 %) at 125 % and 9-10 % (21-22 %) at 150 %; at 720 x 480, 11-12 % (25-27 %), 15-19 %
+  (35-51 %) and 22-38 % (51-89 %).
 - **Sign-in help (#28).** For the two statuses only the user can fix, `no_credentials` and `stale`, the status banner grows into
   a help panel (`.nm-msg.nm-help[role=region]`, built by `signInHelp`). With no sign-in it says why the monitor needs the
   sign-in Claude Code saves (even for someone who uses Claude on the web or in the app), gives four steps and links the

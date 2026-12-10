@@ -100,6 +100,10 @@
  *             #guard-live (.nm-verdict > .nm-chip Off, Armed or Holding, .nm-story, .nm-kv-grid.is-one, .nm-actions) and
  *             #guard-setup (the same parts, with .nm-callout for a note or the result of a click, .nm-error for a refusal, .nm-path
  *             for a file path or a command and .nm-lede for what it costs). A value that has not arrived is data-pending there too.
+ * Status line Settings' #set-status (.nm-status, role=status, aria-live=polite) is #main's last part. While it has words
+ *             each theme pins it to #main's foot (#set-status:not(:empty): sticky, its bottom padding --pin-b, #main's own, an
+ *             opaque band); app.js keeps its height on #main (--pin-h, for the theme's scroll-padding-bottom) and clears it
+ *             STATUS_CLEAR_MS after its last change (#123).
  * States      .nm-empty, .nm-error, .nm-pending, .nm-callout (.is-warn: a boxed note; with data-pending it keeps its room and shows
  *             nothing, so a note that is there before and after its report does not move the card).
  * Overview    .nm-cost > .nm-cost-l (.nm-hero, .nm-plan, .nm-tiles > .nm-tile > small + .nm-big) + .nm-cost-r
