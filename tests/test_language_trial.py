@@ -334,10 +334,12 @@ FRENCH_WORDS = {                                                 # test words, n
 }
 
 
-def test_the_view_carries_the_previous_languages_words(settings: Settings, other_settings: Settings) -> None:
+def test_the_view_carries_the_previous_languages_words(settings: Settings, other_settings: Settings,
+                                                        folder: Path) -> None:
     """The page has one catalog (its own), so the trial sends the prompt's words in the previous language, each with the
     language it is in ("en" where that catalog fell back), the plural forms whole; with the choice's and the previous
-    choice's locales. The countdown's length comes with it, and the time left only while it runs."""
+    choice's locales. The countdown's length comes with it, and the time left only while it runs. The shipped catalogs
+    give fr.json's own words where it has them (#104's a0: whichever it has), and a catalog with none of them English's."""
     english = i18n.load_catalog("en")
     french = i18n.Catalog("fr", FRENCH_WORDS, english.english())
     settings.set("language", "fr")
@@ -352,9 +354,20 @@ def test_the_view_carries_the_previous_languages_words(settings: Settings, other
     assert previous["words"] == {key: {"text": FRENCH_WORDS[key], "lang": "fr"} for key in FRENCH_WORDS} | {
         "language.trial.revert": {"text": english.lookup("language.trial.revert").value, "lang": "en"}}
     other_settings.set("language", "fr")
-    shipped = Rig(other_settings, ENGLISH_WINDOWS)                # the shipped catalogs: fr.json has none of them yet
+    shipped = Rig(other_settings, ENGLISH_WINDOWS)                # the shipped catalogs
     shipped.start("en")
     words = shipped.trial.view()["previous"]["words"]
+    fr = i18n.load_catalog("fr")
+    assert words == {key: {"text": fr.lookup(key).value, "lang": fr.lookup(key).language} for key in language_trial.WORDS}
+    third = Settings(folder / "third.json", save_delay_s=0.0)
+    try:
+        third.set("language", "fr")
+        empty = Rig(third, ENGLISH_WINDOWS, catalogs=lambda language: i18n.Catalog("fr", {}, english.english())
+                    if language == "fr" else i18n.load_catalog(language))   # a catalog with none of them: English's
+        empty.start("en")
+        words = empty.trial.view()["previous"]["words"]
+    finally:
+        third.close()
     assert words == {key: {"text": english.lookup(key).value, "lang": "en"} for key in language_trial.WORDS}
     assert words["language.trial.body"]["text"] == {"one": "Going back to {language} in {count} second.",
                                                      "other": "Going back to {language} in {count} seconds."}

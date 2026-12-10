@@ -532,19 +532,23 @@ def test_the_page_is_localized_even_when_the_theme_cannot_be_resolved(make_serve
 
 
 def test_the_real_shell_is_served_in_french(make_server: Any, caplog: pytest.LogCaptureFixture) -> None:
-    """The shipped index.html and catalogs, with French chosen: the page is French, every mark in the shell is filled,
-    and a word French lacks shows its English text marked as English."""
+    """The shipped index.html and catalogs, with French chosen: the page is French, every mark in the shell is filled
+    with the shipped catalog's text, marked as English where French lacks the word and only there (#104's a0: whichever
+    words fr.json has; the localized fixture's page holds the fallback whatever the shipped catalog holds), and the
+    page's catalog script is fr.json's words over English's."""
     server, _ = make_server(webui_dir=i18n.CATALOG_DIR.parent, locale_provider=french)
     with caplog.at_level(logging.WARNING):
         page = request(server, "GET", "/")[2].decode("utf-8")
     assert [r.getMessage() for r in caplog.records if "index.html" in r.getMessage()] == []
     assert page.count('<html lang="fr"') == 1 and page.count('<script src="/static/i18n/fr.js"></script>') == 1
-    english = i18n.load_catalog("en").text("shell.noscript")
-    assert re.search(r'<p data-i18n="shell\.noscript"[^>]*\slang="en">' + re.escape(html.escape(english, quote=False)) + "</p>",
-                     page)
+    catalog = i18n.load_catalog("fr")
+    found = catalog.lookup("shell.noscript")
+    shown = re.search(r'<p data-i18n="shell\.noscript"[^>]*>' + re.escape(html.escape(found.value, quote=False)) + "</p>", page)
+    assert shown and (' lang="en"' in shown.group(0)) == (found.language != catalog.language), page[:600]
     script = request(server, "GET", "/static/i18n/fr.js")[2].decode("utf-8")
     payload = json.loads(script[len("window.MonitorI18n = "):-2].replace("<\\/", "</"))
     assert payload["language"] == "fr" and payload["fallback"] == i18n.load_catalog("en").english()
+    assert payload["strings"] == catalog.own()
 
 
 def test_in_english_the_shipped_shell_is_served_as_it_is(make_server: Any, monkeypatch: pytest.MonkeyPatch) -> None:

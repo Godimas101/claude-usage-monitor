@@ -1280,7 +1280,11 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   alone (a resume the same day) and with its weekday (another day), on every weekday at hours of one and two digits
   before and after noon; the countdown at every minute under a day, every hour from a day to a week, and under a
   minute. Clock and countdown are paired freely, so a figure can come out longer than the longest real tooltip, never
-  shorter.
+  shorter. Since #104's a0 the sweep also tries the guard holding with no resume time and the guard armed, in each
+  status and tag, so a translation of either that runs past the limit is cut in the sweep, which
+  `test_every_language_fits_the_tooltip_in_every_tag` refuses (the box measures the tooltips after the drop rule and the
+  cut, so `budgets.over` cannot see one). That test holds every real language's tooltips to the ones worded with no limit
+  (the whole guard phrase kept), whatever words the catalogs hold.
   Since #94 a key with a placeholder is filled as the skin fills it (`Box.fills`: each placeholder takes the language's
   longest figures, the signed points, an age, a cap's number, a name, Claude Code's name or the command), or its box
   composes its whole texts (each skin's guard line composes through the skin's own `_guard_statement`). A box of a skin
@@ -1384,13 +1388,16 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   in UTC. Its steps: widths (Overview and
   Limits in English, the pseudo-locale and French, every look, the normal, warning, critical and stale scenarios and four
   states it answers itself, in 1200 x 780, 1060 x 640 and 720 x 480 windows), clip (the clip test's measure at its four
-  sizes, in English and the pseudo-locale), header (every language and look, each link word, the lost link too, at page
+  sizes, in every language the run is given since #104's a0, the plan's price as the page's formats write it), header (every language and look, each link word, the lost link too, at page
   widths from 704 to 1184 px: the bar's one row never runs past the window, Refresh stays inside it, nothing in the bar is
   cut, `header()`), caps (the CSS capitals, in the normal scenario and then in the states it does not draw, each answered
   as `page_words.js --worlds` answers its case: the status, stale and problem banners' headings, every pace verdict and
   chip and every burn velocity, each view's regions equal to the record's view of that case), record (the page answered
   from the page-words inputs: every region equals the record's live view in every look and page), update (#97's lines)
-  and motion (without reduced motion, in English and French: every element a theme's entrance animates is animated). The
+  and motion (without reduced motion, in English and French: every element a theme's entrance animates is animated, and
+  on a French page an English fallback carries `lang="en"` on its own element; since #104's a0 the step answers the page's
+  `fr.js` without a card title of each view, `MOTION_FALLBACKS`, so every French view keeps one to check whatever
+  `fr.json` holds). The
   widths step also judges each chip (`chips()`): its words' ink, from the font's metrics, clear of a 1 px frame, and the
   chip inside its card. Outside English (owner question 1) it passes a cut with an ellipsis only as a designed cut
   (`DESIGNED_CUTS`): in one of its looks, its text a whole catalog string, its `title` that text and an ancestor's
@@ -1435,7 +1442,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   column, the figure on three lines, or on two outside `ODO_FIGURE_EDGE`; the same once with motion; and, where today's
   row was right and its column held 12 digits, a reading other than `tests/fixtures/odometer_layout.json`'s (the code at
   c07f51d, made with `--record-odometer`, held by its sha256 in `test_webui.py`; before the report only where today's
-  row did not move when it landed). It prints the windows where the 12-digit room changed a row that fitted and where
+  row did not move when it landed), in English and the pseudo-locale only (`RECORD_HOLDS`: the record's French was read
+  with English's words standing in, so since #104's a0 French is judged by the rules alone, as any other language). It
+  prints the windows where the 12-digit room changed a row that fitted and where
   the longest figure takes two lines, and first checks `odometer()` on made-up rows (`odometerSelfCheck`). The History
   overflow test in the real web view judges `odometer(ODO_STRESS)` and the longest figures the same way
   (`odometer_problems`) and skips, saying so, where 1060 x 640 is the narrow layout at the display's scaling; it reads
@@ -1450,7 +1459,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   elsewhere, or into its padding; its tabs read as other than seven; an item of `measure()` in it (`measure()` reads
   the sidebar's own `scroll-x` since #124, so every overflow test sees it); and where the record's view shows no
   scrollbar, a reading other than `tests/fixtures/sidebar_layout.json`'s (the code at c07f51d, made with
-  `--record-sidebar`). With motion, at 1060 x 640 and 1200 x 560, the pointer enters each tab and the sidebar is read
+  `--record-sidebar`), in English and the pseudo-locale only (`RECORD_HOLDS`, as the odometer's). With motion, at 1060 x 640 and 1200 x 560, the pointer enters each tab and the sidebar is read
   for 300 ms (`navJitter()`): in 5 reads or more, the tab moved, the inner height never dropping, never wider inside,
   the tab never past the inner edge.
   `test_the_sidebar_scrolls_without_a_sideways_scrollbar_in_the_real_web_view` judges the same in WebView2
@@ -1497,7 +1506,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   with it) and add two: charts (above; since #99's review also the language of `charts.js`'s own words and of the tool
   mix's other row, Efficiency drawn again with more tools than it names: `lang="en"` where English stands in, none in
   English, and Gates' legend `Less`/`More` in English's words, in capitals in a translation) and shift (the cost-card height
-  test, English and the pseudo-locale). The caps step fails a page with no element of a `CSS_CAPS` selector but those a page
+  test, in every language the run is given since #104's a0; the window test runs English and the pseudo-locale). The caps
+  step fails a page with no element of a `CSS_CAPS` selector but those a page
   draws only in some states (`CAPS_STATE_BOUND`, and on the statistics pages `CAPS_STATE_BOUND_STATS`), and so does
   `stats_caps_problems` (and when the capitals of fewer selectors than it asked come back). `--zone` shows which regions
   hang on the time zone: in America/Toronto and Asia/Tokyo the value card, the windows table's titles, Efficiency's toolbar
@@ -1642,9 +1652,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   and the last row (at 1100 x 640 the limit row too) are shorter than before #117: in English at 1060 x 640 the cost row by
   16 to 17 px and the last row by 3 to 4 px, and the page scrolls 13 to 66 px less in such windows. The widths step also shows Night City's Overview (and since #117 Nostromo's, whose facts may move
   under the figure) with its scoped limit card warned and critical (`SCOPED_STATES`, answered by the probe; no dev scenario
-  warns it): judged as every view, and no card outside the scoped card's row grows. The shift step reads the Overview too, its reports held 5 s: at its sizes (1200 x 780, 1060 x 640, 720 x 480) in Nostromo, Night City and Edgerun no
+  warns it): judged as every view, and no card outside the scoped card's row grows. The shift step reads the Overview too, its reports held 5 s, in every language the run is given (#104's a0): at its sizes (1200 x 780, 1060 x 640, 720 x 480) in Nostromo, Night City and Edgerun no
   card's note moves to or from a line of its own when its report lands, and no card's height or top moves by more than
-  1 px but as `OVERVIEW_SHIFT_KNOWN` names it (finding 3 and #117's review; Nostromo's narrow band and every look outside
+  1 px but as `OVERVIEW_SHIFT_KNOWN` names it, by look, language and size (finding 3 and #117's review; Nostromo's narrow band and every look outside
   English give the cost card's note its own line). Left, in English between those sizes: the efficiency or model mix note
   ("this month", "share of cost, month") takes its own line and moves back up when "this cycle" lands, in Night City at
   1019-1025 px (efficiency) and 1064-1073 px (models), in Edgerun at 1061-1073 and 1112-1121 px; only the last row's height

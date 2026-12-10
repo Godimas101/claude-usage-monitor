@@ -89,8 +89,9 @@
 //           elsewhere fails). Outside English the link's words are then written twice as long as the longest: they wrap to at
 //           most two lines inside the bar, and the bar still holds its row.
 //   clip    tests/test_server.py's clip test (test_overview_cards_never_clip_their_content_in_the_real_web_view) at its four
-//           sizes, in English and the pseudo-locale: no Overview card cuts its content off, the cost tiles' numerals keep
-//           4 px off the card's edge, and the plan block's two lines are the catalog's.
+//           sizes, in every language the run is given (#104's a0; the window test runs English and the pseudo-locale): no
+//           Overview card cuts its content off, the cost tiles' numerals keep 4 px off the card's edge, and the plan block's
+//           two lines are the catalog's, the price as the page's formats write it ("$100" in English, "100 $" in fr-FR).
 //   caps    English, with a release on offer (the dev server's update demo), as tests/test_server.py's capitals test has it:
 //           every element that has its capitals from the look's stylesheet since #98 (CSS_CAPS) shows them (innerText) in
 //           Nostromo, Night City and Edgerun and stores the natural case (textContent), and in Gates shows what it stores,
@@ -119,7 +120,9 @@
 //   motion  With motion (not reduced), English and French: every element a theme's entrance takes on Overview and Limits
 //           (its director's selectors, the elements there when the entrance starts) is typed or decoded by the time it ends,
 //           which it can only be when its words are its own text (#98's critic 2: no inner span in an animated element; on the
-//           French page the English fallbacks carry lang="en" on the element itself).
+//           French page the English fallbacks carry lang="en" on the element itself, and so that every French view keeps one
+//           to check once fr.json has every word, the step answers the page's fr.js without a card title of each view:
+//           MOTION_FALLBACKS, #104's a0).
 //
 // #99 adds Cost & value, Efficiency and History (STATS_PAGES) and the charts:
 //   widths  also those three pages, in the normal and stale scenarios and every routed state (STATS_STATES; their reports
@@ -149,8 +152,9 @@
 //           labels, its "Not open" cell), the top sessions table's number headers, the tool mix chart's label column at the
 //           narrowest window and the calendar legend's "more" word (both in the chart's own px).
 //   motion  also the three pages, and the stat values (.nm-stat-v), which both directors take.
-//   shift   English and the pseudo-locale, every look: tests/test_server.py's cost-card height test (Cost, every report held
-//           back 5 s, at 1200 x 780 and 1000 x 700): no card's height moves by more than 1 px when its report lands.
+//   shift   Every language the run is given, every look (#104's a0; the window test runs English and the pseudo-locale):
+//           tests/test_server.py's cost-card height test (Cost, every report held back 5 s, at 1200 x 780 and 1000 x 700): no
+//           card's height moves by more than 1 px when its report lands.
 //
 // #100 adds Settings, About and the sign-in help (FORM_PAGES, HELP: the help on Limits), and the forms record's cases, each
 // answered in the browser as tests/page_words.js answers it (formsRoutes, formsSteps; --worlds forms:<name>):
@@ -257,7 +261,9 @@
 //           comparison at ODO_COMPARE_SIZES) a word past its column, its figure on three lines, or on two outside
 //           ODO_FIGURE_EDGE; and where today's row was right and its column held 12 digits, a reading other than
 //           tests/fixtures/odometer_layout.json's (ODO_TOLERANCE; before the report only where today's row did not move
-//           when it landed). It prints where the odometer's room for 12 digits changed a row that fitted and where the
+//           when it landed), in English and the pseudo-locale only (RECORD_HOLDS: the record's French was read with
+//           English's words standing in, so since #104's a0 French, as any other language, is judged by the rules alone).
+//           It prints where the odometer's room for 12 digits changed a row that fitted and where the
 //           longest figure takes two lines, reads the three windows once more with motion after the roll, and first
 //           checks odometer() on made-up rows (odometerSelfCheck).
 //
@@ -271,7 +277,8 @@
 //           scrollbar; in the classic browser a column sidebar taller than its box with no scrollbar, and an item of
 //           measure() in the sidebar; its end out of reach; a tab's words on two lines in English, three elsewhere, or into
 //           its padding; and wherever the record's view shows no scrollbar (every hidden view), a reading other than
-//           tests/fixtures/sidebar_layout.json's (SIDE_TOLERANCE). It prints where a tab is narrower than the record's (its
+//           tests/fixtures/sidebar_layout.json's (SIDE_TOLERANCE), in English and the pseudo-locale only (RECORD_HOLDS, as
+//           the odometer's). It prints where a tab is narrower than the record's (its
 //           scrollbar shows). Then in the classic browser with motion, at SIDEBAR_JITTER_SIZES, each tab hovered by the
 //           pointer, the sidebar read for 300 ms (navJitter): read in 5 frames or more, the tab moved, the sidebar's inner
 //           height never dropping (a sideways scrollbar for a moment), never wider inside than its inner width, the tab
@@ -291,9 +298,10 @@
 //   widths  also, in Night City and Edgerun, the Overview with its scoped limit card warned and critical (SCOPED_STATES,
 //           --scoped: the probe answers the normal scenario's state), each size beside the normal Overview: judged as every
 //           view is, and no card outside the scoped card's row taller than in the normal view (#117's critic, finding 2).
-//   shift   also the Overview at each size, every report held back 5 s: in Nostromo, Night City and Edgerun no card's note
-//           moves to or from a line of its own when its report lands (#117's critic, finding 3), and since #117's review no
-//           card's height or top moves by more than 1 px but as OVERVIEW_SHIFT_KNOWN names it; in Gates both are notes.
+//   shift   also the Overview at each size, every report held back 5 s, in every language the run is given (#104's a0): in
+//           Nostromo, Night City and Edgerun no card's note moves to or from a line of its own when its report lands (#117's
+//           critic, finding 3), and since #117's review no card's height or top moves by more than 1 px but as
+//           OVERVIEW_SHIFT_KNOWN names it (by look, language and size); in Gates both are notes.
 //   motion  also the Overview at each size, English and French: each card's height on every frame of the entrance with
 //           its reports in stays within 0.5 px of where it settles (#117's critic, finding 9: a note typed into a row that
 //           grows must not hop between lines).
@@ -1341,6 +1349,10 @@ const ODO_SIZES = (() => {
 const odometerBefore = (size) => size[0] >= 1000 || size[1] !== 640;
 const RECORD_ODOMETER = opt('record-odometer', '');
 const ODOMETER_LANGS = ['en', 'pseudo', 'fr'];                 // the record's languages
+// #104's a0: the languages a reading is held to the records in (odometer and sidebar). French's view in each record was
+// made with English's words standing in, so once fr.json has words French is judged by the rules alone, as any other
+// language; the records stay as they are.
+const RECORD_HOLDS = ['en', 'pseudo'];
 const odometerMade = {};
 
 /* A window's size, with no wait for the page to settle (a page with its report held back never does). */
@@ -1428,7 +1440,7 @@ function judgeOdometer(where, key, v, reserve, size) {
     }
     if (v.twelve && v.twelve.n !== a.n + 1) { fail(`${where}: read with one more digit, the odometer has ${v.twelve.n}, not ${a.n + 1}`); }
   }
-  const rec = ODO_RECORD && ODO_RECORD[key];
+  const rec = RECORD_HOLDS.includes(key.split('|')[1]) && ODO_RECORD && ODO_RECORD[key];
   if (rec) {
     const right = rec.after.stacked === rec.after.narrow && rec.after.past <= 0 && rec.after.over === 0;
     if (right && rec.after.box[2] >= reserve - ODO_TOLERANCE) {
@@ -1441,7 +1453,7 @@ function judgeOdometer(where, key, v, reserve, size) {
       if (Math.abs(a.box[2] - reserve) > ODO_TOLERANCE) { fail(`${where}: the odometer is ${a.box[2]} px wide, not its room for 12 digits (${reserve} px)`); }
       (odometerReserved[key.split('|').slice(0, 2).join('|')] = odometerReserved[key.split('|').slice(0, 2).join('|')] || []).push(key.split('|')[2]);
     }
-  } else if (ODO_RECORD) {
+  } else if (ODO_RECORD && RECORD_HOLDS.includes(key.split('|')[1])) {
     fail(`${where}: not in the record`);
   }
   (v.compare || []).forEach((c) => {
@@ -1689,14 +1701,14 @@ function judgeSidebar(where, key, mode, lang, v, items) {
   if (v.lines > (lang === 'en' ? 1 : 2)) { fail(`${where}: a tab's words take ${v.lines} lines`); }
   v.tabs.forEach((tab, i) => { if (tab.room < 0) { fail(`${where}: tab ${i}'s words run ${-tab.room} px into its padding`); } });
   (items || []).forEach((item) => fail(`${where}: measure() finds ${item.kind} in the sidebar: ${JSON.stringify(item).slice(0, 180)}`));
-  const rec = SIDE_RECORD && SIDE_RECORD[key];
+  const rec = RECORD_HOLDS.includes(lang) && SIDE_RECORD && SIDE_RECORD[key];
   if (rec && !rec.bar) {
     const differs = sidebarDiffers(v, rec);
     if (differs.length) { fail(`${where}: where no scrollbar shows, ${differs.slice(0, 6).join(', ')} differ from the record`); }
   } else if (rec && v.tabs.some((tab, i) => tab.a[2] < rec.tabs[i].a[2] - SIDE_TOLERANCE)) {
     const at = key.split('|');
     (sidebarNarrowed[`${at[1]}|${at[2]}`] = sidebarNarrowed[`${at[1]}|${at[2]}`] || []).push(`${at[3]} ${rec.tabs[0].a[2]} -> ${v.tabs[0].a[2]}`);
-  } else if (SIDE_RECORD && !rec) {
+  } else if (SIDE_RECORD && !rec && RECORD_HOLDS.includes(lang)) {
     fail(`${where}: not in the record`);
   }
 }
@@ -1867,6 +1879,10 @@ const OVERVIEW_SHIFT_KNOWN = [
   { look: 'nostromo', lang: 'pseudo', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [166.6, 166.6], top: [747, 733.8], why: OVERVIEW_SHIFT_HELD_FORECAST },
   { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: ['cost', 'efficiency'], h: [344, 330.8], top: [433.3, 433.3], why: OVERVIEW_SHIFT_HELD_COST },
   { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [195.8, 195.8], top: [791.3, 778.1], why: OVERVIEW_SHIFT_HELD_COST },
+  // #104's a0, measured on the stubs (English's words standing in, Turkish's formats): the cost row's 13.1 px, English's own
+  // held-cost move, with no limit row move beside it. French and Spanish have none. Each draft measures its rows again (b2).
+  { look: 'nostromo', lang: 'tr', size: '1200x780', cards: ['cost', 'efficiency'], h: [303, 289.9], top: [291, 291], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'nostromo', lang: 'tr', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [166.6, 166.6], top: [608.1, 594.9], why: OVERVIEW_SHIFT_HELD_COST },
 ];
 
 /* The Overview in a look, at each size, read while its reports are held and again once they land: in OVERVIEW_NOTE_LOOKS no
@@ -2017,10 +2033,13 @@ const CLIP = () => {
       tiles: tile ? +(inner.getBoundingClientRect().bottom - tile.getBoundingClientRect().bottom).toFixed(2) : null };
   });
   const plan = [...document.querySelectorAll('#cost .nm-plan .nm-facts > span')].map((span) => span.textContent);   // the lines, not the name's own span
-  // the plan block's two lines as the page's catalog writes them, for the cost card's plan and price
+  // the plan block's two lines as the page's catalog writes them, for the cost card's plan and price; the price as the
+  // page's formats write it (app.js' fmtPlanPrice: "$100" in English, "100 $" with a no-break space in fr-FR and es-ES)
   const cat = window.MonitorI18n || {};
   const text = (key) => (cat.strings && cat.strings[key] !== undefined ? cat.strings[key] : (cat.fallback || {})[key]);
-  return { vw: innerWidth, cards, plan, want: [text('overview.cost.your_plan'), text('overview.cost.plan_price')] };
+  const fmt = window.MonitorFormats.active();
+  const price = fmt.english ? '$' + fmt.number(100) : fmt.usd(100, { digits: 0 });
+  return { vw: innerWidth, cards, plan, price, want: [text('overview.cost.your_plan'), text('overview.cost.plan_price')] };
 };
 
 async function clipLook(browser, server, lang, look) {
@@ -2038,7 +2057,7 @@ async function clipLook(browser, server, lang, look) {
       if (cut.length) { fail(`${where}: cards cut their content off: ${JSON.stringify(cut.map((c) => [c.name, c.over]))}`); }
       const cost = m.cards.find((c) => c.name === 'cost');
       if (!cost || cost.tiles === null || cost.tiles < 4) { fail(`${where}: the tile numerals touch the card edge (${cost && cost.tiles})`); }
-      const want = [m.want[0], m.want[1].replace('{plan}', 'MAX 5X').replace('{price}', '$100')].map((s) => s.toUpperCase());
+      const want = [m.want[0], m.want[1].replace('{plan}', 'MAX 5X').replace('{price}', m.price)].map((s) => s.toUpperCase());
       if (JSON.stringify(m.plan.map((s) => s.toUpperCase())) !== JSON.stringify(want)) { fail(`${where}: plan lines ${JSON.stringify(m.plan)} (want ${JSON.stringify(want)})`); }
     }
   } catch (e) {
@@ -2655,13 +2674,42 @@ async function motionLook(browser, server, lang, look) {
   }
 }
 
+// #104's a0: on a French page the step holds that an English fallback carries lang="en" on its own element, which needs a
+// word French lacks. Once fr.json has every word, none would be left, so in this step only the page's fr.js is answered
+// without these keys: a card title (.nm-ttl or .nm-tag, which both directors take) of each view the step judges, so every
+// view keeps one English fallback to check. Missing keys take nothing out.
+const MOTION_FALLBACKS = [
+  'limit.name.session',                 // overview and limits (and the forms case signin-stale): the session limit's card
+  'cost.windows.title',                 // cost
+  'efficiency.cache.title',             // efficiency
+  'history.calendar.title',             // history
+  'settings.guard.title',               // settings, the forms case guard-holding
+  'about.links.title',                  // about, the forms case live
+  'limits.none.tag',                    // limits with no reading: the forms case signin-none (the sign-in help's own head is no card's)
+];
+
+async function motionFallbacks(page) {
+  await page.route('**/static/i18n/fr.js', async (route) => {
+    const response = await route.fetch();
+    const out = JSON.stringify(MOTION_FALLBACKS) + '.forEach(function (key) { delete window.MonitorI18n.strings[key]; });';
+    await route.fulfill({ response, body: (await response.text()) + String.fromCharCode(10) + out });
+  });
+}
+
 /* One page's entrance (motionLook), with a forms case's answers when w is given. Settings and About take the card entrance
  * only (motion.js's enter: nothing types on a control, since v2): there every word the director's selectors find must stay
- * as it is, none typed or decoded. */
+ * as it is, none typed or decoded. On a French page the step's fr.js lacks MOTION_FALLBACKS (#104's a0). */
 async function motionView(browser, server, lang, look, hash, w, where) {
   const form = hash === 'settings' || hash === 'about';
   const opts = { size: SIZES[0], reduced: false, wait: false, init: [WATCH, ANIMATED] };
   if (w) { Object.assign(opts, { routes: formsRoutes(w), clipboard: w.clipboard, clock: w.now }); }
+  if (lang === 'fr') {
+    const routes = opts.routes;
+    opts.routes = async (page) => {
+      if (routes) { await routes(page); }
+      await motionFallbacks(page);
+    };
+  }
   const { context, page, errors } = await openPage(browser, server, look, hash, opts);
   try {
     // the boot (once a browser session) plays first, and the page enters as it goes
@@ -4056,15 +4104,15 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         }
       }
       if (STEPS.includes('layout') && lang === 'en' && PAGES.includes('overview')) { await layoutStep(browser, t0); }    // #117, #118
-      const needs = (STEPS.includes('clip') && lang !== 'fr') || (STEPS.includes('motion') && lang !== 'pseudo') ||
+      const needs = STEPS.includes('clip') || (STEPS.includes('motion') && lang !== 'pseudo') ||
         (lang === 'en' && (STEPS.includes('record') || STEPS.includes('caps'))) || STEPS.includes('header') || STEPS.includes('charts') ||
-        (STEPS.includes('shift') && lang !== 'fr');
+        STEPS.includes('shift');
       if (needs) {
         const server = await startServer('normal', lang);
         try {
           for (const look of LOOKS) {
             if (STEPS.includes('header') && PAGES.includes('overview')) { await headerLook(browser, server, lang, look); }
-            if (STEPS.includes('clip') && lang !== 'fr' && PAGES.includes('overview')) { await clipLook(browser, server, lang, look); }
+            if (STEPS.includes('clip') && PAGES.includes('overview')) { await clipLook(browser, server, lang, look); }
             if (STEPS.includes('record') && lang === 'en') {
               await recordLook(browser, server, look);
               await pythonRecordLook(browser, server, look);                   // #102
@@ -4084,8 +4132,8 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
             if (STEPS.includes('motion') && lang !== 'pseudo') { await motionLook(browser, server, lang, look); }
             if (STEPS.includes('motion') && lang !== 'pseudo' && PAGES.includes('overview')) { await motionHeightsLook(browser, server, lang, look); }    // #118
             if (STEPS.includes('charts')) { await chartsLook(browser, server, lang, look); }
-            if (STEPS.includes('shift') && lang !== 'fr' && STATS_PAGES.includes('cost')) { await shiftLook(browser, server, lang, look); }
-            if (STEPS.includes('shift') && lang !== 'fr' && PAGES.includes('overview')) { await shiftOverviewLook(browser, server, lang, look); }    // #118
+            if (STEPS.includes('shift') && STATS_PAGES.includes('cost')) { await shiftLook(browser, server, lang, look); }
+            if (STEPS.includes('shift') && PAGES.includes('overview')) { await shiftOverviewLook(browser, server, lang, look); }    // #118
             console.log('steps', lang, look, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
           }
         } finally {

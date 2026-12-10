@@ -346,6 +346,25 @@ def test_the_shipped_catalogs_pass_the_check() -> None:
     assert i18n.check_catalog("en").missing == ()
 
 
+# #86's brand marks, kept as written in every language: the six the widgets, the tray and the page draw (the code marks
+# them lang="en" whatever a catalog holds), and Overseer's boot name, which nothing draws until #81.
+BRAND_MARKS = ("shell.brand.mark", "page.nostromo.boot.mark", "page.night_city.brand", "page.night_city.nav.top",
+               "page.night_city.nav.bottom", "tray.tip.lead", "page.overseer.boot.name")
+
+
+def test_every_catalog_keeps_the_brand_marks_as_english_writes_them() -> None:
+    """#104's a0: a catalog that has a brand mark holds it exactly as en.json does, so a draft can copy them and never
+    translates one (the catalog check cannot see it: it reads placeholders, not words)."""
+    english = i18n.load_catalog("en").english()
+    notes = json.loads((i18n.CATALOG_DIR / "en.json").read_text(encoding="utf-8"))
+    for key in BRAND_MARKS:
+        assert key in english and "brand mark" in notes[f"_note.{key}"], key
+    for language in i18n.LANGUAGES:
+        own = i18n.load_catalog(language).own()
+        assert {key: own[key] for key in BRAND_MARKS if key in own} == {
+            key: english[key] for key in BRAND_MARKS if key in own}, language
+
+
 def test_the_check_finds_each_kind_of_fault(tmp_path: Path) -> None:
     root = write_catalogs(
         tmp_path / "i18n",

@@ -479,13 +479,13 @@ def test_what_91_has_to_settle_is_all_that_runs_past() -> None:
                    for box, _text in rows)
 
 
-def test_the_boxes_sized_for_englishs_figures_take_their_percents_and_dollars_tight() -> None:
+def test_the_boxes_sized_for_englishs_figures_take_their_percents_and_dollars_tight(english_words: Any) -> None:
     """Chris's decision on #91: French and Spanish drop the space before "%" and "$" only in the boxes sized for
     English's figures, and the sign keeps its side. budgets.tight writes each language's percent and dollar figure as
     formats.percent and formats.money do with tight=True for the language's base format, so the budgets measure what the
     skins draw (test_locale_surfaces.py holds the skins to it) and what the page draws in its money boxes
     (test_webui.py holds the page to it); a currency code keeps its space; every other box takes the figure with its
-    space."""
+    space. (English's words around the figures: english_words.)"""
     assert {box.id for box in budgets.BOXES if box.tight} == TIGHT_BOXES
     for language, figures in budgets.FIGURES["percent"].items():
         tag = i18n.BASE_FORMATS[language]
@@ -586,12 +586,34 @@ def test_a_wrapping_box_is_measured_by_its_longest_run_without_a_space() -> None
     assert box.width(glued) == pytest.approx(box.measure.width(glued))
 
 
+# The budgets' results that hang on a language's words, cached by language: cleared where a test words a language
+# otherwise (english_words), so neither its words nor the shipped ones reach another test.
+_WORDED_CACHES = (budgets.header_tags, budgets.nc_tags, budgets.g_tags, budgets._g_pills, budgets.g_badge_room)
+
+
+@pytest.fixture
+def english_words(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """#104's a0: French, Spanish and Turkish with no words of their own (English's standing in, marked English), as
+    their catalogs were before the drafts, for a test whose subject is the format tags' figures and the rooms they
+    leave, not the words: whatever the shipped catalogs hold never moves it."""
+    english = i18n.load_catalog(i18n.DEFAULT).english()
+    shipped = i18n.app_catalog
+    empty = {language: i18n.Catalog(language, {}, english) for language in ("fr", "es", "tr")}
+    monkeypatch.setattr(i18n, "app_catalog", lambda language: empty.get(language) or shipped(language))
+    for cache in _WORDED_CACHES:
+        cache.cache_clear()
+    yield empty
+    for cache in _WORDED_CACHES:
+        cache.cache_clear()
+
+
 # ── What goes in a box ────────────────────────────────────────────────────────────────────────────────────────────
 
-def test_each_languages_longest_figures_are_set_in_the_boxs_text() -> None:
+def test_each_languages_longest_figures_are_set_in_the_boxs_text(english_words: Any) -> None:
     """Each figure in each of the box's templates, as the skin draws it: the language's whole day clock where English
     writes WED before the time, capitals in Nostromo and Night City, glued in the guard's statement; English as #89 set
-    it. (A toast's box composes its texts since #97: the templates are tried here on its shape without that.)"""
+    it. (A toast's box composes its texts since #97: the templates are tried here on its shape without that.) The
+    figures are the subject, so the words are English's in every language (english_words, #104's a0)."""
     body = replace(budgets.BOX["app.toast.alert_resets.body"], compose=None, keys=())
     assert budgets.texts(body, "en") == ["Resets 12:59 PM", "Resets Wed 12:59 PM", "Resets 4:12 PM",
                                          "Resets Wed 4:12 PM"]
@@ -615,7 +637,7 @@ def test_each_languages_longest_figures_are_set_in_the_boxs_text() -> None:
                                                                "(in\u00a023h\u00a059min).")), guard[:3]
     assert budgets.texts(budgets.BOX["nostromo.floating.cap_tag"], "tr") == ["CAP %100"]
     assert budgets.texts(budgets.BOX["nostromo.floating.message"], "fr") == list(                 # no figure; its keys
-        budgets.BOX["nostromo.floating.message"].english)                         # are English's until #104 drafts them
+        budgets.BOX["nostromo.floating.message"].english)                         # English's here (english_words)
     assert budgets.texts(body, i18n.PSEUDO) == [i18n.pseudo_text(text) for text in body.english]
     tile = budgets.BOX["dashboard.nostromo.cost_tile"]                      # the page's own figures, tight (#91)
     assert budgets.texts(tile, "fr") == ["99,9\u00a0k$"] and budgets.texts(tile, "tr") == ["99,9\u00a0Mn$"]
@@ -1057,11 +1079,12 @@ _STEP_BOXES = {"age": "nostromo.floating.age", "pill": "nostromo.floating.status
                "pace_short": "nostromo.tooltip.pace_short"}
 
 
-@pytest.mark.parametrize("language", ["fr", "es", i18n.PSEUDO])
+@pytest.mark.parametrize("language", ["fr", "es", "tr", i18n.PSEUDO])
 def test_the_budgets_give_way_as_the_skin_does(language: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Critic 18 of #94's plan: for the language's worst header (with a state word, the CRITICAL chip and a hold chip on
     its right) and its worst hover line, at every scale, the skin's plan (_header_plan, _info_plan) gives up the same
-    boxes in the same order as the budgets' Line.gives_way, and both fit after."""
+    boxes in the same order as the budgets' Line.gives_way, and both fit after. Whether a real language's words take a
+    step at all hangs on its words (#104's a0), so only the pseudo-locale's, which always do, show the comparison ran."""
     import dataclasses
 
     theme = dump.load_theme_objects()["nostromo"]
@@ -1098,7 +1121,7 @@ def test_the_budgets_give_way_as_the_skin_does(language: str, monkeypatch: pytes
         plan = nos._info_plan(cv, dump.sample_model("normal3", locale=locale).rows[0], locale)
         assert tuple(_STEP_BOXES[step] for step in plan.gave_way) == steps and width <= info.limit, (scale, plan)
         taken.append(steps)
-    assert any(taken)                                       # each language's worst lines give way somewhere
+    assert any(taken) or language != i18n.PSEUDO            # the pseudo-locale's worst lines give way somewhere
 
 
 def _header_plan_of(monkeypatch: pytest.MonkeyPatch, pill: str, age: str, word: str, style: str,
@@ -1164,12 +1187,12 @@ def test_the_budgets_take_q2s_order_from_the_skins_tuple(order: tuple[str, ...],
             box_id, order, most, room)
 
 
-def test_a_languages_header_rooms_are_its_own_tags() -> None:
+def test_a_languages_header_rooms_are_its_own_tags(english_words: Any) -> None:
     """In a language, Nostromo's header boxes have the rooms their limits are worked out by, beside the language's own
     widest texts and each format tag's own figures (budgets.header_room): English's at 1.0 are its limits; the age
     has 22.8 px beside fr-FR's HOLD 23H 59MIN, 8.4 beside es-CO's HOLD 23 H 59 MIN and English's 37.2 beside fr-CA's
     HOLD 23H 59M; and a figure is held to the rooms of the tags that write it (fr-CA's 59M keeps 37.2), a word to the
-    least of any tag's."""
+    least of any tag's. The tags' figures are the subject, beside English's words (english_words, #104's a0)."""
     for box_id in budgets.HEADER_ADDED:
         assert budgets.header_room(box_id, i18n.DEFAULT, 1.0) == pytest.approx(budgets.BOX[box_id].limit), box_id
     age, word = budgets.BOX["nostromo.floating.age"], budgets.BOX["nostromo.floating.state_word"]
@@ -1218,7 +1241,7 @@ def _nc_line(line_id: str) -> Any:
     return next(item for item in budgets.LINES if item.id == line_id)
 
 
-@pytest.mark.parametrize("language", ["fr", "es", i18n.PSEUDO])
+@pytest.mark.parametrize("language", ["fr", "es", "tr", i18n.PSEUDO])
 def test_the_budgets_give_way_as_night_city_does(language: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Critic 18 of #94's plan, for Night City: for the language's worst header (the LIVE tag, the status chip and the
     hold chip on its right), its worst band (the guard holding and not) and its worst hover line, the skin's plans
@@ -1287,7 +1310,7 @@ def test_the_budgets_give_way_as_night_city_does(language: str, monkeypatch: pyt
     assert tuple(names[step] for step in plan.gave_way) == steps and width <= info.limit, (plan, steps)
     assert [text or None for _box, text in after] == [plan.reset, plan.pace], (plan, after)
     taken.append(steps)
-    assert any(taken)                                       # each language's worst lines give way somewhere
+    assert any(taken) or language != i18n.PSEUDO            # the pseudo-locale's worst lines give way somewhere
 
 
 @pytest.mark.parametrize("order", list(itertools.permutations(nc.HEADER_GIVE_WAY)))
@@ -1332,12 +1355,13 @@ def test_the_budgets_take_the_header_order_from_night_citys_tuple(order: tuple[s
         assert box.width(text_of(low)) <= room + 0.01 < box.width(text_of(low + 1)), (box_id, order, low, room)
 
 
-def test_a_night_city_boxs_room_in_a_language_is_its_own_tags() -> None:
+def test_a_night_city_boxs_room_in_a_language_is_its_own_tags(english_words: Any) -> None:
     """In a language, Night City's line boxes have the rooms their limits are worked out by, beside the language's own
     widest texts and each format tag's own figures (budgets.nc_room; critic 1 and 2 of #95's plan): English's are its
     limits; the hover line's pace has less room beside fr-CA's 12-hour day clock (RST LUN. 12 H 59 P.M.) than beside
     English's reset; the band's age keeps its room beside the widest cause (a word) in every tag, so es-CO's 100 DÍAS OLD
-    is held to it; and a figure is held to the rooms of the tags that write it, a word to the least of any tag's."""
+    is held to it; and a figure is held to the rooms of the tags that write it, a word to the least of any tag's. The
+    tags' figures are the subject, beside English's words (english_words, #104's a0)."""
     for box_id in budgets.NC_HOME:
         assert budgets.nc_room(box_id, i18n.DEFAULT) == pytest.approx(budgets.BOX[box_id].limit), box_id
     pace, age = budgets.BOX["night_city.tooltip.info_pace"], budgets.BOX["night_city.floating.band_age"]
@@ -1357,7 +1381,7 @@ def test_a_night_city_boxs_room_in_a_language_is_its_own_tags() -> None:
 
 
 def test_night_citys_guard_chip_has_the_room_its_header_leaves_beside_the_languages_words(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch: pytest.MonkeyPatch, english_words: Any) -> None:
     """#95's review (look-1): the GUARD chip is chosen last, in the room the header's right-hand word leaves
     (night_city._header_plan), so its room in a language is beside that language's own LIVE tag and status words
     (budgets.nc_guard_room), the least of the headers English draws its chip in: English's is the box's limit; a short
@@ -1373,7 +1397,7 @@ def test_night_citys_guard_chip_has_the_room_its_header_leaves_beside_the_langua
     # Only LIVE's and PAUSED's headers are drawn with a reading: the band takes the header's place in its statuses.
     assert {status for status, _variant in pairs} == {"LIVE", "PAUSED"} and len(pairs) == 6
     assert not any(nc.ApiStatus[status] in nc.BAND_STATUSES for status, _variant in pairs)
-    assert budgets.over("fr", [box]) == []                  # French has no words of its own here yet: English's room
+    assert budgets.over("fr", [box]) == []                  # French with English's words (english_words): English's room
     words = {"widget.status.paused": "EN PAUSE", "widget.night_city.guard.mark": "GARDE"}
     _nc_catalog(monkeypatch, words)
     rooms = budgets._nc_guard_rooms(i18n.app_catalog("fr"))
@@ -1451,14 +1475,15 @@ def test_gates_passes_its_budgets_in_the_pseudo_locale() -> None:
     assert budgets.W_g("RATE LIMITED W", "body", g.SIZE_PILL, 600) > word.limit >= word.width("RATE LIMITED W")
 
 
-@pytest.mark.parametrize("language", ["fr", "es", i18n.PSEUDO])
+@pytest.mark.parametrize("language", ["fr", "es", "tr", i18n.PSEUDO])
 def test_the_budgets_give_way_as_gates_does(language: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Critic 18 of #94's plan, for Gates (#96): for the language's worst header on each surface (its widest status
     word beside the guard's holding capsule), its worst hover line and its worst sign-in footers, the skin's plans
     (_header_plan, _info_plan, _footer_plan) give up the same boxes in the same order as the budgets' Line.gives_way,
     and both fit after; what the hover line keeps is the same, and the footer keeps its lead exactly where the budgets
-    do. English's words, which French and Spanish show until #104 and #105, take no step. Gates' widths are the same at
-    every scale, so this is at 1.0."""
+    do. Whether a real language's words take a step hangs on its words (a designed step is allowed: #104's a0), so only
+    the pseudo-locale's, which always do, show the comparison ran. Gates' widths are the same at every scale, so this is
+    at 1.0."""
     import dataclasses
 
     ink = _g_ink()
@@ -1503,7 +1528,7 @@ def test_the_budgets_give_way_as_gates_does(language: str, monkeypatch: pytest.M
         assert tuple(names[step] for step in plan.gave_way) == steps and width <= line.limit + 0.01, (kind, plan)
         assert (after[0][1] == "") == ("lead" in plan.gave_way) and len(plan.runs) == 2 - (after[0][1] == ""), kind
         taken.append(steps)
-    assert any(taken) == (language == i18n.PSEUDO), taken
+    assert any(taken) or language != i18n.PSEUDO, taken
 
 
 # Ages a pill can show (gates._age_label), so a test can give the skin English's widest at a size.
@@ -1592,12 +1617,13 @@ def test_the_budgets_take_the_header_order_from_gates_tuple(order: tuple[str, ..
             assert (past.age is None) == (budgets._g_pill_fit() == "drop"), (surface, mark, order, past)
 
 
-def test_a_gates_box_room_in_a_language_is_its_own_tags() -> None:
+def test_a_gates_box_room_in_a_language_is_its_own_tags(english_words: Any) -> None:
     """In a language, Gates' line boxes have the rooms their limits are worked out by, beside the language's own
     widest texts and each format tag's own figures (budgets.g_room; #95's lesson): English's are its limits; the hover
     line's pace has less room beside fr-CA's 12-hour day clock than beside English's reset; the guard footer's rest is
     the widest each tag's clocks and countdowns make (one per tag), held to that tag's room; a word is held to the
-    least of any tag's; and a row's tag has the room the language's own widest label and value leave (critic 5)."""
+    least of any tag's; and a row's tag has the room the language's own widest label and value leave (critic 5). The
+    tags' figures are the subject, beside English's words (english_words, #104's a0)."""
     for box_id in budgets.G_HOME:
         assert budgets.g_room(box_id, i18n.DEFAULT) == pytest.approx(budgets.BOX[box_id].limit), box_id
     pace, rest = budgets.BOX["gates.tooltip.pace"], budgets.BOX["gates.floating.hold_rest"]
@@ -1722,14 +1748,16 @@ def test_a_sign_in_step_past_its_room_is_reported_as_its_lead_left_out(capsys: p
         assert "(the lead left out; the step drawn whole)" in out
 
 
-def test_gates_cap_badge_room_is_its_rows_beside_the_languages_words(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_gates_cap_badge_room_is_its_rows_beside_the_languages_words(monkeypatch: pytest.MonkeyPatch,
+                                                                      english_words: Any) -> None:
     """Critic 5: the cap badge, drawn last where it fits after its row's label and tag, has in a language the least
     room the rows English shows its widest badge in leave it, beside the language's own label, tag and value
     (budgets.g_badge_room; English's widest badge with its digits at the face's widest, as the budgets hold a shape):
     English's is the box's limit, and English leaves the badge out beside a scoped row named for nothing or for its
     surface at a 100 % share (a long scoped name keeps its room); French's spaced share and
     value leave less; and each row's room is the one the skin's _row hands _cap_badge, in English, in French and in
-    the pseudo-locale, where a row too tight for its tag leaves it out."""
+    the pseudo-locale, where a row too tight for its tag leaves it out. The figures are the subject, beside English's
+    words in French and Turkish (english_words, #104's a0)."""
     import dataclasses
 
     from widget_words import sweep_locales

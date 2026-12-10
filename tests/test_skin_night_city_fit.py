@@ -234,10 +234,15 @@ def test_the_band_gives_way_in_one_order_on_both_paths(order: tuple[str, ...], m
                         assert _band_width(ink, before) > BAND_ROOM + nc.FIT_SLACK, (where, before)
 
 
-def test_the_band_leaves_an_age_out_before_it_cuts_its_cause(english: dict[str, Any]) -> None:
+def test_the_band_leaves_an_age_out_before_it_cuts_its_cause(english: dict[str, Any],
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
     """es-CO writes 100 days spaced and in full ("100 DÍAS OLD", 73.9 px): beside the widest cause the band leaves the
     age out and keeps the cause whole (it was cut, and the age dropped too, before #95). English never meets a step
-    without the guard, and with it only the countdown's and the age's, never the cause's."""
+    without the guard, and with it only the countdown's and the age's, never the cause's. The subject is the band's
+    give-way, so Spanish has English's words here, as before #105 (#104's a0)."""
+    spanish = i18n.Catalog("es", {}, i18n.load_catalog("en").english())
+    shipped = i18n.app_catalog
+    monkeypatch.setattr(i18n, "app_catalog", lambda language: spanish if language == "es" else shipped(language))
     locale = i18n.Locale(setting="system", language="es", system="en", format="es-CO", clock=12, offered=("en",))
     model = skin_words.models(skin_words._night_city_states, locale)["age/stale/100d"]
     ink = _ink()

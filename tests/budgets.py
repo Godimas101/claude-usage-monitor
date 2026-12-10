@@ -30,7 +30,7 @@ view model's status word carry its key, and the tray tooltip is a composing box 
 worst-case tooltips the code words in the language, after the drop rule, not its English made pseudo
 (tests/widget_words.tooltip_sweep: two limits at 100 % in each status, in every format tag and clock, as a dev
 instance, with the guard holding at a resume clock, the same day's and another day's, and a countdown of every length
-they take). Since #94 a skin's own words are keys too (WORDED: Nostromo, Night City since #95, Gates since #96). A
+they take; since #104's a0 holding with no resume time and armed too). Since #94 a skin's own words are keys too (WORDED: Nostromo, Night City since #95, Gates since #96). A
 key with a placeholder is filled (``Box.fills``: each placeholder and the FILLS kind it takes, as the skin fills it: the
 language's longest figures, cased as the skin draws them, the signed points, an age, a cap's number, a name, the
 product, the command), or its box composes its whole texts; a box of WORDED keys measures them in the pseudo-locale

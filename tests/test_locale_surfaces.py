@@ -46,6 +46,18 @@ FR_CA = loc("fr-CA")
 
 
 @pytest.fixture
+def english_words(monkeypatch: pytest.MonkeyPatch) -> dict[str, i18n.Catalog]:
+    """#104's a0: French, Spanish and Turkish with no words of their own (English's standing in, marked English), as
+    their catalogs were before the drafts, for a test whose subject is the locale's formats, not the words: whatever the
+    shipped catalogs hold never moves it."""
+    english = i18n.load_catalog("en").english()
+    shipped = i18n.app_catalog
+    empty = {language: i18n.Catalog(language, {}, english) for language in ("fr", "es", "tr")}
+    monkeypatch.setattr(i18n, "app_catalog", lambda language: empty.get(language) or shipped(language))
+    return empty
+
+
+@pytest.fixture
 def settings(tmp_path: Any) -> Any:
     store = Settings(tmp_path / "settings.json", save_delay_s=60)
     yield store
@@ -217,7 +229,8 @@ def test_a_reset_on_the_same_local_day_has_no_weekday_in_any_language(locale):
         assert formats.weekday(6, locale) in later
 
 
-def test_ages_countdowns_and_shares_follow_the_locale_in_capitals():
+def test_ages_countdowns_and_shares_follow_the_locale_in_capitals(english_words):
+    """Ages, countdowns and shares in the locale's formats, in capitals (English's words around them: english_words)."""
     now = datetime(2026, 10, 21, 20, 12, tzinfo=timezone.utc)
     fr, tr = loc("fr-FR"), loc("tr-TR")
     assert view.format_age(now - timedelta(seconds=12), now, fr) == "IL Y A 12\u00a0S"
@@ -235,7 +248,8 @@ def test_ages_countdowns_and_shares_follow_the_locale_in_capitals():
     assert view.share_text(50.0, PSEUDO) == "[50\u00a0% \u015eH\u00c1R\u00c9 \u0131\u0130\u011f]"
 
 
-def test_the_models_texts_follow_the_locale_and_its_values_do_not():
+def test_the_models_texts_follow_the_locale_and_its_values_do_not(english_words):
+    """The view model's texts in the locale's formats (English's words around them: english_words); its data the same."""
     english, french = dump.sample_model("guard_hold_weekly"), dump.sample_model("guard_hold_weekly", locale=FR_CA)
     assert (english.age_text, french.age_text) == ("12 S AGO", "IL Y A 12\u00a0S")
     assert [row.share_text for row in french.rows] == [None, None, "50\u00a0% SHARE"]
@@ -249,13 +263,14 @@ def test_the_models_texts_follow_the_locale_and_its_values_do_not():
 
 def test_a_scoped_rows_label_is_worded_in_the_models_language():
     """#93: English keeps a scoped row's label as the limit gives it, and names an unlabelled one from its model by
-    English rules. Another language words it from the catalog (English's words while Turkish has none of its own),
-    the model's name in its own capitals: Turkish's dotted İ."""
+    English rules. Another language words it from the catalog (its widget.limit.scoped, English's where it has none:
+    #104's a0), the model's name in its own capitals: Turkish's dotted İ."""
     now, at = wall(WEDNESDAY_NOON), wall(SATURDAY_1612)
     state = held(at, now, label="", scope_model="Haiku")
     assert build_model(state, now).rows[2].label == "HAIKU"
     turkish = build_model(state, now, locale=loc("tr-TR")).rows[2].label
-    assert (turkish, turkish.language) == ("HAİKU WEEKLY", "en")
+    worded = i18n.app_catalog("tr").text("widget.limit.scoped", {"name": "HAİKU"})
+    assert (turkish, turkish.language) == (worded, worded.language) and "HAİKU" in turkish
 
 
 # ── The skins' numbers (step 1.6) ─────────────────────────────────────────────
@@ -353,10 +368,10 @@ def test_a_french_exact_value_has_its_decimal_comma_in_every_hover_card(runs):
 
 
 @pytest.mark.parametrize("tag", ["fr-FR", "fr-CA", "es-ES", "es-MX", "tr-TR"])
-def test_the_boxes_sized_for_englishs_figures_draw_their_percents_tight(runs, tag):
+def test_the_boxes_sized_for_englishs_figures_draw_their_percents_tight(runs, tag, english_words):
     """Chris's decision on #91: Nostromo's strip values, Night City's strip percent and the cap badge on Gates' hover
     card draw "100%" (Turkish "%100"); everywhere else the language keeps its space ("100 %" in fr-FR and es-ES),
-    Gates' floating badge too, which has the room."""
+    Gates' floating badge too, which has the room. (English's words around the figures: english_words.)"""
     locale = loc(tag)
     model = build_model(reading(100.0, 100.0, capped=True), NOW, locale=locale)
     tight = formats.percent("100", locale, tight=True)
@@ -380,8 +395,9 @@ def test_the_boxes_sized_for_englishs_figures_draw_their_percents_tight(runs, ta
         assert spaced == "100\u00a0%"
 
 
-def test_the_skins_numbers_follow_the_locale_where_they_are_drawn(runs):
-    """Caps, guard readings and shares in French: no run of a French frame writes a percent the English way."""
+def test_the_skins_numbers_follow_the_locale_where_they_are_drawn(runs, english_words):
+    """Caps, guard readings and shares in French: no run of a French frame writes a percent the English way. (English's
+    words around them, so Gates' hover badge is found by its "Cap ": english_words.)"""
     fr = loc("fr-FR")
     for name in dump.DUMP_STATE_NAMES:
         model = dump.sample_model(name, locale=fr)
@@ -398,42 +414,62 @@ def test_the_skins_numbers_follow_the_locale_where_they_are_drawn(runs):
 
 
 def test_nostromo_writes_names_and_units_in_the_language(runs):
-    """#94: Nostromo's words come from the catalog (English's while a language has none of its own), a scope's name in
-    the language's capitals on its row and in the guard's line (Turkish's dotted İ, Chris's answer on #86), and its
-    age and hold chip as the view model writes them: CLDR's narrow units in capitals outside English."""
+    """#94: Nostromo's words come from the catalog (its keys, English's where a language has none of its own: #104's
+    a0), a scope's name in the language's capitals on its row and in the guard's line (Turkish's dotted İ, Chris's
+    answer on #86), and its age and hold chip as the view model writes them: CLDR's narrow units in capitals outside
+    English."""
     at = NOW + timedelta(days=2, hours=3)
     state = held(at, NOW, label="", scope_model="Haiku")
     over = [*state.guard["over"], {"name": "Haiku weekly", "label": "Haiku weekly", "percent": 12.0, "cap": 10}]
     state = dataclasses.replace(state, usage_fetched_at=NOW - timedelta(minutes=41), guard={**state.guard, "over": over})
-    for locale, name, hold, age in ((loc("tr-TR"), "HAİKU WEEKLY", "HOLD 2G 3S", "41D"),
-                                    (loc("fr-FR"), "HAIKU WEEKLY", "HOLD 2J 3H", "41MIN"),
-                                    (EN, "HAIKU WEEKLY", "HOLD 2D 3H", "41 M")):
+    for locale, scope, countdown, age in ((loc("tr-TR"), "HAİKU", "2G 3S", "41D"), (loc("fr-FR"), "HAIKU", "2J 3H", "41MIN"),
+                                          (EN, "HAIKU", "2D 3H", "41 M")):
+        words = i18n.app_catalog(locale.language)
+        name = words.text("widget.nostromo.limit.scoped", {"name": scope})
+        hold = words.text("widget.nostromo.guard.hold_for", {"countdown": countdown})
         model = build_model(state, NOW, show_scoped="always", locale=locale)
         floating, tooltip = (texts(drawn(runs, "nostromo", surface, model)) for surface in ("floating", "tooltip"))
         assert {name, hold, age} <= set(floating) and name in tooltip, (locale.format, floating)
-        assert f"{name} " in " ".join(tooltip[tooltip.index("GUARD HOLDING:"):]), (locale.format, tooltip)
+        lead = words.text("widget.nostromo.guard.holding_list")
+        assert f"{name} " in " ".join(tooltip[tooltip.index(lead):]), (locale.format, tooltip)
         assert not [text for text in floating + tooltip if COMBINING_DOT in text], locale.format
 
 
-def test_night_city_writes_names_and_units_in_the_language(runs):
-    """#95: Night City's words come from the catalog (English's while a language has none of its own), a scope's name
-    in the language's capitals on its row and in the guard's line (Turkish's dotted İ, Chris's answer on #86), and its
-    hold chip and its band's age as the view model writes them: CLDR's narrow units in capitals outside English."""
+def test_night_city_writes_names_and_units_in_the_language(runs, monkeypatch):
+    """#95: Night City's words come from the catalog (its keys, English's where a language has none of its own: #104's
+    a0), a scope's name in the language's capitals on its row and in the guard's line (Turkish's dotted İ, Chris's
+    answer on #86), and its hold chip and its band's age as the view model writes them: CLDR's narrow units in capitals
+    outside English. The band draws its cause and its age where its plan keeps them (BAND_GIVE_WAY: longer words leave
+    the age out first)."""
+    from usage_monitor.render.skins import night_city as nc
+
+    plans: list[Any] = []
+    planned = nc._band_plan
+    monkeypatch.setattr(nc, "_band_plan", lambda *args, **kwargs: plans.append(planned(*args, **kwargs)) or plans[-1])
     at = NOW + timedelta(days=2, hours=3)
     state = held(at, NOW, label="", scope_model="Haiku")
     over = [*state.guard["over"], {"name": "Haiku weekly", "label": "Haiku weekly", "percent": 12.0, "cap": 10}]
     state = dataclasses.replace(state, guard={**state.guard, "over": over})
     stale = dataclasses.replace(state, status=ApiStatus.STALE, guard=None, usage_fetched_at=NOW - timedelta(minutes=41))
-    for locale, name, hold, age in ((loc("tr-TR"), "HAİKU", "HOLD 2G 3S", "41D OLD"),
-                                    (loc("fr-FR"), "HAIKU", "HOLD 2J 3H", "41MIN OLD"),
-                                    (EN, "HAIKU", "HOLD 2D 3H", "41 M OLD")):
+    for locale, name, countdown, age in ((loc("tr-TR"), "HAİKU", "2G 3S", "41D"), (loc("fr-FR"), "HAIKU", "2J 3H", "41MIN"),
+                                         (EN, "HAIKU", "2D 3H", "41 M")):
+        words = i18n.app_catalog(locale.language)
+        hold = words.text("widget.night_city.guard.hold_for", {"countdown": countdown})
         model = build_model(state, NOW, show_scoped="always", locale=locale)
         floating, tooltip = (texts(drawn(runs, "night_city", surface, model)) for surface in ("floating", "tooltip"))
         assert {name, hold} <= set(floating) and name in tooltip, (locale.format, floating)
-        guard_line = " ".join(tooltip[tooltip.index("GUARD // HOLDING:"):]).replace(engine.NO_BREAK, " ")
-        assert f"{name} WEEKLY " in guard_line, (locale.format, tooltip)
-        band = texts(drawn(runs, "night_city", "floating", build_model(stale, NOW, show_scoped="always", locale=locale)))
-        assert age in band and "RELINK // USE CLAUDE CODE" in band, (locale.format, band)
+        lead = words.text("widget.night_city.guard.holding_list")
+        guard_line = " ".join(tooltip[tooltip.index(lead):]).replace(engine.NO_BREAK, " ")
+        scoped = words.text("widget.night_city.limit.scoped", {"name": name}).replace(engine.NO_BREAK, " ")
+        assert f"{scoped} " in guard_line, (locale.format, tooltip)
+        stale_model = build_model(stale, NOW, show_scoped="always", locale=locale)
+        band = texts(drawn(runs, "night_city", "floating", stale_model))
+        old = words.text("widget.night_city.age.old", {"age": age})
+        relink = words.text("widget.night_city.band.expired", {"product": casing.upper("Claude Code", locale.language)})
+        assert nc._age_tag(stale_model) == old and plans[-1].cause in band, (locale.format, band)
+        assert (old in band) == (plans[-1].age == old) and (relink in band) == (plans[-1].cause == relink), (
+            locale.format, band, plans[-1])
+        assert locale.language != "en" or (plans[-1].age, plans[-1].cause) == (old, relink), band   # English fits both
         shown = floating + tooltip + band
         assert not [text for text in shown if COMBINING_DOT in text], locale.format
         assert locale.language != "tr" or not [text for text in shown if "HAIKU" in text], shown
@@ -441,7 +477,8 @@ def test_night_city_writes_names_and_units_in_the_language(runs):
 
 # ── The tray's percent (step 1.7) and words (#93) ─────────────────────────────
 
-def test_the_tray_tooltip_writes_its_percents_in_the_locale():
+def test_the_tray_tooltip_writes_its_percents_in_the_locale(english_words):
+    """#93: the tooltip's percents in the locale (English's words in French and Turkish here: english_words)."""
     assert app.tray_tooltip(dump.sample_model("normal3")) == "Claude usage - session 13% - weekly 2%"
     assert (app.tray_tooltip(dump.sample_model("normal3", locale=loc("fr-FR")))
             == "Claude usage - session 13\u00a0% - weekly 2\u00a0%")
@@ -453,9 +490,9 @@ def test_the_tray_tooltip_writes_its_percents_in_the_locale():
         fill(pseudo("weekly {percent}"), {"percent": "2\u00a0%"}), pseudo("stale")])
 
 
-def test_the_tray_countdown_is_cldrs_outside_english():
+def test_the_tray_countdown_is_cldrs_outside_english(english_words):
     """#93: the guard's countdown in the tooltip is CLDR's narrow units in French, Spanish and Turkish, in CLDR's own
-    case; English and the pseudo-locale keep their own letters."""
+    case; English and the pseudo-locale keep their own letters. (English's words around it: english_words.)"""
     def countdown(locale: i18n.Locale, seconds: int) -> str:
         model = dump.sample_model("guard_hold_session", locale=locale)
         model = dataclasses.replace(model, guard=dataclasses.replace(model.guard, resume_seconds=seconds))
@@ -472,6 +509,31 @@ def test_the_tray_countdown_is_cldrs_outside_english():
 
 def _units(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
+
+
+def test_the_tooltip_sweep_tries_the_guard_armed_and_holding_with_no_resume_time(monkeypatch):
+    """#108's note, closed in #104's a0: besides the guard holding with a resume time, the sweep tries the guard holding
+    with no resume time and the guard armed, once each in every status and format tag, each worded from its own key;
+    so a draft whose word for either runs the tooltip past 127 UTF-16 units is cut in the sweep (tray.clip: its dev mark
+    gone), which the tooltip test above refuses. (budgets.over cannot see it: the tooltip box measures the tooltips after
+    the drop rule and the cut.)"""
+    english = i18n.load_catalog("en").english()
+    shipped = i18n.app_catalog
+
+    def french(words: dict[str, str]) -> None:
+        catalog = i18n.Catalog("fr", words, english)
+        monkeypatch.setattr(i18n, "app_catalog", lambda language: catalog if language == "fr" else shipped(language))
+
+    french({"tray.tip.guard_armed": "garde test armée", "tray.tip.guard_holding": "garde test tenue"})
+    texts = list(widget_words.tooltip_sweep("fr"))
+    times = len(ApiStatus) * len(widget_words.sweep_locales("fr"))
+    assert sum(text.endswith(" - garde test armée (dev)") for text in texts) == times
+    assert sum(text.endswith(" - garde test tenue (dev)") for text in texts) == times
+    assert all(text.endswith(" (dev)") for text in texts)
+    for key in ("tray.tip.guard_armed", "tray.tip.guard_holding"):
+        french({key: "garde " + "x" * 120})
+        cut = [text for text in widget_words.tooltip_sweep("fr") if not text.endswith(" (dev)")]
+        assert len(cut) == times and all(text.endswith("…") and "garde xxx" in text for text in cut), key
 
 
 def test_the_tooltip_sweep_tries_a_clock_of_every_length():
@@ -512,10 +574,11 @@ def test_the_tooltip_sweep_tries_a_countdown_of_every_length():
 
 def test_every_language_fits_the_tooltip_in_every_tag(monkeypatch):
     """The worst tooltips each language can show (two limits at 100 % in each status, the guard holding with a resume
-    clock and a countdown of every length, a dev instance: widget_words.tooltip_sweep), in every format tag and clock,
-    fit the shell's 127 UTF-16 units through the drop rule alone: app.tray_tooltip never has to cut one (tray.clip).
-    English, French, Spanish and Turkish (English's words while their catalogs are empty) keep the whole guard phrase;
-    the pseudo-locale, longer, needs the drop rule."""
+    clock and a countdown of every length, holding with no resume time and armed, a dev instance:
+    widget_words.tooltip_sweep), in every format tag and clock, fit the shell's 127 UTF-16 units through the drop rule
+    alone: app.tray_tooltip never has to cut one (tray.clip). English, French, Spanish and Turkish keep the whole guard
+    phrase: each tooltip is the one worded with no limit at all, whatever words their catalogs hold (#104's a0: no
+    English literal stands for the phrase); the pseudo-locale, longer, needs the drop rule."""
     def clip(text: str, limit: int) -> str:
         assert tray.clip(text, limit) == text, f"cut: {text}"
         return text
@@ -523,10 +586,11 @@ def test_every_language_fits_the_tooltip_in_every_tag(monkeypatch):
     monkeypatch.setattr(app, "clip", clip)
     longest: dict[str, int] = {}
     for language in i18n.DEV_LANGUAGES:
-        texts = list(widget_words.tooltip_sweep(language))
+        models = list(widget_words.tooltip_models(language))
+        texts = [app.tray_tooltip(model, dev=True) for model in models]
         assert texts and all(text.endswith(" (dev)") for text in texts), language
         if language != i18n.PSEUDO:
-            assert all(" (in " in text for text in texts), language
+            assert texts == [app.tray_tooltip(model, dev=True, limit=sys.maxsize) for model in models], language
         longest[language] = max(map(_units, texts))
     # Today's worst: es-CO and fr-CA on a 12-hour clock with English's words, Turkish with CLDR's one hour ("1 sa"),
     # and the pseudo-locale live (no status word) with a same-day resume, its countdown kept at the shell's limit. A
@@ -555,7 +619,8 @@ def alerts_in(settings: Any, locale: i18n.Locale, *steps: list[Limit]) -> list[l
             for index, limits in enumerate(steps)]
 
 
-def test_the_alerts_write_their_percents_and_reset_times_in_the_locale(settings):
+def test_the_alerts_write_their_percents_and_reset_times_in_the_locale(settings, english_words):
+    """The alerts' percents and reset times in the locale (English's words in French and Turkish: english_words)."""
     fr = loc("fr-FR")
     found = alerts_in(settings, fr, [limit("session", 10.0, SESSION_AT), limit("weekly_all", 10.0, WEEK_AT)],
                       [limit("session", 91.0, SESSION_AT), limit("weekly_all", 81.0, WEEK_AT)])[-1]
@@ -568,9 +633,9 @@ def test_the_alerts_write_their_percents_and_reset_times_in_the_locale(settings)
     assert [(alert.title, alert.message) for alert in english] == [("Session limit at 90%", "Resets 4:40 PM")]
 
 
-def test_a_reset_announced_when_its_window_ends_writes_zero_and_the_name_in_the_locale(settings):
+def test_a_reset_announced_when_its_window_ends_writes_zero_and_the_name_in_the_locale(settings, english_words):
     """The reset of a window that ran out names the limit from what named it at its last reading (its kind, label,
-    model and surface), worded at the window's end."""
+    model and surface), worded at the window's end. (French with English's words: english_words.)"""
     ended = SESSION_AT + timedelta(minutes=2) - ALERT_NOW
     engine = AlertEngine(settings, tz=ALERT_TZ, locale_provider=lambda: loc("fr-FR"))
     for minutes, percent in ((0, 10.0), (1, 91.0), (ended.total_seconds() / 60, 91.0)):
@@ -623,11 +688,11 @@ def test_the_pseudo_title_is_not_cased_again(settings):
     assert "\u0307" not in found[0].title + found[0].message
 
 
-def test_a_name_is_capitalised_only_where_it_starts_the_title(monkeypatch):
+def test_a_name_is_capitalised_only_where_it_starts_the_title(monkeypatch, english_words):
     """Outside English a model's name goes in as written, its first letter in capitals by the locale's rule only where
     it starts the alert's title (#96 Q4's rule for the alerts, #97): a French title that puts the name after its own
     words keeps "claude_code" as written, so does one whose scoped name puts its own words first ("hebdo {name}"), and
-    the template's words are never cased."""
+    the template's words are never cased. (Turkish with English's words: english_words.)"""
     english = i18n.load_catalog("en").english()
     french = i18n.Catalog("fr", {"toast.alert.threshold": "Limite {name} à {percent}",
                                    "toast.alert.reset": "{name} : limite REMISE",
@@ -659,10 +724,12 @@ def test_the_alerts_reset_time_is_the_widgets_for_every_hour(locale):
         session = alerts._reset_text(limit("session", 40.0, at), None, locale)
         assert weekly == resets.text("toast.alert.resets", {"time": view.format_resets(at, earlier, locale)}), hour
         assert session == resets.text("toast.alert.resets", {"time": view.format_resets(at, same_day, locale)}), hour
-    assert alerts._reset_text(limit("weekly_all", 40.0, WEEK_AT), ALERT_TZ, loc("fr-FR")) == "Resets sam. 16:00"
+    assert alerts._reset_text(limit("weekly_all", 40.0, WEEK_AT), ALERT_TZ, loc("fr-FR")) == i18n.app_catalog("fr").text(
+        "toast.alert.resets", {"time": "sam. 16:00"})
 
 
-def test_french_credits_are_in_plain_dollars_with_no_code():
+def test_french_credits_are_in_plain_dollars_with_no_code(english_words):
+    """The credits' money in the locale: plain dollars, another currency by its code (English's words: english_words)."""
     spend = Spend(enabled=True, used=1234.56, limit=10000.0, currency="USD")
     fr, es_mx = loc("fr-FR"), loc("es-MX")
     assert alerts._credits_text(spend, fr) == "Used 1\u202f234,56\u00a0$ of 10\u202f000,00\u00a0$"
@@ -676,9 +743,9 @@ def test_french_credits_are_in_plain_dollars_with_no_code():
     assert alerts._credits_text(spend, PSEUDO) == "[Üşéd 1\u202f234.56 öf 10\u202f000.00 USD ıİğş]"   # its own words (#97)
 
 
-def test_a_turkish_title_keeps_a_name_as_written_and_never_writes_a_combining_dot(settings):
+def test_a_turkish_title_keeps_a_name_as_written_and_never_writes_a_combining_dot(settings, english_words):
     """Turkish capitals of "Haiku" are "HAİKU" (Chris); a title is in sentence case, so the name stays "Haiku", and
-    lowering what Turkish capitals made never leaves an i with a dot above (U+0307)."""
+    lowering what Turkish capitals made never leaves an i with a dot above (U+0307). (English's words: english_words.)"""
     tr = loc("tr-TR")
     for model, expected in (("Haiku", "Haiku weekly"), ("Claude Instant", "Claude Instant weekly"),
                             ("istanbul", "İstanbul weekly"), ("İzmir", "İzmir weekly")):
@@ -693,7 +760,8 @@ def test_a_turkish_title_keeps_a_name_as_written_and_never_writes_a_combining_do
     assert alerts._name(scoped("Claude Instant"), EN) == "Claude instant weekly"         # English keeps its quirk
 
 
-def test_other_languages_name_every_kind_of_limit_from_its_scope():
+def test_other_languages_name_every_kind_of_limit_from_its_scope(english_words):
+    """Outside English a limit is named from its kind and scope (English's words in French here: english_words)."""
     fr = loc("fr-FR")
     assert alerts._name(limit("session", 1.0, WEEK_AT), fr) == "Session"
     assert alerts._name(limit("weekly_all", 1.0, WEEK_AT), fr) == "Weekly"
@@ -793,11 +861,14 @@ def test_no_turkish_frame_draws_a_combining_dot(turkish_frames):
 
 def test_turkish_frames_draw_turkish_weekdays_percents_and_clocks(turkish_frames):
     """The locale reaches every skin's frames: the Saturday reset is "Cmt" in all three (Nostromo and Night City in
-    capitals), every percent has its sign first, the day period ("ÖS") comes first on a 12-hour clock, and an
+    capitals), after the words tr.json's reset keys put before it (#104's a0), every percent has its sign first, the day period ("ÖS") comes first on a 12-hour clock, and an
     afternoon hour is written past 12 on a 24-hour clock only. Nothing is left in English's shapes."""
+    words = i18n.load_catalog("tr")
+    leads = [str(words.lookup(key).value).split("{clock}")[0] + day for key, day in (
+        ("widget.nostromo.resets.at", "CMT "), ("widget.night_city.resets.at", "CMT "), ("widget.gates.resets.at", "Cmt "))]
     for frames, runs in turkish_frames.items():
         shown = "\n".join(runs)
-        assert [lead for lead in ("RESETS CMT ", "RST CMT ", "Resets Cmt ") if lead not in shown] == [], frames
+        assert [lead for lead in leads if lead not in shown] == [], frames
         assert re.search(r"%\d", shown) and not re.search(r"\d%", shown), frames
         assert ("ÖS" in shown) == frames.startswith("12"), frames
         assert bool(re.search(r"\b(?:1[3-9]|2[0-3]):[0-5]\d", shown)) == frames.startswith("24"), frames
@@ -806,19 +877,23 @@ def test_turkish_frames_draw_turkish_weekdays_percents_and_clocks(turkish_frames
 
 def test_a_name_with_an_i_reaches_the_turkish_frames(turkish_frames):
     """Haiku, scoped in place of Fable, is drawn in every skin's own case, so the combining-dot check above has an i to
-    see: in Turkish capitals in Nostromo since #94 ("HAİKU WEEKLY") and in Night City since #95 ("HAİKU", a scoped row
-    shows the name alone), and in Gates in English's words while Turkish has none of its own ("Haiku weekly", English's
-    own case of the name: gates._english_name). No skin writes it by English's rule ("HAIKU")."""
+    see: in Turkish capitals in Nostromo since #94 ("HAİKU WEEKLY" in English's words) and in Night City since #95
+    ("HAİKU", a scoped row shows the name alone), and in Gates as written ("Haiku weekly" in English's words, English's
+    own case of the name: gates._english_name). No skin writes it by English's rule ("HAIKU"). The words around the
+    name are tr.json's (#104's a0: English's where it has none)."""
+    words = i18n.load_catalog("tr")
+    named = {"HAİKU", words.text("widget.nostromo.limit.scoped", {"name": "HAİKU"}),
+             words.text("widget.gates.limit.scoped", {"name": "Haiku"})}
     for clock in (24, 12):
         runs = turkish_frames[f"{clock} Haiku"]
-        assert {"HAİKU", "Haiku weekly", "HAİKU WEEKLY"} <= set(runs), clock
+        assert named <= set(runs), clock
         assert not [run for run in runs if "HAIKU" in run], clock
         assert not [run for run in runs if "Fable" in run or "FABLE" in run], clock
     assert any(re.search("Fable|FABLE", run) for run in turkish_frames["24 Fable"])
 
 
 def test_gates_writes_names_ages_and_countdowns_in_the_language(runs, monkeypatch):
-    """#96: Gates' words come from the catalog (English's while a language has none of its own). A name goes into a
+    """#96: Gates' words come from the catalog (English's where a language has none of its own). A name goes into a
     language's own words as written, its first letter in capitals where a row's name starts with it (casing.cased, by
     the language's rule: Turkish's dotted İ), and into English's words in English's own case ("Claude_code weekly",
     "claude_code weekly" in the guard's line, gates._english_name). The pill's age and the countdowns are formats:
@@ -853,7 +928,7 @@ def test_gates_writes_names_ages_and_countdowns_in_the_language(runs, monkeypatc
         assert all(f"{name} " in guard_line for name in guard_names), (locale.format, guard_line)
         assert not [text for text in floating + tooltip if COMBINING_DOT in text], locale.format
     turkish_model = build_model(state, NOW, show_scoped="always", locale=loc("tr-TR"))
-    catalogs.clear()                                         # Turkish has no Gates words yet: English's, as before
+    catalogs["tr"] = i18n.Catalog("tr", {}, i18n.load_catalog("en").english())    # no Gates words: English's, as before
     assert [gates._row_name(row, locale=loc("tr-TR")) for row in turkish_model.rows[2:]] == [
         "Haiku weekly", "Claude_code weekly", "Iphone weekly"]
     stale = dataclasses.replace(state, status=ApiStatus.STALE, guard=None, usage_fetched_at=NOW - timedelta(minutes=41))

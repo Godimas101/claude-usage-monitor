@@ -10,7 +10,7 @@ tooltip of each, without and with the dev mark; the guard's tooltip at each coun
 time; and every tray menu the toggles, the waiting sessions and an update can give.
 
 Also here: ``tooltip_sweep``, the worst-case tray tooltips a language can show (the guard holding, at a resume clock
-and a countdown of every length), for the fit tests.
+and a countdown of every length; holding with no resume time; armed), for the fit tests.
 
     python tests/widget_words.py --print        the words of the code Python imports, as JSON
 """
@@ -227,14 +227,8 @@ def sweep_countdowns(locale: Any) -> list[int]:
     return list(by_length.values())
 
 
-def tooltip_sweep(language: str) -> Iterator[str]:
-    """The worst-case tray tooltips ``language`` can show, as a dev instance says them (critic 2 of #93's plan), in each
-    status: the guard holding with a resume time (sweep_clocks) and a countdown (sweep_countdowns). A tooltip's
-    length, and so whether it fits, drops or is cut, hangs on the lengths of its clock and its countdown alone, so one
-    of each length is used. They are paired freely, so a pair no real moment gives can be tried: that can only make
-    the longest come out longer, not shorter. Pure: the resume times are written from wall clocks, so the process's
-    time zone does not matter."""
-    from usage_monitor import app
+def tooltip_models(language: str) -> Iterator[Any]:
+    """The view models of ``tooltip_sweep``'s tooltips, in its order, each with the guard it says."""
     from usage_monitor.data.models import ApiStatus
     from usage_monitor.render import dump
     from usage_monitor.render.model import GuardMark, build_model
@@ -249,7 +243,25 @@ def tooltip_sweep(language: str) -> Iterator[str]:
                 for seconds in countdowns:
                     guard = GuardMark(state="holding", over_keys=("session",), resume_clock=clock,
                                       resume_seconds=seconds)
-                    yield app.tray_tooltip(replace(model, guard=guard), dev=True)
+                    yield replace(model, guard=guard)
+            # #108's note (closed in #104's a0): the guard's two forms with no resume time, whose own words a draft
+            # could make longer than the holding one's
+            yield replace(model, guard=GuardMark(state="holding", over_keys=("session",)))
+            yield replace(model, guard=GuardMark(state="armed"))
+
+
+def tooltip_sweep(language: str) -> Iterator[str]:
+    """The worst-case tray tooltips ``language`` can show, as a dev instance says them (critic 2 of #93's plan), in each
+    status: the guard holding with a resume time (sweep_clocks) and a countdown (sweep_countdowns), the guard holding
+    with no resume time, and the guard armed (#108's note, closed in #104's a0). A tooltip's length, and so whether it
+    fits, drops or is cut, hangs on the lengths of its words, its clock and its countdown alone, so one clock and one
+    countdown of each length are used. They are paired freely, so a pair no real moment gives can be tried: that can
+    only make the longest come out longer, not shorter. Pure: the resume times are written from wall clocks, so the
+    process's time zone does not matter."""
+    from usage_monitor import app
+
+    for model in tooltip_models(language):
+        yield app.tray_tooltip(model, dev=True)
 
 
 def collect(repo: str | Path = REPO) -> dict[str, Any]:

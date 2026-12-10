@@ -954,14 +954,18 @@ def test_the_small_dom_reads_writes_finds_and_dispatches_as_a_browser_does() -> 
 
 # ── The looks' own words (#101) ────────────────────────────────────────────────────────────────────────────────────
 
-def test_the_words_sheet_is_judged_word_by_word() -> None:
+def test_the_words_sheet_is_judged_word_by_word(tmp_path: Path) -> None:
     """#101: the dashboard half reads the words the looks' stylesheets draw from i18n.page_css's sheet: each word of the
-    pseudo-locale's is pseudo, and on a page whose catalog has none of them (French today) each English word is found, the
-    alt text's empty string no word; night_city's matrix noise is night_city.js' made-up hex, taken out as names."""
+    pseudo-locale's is pseudo, and on a page whose catalog has none of them (an empty fr.json beside en.json, as French
+    was before #104: #104's a0) each English word is found, the alt text's empty string no word; night_city's matrix
+    noise is night_city.js' made-up hex, taken out as names."""
     assert english_left.css_words_english(i18n.page_css(i18n.PSEUDO)) == set()
     english = i18n.load_catalog("en").english()
     drawn = {english[key].upper() for key in i18n.PAGE_CSS_WORDS if key not in i18n.PAGE_CSS_MARKS}
-    assert english_left.css_words_english(i18n.page_css("fr")) == {text.strip() for text in drawn} | {"NC//USAGE", "USAGE", "// MONITOR"}
+    (tmp_path / "en.json").write_bytes((i18n.CATALOG_DIR / "en.json").read_bytes())
+    (tmp_path / "fr.json").write_text("{}", encoding="utf-8")
+    assert english_left.css_words_english(i18n.page_css("fr", tmp_path)) == {text.strip() for text in drawn} | {
+        "NC//USAGE", "USAGE", "// MONITOR"}
     assert english_left.css_words_english(':root{--nm-word-x:"WARN" / "";--nm-word-y:"[ŴÁŘÑ]";}') == {"WARN"}
     assert set(english_left.boot_noise()) == {"BD", "E9", "1C", "55", "FF", "7A", "A1", "00"}
     assert "Claude Usage Monitor  //  Onboard Computer" in DASHBOARD_MARKS
