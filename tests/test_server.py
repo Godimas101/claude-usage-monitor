@@ -5568,6 +5568,11 @@ def open_page(window, page):
     return settled
 
 
+# #125: the font faces that did not load (document.fonts' status "error"), each as its family and weight.
+FAILED_FONTS = ("Array.from(document.fonts).filter(function (f) { return f.status === 'error'; })"
+                ".map(function (f) { return f.family + ' ' + f.weight; })")
+
+
 def steady(window, expression):
     # read until two reads agree: a page still settling after a resize is read again, one that stays wrong fails
     measured = ask(window, expression)
@@ -5728,7 +5733,7 @@ def probe(window):
                 window.resize(width, height)
                 time.sleep(1.0)
                 result = {"page": PAGES[0], "size": [width, height], "settled": settled, "sidebar": steady(window, "sidebar()"),
-                          "measured": steady(window, "measure()"), "jitter": []}
+                          "measured": steady(window, "measure()"), "jitter": [], "failedFonts": ask(window, FAILED_FONTS)}
                 for i in range(len((result["sidebar"] or {}).get("tabs") or [])):
                     ask(window, "navJitter([%d, false])" % i)
                     wait_for(window, "!!navJitterSeen()", 5)
@@ -6905,6 +6910,19 @@ def sidebar_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
     return problems
 
 
+def sidebar_failed_fonts(results: list[dict[str, Any]]) -> list[str]:
+    """#125: the font faces that did not load in any of the "sidebar" probe's windows (its failedFonts), named without
+    quotes. A label face that did not load draws the tabs' words in a wider face, so their room is not the page's."""
+    return sorted({str(face).replace('"', "") for result in results for face in (result.get("failedFonts") or [])})
+
+
+def test_the_sidebar_failed_fonts_are_named_from_every_window() -> None:
+    """#125: sidebar_failed_fonts names each face that did not load once, without quotes, from every window's reading."""
+    results = [{"failedFonts": ['"Rajdhani" 600', '"Rajdhani" 500']}, {"failedFonts": ['"Rajdhani" 600']}, {"failedFonts": None}, {}]
+    assert sidebar_failed_fonts(results) == ["Rajdhani 500", "Rajdhani 600"]
+    assert sidebar_failed_fonts([{"failedFonts": []}]) == []
+
+
 def sidebar_unjudged(results: list[dict[str, Any]]) -> str | None:
     """Why the sidebar window test judged less than it should, once sidebar_problems found nothing (#124): every window the
     narrow layout at this display's scaling (the sidebar a row above the page: the page's width said), or the page asking for
@@ -7010,7 +7028,13 @@ def test_the_sidebar_scrolls_without_a_sideways_scrollbar_in_the_real_web_view(t
         settings.close()
     assert len(results) == len(SIDEBAR_SIZES)
     problems = sidebar_problems(lang, results)
+    failed = sidebar_failed_fonts(results)
+    roomless = [problem for problem in problems if problem.endswith("into its padding")] if failed else []
+    problems = [problem for problem in problems if problem not in roomless]
     assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
+    if roomless:            # #125: the rest is judged; the tabs' room waits for the fonts to load in this window
+        pytest.skip(f"{look} in {lang}: {', '.join(failed)} did not load in this window, so the tabs' words were drawn in a "
+                    f"wider face and their room is not judged (#125): " + "; ".join(roomless[:4]))
     unjudged = sidebar_unjudged(results)
     if unjudged:
         pytest.skip(unjudged)
