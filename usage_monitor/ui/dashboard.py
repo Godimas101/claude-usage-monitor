@@ -11,16 +11,18 @@ picks the IE11 engine, and a runtime that will not start leaves a blank window, 
 runtime first and watches the window's load). The child talks to the API over HTTP with the per-run token
 it receives in the USAGE_MONITOR_DASHBOARD_TOKEN environment variable, to 127.0.0.1 only and without following a
 redirect, and opens the page as /?k=<that token>: the page is served only to a caller that knows it.
-The page can call four functions of DashboardApi and nothing else: the token, the window chrome, a link
-opener and save_export, which writes a daily-rollup download through the native save dialog. They are
-registered one by one with window.expose(), never as a js_api object, because pywebview resolves a
+The page can call five functions of DashboardApi and nothing else: the token, the window chrome, a link
+opener, save_export, which writes a daily-rollup download through the native save dialog, and allow_focus, which
+lets the window a language change reopens take the front (#115). They are registered one by one with
+window.expose(), never as a js_api object, because pywebview resolves a
 js_api call by plain getattr over a dotted name, private names and the whole object graph behind them
 included.
 
 WebView2 takes its language from the monitor's (#88, #98): before the window is made, the child puts
 ``--lang=<the format tag of /api/state's locale>`` into WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS (webview2_arguments), so the
-page's time and number fields write the monitor's formats. The language is fixed when WebView2 starts: a change of the
-Language setting reloads the page in its new language, and the fields follow the next time the dashboard opens.
+page's time and number fields write the monitor's formats. The language is fixed when WebView2 starts, so a language
+change that changes what is shown reopens the window (#115): DashboardLauncher.reopen closes it (WM_CLOSE, so it saves
+its bounds) and starts a new child on Settings (``--page settings``) once the old window's closed notice comes.
 """
 from __future__ import annotations
 
@@ -85,6 +87,14 @@ LOAD_TIMEOUT_S = 20.0
 # The launcher treats a dashboard process that is alive but has shown no window for this long as a leftover, not a slow
 # start, and replaces it. Longer than LOAD_TIMEOUT_S, so a child that is about to fall back on its own is left alone.
 START_GRACE_S = 30.0
+
+# A language change reopens the window (#115, DashboardLauncher.reopen): WM_CLOSE to the old one, so it saves its bounds,
+# and the new child starts at the old window's closed notice, or REOPEN_WAIT_S after the WM_CLOSE without one (the old
+# window, if it is still up then, is ended and its bounds are lost). The new window opens on a page of START_PAGES.
+REOPEN_WAIT_S = 3.0
+START_PAGES = ("settings",)
+WM_CLOSE = 0x0010
+ASFW_ANY = 0xFFFFFFFF       # AllowSetForegroundWindow's "any process": the next window to show may take the front
 
 # The WebView2 runtime registers its version ("pv") under EdgeUpdate, in the same places and by the same rule as
 # pywebview's own check and the installer's (installer.iss, WebView2Installed). The first is the Evergreen runtime,
@@ -156,6 +166,8 @@ def _user32() -> Any:
         user32.ShowWindow.restype = wintypes.BOOL
         user32.SetForegroundWindow.argtypes = [wintypes.HWND]
         user32.SetForegroundWindow.restype = wintypes.BOOL
+        user32.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+        user32.AllowSetForegroundWindow.restype = wintypes.BOOL
         _user32_cache = user32
     return _user32_cache
 
@@ -239,6 +251,16 @@ def focus_window(pid: int) -> bool:
     return True
 
 
+def close_window(pid: int) -> bool:
+    """Ask the dashboard window of process ``pid`` to close (WM_CLOSE), as its close box does, so it saves its bounds and
+    sends its closed notice (#115: the reopen after a language change). False when no such window is found or the message
+    cannot be posted."""
+    if sys.platform != "win32":
+        return False
+    hwnd = find_window_of(pid)
+    return hwnd is not None and bool(_user32().PostMessageW(hwnd, WM_CLOSE, 0, 0))
+
+
 def colorref(hex_colour: str) -> int:
     """'#rrggbb' as a COLORREF (0x00BBGGRR). Raises ValueError for anything else."""
     if not isinstance(hex_colour, str) or not _HEX_COLOUR.fullmatch(hex_colour):
@@ -256,14 +278,25 @@ def _dwm_set(hwnd: int, attribute: int, value: int) -> bool:
 # ── Parent side ──────────────────────────────────────────────────────────────────
 
 def build_command(port: int, *, frozen: bool | None = None, executable: str | None = None,
-                  main_script: Path | None = None) -> list[str]:
-    """The child's command line: the frozen exe, or pythonw.exe on main.py from the repository."""
+                  main_script: Path | None = None, page: str | None = None) -> list[str]:
+    """The child's command line: the frozen exe, or pythonw.exe on main.py from the repository. With ``page`` (one of
+    START_PAGES) the window opens on that page (#115), else on the Overview."""
     is_frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
     exe = executable or sys.executable
+    start = ["--page", page] if page is not None else []
     if is_frozen:
-        return [exe, "--dashboard", "--port", str(port)]
+        return [exe, "--dashboard", "--port", str(port), *start]
     script = main_script if main_script is not None else paths.resource_dir() / "main.py"
-    return [pythonw_for(exe), str(script), "--dashboard", "--port", str(port)]
+    return [pythonw_for(exe), str(script), "--dashboard", "--port", str(port), *start]
+
+
+def reopen_timer(delay: float, fn: Callable[[], Any]) -> Callable[[], Any]:
+    """The launcher's default ``schedule``: ``fn`` after ``delay`` seconds on a daemon thread. Returns its cancel."""
+    thread = threading.Timer(delay, fn)
+    thread.daemon = True
+    thread.name = "dashboard-reopen"
+    thread.start()
+    return thread.cancel
 
 
 class DashboardLauncher:
@@ -273,12 +306,21 @@ class DashboardLauncher:
     (window_closed, through POST /api/dashboard/closed), and the next open() then starts a new child
     instead of answering for the old one. A child that is alive and has shown no window for START_GRACE_S
     is a leftover and is replaced too, so the tray item cannot stay dead behind a process that never exits.
+
+    reopen() closes the window and starts a new child on a given page (#115: a language change, so that the new WebView2
+    starts in the new language). The new child starts at the old window's closed notice (reopen_closed) or after
+    REOPEN_WAIT_S, never both: whichever comes first clears the reopen under the lock. ``schedule(delay, fn)`` arms that
+    wait and returns its cancel (default: reopen_timer); it is called with the lock held, so it must return before it
+    ever calls ``fn``.
     """
 
-    def __init__(self, server: Any, settings: Settings, *, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, server: Any, settings: Settings, *, clock: Callable[[], float] = time.monotonic,
+                 schedule: Callable[[float, Callable[[], Any]], Callable[[], Any]] | None = None) -> None:
         self._server = server
         self._settings = settings
         self._clock = clock
+        self._schedule = schedule or reopen_timer
+        self._reopening: dict[str, Any] | None = None   # a reopen under way: the old child's pid, the page, on_started
         self._lock = threading.Lock()
         self._child: subprocess.Popen[bytes] | None = None
         self._started_at = 0.0          # clock() when the current child was started
@@ -309,6 +351,9 @@ class DashboardLauncher:
             children += [child for child in self._retired if child.poll() is None]
             self._retired = []
             job, self._job = self._job, None
+            reopening, self._reopening = self._reopening, None      # a reopen under way starts nothing after this
+        if reopening is not None:
+            reopening["cancel"]()
         try:
             for child in children:
                 child.terminate()
@@ -338,6 +383,8 @@ class DashboardLauncher:
     def open(self) -> bool:
         """Show the dashboard. Returns True when a window was focused or a child was started."""
         with self._lock:
+            if self._reopening is not None:     # reopen() closes the window and its new one is coming (#115)
+                return True
             child = self._child
             if child is not None and self._alive():
                 if child is self._closing:
@@ -354,11 +401,65 @@ class DashboardLauncher:
                     self._end(child)
             return self._start()
 
-    def _start(self) -> bool:
-        """Start a child. The lock is held."""
+    def reopen(self, page: str, on_started: Callable[[bool], Any]) -> bool:
+        """Close the dashboard window and open a new one on ``page`` (#115). True when the current child's window was asked
+        to close (or a reopen is under way already, which then opens ``page`` and tells this ``on_started``): the new
+        child starts at that window's closed notice or after REOPEN_WAIT_S, and ``on_started(started)`` is called then,
+        outside the lock. False when there is no window to close (none open, or closing already): nothing starts."""
+        with self._lock:
+            if self._reopening is not None:
+                self._reopening.update(page=page, on_started=on_started)
+                return True
+            child = self._child
+            if child is None or not self._alive() or child is self._closing or not close_window(child.pid):
+                return False
+            record: dict[str, Any] = {"pid": child.pid, "page": page, "on_started": on_started}
+            self._reopening = record
+            record["cancel"] = self._schedule(REOPEN_WAIT_S, lambda: self._reopen_overdue(record))
+        log.info("reopening the dashboard on %s: its window (pid %d) was asked to close", page, record["pid"])
+        return True
+
+    def reopen_closed(self, pid: int) -> bool:
+        """The closed notice of the window reopen() closed: the new child starts now. True when ``pid`` is that window's;
+        any other notice (the user's own close, a late one, a stranger's) is window_closed's to answer."""
+        with self._lock:
+            record = self._reopening
+            if record is None or record["pid"] != pid:
+                return False
+            started = self._start_reopened(record)
+        record["on_started"](started)
+        return True
+
+    def _reopen_overdue(self, record: dict[str, Any]) -> None:
+        """REOPEN_WAIT_S passed with no closed notice: an old window still up is ended (its bounds are not saved), and the
+        new child starts. Nothing when the notice came first or close() ran."""
+        with self._lock:
+            if self._reopening is not record:
+                return
+            child = self._child
+            if (child is not None and child.pid == record["pid"] and self._alive()
+                    and find_window_of(child.pid) is not None):
+                log.warning("the dashboard window (pid %d) did not close within %.0f s; ending it", child.pid,
+                            REOPEN_WAIT_S)
+                self._end(child)
+            started = self._start_reopened(record)
+        record["on_started"](started)
+
+    def _start_reopened(self, record: dict[str, Any]) -> bool:
+        """The reopen's new child, on its page, in place of the old one, which is left to finish (close() still ends it).
+        The reopen is over. The lock is held."""
+        self._reopening = None
+        record["cancel"]()
+        child = self._child
+        if child is not None and child.pid == record["pid"] and self._alive():
+            self._retired = [kept for kept in self._retired if kept.poll() is None] + [child]
+        return self._start(page=record["page"])
+
+    def _start(self, page: str | None = None) -> bool:
+        """Start a child, on ``page`` when given. The lock is held."""
         env = dict(os.environ)
         env[TOKEN_ENV] = self._server.token
-        command = build_command(self._server.port)
+        command = build_command(self._server.port, page=page)
         try:
             self._child = subprocess.Popen(command, env=env, close_fds=True, creationflags=_NO_WINDOW)
         except OSError:
@@ -413,7 +514,7 @@ def _close_job(job: int | None) -> None:
 # ── Child side ───────────────────────────────────────────────────────────────────
 
 # What the page may call on the window: the whole public surface of DashboardApi (a test holds the two together).
-BRIDGE_FUNCTIONS = ("get_token", "open_external", "save_export", "set_chrome")
+BRIDGE_FUNCTIONS = ("allow_focus", "get_token", "open_external", "save_export", "set_chrome")
 
 
 def _external_allowed(url: Any) -> bool:
@@ -546,6 +647,18 @@ class DashboardApi:
             return False
         return bool(webbrowser.open(url))
 
+    def allow_focus(self) -> bool:
+        """Let the next window to show take the front (#115): the page calls it before what makes the monitor reopen the
+        window. This process has the user's last input, so Windows lets it pass the right on (AllowSetForegroundWindow,
+        ASFW_ANY). Answers at once and never raises: False when Windows refuses or this is not Windows."""
+        if sys.platform != "win32":
+            return False
+        try:
+            return bool(_user32().AllowSetForegroundWindow(ASFW_ANY))
+        except (OSError, AttributeError, ValueError):
+            log.debug("allow_focus failed", exc_info=True)
+            return False
+
     def _hwnd(self) -> int | None:
         return _native_handle(self._window) or find_window_of(os.getpid())
 
@@ -571,6 +684,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="dashboard", add_help=False)
     parser.add_argument("--dashboard", action="store_true")
     parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--page", default=None)        # the page the window opens on: one of START_PAGES (#115)
     args, _unknown = parser.parse_known_args(argv if argv is not None else sys.argv[1:])
     return args
 
@@ -718,11 +832,13 @@ def _save_bounds(base: str, token: str, bounds: dict[str, int]) -> None:
         log.warning("dashboard could not save its window size")
 
 
-def _notify_closed(base: str, token: str) -> None:
+def _notify_closed(base: str, token: str, *, fallback: bool = False) -> None:
     """Tell the monitor this process's window is gone, so a tray click opens a new one at once instead of waiting
-    for this process to finish shutting down (WebView2 takes several seconds)."""
+    for this process to finish shutting down (WebView2 takes several seconds). ``fallback``: the window went because its
+    page never loaded and was sent to the browser (#115: a language trial then goes back)."""
+    body: dict[str, Any] = {"pid": os.getpid(), "fallback": True} if fallback else {"pid": os.getpid()}
     try:
-        _api_call(base, token, "POST", "/api/dashboard/closed", {"pid": os.getpid()}, timeout=2.0)
+        _api_call(base, token, "POST", "/api/dashboard/closed", body, timeout=2.0)
     except (OSError, ValueError):
         log.debug("the monitor could not be told the dashboard window closed", exc_info=True)
 
@@ -913,6 +1029,7 @@ def dashboard_main(argv: list[str] | None = None) -> int:
         return EXIT_NO_ARGS
     base = f"http://127.0.0.1:{args.port}"
     url = f"{base}/?{KEY_PARAM}={urllib.parse.quote(token, safe='')}"     # the page is served to whoever has the key
+    url += "#" + args.page if args.page in START_PAGES else ""
     state = _read_state(base, token)
     saved = _saved_bounds(state)
     arguments = webview2_arguments(state, os.environ.get(WEBVIEW2_ARGS_ENV))
@@ -959,7 +1076,10 @@ def dashboard_main(argv: list[str] | None = None) -> int:
     def on_closed(*_args: Any) -> None:
         if tracker.last is not None:
             _save_bounds(base, token, tracker.last)
-        _notify_closed(base, token)
+        if fallback.is_set():       # set below, by the guard, before it closes a window whose page never loaded (#115)
+            _notify_closed(base, token, fallback=True)
+        else:
+            _notify_closed(base, token)
 
     window.events.closed += on_closed
     fallback = threading.Event()        # set by the guard when it sent the page to the browser

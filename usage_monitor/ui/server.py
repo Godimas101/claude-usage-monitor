@@ -1036,7 +1036,8 @@ class ApiServer:
     A language change that changes what is shown is tried before it is kept (#115, usage_monitor/language_trial.py):
     ``reopen_cb(trial id)`` reopens the dashboard window for it (True when a window is being reopened), and ``trial``
     stands in for the server's own (the dev server's demo). /api/state carries it as ``language_trial``, and the page
-    answers it at POST /api/language/trial.
+    answers it at POST /api/language/trial. A closed notice that says ``fallback`` (the window's page never loaded and went
+    to the browser) calls ``dashboard_closed_cb(pid, fallback=True)``.
     """
 
     def __init__(
@@ -1047,7 +1048,7 @@ class ApiServer:
         refresh_cb: Callable[[], Any] | None,
         update_cb: Mapping[str, Callable[[], Any]],
         on_settings_applied: Callable[[dict[str, Any]], None] | None = None,
-        dashboard_closed_cb: Callable[[int], Any] | None = None,
+        dashboard_closed_cb: Callable[..., Any] | None = None,
         version: str,
         dev: bool,
         port: int = 0,
@@ -1612,15 +1613,18 @@ class ApiServer:
         self._send_json(req, 200, {"ok": True})
 
     def _post_dashboard_closed(self, req: _Handler) -> None:
-        """The dashboard process reports that its window is gone: ``{"pid": <its process id>}``."""
+        """The dashboard process reports that its window is gone: ``{"pid": <its process id>}``, with ``"fallback": true``
+        when the window went because its page never loaded and was sent to the browser (#115): the callback then gets
+        ``fallback=True``. Any other ``fallback`` is a plain notice."""
         body = self._json_body(req)
         pid = body.get("pid") if isinstance(body, dict) else None
         if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
             raise _HttpError(400, "pid must be a process id")
         if self._dashboard_closed_cb is None:
             raise _HttpError(501, "the dashboard is not managed here")
+        fallback = body.get("fallback") is True
         try:
-            known = bool(self._dashboard_closed_cb(pid))
+            known = bool(self._dashboard_closed_cb(pid, fallback=True) if fallback else self._dashboard_closed_cb(pid))
         except Exception:
             log.exception("dashboard-closed notice failed")
             raise _HttpError(500, "could not record the notice") from None

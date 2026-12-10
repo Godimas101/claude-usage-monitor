@@ -54,7 +54,7 @@ from typing import Any
 
 import update_check
 import version
-from usage_monitor import formats, i18n, paths, themes
+from usage_monitor import formats, i18n, language_trial, paths, themes
 from usage_monitor.agent import sessions as agent_sessions
 from usage_monitor.data.alerts import AlertEngine
 from usage_monitor.data.models import ApiStatus, MonitorState
@@ -678,6 +678,42 @@ def post_close_to_dashboard(pid: int) -> bool:
     return bool(hwnd) and bool(win32.PostMessageW(hwnd, win32.WM_CLOSE, 0, 0))
 
 
+def reopen_dashboard(launcher: DashboardLauncher | None, trial: language_trial.LanguageTrial, trial_id: int,
+                     open_dashboard: Callable[[], Any]) -> bool:
+    """The language trial's reopen (#115): close the dashboard window and open a new one on Settings, which reads the
+    locale of the moment. True when a window is being reopened. Its start is told to the trial with the trial's id: the
+    window up, or a process that could not start, which goes back and opens the dashboard again the usual way."""
+    if launcher is None:
+        return False
+
+    def started(ok: bool) -> None:
+        if ok:
+            trial.window_up(trial_id)
+        elif trial.window_failed(trial_id):
+            open_dashboard()
+
+    return launcher.reopen("settings", started)
+
+
+def dashboard_closed(launcher: DashboardLauncher | None, trial: language_trial.LanguageTrial, pid: int, *,
+                     fallback: bool = False, open_dashboard: Callable[[], Any]) -> bool:
+    """POST /api/dashboard/closed with the language trial (#115). The reopen's own close starts its new window. The
+    current window's close goes back with no reopen; one whose page never loaded (``fallback``: the guard sent it to the
+    browser) goes back and opens the dashboard again the usual way, with its own browser fallback. True when the notice
+    is about the current window or the reopen's."""
+    if launcher is None:
+        return False
+    if launcher.reopen_closed(pid):            # the reopen's own close: the new window starts now
+        return True
+    known = launcher.window_closed(pid)
+    if known and fallback:
+        if trial.window_failed():
+            open_dashboard()
+    elif known:
+        trial.window_closed()
+    return known
+
+
 # ── The app ───────────────────────────────────────────────────────────────────
 
 class MonitorApp:
@@ -704,9 +740,10 @@ class MonitorApp:
         language_reader: i18n.WindowsLanguage | None = None,
     ) -> None:
         self.dev = is_dev_instance() if dev is None else dev
-        # The app's language and formats (#87): the language setting, then Windows (read through language_reader).
+        # The app's language and formats (#87): the language setting (a language trial's choice first, #115), then Windows
+        # (read through language_reader).
         self.locale = i18n.LocaleSource(
-            lambda: setting(self.settings, "language") if self.settings is not None else "system",
+            lambda: language_trial.choice(self.settings) if self.settings is not None else "system",
             windows=language_reader if language_reader is not None else i18n.LazyWindows())
         self._settings_arg = settings
         pause = pause_check or platform_api.should_pause    # locked or screensaver: the data service waits
@@ -814,12 +851,15 @@ class MonitorApp:
                 "skip": lambda: self.updates.skip(),
             },
             update_status=update_check.status,
-            dashboard_closed_cb=lambda pid: self.launcher is not None and self.launcher.window_closed(pid),
+            dashboard_closed_cb=lambda pid, fallback=False: dashboard_closed(
+                self.launcher, self.server.language_trial, pid, fallback=fallback, open_dashboard=self.open_dashboard),
             version=version.APP_VERSION,
             dev=self.dev,
             analytics_store=analytics_store,
             pricing_provider=lambda: service_pricing(self.service),
             locale_provider=self.locale,
+            reopen_cb=lambda trial_id: reopen_dashboard(self.launcher, self.server.language_trial, trial_id,
+                                                        self.open_dashboard),
         )
         self.server.start()
         self.launcher = DashboardLauncher(self.server, settings)
@@ -1177,7 +1217,8 @@ class MonitorApp:
         """Settings listener, on whichever thread changed the setting."""
         if key == "guard_enabled" and _value is True:     # a new holding episode starts from it (agent/guard.episode)
             self.settings.set(GUARD_ON_KEY, self._clock().astimezone(timezone.utc).isoformat(timespec="seconds"))
-        if key.startswith("_") or key not in (THEME_KEYS | WIDGET_KEYS | LOOK_KEYS | LANGUAGE_KEYS | {"check_updates"}):
+        listened = THEME_KEYS | WIDGET_KEYS | LOOK_KEYS | LANGUAGE_KEYS | {language_trial.TRIAL_KEY, "check_updates"}
+        if (key.startswith("_") and key != language_trial.TRIAL_KEY) or key not in listened:   # a trial redraws (#115)
             return
         with self._lock:
             self._dirty.add(key)

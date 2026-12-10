@@ -37,7 +37,7 @@ if sys.platform != "win32":
 import main as entry
 import usage_monitor.app as app_mod
 import version
-from usage_monitor import i18n, themes
+from usage_monitor import i18n, language_trial, themes
 from usage_monitor.data.alerts import AlertEngine
 from usage_monitor.data.store import Store
 from usage_monitor.settings import DEFAULTS as SETTINGS_DEFAULTS
@@ -4314,3 +4314,166 @@ def test_a_regional_format_change_reads_the_formats_again(settings):
     app._on_windows_setting("ImmersiveColorSet")
     assert windows.calls.count("regional_format") == 2                     # only "intl" is about formats
 
+
+
+# ── The language trial (#115): the app follows it, the reopen and the close ──────────────────────────────────────
+
+def _trial(chosen: Any, previous: Any = "system", trial_id: int = 1) -> dict[str, Any]:
+    """The runtime record a language trial keeps in the settings (language_trial.TRIAL_KEY)."""
+    return {"id": trial_id, "previous": previous, "chosen": chosen}
+
+
+def test_a_trial_reaches_the_widgets_the_tray_and_the_toasts(monkeypatch, settings):
+    """A language trial's choice is the app's language at once, before it is saved: the widgets, the strip and the tooltip
+    redraw as soon as it is set, and the menu and the toasts read it; when it ends without Keep the app is as it was, and
+    the stored language was never written."""
+    import language_round_trip
+
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    monkeypatch.setattr(i18n, "app_catalog", language_round_trip.french_catalogs())
+    models: list[Any] = []
+    real = app_mod.build_model
+    monkeypatch.setattr(app_mod, "build_model", lambda *args, **kwargs: models.append(real(*args, **kwargs)) or models[-1])
+    built = build_app(monkeypatch, settings, update_check_fn=FakeChecker(INFO),
+                      language_reader=_Windows(["en-US"], "en-US"))
+    publish(built, usage_state(13))
+
+    def shown() -> tuple[Any, ...]:
+        settings.set(app_mod.NOTIFIED_KEY, "")                                  # the release untold again
+        toasts = publish(built, usage_state(13))
+        return built.tray.tooltips[-1], [item.label for item in built.app.menu_items()], toasts
+
+    english = shown()
+    assert english[2] == [TOAST] and english[1][0] == "Open dashboard"
+    settings.set(language_trial.TRIAL_KEY, _trial("fr"))
+    drawn = len(models)
+    built.host.run_posted()                                     # what the trial's key posted, and nothing else
+    assert len(models) > drawn and {model.locale.language for model in models[drawn:]} == {"fr"}
+    assert "séance" in built.tray.tooltips[-1] and built.app.locale().setting == "fr"
+    french = shown()
+    assert french[1][0] == "Ouvrir le tableau de bord"
+    assert french[2] == [("Claude Usage Monitor v2.1.0 est là", "Ouvrez le menu")]
+    settings.set(language_trial.TRIAL_KEY, None)                                # the trial ends without Keep
+    built.host.run_posted()
+    assert built.tray.tooltips[-1] == english[0] and shown() == english
+    assert settings.get("language") == "system" and built.app.locale().setting == "system"
+
+
+def test_a_restart_during_a_trial_is_a_revert(monkeypatch, tmp_path):
+    """The trial's choice lives in memory only: a monitor started again on the same settings file (after a restart, a crash
+    or End task during a trial) shows the kept language."""
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    windows = _Windows(["en-US"], "en-US")
+    first = Settings(tmp_path / "trial.json", save_delay_s=0.0)
+    again = None
+    try:
+        first.set("language", "en")
+        app = MonitorApp(settings=first, language_reader=windows)
+        app.settings = first
+        first.set(language_trial.TRIAL_KEY, _trial("fr", "en"))
+        assert app.locale().language == "fr"
+        first.save_now()                                                        # whatever is on disk when it ends
+        again = Settings(tmp_path / "trial.json", save_delay_s=0.0)
+        restarted = MonitorApp(settings=again, language_reader=windows)
+        restarted.settings = again
+        assert again.get(language_trial.TRIAL_KEY) is None
+        assert (restarted.locale().setting, restarted.locale().language) == ("en", "en")
+    finally:
+        for store in (first, again):
+            if store is not None:
+                store.close()
+
+
+class _GlueLauncher:
+    """The launcher as the glue calls it: ``reopen_pid``'s notice is the reopen's own, ``current_pid``'s the window's."""
+
+    def __init__(self) -> None:
+        self.reopen_pid, self.current_pid = 7, 8
+        self.calls: list[Any] = []
+        self.on_started: Any = None
+
+    def reopen(self, page, on_started):
+        self.calls.append(("reopen", page))
+        self.on_started = on_started
+        return True
+
+    def reopen_closed(self, pid):
+        self.calls.append(("reopen_closed", pid))
+        return pid == self.reopen_pid
+
+    def window_closed(self, pid):
+        self.calls.append(("window_closed", pid))
+        return pid == self.current_pid
+
+
+class _GlueTrial:
+    """The trial as the glue calls it; ``failed`` is window_failed's answer (whether a trial went back)."""
+
+    def __init__(self) -> None:
+        self.failed = True
+        self.calls: list[Any] = []
+
+    def window_up(self, trial_id):
+        self.calls.append(("window_up", trial_id))
+        return True
+
+    def window_failed(self, trial_id=None):
+        self.calls.append(("window_failed", trial_id))
+        return self.failed
+
+    def window_closed(self):
+        self.calls.append(("window_closed",))
+        return True
+
+
+def test_the_glue_tells_the_reopen_from_a_close():
+    """dashboard_closed: the reopen's own close starts its window and leaves the trial alone; the current window's close is
+    the trial's window_closed (back, no reopen); its close with ``fallback`` (its page never loaded) is window_failed, and
+    when that went back the dashboard opens again the usual way; any other notice changes nothing."""
+    opened: list[str] = []
+    launcher, trial = _GlueLauncher(), _GlueTrial()
+
+    def closed(pid: int, **kwargs: Any) -> bool:
+        return app_mod.dashboard_closed(launcher, trial, pid, open_dashboard=lambda: opened.append("open"), **kwargs)
+
+    assert closed(7) is True and trial.calls == [] and launcher.calls == [("reopen_closed", 7)]
+    assert closed(8) is True and trial.calls == [("window_closed",)] and opened == []
+    assert closed(9) is False and trial.calls == [("window_closed",)]
+    assert closed(8, fallback=True) is True and trial.calls[1:] == [("window_failed", None)] and opened == ["open"]
+    trial.failed = False                              # no trial went back: the guard's browser tab is the dashboard
+    assert closed(8, fallback=True) is True and opened == ["open"]
+    assert closed(7, fallback=True) is True and closed(9, fallback=True) is False and len(trial.calls) == 3
+    assert app_mod.dashboard_closed(None, trial, 8, open_dashboard=lambda: opened.append("open")) is False
+
+
+def test_the_reopens_start_is_told_to_its_own_trial():
+    """reopen_dashboard: the window reopens on Settings; the new process up is the trial's window_up with that trial's id;
+    one that could not start is window_failed with it, and when the trial went back the dashboard opens again the usual
+    way. With no launcher nothing is reopened."""
+    opened: list[str] = []
+    launcher, trial = _GlueLauncher(), _GlueTrial()
+    assert app_mod.reopen_dashboard(launcher, trial, 5, lambda: opened.append("open")) is True
+    assert launcher.calls == [("reopen", "settings")]
+    launcher.on_started(True)
+    assert trial.calls == [("window_up", 5)] and opened == []
+    launcher.on_started(False)
+    assert trial.calls[-1] == ("window_failed", 5) and opened == ["open"]
+    trial.failed = False
+    launcher.on_started(False)
+    assert opened == ["open"]
+    assert app_mod.reopen_dashboard(None, trial, 6, lambda: opened.append("open")) is False
+
+
+def test_the_app_wires_the_reopen_and_the_close(wired, monkeypatch):
+    """The server's reopen and closed-notice callbacks are the glue, with the app's launcher, the server's trial and the
+    app's own way to open the dashboard."""
+    calls: list[Any] = []
+    monkeypatch.setattr(app_mod, "reopen_dashboard", lambda *args: calls.append(("reopen", *args)) or True)
+    monkeypatch.setattr(app_mod, "dashboard_closed", lambda *args, **kwargs: calls.append(("closed", *args, kwargs)) or True)
+    app, kwargs = wired.app, wired.app.server.kwargs
+    trial = app.server.language_trial = object()
+    assert kwargs["reopen_cb"](5) is True
+    assert kwargs["dashboard_closed_cb"](42) is True and kwargs["dashboard_closed_cb"](43, fallback=True) is True
+    assert calls == [("reopen", app.launcher, trial, 5, app.open_dashboard),
+                     ("closed", app.launcher, trial, 42, {"fallback": False, "open_dashboard": app.open_dashboard}),
+                     ("closed", app.launcher, trial, 43, {"fallback": True, "open_dashboard": app.open_dashboard})]

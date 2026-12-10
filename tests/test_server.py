@@ -3681,7 +3681,7 @@ def test_dashboard_api_rejects_bad_colours_without_touching_windows() -> None:
 
 def test_dashboard_api_does_not_expose_private_methods() -> None:
     exposed = {name for name in dir(dashboard.DashboardApi) if not name.startswith("_")}
-    assert exposed == {"get_token", "set_chrome", "open_external", "save_export"}
+    assert exposed == {"get_token", "set_chrome", "open_external", "save_export", "allow_focus"}
 
 
 def test_the_window_finder_has_a_public_name_and_keeps_the_old_one() -> None:
@@ -4745,6 +4745,344 @@ def test_the_childs_notice_travels_through_the_real_server_to_the_launcher(
     assert len(FakePopen.instances) == 2
 
 
+# ── The reopen after a language change (#115): the launcher, the start page, the closed notice and allow_focus ──────
+
+class ReopenTimers:
+    """The launcher's ``schedule``: each wait it arms is kept, and run out by hand (as its thread would)."""
+
+    def __init__(self) -> None:
+        self.armed: list[dict[str, Any]] = []
+
+    def __call__(self, delay: float, fn: Callable[[], Any]) -> Callable[[], None]:
+        entry = {"delay": delay, "fn": fn, "live": True}
+        self.armed.append(entry)
+        return lambda: entry.update(live=False)
+
+    def live(self) -> list[float]:
+        return [entry["delay"] for entry in self.armed if entry["live"]]
+
+    def run_out(self, index: int = -1) -> None:
+        """The wait ``index`` runs out, even one that was cancelled (its thread lost the race)."""
+        self.armed[index]["fn"]()
+
+
+@pytest.fixture
+def reopen_rig(launcher_rig: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """launcher_rig's fake children and clock, with the reopen's wait kept by hand, every WM_CLOSE recorded (``closes``;
+    ``closing`` says whether the window can be asked) and the old window's presence set by hand (``window_up``)."""
+    rig = launcher_rig
+    rig.timers = ReopenTimers()
+    rig.closes, rig.closing, rig.window_up, rig.started = [], {"answer": True}, {"pid": None}, []
+    monkeypatch.setattr(dashboard, "close_window", lambda pid: rig.closes.append(pid) or rig.closing["answer"])
+    monkeypatch.setattr(dashboard, "find_window_of", lambda pid: 0x77 if pid == rig.window_up["pid"] else None)
+    rig.launcher = dashboard.DashboardLauncher(rig.server, settings, clock=rig.clock, schedule=rig.timers)
+    return rig
+
+
+def test_a_reopen_closes_then_starts_on_settings(reopen_rig: Any) -> None:
+    """reopen() asks the window to close and starts nothing yet; a click meanwhile starts nothing either; the old window's
+    closed notice starts one new child, on Settings, and says so; the old process is left to finish; a late wait or a
+    second notice starts nothing more (F11)."""
+    rig = reopen_rig
+    assert rig.launcher.open() is True
+    first = rig.children[0]
+    assert "--page" not in first.command                                         # a plain open: the Overview
+    assert rig.launcher.reopen("settings", rig.started.append) is True
+    assert rig.closes == [first.pid] and len(rig.children) == 1 and rig.timers.live() == [dashboard.REOPEN_WAIT_S]
+    assert rig.launcher.open() is True and len(rig.children) == 1 and rig.focus["calls"] == []    # its window is coming
+    assert rig.launcher.reopen_closed(first.pid + 1) is False and len(rig.children) == 1
+    assert rig.launcher.reopen_closed(first.pid) is True
+    assert len(rig.children) == 2 and rig.started == [True] and rig.timers.live() == []
+    second = rig.children[1]
+    assert second.command[-2:] == ["--page", "settings"] and rig.launcher.pid == second.pid
+    assert first.poll() is None and rig.launcher._retired == [first]             # left to finish, still ended by close()
+    rig.timers.run_out()                                                         # the wait's thread lost the race
+    assert rig.launcher.reopen_closed(first.pid) is False and rig.launcher.window_closed(first.pid) is False
+    assert len(rig.children) == 2 and rig.started == [True]
+    rig.launcher.close()
+    assert first.poll() is not None and second.poll() is not None
+
+
+def test_a_reopen_whose_notice_never_comes_ends_the_old_window(reopen_rig: Any) -> None:
+    """No closed notice within REOPEN_WAIT_S: an old window still up is ended (its bounds are lost) and one new child starts
+    on Settings; one already gone is left to finish. A notice that comes after that starts nothing (F11)."""
+    rig = reopen_rig
+    rig.launcher.open()
+    first = rig.children[0]
+    rig.window_up["pid"] = first.pid
+    assert rig.launcher.reopen("settings", rig.started.append) is True
+    rig.timers.run_out()
+    assert first.poll() is not None and len(rig.children) == 2 and rig.started == [True]
+    assert rig.children[1].command[-2:] == ["--page", "settings"] and rig.timers.live() == []
+    assert rig.launcher.reopen_closed(first.pid) is False and rig.launcher.window_closed(first.pid) is False
+    assert len(rig.children) == 2
+    second = rig.children[1]
+    rig.window_up["pid"] = None                              # this time the window went and its notice did not come
+    assert rig.launcher.reopen("settings", rig.started.append) is True
+    rig.timers.run_out()
+    assert second.poll() is None and rig.launcher._retired[-1] is second and len(rig.children) == 3
+    assert rig.started == [True, True]
+
+
+def test_a_reopen_needs_a_window_to_close(reopen_rig: Any) -> None:
+    """Nothing to reopen: no child, one that exited, one whose window is closing already, or one whose window cannot be
+    asked. Then reopen() is False, arms nothing and starts nothing: a page in a browser reloads in place instead."""
+    rig = reopen_rig
+    assert rig.launcher.reopen("settings", rig.started.append) is False and rig.closes == []
+    rig.launcher.open()
+    rig.closing["answer"] = False                                                # no window to post WM_CLOSE to
+    assert rig.launcher.reopen("settings", rig.started.append) is False
+    rig.closing["answer"] = True
+    assert rig.launcher.window_closed(rig.children[0].pid) is True
+    assert rig.launcher.reopen("settings", rig.started.append) is False          # the user closed it already
+    rig.launcher.open()
+    rig.children[1]._returncode = 0
+    assert rig.launcher.reopen("settings", rig.started.append) is False
+    assert rig.timers.armed == [] and rig.started == [] and rig.closes == [rig.children[0].pid]
+    assert len(rig.children) == 2
+
+
+def test_a_second_reopen_under_way_takes_its_place(reopen_rig: Any) -> None:
+    """A reopen asked while one is under way (a new trial, or a revert, before the window went) is the one the new
+    window answers: one WM_CLOSE, one new child, the newest ``on_started`` told."""
+    rig = reopen_rig
+    rig.launcher.open()
+    older: list[bool] = []
+    assert rig.launcher.reopen("settings", older.append) is True
+    assert rig.launcher.reopen("settings", rig.started.append) is True
+    assert rig.closes == [rig.children[0].pid] and rig.timers.live() == [dashboard.REOPEN_WAIT_S]
+    assert rig.launcher.reopen_closed(rig.children[0].pid) is True
+    assert older == [] and rig.started == [True] and len(rig.children) == 2
+
+
+def test_a_reopen_that_cannot_start_its_process_says_so(reopen_rig: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``on_started(False)``, called with the launcher's lock free: the app's glue opens the dashboard again from there."""
+    rig = reopen_rig
+    rig.launcher.open()
+
+    def started(ok: bool) -> None:
+        rig.started += [ok, rig.launcher.open()]
+
+    assert rig.launcher.reopen("settings", started) is True
+
+    def refuse(*args: Any, **kwargs: Any) -> None:
+        raise OSError("no such file")
+
+    monkeypatch.setattr(dashboard.subprocess, "Popen", refuse)
+    answered: list[bool] = []
+    notice = threading.Thread(target=lambda: answered.append(rig.launcher.reopen_closed(rig.children[0].pid)), daemon=True)
+    notice.start()
+    notice.join(5)
+    assert not notice.is_alive(), "on_started was called with the launcher's lock held"
+    assert answered == [True] and rig.started == [False, False] and rig.launcher.pid is None
+
+
+def test_closing_the_launcher_ends_a_reopen_under_way(reopen_rig: Any) -> None:
+    """At shutdown a reopen under way starts nothing: its wait is cancelled, and a notice or a wait that comes late is
+    ignored."""
+    rig = reopen_rig
+    rig.launcher.open()
+    assert rig.launcher.reopen("settings", rig.started.append) is True
+    rig.launcher.close()
+    assert rig.timers.live() == []
+    rig.timers.run_out()
+    assert rig.launcher.reopen_closed(rig.children[0].pid) is False
+    assert len(rig.children) == 1 and rig.started == []
+
+
+def test_the_reopens_wait_runs_on_a_daemon_thread_and_can_be_cancelled() -> None:
+    ran = threading.Event()
+    dashboard.reopen_timer(0.01, ran.set)
+    assert ran.wait(5)
+    held = threading.Event()
+    cancel = dashboard.reopen_timer(0.2, held.set)
+    threads = [thread for thread in threading.enumerate() if thread.name == "dashboard-reopen"]
+    assert threads and all(thread.daemon for thread in threads)
+    cancel()
+    assert not held.wait(0.5)
+
+
+def test_close_window_posts_wm_close_to_the_window_the_process_owns(monkeypatch: pytest.MonkeyPatch) -> None:
+    posted: list[tuple[int, int]] = []
+    user32 = types.SimpleNamespace(PostMessageW=lambda hwnd, message, wparam, lparam: posted.append((hwnd, message)) or 1)
+    monkeypatch.setattr(dashboard, "_user32", lambda: user32)
+    monkeypatch.setattr(dashboard, "find_window_of", lambda pid: 0x55 if pid == 42 else None)
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert dashboard.close_window(42) is True and posted == [(0x55, 0x0010)] and dashboard.WM_CLOSE == 0x0010
+    assert dashboard.close_window(43) is False and len(posted) == 1                  # no window: nothing posted
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert dashboard.close_window(42) is False and len(posted) == 1
+
+
+def test_the_dashboard_opens_the_page_it_was_given(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """--page settings opens the window on Settings (#settings, as the page routes), and the browser fallback lands there
+    too; any other page, or none, opens the Overview. The launcher's command line carries it."""
+    created = install_fake_webview(monkeypatch, FakeWindow())
+    assert dashboard.dashboard_main(["--dashboard", "--port", "5150", "--page", "settings"]) == 0
+    assert created[-1]["args"][1] == "http://127.0.0.1:5150/?k=tok#settings"
+    for extra in (["--page", "about"], ["--page", "#settings"], []):
+        assert dashboard.dashboard_main(["--dashboard", "--port", "5151", *extra]) == 0
+        assert created[-1]["args"][1] == "http://127.0.0.1:5151/?k=tok", extra
+    monkeypatch.setitem(sys.modules, "webview", None)                            # no pywebview: the browser, on Settings
+    opened: list[str] = []
+    monkeypatch.setattr(dashboard.webbrowser, "open", lambda url: opened.append(url) or True)
+    code = dashboard.dashboard_main(["--dashboard", "--port", "5152", "--page", "settings"])
+    assert code == dashboard.EXIT_BROWSER_FALLBACK
+    assert opened == ["http://127.0.0.1:5152/?k=tok#settings"] and dashboard.START_PAGES == ("settings",)
+    exe, python, main = tmp_path / "ClaudeUsageMonitor.exe", tmp_path / "python.exe", tmp_path / "main.py"
+    assert dashboard.build_command(4321, frozen=True, executable=str(exe), page="settings") == [
+        str(exe), "--dashboard", "--port", "4321", "--page", "settings"]
+    assert dashboard.build_command(9, frozen=False, executable=str(python), main_script=main, page="settings")[-2:] == [
+        "--page", "settings"]
+
+
+class _ClosingWindow(FakeWindow):
+    """A FakeWindow whose destroy() runs the closed handlers, as pywebview's does."""
+
+    def destroy(self) -> None:
+        super().destroy()
+        for handler in self.events.closed:
+            handler()
+
+
+def test_a_window_sent_to_the_browser_says_so_in_its_closed_notice(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The guard closes a window whose page never loaded after opening the browser: its closed notice says ``fallback``,
+    so a language trial goes back and the dashboard opens again (#115, F2). A window the user closes says nothing more."""
+    monkeypatch.setattr(dashboard, "LOAD_TIMEOUT_S", 0.3)
+    window = _ClosingWindow()
+    install_fake_webview(monkeypatch, window, start=_guarded_start(window))
+    notices: list[dict[str, Any]] = []
+    monkeypatch.setattr(dashboard, "_notify_closed", lambda base, token, **kwargs: notices.append(kwargs))
+    monkeypatch.setattr(dashboard.webbrowser, "open", lambda url: True)
+    code = dashboard.dashboard_main(["--dashboard", "--port", "5153", "--page", "settings"])
+    assert code == dashboard.EXIT_BROWSER_FALLBACK
+    assert notices == [{"fallback": True}]
+    closed = FakeWindow()
+
+    def run(*args: Any, **kwargs: Any) -> None:
+        for handler in closed.events.closed:
+            handler()
+
+    install_fake_webview(monkeypatch, closed, start=run)
+    monkeypatch.setattr(dashboard, "_notify_closed", lambda base, token, **kwargs: notices.append(kwargs))
+    assert dashboard.dashboard_main(["--dashboard", "--port", "5154"]) == 0
+    assert notices == [{"fallback": True}, {}]
+
+
+def test_the_closed_notice_says_when_its_page_never_loaded(make_server: Any) -> None:
+    """``"fallback": true`` reaches the callback as ``fallback=True``; anything else is a plain notice, which a callback
+    of the pid alone still takes. The child's notice carries it through the real server."""
+    seen: list[tuple[int, dict[str, Any]]] = []
+    server, _ = make_server(dashboard_closed_cb=lambda pid, **kwargs: seen.append((pid, kwargs)) or True)
+    for body in ({"pid": 4321, "fallback": True}, {"pid": 4321}, {"pid": 4321, "fallback": "yes"},
+                 {"pid": 4321, "fallback": 1}):
+        assert post_json(server, "/api/dashboard/closed", body) == (200, {"ok": True, "known": True}), body
+    assert seen == [(4321, {"fallback": True}), (4321, {}), (4321, {}), (4321, {})]
+    dashboard._notify_closed(f"http://127.0.0.1:{server.port}", server.token, fallback=True)
+    dashboard._notify_closed(f"http://127.0.0.1:{server.port}", server.token)
+    assert seen[-2:] == [(os.getpid(), {"fallback": True}), (os.getpid(), {})]
+    plain, _ = make_server(dashboard_closed_cb=lambda pid: pid == 4321)
+    assert post_json(plain, "/api/dashboard/closed", {"pid": 4321}) == (200, {"ok": True, "known": True})
+
+
+def test_allow_focus_grants_the_next_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """allow_focus() passes the right to take the front to any process (AllowSetForegroundWindow(ASFW_ANY)), answers at
+    once and never raises: without user32, or off Windows, it is False."""
+    calls: list[int] = []
+    user32 = types.SimpleNamespace(AllowSetForegroundWindow=lambda who: calls.append(who) or 1)
+    monkeypatch.setattr(dashboard, "_user32", lambda: user32)
+    monkeypatch.setattr(sys, "platform", "win32")
+    api = dashboard.DashboardApi("tok")
+    assert api.allow_focus() is True and calls == [0xFFFFFFFF] and dashboard.ASFW_ANY == 0xFFFFFFFF
+    user32.AllowSetForegroundWindow = lambda who: 0                              # Windows refused
+    assert api.allow_focus() is False
+
+    def no_user32() -> None:
+        raise OSError("user32 is not there")
+
+    monkeypatch.setattr(dashboard, "_user32", no_user32)
+    assert api.allow_focus() is False
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(dashboard, "_user32", lambda: pytest.fail("no user32 off Windows"))
+    assert api.allow_focus() is False
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="user32 is Windows only")
+def test_allow_focus_is_bound_with_its_types() -> None:
+    from ctypes import wintypes
+
+    function = dashboard._user32().AllowSetForegroundWindow
+    assert list(function.argtypes) == [wintypes.DWORD] and function.restype is wintypes.BOOL
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the monitor's app layer is Windows only")
+def test_a_language_change_reopens_the_dashboard_through_the_apps_glue(
+        make_server: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The whole road on fake processes (#115): the app's glue between the real server, its language trial and a real
+    launcher. Apply closes the window and starts one on Settings at its notice, the trial waiting for its prompt; the new
+    window's own close goes back with no reopen; one whose page never loaded goes back and the dashboard opens again the
+    usual way; Revert reopens once more, and that window's notice ends the reverting trial; Keep reopens nothing."""
+    from usage_monitor import app as app_mod
+
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    FakePopen.instances = []
+    monkeypatch.setattr(dashboard.subprocess, "Popen", FakePopen)
+    monkeypatch.setattr(dashboard, "focus_window", lambda pid: False)
+    closes: list[int] = []
+    monkeypatch.setattr(dashboard, "close_window", lambda pid: closes.append(pid) or True)
+    held: dict[str, Any] = {}
+
+    def open_dashboard() -> bool:
+        return held["launcher"].open()
+
+    server, _ = make_server(
+        reopen_cb=lambda trial_id: app_mod.reopen_dashboard(held["launcher"], held["trial"], trial_id, open_dashboard),
+        dashboard_closed_cb=lambda pid, fallback=False: app_mod.dashboard_closed(
+            held["launcher"], held["trial"], pid, fallback=fallback, open_dashboard=open_dashboard))
+    timers = ReopenTimers()
+    launcher = held["launcher"] = dashboard.DashboardLauncher(server, settings, schedule=timers)
+    held["trial"] = server.language_trial
+    children = FakePopen.instances
+
+    def state() -> dict[str, Any]:
+        return json.loads(request(server, "GET", "/api/state")[2])
+
+    def apply_french() -> dict[str, Any]:
+        """Apply French with a window open: it closes, and its notice starts the new one on Settings."""
+        old = children[-1]
+        assert post_json(server, "/api/settings", {"language": "fr"})[0] == 200
+        assert closes[-1] == old.pid and state()["language_trial"]["phase"] == "reopening"
+        assert post_json(server, "/api/dashboard/closed", {"pid": old.pid}) == (200, {"ok": True, "known": True})
+        assert children[-1].command[-2:] == ["--page", "settings"] and launcher.pid == children[-1].pid
+        now = state()
+        assert now["language_trial"]["phase"] == "showing" and now["locale"]["language"] == "fr"
+        return now["language_trial"]
+
+    launcher.open()
+    apply_french()
+    assert len(children) == 2 and settings.get("language") == "system"
+    # The user closes the new window during the trial: back to English, nothing reopened.
+    assert post_json(server, "/api/dashboard/closed", {"pid": children[-1].pid}) == (200, {"ok": True, "known": True})
+    assert state()["language_trial"] is None and state()["locale"]["language"] == "en" and len(children) == 2
+    launcher.open()                                                              # the tray, later
+    apply_french()
+    # The new window's page never loads: the guard sends it to the browser and its notice says so.
+    assert post_json(server, "/api/dashboard/closed", {"pid": children[-1].pid, "fallback": True})[0] == 200
+    assert state()["language_trial"] is None and state()["locale"]["language"] == "en"
+    assert len(children) == 5 and children[-1].command[-2:] != ["--page", "settings"]    # opened again, the usual way
+    trial = apply_french()
+    assert post_json(server, "/api/language/trial", {"id": trial["id"], "action": "shown"})[1]["ok"] is True
+    assert post_json(server, "/api/language/trial", {"id": trial["id"], "action": "revert"})[1]["ok"] is True
+    assert state()["language_trial"]["phase"] == "reverting" and state()["locale"]["language"] == "en"
+    assert closes[-1] == children[-1].pid
+    assert post_json(server, "/api/dashboard/closed", {"pid": children[-1].pid})[0] == 200
+    assert state()["language_trial"] is None and children[-1].command[-2:] == ["--page", "settings"]
+    trial = apply_french()
+    count, asked = len(children), len(closes)
+    assert post_json(server, "/api/language/trial", {"id": trial["id"], "action": "keep"})[1] == {"ok": True, "trial": None}
+    assert len(children) == count and len(closes) == asked and settings.get("language") == "fr"
+
+
 # ── POST /api/dashboard/closed ───────────────────────────────────────────────────────
 
 def test_the_closed_notice_reaches_the_callback_with_the_process_id(make_server: Any) -> None:
@@ -5111,14 +5449,15 @@ def test_the_guards_timeout_is_shorter_than_the_launchers_patience() -> None:
     assert dashboard.LOAD_TIMEOUT_S < dashboard.START_GRACE_S
 
 
-# ── The bridge: the page may call four functions and nothing it can reach through them ──────────────────────
+# ── The bridge: the page may call five functions and nothing it can reach through them ──────────────────────
 
 def test_the_page_gets_its_functions_one_by_one_and_no_js_api_object(monkeypatch: pytest.MonkeyPatch) -> None:
     window = FakeWindow()
     created = install_fake_webview(monkeypatch, window)
     assert dashboard.dashboard_main(["--dashboard", "--port", "5143"]) == 0
     assert "js_api" not in created[0]                      # pywebview resolves a js_api call by getattr, private names included
-    assert window.exposed == list(dashboard.BRIDGE_FUNCTIONS) == ["get_token", "open_external", "save_export", "set_chrome"]
+    assert window.exposed == list(dashboard.BRIDGE_FUNCTIONS) == [
+        "allow_focus", "get_token", "open_external", "save_export", "set_chrome"]
 
 
 class _BridgeOs:

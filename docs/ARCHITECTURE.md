@@ -594,7 +594,7 @@ in local time; may wrap midnight).
 - **Dashboard:** the main process serves `webui/` + a JSON API on `127.0.0.1:<random port>`
   with a per-run token. A separate `--dashboard` process opens it in pywebview (WebView2),
   so it costs nothing while closed and a normal browser can load the same URL for testing. Its WebView2 runs in the
-  monitor's language (`--lang=<format tag>`, #98); a language change reloads the page, not the window (the reopen is
-  #115's).
+  monitor's language (`--lang=<format tag>`, #98); a language change that changes what is shown reopens the window
+  (#115).
 - **Themes:** `themes/<name>.json` (tokens + variants) read by both the Pillow skins and the
   dashboard CSS. Nostromo (default), Night City, Gates.

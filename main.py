@@ -1,7 +1,9 @@
 """Entry point of Claude Usage Monitor v2.
 
     main.py                              run the monitor: tray icon, widgets, local API
-    main.py --dashboard --port N         the dashboard window (a child process of the monitor)
+    main.py --dashboard --port N [--page settings]  the dashboard window (a child process of the monitor), opened on
+                                         Settings when asked (a reopen after a language change, #115), else on the
+                                         Overview
     main.py --print-version FILE         write the version to FILE and exit (frozen-build check;
                                          exit code 1 when it cannot be written or the build has no VERSION)
     main.py --remove-setup [FILE] [--lang ID]  take this app's hooks and MCP tool out of Claude Code (the uninstaller

@@ -105,3 +105,36 @@ def test_todays_round_trip_reads_as_recorded() -> None:
                             for field in FIELDS if was[field] != is_.get(field)]
             assert list(is_) == list(FIELDS), f"{name} step {index}: fields {list(is_)}"
     assert not differences, f"{len(differences)} fields differ:\n" + "\n".join(differences[:12])
+
+
+def test_the_round_trip_through_a_trial_reads_as_recorded() -> None:
+    """Each change of the round trip through the language trial (#115), on the app as run() builds it. While the trial is
+    open the whole app already shows the step (the tooltip at once, the toast, the menu, the state's locale, the page's
+    marks); Revert gives back the step before, field for field, with one reopen of its own; Apply again and Keep give the
+    step, with no reopen for the Keep. A change that shows nothing new starts no trial and reopens nothing (Q1). Each change
+    goes through a trial in one of the two runs."""
+    read = FIELDS[2:]
+    tried: list[int] = []
+    for run_was, windows in zip(RECORD["runs"], language_round_trip.WINDOWS):
+        steps, trials = run_was["steps"], 0
+        with language_round_trip.open_rig(windows) as rig:
+            reopened = rig.app.launcher.reopened
+            for index in range(1, len(steps)):
+                was, before = steps[index], steps[index - 1]
+                where = f"{windows.display[0]} step {index} ({was['setting']})"
+                expected, back = {field: was[field] for field in read}, {field: before[field] for field in read}
+                assert rig.try_language(was["setting"]) == was["answer"], where
+                if before["locale"]["language"] == was["locale"]["language"]:           # nothing shown changes
+                    assert rig.finish_trial() is None and reopened == ["settings"] * 3 * trials, where
+                    assert rig.read() == expected, where
+                    continue
+                tried.append(index)
+                trials += 1
+                assert rig.read() == expected, f"{where}: during the trial"
+                assert rig.finish_trial("revert") is not None and reopened == ["settings"] * (3 * trials - 1), where
+                assert rig.read() == back, f"{where}: after Revert"
+                assert rig.try_language(was["setting"]) == was["answer"], where
+                assert rig.finish_trial("keep") is not None and reopened == ["settings"] * 3 * trials, where
+                assert rig.read() == expected, f"{where}: after Keep"
+                assert rig.api.language_trial.view() is None, where
+    assert sorted(tried) == [1, 2, 3, 4]

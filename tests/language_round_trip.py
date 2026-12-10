@@ -28,7 +28,8 @@ published: the app's own road to a toast), the tray menu's rows (its right-click
 
 A change that changes what is shown now starts the language trial (usage_monitor/language_trial.py), which leaves the
 setting unsaved until the page's Keep. The rig answers it as the page does (Rig.finish_trial: the prompt shown, then Keep),
-so each step still reads as the record, made before the trial, holds.
+so each step still reads as the record, made before the trial, holds. Rig.try_language leaves the trial open, so a test can
+read the app during it and answer it either way; the stand-in launcher starts each reopened window at once.
 """
 from __future__ import annotations
 
@@ -214,18 +215,26 @@ class HoverTooltip:
 
 
 class Launcher:
-    """The dashboard launcher: no window, no process."""
+    """The dashboard launcher: no window, no process. A language trial's reopen (#115) starts its window at once."""
 
     pid = None
     running = False
 
     def __init__(self, *_args: Any, **_kw: Any) -> None:
-        pass
+        self.reopened: list[str] = []       # the page of each reopen, in order
 
     def open(self) -> bool:
         return True
 
     def window_closed(self, _pid: int) -> bool:
+        return False
+
+    def reopen(self, page: str, on_started: Callable[[bool], Any]) -> bool:
+        self.reopened.append(page)
+        on_started(True)
+        return True
+
+    def reopen_closed(self, _pid: int) -> bool:
         return False
 
     def close(self, timeout: float = 5.0) -> None:
@@ -357,10 +366,16 @@ class Rig:
 
     def apply(self, value: str) -> dict[str, Any]:
         """Settings' Apply: POST /api/settings {"language": value}; then the UI thread runs what the change posted."""
+        answer = self.try_language(value)
+        self.finish_trial()
+        return answer
+
+    def try_language(self, value: str) -> dict[str, Any]:
+        """Settings' Apply with the language trial it starts (#115) left open: POST /api/settings {"language": value}, then
+        the UI thread runs what the change posted. Apply's answer."""
         status, text = ask(self.api, "POST", "/api/settings", {"language": value})
         answer = json.loads(text)
         self.host.run_posted()
-        self.finish_trial()
         return {"status": status, "ok": answer.get("ok"), "applied": answer.get("applied")}
 
     def finish_trial(self, action: str = "keep") -> dict[str, Any] | None:

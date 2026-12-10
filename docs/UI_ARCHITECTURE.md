@@ -1751,7 +1751,7 @@ Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / syste
 | GET | `/api/supporters` | supporters list (cached for an hour; failures come back as an empty list plus the reason, `error`, and since #102 its `code` and `values`, which About words; the failure is kept 5 minutes, as its code, and the About page asks again at its next visit) |
 | POST | `/api/settings` | validated partial settings update (below) |
 | POST | `/api/refresh` | `DataService.refresh_now()` |
-| POST | `/api/dashboard/closed` | `{"pid": n}`: the dashboard process says its window is gone (`dashboard_closed_cb`, wired to `DashboardLauncher.window_closed`); `400` without a pid, `501` where nothing manages the dashboard |
+| POST | `/api/dashboard/closed` | `{"pid": n}`: the dashboard process says its window is gone (`dashboard_closed_cb`, wired to `DashboardLauncher.window_closed` through the app's `dashboard_closed`, which also tells a reopen's own close and a language trial, #115); `"fallback": true` when the guard sent the page to the browser; `400` without a pid, `501` where nothing manages the dashboard |
 | POST | `/api/update/check` · `/api/update/apply` · `/api/update/skip` | updater (see "Updates") |
 | GET | `/api/update/status` | the record of a running update: phase, bytes, failure code (#58; see "Updates"); `501` without a source |
 | GET | `/api/guard` | the usage guard for the Settings card: `{guard, told, waiting, watching, setup}` (below) |
@@ -1994,6 +1994,18 @@ default browser instead, and the exit code says so (below).
   or from a stranger, changes nothing. As a safety net a child that is alive, has shown no window and is older than
   `START_GRACE_S` (30 s, longer than the guard's wait so a child about to fall back by itself is left alone) is
   terminated and replaced; younger than that, "the window is not visible yet" still means the child is starting.
+  A window the guard closed because its page never loaded says so: `{"pid", "fallback": true}`.
+- **The reopen after a language change (#115).** `DashboardLauncher.reopen(page, on_started)` posts `WM_CLOSE` to the
+  current child's window (`close_window(pid)`, by owner), so it saves its bounds, and remembers its pid; False when
+  there is no window to close (none, or closing already). That window's closed notice (`reopen_closed(pid)`) starts the
+  new child at once with `--page settings`; so does `REOPEN_WAIT_S` (3 s) without one, which first ends an old window
+  still up (its bounds are lost). Whichever comes first clears the reopen under the launcher's lock, the old child is
+  retired (left to finish, still ended by `close()`), and `on_started(started)` is called outside the lock. A click
+  meanwhile starts nothing. The app's glue (`app.reopen_dashboard`, `app.dashboard_closed`) tells the language trial,
+  with its id: the new process up, or one that could not start (the trial goes back and the dashboard opens again the
+  usual way); the current window's close goes back with no reopen; one with `fallback` goes back and opens the
+  dashboard again the usual way. The child adds `#settings` to the page's address for `--page settings`
+  (`START_PAGES`), so the browser fallback lands there too.
 - **Window placement.** `keep_on_screen` runs on the `before_show` event: a saved position whose
   title bar is off every screen (an unplugged monitor) is moved fully onto the work area it overlaps
   most, or the nearest one, before the window appears. The child measures in its own coordinates, so `platform.monitors()` and
@@ -2005,12 +2017,14 @@ default browser instead, and the exit code says so (below).
   colour into the first paint). A light Gates window opens light, not as a black rectangle that jumps to light. `#090909` is
   the fallback when the state cannot be read or holds no `#rrggbb` (pywebview takes nothing else).
 - **`DashboardApi` (the page's `pywebview.api`).** `get_token()`, `set_chrome(caption, text,
-  border, dark)`, `open_external(url)` (https links to an allow-list of hosts) and
-  `save_export(fmt, lang)` (`dashboard.BRIDGE_FUNCTIONS`). They are registered one by one with `window.expose()`
+  border, dark)`, `open_external(url)` (https links to an allow-list of hosts),
+  `save_export(fmt, lang)` and `allow_focus()` (`AllowSetForegroundWindow(ASFW_ANY)`: this process has the user's last
+  input, so the window a language change reopens may take the front, #115) (`dashboard.BRIDGE_FUNCTIONS`). They are
+  registered one by one with `window.expose()`
   (`expose_api`); the object is **not** passed as `js_api`. pywebview resolves a `js_api` call with plain `getattr`
   over a dotted name and checks no leading underscore (only the list it advertises to the page leaves those out), and
   the api object holds the window, whose `gui` is a module that imports `os`: a script in the page could call
-  `_window.gui.os.system`. With `expose()` only the four names resolve. A test sends that name through pywebview's own
+  `_window.gui.os.system`. With `expose()` only the five names resolve. A test sends that name through pywebview's own
   `js_bridge_call` and asserts that nothing runs.
   - `save_export("csv" | "json", lang)` fetches `/api/export?format=<fmt>` from the monitor (127.0.0.1
     only, `X-Monitor-Token` header, redirects refused, 16 MB cap), then shows the native save
@@ -2032,10 +2046,8 @@ default browser instead, and the exit code says so (below).
   holds both defaults). A developer's own value is kept: its `--lang` wins, and
   its `--disable-features` lists become one switch with ElasticOverscroll in it (two such switches do not add up). A
   format that is not a language tag leaves the variable as it is, with a warning. Only the child's environment changes.
-  WebView2 takes its language when it starts, and for now a language change does not reopen the window: the page
-  reloads into the new language at once, and the time and number fields follow from the next time the dashboard
-  opens. Reopening the window on a language change, with its opening and a keep-or-revert prompt, is #115's (#98's
-  owner question 2); it relies on this `--lang`.
+  WebView2 takes its language when it starts, so a language change that changes what is shown reopens the window
+  (#115, above): the new process reads the new locale and WebView2 starts with its `--lang`.
 - **`find_window_of(pid)`** (formerly the private `_find_window_of`, kept as an alias) finds the
   visible dashboard window a process owns; the monitor closes the dashboard through it, by owner and
   not by title, because an installed copy beside a dev build can have a window of the same title.
