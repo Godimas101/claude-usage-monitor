@@ -102,8 +102,8 @@
  *             for a file path or a command and .nm-lede for what it costs). A value that has not arrived is data-pending there too.
  * Status line Settings' #set-status (.nm-status, role=status, aria-live=polite) is #main's last part. While it has words
  *             each theme pins it to #main's foot (#set-status:not(:empty): sticky, its bottom padding --pin-b, #main's own, an
- *             opaque band); app.js keeps its height on #main (--pin-h, for the theme's scroll-padding-bottom) and clears it
- *             STATUS_CLEAR_MS after its last change (#123).
+ *             opaque band); app.js keeps its height on #main (--pin-h, for the theme's scroll-padding-bottom), scrolls the
+ *             control a change came from above it, and clears it STATUS_CLEAR_MS after its last change (#123).
  * States      .nm-empty, .nm-error, .nm-pending, .nm-callout (.is-warn: a boxed note; with data-pending it keeps its room and shows
  *             nothing, so a note that is there before and after its report does not move the card).
  * Overview    .nm-cost > .nm-cost-l (.nm-hero, .nm-plan, .nm-tiles > .nm-tile > small + .nm-big) + .nm-cost-r
@@ -6052,20 +6052,25 @@
   // Settings' status line clears itself (#123, the owner's answer): STATUS_CLEAR_MS after its last change the line is taken away
   // at once, with no motion, and the slot is today's empty line again. Its words are only removed, so a screen reader, which
   // heard the line once as it was written, hears nothing then. The count runs on the page's clock (Date.now) and waits while the
-  // pointer is on the line or the window is hidden, so a line is not missed; a new line starts it again, every line alike, a
-  // refusal too; leaving Settings ends it (stopStatusClear). While the line shows, #main keeps the bar's height (--pin-h), which
-  // each look's scroll padding reads, so a control Tab or focus() scrolls to stays above the bar however many lines it takes.
+  // pointer, moved onto the line, rests there or the window is hidden, so a line is not missed; a new line starts it again, every
+  // line alike, a refusal too; leaving Settings ends it (stopStatusClear). While the line shows, #main keeps the bar's height
+  // (--pin-h), which each look's scroll padding reads, so a control Tab or focus() scrolls to stays above the bar however many
+  // lines it takes, and the control a change came from is scrolled above the bar its line raises (keepStatusOffControl).
   var STATUS_CLEAR_MS = 6000;
   var STATUS_STEP_MS = 500;                      // how often the count looks; a longer gap (a PC asleep) counts as two looks
-  var statusCount = { timer: 0, shown: 0, at: 0, room: null, roomOf: null };
+  var statusCount = { timer: 0, shown: 0, at: 0, room: null, roomOf: null, from: null, pointerOn: false, pointerOf: null };
 
-  /* A line was written into el: the count starts again, and #main keeps the line's height from now on. */
+  /* A line was written into el: the count starts again (not held by a pointer until it moves onto the line), #main keeps the
+   * line's height from now on, and the control in use is kept out from under the bar. */
   function startStatusClear(el) {
     window.clearTimeout(statusCount.timer);
     statusCount.shown = 0;
     statusCount.at = Date.now();
+    statusCount.pointerOn = false;
     statusCount.timer = window.setTimeout(countStatus, STATUS_STEP_MS);
     watchStatusRoom(el);
+    watchStatusPointer(el);
+    keepStatusOffControl(el);
   }
 
   /* One look of the count: the time since the last look counts unless the window is hidden or the pointer is on the line. */
@@ -6076,7 +6081,7 @@
       return;
     }
     var now = Date.now();
-    if (document.visibilityState !== "hidden" && !el.matches(":hover")) {
+    if (document.visibilityState !== "hidden" && !statusCount.pointerOn) {
       statusCount.shown += Math.min(Math.max(now - statusCount.at, 0), 2 * STATUS_STEP_MS);
     }
     statusCount.at = now;
@@ -6087,12 +6092,18 @@
     S.status = { html: "", lang: "", error: false };
     writeHtmlLine(el, { html: "", lang: "" });
     el.className = "nm-status";
+    if (statusCount.roomOf === el) {
+      keepStatusRoom(el);                         // the scroll padding goes with the bar, at once
+    }
   }
 
   /* Settings left: the count ends, the page keeps no line and #main no bar's height. */
   function stopStatusClear() {
     window.clearTimeout(statusCount.timer);
     statusCount.timer = 0;
+    statusCount.from = null;
+    statusCount.pointerOn = false;
+    statusCount.pointerOf = null;
     S.status = { html: "", lang: "", error: false };
     if (statusCount.room) {
       statusCount.room.disconnect();
@@ -6131,6 +6142,54 @@
     } else {
       main.style.removeProperty("--pin-h");
     }
+  }
+
+  /* The control a change or a press on Settings came from: the one the bar its line raises keeps clear of when the focus is not
+   * in #main (a save that answers after the focus moved on). */
+  function noteStatusFrom(control) {
+    statusCount.from = control && control.nodeType === 1 ? control : null;
+  }
+
+  /* Each line written: #main takes the bar's height at once (not at the observer's next turn), then the control in use (the
+   * focused one in #main, else the one the change came from; a switch by its whole switch), if the bar covers it, is scrolled
+   * just above the bar at once (block nearest: #main's scroll padding is the bar's height and 8 px). A change made at the
+   * window's foot leaves its control in view, for the keyboard and for the pointer's next press. Once a write: a later resize
+   * or wrap scrolls nothing. A control taller than the room above the bar cannot be cleared. */
+  function keepStatusOffControl(el) {
+    if (statusCount.roomOf !== el) {                    // no ResizeObserver: no page laid out to read
+      return;
+    }
+    keepStatusRoom(el);
+    var main = el.parentNode;
+    var used = document.activeElement;
+    if (!used || used === main || !main.contains(used)) {
+      used = statusCount.from;
+    }
+    if (!used || !main.contains(used) || el.contains(used)) {
+      return;
+    }
+    var shown = used.closest(".nm-toggle") || used;
+    var box = shown.getBoundingClientRect(), bar = el.getBoundingClientRect();
+    if (box.bottom > bar.top + 0.5 && box.top < bar.bottom - 0.5) {
+      shown.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  }
+
+  /* The pointer holds the count only once it has moved onto the line: a bar laid out under a resting pointer matches :hover
+   * with no move (as main.fx-quiet knows), and would hold a line nobody pointed at. A new line starts unheld. */
+  function watchStatusPointer(el) {
+    if (statusCount.pointerOf === el || !el.addEventListener) {
+      return;
+    }
+    statusCount.pointerOf = el;
+    el.addEventListener("pointermove", function (event) {
+      if (event.movementX || event.movementY) {
+        statusCount.pointerOn = true;
+      }
+    }, { passive: true });
+    el.addEventListener("pointerleave", function () {
+      statusCount.pointerOn = false;
+    }, { passive: true });
   }
 
   /* An inline message under a setting, with the field marked invalid for assistive technology. */
@@ -6302,6 +6361,7 @@
 
   function settingsChange(event) {
     var el = event.target;
+    noteStatusFrom(el);
     if (el.getAttribute && el.hasAttribute("data-quiet")) {
       quietChange(el);
       return;
@@ -6361,6 +6421,7 @@
     if (!target) {
       return;
     }
+    noteStatusFrom(target);
     if (target.hasAttribute("data-theme-id")) {
       var t = findTheme(target.getAttribute("data-theme-id"));
       if (t) {

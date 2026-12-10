@@ -80,6 +80,9 @@
  *   statusPinOver()    #123 (critic 9): what is drawn over the line's box (elementsFromPoint, every part of #main hit-testable
  *                      for the reading), and each part of #main whose z-index puts it in the line's stacking layer
  *   statusPinClock(ms) #123: the page's held clock (Date.now) moved on by ms, as the line's count reads it
+ *   statusPinFoot(s)   #123's review: s "prepare": a switch scrolled to #main's visible foot (no line showing) and the control
+ *                      before it focused (no scroll), for Tab; "focus": the switch itself focused (no scroll); "read": its
+ *                      switch against the line's box, what is drawn at its box's centre, the focus, whether it is checked
  *
  * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(), and the guard boxes' test guardStress();
  * #101's read readWords(), wordHosts(), metaRows(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and
@@ -1774,4 +1777,66 @@ function statusPinClock(ms) {
 
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { statusPinOver: statusPinOver, statusPinClock: statusPinClock });
+}
+
+/* #123's review: a switch changed at #main's visible foot, before any line shows. step "prepare" (or "focus"): the switch kept
+ * from the last call, else the first of a few switches whose saves change nothing else on the page, scrolled so its switch
+ * ends 4 px above #main's visible bottom (one #main cannot scroll there is passed over); then the control before it in #main
+ * focused without a scroll, for a Tab to reach it ("focus": the switch itself). Gives its key, its box's centre (where a
+ * pointer clicks it), where a pointer can rest on the bar to come (rest), whether it is checked. "read": the switch against
+ * the line's box (clear: its bottom at the line's top or above, 0.5 px; inView: its top in #main's visible part), what is
+ * drawn at its box's centre (onBox: the switch), whether it has the focus and is checked, and whether the line matches
+ * :hover. */
+function statusPinFoot(step) {
+  var main = document.getElementById("main");
+  var line = document.getElementById("set-status");
+  if (!main || !line) { return null; }
+  var r1 = function (v) { return Math.round(v * 10) / 10; };
+  var name = function (el) {
+    if (!el) { return null; }
+    if (el.id) { return "#" + el.id; }
+    var cls = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).join(".") : "";
+    return el.tagName.toLowerCase() + cls;
+  };
+  var visible = function () {
+    var top = main.getBoundingClientRect().top + main.clientTop;
+    return { top: top, bottom: top + main.clientHeight };
+  };
+  var boxOf = function (sw) { var t = sw.closest(".nm-toggle"); return t.querySelector(".box") || t; };
+  if (step === "prepare" || step === "focus") {
+    var all = Array.prototype.filter.call(main.querySelectorAll('input:not([type="hidden"]), select, textarea, button, a[href], summary, [tabindex]:not([tabindex="-1"])'),
+      function (el) { return !el.disabled && !line.contains(el) && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden"; });
+    var keys = ["taskbar_text_fx", "taskbar_transparent_bg", "hide_floating_in_fullscreen", "float_text_fx", "float_transparent_bg"];
+    var candidates = (window.__statusPinFoot ? [window.__statusPinFoot] : []).concat(keys.map(function (k) {
+      return main.querySelector('.nm-toggle input[type="checkbox"][data-key="' + k + '"]');
+    }));
+    for (var i = 0; i < candidates.length; i++) {
+      var sw = candidates[i];
+      if (!sw || sw.disabled || all.indexOf(sw) < 1) { continue; }
+      var t = sw.closest(".nm-toggle"), v = visible();
+      main.scrollTop += t.getBoundingClientRect().bottom - (v.bottom - 4);
+      var r = t.getBoundingClientRect();
+      if (Math.abs(r.bottom - (v.bottom - 4)) > 1 || r.top < v.top + 40) { continue; }
+      window.__statusPinFoot = sw;
+      (step === "focus" ? sw : all[all.indexOf(sw) - 1]).focus({ preventScroll: true });
+      var b = boxOf(sw).getBoundingClientRect(), mr = main.getBoundingClientRect();
+      return { found: true, key: sw.getAttribute("data-key"), x: r1((b.left + b.right) / 2), y: r1((b.top + b.bottom) / 2),
+        rest: { x: r1((mr.left + mr.right) / 2), y: r1(v.bottom - 10) }, checked: sw.checked, scrollTop: main.scrollTop };
+    }
+    return { found: false };
+  }
+  var kept = window.__statusPinFoot;
+  if (!kept) { return { found: false }; }
+  var toggle = kept.closest(".nm-toggle"), box = boxOf(kept);
+  var tr = toggle.getBoundingClientRect(), br = box.getBoundingClientRect(), bar = line.getBoundingClientRect(), vis = visible();
+  var hit = document.elementFromPoint((br.left + br.right) / 2, (br.top + br.bottom) / 2);
+  var shows = line.textContent !== "";
+  return { key: kept.getAttribute("data-key"), top: r1(tr.top), bottom: r1(tr.bottom), barTop: shows ? r1(bar.top) : null,
+    visTop: r1(vis.top), visBottom: r1(vis.bottom), clear: !shows || tr.bottom <= bar.top + 0.5, inView: tr.top >= vis.top - 0.5,
+    onBox: !!hit && toggle.contains(hit), hit: name(hit), focused: document.activeElement === kept, checked: kept.checked,
+    hovered: line.matches(":hover"), stored: line.textContent, scrollTop: main.scrollTop };
+}
+
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { statusPinFoot: statusPinFoot });
 }

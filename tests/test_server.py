@@ -5699,6 +5699,16 @@ def probe(window):
             time.sleep(0.4)
             clear["after"] = at("top")
             results.append({"clear": clear})
+            # #123's review: the line cleared, a switch scrolled to #main's visible foot, focused and changed as Space does: its
+            # line's bar must not cover it
+            foot = ask(window, "statusPinFoot('focus')") or {"found": False}
+            if foot.get("found"):
+                ask(window, "statusPinSaved(true)")
+                window.evaluate_js("window.__statusPinFoot.click()")
+                foot["saved"] = wait_for(window, "statusPinSaved(false)", 15)
+                time.sleep(0.3)
+                foot["after"] = ask(window, "statusPinFoot('read')")
+            results.append({"foot": foot})
         elif MODE == "run":
             for page in PAGES:
                 settled = open_page(window, page)
@@ -7147,6 +7157,28 @@ def status_pin_clear_problems(where: str, empty: dict[str, Any], c: dict[str, An
     return problems
 
 
+def status_pin_foot_problems(where: str, f: dict[str, Any]) -> list[str]:
+    """#123's review (page_probe.js's judgePinFoot, as a real web view can do it): a switch scrolled to #main's visible foot
+    with no line showing, focused and changed (click(), the focus kept): once its line is written, the switch is clear of the
+    bar and in view, drawn at its box's centre, changed, and keeps the focus."""
+    if not f.get("found"):
+        return [f"{where}: no switch could be scrolled to #main's foot"]
+    a = f.get("after") or {}
+    if not f.get("saved") or not a.get("stored"):
+        return [f"{where}: no line after {f['key']} was changed"]
+    problems = []
+    if not a["clear"] or not a["inView"]:
+        problems.append(f"{where}: {f['key']} {'above the visible part' if a['clear'] else 'under the line'} after its change (its "
+                        f"switch {a['top']}-{a['bottom']} px, the line's top {a['barTop']} px)")
+    if not a["onBox"]:
+        problems.append(f"{where}: {a['hit']} drawn at the centre of {f['key']}'s box after its change")
+    if a["checked"] == f["checked"]:
+        problems.append(f"{where}: {f['key']} not changed")
+    if not a["focused"]:
+        problems.append(f"{where}: {f['key']} lost the focus")
+    return problems
+
+
 def status_pin_problems(look: str, lang: str, results: list[dict[str, Any]], record: dict[str, Any],
                         notes: list[str] | None = None) -> list[str]:
     """What the "pin" probe read of Settings' status line (#123; page_probe.js's pin step judges the same readings): before a
@@ -7234,11 +7266,14 @@ def status_pin_problems(look: str, lang: str, results: list[dict[str, Any]], rec
     first = views[0]["empty"]
     if first:
         problems += status_pin_clear_problems(f"{look} {lang} {'%dx%d' % tuple(clears[0]['size'])}: the clear", first, clears[0])
-    return problems
+    foots = [r["foot"] for r in results if "foot" in r]
+    if len(foots) != 1:
+        return problems + [f"{look} {lang}: the probe read {len(foots)} changes at the foot"]
+    return problems + status_pin_foot_problems(f"{look} {lang} {'%dx%d' % tuple(clears[0]['size'])}: the foot", foots[0])
 
 
 def status_pin_reading(**changes: Any) -> dict[str, Any]:
-    """A made-up statusPin() reading of a saved line that passes (Nostromo, the default window at 100 %), with changes."""
+    """A made-up statusPin() reading of a saved line that passes (nostromo, the default window at 100 %), with changes."""
     r: dict[str, Any] = {
         "vw": 1184, "vh": 741, "dpr": 1, "scrollTop": 0, "scrollHeight": 2998, "clientHeight": 620, "visTop": 104, "visBottom": 724,
         "padBottom": 12, "scrollPadBottom": "42px", "box": {"top": 690.61, "bottom": 724, "left": 222, "right": 1160, "h": 33.39,
@@ -7257,8 +7292,9 @@ def test_the_status_pin_judge_finds_a_line_out_of_view() -> None:
     drawn over it or raised into its layer (critic 9), its words moved at the end, the page taller or shorter by over 2 px
     (critic 1), the cards moved, the empty line's style not the record's (English), the bar not opaque, a long line past the
     bar, a Tab target under the bar or above the page or none found, an animation seen, its words or case or role changed,
-    and the clear late, early or leaving another page than the empty one: one problem each. A reading of no line fails, and a
-    Tab with no control that fits above the bar is a note."""
+    the clear late, early or leaving another page than the empty one, and a switch changed at #main's foot left under the bar,
+    drawn over, unchanged or without the focus (#123's review): one problem each. A reading of no line fails, and a Tab with
+    no control that fits above the bar is a note."""
     record = json.loads(STATUS_LINE_RECORD.read_text(encoding="utf-8"))
     view = record["views"]["nostromo|1200x780|100"]
     end_words = {"top": 697, "bottom": 712, "h": 15, "inTop": 2965 + view["shown"]["words"]["inSlot"], "inBottom": 2980}
@@ -7280,7 +7316,10 @@ def test_the_status_pin_judge_finds_a_line_out_of_view() -> None:
             v["empty"]["lastCard"] = 400
         clear = {"size": OVERFLOW_SIZES[0], "ticks": 7, "at5": "Saved float text fx", "shown": status_pin_reading(fx=[]),
                  "after": dict(empty, fx=[])}
-        return json.loads(json.dumps([*views, {"clear": clear}]))                # each reading its own
+        foot = {"found": True, "key": "taskbar_text_fx", "checked": True, "saved": True,
+                "after": {"key": "taskbar_text_fx", "top": 670, "bottom": 690, "barTop": 698, "clear": True, "inView": True,
+                          "onBox": True, "hit": "span.box", "focused": True, "checked": False, "stored": "Saved taskbar text fx"}}
+        return json.loads(json.dumps([*views, {"clear": clear}, {"foot": foot}]))  # each reading its own
 
     def judge(results: list[dict[str, Any]], lang: str = "en") -> list[str]:
         sizes = {"1200x780", "1060x640", "720x480"}
@@ -7323,6 +7362,12 @@ def test_the_status_pin_judge_finds_a_line_out_of_view() -> None:
         ("moved as it cleared", lambda rs: rs[3]["clear"]["after"].update(fx=["animationstart:fade@set-status"])),
         ("scroll padding 12px with a 33.39 px bar", lambda rs: rs[3]["clear"]["shown"].update(scrollPadBottom="12px")),
         ("scroll padding auto with a 33.39 px bar", lambda rs: rs[3]["clear"]["shown"].update(scrollPadBottom="auto")),
+        ("taskbar_text_fx under the line after its change", lambda rs: rs[4]["foot"]["after"].update(clear=False, top=710, bottom=730)),
+        ("#set-status drawn at the centre of taskbar_text_fx's box", lambda rs: rs[4]["foot"]["after"].update(onBox=False, hit="#set-status")),
+        ("taskbar_text_fx not changed", lambda rs: rs[4]["foot"]["after"].update(checked=True)),
+        ("taskbar_text_fx lost the focus", lambda rs: rs[4]["foot"]["after"].update(focused=False)),
+        ("no switch could be scrolled to #main's foot", lambda rs: rs[4].update(foot={"found": False})),
+        ("the probe read 0 changes at the foot", lambda rs: rs.pop(4)),
     ]
     for words, change in one:
         found = bad(change)
@@ -7337,6 +7382,7 @@ def test_the_status_pin_judge_finds_a_line_out_of_view() -> None:
     fits[2]["longTab"] = {"found": False, "tried": 41, "skipped": 41}
     assert status_pin_problems("nostromo", "fr", fits, record, notes) == [] and any("no control fits" in n for n in notes)
     assert 'MODE == "pin"' in _PAGE_PROBE and "statusPinClock(1000)" in _PAGE_PROBE and "statusPinFocus('focus')" in _PAGE_PROBE
+    assert "statusPinFoot('focus')" in _PAGE_PROBE and "statusPinFoot('read')" in _PAGE_PROBE
 
 
 @ui_only
@@ -7348,7 +7394,8 @@ def test_settings_status_line_stays_in_view_in_the_real_web_view(tmp_path: Path,
     floating widget's text effect switched twice) stays in view at the page's top and middle as a bar on #main's bottom edge,
     sits where today's sat at the end, covers nothing there, moves no card and keeps the page's height; a control scrolled
     under it and focused as Tab does stays clear of it, with one line and with a 4-line line; it clears once the page's held
-    clock has moved on 6 s, leaving the empty page (status_pin_problems). English's empty line is the record's
+    clock has moved on 6 s, leaving the empty page (status_pin_problems); then a switch at #main's visible foot, changed with
+    the focus on it, stays clear of the bar its line raises (#123's review). English's empty line is the record's
     (status_line_english.json). The page's clock is held (held_server), so the line stays while it is read."""
     server, settings = held_server(tmp_path, monkeypatch, look, lang)
     server.start()

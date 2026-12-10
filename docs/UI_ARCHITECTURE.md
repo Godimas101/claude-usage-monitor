@@ -1540,7 +1540,12 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `--pin-h`. The real-web-view tests gain `test_settings_status_line_stays_in_view_in_the_real_web_view` (every look in
   English, the pseudo-locale and French, at the machine's display scaling: the same readings, Tab done by `focus()`, which
   scrolls as Tab does, then the held clock moved on until the line clears; `status_pin_problems`, which
-  `test_the_status_pin_judge_finds_a_line_out_of_view` holds without a window).
+  `test_the_status_pin_judge_finds_a_line_out_of_view` holds without a window). #123's review adds the stand-in's `pin-foot`
+  step (run by `--steps pin`, or alone): in every look and language at 1200 x 780 and 720 x 480, a switch at `#main`'s
+  visible foot changed with Tab then Space and with a click is clear of the bar its line raises and drawn at its box's
+  centre, and the line clears 6 s on though the pointer rests on the bar; the node tests of a resting pointer, a late look
+  (a hidden or sleeping window) and the control kept clear (`statusClear`); and the real-web-view test's switch changed
+  at the foot (`statusPinFoot()`).
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95
   and Gates since #96) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating
@@ -2118,22 +2123,29 @@ default browser instead, and the exit code says so (below).
   words, so the line that answers a change is in view wherever Settings is scrolled. Each look's sheet makes
   `#set-status:not(:empty)` sticky at `#main`'s bottom edge; until a line shows, Settings is the page it was (the empty line
   is untouched). The bar is an opaque band in the look's base colour (`--crt`, `--nc-bg-0`, `--g-layer`) with a 1 px hairline
-  above it: it hides what scrolls under it, Nostromo's grid and Night City's glow included, and at the end of the page the
+  above it: it hides what scrolls under it, `nostromo`'s grid and `night_city`'s glow included, and at the end of the page the
   hairline now shows above the line too. Its words, case and place at the end are as before: its margins take back its
   padding, `flex: none` keeps it from shrinking under its words, and its bottom padding is `#main`'s (`--pin-b`, set beside
   each of `#main`'s bottom paddings, held equal by a test), so the bar reaches the edge. It has no z-index: it is `#main`'s
-  last part, and nothing in a card sets a z-index outside the card's own stacking context (Night City's corner marks sit
+  last part, and nothing in a card sets a z-index outside the card's own stacking context (`night_city`'s corner marks sit
   in the card's, which its `clip-path` makes), measured in every look; no pointer state raises anything. While it shows,
   `app.js` keeps the bar's height on `#main` (`--pin-h`, from a ResizeObserver on the line's border box), which each look's
   `scroll-padding-bottom` reads with 8 px more, so a control Tab or `focus()` reaches stays above the bar however many lines
-  the line takes; PageDown and Space page by that much less. A fixed scroll padding cannot do it: one tall enough for a
+  the line takes; PageDown and Space page by that much less. Each time a line is written, `app.js` also sets `--pin-h` at
+  once and, if the bar covers the control in use (the focused one in `#main`, else the one the change or press came from; a
+  switch by its whole switch), scrolls it just above the bar (`keepStatusOffControl`: `scrollIntoView`, nearest, instant):
+  a change made at the window's foot leaves its control in view, not under the bar, for the keys and the pointer (it moves
+  up by about the bar's height). Once a write: a later resize or wrap scrolls nothing. A fixed scroll padding in place of
+  `--pin-h` fails: one tall enough for a
   4-line line leaves too little page at 720 x 480 at 125 and 150 % (measured). Where every control is taller than the room
   left above the bar (a long line in the smallest window at 150 %), none can be kept clear. Nothing slides in, with or
   without reduced motion. The line clears itself (the owner's answer): `STATUS_CLEAR_MS` (6 s) after its last change it
   is taken away at once and the slot is the empty line again (`S.status` with it); a new line starts the count again,
   every line alike, a refusal too; the count runs on the page's clock (`Date.now`, looked at every `STATUS_STEP_MS`, a
-  slow look counting one second at most) and waits while the pointer is on the line or the window is hidden; leaving
-  Settings ends it. A screen reader hears each line once, as it is written (`role="status"`, `aria-live="polite"`), and
+  slow look counting one second at most) and waits while the window is hidden or the pointer, once it has moved onto the
+  line, rests there (a bar laid out under a resting pointer matches `:hover` with no move and does not hold the line; a
+  new line starts unheld); leaving Settings ends it. A screen reader hears each line once, as it is written
+  (`role="status"`, `aria-live="polite"`), and
   nothing as it clears: its words are only removed. The bar's share of `#main`'s visible part, one line (the stand-in's
   long refusal, 4 lines, 5 in some looks at 720 x 480 at 125 and 150 %): at the default window about 5 % (11-12 %) at 100 %
   display scaling, 7-8 % (16-18 %) at 125 % and 9-10 % (21-22 %) at 150 %; at 720 x 480, 11-12 % (25-27 %), 15-19 %

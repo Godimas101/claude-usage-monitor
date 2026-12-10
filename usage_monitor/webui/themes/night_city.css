@@ -544,7 +544,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
    look's base colour with a hairline above it; its words, case and place as before. Its margins take back its padding
    (flex: none keeps it from shrinking under its words). Its bottom padding is #main's (--pin-b, set beside each of #main's
    bottom paddings), so the bar reaches the page's bottom edge. A control Tab or focus() scrolls to stays above the bar:
-   #main's scroll padding is the bar's own height (--pin-h, which app.js keeps while the line shows). Nothing slides in. */
+   #main's scroll padding is the bar's own height (--pin-h, which app.js keeps while the line shows), and app.js scrolls the
+   control a change came from above the bar its line raises. Nothing slides in. */
 .nm-main { --pin-b: 14px; }
 #set-status:not(:empty) { position: sticky; bottom: calc(-1 * var(--pin-b)); flex: none; margin: -6px 0 calc(-1 * var(--pin-b)); padding: 6px 0 var(--pin-b); background: var(--nc-bg-0); box-shadow: 0 -1px 0 var(--nc-hair); }
 .nm-main:has(> #set-status:not(:empty)) { scroll-padding-bottom: calc(var(--pin-h, 0px) + 8px); }

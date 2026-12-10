@@ -3817,7 +3817,8 @@ async function refreshStale() {
     const P = L.api;
     const line = L.els["#set-status"];
     const main = L.els["#main"];
-    const pg = { L, P, line, main, clock: 0, timers: [], next: 0, writes: [], hovered: false, props: {}, observed: [], disconnects: 0 };
+    const pg = { L, P, line, main, clock: 0, timers: [], next: 0, writes: [], hovered: false, props: {}, observed: [], disconnects: 0,
+      listeners: {}, inMain: [line], scrolls: [] };
     vm.runInContext("Date", L.box).now = () => pg.clock;
     L.box.setTimeout = (fn, ms) => { pg.timers.push({ id: ++pg.next, at: pg.clock + ms, fn }); return pg.next; };
     L.box.clearTimeout = (id) => { pg.timers = pg.timers.filter((t) => t.id !== id); };
@@ -3831,6 +3832,9 @@ async function refreshStale() {
     setAttr("role", "status");
     setAttr("aria-live", "polite");
     line.matches = (sel) => sel === ":hover" && pg.hovered;
+    line.addEventListener = (type, fn) => { (pg.listeners[type] = pg.listeners[type] || []).push(fn); };
+    line.contains = (el) => el === line;
+    main.contains = (el) => pg.inMain.includes(el);
     line.parentNode = main;
     line.getBoundingClientRect = () => ({ top: 400, bottom: 437.39, height: 37.39 });
     main.style = { setProperty: (k, v) => { pg.props[k] = v; }, removeProperty: (k) => { delete pg.props[k]; } };
@@ -3852,6 +3856,8 @@ async function refreshStale() {
     }
     pg.clock = end;
   };
+  // an event on the line, as the page's listeners on it get it
+  const fire = (pg, type, event) => { (pg.listeners[type] || []).forEach((fn) => fn(Object.assign({ type }, event || {}))); };
   const saved = (pg) => pg.P.setStatus(pg.P.tHtmlLine("settings.status.saved", { setting: pg.P.inLine(pg.P.settingLine("float_text_fx")) }), false);
   const refused = (pg) => pg.P.setStatus(pg.P.tHtmlLine("settings.status.not_saved", { reason: "HTTP 502" }), true);
   // when the line was emptied after it was last written (ms on the page's clock), or null
@@ -3886,7 +3892,8 @@ async function refreshStale() {
     run(pg, 2000);
     result.restart = { at9, after: state(pg), at: clearedAt(pg) };
   }
-  for (const [name, hold, free] of [["hover", (pg) => { pg.hovered = true; }, (pg) => { pg.hovered = false; }],
+  for (const [name, hold, free] of [["hover", (pg) => { pg.hovered = true; fire(pg, "pointermove", { movementX: 3, movementY: 1 }); },
+    (pg) => { pg.hovered = false; fire(pg, "pointerleave"); }],
     ["hidden", (pg) => { pg.L.box.document.visibilityState = "hidden"; }, (pg) => { pg.L.box.document.visibilityState = "visible"; }]]) {
     // the pointer on the line (or the window hidden) from 1 s to 21 s: the count waits, then goes on where it was
     const pg = clearPage(FORMS_ENGLISH);
@@ -3948,6 +3955,90 @@ async function refreshStale() {
     run(pg, 7000);
     pg.observed.forEach((o) => o.fn());
     result.room = { observed, shown, after: pg.props["--pin-h"] || null, disconnects: pg.disconnects };
+  }
+  {
+    // #123's review: a pointer resting where the bar is laid out (it matches :hover, the boundary events come, and a move of
+    // nothing) from 1 s: the count goes on, the line clears 6 s after it was written. And a pointer moved onto a line holds it,
+    // but a new line written under it starts unheld: it clears 6 s after it was written
+    const resting = clearPage(FORMS_ENGLISH);
+    saved(resting);
+    run(resting, 1000);
+    resting.hovered = true;
+    ["pointerover", "pointerenter", "mouseover", "mouseenter"].forEach((type) => fire(resting, type));
+    fire(resting, "pointermove", { movementX: 0, movementY: 0 });
+    run(resting, 20000);
+    const rewritten = clearPage(FORMS_ENGLISH);
+    saved(rewritten);
+    run(rewritten, 1000);
+    rewritten.hovered = true;
+    fire(rewritten, "pointermove", { movementX: 0, movementY: -2 });
+    run(rewritten, 3000);
+    const held = state(rewritten);
+    refused(rewritten);
+    run(rewritten, 7000);
+    result.resting = { hovered: resting.line.matches(":hover"), after: state(resting), at: clearedAt(resting) };
+    result.rewritten = { held, after: state(rewritten), at: clearedAt(rewritten) };
+  }
+  {
+    // #123's review: a late look. The window hidden 1 s after a line, one look while hidden, then the next look 60 s late as the
+    // window shows (a hidden page's timers are slowed); and a PC asleep an hour from 1 s after a line: the late look counts a
+    // second at most
+    const late = (hide, by) => {
+      const pg = clearPage(FORMS_ENGLISH);
+      saved(pg);
+      run(pg, 1000);
+      if (hide) {
+        pg.L.box.document.visibilityState = "hidden";
+        run(pg, 500);
+      }
+      const lateAt = pg.clock + by;
+      pg.timers.forEach((t) => { t.at = lateAt; });
+      pg.clock = lateAt - 1;
+      pg.L.box.document.visibilityState = "visible";
+      run(pg, 1);
+      const atLate = state(pg);
+      run(pg, 3000);
+      const at3 = state(pg);
+      run(pg, 6000);
+      return { lateAt, atLate, at3, after: state(pg), at: clearedAt(pg) };
+    };
+    result.late = { hidden: late(true, 60000), asleep: late(false, 3600000) };
+  }
+  {
+    // #123's review: the control in use kept clear of the bar its line raises (the bar's box 400-437.39 px). A switch (its box
+    // under the bar at 410-430 px, or clear of it at 300-320 px) focused in #main; the focus outside #main and a button pressed
+    // under the bar first; neither. Each scroll asked: of what, how, and #main's --pin-h then. Then the observer's turn (a
+    // resize) and a second line
+    const offPage = () => {
+      const pg = clearPage(FORMS_ENGLISH);
+      pg.L.box.document.activeElement = pg.L.box.document.body;
+      return pg;
+    };
+    const control = (pg, name, top, button) => {
+      const box = { getBoundingClientRect: () => ({ top, bottom: top + 20, height: 20 }),
+        scrollIntoView: (opts) => { pg.scrolls.push({ of: name, opts, room: pg.props["--pin-h"] || null }); } };
+      const el = button ? Object.assign(box, { nodeType: 1, hasAttribute: () => false, getAttribute: () => null })
+        : { nodeType: 1, closest: (sel) => (sel === ".nm-toggle" ? box : null) };
+      el.closest = button ? (sel) => (sel === "button" ? el : null) : el.closest;
+      pg.inMain.push(el);
+      return el;
+    };
+    const focused = (top) => {
+      const pg = offPage();
+      pg.L.box.document.activeElement = control(pg, "switch", top, false);
+      saved(pg);
+      const first = pg.scrolls.slice();
+      pg.observed.forEach((o) => o.fn());
+      const resized = pg.scrolls.length - first.length;
+      refused(pg);
+      return { scrolls: first, resized, again: pg.scrolls.length - first.length - resized };
+    };
+    const pressed = offPage();
+    pressed.P.settingsClick({ target: control(pressed, "button", 420, true) });
+    saved(pressed);
+    const none = offPage();
+    saved(none);
+    result.offControl = { under: focused(410), clear: focused(300), pressed: pressed.scrolls, none: none.scrolls };
   }
   out.statusClear = result;
 }

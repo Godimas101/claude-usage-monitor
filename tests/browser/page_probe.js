@@ -222,6 +222,12 @@
 //           with motion on, the clock moved on a second at a time (statusPinClock): still there after 5 s, gone after 6 to
 //           10, the empty page again (the line's style, the page's height, the cards, #main's scroll padding) and nothing
 //           moving as it clears; and once a language with the pointer on the bar: it stays 8 s, then clears.
+//   pin-foot (#123's review; run by --steps pin too, or alone) Settings in each language and look at 1200 x 780 and 720 x 480
+//           (100 %, reduced motion), no line showing: a switch scrolled to #main's visible foot, changed with Tab then Space
+//           (the pointer resting where the bar appears), then, the line cleared, with a click of the pointer, which stays where
+//           it clicked. After each line: the switch clear of the bar and in view, drawn at its box's centre (not the bar),
+//           changed, the focus kept (Tab); then the line clears 6 to 10 s of the page's clock after it was written though the
+//           pointer rests on the bar (it never moved onto it), and the switch ends as it was.
 //
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
@@ -2523,7 +2529,7 @@ async function pinThemeView(browser, server, lang, look) {
 /* The owner's answer to Q1: the line clears itself. Its count runs on the page's clock (Date.now), which the stand-in holds:
  * the line stays put while the other readings are taken. Here, Settings with motion on in the first window at 100 %: the
  * empty page read, a real save (the bar's height then in #main's scroll padding), then the page's clock moved on a second at a
- * time (statusPinClock) with the page's own timers running between. hover: the pointer on the bar first, 8 s that do not
+ * time (statusPinClock) with the page's own timers running between. hover: the pointer moved onto the bar first, 8 s that do not
  * count, then the pointer off it. */
 async function pinClear(browser, server, lang, look, hover) {
   const where = `pin/${lang}/${look}/clear` + (hover ? ' with the pointer on the bar' : '');
@@ -2536,7 +2542,7 @@ async function pinClear(browser, server, lang, look, hover) {
     const shown = await pinAt(page, 'top');
     const seen = { empty, shown, held: null, ticks: 0 };
     if (hover) {
-      await page.mouse.move((shown.box.left + shown.box.right) / 2, (shown.box.top + shown.box.bottom) / 2);
+      await page.mouse.move((shown.box.left + shown.box.right) / 2, (shown.box.top + shown.box.bottom) / 2, { steps: 4 });   // moved onto it
       for (let i = 0; i < 8; i++) { await tick(); }
       seen.held = await words();
       await page.mouse.move(1, 1);
@@ -2611,6 +2617,86 @@ function writePinRecord() {
   const views = Object.keys(pinMade).sort().map((key) => ' ' + JSON.stringify(key) + ': ' + JSON.stringify(pinMade[key]));
   fs.writeFileSync(file, '{"_about": ' + JSON.stringify(about) + ',\n"views": {\n' + views.join(',\n') + '\n}}\n');
   console.log('status line record written: ' + file + ' (' + Object.keys(pinMade).length + ' views)');
+}
+
+// ── step pin-foot: a change at the window's foot keeps its switch clear of the bar (#123's review) ─────────────────────
+
+const PIN_FOOT_SIZES = [SIZES[0], SIZES[SIZES.length - 1]];
+
+/* The page's held clock moved on a second at a time (the page's timers running between) until the line clears or 12 s pass:
+ * whether the line matched :hover first, the seconds it took, and whether it cleared. The pointer is not moved. */
+async function pinFootClear(page) {
+  const words = () => page.evaluate(() => document.getElementById('set-status').textContent);
+  const seen = { hovered: await page.evaluate(() => document.getElementById('set-status').matches(':hover')), ticks: 0 };
+  while (seen.ticks < 12 && (await words())) {
+    await page.evaluate(CHECKS.statusPinClock, 1000);
+    await page.waitForTimeout(600);
+    seen.ticks += 1;
+  }
+  seen.cleared = !(await words());
+  return seen;
+}
+
+/* One change at the foot: way "keys" (Tab, then Space; the pointer resting where the bar appears) or "mouse" (a click at the
+ * switch's box; the pointer stays there). The switch's place before, after the line, and the clear. */
+async function pinFootChange(page, way) {
+  const s = await page.evaluate(CHECKS.statusPinFoot, 'prepare');
+  if (!s || !s.found) { return Object.assign({ found: false }, s || {}); }
+  await page.evaluate(CHECKS.statusPinSaved, true);
+  if (way === 'keys') {
+    await page.mouse.move(s.rest.x, s.rest.y);
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(150);
+    s.before = await page.evaluate(CHECKS.statusPinFoot, 'read');
+    await page.keyboard.press('Space');
+  } else {
+    await page.mouse.click(s.x, s.y);
+  }
+  await page.waitForFunction(CHECKS.statusPinSaved, false, { timeout: 15000 });
+  await page.waitForTimeout(150);
+  s.after = await page.evaluate(CHECKS.statusPinFoot, 'read');
+  s.clear = await pinFootClear(page);
+  return s;
+}
+
+function judgePinFoot(where, way, s) {
+  if (!s.found) { fail(`${where}: ${way}: no switch could be scrolled to #main's foot`); return; }
+  if (way === 'keys' && !(s.before && s.before.focused)) { fail(`${where}: ${way}: Tab did not reach ${s.key}`); return; }
+  const a = s.after;
+  if (!a.stored) { fail(`${where}: ${way}: no line after ${s.key} was changed`); }
+  if (!a.clear || !a.inView) {
+    fail(`${where}: ${way}: ${s.key} ${a.clear ? 'above #main\'s visible part' : 'under the line'} after its change (its switch ${a.top}-${a.bottom} px, the line's top ${a.barTop} px)`);
+  }
+  if (!a.onBox) { fail(`${where}: ${way}: ${a.hit} drawn at the centre of ${s.key}'s box after its change`); }
+  if (a.checked === s.checked) { fail(`${where}: ${way}: ${s.key} not changed`); }
+  if (way === 'keys' && !a.focused) { fail(`${where}: ${way}: ${s.key} lost the focus`); }
+  const c = s.clear;
+  if (!c.hovered) { fail(`${where}: ${way}: the pointer was not resting on the bar`); }
+  if (!c.cleared) { fail(`${where}: ${way}: the line still shows after ${c.ticks} s, the pointer resting on the bar (it never moved onto it)`); }
+  else if (c.ticks < 6 || c.ticks > 10) { fail(`${where}: ${way}: the line cleared after ${c.ticks} s, not 6`); }
+}
+
+/* Settings in a look at each of PIN_FOOT_SIZES: the switch at the foot changed by keys, then by the pointer (back as it was). */
+async function pinFoot(browser, server, lang, look) {
+  for (const size of PIN_FOOT_SIZES) {
+    const where = `pin-foot/${lang}/${look}/${sizeName(size)}`;
+    const { context, page, errors } = await pinOpen(browser, server, look, pinViewport(size, 100), 100, false);
+    try {
+      const seen = {};
+      for (const way of ['keys', 'mouse']) {
+        seen[way] = await pinFootChange(page, way);
+        judgePinFoot(where, way, seen[way]);
+      }
+      if (seen.keys.found && seen.mouse.found && seen.mouse.after && seen.mouse.after.checked !== seen.keys.checked) {
+        fail(`${where}: ${seen.keys.key} did not end as it was`);
+      }
+      result.pin[where] = seen;
+    } catch (e) {
+      fail(`${where}: ${String(e).split('\n')[0]}`);
+    }
+    if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+    await context.close();
+  }
 }
 
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -2748,6 +2834,16 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         }
         reportPin(lang);
         if (RECORD_PIN && lang === 'en') { writePinRecord(); }
+      }
+      if ((STEPS.includes('pin') || STEPS.includes('pin-foot')) && !RECORD_PIN) {     // #123's review
+        result.pin = result.pin || {};
+        const server = await startServer('normal', lang);
+        try {
+          for (const look of LOOKS) { await pinFoot(browser, server, lang, look); }
+        } finally {
+          await stopServer(server);
+        }
+        console.log('pin-foot', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
       }
     }
   } finally {

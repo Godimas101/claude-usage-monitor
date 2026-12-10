@@ -6291,9 +6291,9 @@ def test_the_status_line_record_is_as_its_recorder_made_it() -> None:
 def test_the_status_line_record_is_whole() -> None:
     """#123's record holds every look at every window and scaling (45 views), each with the empty line and the saved line.
     Today's line: in the page's flow after the cards (static, no z-index), as app.js built it (role status, aria-live polite,
-    class nm-status, no lang), as tall as its look's min-height (Nostromo and Night City 14 px, Gates 16 px), below the
+    class nm-status, no lang), as tall as its look's min-height (nostromo and night_city 14 px, gates 16 px), below the
     lowest card and before the page's end. The saved line is the catalog's "Saved {setting}" with the switch's words
-    (SETTING_WORDS.float_text_fx) on one line: shown in capitals where the look sets them, as stored in Gates."""
+    (SETTING_WORDS.float_text_fx) on one line: shown in capitals where the look sets them, as stored in gates."""
     record = STATUS_LINE_RECORD
     assert record["_about"].startswith("Settings' status line (#set-status) in English as the dashboard drew it before #123 "
                                        "(the code at c07f51d, a copy made with git archive)")
@@ -6438,9 +6438,9 @@ def test_a_new_status_line_starts_the_count_again(checks: dict[str, Any]) -> Non
 @ui_only
 @pytest.mark.parametrize("hold", ["hover", "hidden"])
 def test_the_status_lines_count_waits_while_the_pointer_is_on_it_or_the_window_is_hidden(checks: dict[str, Any], hold: str) -> None:
-    """#123: with the pointer on the line (or the window hidden) from 1 s to 21 s after it was written, the line stays the whole
-    time and the count goes on where it stopped once the pointer leaves (or the window shows): the line shows 4.5 s more, and
-    clears 5 to 5.5 s after (6 s in all)."""
+    """#123: with the pointer moved onto the line (or the window hidden) from 1 s to 21 s after it was written, the line stays
+    the whole time and the count goes on where it stopped once the pointer leaves (or the window shows): the line shows 4.5 s
+    more, and clears 5 to 5.5 s after (6 s in all)."""
     seen = checks["statusClear"][hold]
     assert seen["held"]["text"] == seen["freed"]["text"] == "Saved float text fx" and seen["held"]["timers"] == 1
     assert seen["at"] is not None and 21000 + 5000 <= seen["at"] <= 21000 + 5500 and seen["after"]["text"] == "", seen["at"]
@@ -6480,6 +6480,48 @@ def test_main_keeps_the_status_bars_height_while_it_shows(checks: dict[str, Any]
     room = checks["statusClear"]["room"]
     assert room["observed"] == [{"line": True, "opts": {"box": "border-box"}}]
     assert room["shown"] == "38px" and room["after"] is None and room["disconnects"] == 0
+
+
+@ui_only
+def test_a_pointer_resting_where_the_status_bar_appears_does_not_hold_it(checks: dict[str, Any]) -> None:
+    """#123's review: a bar laid out under a pointer that has not moved matches :hover and gets the boundary events (and maybe
+    a move of nothing), but nobody pointed at it: the count goes on and the line clears 6 to 6.5 s after it was written. Only a
+    move onto the line holds it, and a new line written under that pointer starts unheld: it clears 6 to 6.5 s after it."""
+    resting, rewritten = checks["statusClear"]["resting"], checks["statusClear"]["rewritten"]
+    assert resting["hovered"] is True and resting["at"] is not None and 6000 <= resting["at"] <= 6500, resting["at"]
+    assert resting["after"]["text"] == "" and resting["after"]["timers"] == 0
+    assert rewritten["held"]["text"] == "Saved float text fx" and rewritten["held"]["timers"] == 1
+    assert rewritten["at"] is not None and 4000 + 6000 <= rewritten["at"] <= 4000 + 6500, rewritten["at"]
+    assert rewritten["after"]["text"] == "" and rewritten["after"]["cls"] == "nm-status"
+
+
+@ui_only
+@pytest.mark.parametrize("how", ["hidden", "asleep"])
+def test_a_late_look_after_a_hidden_or_sleeping_window_counts_one_second_at_most(checks: dict[str, Any], how: str) -> None:
+    """#123's review: a hidden page's timers are slowed, and a PC asleep runs none: the count's next look can come a minute or an
+    hour late (here 60 s, the window hidden 1 s after the line and one look while hidden; or an hour, the PC asleep from 1 s).
+    That look counts STATUS_STEP_MS twice at most, so the line is not missed: still there at the late look and 3 s after, and
+    cleared 4 to 4.5 s after it (1 s counted before, 1 s for the late look, then the looks on time)."""
+    late = checks["statusClear"]["late"][how]
+    assert late["lateAt"] == (61500 if how == "hidden" else 3601000)
+    assert late["atLate"]["text"] == late["at3"]["text"] == "Saved float text fx" and late["at3"]["timers"] == 1
+    assert late["at"] is not None and 4000 <= late["at"] - late["lateAt"] <= 4500, (late["lateAt"], late["at"])
+    assert late["after"]["text"] == "" and late["after"]["timers"] == 0
+
+
+@ui_only
+def test_the_control_in_use_is_scrolled_clear_of_the_status_bar(checks: dict[str, Any]) -> None:
+    """#123's review: a change made at the window's foot raises a bar over the control just used. Each line written, #main
+    takes the bar's height at once and the control in use, if the bar covers it, is scrolled just above the bar at once
+    (scrollIntoView, nearest, instant: #main's scroll padding is that height): the focused switch in #main by its whole switch;
+    with the focus outside #main, the control the change or press came from. A control clear of the bar is left where it is,
+    nothing is scrolled with nothing in use, and the observer's later turns (a resize) scroll nothing: once a write."""
+    off = checks["statusClear"]["offControl"]
+    how = {"block": "nearest", "inline": "nearest", "behavior": "instant"}
+    assert off["under"]["scrolls"] == [{"of": "switch", "opts": how, "room": "38px"}]
+    assert off["under"]["resized"] == 0 and off["under"]["again"] == 1
+    assert off["pressed"] == [{"of": "button", "opts": how, "room": "38px"}]
+    assert off["clear"] == {"scrolls": [], "resized": 0, "again": 0} and off["none"] == []
 
 
 @ui_only
