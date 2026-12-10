@@ -8928,6 +8928,49 @@ def trial_server(folder: Path, monkeypatch: pytest.MonkeyPatch, look: str, lang:
                        trial_catalogs=trial_test_catalogs if previous == "fr" else None, **options)
 
 
+def trial_answers(server: ApiServer) -> list[tuple[Any, Any]]:
+    """Each answer the page sends ``server``'s trial (POST /api/language/trial), in order: (its action, the phase the trial
+    is in after it). The window tests read these, not the trial's phase once the window has closed: closing the window
+    hides the page, so a counting trial's last answer is "hidden" (its count paused, as the prompt can no longer be seen)."""
+    heard: list[tuple[Any, Any]] = []
+    answer = server.language_trial.answer
+
+    def told(body: Any) -> dict[str, Any]:
+        out = answer(body)
+        heard.append((body.get("action") if isinstance(body, dict) else None, (out.get("trial") or {}).get("phase")))
+        return out
+
+    server.language_trial.answer = told
+    return heard
+
+
+def trial_answer_problems(heard: list[tuple[Any, Any]]) -> list[str]:
+    """What is wrong with the answers a window test's page sent (trial_answers): the first must be "shown", with the
+    countdown then running; after it, only the "hidden" of the window's close (no Keep, no Revert)."""
+    problems = []
+    if not heard or heard[0] != ("shown", "counting"):
+        problems.append(f"the page's first answer was {heard[:1]}, not shown with the countdown running")
+    later = [action for action, _phase in heard[1:] if action != "hidden"]
+    if later:
+        problems.append(f"the page also answered {later}")
+    return problems
+
+
+@pytest.mark.parametrize("heard, fails", [
+    ([("shown", "counting")], False),
+    ([("shown", "counting"), ("hidden", "showing")], False),
+    ([], True),
+    ([("hidden", "showing")], True),
+    ([("shown", "showing")], True),
+    ([("shown", "counting"), ("keep", None)], True),
+    ([("shown", "counting"), ("hidden", "showing"), ("revert", "reverting")], True),
+])
+def test_the_trial_answer_judge_finds_what_it_should(heard: list[tuple[Any, Any]], fails: bool) -> None:
+    """trial_answer_problems, without a window: the first answer "shown" with the countdown running, then only the close's
+    "hidden"."""
+    assert bool(trial_answer_problems(heard)) is fails, trial_answer_problems(heard)
+
+
 def run_trial_probe(server: ApiServer, tmp_path: Path, sizes: list[list[int]]) -> dict[str, Any]:
     """_TRIAL_PROBE in a child process against ``server``; skips where pywebview or WebView2 is missing."""
     env = dict(os.environ, **REAL_PROFILE_ENV, USAGE_MONITOR_APPDATA_DIR=str(tmp_path / "app"))
@@ -9090,16 +9133,16 @@ def test_the_language_prompt_overflows_nothing_in_the_real_web_view(tmp_path: Pa
     languages, the titles in the look's case (trial_problems); and the page said it was shown, and nothing else."""
     server, settings = trial_server(tmp_path, monkeypatch, look, lang)
     settings.update({"reduce_motion": True})
+    heard = trial_answers(server)
     server.start()
     try:
         result = run_trial_probe(server, tmp_path, OVERFLOW_SIZES)
-        view = server.language_trial.view()
     finally:
         server.stop()
         settings.close()
     problems = trial_problems(look, lang, result)
     assert len(result["sizes"]) == len(OVERFLOW_SIZES) and not problems, f"{look}-{lang}: " + "; ".join(problems[:20])
-    assert view is not None and view["phase"] == "counting", view
+    assert not trial_answer_problems(heard), trial_answer_problems(heard)
 
 
 @ui_only
@@ -9116,16 +9159,16 @@ def test_the_language_prompt_waits_for_the_opening_in_the_real_web_view(tmp_path
     server, settings = trial_server(tmp_path, monkeypatch, TRIAL_OPENINGS[theme], "en", catch_boot=True)
     if not motion:
         settings.update({"reduce_motion": True})
+    heard = trial_answers(server)
     server.start()
     try:
         result = run_trial_probe(server, tmp_path, [[1200, 780]])
-        view = server.language_trial.view()
     finally:
         server.stop()
         settings.close()
     problems, unplayed = trial_opening_problems(result, motion)
     assert not problems, f"{theme}: " + "; ".join(problems) + f" (reads: {result['samples'][:40]})"
-    assert view is not None and view["phase"] == "counting", view
+    assert not trial_answer_problems(heard), trial_answer_problems(heard)
     if unplayed:
         pytest.skip("Windows asks for reduced motion here: no opening played, so the prompt alone was judged")
 
