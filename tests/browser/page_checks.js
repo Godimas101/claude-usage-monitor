@@ -73,6 +73,9 @@
  *                      heading and link name each written long, read and put back (stress)
  *   metaRows()         #101: each warning or critical card of a page grid that draws a severity chip after its name: where its
  *                      note (.nm-meta-t) sits against its name
+ *   layout()           #117 and #118: the Overview as laid out: #main's heights, the grid's box and rows, and each card's box
+ *                      and the words of each element in it with words of its own, keyed by its path in the card (the
+ *                      stand-in's alone: its layout step holds it to tests/fixtures/overview_layout_english.json)
  *   gatesTips()        #101: every chart item and tile hovered: its aria-label, data-tip, data-tip-look and the tooltip shown
  *   oneCase()          #101: the page's month and weekday names in #main as Intl writes them and in capitals
  *
@@ -1749,6 +1752,68 @@ function metaRows() {
   return out;
 }
 
+/* #117 and #118: the Overview as it is laid out, which tests/fixtures/overview_layout_english.json records (the stand-in's
+ * layout step): #main's client and scroll heights, the grid's box and rows, and each card of the grid (by its data-card) with
+ * its box and the words of every element in it that has words of its own, each line as high as its line box (as measure()'s
+ * textRect reads them). A chart's texts and words marked aria-hidden count too: they take room. Each element is keyed by its
+ * path in the card, each step its tag, at most two of its classes and its place among its parent's elements (1: the first),
+ * so no two elements share a key. Boxes are [left, top, right, bottom] in px from #main's top left (its scroll added), to
+ * 0.1 px, and the words' fifth number is their lines: {main: [ch, sh], grid, rows, cards: {name: {box, words: {path: [l, t,
+ * r, b, lines]}}}}; null without a grid. */
+function layout() {
+  var main = document.getElementById("main");
+  var grid = main ? main.querySelector(".nm-grid") : null;
+  if (!grid) { return null; }
+  var origin = main.getBoundingClientRect();
+  var dx = main.scrollLeft - origin.left, dy = main.scrollTop - origin.top;
+  var r1 = function (v) { return Math.round(v * 10) / 10; };
+  var box = function (b) { return [r1(b.left + dx), r1(b.top + dy), r1(b.right + dx), r1(b.bottom + dy)]; };
+  var hidden = function (el) {
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      var cs = getComputedStyle(n);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.visibility === "collapse") { return true; }
+    }
+    return false;
+  };
+  var words = function (el) {
+    var r = null, tops = [];
+    var lh = parseFloat(getComputedStyle(el).lineHeight);
+    Array.prototype.forEach.call(el.childNodes, function (n) {
+      if (n.nodeType !== 3 || !n.nodeValue.trim()) { return; }
+      var range = document.createRange();
+      range.selectNodeContents(n);
+      Array.prototype.forEach.call(range.getClientRects(), function (q) {
+        if (q.width <= 0) { return; }
+        if (!tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); }
+        var trim = lh > 0 && q.height > lh ? (q.height - lh) / 2 : 0;
+        var top = q.top + trim, bottom = q.bottom - trim;
+        r = r ? { left: Math.min(r.left, q.left), right: Math.max(r.right, q.right), top: Math.min(r.top, top), bottom: Math.max(r.bottom, bottom) }
+          : { left: q.left, right: q.right, top: top, bottom: bottom };
+      });
+    });
+    return r ? box(r).concat([tops.length]) : null;
+  };
+  var step = function (el) {
+    var cls = Array.prototype.filter.call(el.classList, function (c) { return /^(nm-|mon-|nc-|k$|v$|l$|fc$|t$|d$)/.test(c); }).slice(0, 2);
+    return el.tagName.toLowerCase() + (cls.length ? "." + cls.join(".") : "") + ":" + (Array.prototype.indexOf.call(el.parentElement.children, el) + 1);
+  };
+  var cards = {};
+  Array.prototype.forEach.call(grid.querySelectorAll(":scope > [data-card]"), function (card) {
+    var own = {};
+    Array.prototype.forEach.call(card.querySelectorAll("*"), function (el) {
+      if (el.closest("script, style, .nm-sr") || hidden(el)) { return; }
+      var w = words(el);
+      if (!w) { return; }
+      var path = [];
+      for (var n = el; n !== card; n = n.parentElement) { path.unshift(step(n)); }
+      own[path.join(">")] = w;
+    });
+    cards[card.getAttribute("data-card")] = { box: box(card.getBoundingClientRect()), words: own };
+  });
+  return { main: [main.clientHeight, main.scrollHeight], grid: box(grid.getBoundingClientRect()),
+    rows: getComputedStyle(grid).gridTemplateRows.split(" ").map(function (v) { return r1(parseFloat(v)); }), cards: cards };
+}
+
 /* The boot catchBoot() kept, and whether one began and whether the page asks for reduced motion (no boot plays then). */
 function bootCaught() {
   var state = window.__bootCatch || null;
@@ -2109,3 +2174,4 @@ if (typeof module !== "undefined") {
   Object.assign(module.exports, { ODO_STRESS: ODO_STRESS, ODO_LONG: ODO_LONG, odometer: odometer, sidebar: sidebar });
   Object.assign(module.exports, { navJitter: navJitter, navJitterSeen: navJitterSeen });
 }
+if (typeof module !== "undefined") { module.exports.layout = layout; }        // #117 and #118's layout step

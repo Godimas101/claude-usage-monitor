@@ -24,7 +24,7 @@
 //   --scenarios a,b     the dev server's scenarios the widths step shows (default normal,warning,critical,stale)
 //   --routed a,b        the states the probe makes by answering the page itself (default status-offline,link-lost,
 //                       reports-failed,reports-stale; "none": none)
-//   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift,words by default
+//   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift,words,layout by default
 //   --pages a,b         the pages the steps open (default every one a step has: overview,limits,cost,efficiency,history,
 //                       settings,about, and help: the sign-in help, which #100's steps show on Limits)
 //   --shots all|narrow|none   which views of the widths step are shot (default narrow: the narrowest size; all: every size)
@@ -272,6 +272,16 @@
 //           height never dropping (a sideways scrollbar for a moment), never wider inside than its inner width, the tab
 //           never past its inner edge (jitterProblem).
 //
+// #117 and #118 add the Overview's layout as English drew it before them:
+//   layout  English, the Overview in every look, in the widths step's scenarios and routed states, at 1200 x 780 and
+//           720 x 480 (LAYOUT_SIZES, whatever --sizes says): each card's box, the words of each element in it with words of
+//           its own (layout(), page_checks.js: keyed by its path in the card, each step with its place among its
+//           siblings), the grid's box and rows and #main's heights, each within LAYOUT_TOLERANCE (1 px) of
+//           tests/fixtures/overview_layout_english.json, with the same lines; a card or an element the record has that the
+//           page lacks, or the reverse, fails. LAYOUT_CHANGED names what a ticket moves on purpose (each must move in every
+//           view it names). With --record-layout <file> the step writes its views to <file> in place of judging (refused
+//           once the file exists): run with --repo on a copy of the code at c07f51d (git archive), it made the record.
+//
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
 // Exit code 1 and "VERDICT: FAIL" when any check fails.
@@ -294,7 +304,7 @@ const LANGS = list('langs', 'en,pseudo,fr');
 const SIZES = list('sizes', '1200x780,1060x640,720x480').map((s) => s.split('x').map(Number));
 const SCENARIOS = list('scenarios', 'normal,warning,critical,stale');
 const ROUTED = list('routed', 'status-offline,link-lost,reports-failed,reports-stale');
-const STEPS = list('steps', 'widths,header,clip,caps,record,update,motion,rooms,charts,shift,words');
+const STEPS = list('steps', 'widths,header,clip,caps,record,update,motion,rooms,charts,shift,words,layout');
 const SHOTS = opt('shots', 'narrow');
 const RECORD_CHARTS = opt('record-charts', '');
 const ZONE = opt('zone', 'UTC');
@@ -738,6 +748,143 @@ async function widthsView(browser, server, lang, look, state, routed) {
     if (errors.length) { fail(`widths/${lang}/${look}/${state}/${hash}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
     await context.close();
   }
+}
+
+// ── step layout: the Overview as English laid it out before #117 and #118 ───────────────────────────────────────────
+
+// tests/fixtures/overview_layout_english.json: English's Overview as the code at c07f51d laid it out in this browser (a copy
+// made with git archive, before #117 and #118 changed its rows), every look, the widths step's scenarios and routed states, at
+// LAYOUT_SIZES: made by this step with --record-layout, never re-recorded. There those tickets move only what LAYOUT_CHANGED
+// names.
+const RECORD_LAYOUT = opt('record-layout', '');
+const LAYOUT_FILE = path.join(REPO, 'tests', 'fixtures', 'overview_layout_english.json');
+const LAYOUT_RECORD = !RECORD_LAYOUT && fs.existsSync(LAYOUT_FILE) ? JSON.parse(fs.readFileSync(LAYOUT_FILE, 'utf8')) : null;
+const LAYOUT_SIZES = [[1200, 780], [720, 480]];
+const LAYOUT_TOLERANCE = 1;                   // px a reading may be from the record's
+// What a ticket moves on purpose, each {looks, states ('*' or a list), sizes, part, at, why}: part is 'main', 'grid', 'rows'
+// or a card's name, at '*' (all of the part) or a list of what in the card ('box', or a words key). Each must move by more
+// than LAYOUT_TOLERANCE in every view it names, or the step fails.
+const LAYOUT_CHANGED = [];
+const layoutMade = {};
+
+/* One view's layout against the record's: every reading within LAYOUT_TOLERANCE and the words' lines equal, nothing the
+ * record has missing and nothing it lacks added, but what LAYOUT_CHANGED names here, of which something must have moved.
+ * Returns the largest difference of what it held to the record. */
+function judgeLayout(where, key, got, look, state, size) {
+  const want = LAYOUT_RECORD.views[key];
+  if (!want) { fail(`${where}: the layout record has no view ${key}`); return 0; }
+  if (!got) { fail(`${where}: no Overview grid`); return 0; }
+  const here = LAYOUT_CHANGED.filter((c) => c.looks.includes(look) && (c.states === '*' || c.states.includes(state)) &&
+    c.sizes.includes(sizeName(size)));
+  const named = (part, at) => here.filter((c) => c.part === part && (c.at === '*' || c.at.includes(at)));
+  const moved = new Set();
+  const problems = [];
+  let most = 0;
+  // a reading against the record's: each number within the tolerance, and a words reading's fifth number (its lines) equal
+  const compare = (part, at, a, b, words) => {
+    let off = a.length !== b.length || (words && a[4] !== b[4]) ? Infinity : 0;
+    for (let i = 0; i < (words ? 4 : b.length) && off !== Infinity; i++) { off = Math.max(off, Math.abs(a[i] - b[i])); }
+    const changes = named(part, at);
+    if (changes.length) {
+      if (off > LAYOUT_TOLERANCE) { changes.forEach((c) => moved.add(c)); }
+      return;
+    }
+    if (off > LAYOUT_TOLERANCE) { problems.push(`${part}${at ? ' ' + at : ''} is ${JSON.stringify(a)}, the record's ${JSON.stringify(b)}`); }
+    most = Math.max(most, off);
+  };
+  compare('main', null, got.main, want.main);
+  compare('grid', null, got.grid, want.grid);
+  compare('rows', null, got.rows, want.rows);
+  for (const name of new Set([...Object.keys(want.cards), ...Object.keys(got.cards)])) {
+    const g = got.cards[name], w = want.cards[name];
+    if (!g || !w) { problems.push(`the card ${name} is ${g ? 'not in the record' : 'not on the page'}`); continue; }
+    compare(name, 'box', g.box, w.box);
+    for (const at of new Set([...Object.keys(w.words), ...Object.keys(g.words)])) {
+      if (g.words[at] && w.words[at]) { compare(name, at, g.words[at], w.words[at], true); continue; }
+      if (named(name, at).length) { named(name, at).forEach((c) => moved.add(c)); continue; }
+      problems.push(`${name} ${at} is ${g.words[at] ? 'not in the record' : 'not on the page'}`);
+    }
+  }
+  here.filter((c) => !moved.has(c)).forEach((c) => problems.push(`LAYOUT_CHANGED's ${c.part} (${c.why}) moved nothing here`));
+  problems.slice(0, 5).forEach((p) => fail(`${where}: ${p}`));
+  if (problems.length > 5) { fail(`${where}: and ${problems.length - 5} more readings off the record`); }
+  return +most.toFixed(2);
+}
+
+/* The Overview in one look and state, at each of LAYOUT_SIZES: its layout() judged against the record, or kept for it. */
+async function layoutView(browser, server, look, state, routed) {
+  const flags = {};
+  const spec = routed ? ROUTES[state] : null;
+  const where = `layout/en/${look}/${state}/overview`;
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: LAYOUT_SIZES[0], routes: spec && spec.route ? (p) => spec.route(p, flags) : null });
+  try {
+    if (spec && spec.then) { await spec.then(page, flags, 'overview'); }
+    for (const size of LAYOUT_SIZES) {
+      await resize(page, size);
+      const key = `${look}|${state}|${sizeName(size)}`;
+      const got = await page.evaluate(CHECKS.layout);
+      if (RECORD_LAYOUT) { layoutMade[key] = got; continue; }
+      result.layout[`${where}/${sizeName(size)}`] = { most: judgeLayout(`${where}/${sizeName(size)}`, key, got, look, state, size) };
+    }
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+/* The layout step: English's Overview in every look, scenario and routed state against the record, or with --record-layout
+ * written to its file once. */
+async function layoutStep(browser, t0) {
+  result.layout = {};
+  const file = RECORD_LAYOUT ? path.resolve(RECORD_LAYOUT) : '';
+  if (file && fs.existsSync(file)) { fail(`--record-layout: ${file} exists; it is never made again`); return; }
+  if (!file && !LAYOUT_RECORD) { fail(`layout: no record at ${LAYOUT_FILE}`); return; }
+  const before = failures.length;
+  for (const scenario of SCENARIOS) {
+    const server = await startServer(scenario, 'en');
+    try {
+      for (const look of LOOKS) {
+        await layoutView(browser, server, look, scenario, false);
+        if (scenario === 'normal') { for (const state of ROUTED) { await layoutView(browser, server, look, state, true); } }
+      }
+      console.log('layout', scenario, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
+    } finally {
+      await stopServer(server);
+    }
+  }
+  if (file) { writeLayoutRecord(file, failures.length > before); return; }
+  const most = Math.max(0, ...Object.values(result.layout).map((v) => v.most));
+  console.log(`layout: ${Object.keys(result.layout).length} views against the record, the largest difference ${most} px`);
+}
+
+/* --record-layout: the views layoutView kept, one card a line. Not written once the file exists, after a failure in the step,
+ * or with a view missing or without a grid. */
+function writeLayoutRecord(file, failed) {
+  const want = LOOKS.length * (SCENARIOS.length + (SCENARIOS.includes('normal') ? ROUTED.length : 0)) * LAYOUT_SIZES.length;
+  const views = Object.keys(layoutMade).sort();
+  if (fs.existsSync(file)) { fail(`--record-layout: ${file} exists; it is never made again`); return; }
+  if (failed || views.length !== want || views.some((key) => !layoutMade[key])) {
+    fail(`--record-layout: ${views.length} views of ${want}, or a failure on the way: ${file} not written`);
+    return;
+  }
+  const about = 'English\'s Overview as the dashboard laid it out before #117 and #118 (the code at c07f51d, a copy made with git ' +
+    'archive), in headless Chromium at a device pixel ratio of 1, by tests/browser/page_probe.js\'s layout step with ' +
+    '--record-layout: the dev server\'s ' + SCENARIOS.join(', ') + ' scenarios and the routed ' + ROUTED.join(', ') + ' states, ' +
+    'its clock and the page\'s held at ' + MOMENT + ', the page in UTC with reduced motion, the looks ' + LOOKS.join(', ') +
+    ', at the ' + LAYOUT_SIZES.map((s) => s.join(' x ')).join(' and ') + ' windows (views: look|state|size). Each view: #main\'s ' +
+    'client and scroll heights (main), the grid\'s box and rows, and each card by its data-card with its box and the words of ' +
+    'each element in it that has words of its own (layout() in tests/browser/page_checks.js: each line as high as its line box), ' +
+    'keyed by the element\'s path in the card, each step its tag, classes and place among its siblings. Boxes are [left, top, ' +
+    'right, bottom] in px from #main\'s top left, to 0.1 px; the words\' fifth number is their lines. Never re-recorded.';
+  const lines = views.map((key) => {
+    const v = layoutMade[key];
+    const cards = Object.keys(v.cards).map((name) => '  ' + JSON.stringify(name) + ': ' + JSON.stringify(v.cards[name]));
+    return ' ' + JSON.stringify(key) + ': {"main": ' + JSON.stringify(v.main) + ', "grid": ' + JSON.stringify(v.grid) + ', "rows": ' +
+      JSON.stringify(v.rows) + ', "cards": {\n' + cards.join(',\n') + '\n }}';
+  });
+  fs.writeFileSync(file, '{"_about": ' + JSON.stringify(about) + ',\n"views": {\n' + lines.join(',\n') + '\n}}\n');
+  console.log('layout record written: ' + file + ' (' + views.length + ' views)');
 }
 
 // ── step charts: chart text in its chart, and English's charts as 12245c9 drew them ──────────────────────────────────
@@ -3302,6 +3449,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
           }
         }
       }
+      if (STEPS.includes('layout') && lang === 'en' && PAGES.includes('overview')) { await layoutStep(browser, t0); }    // #117, #118
       const needs = (STEPS.includes('clip') && lang !== 'fr') || (STEPS.includes('motion') && lang !== 'pseudo') ||
         (lang === 'en' && (STEPS.includes('record') || STEPS.includes('caps'))) || STEPS.includes('header') || STEPS.includes('charts') ||
         (STEPS.includes('shift') && lang !== 'fr');

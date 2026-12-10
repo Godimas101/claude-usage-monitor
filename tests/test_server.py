@@ -10,6 +10,7 @@ import collections
 import contextlib
 import csv
 import dataclasses
+import hashlib
 import html
 import http.client
 import http.server
@@ -6174,6 +6175,80 @@ def test_the_overflow_judge_asks_for_each_known_overflow_in_every_view_it_names(
     nostromo = as_recorded("nostromo", "overview", "1060x640")
     assert len(nostromo) == 3 and not any("nm-facts" in i["at"] for i in nostromo) and judge("nostromo", nostromo) == []
     assert judge("nostromo", [], size=(1200, 780)) == [] and len(judge("nostromo", nostromo[1:])) == 1
+
+
+# #117 and #118: English's Overview as the code at c07f51d laid it out, before either ticket changed its rows, in headless
+# Chromium: tests/browser/page_probe.js's layout step with --record-layout, run with --repo on a copy of that code (git
+# archive). The stand-in's layout step holds the Overview to it in the default window and at 720 x 480, but what its
+# LAYOUT_CHANGED names. Never re-recorded: held to the sha256 it was made with (the recorder's LF form).
+OVERVIEW_LAYOUT_RECORD = Path(__file__).resolve().parent / "fixtures" / "overview_layout_english.json"
+OVERVIEW_LAYOUT_SHA = "014e69c3f6e6b5c6e72d0d2375cf37ed40fec100e2a1b8dc0eefa7ca949f36a9"
+OVERVIEW_LAYOUT_STATES = ["normal", "warning", "critical", "stale",                     # the stand-in's scenarios, then the
+                          "status-offline", "link-lost", "reports-failed", "reports-stale"]   # states it answers itself
+OVERVIEW_LAYOUT_SIZES = ["1200x780", "720x480"]
+OVERVIEW_LAYOUT_CARDS = ["limit-session", "limit-weekly", "limit-scoped", "cost", "efficiency", "models", "surfaces", "burn"]
+OVERVIEW_LAYOUT_PROBE = Path(__file__).resolve().parent / "browser" / "page_probe.js"
+
+
+def test_the_overview_layout_record_is_as_its_recorder_made_it() -> None:
+    """The Overview's layout record is never re-recorded or edited: byte for byte what the stand-in's layout step wrote on the
+    code at c07f51d (in the recorder's LF form, whatever line ends the checkout gave it)."""
+    data = OVERVIEW_LAYOUT_RECORD.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == OVERVIEW_LAYOUT_SHA, "the layout record is not the file its recorder made"
+
+
+def test_the_overview_layout_record_is_englishs_from_c07f51d() -> None:
+    """#117 and #118's record, made before either changed a line: English's Overview as c07f51d laid it out in the five looks,
+    the stand-in's eight states (its four scenarios and four routed states) and two windows (80 views), the clocks held at
+    NOW, a device pixel ratio of 1. Each view: #main's client and scroll heights, the grid's box and rows, and the Overview's
+    eight cards, each with its box and the words of each element in it with words of its own, keyed by the element's path in
+    the card with its place among its siblings, so no key is read twice (#117's critic, finding 4: two siblings sharing a
+    key would keep one reading). It shows today's English: Edgerun's surfaces subtitle on its title's line in the default
+    window, where Edgerun cuts it (#118). The stand-in reads it from the repo's fixtures, at the record's two windows, and
+    --record-layout refuses a file that exists, before the step and again before writing (read from its source: pytest has
+    no Playwright)."""
+    def once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        keys = [key for key, _ in pairs]
+        assert len(keys) == len(set(keys)), f"a key read twice: {sorted(k for k in keys if keys.count(k) > 1)[:3]}"
+        return dict(pairs)
+
+    record = json.loads(OVERVIEW_LAYOUT_RECORD.read_text(encoding="utf-8"), object_pairs_hook=once)
+    about = record["_about"]
+    for words in ("c07f51d", "git archive", "#117", "#118", NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "device pixel ratio of 1",
+                  "reduced motion", "Never re-recorded"):
+        assert words in about, words
+    assert set(record) == {"_about", "views"}
+    assert sorted(record["views"]) == sorted(f"{look}|{state}|{size}" for look in LOOKS_98 for state in OVERVIEW_LAYOUT_STATES
+                                             for size in OVERVIEW_LAYOUT_SIZES)
+    step = re.compile(r"[a-z][a-z0-9]*(\.[a-z][\w-]*){0,2}:[1-9][0-9]*")
+    for key, view in record["views"].items():
+        assert set(view) == {"main", "grid", "rows", "cards"}, key
+        assert len(view["main"]) == 2 and view["main"][0] <= view["main"][1], key
+        assert len(view["grid"]) == 4 and view["rows"], key
+        assert all(isinstance(n, (int, float)) for n in view["main"] + view["grid"] + view["rows"]), key
+        assert list(view["cards"]) == OVERVIEW_LAYOUT_CARDS, key
+        for name, card in view["cards"].items():
+            assert set(card) == {"box", "words"} and card["words"], (key, name)
+            left, top, right, bottom = card["box"]
+            assert left < right and top < bottom, (key, name)
+            for path, words in card["words"].items():
+                assert all(step.fullmatch(part) for part in path.split(">")), (key, name, path)
+                assert len(words) == 5 and words[0] < words[2] and words[1] < words[3], (key, name, path)
+                assert isinstance(words[4], int) and words[4] >= 1, (key, name, path)
+    # today's English: Edgerun's surfaces subtitle on its title's line in the default window, in every state
+    for state in OVERVIEW_LAYOUT_STATES:
+        words = record["views"][f"edgerun|{state}|{DEFAULT_SIZE}"]["cards"]["surfaces"]["words"]
+        title = words["div.nm-card-in:1>div.nm-card-t:1>h2.nm-ttl:1"]
+        meta = words["div.nm-card-in:1>div.nm-card-t:1>span.nm-meta-t:2"]
+        assert abs(meta[1] - title[1]) < 2 and meta[0] > title[2], (state, title, meta)
+    probe = OVERVIEW_LAYOUT_PROBE.read_text(encoding="utf-8")
+    assert "const LAYOUT_FILE = path.join(REPO, 'tests', 'fixtures', 'overview_layout_english.json');" in probe
+    assert "const LAYOUT_SIZES = [[1200, 780], [720, 480]];" in probe
+    steps = re.search(r"^const STEPS = list\('steps', '([a-z,]+)'\);$", probe, re.M)
+    assert steps and "layout" in steps.group(1).split(","), "the layout step is not one of the stand-in's default steps"
+    refusal = "fs.existsSync(file)) { fail(`--record-layout: ${file} exists; it is never made again`); return; }"
+    assert probe.count("  if (file && " + refusal) == 1, "no refusal before the step"
+    assert probe.count("  if (" + refusal) == 1, "no refusal before writing"
 
 
 @ui_only
