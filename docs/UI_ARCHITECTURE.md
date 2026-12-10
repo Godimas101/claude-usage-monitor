@@ -468,7 +468,10 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   sign-off change (#107), which also moves its `[Languages]` entry in `installer.iss` into the release build
   ("Installer and uninstaller", below; a test holds the two lists equal). Until then it holds English alone, so a
   half-done catalog is never shown. A dev instance can show any catalog language with `USAGE_MONITOR_LANG=<id>`
-  (honoured only with `USAGE_MONITOR_DEV_INSTANCE=1`). The resolver, the locale source and the server read `OFFERED`
+  (honoured only with `USAGE_MONITOR_DEV_INSTANCE=1`). `USAGE_MONITOR_OFFER=fr,es,tr`, on the same condition and never in
+  the installed build (the dev server takes it too), offers English and those catalog languages in that process, so a
+  language change and its keep-or-revert trial (#115) can be tried before #107; it shows nothing by itself, and
+  `USAGE_MONITOR_LANG` still wins over the setting. The resolver, the locale source and the server read `OFFERED`
   and `WALK_DISPLAY_LANGUAGES` when they use them, so the change (or a test) that sets them reaches all three; only the
   `i18n.ENGLISH` constant takes the list at import.
 - **Detection.** Only the first entry of `GetUserPreferredUILanguages(MUI_LANGUAGE_NAME)` counts (fallback
@@ -492,10 +495,10 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   and Turkish take Windows' regional format when it is of the same language (fr-CA, es-MX), else fr-FR, es-ES, tr-TR,
   and Windows' own 12/24-hour clock (`LOCALE_SSHORTTIME`). `MonitorApp.locale` (an `i18n.LocaleSource`) reads Windows;
   WM_SETTINGCHANGE "intl" makes it read the regional format and the clock again. The server takes it as
-  `locale_provider`; without one (tests, the dev server) the setting and `USAGE_MONITOR_LANG` decide, with no Windows.
+  `locale_provider`; without one (tests) and in the dev server the setting and `USAGE_MONITOR_LANG` decide, with no Windows.
   No test depends on this PC's language: an autouse fixture in `tests/conftest.py` gives every test a reader that
-  knows nothing and drops `USAGE_MONITOR_LANG`. One smoke test reads the real Windows calls and checks only their
-  shape.
+  knows nothing and drops `USAGE_MONITOR_LANG` and `USAGE_MONITOR_OFFER`. One smoke test reads the real Windows calls
+  and checks only their shape.
 - **Formats (#91).** `usage_monitor/formats.py`, standard library only. English keeps today's US formats byte for byte:
   each English branch is the code its callers had (`tests/fixtures/formats_english.json` holds both), and English never
   reads the CLDR data. French, Spanish and Turkish follow `Locale.format` through `usage_monitor/cldr.py`: CLDR 47 from

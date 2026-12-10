@@ -2,7 +2,7 @@
 
     python -m usage_monitor.ui.devserver --port 8765
         --scenario normal|warning|critical|stale|refused|guard|no_login|limits_only [--db PATH] [--theme ID[/VARIANT]]
-        [--lang ID] [--update-demo [ok|stall|fail|unknown]] [--offline]
+        [--lang ID] [--update-demo [ok|stall|fail|unknown]] [--offline] [--language-trial PREVIOUS [--trial-countdown S]]
 
 Used for Playwright checks and design review. Settings go to USAGE_MONITOR_APPDATA_DIR (or a temporary
 folder), never to the owner's real app data, and the server is a dev one, so the "Start with
@@ -46,6 +46,12 @@ be started again. Without the flag the dev server offers no update and has no up
 About's supporters list (#121): the command line fetches the live list from GitHub, as the app does. ``--offline`` shows
 DEV_SUPPORTERS instead, a made-up list, so the dev server never leaves 127.0.0.1; tests and probes pass it. make_server
 shows the made-up list unless it is asked for the live one (``live_supporters=True``).
+
+The language trial (#115): ``--language-trial PREVIOUS`` starts a made-up trial from PREVIOUS (a catalog language) to the
+language the page shows (``--lang``'s), waiting for its prompt, so the keep-or-revert prompt shows in a browser in both
+languages. Nothing reopens and no show limit runs; Keep or Revert ends it (the language cannot move under ``--lang``).
+``--trial-countdown S`` makes its countdown last S seconds (the page still counts COUNTDOWN_S down, slower). A dev server,
+like a dev instance, also takes USAGE_MONITOR_OFFER (i18n.dev_offered): Apply then tries a language for real.
 """
 from __future__ import annotations
 
@@ -68,6 +74,7 @@ from typing import Any
 import update_check
 import version
 from usage_monitor import i18n, paths, themes
+from usage_monitor import language_trial as trials
 from usage_monitor.agent import guard as agent_guard
 from usage_monitor.agent import sessions as agent_sessions
 from usage_monitor.agent import setup as agent_setup
@@ -731,11 +738,39 @@ def dev_supporters(url: str, timeout: float) -> bytes:
     return json.dumps(DEV_SUPPORTERS).encode("utf-8")
 
 
+def paced_trial_clock(countdown_s: float) -> tuple[Callable[[], float], Callable[[float, Callable[[], Any]], Callable[[], Any]]]:
+    """A clock and a timer for a demo trial whose countdown lasts ``countdown_s`` real seconds: the trial's own seconds run
+    slower, so the page still counts COUNTDOWN_S down and its words are the real ones. ValueError unless it is positive."""
+    if not countdown_s > 0:
+        raise ValueError(f"the trial's countdown must be positive, not {countdown_s!r}")
+    scale = countdown_s / trials.COUNTDOWN_S
+    start = clock_time.monotonic()
+    return (lambda: start + (clock_time.monotonic() - start) / scale,
+            lambda delay, fn: trials.timer(delay * scale, fn))
+
+
+def demo_trial(settings: Settings, source: i18n.LocaleSource, previous: str, *, countdown_s: float | None = None,
+               catalogs: Callable[[str], i18n.Catalog] | None = None) -> trials.LanguageTrial:
+    """The dev server's made-up language trial (--language-trial): from ``previous`` (a catalog language, in its own base
+    format and clock) to System default, which shows the dev server's language; waiting for its prompt. ``catalogs`` gives
+    the previous language's words (default: the shipped catalogs), ``countdown_s`` the countdown's real length.
+    ValueError for a language that is no catalog's."""
+    if previous not in i18n.LANGUAGES:
+        raise ValueError(f"no such language: {previous!r} (one of {', '.join(i18n.LANGUAGES)})")
+    paced = {} if countdown_s is None else dict(zip(("clock", "schedule"), paced_trial_clock(countdown_s)))
+    before = i18n.dev_locale(previous)
+    trial = trials.LanguageTrial(settings, locale_for=lambda value: before if value == previous else source.for_setting(value),
+                                 catalogs=catalogs, **paced)
+    trial.demo(previous)
+    return trial
+
+
 def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, db: Path | str | None = None,
                 theme: str | None = None, lang: str | None = None, warm: bool = False,
                 clock: Callable[[], datetime] | None = None,
                 update_demo: UpdateDemo | str | None = None,
-                live_supporters: bool = False) -> tuple[ApiServer, Settings]:
+                live_supporters: bool = False, language_trial: str | None = None, trial_countdown_s: float | None = None,
+                trial_catalogs: Callable[[str], i18n.Catalog] | None = None) -> tuple[ApiServer, Settings]:
     """A configured ApiServer for ``scenario``. Not started; the caller runs start()/stop().
 
     ``db`` is the usage database the statistics read (a copy; see the module docstring); without it a
@@ -749,9 +784,13 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
     from its made-up run; without it there is no update and no update status.
     ``live_supporters`` fetches About's supporters list from GitHub, as the app does; without it About shows
     DEV_SUPPORTERS, so a server a test or a probe builds never leaves 127.0.0.1 (#121).
+    ``language_trial`` (#115) starts demo_trial from that language, with ``trial_countdown_s`` and ``trial_catalogs``;
+    ValueError for a language that is no catalog's. USAGE_MONITOR_OFFER counts here, as in a dev instance.
     """
     if lang is not None and lang not in i18n.DEV_LANGUAGES:
         raise ValueError(f"no such language: {lang!r} (one of {', '.join(i18n.DEV_LANGUAGES)})")
+    if language_trial is not None and language_trial not in i18n.LANGUAGES:
+        raise ValueError(f"no such language: {language_trial!r} (one of {', '.join(i18n.LANGUAGES)})")
     demo = UpdateDemo(update_demo) if isinstance(update_demo, str) else update_demo
     folder = settings_dir or Path(os.environ.get("USAGE_MONITOR_APPDATA_DIR") or tempfile.mkdtemp(prefix="usage-monitor-dev-"))
     settings = Settings(folder / "devserver-settings.json", save_delay_s=0.2)
@@ -786,6 +825,7 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
     def open_store() -> Store:
         return history.open() if history is not None else open_statistics_store(Path(str(db)))
 
+    source = dev_locale_source(settings, lang)
     server = ApiServer(
         state,
         settings,
@@ -806,9 +846,9 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
         wall_clock=clock,
         guard_dir=guard_folder,
         setup_cb=dev_setup(folder),
-        locale_provider=None if lang is None else i18n.LocaleSource(
-            lambda: settings.get("language", "system"),
-            env={**os.environ, i18n.DEV_INSTANCE_ENV: "1", i18n.DEV_LANG_ENV: lang}),
+        locale_provider=source,
+        trial=None if language_trial is None else demo_trial(settings, source, language_trial,
+                                                              countdown_s=trial_countdown_s, catalogs=trial_catalogs),
     )
     try:
         if theme:
@@ -821,6 +861,15 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
     if warm and history is not None:
         history.warm()
     return server, settings
+
+
+def dev_locale_source(settings: Settings, lang: str | None) -> i18n.LocaleSource:
+    """The dev server's language and formats: the language setting (a trial's choice first, #115) with no Windows; ``lang``
+    shows that language whatever the setting says, as a dev instance's USAGE_MONITOR_LANG does (#89); without it the
+    process's own environment decides. USAGE_MONITOR_OFFER counts in either, as in a dev instance (#115)."""
+    env = dict(os.environ) if lang is None else {**os.environ, i18n.DEV_INSTANCE_ENV: "1", i18n.DEV_LANG_ENV: lang}
+    return i18n.LocaleSource(lambda: trials.choice(settings), env=env,
+                             offered=i18n.dev_offered({**env, i18n.DEV_INSTANCE_ENV: "1"}))
 
 
 def main(argv: list[str] | None = None, *, wait: Callable[[], Any] | None = None) -> int:
@@ -840,17 +889,26 @@ def main(argv: list[str] | None = None, *, wait: Callable[[], Any] | None = None
     parser.add_argument("--offline", action="store_true",
                         help="show a made-up supporters list instead of fetching the live one, so the dev server never "
                              "leaves 127.0.0.1 (tests and probes pass it, #121)")
+    parser.add_argument("--language-trial", choices=i18n.LANGUAGES, metavar="PREVIOUS",
+                        help="start a made-up language trial from PREVIOUS to the page's language: the keep-or-revert "
+                             "prompt in both (#115)")
+    parser.add_argument("--trial-countdown", type=float, metavar="S",
+                        help=f"with --language-trial: its countdown lasts S seconds (default {trials.COUNTDOWN_S})")
     args = parser.parse_args(argv)
+    if args.trial_countdown is not None and (args.language_trial is None or not args.trial_countdown > 0):
+        parser.error("--trial-countdown: a number of seconds above 0, with --language-trial")
     if args.db is not None and not args.db.is_file():
         parser.error(f"--db: no such file: {args.db}")
     try:
         server, settings = make_server(args.scenario, args.port, db=args.db, theme=args.theme, lang=args.lang, warm=True,
-                                       update_demo=args.update_demo, live_supporters=not args.offline)
+                                       update_demo=args.update_demo, live_supporters=not args.offline,
+                                       language_trial=args.language_trial, trial_countdown_s=args.trial_countdown)
     except ValueError as exc:
         parser.error(f"--theme: {exc}")
     try:
         server.start()
         print(f"devserver scenario={args.scenario}{' lang=' + args.lang if args.lang else ''}"
+              f"{' language-trial=' + args.language_trial if args.language_trial else ''}"
               f"{' update-demo=' + args.update_demo if args.update_demo else ''} url={server.url} "
               f"data={args.db if args.db is not None else 'synthetic'}{' supporters=made-up' if args.offline else ''}",
               flush=True)

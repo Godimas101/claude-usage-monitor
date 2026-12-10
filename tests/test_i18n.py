@@ -523,6 +523,33 @@ def test_windows_is_read_on_first_use_not_when_the_source_is_made() -> None:
     assert windows.calls.count("display_languages") == 1
 
 
+def test_for_setting_and_the_dev_offer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#115: ``for_setting`` is what a value of the setting would show now, with the Windows reads already made, whatever
+    the setting holds (the language trial asks it whether a change changes what is shown). USAGE_MONITOR_OFFER offers
+    English plus the catalog languages it names, in that process, only in a dev instance that is not the installed build;
+    a source told what is offered keeps that."""
+    windows = FakeWindows(["fr-CA"], "fr-CA", "HH:mm")
+    source = i18n.LocaleSource(lambda: "en", windows=windows, env={}, offered=ALL)
+    assert source().language == "en"
+    assert source.for_setting("system") == i18n.Locale(setting="system", language="fr", system="fr", format="fr-CA", clock=24,
+                                                       offered=ALL)
+    assert source.for_setting("es").format == "es-ES" and source.for_setting("gibberish").setting == "system"
+    assert windows.calls.count("display_languages") == 1 and source().language == "en"
+    dev = {i18n.DEV_INSTANCE_ENV: "1"}
+    assert i18n.dev_offered({**dev, i18n.DEV_OFFER_ENV: " tr, FR,de,pseudo,,en"}, frozen=False) == ("en", "fr", "tr")
+    assert i18n.dev_offered({i18n.DEV_OFFER_ENV: "fr"}, frozen=False) is None                  # not a dev instance
+    assert i18n.dev_offered({**dev, i18n.DEV_OFFER_ENV: "fr"}, frozen=True) is None            # the installed build
+    assert i18n.dev_offered({**dev, i18n.DEV_OFFER_ENV: "de"}, frozen=False) is None           # no catalog: OFFERED stands
+    assert i18n.dev_offered(dev, frozen=False) is None
+    env = {**dev, i18n.DEV_OFFER_ENV: "es"}
+    offered = i18n.LocaleSource(lambda: "es", windows=FakeWindows(), env=env)()
+    assert (offered.language, offered.offered) == ("es", ("en", "es"))
+    assert i18n.LocaleSource(lambda: "es", windows=FakeWindows(), env=env, offered=("en",))().language == "en"
+    assert i18n.LocaleSource(lambda: "es", windows=FakeWindows(), env={i18n.DEV_OFFER_ENV: "es"})().language == "en"
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert i18n.dev_offered(env) is None and i18n.LocaleSource(lambda: "es", windows=FakeWindows(), env=env)().language == "en"
+
+
 class BrokenWindows:
     """A reader that raises what kernel32 never should."""
 

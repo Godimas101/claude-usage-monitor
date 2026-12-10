@@ -65,6 +65,7 @@ CATALOG_DIR = Path(__file__).resolve().parent / "webui" / "i18n"
 
 DEV_INSTANCE_ENV = "USAGE_MONITOR_DEV_INSTANCE"
 DEV_LANG_ENV = "USAGE_MONITOR_LANG"   # a dev instance only: shows a catalog language that is not offered yet
+DEV_OFFER_ENV = "USAGE_MONITOR_OFFER"   # a dev instance only: offers catalog languages that are not offered yet (#115)
 
 _PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 _PLACEHOLDER_SPLIT = re.compile(r"(\{[A-Za-z_][A-Za-z0-9_]*\})")
@@ -366,6 +367,19 @@ def dev_override(env: Mapping[str, str]) -> str | None:
     return value or None
 
 
+def dev_offered(env: Mapping[str, str], *, frozen: bool | None = None) -> tuple[str, ...] | None:
+    """``USAGE_MONITOR_OFFER=fr,es,tr`` (#115): English and those catalog languages are offered, in that process, so a
+    language change and its trial can be tried before #107 offers them. Honoured only in a dev instance
+    (``USAGE_MONITOR_DEV_INSTANCE=1``) that is not the installed build (frozen); an id that is no catalog language is left
+    out. None where it does not apply: OFFERED stands. Unlike USAGE_MONITOR_LANG it shows nothing by itself: the setting
+    still decides, and USAGE_MONITOR_LANG would win over it, so the two are not set together."""
+    if env.get(DEV_INSTANCE_ENV) != "1" or (bool(getattr(sys, "frozen", False)) if frozen is None else frozen):
+        return None
+    asked = {part.strip().lower() for part in (env.get(DEV_OFFER_ENV) or "").split(",")}
+    extra = tuple(language for language in LANGUAGES if language != DEFAULT and language in asked)
+    return (DEFAULT, *extra) if extra else None
+
+
 def build_locale(setting: Any, windows: WindowsLanguage, *, regional: str | None = None,
                  short_time: str | None = None, preferred: Sequence[str] | None = None,
                  offered: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> Locale:
@@ -400,14 +414,15 @@ class LocaleSource:
     Windows is read on first use, not when the source is made, so the app's log is set up by then. The display
     languages are read once: changing them signs the user out, so a running app never sees a new one. The regional
     format and the clock are read again on ``refresh()``, which the app calls on WM_SETTINGCHANGE "intl". A reader that
-    raises anything reads as nothing: the app runs in English rather than not at all."""
+    raises anything reads as nothing: the app runs in English rather than not at all. Without ``offered``, a dev
+    instance's USAGE_MONITOR_OFFER (``dev_offered``), else OFFERED, says which languages are offered."""
 
     def __init__(self, read_setting: Callable[[], Any], *, windows: WindowsLanguage | None = None,
                  env: Mapping[str, str] | None = None, offered: Sequence[str] | None = None) -> None:
         self._read_setting = read_setting
         self._windows = windows if windows is not None else NoWindows()
         self._env = dict(env if env is not None else os.environ)
-        self._offered = None if offered is None else tuple(offered)
+        self._offered = tuple(offered) if offered is not None else dev_offered(self._env)
         self._lock = threading.Lock()
         self._loaded = False
         self._preferred: list[str] = []
@@ -441,10 +456,15 @@ class LocaleSource:
             self._regional, self._short_time = regional, short_time
 
     def __call__(self) -> Locale:
+        return self.for_setting(self._read_setting())
+
+    def for_setting(self, value: Any) -> Locale:
+        """The locale the ``language`` setting ``value`` would give now, with the Windows reads already made: the language
+        trial asks it whether a change changes what is shown (#115)."""
         self._ensure()
         with self._lock:
             preferred, regional, short_time = list(self._preferred), self._regional, self._short_time
-        return build_locale(self._read_setting(), self._windows, regional=regional or "", short_time=short_time or "",
+        return build_locale(value, self._windows, regional=regional or "", short_time=short_time or "",
                             preferred=preferred, offered=self._offered, env=self._env)
 
 

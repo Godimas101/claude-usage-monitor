@@ -1002,6 +1002,84 @@ def test_every_command_line_dev_server_a_test_or_probe_starts_is_offline() -> No
     assert all(offline for starts in found.values() for _line, offline in starts), found
 
 
+# ── The language trial's demo and the dev offer (#115) ────────────────────────────
+
+def trial_answer(server: ApiServer, trial_id: int, action: str) -> Any:
+    status, reply = post(server, "/api/language/trial", {"id": trial_id, "action": action})
+    assert status == 200, reply
+    return reply
+
+
+def test_the_language_trial_demo(started: Callable[..., ApiServer]) -> None:
+    """--language-trial en with --lang pseudo: a made-up trial from English to the page's language, waiting for its prompt
+    at once (nothing to reopen, no show limit, so no timer until the prompt is seen), its previous half in English words
+    in English's own locale. Keep or Revert ends it; the language stays under --lang."""
+    i18n, trials = devserver.i18n, devserver.trials
+    before = set(threading.enumerate())
+    server = started(lang="pseudo", language_trial="en")
+    assert not [thread for thread in threading.enumerate() if thread.name == "language-trial" and thread not in before]
+    state = get_json(server, "/api/state")
+    trial = state["language_trial"]
+    assert trial["phase"] == "showing" and trial["countdown_s"] == trials.COUNTDOWN_S and "remaining_ms" not in trial
+    assert trial["chosen"] == {"setting": "system", "locale": state["locale"]} and state["locale"]["language"] == "pseudo"
+    previous = trial["previous"]
+    assert (previous["setting"], previous["language"], previous["locale"]) == ("en", "en", i18n.dev_locale("en").as_json())
+    english = i18n.load_catalog("en")
+    assert previous["words"] == {key: {"text": english.lookup(key).value, "lang": "en"} for key in trials.WORDS}
+    counting = trial_answer(server, trial["id"], "shown")["trial"]
+    assert counting["phase"] == "counting" and 14000 < counting["remaining_ms"] <= 15000
+    assert trial_answer(server, trial["id"], "keep") == {"ok": True, "trial": None}
+    state = get_json(server, "/api/state")
+    assert state["language_trial"] is None and state["locale"]["language"] == "pseudo" and state["settings"]["language"] == "system"
+    server = started(lang="pseudo", language_trial="fr")
+    trial = get_json(server, "/api/state")["language_trial"]
+    assert trial["previous"]["locale"] == i18n.dev_locale("fr").as_json() and trial["previous"]["locale"]["clock"] == 24
+    assert trial_answer(server, trial["id"], "revert") == {"ok": True, "trial": None}
+    assert get_json(server, "/api/state")["locale"]["language"] == "pseudo"
+
+
+def test_the_demos_countdown_lasts_what_it_is_told(started: Callable[..., ApiServer], monkeypatch: pytest.MonkeyPatch) -> None:
+    """--trial-countdown S: the demo's countdown lasts S real seconds while the page still counts COUNTDOWN_S down, so a
+    probe can look at the prompt for as long as it needs."""
+    trials = devserver.trials
+    delays: list[float] = []
+    real = trials.timer
+    monkeypatch.setattr(trials, "timer", lambda delay, fn: (delays.append(delay), real(delay, fn))[1])
+    server = started(lang="en", language_trial="fr", trial_countdown_s=600)
+    trial = get_json(server, "/api/state")["language_trial"]
+    counting = trial_answer(server, trial["id"], "shown")["trial"]
+    assert delays == [600.0] and 14900 <= counting["remaining_ms"] <= 15000
+    with pytest.raises(ValueError, match="positive"):
+        devserver.paced_trial_clock(0)
+    with pytest.raises(ValueError, match="no such language"):
+        devserver.make_server("normal", 0, settings_dir=Path(os.environ["USAGE_MONITOR_APPDATA_DIR"]), language_trial="de")
+
+
+def test_main_starts_the_language_trial_demo_when_asked(capsys: pytest.CaptureFixture[str]) -> None:
+    assert devserver.main(["--port", "0", "--lang", "pseudo", "--language-trial", "fr", "--offline"], wait=interrupted) == 0
+    assert capsys.readouterr().out.strip().startswith("devserver scenario=normal lang=pseudo language-trial=fr url=http://127.0.0.1:")
+    for argv in (["--trial-countdown", "5"], ["--language-trial", "fr", "--trial-countdown", "0"], ["--language-trial", "de"]):
+        with pytest.raises(SystemExit) as caught:
+            devserver.main(["--port", "0", "--offline", *argv], wait=interrupted)
+        assert caught.value.code == 2, argv
+
+
+def test_the_dev_server_takes_the_dev_offer_and_tries_a_language_for_real(started: Callable[..., ApiServer],
+                                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    """USAGE_MONITOR_OFFER counts in a dev server as in a dev instance: the language row has more than English, and Apply
+    starts a real trial (nothing to reopen: the page reloads in place) that Keep saves."""
+    monkeypatch.setenv(devserver.i18n.DEV_OFFER_ENV, "fr")
+    server = started()
+    assert get_json(server, "/api/state")["locale"]["offered"] == ["en", "fr"]
+    assert post(server, "/api/settings", {"language": "fr"})[0] == 200
+    state = get_json(server, "/api/state")
+    trial = state["language_trial"]
+    assert trial["phase"] == "showing" and state["locale"]["language"] == "fr" and state["settings"]["language"] == "system"
+    trial_answer(server, trial["id"], "shown")
+    assert trial_answer(server, trial["id"], "keep") == {"ok": True, "trial": None}
+    assert get_json(server, "/api/state")["settings"]["language"] == "fr"
+
+
 # ── The real thing, as a child process (USAGE_MONITOR_UI_TESTS=1) ───────────────────────────
 
 def read_devserver_page(child: subprocess.Popen, port: int, timeout: float = 30.0) -> bytes:

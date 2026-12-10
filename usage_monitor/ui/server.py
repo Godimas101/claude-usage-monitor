@@ -50,6 +50,7 @@ from usage_monitor.data.store import SCHEMA_VERSION, Store, StoreError
 from usage_monitor.data.usage_api import plan_from
 from usage_monitor.log import get_logger
 from usage_monitor import i18n
+from usage_monitor import language_trial
 from usage_monitor.settings import DEFAULTS as SETTINGS_DEFAULTS
 from usage_monitor.settings import Settings, SettingRefused, parse_clock
 from usage_monitor.ui import startup
@@ -1031,6 +1032,11 @@ class ApiServer:
     sessions.py owns them) and sets up Claude Code through ``setup_cb``, a mapping of ``status``, ``install`` and
     ``remove`` to callables (default: agent/setup.py, except in a dev instance, which never edits the user's Claude
     Code settings and answers that setup is off). GET /api/guard keeps the setup status for SETUP_STATUS_TTL_S.
+
+    A language change that changes what is shown is tried before it is kept (#115, usage_monitor/language_trial.py):
+    ``reopen_cb(trial id)`` reopens the dashboard window for it (True when a window is being reopened), and ``trial``
+    stands in for the server's own (the dev server's demo). /api/state carries it as ``language_trial``, and the page
+    answers it at POST /api/language/trial.
     """
 
     def __init__(
@@ -1056,6 +1062,8 @@ class ApiServer:
         setup_cb: Mapping[str, Callable[[], Any]] | None = None,
         locale_provider: Callable[[], i18n.Locale] | None = None,
         update_status: Callable[[], Mapping[str, Any]] | None = None,
+        reopen_cb: Callable[[int], Any] | None = None,
+        trial: language_trial.LanguageTrial | None = None,
     ) -> None:
         self._state_provider = state_provider
         self._settings = settings
@@ -1082,8 +1090,11 @@ class ApiServer:
         self._setup_cb = dict(setup_cb) if setup_cb is not None else self._default_setup_cb()
         self._setup_status = _TimedValue(self._setup_status_now, SETUP_STATUS_TTL_S, monotonic)
         # The app's language and formats (#87). The monitor passes its own source, which reads Windows; without one
-        # (tests, the dev server) the language setting and a dev instance's USAGE_MONITOR_LANG decide, with no Windows.
-        self._locale = locale_provider or i18n.LocaleSource(lambda: self._current("language"))
+        # (tests) the language setting (a trial's choice first, #115) and a dev instance's USAGE_MONITOR_LANG decide, with no
+        # Windows. The trial asks the source what a value would show; a source that cannot say (a fixed locale) starts none.
+        self._locale = locale_provider or i18n.LocaleSource(lambda: language_trial.choice(self._settings))
+        self.language_trial = trial if trial is not None else language_trial.LanguageTrial(
+            settings, locale_for=self._locale_for, reopen=reopen_cb)
         self._lock = threading.Lock()
         self._httpd: _Httpd | None = None
         self._thread: threading.Thread | None = None
@@ -1122,6 +1133,7 @@ class ApiServer:
             return self.port
 
     def stop(self) -> None:
+        self.language_trial.close()      # its timers end with the server, started or not (#115)
         with self._lock:
             httpd, thread = self._httpd, self._thread
             self._httpd = None
@@ -1248,6 +1260,7 @@ class ApiServer:
             "/api/guard/resume": ("POST", self._post_guard_resume),
             "/api/guard/setup": ("POST", self._post_guard_setup),
             "/api/dashboard/closed": ("POST", self._post_dashboard_closed),
+            "/api/language/trial": ("POST", self._post_language_trial),
         }
         route = routes.get(path)
         if route is None:
@@ -1416,6 +1429,7 @@ class ApiServer:
             "update": self._update_view(),
             "dev": self._dev,
             "locale": self._locale().as_json(),
+            "language_trial": self.language_trial.view(),
         }
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
@@ -1557,6 +1571,7 @@ class ApiServer:
             want = bool(values.pop("launch_on_startup"))
             self._set_launch_on_startup(want)
             applied["launch_on_startup"] = want
+        language = values.pop("language", _MISSING)     # offered to the language trial once the rest is saved (#115)
         if values:
             with self._prefs_lock:
                 if values.get("dashboard_prefs") is not None:
@@ -1570,8 +1585,24 @@ class ApiServer:
                     raise _HttpError(400, str(exc)[:200], code="setting_refused", values={
                         "key": exc.key, "value": exc.value} if isinstance(exc, SettingRefused) else {}) from None
             applied.update(values)
+        if language is not _MISSING:
+            self._apply_language(language)
+            applied["language"] = language
         self._notify_applied(applied)
         return applied
+
+    def _apply_language(self, value: Any) -> None:
+        """``language`` from POST /api/settings, after the rest of the body is saved, so a body refused in part starts no
+        trial (#115): a change that changes what is shown goes to the language trial, which leaves it unsaved until the
+        page's Keep; any other is saved as before."""
+        if not self.language_trial.offer(value):
+            self._settings.update({"language": value})
+
+    def _locale_for(self, value: Any) -> i18n.Locale | None:
+        """The locale the ``language`` value would give now, from the locale source when it can say (i18n.LocaleSource's
+        for_setting); None from one that cannot (a fixed locale), so no trial starts."""
+        for_setting = getattr(self._locale, "for_setting", None)
+        return for_setting(value) if callable(for_setting) else None
 
     def _post_refresh(self, req: _Handler) -> None:
         self._read_body(req)  # no body is expected; drain whatever was sent
@@ -1595,6 +1626,11 @@ class ApiServer:
             raise _HttpError(500, "could not record the notice") from None
         self._setup_status.clear()  # the next dashboard window looks at the setup afresh (`claude update` since?)
         self._send_json(req, 200, {"ok": True, "known": known})
+
+    def _post_language_trial(self, req: _Handler) -> None:
+        """The page's answer to the language trial (#115): ``{"id", "action"}``. Always 200 ``{ok, trial}`` for a JSON body
+        (language_trial.LanguageTrial.answer): a stale or a wrong answer changes nothing and says so in ``ok``."""
+        self._send_json(req, 200, self.language_trial.answer(self._json_body(req)))
 
     def _post_update(self, req: _Handler, operation: str) -> None:
         self._read_body(req)

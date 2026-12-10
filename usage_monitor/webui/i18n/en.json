@@ -1577,6 +1577,17 @@
   "settings.language.help": "System default follows the Windows display language when the monitor offers it, else English. Apply reloads the dashboard.",
   "settings.language.system": "System default ({language})",
   "settings.language.apply": "Apply",
+  "_note.language.trial.title": "The keep-or-revert prompt that opens after a language change (Settings, Language, Apply): its heading. Shown in the new language and again in the language before it. Nostromo and Night City set it in capitals. It wraps; never cut.",
+  "language.trial.title": "Keep this language?",
+  "_note.language.trial.body": "The keep-or-revert prompt, under its heading. {language} is the language the monitor goes back to, named in itself (Français, Español), or settings.language.system's text when it goes back to System default; {count} is the seconds left and goes down once a second. A whole sentence, no shorthand; it wraps.",
+  "language.trial.body": {
+    "one": "Going back to {language} in {count} second.",
+    "other": "Going back to {language} in {count} seconds."
+  },
+  "_note.language.trial.keep": "The keep-or-revert prompt: the button that keeps the new language. One or two words: the button grows to fit them, and under them, smaller, it shows this button's word in the language before.",
+  "language.trial.keep": "Keep",
+  "_note.language.trial.revert": "The keep-or-revert prompt: the button that goes back to the language before, at once. One or two words: the button grows to fit them, and under them, smaller, it shows this button's word in the language before.",
+  "language.trial.revert": "Revert",
   "_note.settings.update.progress.label": "Settings, System card, and the update banner on the other pages, while an update runs: the name a screen reader gives the progress bar.",
   "settings.update.progress.label": "Update download",
   "_note.settings.update.progress.step.download": "Settings, System card, and the update banner on the other pages, while an update runs: the first of the update's three steps, a chip that shows whether the step is done, under way or still to come. Nostromo and Night City set it in capitals. Short: the three chips sit on one line.",

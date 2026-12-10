@@ -950,6 +950,102 @@ def test_method_not_allowed_names_the_allowed_verb(make_server: Any) -> None:
     assert status == 405 and headers["allow"] == "GET"
 
 
+# ── The language trial (#115): POST /api/settings' language, /api/state and POST /api/language/trial ──────────
+
+def trial_answer(server: ApiServer, trial_id: Any, action: str) -> tuple[int, Any]:
+    return post_json(server, "/api/language/trial", {"id": trial_id, "action": action})
+
+
+def test_the_trial_route_and_state(make_server: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With two languages offered, a language change that changes what is shown is tried before it is kept: Apply answers
+    as before, the stored language waits for Keep, /api/state carries the trial (null without one), and the page's answers
+    land. With no window to reopen the trial waits for its prompt at once; with one, it waits for the window."""
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    server, rec = make_server()
+    assert json.loads(request(server, "GET", "/api/state")[2])["language_trial"] is None
+    status, reply = post_json(server, "/api/settings", {"language": "fr"})
+    assert status == 200 and reply["ok"] is True and reply["applied"] == {"language": "fr"} and rec.applied == [{"language": "fr"}]
+    assert reply["settings"]["language"] == "system" and settings.get("language") == "system"       # not saved until Keep
+    state = json.loads(request(server, "GET", "/api/state")[2])
+    trial = state["language_trial"]
+    assert trial["phase"] == "showing" and state["locale"]["language"] == "fr" and trial["chosen"]["locale"] == state["locale"]
+    assert (trial["previous"]["setting"], trial["previous"]["language"]) == ("system", "en")
+    status, reply = trial_answer(server, trial["id"], "shown")
+    assert status == 200 and reply["ok"] is True and reply["trial"]["phase"] == "counting"
+    assert trial_answer(server, trial["id"], "keep") == (200, {"ok": True, "trial": None})
+    state = json.loads(request(server, "GET", "/api/state")[2])
+    assert state["language_trial"] is None and state["settings"]["language"] == "fr" and state["locale"]["language"] == "fr"
+    assert post_json(server, "/api/settings", {"language": "system"})[0] == 200
+    trial = json.loads(request(server, "GET", "/api/state")[2])["language_trial"]
+    assert (trial["previous"]["setting"], trial["chosen"]["setting"]) == ("fr", "system")
+    assert trial_answer(server, trial["id"], "revert") == (200, {"ok": True, "trial": None})    # nothing to reopen
+    state = json.loads(request(server, "GET", "/api/state")[2])
+    assert state["settings"]["language"] == "fr" and state["locale"]["language"] == "fr" and state["language_trial"] is None
+    asked: list[int] = []
+    windowed, _ = make_server(reopen_cb=lambda trial_id: asked.append(trial_id) or True)
+    assert post_json(windowed, "/api/settings", {"language": "en"})[0] == 200
+    trial = json.loads(request(windowed, "GET", "/api/state")[2])["language_trial"]
+    assert trial["phase"] == "reopening" and asked == [trial["id"]] and settings.get("language") == "fr"
+
+
+def test_a_wrong_answer_to_the_trial_is_still_a_200(make_server: Any, settings: Settings,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    """The route raises no error of its own (Python's error words are frozen): a stale id, an unknown action or a body
+    that is not {id, action} answers 200 with ok false and changes nothing; only a body that is not JSON is refused, by
+    the server's own JSON reader."""
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    server, _ = make_server()
+    assert trial_answer(server, 1, "keep") == (200, {"ok": False, "trial": None})
+    assert post_json(server, "/api/settings", {"language": "fr"})[0] == 200
+    trial = server.language_trial.view()
+    for body in ({"id": trial["id"] + 1, "action": "keep"}, {"id": trial["id"], "action": "maybe"}, [trial["id"], "keep"], None):
+        assert post_json(server, "/api/language/trial", body) == (200, {"ok": False, "trial": trial}), body
+    assert request(server, "POST", "/api/language/trial", body=b"{not json")[0] == 400
+    assert server.language_trial.view() == trial and settings.get("language") == "system"
+
+
+def test_the_language_trial_route_needs_the_token_the_right_host_and_the_right_method(
+        make_server: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    server, _ = make_server()
+    assert post_json(server, "/api/settings", {"language": "fr"})[0] == 200
+    trial = server.language_trial.view()
+    body = json.dumps({"id": trial["id"], "action": "keep"}).encode("utf-8")
+    assert request(server, "POST", "/api/language/trial", body=body, token=False)[0] == 401
+    assert request(server, "POST", "/api/language/trial", body=body, host="evil.example:80")[0] == 403
+    status, headers, _ = request(server, "GET", "/api/language/trial")
+    assert status == 405 and headers["allow"] == "POST"
+    assert server.language_trial.view() == trial and settings.get("language") == "system"   # none of them reached the trial
+
+
+def test_a_settings_body_refused_in_part_starts_no_trial(make_server: Any, settings: Settings,
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    """The language is offered to the trial after the rest of the body is saved: a body that Settings refuses in part is
+    a 400 with no trial started and no window closing behind it."""
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    monkeypatch.setitem(server_mod.SETTING_SPECS, "alert_thresholds", server_mod._Spec(lambda value: True, [80]))
+    asked: list[int] = []
+    server, rec = make_server(reopen_cb=lambda trial_id: asked.append(trial_id) or True)
+    status, body = post_json(server, "/api/settings", {"language": "fr", "alert_thresholds": [0]})
+    assert status == 400 and "alert_thresholds" in body["error"]
+    assert server.language_trial.view() is None and asked == [] and rec.applied == []
+    assert settings.get(server_mod.language_trial.TRIAL_KEY) is None and settings.get("language") == "system"
+
+
+def test_a_server_that_never_started_still_stops_the_trials_timers(webui: Path, settings: Settings,
+                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    """apply_settings runs on servers that are never started (the dev server's --theme, tests): stop() ends the language
+    trial's timers before it looks for a listener to shut."""
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    before = set(threading.enumerate())
+    server = ApiServer(lambda: None, settings, refresh_cb=None, update_cb={}, version="t", dev=False, webui_dir=webui)
+    assert server.apply_settings({"language": "fr"}) == {"language": "fr"}
+    timers = [thread for thread in threading.enumerate() if thread.name == "language-trial" and thread not in before]
+    assert server.language_trial.view()["phase"] == "showing" and len(timers) == 1 and timers[0].is_alive()
+    server.stop()
+    timers[0].join(timeout=5)
+    assert not timers[0].is_alive()
+
 # ── Static files ──────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("path, ctype", [

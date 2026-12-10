@@ -36,8 +36,9 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 def no_windows_language(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test runs as if Windows said nothing about its language, whatever this PC is set to (#87): the app, the
     server and the dashboard come up in English unless a test gives them a reader. A dev shell's USAGE_MONITOR_LANG
-    is dropped too. The one test of the real Windows calls builds its reader itself."""
+    and USAGE_MONITOR_OFFER are dropped too. The one test of the real Windows calls builds its reader itself."""
     monkeypatch.delenv(i18n.DEV_LANG_ENV, raising=False)
+    monkeypatch.delenv(i18n.DEV_OFFER_ENV, raising=False)
     monkeypatch.setattr(i18n, "windows_reader", i18n.NoWindows)
 
 

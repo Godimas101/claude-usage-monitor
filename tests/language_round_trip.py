@@ -25,6 +25,10 @@ POST /api/settings with the token) and lets the UI thread run what the change po
 the tray tooltip (at once, before anything else arrives), the release toast (the release made untold again, then a state
 published: the app's own road to a toast), the tray menu's rows (its right-click), the locale of GET /api/state, and GET /'s
 <html lang>, catalog script, words sheet, brand and monitor-locale meta.
+
+A change that changes what is shown now starts the language trial (usage_monitor/language_trial.py), which leaves the
+setting unsaved until the page's Keep. The rig answers it as the page does (Rig.finish_trial: the prompt shown, then Keep),
+so each step still reads as the record, made before the trial, holds.
 """
 from __future__ import annotations
 
@@ -356,7 +360,22 @@ class Rig:
         status, text = ask(self.api, "POST", "/api/settings", {"language": value})
         answer = json.loads(text)
         self.host.run_posted()
+        self.finish_trial()
         return {"status": status, "ok": answer.get("ok"), "applied": answer.get("applied")}
+
+    def finish_trial(self, action: str = "keep") -> dict[str, Any] | None:
+        """The page's answer to a language trial that Apply started: the prompt shown, then ``action`` (keep or revert),
+        as POST /api/language/trial; then the UI thread runs what that posted. The trial as /api/state carried it, or None
+        when there was none (a choice that changes nothing shown is saved at once)."""
+        status, text = ask(self.api, "GET", "/api/state")
+        trial = json.loads(text).get("language_trial") if status == 200 else None
+        if trial is None:
+            return None
+        for step in ("shown", action):
+            status, text = ask(self.api, "POST", "/api/language/trial", {"id": trial["id"], "action": step})
+            assert status == 200 and json.loads(text)["ok"] is True, (step, status, text)
+        self.host.run_posted()
+        return trial
 
     def show_menu(self, _host: Any, items: Any, _x: int, _y: int) -> None:
         self.menus.append([None if item.separator else [item.id, str(item.label)] for item in items])
