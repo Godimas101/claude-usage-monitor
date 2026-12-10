@@ -8822,6 +8822,516 @@ def test_webview2_follows_the_language_the_dashboard_passes_in_the_real_web_view
     assert result.get("language") in language, result
 
 
+# ── #115: the language trial in the real web view ──────────────────────────────────────────────────────────────────
+
+# Made-up French for the prompt (fr.json has none yet; never its words): the previous language's in the English case (the
+# trial's view, through make_server's trial_catalogs) and the page's own in the French case (held_webui's words). The same
+# words as tests/browser/page_probe.js' TRIAL_WORDS.
+TRIAL_TEST_WORDS: dict[str, Any] = {
+    "language.trial.title": "Garder cette langue ?",
+    "language.trial.body": {"one": "Retour au {language} dans {count} seconde.", "other": "Retour au {language} dans {count} secondes."},
+    "language.trial.keep": "Garder",
+    "language.trial.revert": "Revenir",
+    "settings.language.system": "Langue du système ({language})",
+}
+TRIAL_PREVIOUS = {"en": "fr", "pseudo": "en", "fr": "en"}       # each case's previous language; the page shows the case's
+TRIAL_OPENINGS = {"nostromo": "nostromo", "night_city": "night_city", "gates": "gates-dark"}   # theme id: the look it opens
+# The dashboard child as main.py --dashboard runs it from the source, its log the app data folder's dashboard.log (a child
+# run with -m logs nowhere), so a test reads the language its WebView2 started in.
+TRIAL_CHILD = ("import sys\n"
+               "from usage_monitor import paths\n"
+               "from usage_monitor.log import setup_logging\n"
+               "from usage_monitor.ui.dashboard import dashboard_main\n"
+               "setup_logging(path=paths.app_data_dir() / 'dashboard.log')\n"
+               "sys.exit(dashboard_main(sys.argv[1:]))\n")
+
+# Runs in a child process like _PAGE_PROBE. argv: the page's URL (opened on Settings), the outer sizes, tests/browser/
+# page_checks.js. From its first read it reads trialChecks() until the prompt shows (at most 40 s), keeping whether it was
+# shown, whether an opening was up and the page's visibility; then bootCaught() (the served copy's boot catcher, when it has
+# one) and the prompt 0.6 s later; then at each size trialChecks() and trialChecks(TRIAL_STRESS), each button's first line
+# written long.
+_TRIAL_PROBE = r"""
+import json, sys, time
+import webview
+
+URL, SIZES, CHECKS = sys.argv[1], json.loads(sys.argv[2]), open(sys.argv[3], encoding="utf-8").read()
+CALL = "(function () {\n" + CHECKS + "\nreturn JSON.stringify(@EXPRESSION@);\n})()"     # the checks' text is never formatted
+result = {"samples": [], "caught": None, "prompt": None, "sizes": []}
+
+
+def ask(window, expression):
+    try:
+        return json.loads(window.evaluate_js(CALL.replace("@EXPRESSION@", expression)))
+    except Exception:
+        return None                              # the page is between two documents
+
+
+def steady(window, expression):
+    # read until two reads agree: a prompt still settling after a resize is read again
+    measured = ask(window, expression)
+    for _ in range(20):
+        time.sleep(0.3)
+        again = ask(window, expression)
+        if again == measured:
+            break
+        measured = again
+    return measured
+
+
+def probe(window):
+    try:
+        end = time.time() + 40
+        while time.time() < end:
+            checks = ask(window, "trialChecks()")
+            if checks is not None:
+                result["samples"].append({"shown": checks["shown"], "bootUp": checks["bootUp"],
+                                          "visibility": ask(window, "document.visibilityState")})
+                if checks["shown"]:
+                    break
+            time.sleep(0.05)
+        result["caught"] = ask(window, "bootCaught()")
+        time.sleep(0.6)
+        result["prompt"] = ask(window, "trialChecks()")
+        for width, height in SIZES:
+            window.resize(width, height)
+            time.sleep(1.0)
+            result["sizes"].append({"size": [width, height], "checks": steady(window, "trialChecks()"),
+                                    "long": steady(window, "trialChecks(TRIAL_STRESS)")})
+    finally:
+        print(json.dumps(result), flush=True)
+        window.destroy()
+
+
+window = webview.create_window("trial probe", URL + "#settings", width=SIZES[0][0], height=SIZES[0][1], x=-30000, y=-30000)
+try:
+    webview.start(probe, window)
+except Exception as exc:
+    print("no web view here:", type(exc).__name__, file=sys.stderr)
+    sys.exit(3)
+"""
+
+
+def trial_test_catalogs(language: str) -> i18n.Catalog:
+    """The previous half's words in the English case: French with TRIAL_TEST_WORDS (English behind them), else the app's."""
+    if language == "fr":
+        return i18n.Catalog("fr", TRIAL_TEST_WORDS, i18n.load_catalog(i18n.DEFAULT).english())
+    return i18n.app_catalog(language)
+
+
+def trial_server(folder: Path, monkeypatch: pytest.MonkeyPatch, look: str, lang: str, **options: Any) -> tuple[ApiServer, Settings]:
+    """held_server with the dev server's demo trial from the case's previous language (TRIAL_PREVIOUS) to the page's: its
+    countdown paced to 600 s and no show limit (nothing ends it while a test reads it), the English case's previous half
+    in TRIAL_TEST_WORDS and the French page's own words TRIAL_TEST_WORDS too."""
+    previous = TRIAL_PREVIOUS[lang]
+    return held_server(folder, monkeypatch, look, lang, words={"fr": TRIAL_TEST_WORDS} if lang == "fr" else None,
+                       language_trial=previous, trial_countdown_s=600,
+                       trial_catalogs=trial_test_catalogs if previous == "fr" else None, **options)
+
+
+def run_trial_probe(server: ApiServer, tmp_path: Path, sizes: list[list[int]]) -> dict[str, Any]:
+    """_TRIAL_PROBE in a child process against ``server``; skips where pywebview or WebView2 is missing."""
+    env = dict(os.environ, **REAL_PROFILE_ENV, USAGE_MONITOR_APPDATA_DIR=str(tmp_path / "app"))
+    run = subprocess.run([sys.executable, "-c", _TRIAL_PROBE, server.url, json.dumps(sizes), str(PAGE_CHECKS)], env=env,
+                         cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True, encoding="utf-8",
+                         timeout=240, check=False, creationflags=NO_WINDOW)
+    if run.returncode == 3:
+        pytest.skip("pywebview or WebView2 is not available here")
+    assert run.returncode == 0, run.stderr[-800:]
+    return json.loads(run.stdout.strip().splitlines()[-1])
+
+
+def trial_problems(look: str, lang: str, result: dict[str, Any]) -> list[str]:
+    """What _TRIAL_PROBE found wrong with the prompt in ``look`` for the case ``lang`` (the page's language; the previous one
+    TRIAL_PREVIOUS's): it never showed, or not with focus on Keep, modal and the page behind inert; at a size, its box out of
+    the window, or trialChecks' problems (an element of it past its box, words over words, a button's line out of its
+    button), so again with each button's first line written long; the halves not the page's language then the previous
+    one; a title not in the look's case (capitals by CSS in CAPS_LOOKS, as stored in Gates); a button without its two
+    languages on two lines."""
+    prompt = result.get("prompt") or {}
+    if not prompt.get("shown"):
+        seen = sorted({str(sample.get("visibility")) for sample in result.get("samples") or []})
+        return [f"the prompt never showed ({len(result.get('samples') or [])} reads, the page {', '.join(seen) or 'never read'})"]
+    problems = []
+    if prompt.get("focus") != "trial-keep":
+        problems.append(f"focus is on {prompt.get('focus')}, not Keep")
+    modal = prompt.get("modal") or {}
+    if (modal.get("role"), modal.get("ariaModal"), modal.get("inert")) != ("alertdialog", "true", True):
+        problems.append(f"the prompt is not modal: {modal}")
+    langs = {"pseudo": {"pseudo", "en-XA"}}.get(lang, {lang})
+    for at in result.get("sizes") or []:
+        for kind, checks in (("", at.get("checks")), (" written long", at.get("long"))):
+            where = "%dx%d" % tuple(at["size"]) + kind
+            if not checks or not checks.get("shown"):
+                problems.append(f"{where}: no prompt")
+                continue
+            if not checks["inside"]:
+                problems.append(f"{where}: the prompt's box {checks['box']} leaves the window {checks['window']}")
+            problems += [f"{where}: {problem}" for problem in checks["problems"]]
+            halves = [(half["half"], half["lang"]) for half in checks["halves"]]
+            if [half for half, _lang in halves] != ["chosen", "previous"] or halves[0][1] not in langs or \
+                    halves[1][1] != TRIAL_PREVIOUS[lang]:
+                problems.append(f"{where}: the halves are {halves}")
+            for title in checks["titles"]:
+                shown, stored = title["shown"].strip(), title["stored"].strip()
+                if look in CAPS_LOOKS and (title["transform"] != "uppercase" or shown != shown.upper()):
+                    problems.append(f"{where}: the title {shown!r} is not in capitals ({title['transform']})")
+                if look not in CAPS_LOOKS and (title["transform"] != "none" or shown != stored):
+                    problems.append(f"{where}: the title shows {shown!r} and stores {stored!r}")
+            problems += [f"{where}: {button['action']} shows {button['spans']} language(s) on {button['lines']} line(s)"
+                         for button in checks["buttons"] if (button["spans"], button["lines"]) != (2, 2)]
+    return problems
+
+
+def trial_opening_problems(result: dict[str, Any], motion: bool) -> tuple[list[str], bool]:
+    """What _TRIAL_PROBE found wrong with the prompt and the opening (#115's F1), and whether the opening was left out: a read
+    that found the prompt shown while an opening was up; no prompt after, or focus not on Keep. With motion an opening must
+    begin (bootCaught) and be read up before the prompt; where Windows asks for reduced motion none begins, and the second
+    answer is True (the caller skips). Without motion (Reduce motion on) no opening begins."""
+    samples, caught = result.get("samples") or [], result.get("caught") or {}
+    problems = []
+    if any(sample["shown"] and sample["bootUp"] for sample in samples):
+        problems.append("the prompt showed while the opening was up")
+    prompt = result.get("prompt") or {}
+    if not prompt.get("shown"):
+        problems.append(f"the prompt never showed ({len(samples)} reads)")
+    elif prompt.get("focus") != "trial-keep":
+        problems.append(f"focus is on {prompt.get('focus')}, not Keep")
+    if not caught.get("installed"):
+        problems.append("the boot catcher did not run")
+    unplayed = motion and not caught.get("began") and bool(caught.get("reduced"))
+    if motion and not unplayed:
+        if not caught.get("began"):
+            problems.append("no opening began")
+        elif not any(sample["bootUp"] for sample in samples):
+            problems.append("the opening was over before its first read")
+    if not motion and caught.get("began"):
+        problems.append("an opening began under Reduce motion")
+    return problems, unplayed
+
+
+def test_the_language_prompt_judges_find_what_they_must() -> None:
+    """The real-web-view tests' judges (#115), on made-up reads: a prompt that fits passes; each fault is found once."""
+    def checks(**changes: Any) -> dict[str, Any]:
+        base = {"shown": True, "inside": True, "box": {}, "window": [1184, 741], "problems": [], "focus": "trial-keep",
+                "halves": [{"half": "chosen", "lang": "en"}, {"half": "previous", "lang": "fr"}],
+                "titles": [{"stored": "Keep this language?", "shown": "KEEP THIS LANGUAGE?", "transform": "uppercase"}],
+                "buttons": [{"action": "trial-keep", "spans": 2, "lines": 2}, {"action": "trial-revert", "spans": 2, "lines": 2}],
+                "modal": {"role": "alertdialog", "ariaModal": "true", "inert": True}}
+        return {**base, **changes}
+
+    def result(prompt: dict[str, Any] | None = None, **at: Any) -> dict[str, Any]:
+        return {"samples": [{"shown": True, "bootUp": False, "visibility": "visible"}], "prompt": prompt or checks(),
+                "sizes": [{"size": [1200, 780], "checks": at.get("checks", checks()), "long": at.get("long", checks())}]}
+
+    assert trial_problems("nostromo", "en", result()) == []
+    gates = checks(titles=[{"stored": "Keep this language?", "shown": "Keep this language?", "transform": "none"}])
+    assert trial_problems("gates-light", "en", result(checks=gates, long=gates)) == []
+    pseudo = checks(halves=[{"half": "chosen", "lang": "pseudo"}, {"half": "previous", "lang": "en"}])
+    assert trial_problems("edgerun", "pseudo", result(checks=pseudo, long=pseudo)) == []
+    assert trial_problems("nostromo", "en", result(checks=gates))[0].startswith("1200x780: the title")
+    for name, faulty in [("never", dict(prompt=checks(shown=False))), ("focus", dict(prompt=checks(focus="trial-revert"))),
+                         ("modal", dict(prompt=checks(modal={"role": "dialog", "ariaModal": "true", "inert": True}))),
+                         ("outside", dict(checks=checks(inside=False))), ("problem", dict(long=checks(problems=["x runs 3 px"]))),
+                         ("gone", dict(long=checks(shown=False))),
+                         ("halves", dict(checks=checks(halves=[{"half": "chosen", "lang": "en"}, {"half": "previous", "lang": "en"}]))),
+                         ("one half", dict(checks=checks(halves=[{"half": "chosen", "lang": "en"}]))),
+                         ("case", dict(checks=checks(titles=[{"stored": "Keep", "shown": "Keep", "transform": "none"}]))),
+                         ("line", dict(long=checks(buttons=[{"action": "trial-keep", "spans": 2, "lines": 1}])))]:
+        assert len(trial_problems("nostromo", "en", result(**faulty))) == 1, name
+    caught = {"installed": True, "began": True, "reduced": False}
+    seen = [{"shown": False, "bootUp": True}, {"shown": True, "bootUp": False}]
+    assert trial_opening_problems({"samples": seen, "caught": caught, "prompt": checks()}, True) == ([], False)
+    assert trial_opening_problems({"samples": seen[1:], "caught": dict(caught, began=False), "prompt": checks()}, False) == ([], False)
+    assert trial_opening_problems({"samples": seen[1:], "caught": dict(caught, began=False, reduced=True), "prompt": checks()},
+                                  True) == ([], True)
+    for name, faulty, motion in [
+            ("over", {"samples": [{"shown": True, "bootUp": True}], "caught": caught, "prompt": checks()}, True),
+            ("never", {"samples": seen, "caught": caught, "prompt": checks(shown=False)}, True),
+            ("focus", {"samples": seen, "caught": caught, "prompt": checks(focus="trial-revert")}, True),
+            ("no opening", {"samples": seen[1:], "caught": dict(caught, began=False), "prompt": checks()}, True),
+            ("unread", {"samples": seen[1:], "caught": caught, "prompt": checks()}, True),
+            ("reduced", {"samples": seen[1:], "caught": caught, "prompt": checks()}, False),
+            ("no catcher", {"samples": seen, "caught": dict(caught, installed=False), "prompt": checks()}, True)]:
+        assert len(trial_opening_problems(faulty, motion)[0]) == 1, name
+
+
+def test_the_language_prompt_tests_serve_a_demo_trial_with_test_words(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The prompt's real-web-view tests serve the shipped page with the dev server's demo trial (#115): in English its
+    previous half in TRIAL_TEST_WORDS (French), waiting for the prompt; on a French page the page's own catalog has
+    TRIAL_TEST_WORDS and the previous half is English's."""
+    english = i18n.load_catalog(i18n.DEFAULT)
+    for lang, previous, words in (("en", "fr", TRIAL_TEST_WORDS), ("fr", "en", None)):
+        server, settings = trial_server(tmp_path / lang, monkeypatch, "nostromo", lang)
+        server.start()
+        try:
+            state = json.loads(request(server, "GET", "/api/state")[2])
+            script = request(server, "GET", f"/static/i18n/{lang}.js")[2].decode("utf-8")
+        finally:
+            server.stop()
+            settings.close()
+        trial = state["language_trial"]
+        assert trial["phase"] == "showing" and trial["previous"]["setting"] == previous and state["locale"]["language"] == lang
+        want = words or {key: english.lookup(key).value for key in TRIAL_TEST_WORDS}
+        assert {key: word["text"] for key, word in trial["previous"]["words"].items()} == want
+        assert {word["lang"] for word in trial["previous"]["words"].values()} == {previous}
+        assert ("Garder cette langue ?" in script) == (lang == "fr")
+
+
+@ui_only
+@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_the_language_prompt_overflows_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                    look: str, lang: str) -> None:
+    """#115: after a language change the reopened window asks to keep the new language, in it and in the previous one. In
+    WebView2, Reduce motion on (no opening), on Settings with the dev server's demo trial (English with French made-up words
+    behind it, the pseudo-locale and French with English behind them), at the three windows: the prompt inside the window,
+    nothing in it past its box, no words over words, each button's two languages on two lines inside it, and so with each
+    button's first line written long (they wrap and grow); focus on Keep, the page behind inert, the halves in their
+    languages, the titles in the look's case (trial_problems); and the page said it was shown, and nothing else."""
+    server, settings = trial_server(tmp_path, monkeypatch, look, lang)
+    settings.update({"reduce_motion": True})
+    server.start()
+    try:
+        result = run_trial_probe(server, tmp_path, OVERFLOW_SIZES)
+        view = server.language_trial.view()
+    finally:
+        server.stop()
+        settings.close()
+    problems = trial_problems(look, lang, result)
+    assert len(result["sizes"]) == len(OVERFLOW_SIZES) and not problems, f"{look}-{lang}: " + "; ".join(problems[:20])
+    assert view is not None and view["phase"] == "counting", view
+
+
+@ui_only
+@pytest.mark.parametrize("motion", [True, False], ids=["motion", "reduced"])
+@pytest.mark.parametrize("theme", list(TRIAL_OPENINGS))
+def test_the_language_prompt_waits_for_the_opening_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                        theme: str, motion: bool) -> None:
+    """#115 (its critic's F1): the reopened window plays its theme's opening, and the prompt waits for its end. In WebView2,
+    English with the demo trial from French, the boot caught by the served copy (held_webui(catch_boot=True)): with motion
+    an opening begins, and no read finds the prompt shown while it is up; then the prompt shows with focus on Keep. With
+    Reduce motion on, no opening begins and the prompt shows with the first state. Either way the page said it was shown
+    and answered nothing. Where Windows asks for reduced motion no opening plays: the prompt is judged, then the motion half
+    skips."""
+    server, settings = trial_server(tmp_path, monkeypatch, TRIAL_OPENINGS[theme], "en", catch_boot=True)
+    if not motion:
+        settings.update({"reduce_motion": True})
+    server.start()
+    try:
+        result = run_trial_probe(server, tmp_path, [[1200, 780]])
+        view = server.language_trial.view()
+    finally:
+        server.stop()
+        settings.close()
+    problems, unplayed = trial_opening_problems(result, motion)
+    assert not problems, f"{theme}: " + "; ".join(problems) + f" (reads: {result['samples'][:40]})"
+    assert view is not None and view["phase"] == "counting", view
+    if unplayed:
+        pytest.skip("Windows asks for reduced motion here: no opening played, so the prompt alone was judged")
+
+
+@pytest.fixture
+def reopen_windows(tmp_path: Path, make_server: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., Any]]:
+    """The app's road for a language change with real dashboard processes and windows (#115): the real server and its trial,
+    a real DashboardLauncher (its own wait), the app's glue (app.reopen_dashboard and app.dashboard_closed, with the launcher's
+    open as the usual way), OFFERED English and French. Each child is TRIAL_CHILD on the dev server's normal state and the
+    shipped page; its command is kept (``commands``), as are the page's asks of GET /api/guard (``guard_asks``: only
+    Settings asks when it opens) and the closed notices (``notices``: pid, fallback). With ``hold_page``, GET / waits
+    unanswered while a trial waits for its prompt (``held``): a reopened window whose page never loads. The guard's browser
+    fallback runs BROWSER, a script that notes the address (``browser``), never a browser."""
+    from usage_monitor import app as app_mod
+
+    rigs: list[Any] = []
+
+    def make(hold_page: bool = False) -> Any:
+        rig = types.SimpleNamespace(commands=[], guard_asks=[], notices=[], held=[], release=threading.Event(),
+                                    log=tmp_path / "app" / "dashboard.log", browser=tmp_path / "browser.txt")
+        rigs.append(rig)
+        monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+        for key, value in {**REAL_PROFILE_ENV, "USAGE_MONITOR_APPDATA_DIR": str(tmp_path / "app")}.items():
+            monkeypatch.setenv(key, value)                  # the launcher's children inherit this environment
+        browser = tmp_path / "browser.cmd"
+        browser.write_text(f'@echo %* >> "{rig.browser}"\r\n@exit /b 0\r\n', encoding="utf-8")
+        monkeypatch.setenv("BROWSER", str(browser))
+
+        def command(port: int, page: str | None = None, **_kw: Any) -> list[str]:
+            rig.commands.append([sys.executable, "-c", TRIAL_CHILD, "--port", str(port), *(["--page", page] if page else [])])
+            return rig.commands[-1]
+
+        real_guard, real_index = server_mod.ApiServer._get_guard, server_mod.ApiServer._send_index
+
+        def guard(server: ApiServer, req: Any) -> None:
+            rig.guard_asks.append(time.monotonic())
+            real_guard(server, req)
+
+        def index(server: ApiServer, req: Any) -> None:
+            view = server.language_trial.view()
+            if hold_page and view is not None and view["phase"] in ("reopening", "showing"):
+                rig.held.append(time.monotonic())
+                rig.release.wait(120)                       # the page never loads while the test runs
+            real_index(server, req)
+
+        monkeypatch.setattr(dashboard, "build_command", command)
+        monkeypatch.setattr(server_mod.ApiServer, "_get_guard", guard)
+        monkeypatch.setattr(server_mod.ApiServer, "_send_index", index)
+        held: dict[str, Any] = {}
+
+        def open_dashboard() -> bool:
+            return held["launcher"].open()
+
+        def closed(pid: int, fallback: bool = False) -> bool:
+            rig.notices.append((pid, fallback))
+            return app_mod.dashboard_closed(held["launcher"], held["trial"], pid, fallback=fallback, open_dashboard=open_dashboard)
+
+        rig.server, _ = make_server(
+            webui_dir=server_mod.default_webui_dir(), state_provider=lambda: devserver.fake_state("normal", NOW),
+            guard_dir=tmp_path / "guard", setup_cb=devserver.dev_setup(tmp_path / "setup"), dashboard_closed_cb=closed,
+            reopen_cb=lambda trial_id: app_mod.reopen_dashboard(held["launcher"], held["trial"], trial_id, open_dashboard))
+        rig.launcher = held["launcher"] = dashboard.DashboardLauncher(rig.server, settings)
+        held["trial"] = rig.server.language_trial
+        return rig
+
+    yield make
+    for rig in rigs:
+        rig.release.set()
+        rig.launcher.close()
+
+
+def trial_wait(seconds: float, check: Callable[[], Any]) -> Any:
+    """``check()`` every quarter second until it answers something true or ``seconds`` pass; its last answer."""
+    deadline = time.monotonic() + seconds
+    while True:
+        got = check()
+        if got or time.monotonic() >= deadline:
+            return got
+        time.sleep(0.25)
+
+
+def trial_state(rig: Any) -> dict[str, Any]:
+    return json.loads(request(rig.server, "GET", "/api/state")[2])
+
+
+def trial_window(rig: Any, pid: int, first: bool = False) -> int:
+    """The window of dashboard process ``pid`` once it shows, kept on top so no other window covers it (WebView2 calls a
+    covered page hidden, and the prompt then waits to be seen). The first window that fell back to the browser skips."""
+    from usage_monitor.ui import win32
+
+    hwnd = trial_wait(30, lambda: dashboard.find_window_of(pid))
+    if hwnd is None and first and rig.launcher.exit_code == dashboard.EXIT_BROWSER_FALLBACK:
+        pytest.skip("the dashboard fell back to the browser: pywebview or WebView2 is not available here")
+    assert hwnd is not None, f"no window for dashboard process {pid} (exit code {rig.launcher.exit_code})"
+    win32.SetWindowPos(hwnd, win32.HWND_TOPMOST, 0, 0, 0, 0, win32.SWP_NOMOVE | win32.SWP_NOSIZE | win32.SWP_NOACTIVATE)
+    return hwnd
+
+
+def trial_started_in(rig: Any) -> str | None:
+    """The language the last dashboard process started WebView2 in, as its log says."""
+    text = rig.log.read_text(encoding="utf-8", errors="replace") if rig.log.exists() else ""
+    found = re.findall(r"dashboard: WebView2 starts in (\S+)", text)
+    return found[-1] if found else None
+
+
+def trial_reopen(rig: Any) -> tuple[dict[str, Any], dict[str, Any], int]:
+    """Opens the dashboard (on the Overview, which never asks GET /api/guard), then applies the language that shows another
+    (French on an English Windows, else English): the old window goes, a new process starts on Settings (it asks GET
+    /api/guard) in the trial's language (its log), and the trial counts once the page says its prompt is seen. The locale
+    before, the trial's view, and the new process's pid."""
+    from usage_monitor import language_trial
+
+    assert rig.launcher.open() is True
+    first = rig.launcher.pid
+    trial_window(rig, first, first=True)
+    before = trial_state(rig)["locale"]
+    assert rig.guard_asks == [] and trial_wait(15, lambda: trial_started_in(rig) == before["format"]), trial_started_in(rig)
+    status, answer = post_json(rig.server, "/api/settings", {"language": "fr" if before["language"] != "fr" else "en"})
+    assert status == 200 and answer["ok"] is True, answer
+    trial = trial_state(rig)["language_trial"]
+    assert trial is not None and trial["phase"] in ("reopening", "showing"), trial
+    new = trial_wait(15, lambda: rig.launcher.pid if rig.launcher.pid not in (None, first) else None)
+    assert new, "no new dashboard process within 15 s"
+    assert rig.commands[-1][-2:] == ["--page", "settings"] and len(rig.commands) == 2, rig.commands
+    assert trial_wait(10, lambda: dashboard.find_window_of(first) is None), "the old window is still up"
+    trial_window(rig, new)
+    assert trial_wait(30, lambda: rig.guard_asks), "the reopened window did not open on Settings: no GET /api/guard"
+    shown_in = trial_state(rig)["locale"]["format"]
+    assert shown_in != before["format"] and trial_wait(10, lambda: trial_started_in(rig) == shown_in), trial_started_in(rig)
+    counting = trial_wait(language_trial.SHOW_LIMIT_S,
+                          lambda: (trial_state(rig)["language_trial"] or {}).get("phase") == "counting")
+    assert counting, f"the trial did not count within {language_trial.SHOW_LIMIT_S:g} s: {trial_state(rig)['language_trial']}"
+    return before, trial_state(rig)["language_trial"], new
+
+
+@ui_only
+@pytest.mark.skipif(sys.platform != "win32", reason="the dashboard window is Windows only")
+@pytest.mark.parametrize("end", ["keep", "expiry", "closed"])
+def test_a_language_change_reopens_the_dashboard_in_the_real_web_view(reopen_windows: Callable[..., Any], settings: Settings,
+                                                                      monkeypatch: pytest.MonkeyPatch, end: str) -> None:
+    """#115 with real dashboard processes and windows (reopen_windows): Apply a language that shows another; the window
+    closes, a new process opens on Settings in the new language, and its page says the prompt is seen (trial_reopen). keep:
+    Keep saves the language, and nothing reopens. expiry (COUNTDOWN_S 3): the countdown's end goes back, and a third
+    process opens on Settings in the language before. closed: closing the new window during the countdown goes back, and
+    nothing reopens."""
+    from usage_monitor import language_trial
+
+    if end == "expiry":
+        monkeypatch.setattr(language_trial, "COUNTDOWN_S", 3)                # read when the prompt is shown
+    rig = reopen_windows()
+    before, trial, new = trial_reopen(rig)
+    chosen = trial["chosen"]["setting"]
+    if end == "keep":
+        assert post_json(rig.server, "/api/language/trial", {"id": trial["id"], "action": "keep"}) == (200, {"ok": True, "trial": None})
+        time.sleep(5)
+        assert len(rig.commands) == 2 and rig.launcher.pid == new and dashboard.find_window_of(new) is not None, rig.commands
+        assert settings.get("language") == chosen and trial_state(rig)["locale"]["format"] != before["format"]
+    elif end == "expiry":
+        assert trial_wait(20, lambda: len(rig.commands) == 3), f"the countdown's end reopened nothing: {trial_state(rig)['language_trial']}"
+        assert rig.commands[-1][-2:] == ["--page", "settings"]
+        trial_window(rig, rig.launcher.pid)
+        assert trial_wait(30, lambda: trial_state(rig)["language_trial"] is None), trial_state(rig)["language_trial"]
+        assert trial_state(rig)["locale"] == before and trial_wait(10, lambda: trial_started_in(rig) == before["format"])
+        assert settings.get("language") == "system"
+    else:
+        assert dashboard.close_window(new) is True
+        closed_at = time.monotonic()
+        assert trial_wait(10, lambda: trial_state(rig)["language_trial"] is None), \
+            f"closing the window did not go back: {trial_state(rig)['language_trial']}"
+        assert (new, False) in rig.notices and trial_state(rig)["locale"] == before
+        time.sleep(max(0.0, 10 - (time.monotonic() - closed_at)))
+        assert len(rig.commands) == 2 and settings.get("language") == "system", rig.commands
+
+
+@ui_only
+@pytest.mark.skipif(sys.platform != "win32", reason="the dashboard window is Windows only")
+def test_a_reopened_window_whose_page_never_loads_opens_the_dashboard_again_in_the_real_web_view(
+        reopen_windows: Callable[..., Any], settings: Settings) -> None:
+    """#115 (its critic's F2): a reopened window whose page never loads. The window guard gives up after LOAD_TIMEOUT_S,
+    sends the address to the browser (here BROWSER, a script that notes it) and closes the window, whose notice says so;
+    the trial goes back, and the dashboard opens again the usual way (no start page) in the language before: the person
+    is never left with no dashboard."""
+    rig = reopen_windows(hold_page=True)
+    assert rig.launcher.open() is True
+    first = rig.launcher.pid
+    trial_window(rig, first, first=True)
+    before = trial_state(rig)["locale"]
+    assert post_json(rig.server, "/api/settings", {"language": "fr" if before["language"] != "fr" else "en"})[0] == 200
+    new = trial_wait(15, lambda: rig.launcher.pid if rig.launcher.pid not in (None, first) else None)
+    assert new and rig.commands[-1][-2:] == ["--page", "settings"], rig.commands
+    assert trial_wait(30, lambda: rig.held), "the reopened window never asked for its page"
+    assert trial_wait(dashboard.LOAD_TIMEOUT_S + 20, lambda: (new, True) in rig.notices), f"no fallback notice: {rig.notices}"
+    assert trial_wait(10, lambda: trial_state(rig)["language_trial"] is None), trial_state(rig)["language_trial"]
+    assert trial_state(rig)["locale"] == before and settings.get("language") == "system"
+    assert trial_wait(15, lambda: len(rig.commands) == 3), f"the dashboard did not open again: {rig.commands}"
+    assert "--page" not in rig.commands[-1]
+    trial_window(rig, rig.launcher.pid)
+    assert rig.browser.exists() and "#settings" in rig.browser.read_text(encoding="utf-8", errors="replace")
+
+
+def test_the_language_trial_probe_and_child_compile() -> None:
+    """The language trial's child scripts (#115) at least parse: they run only with USAGE_MONITOR_UI_TESTS=1."""
+    for source in (_TRIAL_PROBE, TRIAL_CHILD):
+        compile(source, "<probe>", "exec")
+
+
 def test_the_real_web_view_probes_compile() -> None:
     """The child scripts of the real-web-view tests at least parse: they run only with USAGE_MONITOR_UI_TESTS=1."""
     for source in (_LAYOUT_PROBE, _PAGE_PROBE, _LANGUAGE_PROBE):

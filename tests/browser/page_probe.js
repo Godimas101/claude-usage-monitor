@@ -309,6 +309,21 @@
 //           English's normal Overview in Nostromo and Gates at 1200 x 780 and 1060 x 640 keeps its facts beside the
 //           figure and, at 1060 x 640, the plan's rows (factsNormalLook, #117's review).
 //
+// #115 adds the language trial's prompt (its own step, run by default and with --steps trial; its own dev servers, one a
+// language, each with a demo trial: ui/devserver.py's make_server(language_trial=, trial_countdown_s=600, trial_catalogs=)):
+//   trial   Settings in every look, in English (the previous language French, with made-up words: TRIAL_WORDS, never
+//           fr.json's), the pseudo-locale and French (the previous language English; the page's French catalog answered with
+//           TRIAL_WORDS added), with motion and with reduced motion, at each size: the prompt inside the window, nothing in it
+//           wider or taller than its box, no words over words, each button's lines inside it (trialChecks(), page_checks.js,
+//           which the real-web-view tests evaluate too), and so again with each button's first line written long
+//           (TRIAL_STRESS: the buttons wrap and grow inside the box); two halves, the previous one in its language, each
+//           button's two languages on two lines; the title in capitals
+//           in nostromo, night_city and edgerun and as stored in gates. With motion a boot plays first: the prompt never shows
+//           while it is up, and Enter pressed during it ends it but neither keeps nor reverts (#115's F1), focus on Keep; then
+//           Esc reverts. With reduced motion no boot plays and the prompt comes with the first state; Enter keeps. The page's
+//           shown goes through to the server (its demo trial has no show limit and a 600 s countdown); keep and revert are
+//           answered by the probe, which records them. A screenshot of each view and size.
+//
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
 // Exit code 1 and "VERDICT: FAIL" when any check fails.
@@ -332,6 +347,7 @@ const SIZES = list('sizes', '1200x780,1060x640,720x480').map((s) => s.split('x')
 const SCENARIOS = list('scenarios', 'normal,warning,critical,stale');
 const ROUTED = list('routed', 'status-offline,link-lost,reports-failed,reports-stale');
 const STEPS = list('steps', 'widths,header,clip,caps,record,update,motion,rooms,charts,shift,words,layout');
+const TRIAL_STEP = !args.includes('--steps') || STEPS.includes('trial');        // #115: the language trial's prompt
 const SHOTS = opt('shots', 'narrow');
 const RECORD_CHARTS = opt('record-charts', '');
 const ZONE = opt('zone', 'UTC');
@@ -3788,6 +3804,176 @@ async function pinFoot(browser, server, lang, look) {
   }
 }
 
+// ── step trial: the language trial's prompt (#115) ─────────────────────────────────────────────────────────────────────
+
+// Made-up words of the prompt in French (never fr.json's): the previous language's in the English case (the trial's view, from
+// the dev server's trial_catalogs) and the page's own in the French case (its catalog script answered with them added).
+const TRIAL_WORDS = {
+  'language.trial.title': 'Garder cette langue ?',
+  'language.trial.body': { one: 'Retour au {language} dans {count} seconde.', other: 'Retour au {language} dans {count} secondes.' },
+  'language.trial.keep': 'Garder',
+  'language.trial.revert': 'Revenir',
+  'settings.language.system': 'Langue du système ({language})',
+};
+// Each case: the page's language, the trial's previous language, and whether the previous one takes TRIAL_WORDS.
+const TRIAL_CASES = [['en', 'fr', true], ['pseudo', 'en', false], ['fr', 'en', false]];
+const TRIAL_CAPS = ['nostromo', 'night_city', 'edgerun'];
+const TRIAL_SERVE = [
+  'import json, sys, threading',
+  'from datetime import datetime',
+  'from usage_monitor import i18n',
+  'from usage_monitor.ui import devserver',
+  'lang, previous, words, moment, port = sys.argv[1:6]',
+  'now = datetime.fromisoformat(moment.replace("Z", "+00:00"))',
+  'words = json.loads(words)',
+  'english = i18n.load_catalog(i18n.DEFAULT).english()',
+  'def catalogs(language):',
+  '    return i18n.Catalog(language, words, english) if words and language == previous else i18n.app_catalog(language)',
+  'server, settings = devserver.make_server("normal", int(port), lang=lang, warm=True, clock=lambda: now, language_trial=previous,',
+  '                                         trial_countdown_s=600, trial_catalogs=catalogs)',
+  'server.start()',
+  'print("devserver url=" + server.url, flush=True)',
+  'try:',
+  '    threading.Event().wait()',
+  'finally:',
+  '    server.stop()',
+  '    settings.close()',
+].join(String.fromCharCode(10));
+
+/* A dev server for a trial case: the page in lang, a demo trial from previous (its words TRIAL_WORDS when asked). */
+function startTrialServer(lang, previous, words) {
+  return new Promise((resolve, reject) => {
+    const data = path.join(DATA, 'trial-' + (++serial));
+    fs.mkdirSync(data, { recursive: true });
+    const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
+    const child = spawn(process.env.PYTHON || 'python', ['-c', TRIAL_SERVE, lang, previous, JSON.stringify(words ? TRIAL_WORDS : {}), MOMENT, PORT],
+      { cwd: REPO, env, windowsHide: true });
+    let buf = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error('trial dev server did not print its address: ' + buf)); }, 90000);
+    child.stdout.on('data', (d) => {
+      buf += d.toString();
+      const m = /url=(\S+)/.exec(buf);
+      if (m) { clearTimeout(timer); resolve({ child, url: m[1].replace(/#.*$/, '') }); }
+    });
+    child.stderr.on('data', (d) => { buf += d.toString(); });
+    child.on('exit', (code) => { clearTimeout(timer); reject(new Error('trial dev server exited early (' + code + '): ' + buf)); });
+  });
+}
+
+/* The page's routes for a trial view: keep and revert answered here and recorded (the trial stays for the next view), shown
+ * and hidden passed to the server (#115's F5: its trial must see them); in the French case the page's catalog with
+ * TRIAL_WORDS added. */
+function trialRoutes(lang, said) {
+  return async (page) => {
+    await page.route('**/api/language/trial', async (route) => {
+      let body = {};
+      try { body = JSON.parse(route.request().postData() || '{}'); } catch (e) { body = {}; }
+      if (body.action === 'keep' || body.action === 'revert') {
+        said.push(body.action);
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, trial: null }) });
+      } else {
+        await route.continue();
+      }
+    });
+    if (lang === 'fr') {
+      await page.route('**/static/i18n/fr.js', async (route) => {
+        const response = await route.fetch();
+        const add = 'window.MonitorI18n.strings = Object.assign({}, window.MonitorI18n.strings, ' + JSON.stringify(TRIAL_WORDS) + ');';
+        await route.fulfill({ response, body: (await response.text()) + String.fromCharCode(10) + add });
+      });
+    }
+  };
+}
+
+/* What a prompt at a size must be: on screen, inside the window, nothing past its room, two halves (the previous one in its
+ * language, each on a line of its own in each button), the title's case the look's. */
+function judgeTrial(where, look, lang, previous, c) {
+  if (!c.shown) { fail(`${where}: no prompt`); return; }
+  if (!c.inside) { fail(`${where}: the prompt's box ${JSON.stringify(c.box)} leaves the window ${c.window.join('x')}`); }
+  c.problems.forEach((p) => fail(`${where}: ${p}`));
+  const halves = c.halves.map((h) => h.half + ':' + h.lang).join(',');
+  const want = 'chosen:' + (lang === 'pseudo' ? 'en-XA' : lang) + ',previous:' + previous;
+  if (halves !== want && halves !== want.replace('en-XA', 'pseudo')) { fail(`${where}: the halves are ${halves}, not ${want}`); }
+  c.titles.forEach((t) => {
+    const caps = TRIAL_CAPS.includes(look);
+    if (caps && (t.transform !== 'uppercase' || t.shown.trim() !== t.shown.trim().toLocaleUpperCase())) {
+      fail(`${where}: the title "${t.shown}" is not in capitals (${t.transform})`);
+    }
+    if (!caps && (t.transform !== 'none' || t.shown.trim() !== t.stored.trim())) { fail(`${where}: the title shows "${t.shown}", stores "${t.stored}"`); }
+  });
+  c.buttons.forEach((b) => {
+    if (b.spans !== 2) { fail(`${where}: ${b.action} has ${b.spans} line(s), not its two languages`); }
+    if (b.spans === 2 && b.lines !== 2) { fail(`${where}: ${b.action}'s two languages share a line`); }
+  });
+}
+
+/* One view of a trial case: Settings opened afresh in a look, with motion or reduced. */
+async function trialView(browser, server, look, lang, previous, reduced) {
+  const at = `trial/${lang}/${look}/${reduced ? 'reduced' : 'motion'}`;
+  const said = [];
+  const { context, page, errors } = await openPage(browser, server, look, 'settings', { size: SIZES[0], reduced, wait: false, routes: trialRoutes(lang, said) });
+  const views = [];
+  try {
+    const t0 = Date.now();
+    let bootSeen = false;
+    let pressed = false;
+    let c = await page.evaluate(CHECKS.trialChecks);
+    while (!c.shown && Date.now() - t0 < 20000) {
+      if (c.bootUp) { bootSeen = true; }
+      if (!reduced && c.bootUp && !pressed && await page.evaluate(() => !!(window.USAGE_MONITOR_FX && window.USAGE_MONITOR_FX.boot && window.USAGE_MONITOR_FX.boot.active))) {
+        await page.waitForTimeout(250);
+        await page.keyboard.press('Enter');                 // F1: the key that ends the opening never answers the prompt
+        pressed = true;
+      }
+      await page.waitForTimeout(50);
+      c = await page.evaluate(CHECKS.trialChecks);
+    }
+    if (c.shown && c.bootUp) { fail(`${at}: the prompt shows while the opening is up`); }
+    if (!reduced && !bootSeen) { fail(`${at}: no opening played with motion`); }
+    if (!reduced && !pressed) { fail(`${at}: Enter was not pressed during the opening`); }
+    if (reduced && bootSeen) { fail(`${at}: an opening played under reduced motion`); }
+    await page.waitForTimeout(600);
+    if (said.length) { fail(`${at}: ${said.join(', ')} was sent before anyone answered`); }
+    c = await page.evaluate(CHECKS.trialChecks);
+    if (c.focus !== 'trial-keep') { fail(`${at}: focus is on ${c.focus}, not Keep`); }
+    if (c.modal && (c.modal.role !== 'alertdialog' || c.modal.ariaModal !== 'true' || !c.modal.inert)) { fail(`${at}: the prompt is not modal: ${JSON.stringify(c.modal)}`); }
+    for (const size of SIZES) {
+      await resize(page, size);
+      const where = `${at}/${sizeName(size)}`;
+      c = await page.evaluate(CHECKS.trialChecks);
+      judgeTrial(where, look, lang, previous, c);
+      const long = await page.evaluate(CHECKS.trialChecks, CHECKS.TRIAL_STRESS);       // each button's first line written long
+      judgeTrial(where + '/long', look, lang, previous, long);
+      views.push({ size: sizeName(size), box: c.box, buttons: c.buttons, problems: c.problems, long: { box: long.box, buttons: long.buttons } });
+      await page.screenshot({ path: path.join(OUT, `trial-${lang}-${look}-${reduced ? 'reduced' : 'motion'}-${sizeName(size)}.png`) });
+    }
+    await page.keyboard.press(reduced ? 'Enter' : 'Escape');
+    await page.waitForTimeout(400);
+    const want = reduced ? 'keep' : 'revert';
+    if (said.join(',') !== want) { fail(`${at}: ${reduced ? 'Enter' : 'Esc'} sent [${said.join(', ')}], not ${want}`); }
+  } catch (e) {
+    fail(`${at}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  (result.trial = result.trial || {})[at] = views;
+  await context.close();
+}
+
+/* The step: each case's dev server, each look, with motion and reduced. */
+async function trialStep(browser, t0) {
+  for (const [lang, previous, words] of TRIAL_CASES) {
+    const server = await startTrialServer(lang, previous, words);
+    try {
+      for (const look of LOOKS) {
+        for (const reduced of [false, true]) { await trialView(browser, server, look, lang, previous, reduced); }
+      }
+      console.log('trial', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
+    } finally {
+      await stopServer(server);
+    }
+  }
+}
+
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
@@ -3964,6 +4150,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         }
       }
     }
+    if (TRIAL_STEP) { await trialStep(browser, t0); }                 // #115
   } finally {
     await browser.close();
   }

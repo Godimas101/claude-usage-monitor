@@ -45,6 +45,11 @@
  *   export:A        History's two export buttons, each pressed on a page opened afresh, with the save dialog of the app's
  *                   window (pywebview's save_export) or, without one, the export route answering A (#99: EXPORT_ANSWERS);
  *                   the line under the buttons says each outcome
+ *   language-trial  the prompt after a language change (#115): the state carries a trial from English to the page's
+ *                   language, its previous half in en.json's words (marked lang="en", which the scan skips), and the
+ *                   page's shown is answered with the count at 15 seconds and then, on a page loaded afresh, at 1 (the
+ *                   plural's two forms); the Overview and Settings. Each step's prompt is read apart (trials: its
+ *                   halves, the previous half's words and each button's second line), for english_left.py to hold
  *
  *   node tests/english_scan.js <webui folder> <the page's URL, with its key> <now, in ms since 1970> <passes as JSON>
  *        [<the status details as JSON: {code: text}, for the status passes>]
@@ -142,6 +147,7 @@ function updateRun(state) {
 const problems = [];
 const snapshots = [];
 const kept = new Set();
+const trials = [];                     // #115: the language-trial pass's prompts, read apart (readTrial)
 let current = "";                      // the pass and step being taken, for the problems
 
 const describe = (e) => String((e && e.stack) || e).split("\n").slice(0, 3).join(" | ");
@@ -201,6 +207,9 @@ function rulesFor(pass) {
         return { status: 200, body: updateRun(pass.slice("update-run:".length)) };
       }
     }
+    if (pass === "language-trial" && (api === "/api/state" || api === "/api/language/trial")) {
+      return trialScanRule(api);                       // #115
+    }
     if (api === "/api/state") {
       if (pass === "update" || pass === "posts-failed") {
         return state(() => ({ dev: false, update: { ...UPDATE, can_self_update: false } }));
@@ -223,6 +232,53 @@ function rulesFor(pass) {
     }
     return undefined;
   };
+}
+
+/* #115: the language-trial pass's answers. The state carries a trial from English (previous: en, its words en.json's) to the
+ * page's language, waiting for its prompt; the page's POST /api/language/trial is answered with the trial counting,
+ * TRIAL_SCAN.left ms left (the page's timers never fire here, so the count stays where the answer put it). */
+const TRIAL_SCAN = { left: 15000, locale: null, words: null };
+const TRIAL_KEYS = ["language.trial.title", "language.trial.body", "language.trial.keep", "language.trial.revert", "settings.language.system"];
+
+function trialScanView(counting) {
+  if (!TRIAL_SCAN.words) {
+    const english = JSON.parse(require("fs").readFileSync(require("path").join(webui, "i18n", "en.json"), "utf8"));
+    TRIAL_SCAN.words = {};
+    TRIAL_KEYS.forEach((key) => { TRIAL_SCAN.words[key] = { text: english[key], lang: "en" }; });
+  }
+  const view = { id: 7, phase: counting ? "counting" : "showing", countdown_s: 15, chosen: { setting: "system", locale: TRIAL_SCAN.locale },
+    previous: { setting: "en", language: "en", locale: null, words: TRIAL_SCAN.words } };
+  if (counting) {
+    view.remaining_ms = TRIAL_SCAN.left;
+  }
+  return view;
+}
+
+function trialScanRule(api) {
+  if (api === "/api/state") {
+    return { rewrite: (data) => {
+      TRIAL_SCAN.locale = data.locale;
+      return Object.assign(data, { dev: false, language_trial: trialScanView(false) });
+    } };
+  }
+  return { status: 200, body: { ok: true, trial: trialScanView(true) } };
+}
+
+/* The prompt as a language-trial step shows it, read apart: its halves, the previous half's lang, title, sentence and the
+ * language's name in it (with its marks), and each button's lines (their text and lang). */
+function readTrial(doc, step) {
+  const prompt = doc.getElementById("language-trial");
+  const half = prompt ? prompt.querySelector('[data-trial-half="previous"]') : null;
+  const name = half ? half.querySelector("[translate]") : null;
+  const text = (sel) => { const el = half && half.querySelector(sel); return el ? el.textContent : null; };
+  trials.push({
+    step, shown: !!prompt,
+    halves: prompt ? prompt.querySelectorAll("[data-trial-half]").map((h) => h.getAttribute("data-trial-half")) : [],
+    previous: half ? { lang: half.getAttribute("lang"), title: text(".nm-trial-t"), body: text(".nm-trial-d"),
+      name: name ? { text: name.textContent, lang: name.getAttribute("lang"), translate: name.getAttribute("translate") } : null } : null,
+    buttons: prompt ? prompt.querySelectorAll(".nm-trial-actions button").map((b) => ({ action: b.getAttribute("data-action"),
+      lines: b.querySelectorAll("span").map((s) => ({ text: s.textContent, lang: s.getAttribute("lang") })) })) : [],
+  });
 }
 
 function response(status, body, headers) {
@@ -621,6 +677,15 @@ async function everyAction(pass, key, scope) {
         for (const key of ["settings", "overview", "about"]) {
           await open(view, pass, key);
         }
+      } else if (pass === "language-trial") {
+        for (const seconds of [15, 1]) {
+          TRIAL_SCAN.left = seconds * 1000;
+          const view = await load(pass);
+          keep(view.doc, pass, "overview:" + seconds);
+          readTrial(view.doc, "overview:" + seconds);
+          await open(view, pass, "settings");
+          readTrial(view.doc, "settings:" + seconds);
+        }
       } else if (pass === "posts-failed") {
         await everyAction(pass, "settings", "#main");
         await everyAction(pass, "about", "#main");
@@ -634,7 +699,7 @@ async function everyAction(pass, key, scope) {
     }
   }
   const shell = await (await fetch(page.href)).text();
-  process.stdout.write(JSON.stringify({ shell, snapshots, problems }));
+  process.stdout.write(JSON.stringify({ shell, snapshots, problems, trials }));
 })().catch((e) => {
   console.error(e && e.stack ? e.stack : e);
   process.exit(1);

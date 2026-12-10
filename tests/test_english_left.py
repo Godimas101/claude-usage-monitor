@@ -458,6 +458,41 @@ def test_the_scan_asks_its_dev_server_alone(tmp_path: Path) -> None:
             server.server_close()
 
 
+@ui_only
+def test_the_language_trial_pass_shows_the_previous_half_in_english_alone(tmp_path: Path) -> None:
+    """#115: the prompt after a language change. The language-trial pass shows a trial from English on the Overview and
+    Settings, its count at 15 seconds and at 1: the prompt's own half and each button's first line are the pseudo-locale's;
+    its previous half and each button's second line are en.json's words marked lang="en" (english_scan.js reads them apart,
+    and scan_dashboard holds them: trial_previous_problems), so the scan skips them and the pass adds no English to the
+    record. The check finds a previous half that is not English's words."""
+    node()
+    english = json.loads((english_left.WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    assert set(english_left.TRIAL_PASSES) <= set(english_left.PASSES["normal"])
+    result = english_left.scan_dashboard("normal", list(english_left.TRIAL_PASSES), tmp_path)
+    trials = result["trials"]
+    assert [seen["step"] for seen in trials] == ["overview:15", "settings:15", "overview:1", "settings:1"]
+    sentence = {count: english["language.trial.body"][form].replace("{language}", "English").replace("{count}", count)
+                for count, form in (("15", "other"), ("1", "one"))}
+    assert [seen["previous"]["body"] for seen in trials] == [sentence["15"]] * 2 + [sentence["1"]] * 2
+    for seen in trials:
+        assert [button["lines"][0] for button in seen["buttons"]] == [
+            {"text": P(english[key]), "lang": None} for key in english_left.TRIAL_BUTTON_KEYS.values()], seen["buttons"]
+    title = html.escape(P(english["language.trial.title"]), quote=False)
+    assert len(result["snapshots"]) == 4 and all(title in snap["body"] for snap in result["snapshots"])
+    assert english_left.trial_previous_problems(result, english_left.TRIAL_PASSES) == []
+    found = set(scan_english(result))
+    assert entry(english["language.trial.title"]) not in found and not found - set(english_left.recorded()["dashboard"]), sorted(found)
+    seen = trials[0]
+    for name, changed in [("title", {"previous": {**seen["previous"], "title": P(english["language.trial.title"])}}),
+                          ("count", {"previous": {**seen["previous"], "body": sentence["15"].replace("seconds", "second")}}),
+                          ("name", {"previous": {**seen["previous"], "name": {**seen["previous"]["name"], "translate": None}}}),
+                          ("button", {"buttons": [{**seen["buttons"][0], "lines": seen["buttons"][0]["lines"][:1]}, seen["buttons"][1]]}),
+                          ("halves", {"halves": ["previous", "previous"]})]:
+        assert len(english_left.trial_previous_problems({"trials": [{**seen, **changed}]}, english_left.TRIAL_PASSES)) == 1, name
+    assert english_left.trial_previous_problems({}, english_left.TRIAL_PASSES) == ["the language-trial pass read no prompt"]
+    assert english_left.trial_previous_problems({}, ["dev"]) == []
+
+
 def test_the_export_passes_are_the_scans_own() -> None:
     """english_left.py's EXPORT_ANSWERS are tests/english_scan.js's (#99), and DATA_ENGLISH is what the scan's answers make the
     page show as data: the save dialog's error as the scan's dialog gives it, and the browser's words for a request that

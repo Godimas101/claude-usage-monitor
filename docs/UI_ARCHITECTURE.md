@@ -489,7 +489,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
 - **The setting.** `language` is `system` (the default), `en`, `fr`, `es` or `tr`, checked by both `settings.py` and the
   server's `SETTING_SPECS`. A language that is not offered yet is stored, so the release that offers it picks the
   choice up. Until then it reads as `system`, and the locale reports it as `system`; the `settings` block of
-  `/api/state` still shows the stored value.
+  `/api/state` still shows the stored value. While a language trial is open (#115, below) every locale source (the
+  app's, the server's own and the dev server's) reads the trial's choice first (`language_trial.choice`), and
+  `language` keeps the kept choice until Keep.
 - **The locale.** `i18n.Locale`: the setting as read, the language in use, the language `system` resolves to, the
   format tag, the clock and the offered list. English keeps today's en-US formats and 12-hour clock. French, Spanish
   and Turkish take Windows' regional format when it is of the same language (fr-CA, es-MX), else fr-FR, es-ES, tr-TR,
@@ -645,7 +647,26 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   the next one for that locale, and a server that kept serving another locale cannot loop the page. The Language
   setting shows once a second language is offered, or when a dev instance shows one that is not: "System default (…)"
   naming what it resolves to, then each language named in itself. Its Apply button saves the choice, and the state
-  that follows brings the reload; until then the list keeps the pick.
+  that follows brings the reload; until then the list keeps the pick. During a language trial (#115) a page whose
+  window the monitor is closing (phase `reopening` or `reverting`) does not reload; with no window to reopen (a
+  browser, the dev server: phase `showing`) it calls `FX.boot.forget()` first, so the opening plays again.
+- **The language trial (#115).** A change that shows another language, format or clock (`language_trial.same_display`)
+  is tried before it is kept; one that shows nothing new (System resolving to the language already shown) is saved
+  quietly, as before. The choice goes into the runtime key `_language_trial` (never saved, so a restart, a crash or an
+  End task goes back), the whole app follows it at once, and the monitor reopens the dashboard on Settings ("Dashboard
+  process"). Once no opening is up (`mon:boot-done`, one task after the key or click that ended it, so that key never
+  answers), the page shows a modal prompt in `#screen` (`#language-trial`, `role="alertdialog"`, the page behind
+  `inert`, focus on Keep, no live region): `language.trial.title` and the ticking `language.trial.body` in the new
+  language and, when they read otherwise, in the previous one (its words come in the trial's view, marked with its
+  `lang`; the language's name in itself, `translate="no"`); Keep and Revert each carry the previous language's word on
+  a second, smaller line. Tab cycles the two buttons, Enter on the dialog keeps, Esc reverts, a held key's repeat is
+  ignored. The page posts `shown` once the prompt is on screen and the page visible (after `allow_focus` answered, or
+  `FOCUS_WAIT_MS`), and `hidden` when it is hidden; the countdown (`COUNTDOWN_S`, 15 s) runs in the monitor only
+  while the prompt is seen, and the page never reverts by itself (at 0 it shows 0). Keep saves `language`. Revert, Esc,
+  the countdown, a prompt not seen within `SHOW_LIMIT_S` (45 s), or a reopened window that fails go back and reopen
+  the window (a failed one opens the dashboard again the usual way); closing the window goes back with no reopen.
+  The prompt's sheets: a block after each look's `.nm-update` rules (scrim z 65; its buttons grow, no hover or press
+  rule, no animation). Route and view: "Local API", "The language trial".
 - **Case** (the rule the dashboard tickets, #98 to #101, carry out). Dashboard strings are stored in natural case:
   Nostromo's and Night City's capitals come from CSS `text-transform`, and an SVG label's from `tUpper` (the text in its
   language's capitals, `FMT.upper`, its values filled in after, so a figure keeps its own case); Gates shows strings as
@@ -1627,6 +1648,20 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   1019-1025 px (efficiency) and 1064-1073 px (models), in Edgerun at 1061-1073 and 1112-1121 px; only the last row's height
   changes, by up to 16 px, and nothing below it moves. The motion step reads each Overview card's height on every frame
   of the entrance with its reports in, English and French, each size: within 0.5 px of where it settles (finding 9).
+  #115's language prompt: `tests/page_words.js --language-trial` runs the real page with each look's opening on the small
+  DOM against a trial it answers as `language_trial.py` does (the keys that end the opening, the countdown, the keyboard,
+  the reload rule; `test_webui.py`). The English scan's `language-trial` pass shows a trial from English on the Overview
+  and Settings and reads the prompt apart; `english_left.trial_previous_problems` holds its previous half and each
+  button's second line to en.json's words, which the scan skips (`lang="en"`). The stand-in's `trial` step (dev servers
+  with `make_server(language_trial=...)`, made-up French words `TRIAL_WORDS`) measures the prompt in every look, in
+  English, the pseudo-locale and French, with motion and without, at the three windows (`trialChecks()`, and
+  `trialChecks(TRIAL_STRESS)` with each button's first line written long), presses Enter during the opening (nothing is
+  sent) and Esc or Enter after. In WebView2 (`_TRIAL_PROBE`): `test_the_language_prompt_overflows_nothing_in_the_real_web_view`
+  (the same measures), `test_the_language_prompt_waits_for_the_opening_in_the_real_web_view` (no read finds the prompt
+  while an opening is up), `test_a_language_change_reopens_the_dashboard_in_the_real_web_view` (real dashboard processes
+  and the app's glue: the reopen on Settings in the new language, then Keep, the countdown's end, or the window closed)
+  and `test_a_reopened_window_whose_page_never_loads_opens_the_dashboard_again_in_the_real_web_view` (the guard's browser
+  fallback goes back and opens the dashboard again).
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95
   and Gates since #96) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating
@@ -1744,13 +1779,14 @@ Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / syste
 | GET | `/?k=<token>` | `index.html` with the token, the active theme and the saved dashboard choices injected (below); `401` without the key |
 | GET | `/static/<path>` | webui assets (fonts cached; HTML/JS/CSS `no-store` in dev) |
 | GET | `/static/i18n/<lang>.js` | a catalog as the page loads it, built from `i18n/<lang>.json` (#87; "Languages") |
-| GET | `/api/state` | MonitorState + settings subset + theme + `update` block + version + `locale` (ETag) |
+| GET | `/api/state` | MonitorState + settings subset + theme + `update` block + version + `locale` + `language_trial` (ETag) |
 | GET | `/api/themes` | themes with variants and tokens; the Gates `system-*` variants show the live Windows accent, as applied |
 | GET | `/api/analytics/<name>` | statistics report: `cost`, `efficiency`, `pacing`, `history`, `sessions` (below) |
 | GET | `/api/export?format=csv\|json` | daily rollups download (below) |
 | GET | `/api/supporters` | supporters list (cached for an hour; failures come back as an empty list plus the reason, `error`, and since #102 its `code` and `values`, which About words; the failure is kept 5 minutes, as its code, and the About page asks again at its next visit) |
 | POST | `/api/settings` | validated partial settings update (below) |
 | POST | `/api/refresh` | `DataService.refresh_now()` |
+| POST | `/api/language/trial` | `{"id": n, "action": "shown" \| "hidden" \| "keep" \| "revert"}`: the page's answer to a language trial (#115, below); always `200` `{ok, trial}` for JSON |
 | POST | `/api/dashboard/closed` | `{"pid": n}`: the dashboard process says its window is gone (`dashboard_closed_cb`, wired to `DashboardLauncher.window_closed` through the app's `dashboard_closed`, which also tells a reopen's own close and a language trial, #115); `"fallback": true` when the guard sent the page to the browser; `400` without a pid, `501` where nothing manages the dashboard |
 | POST | `/api/update/check` · `/api/update/apply` · `/api/update/skip` | updater (see "Updates") |
 | GET | `/api/update/status` | the record of a running update: phase, bytes, failure code (#58; see "Updates"); `501` without a source |
@@ -1848,7 +1884,7 @@ object is a `400` and nothing in the request is applied. The answer is `{"ok": t
 | `alert_thresholds` | 1 to 5 different whole numbers from 1 to 100 |
 | `alert_quiet_hours` | `null`, or `{"start": "HH:MM", "end": "HH:MM"}` in local 24-hour time (may wrap midnight) |
 | `dashboard_bounds` | `null`, or `{"x", "y", "w", "h"}` whole numbers (width 320 to 8000, height 240 to 8000) |
-| `language` | `system` (default), `en`, `fr`, `es` or `tr`. A language that is not offered yet is stored but reads as `system` (#87) |
+| `language` | `system` (default), `en`, `fr`, `es` or `tr`. A language that is not offered yet is stored but reads as `system` (#87). One that shows another language starts a language trial instead of being saved (below); it is offered after the rest of the body is saved and is still in `applied` |
 | `dashboard_prefs` | `null`, or an object with any of the dashboard's choices: `costWindow` and `efficiencyWindow` (`session`, `today`, `week`, `month`, `cycle` or `all`), `folderMode` (`folder` or `launch`), `calMetric` (`cost` or `tokens`), `matrixMetric` (`cost` or `requests`). The page sends only the choice that changed: an object is merged into the held choices (a stored entry the page does not know is dropped), so two windows never undo each other's; `null` clears them all |
 | `guard_enabled` | boolean (default off) |
 | `guard_session_cap`, `guard_weekly_cap`, `guard_scoped_cap` | `null` (that limit is not watched), or a whole number 1 to 100 (defaults 95, 90 and `null`) |
@@ -1871,6 +1907,29 @@ before anything is applied; a value `Settings` still refuses is a `400` too. The
   that the entry was left alone.
 - `ApiServer.apply_settings(body)` does the same in-process (the dev server's `--theme`); it
   raises `ValueError` where the endpoint would answer `400`.
+
+### The language trial: `POST /api/language/trial` (#115)
+
+`usage_monitor/language_trial.py` (`LanguageTrial`, no UI imports; "Languages" has the behaviour). The server builds it
+with its locale source's `for_setting` (none: no trial, so a fixed test locale behaves as before) and `reopen_cb`, and
+`stop()` closes its timers first, even on a server that never started.
+
+- **`/api/state`'s `language_trial`:** `null`, or `{id, phase, countdown_s, remaining_ms (counting only), chosen:
+  {setting, locale}, previous: {setting, language, locale, words}}`. `phase` is `reopening` (the old window is closing),
+  `showing` (waiting for `shown`, or `shown` again after `hidden`), `counting`, or `reverting` (gone back; the window
+  that showed the trial is closing). `words` maps `language.trial.title`, `.body` (its plural forms whole), `.keep`,
+  `.revert` and `settings.language.system` to `{text, lang}` from the previous language's catalog (`lang` `en` where it
+  fell back).
+- **The route** takes exactly `{"id": <int, not a bool>, "action": ...}` and always answers `200` `{ok, trial}` for a
+  JSON body (a body that is not JSON is `_json_body`'s own `400`): a stale id, an unknown action or another shape is
+  `ok: false` and changes nothing. No new error text or code (the Python words record and the 40 codes hold).
+- **Ends:** `keep` (in `showing` or `counting`: one settings update writes `language` and clears the key; nothing
+  reopens), `revert`, the countdown's end and the show limit (back, and the window reopens), `window_failed` (back; the
+  app opens the dashboard again the usual way), `window_closed` (back, no reopen). A second change during a trial keeps the first `previous`;
+  choosing what `previous` showed ends it. Every reopen callback carries the trial's id; a stale one changes nothing.
+- **Dev:** `devserver --language-trial PREVIOUS [--trial-countdown S]` (`make_server(..., language_trial=,
+  trial_countdown_s=, trial_catalogs=)`): a demo trial from PREVIOUS to the page's language, `showing` at once, no show
+  limit, nothing reopened; S paces its clock (the page still counts 15 down). `USAGE_MONITOR_OFFER` ("Languages").
 
 ### Updates
 
@@ -2443,6 +2502,10 @@ due and the theme's script has not taken over, `html[data-fx-boot]` hides the da
 before the overlay (the curtain also lifts after 3.5 s whatever happens), and the entrance parks until the overlay starts to
 leave (`FX.boot.begin()`, `end()`). Their words are the catalog's since #101 ("Languages", the looks' own words), with the
 same timings in every language: `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length.
+Once no opening is up, motion.js dispatches `mon:boot-done` on the document: in `end()`, and in `release()` when no
+overlay is active, never in `begin()` (#115: the language prompt waits for it, one task later). `FX.boot.forget()`
+removes the three flags (each inside `try`), so a reload in place plays the opening again. A new look's opening must
+use `FX.boot` so the event fires.
 
 | | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent |
 |---|---|---|---|

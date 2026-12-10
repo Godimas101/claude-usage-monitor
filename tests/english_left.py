@@ -150,6 +150,11 @@ PASSES: dict[str, tuple[str, ...]] = {
     "stale": (*EVERY_SCENARIO, "actions"),
     "guard": (*EVERY_SCENARIO, "actions", "posts-failed"),
 }
+# The prompt after a language change (#115): one language-trial pass, in "normal" (english_scan.js says what it does). Its
+# previous half is English's words, marked lang="en", which the scan skips: trial_previous_problems holds them.
+TRIAL_PASSES: tuple[str, ...] = ("language-trial",)
+PASSES["normal"] += TRIAL_PASSES
+TRIAL_BUTTON_KEYS = {"trial-keep": "language.trial.keep", "trial-revert": "language.trial.revert"}
 
 
 # ── Telling English from the pseudo-locale ───────────────────────────────────────────────────────────────────────
@@ -691,7 +696,40 @@ def scan_dashboard(scenario: str, passes: Sequence[str], folder: Path) -> dict[s
     result: dict[str, Any] = json.loads(run.stdout)
     if result["problems"]:
         raise RuntimeError(f"the page met errors on the {scenario} scenario:\n" + "\n".join(result["problems"][:40]))
+    trial = trial_previous_problems(result, passes)
+    if trial:
+        raise RuntimeError(f"the language prompt on the {scenario} scenario:\n" + "\n".join(trial[:40]))
     return result
+
+
+def trial_previous_problems(result: dict[str, Any], passes: Sequence[str], english: dict[str, Any] | None = None) -> list[str]:
+    """What is wrong with the language-trial pass's prompts (#115), as english_scan.js read them apart (``trials``): none read
+    in a run with the pass; a step without the prompt's two halves (the page's, then the previous one); a previous half (the
+    previous language is English) whose title and sentence are not en.json's words, the sentence's plural form not its
+    count's, or the language's name in it not marked as a name (lang="en" translate="no"); a button whose second line is
+    not en.json's word in lang="en". The scan reads the rest of the prompt for English as it reads the page."""
+    english = english if english is not None else json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    trials = result.get("trials") or []
+    problems = [] if trials or not set(TRIAL_PASSES) & set(passes) else ["the language-trial pass read no prompt"]
+    for seen in trials:
+        where = f"language-trial/{seen['step']}"
+        previous = seen.get("previous") or {}
+        if seen["halves"] != ["chosen", "previous"]:
+            problems.append(f"{where}: the prompt's halves are {seen['halves']}")
+            continue
+        if previous["title"] != english["language.trial.title"]:
+            problems.append(f"{where}: the previous half's title is {previous['title']!r}")
+        name = previous.get("name") or {}
+        count = re.search(r"\d+", previous["body"] or "")
+        form = english["language.trial.body"]["one" if count and count.group() == "1" else "other"]
+        want = form.replace("{language}", str(name.get("text"))).replace("{count}", count.group() if count else "?")
+        if (name.get("lang"), name.get("translate")) != ("en", "no") or previous["body"] != want:
+            problems.append(f"{where}: the previous half's sentence is {previous['body']!r} (its name {name}), not {want!r}")
+        for button in seen["buttons"]:
+            second = button["lines"][1:]
+            if second != [{"text": english[TRIAL_BUTTON_KEYS[button["action"]]], "lang": "en"}]:
+                problems.append(f"{where}: {button['action']}'s second line is {second}")
+    return problems
 
 
 def _dashboard_english() -> dict[str, str]:

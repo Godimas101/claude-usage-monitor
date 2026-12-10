@@ -1979,6 +1979,115 @@ function bootCaught() {
     lang: document.documentElement.lang };
 }
 
+/* #115: ten words of ten letters, longer on a button than any translation of Keep or Revert (trialChecks' stress). */
+var TRIAL_STRESS = new Array(11).join("Wwwwwwwwww ").trim();
+
+/* #115: the language prompt (#language-trial) as it is drawn now, for the stand-in's trial step and the real-web-view tests.
+ * shown: the prompt is on screen; bootUp: an opening is up (html[data-fx-boot] or FX.boot.active), when the prompt must not
+ * be; box: the prompt's box and the window; inside: the box inside the window; problems: an element of the prompt wider or
+ * taller than its box where the box cannot grow, a text that leaves the box, words drawn over other words, a button's line
+ * outside its button; focus: the focused element's data-action; halves: each half's data-trial-half and lang; titles: each
+ * title as stored (textContent), as shown (innerText) and its text-transform; buttons: each button's lines and height;
+ * modal: role, aria-modal and the page behind inert.
+ * With stress (a text of many words), each button's first line is written as it for the reading and put back after:
+ * the buttons must wrap and grow inside the box, never run past it (#98's long-text rule). Uses nothing outside itself. */
+function trialChecks(stress) {
+  var root = document.getElementById("language-trial");
+  var fx = window.USAGE_MONITOR_FX;
+  var bootUp = document.documentElement.hasAttribute("data-fx-boot") || !!(fx && fx.boot && fx.boot.active);
+  var out = { shown: false, bootUp: bootUp, window: [window.innerWidth, window.innerHeight], problems: [] };
+  if (!root || !root.getClientRects().length || getComputedStyle(root).display === "none") {
+    return out;
+  }
+  var boxEl = root.querySelector(".nm-trial-box");
+  if (!boxEl) {
+    out.problems.push("no .nm-trial-box");
+    return out;
+  }
+  var kept = [];
+  if (typeof stress === "string") {
+    Array.prototype.forEach.call(boxEl.querySelectorAll(".nm-trial-actions .nm-btn > span:first-child"), function (s) {
+      kept.push([s, s.innerHTML]);
+      s.textContent = stress;
+    });
+  }
+  try {
+    var r = function (q) { return { left: +q.left.toFixed(1), top: +q.top.toFixed(1), right: +q.right.toFixed(1), bottom: +q.bottom.toFixed(1) }; };
+    var box = boxEl.getBoundingClientRect();
+    out.shown = true;
+    out.box = r(box);
+    out.inside = box.left >= -0.5 && box.top >= -0.5 && box.right <= window.innerWidth + 0.5 && box.bottom <= window.innerHeight + 0.5;
+    var name = function (el) {
+      var cls = Array.prototype.filter.call(el.classList, function (c) { return /^nm-/.test(c); }).slice(0, 2);
+      return el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (cls.length ? "." + cls.join(".") : "") +
+        (el.hasAttribute("data-action") ? "[" + el.getAttribute("data-action") + "]" : "");
+    };
+    var runs = [];
+    Array.prototype.forEach.call(boxEl.querySelectorAll("*"), function (el) {
+      if (!el.getClientRects().length) { return; }
+      var cs = getComputedStyle(el);
+      var keeps = cs.overflowY !== "visible" || el.tagName === "BUTTON" || /^H\d$/.test(el.tagName);   // a box that does not grow with its words
+      if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
+        out.problems.push(name(el) + " runs " + (el.scrollWidth - el.clientWidth) + " px wider than its box");
+      }
+      if (keeps && el.scrollHeight > el.clientHeight + 1 && el.clientHeight > 0) {
+        out.problems.push(name(el) + " runs " + (el.scrollHeight - el.clientHeight) + " px taller than its box");
+      }
+      Array.prototype.forEach.call(el.childNodes, function (n) {
+        if (n.nodeType !== 3 || !n.nodeValue.trim()) { return; }
+        var range = document.createRange();
+        range.selectNodeContents(n);
+        Array.prototype.forEach.call(range.getClientRects(), function (q) {
+          if (q.width <= 0) { return; }
+          runs.push({ el: el, q: q });
+          if (q.left < box.left - 0.5 || q.right > box.right + 0.5 || q.top < box.top - 0.5 || q.bottom > box.bottom + 0.5) {
+            out.problems.push(name(el) + " \"" + n.nodeValue.trim().slice(0, 40) + "\" leaves the prompt's box");
+          }
+          var button = el.closest("button");
+          if (button) {
+            var b = button.getBoundingClientRect();
+            if (q.left < b.left - 0.5 || q.right > b.right + 0.5 || q.top < b.top - 0.5 || q.bottom > b.bottom + 0.5) {
+              out.problems.push(name(button) + "'s line \"" + n.nodeValue.trim().slice(0, 40) + "\" leaves the button");
+            }
+          }
+        });
+      });
+    });
+    for (var i = 0; i < runs.length; i++) {
+      for (var j = i + 1; j < runs.length; j++) {
+        var a = runs[i].q, b2 = runs[j].q;
+        var w = Math.min(a.right, b2.right) - Math.max(a.left, b2.left);
+        var h = Math.min(a.bottom, b2.bottom) - Math.max(a.top, b2.top);
+        if (w > 1 && h > Math.min(a.height, b2.height) / 3 && runs[i].el !== runs[j].el && !runs[i].el.contains(runs[j].el) && !runs[j].el.contains(runs[i].el)) {
+          out.problems.push(name(runs[i].el) + " and " + name(runs[j].el) + " are drawn over each other");
+        }
+      }
+    }
+    var focused = document.activeElement;
+    out.focus = focused && focused.getAttribute ? (focused.getAttribute("data-action") || focused.id || focused.tagName.toLowerCase()) : null;
+    out.halves = Array.prototype.map.call(root.querySelectorAll("[data-trial-half]"), function (h) {
+      return { half: h.getAttribute("data-trial-half"), lang: h.closest("[lang]").getAttribute("lang") };
+    });
+    out.titles = Array.prototype.map.call(root.querySelectorAll(".nm-trial-t"), function (t) {
+      return { stored: t.textContent, shown: t.innerText, transform: getComputedStyle(t).textTransform };
+    });
+    out.buttons = Array.prototype.map.call(root.querySelectorAll(".nm-trial-actions .nm-btn"), function (b) {
+      var tops = [];
+      Array.prototype.forEach.call(b.querySelectorAll("span"), function (s) {
+        var q = s.getBoundingClientRect();
+        if (q.height > 0 && !tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); }
+      });
+      return { action: b.getAttribute("data-action"), spans: b.querySelectorAll("span").length, lines: tops.length,
+        height: +b.getBoundingClientRect().height.toFixed(1) };
+    });
+    var content = document.querySelector("#screen > .nm-content");
+    out.modal = { role: root.getAttribute("role"), ariaModal: root.getAttribute("aria-modal"), inert: !!(content && content.inert) };
+  } finally {
+    kept.forEach(function (k) { k[0].innerHTML = k[1]; });
+  }
+  return out;
+}
+
 if (typeof module !== "undefined") {
   module.exports = { settled: settled, DESIGNED_CUTS: DESIGNED_CUTS, NEVER_CUT: NEVER_CUT, BAR_FLOOR: BAR_FLOOR, measure: measure,
     regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, CAPS_STATE_BOUND: CAPS_STATE_BOUND,
@@ -2334,3 +2443,7 @@ if (typeof module !== "undefined") {
 if (typeof module !== "undefined") { module.exports.layout = layout; }        // #117 and #118's layout step
 if (typeof module !== "undefined") { module.exports.metaStress = metaStress; }        // #118's long notes on the Overview
 if (typeof module !== "undefined") { module.exports.factsStress = factsStress; }        // #117's limit facts at their widest
+if (typeof module !== "undefined") {
+  module.exports.trialChecks = trialChecks;              // #115
+  module.exports.TRIAL_STRESS = TRIAL_STRESS;
+}
