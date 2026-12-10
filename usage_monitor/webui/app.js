@@ -62,6 +62,12 @@
  *             .nm-cells (data-pending while the size is not known; .hot once it failed); .nm-story (the sizes, as written; a line
  *             high when it has none); .nm-status (what it is doing). A theme tells the three steps apart with what it has and adds
  *             no motion: an unknown size is the theme's own pending bar, which holds still while the download stalls.
+ * Trial       After a language change (#115): .nm-trial#language-trial[role=alertdialog][aria-modal] in .nm-screen beside
+ *             .nm-content (inert while it shows) > .nm-trial-box > .nm-trial-half[data-trial-half=chosen] (h2.nm-trial-t,
+ *             p.nm-trial-d: the page's language) + .nm-trial-half[data-trial-half=previous][lang] (the same in the previous
+ *             language, left out where it reads the same) + .nm-trial-actions > button.nm-btn.solid[data-action=trial-keep] +
+ *             button.nm-btn[data-action=trial-revert], each a span a line (the second, the previous language's, smaller). The
+ *             title in natural case (Nostromo and Night City set capitals); the buttons grow; nothing in it moves.
  * Help        .nm-msg.nm-help[role=region] is the status banner grown into a help panel, for the two statuses only the user can fix
  *             (no_credentials: the steps to sign in; stale: what to do about an expired sign-in). b (the heading) + p + ol (the steps;
  *             a li may hold a .nm-cmd[data-command] > code.nm-path + button.nm-btn[data-action=copy-command][data-command]; the stale
@@ -4860,6 +4866,401 @@
     }
   }
 
+  // ── The language trial ──────────────────────────────────────────────────────────────
+
+  /* A language change that changes what the dashboard shows is a trial (language_trial.py): the monitor reopens the window
+   * in the new language, and this page asks to keep it once the theme's opening is over. The prompt speaks the new language
+   * and, under it, the previous one in the monitor's words (the page loads one catalog: its own). The countdown is the
+   * monitor's and runs only while the prompt can be seen: the page says shown, and hidden while the page is hidden. The page
+   * shows what is left and never reverts by itself: Keep, Revert and Esc are the person's. */
+  var TRIAL_PHASES = ["showing", "counting"];
+  var FOCUS_WAIT_MS = 1000;            // the longest the page waits for allow_focus's answer before it goes on
+  var TRIAL = { id: null, el: null, view: null, answered: null, asking: false, left: null, at: 0, seconds: null, zero: false, timer: 0 };
+
+  /* The trial the prompt is for: one the monitor waits on (showing or counting) whose new locale is this page's, and that this
+   * page has not answered. null otherwise. */
+  function trialView() {
+    var view = S.data && S.data.language_trial;
+    var locale = view && view.chosen && view.chosen.locale;
+    if (!view || TRIAL_PHASES.indexOf(view.phase) < 0 || !locale || typeof locale.language !== "string" || localeChanged(locale) ||
+        view.id === TRIAL.answered) {
+      return null;
+    }
+    return view;
+  }
+
+  /* Whether a theme's opening is up (the curtain that waits for it, or its overlay): the prompt waits for its end. False
+   * without motion.js. */
+  function trialBootUp() {
+    var fx = window.USAGE_MONITOR_FX;
+    return document.documentElement.getAttribute("data-fx-boot") !== null || !!(fx && fx.boot && fx.boot.active);
+  }
+
+  /* After each state, and a task after an opening ended (watchTrial): the prompt opens, follows its trial, or closes. */
+  function syncTrial() {
+    var view = trialView();
+    if (!view) {
+      closeTrial();
+      return;
+    }
+    if (trialBootUp()) {
+      return;                                          // the opening is up: the prompt waits for its end (mon:boot-done)
+    }
+    if (!TRIAL.el || TRIAL.id !== view.id) {
+      openTrial(view);
+    }
+    takeTrial(view);
+    tellTrialSeen();
+  }
+
+  /* The prompt's listeners, once (init). The prompt opens a task after the opening ended: a key that ended it (Enter, Space,
+   * Esc) is over by then and never answers the prompt (#115's critic 1). */
+  function watchTrial() {
+    document.addEventListener("mon:boot-done", function () {
+      window.setTimeout(syncTrial, 0);
+    });
+    document.addEventListener("visibilitychange", tellTrialSeen);
+    document.addEventListener("keydown", trialKey);
+  }
+
+  /* Each language named in itself, marked with its language and never translated or cased by another's rules. */
+  function trialLanguageName(language) {
+    var id = typeof language === "string" ? language : "en";
+    return '<span lang="' + esc(id) + '" translate="no">' + esc(LANGUAGE_NAMES[id] || id) + "</span>";
+  }
+
+  /* One of the monitor's words in the previous language ({text, lang}; a plural entry's form for count), as HTML: {named}
+   * values filled, escaped unless they are markup(). { html, lang }, or null when the monitor sent none. */
+  function trialWord(word, count, values) {
+    if (!word || (typeof word.text !== "string" && (!word.text || typeof word.text !== "object"))) {
+      return null;
+    }
+    var lang = typeof word.lang === "string" ? word.lang : "en";
+    var text = typeof word.text === "string" ? word.text : word.text[pluralCategory(lang, count)] || word.text.other || "";
+    var all = { count: count };
+    Object.keys(values || {}).forEach(function (name) {
+      all[name] = values[name];
+    });
+    var html = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) {
+      if (!Object.prototype.hasOwnProperty.call(all, name) || all[name] === undefined) {
+        return whole;
+      }
+      return isMarkup(all[name]) ? all[name].html : esc(all[name]);
+    });
+    return { html: html, lang: lang };
+  }
+
+  /* The prompt's texts for seconds left: the new language's (this page's catalog) and the previous one's (the monitor's
+   * words), each as HTML. {language} is the previous choice: a language's name in itself, or System default naming the
+   * language it gave. */
+  function trialTexts(view, seconds) {
+    var previous = view.previous || {};
+    var words = previous.words || {};
+    var language = typeof previous.language === "string" ? previous.language : "en";
+    var system = previous.setting === "system";
+    var name = trialLanguageName(system ? language : previous.setting);
+    var systemWord = system ? trialWord(words["settings.language.system"], null, { language: markup(name) }) : null;
+    var then = {
+      title: trialWord(words["language.trial.title"]),
+      body: trialWord(words["language.trial.body"], seconds, { language: markup(systemWord ? systemWord.html : name) }),
+      keep: trialWord(words["language.trial.keep"]),
+      revert: trialWord(words["language.trial.revert"])
+    };
+    var named = system ? tHtml("settings.language.system", { language: markup(name) }) : name;
+    var now = {
+      title: tHtml("language.trial.title"),
+      body: tHtmlPlural("language.trial.body", seconds, { language: markup(named) }),
+      keep: tHtml("language.trial.keep"),
+      revert: tHtml("language.trial.revert")
+    };
+    return { now: now, then: then, language: language };
+  }
+
+  /* What a text reads as, without its marks: the previous half and a button's second line are left out where they read the
+   * same as the new language's. */
+  function trialPlain(html) {
+    return String(html || "").replace(/<[^>]*>/g, "");
+  }
+
+  /* A previous word as the previous half shows it: marked with its own language where it is not the half's. */
+  function trialWordHtml(word, language) {
+    return word.lang === language ? word.html : '<span lang="' + esc(word.lang) + '">' + word.html + "</span>";
+  }
+
+  /* The prompt's markup for seconds left (an alertdialog: read once when it opens, with no live region, so the ticking
+   * sentence is not read again). */
+  function trialHtml(view, seconds) {
+    var texts = trialTexts(view, seconds);
+    var now = texts.now;
+    var then = texts.then;
+    var both = !!(then.title && then.body) &&
+      trialPlain(then.title.html + then.body.html) !== trialPlain(now.title + now.body);
+    function button(action, solid, first, second) {
+      var line = second && trialPlain(second.html) !== trialPlain(first) ? '<span lang="' + esc(second.lang) + '">' + second.html + "</span>" : "";
+      return '<button class="nm-btn' + (solid ? " solid" : "") + '" type="button" data-action="' + action + '"><span>' + first +
+        "</span>" + line + "</button>";
+    }
+    return '<div class="nm-trial-box"><section class="nm-trial-half" data-trial-half="chosen"><h2 class="nm-trial-t" id="trial-t">' +
+      now.title + '</h2><p class="nm-trial-d" id="trial-d">' + now.body + "</p></section>" +
+      (both ? '<section class="nm-trial-half" data-trial-half="previous" lang="' + esc(texts.language) + '"><h2 class="nm-trial-t" id="trial-t2">' +
+        trialWordHtml(then.title, texts.language) + '</h2><p class="nm-trial-d" id="trial-d2">' + trialWordHtml(then.body, texts.language) +
+        "</p></section>" : "") +
+      '<div class="nm-trial-actions">' + button("trial-keep", true, now.keep, then.keep) + button("trial-revert", false, now.revert, then.revert) +
+      "</div></div>";
+  }
+
+  /* The prompt opens over the page (inert behind it), with focus on Keep. */
+  function openTrial(view) {
+    closeTrial();
+    var screen = document.getElementById("screen");
+    if (!screen) {
+      return;
+    }
+    var seconds = typeof view.countdown_s === "number" ? view.countdown_s : 0;
+    var el = document.createElement("div");
+    el.className = "nm-trial";
+    el.id = "language-trial";
+    el.setAttribute("role", "alertdialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("tabindex", "-1");
+    el.innerHTML = trialHtml(view, seconds);
+    var twice = !!el.querySelector("#trial-t2");
+    el.setAttribute("aria-labelledby", twice ? "trial-t trial-t2" : "trial-t");
+    el.setAttribute("aria-describedby", twice ? "trial-d trial-d2" : "trial-d");
+    el.addEventListener("click", trialClick);
+    screen.appendChild(el);
+    var content = screen.querySelector(".nm-content");
+    if (content) {
+      content.setAttribute("inert", "");
+    }
+    if (S.tipApi) {
+      S.tipApi.hide();                                 // a tooltip that was up goes; none can open behind the prompt
+    }
+    TRIAL.el = el;
+    TRIAL.id = view.id;
+    TRIAL.left = null;
+    TRIAL.at = 0;
+    TRIAL.seconds = seconds;
+    TRIAL.zero = false;
+    var keep = el.querySelector('[data-action="trial-keep"]');
+    if (keep) {
+      keep.focus();
+    }
+  }
+
+  /* The prompt goes, and the page behind it is live again. */
+  function closeTrial() {
+    window.clearTimeout(TRIAL.timer);
+    TRIAL.timer = 0;
+    if (!TRIAL.el) {
+      return;
+    }
+    var el = TRIAL.el;
+    TRIAL.el = null;
+    TRIAL.id = null;
+    TRIAL.view = null;
+    if (el.parentNode) {
+      el.parentNode.removeChild(el);
+    }
+    var content = document.querySelector(".nm-content");
+    if (content) {
+      content.removeAttribute("inert");
+    }
+  }
+
+  /* The time left as the trial's view says it (remaining_ms while it counts), counted on by the page's clock between states;
+   * held while the count waits (showing). null before the count ever ran. */
+  function trialLeft() {
+    if (TRIAL.left === null) {
+      return null;
+    }
+    return TRIAL.at ? Math.max(0, TRIAL.left - (Date.now() - TRIAL.at)) : TRIAL.left;
+  }
+
+  /* A state's (or an answer's) view of the trial the prompt shows: the time left, and the sentence. */
+  function takeTrial(view) {
+    if (!TRIAL.el || view.id !== TRIAL.id) {
+      return;
+    }
+    if (view.phase === "counting" && typeof view.remaining_ms === "number") {
+      TRIAL.left = Math.max(0, view.remaining_ms);
+      TRIAL.at = Date.now();
+    } else {
+      TRIAL.left = trialLeft();
+      TRIAL.at = 0;
+    }
+    TRIAL.view = view;
+    drawTrialCount();
+  }
+
+  /* The sentence in both halves, once a second while the count runs. At 0 it shows 0, lets the window the monitor opens next
+   * take the front, and waits: the monitor reverts. */
+  function drawTrialCount() {
+    window.clearTimeout(TRIAL.timer);
+    TRIAL.timer = 0;
+    var view = TRIAL.view;
+    if (!TRIAL.el || !view) {
+      return;
+    }
+    var left = trialLeft();
+    var seconds = left === null ? (typeof view.countdown_s === "number" ? view.countdown_s : 0) : Math.ceil(left / 1000);
+    if (seconds !== TRIAL.seconds) {
+      TRIAL.seconds = seconds;
+      var texts = trialTexts(view, seconds);
+      var mine = TRIAL.el.querySelector("#trial-d");
+      var theirs = TRIAL.el.querySelector("#trial-d2");
+      if (mine) {
+        mine.innerHTML = texts.now.body;
+      }
+      if (theirs && texts.then.body) {
+        theirs.innerHTML = trialWordHtml(texts.then.body, texts.language);
+      }
+    }
+    if (left !== null && TRIAL.at) {
+      if (left > 0) {
+        TRIAL.timer = window.setTimeout(drawTrialCount, left % 1000 || 1000);
+      } else if (!TRIAL.zero) {
+        TRIAL.zero = true;
+        afterFocus(function () {});
+      }
+    }
+  }
+
+  /* Lets the window the monitor opens next take the front (the bridge's allow_focus, AllowSetForegroundWindow), then then():
+   * at once without the bridge (a browser), else on its answer or after FOCUS_WAIT_MS, whichever is first. */
+  function afterFocus(then) {
+    var bridge = pywebviewBridge();
+    if (!bridge || typeof bridge.allow_focus !== "function") {
+      then(false);
+      return;
+    }
+    var done = false;
+    var wait = 0;
+    var finish = function (granted) {
+      if (!done) {
+        done = true;
+        window.clearTimeout(wait);
+        then(granted === true);
+      }
+    };
+    wait = window.setTimeout(function () { finish(false); }, FOCUS_WAIT_MS);
+    try {
+      Promise.resolve(bridge.allow_focus()).then(finish, function () { finish(false); });
+    } catch (e) {
+      finish(false);
+    }
+  }
+
+  /* The countdown runs only while the prompt can be seen: shown once it is on screen and the page is visible (after
+   * allow_focus's answer, so the window a revert opens may take the front), hidden while the page is hidden as it counts. */
+  function tellTrialSeen() {
+    var view = S.data && S.data.language_trial;
+    if (!TRIAL.el || TRIAL.asking || !view || view.id !== TRIAL.id) {
+      return;
+    }
+    var hidden = document.visibilityState === "hidden";
+    var action = hidden ? (view.phase === "counting" ? "hidden" : null) : (view.phase === "showing" ? "shown" : null);
+    if (!action) {
+      return;
+    }
+    var id = TRIAL.id;
+    TRIAL.asking = true;
+    var send = function () {
+      if (TRIAL.id !== id || (document.visibilityState === "hidden") !== hidden) {
+        TRIAL.asking = false;
+        tellTrialSeen();                               // hidden or seen again while the grant was asked: say that instead
+        return;
+      }
+      api("POST", "/api/language/trial", { id: id, action: action }).then(function (res) {
+        TRIAL.asking = false;
+        if (res.ok && res.data && res.data.ok && S.data) {
+          S.data.language_trial = res.data.trial || null;
+          syncTrial();
+        }
+      }, function () {
+        TRIAL.asking = false;
+      });
+    };
+    if (hidden) {
+      send();
+    } else {
+      afterFocus(send);
+    }
+  }
+
+  /* Keep or Revert. The prompt goes at once; one the monitor did not hear comes back. Keep needs no grant (nothing reopens);
+   * Revert asks for one first (the monitor reopens the window in the previous language). */
+  function answerTrial(action) {
+    var id = TRIAL.id;
+    if (!TRIAL.el || id === null) {
+      return;
+    }
+    TRIAL.answered = id;
+    closeTrial();
+    var send = function () {
+      api("POST", "/api/language/trial", { id: id, action: action }).then(function (res) {
+        if (res.ok && res.data && S.data) {
+          S.data.language_trial = res.data.trial || null;
+        } else if (!res.ok && TRIAL.answered === id) {
+          TRIAL.answered = null;
+          syncTrial();
+        }
+      }, function () {
+        if (TRIAL.answered === id) {
+          TRIAL.answered = null;
+          syncTrial();
+        }
+      });
+    };
+    if (action === "keep") {
+      var back = $("#set-language") || $("#main");
+      if (back) {
+        back.focus();
+      }
+      send();
+    } else {
+      afterFocus(send);
+    }
+  }
+
+  function trialClick(event) {
+    var button = event.target && event.target.closest ? event.target.closest("button[data-action]") : null;
+    var action = button ? button.getAttribute("data-action") : "";
+    if (action === "trial-keep" || action === "trial-revert") {
+      answerTrial(action === "trial-keep" ? "keep" : "revert");
+    }
+  }
+
+  /* The prompt's keys: Esc reverts, Enter on the dialog keeps (on a button it is the button's own), Tab and Shift+Tab stay on
+   * Keep and Revert. A held key's repeat answers nothing (#115's critic 1). */
+  function trialKey(event) {
+    if (!TRIAL.el) {
+      return;
+    }
+    var key = event.key;
+    if (event.repeat) {
+      if (key === "Enter" || key === " " || key === "Escape") {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (key === "Escape") {
+      event.preventDefault();
+      answerTrial("revert");
+    } else if (key === "Enter" && event.target === TRIAL.el) {
+      event.preventDefault();
+      answerTrial("keep");
+    } else if (key === "Tab") {
+      var buttons = Array.prototype.slice.call(TRIAL.el.querySelectorAll("button[data-action]"));
+      var at = buttons.indexOf(document.activeElement);
+      var next = buttons[at < 0 ? (event.shiftKey ? buttons.length - 1 : 0) : (at + (event.shiftKey ? buttons.length - 1 : 1)) % buttons.length];
+      if (next) {
+        event.preventDefault();
+        next.focus();
+      }
+    }
+  }
+
   /* The hint beside the override names the detected price, never the override: that is what a blank field goes back to. */
   function planHintLine() {
     var plan = planFromState();
@@ -6474,11 +6875,16 @@
     }
   }
 
-  /* Apply the Language choice (#87). The next state carries the new locale, and onState reloads the page into it. */
+  /* Apply the Language choice (#87). The next state carries the new locale, and onState reloads the page into it; a change
+   * that changes what shows is a trial (#115): the monitor reopens the window in it, so the window it opens may first take the
+   * front (afterFocus). */
   function applyLanguage() {
     var select = $("#set-language");
     if (select) {
-      saveSettings({ language: select.value }, settingLine("language"));
+      var value = select.value;
+      afterFocus(function () {
+        saveSettings({ language: value }, settingLine("language"));
+      });
     }
   }
 
@@ -7615,10 +8021,23 @@
     return true;
   }
 
-  /* What a new state does first: reload into the monitor's new locale, if it has one. */
+  /* What a new state does first: reload into the monitor's new locale, if it has one. A language trial (#115) that is closing
+   * this window (reopening, reverting) holds the page as it is; one with no window to reopen (a browser, the dev server) reloads
+   * it in place and forgets the opening, so it plays as on a first open. */
   function localeReload() {
     var locale = S.data && S.data.locale;
-    return localeChanged(locale) && reloadForLocale(locale);
+    if (!localeChanged(locale)) {
+      return false;
+    }
+    var phase = S.data.language_trial ? S.data.language_trial.phase : null;
+    if (phase === "reopening" || phase === "reverting") {
+      return true;                                     // the monitor is closing this window
+    }
+    var fx = window.USAGE_MONITOR_FX;
+    if (phase === "showing" && fx && fx.boot && typeof fx.boot.forget === "function") {
+      fx.boot.forget();
+    }
+    return reloadForLocale(locale);
   }
 
   function onState() {
@@ -7642,6 +8061,7 @@
     ensureThemes();
     syncCheck();                                       // a check of the sign-in ends with the state of the cycle it asked for
     render();
+    syncTrial();                                       // the language prompt, once no opening is up
   }
 
   // ── Polling ─────────────────────────────────────────────────────────────────────
@@ -7851,6 +8271,7 @@
         }).observe(main);
       }
     }
+    watchTrial();
     window.setInterval(tick, 1000);
     renderFirstChrome();                               // the shell's words in the look's (the 1 s tick and a failed poll follow it)
     renderPage();                                      // the page opens at once as placeholders; the first state fills it in
@@ -7942,7 +8363,10 @@
       detailHtml: detailHtml, supportersReason: supportersReason, exportReason: exportReason, taglineLine: taglineLine, FMT: FMT,
       // Gates' case without gates.js (#101)
       FMT_N: FMT_N, lookFmt: lookFmt, lookUpper: lookUpper, labelCase: labelCase, lookTip: lookTip, lookWeekdays: lookWeekdays,
-      pipelinePlan: pipelinePlan, accentShortLine: accentShortLine
+      pipelinePlan: pipelinePlan, accentShortLine: accentShortLine,
+      // the language trial
+      TRIAL: TRIAL, trialView: trialView, trialBootUp: trialBootUp, syncTrial: syncTrial, trialTexts: trialTexts, trialHtml: trialHtml,
+      trialWord: trialWord, afterFocus: afterFocus, FOCUS_WAIT_MS: FOCUS_WAIT_MS
     };
     return;
   }

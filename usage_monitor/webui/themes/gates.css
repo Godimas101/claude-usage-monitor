@@ -656,6 +656,24 @@ html[data-g-swatches] .nm-variants .nm-btn[aria-pressed="true"]::before { box-sh
    its child (.nm-update > .nm-status): the block has a status line of its own, which keeps Settings' look. */
 .nm-update > .nm-uprog { grid-column: 1 / -1; margin-top: 4px; }
 
+/* the language prompt (#115): after a language change the reopened dashboard asks to keep the new language, in it and in the
+   previous one. A plate over the page, which is inert behind it: above the tooltip (which it closes), under the boot and the
+   overlays. Its buttons grow to two lines, the previous language's word smaller under the new one's. Nothing in it moves. */
+.nm-trial { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.nm-trial-box { width: min(560px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px 24px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px var(--g-shadow); }
+.nm-trial-t { margin: 0; font: 600 20px/28px var(--g-font); color: var(--text-bright); }
+.nm-trial-d { margin: 4px 0 0; font: 400 14px/20px var(--g-font); color: var(--text); }
+.nm-trial-half + .nm-trial-half { padding-top: 12px; border-top: 1px solid var(--border); }
+.nm-trial-half + .nm-trial-half .nm-trial-t { font-size: 14px; line-height: 20px; }
+.nm-trial-half + .nm-trial-half .nm-trial-d { font-size: 12px; line-height: 16px; color: var(--text-dim); }
+.nm-trial-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.nm-trial-actions .nm-btn > span { display: block; }
+.nm-trial-actions .nm-btn > span + span { font-size: 12px; line-height: 16px; }
+.nm-trial-actions .nm-btn { flex-direction: column; gap: 0; }
+.nm-trial-actions .nm-btn { height: auto; min-height: 32px; padding-block: 4px; white-space: normal; }
+
 /* a running update on Settings (#58): the guard card's parts. The steps are the chips' own tones (done ok, now the accent with
    its dot, a stall warn, a failure alert); next is the neutral chip dimmed as a disabled control is (a button's text at its
    opacity). The bar takes the warn and alert fills, as a limit card's does. The sizes line keeps its line when it is empty. */

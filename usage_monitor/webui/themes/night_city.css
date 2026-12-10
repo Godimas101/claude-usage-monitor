@@ -714,6 +714,25 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
    its child (.nm-update > .nm-status): the block has a status line of its own, which keeps Settings' look. */
 .nm-update > .nm-uprog { flex: 1 0 100%; margin-top: 0; }
 
+/* the language prompt (#115): after a language change the reopened dashboard asks to keep the new language, in it and in the
+   previous one. A plate over the page, which is inert behind it: above the tooltip (which it closes), under the boot and the
+   overlays. Its buttons grow to two lines, the previous language's word smaller under the new one's. Nothing in it moves. */
+.nm-trial { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--nc-bg-0) 82%, transparent); }
+.nm-trial-box {
+  width: min(560px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 16px 16px;
+  background: var(--nc-bg-1); box-shadow: inset 0 0 0 1px var(--nc-line-a), inset 0 -2px 0 var(--nc-signal); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+}
+.nm-trial-t { margin: 0; font: 700 14px/1.3 var(--f-label); letter-spacing: .08em; color: var(--nc-fg-hi); text-transform: uppercase; }
+.nm-trial-d { margin: 4px 0 0; font: 500 13px/1.35 var(--f-label); color: var(--nc-ink-2); }
+.nm-trial-half + .nm-trial-half { padding-top: 10px; border-top: 1px solid var(--nc-line-a); }
+.nm-trial-half + .nm-trial-half .nm-trial-t { font-size: 12px; color: var(--nc-ink-2); }
+.nm-trial-half + .nm-trial-half .nm-trial-d { font-size: 12px; }
+.nm-trial-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.nm-trial-actions .nm-btn > span { display: block; }
+.nm-trial-actions .nm-btn > span + span { font-size: 10px; line-height: 1.2; }
+.nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }
+
 /* a running update on Settings (#58): the guard card's parts. A step done is a plate in the bar's colour, filled as the cells
    are (an outline would match the accent tag where the bar is the accent, as in Edgerun); now is the plain accent tag; next is
    drawn as a disabled control is (a button's ink on its frame, at its opacity); a stall is the warn plate, a failure the danger

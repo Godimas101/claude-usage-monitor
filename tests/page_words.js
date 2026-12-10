@@ -58,6 +58,10 @@
  *   node tests/page_words.js <webui folder> --record-gates-tips
  *                                                            writes tests/fixtures/gates_tips_english.json from them, on the
  *                                                            code at 923f04d (a copy of it: git archive), refused once it exists
+ *   node tests/page_words.js <webui folder> --language-trial prints the language trial's prompt (#115) as the page shows and answers
+ *                                                            it (runTrial): every look's opening ended by a key, the markup,
+ *                                                            the keys, the countdown, the reload rule, the page hidden and
+ *                                                            seen, allow_focus; not a record
  *   node tests/page_words.js <webui folder> --gates-held     prints Gates' views of the main, more, statistics, forms and update
  *                                                            records' cases once the state is in, with gates.js held back
  *                                                            (#101: what the page stores, for runGatesHeld's test)
@@ -114,6 +118,7 @@ const RECORD_BOOTS = process.argv.includes("--record-boots");
 const BOOT_PAGE = process.argv.includes("--catalog") ? JSON.parse(fs.readFileSync(process.argv[process.argv.indexOf("--catalog") + 1], "utf8")) : null;
 const GATES_TIPS = process.argv.includes("--gates-tips");
 const RECORD_GATES_TIPS = process.argv.includes("--record-gates-tips");
+const TRIAL_RUN = process.argv.includes("--language-trial");
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
 const MORE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_more.json");
 const STATS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_stats.json");
@@ -1971,7 +1976,398 @@ function formatTips(record) {
 
 let PY_CASES = null;            // --worlds' python:<name> cases, read once from the answers file
 
+// ── the language trial's prompt (#115) ─────────────────────────────────────────────────────────────────────────────────
+
+// Made-up words of a previous language, as the monitor's trial view carries them (language_trial.WORDS): never fr.json's.
+const TRIAL_FRENCH = {
+  "language.trial.title": { text: "Garder cette langue ?", lang: "fr" },
+  "language.trial.body": { text: { one: "Retour au {language} dans {count} seconde.", other: "Retour au {language} dans {count} secondes." }, lang: "fr" },
+  "language.trial.keep": { text: "Garder", lang: "fr" },
+  "language.trial.revert": { text: "Revenir", lang: "fr" },
+  "settings.language.system": { text: "Langue du système ({language})", lang: "fr" },
+};
+const TRIAL_ID = 7;
+const TRIAL_COUNT_MS = 15000;                    // the trial's countdown as the stand-in monitor counts it (COUNTDOWN_S)
+const TRIAL_FRENCH_LOCALE = { setting: "fr", language: "fr", system: "en", format: "fr-FR", clock: 24, offered: ["en", "fr"] };
+
+/* The previous language's words as the monitor sends them when its catalog has none of its own (English's, lang "en"). */
+function trialEnglishWords() {
+  const words = {};
+  for (const key of Object.keys(TRIAL_FRENCH)) { words[key] = { text: clone(EN_CATALOG.fallback[key]), lang: "en" }; }
+  return words;
+}
+
+/* A world whose monitor holds a language trial from French to the page's own locale. opts.phase: its phase (showing);
+ * opts.left: ms left when it starts counting; opts.other: its new locale is not the page's; opts.previous: the previous
+ * setting (fr; "system" names Windows' language); opts.english: the previous words are English's. The small server answers
+ * POST /api/language/trial as language_trial.py does (trialServe) and keeps each answer as [ms, action, id]. */
+function trialWorld(look, opts) {
+  opts = opts || {};
+  const w = world();
+  if (look) {
+    w.state.theme = themeView(w, look);
+    Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
+  }
+  const page = clone(w.state.locale);
+  const chosen = opts.other ? clone(TRIAL_FRENCH_LOCALE) : page;
+  w.trial = { id: TRIAL_ID, phase: opts.phase || "showing", due: opts.phase === "counting" ? NOW + (opts.left || TRIAL_COUNT_MS) : null,
+    left: null, chosen: { setting: "en", locale: chosen },
+    previous: { setting: opts.previous || "fr", language: "fr", locale: clone(TRIAL_FRENCH_LOCALE),
+      words: opts.english ? trialEnglishWords() : clone(TRIAL_FRENCH) } };
+  w.trialPosts = [];
+  w.focusAsks = [];
+  w.clock = { now: NOW };
+  Object.defineProperty(w.state, "language_trial", { enumerable: true, configurable: true, get: () => trialViewOf(w) });
+  return w;
+}
+
+/* The trial as /api/state carries it (language_trial.LanguageTrial.view). */
+function trialViewOf(w) {
+  const t = w.trial;
+  if (!t.phase) { return null; }
+  const view = { id: t.id, phase: t.phase, countdown_s: TRIAL_COUNT_MS / 1000, chosen: t.chosen, previous: t.previous };
+  if (t.phase === "counting") { view.remaining_ms = Math.max(0, t.due - w.clock.now); }
+  return view;
+}
+
+/* The page's answer, as language_trial.LanguageTrial.answer takes it. */
+function trialAnswer(w, body) {
+  const t = w.trial;
+  const now = w.clock.now;
+  let ok = false;
+  if (body && body.id === t.id && t.phase) {
+    if (body.action === "shown" && t.phase === "showing") {
+      t.due = now + (t.left !== null ? t.left : TRIAL_COUNT_MS);
+      t.left = null;
+      t.phase = "counting";
+      ok = true;
+    } else if (body.action === "hidden" && t.phase === "counting") {
+      t.left = Math.max(0, t.due - now);
+      t.phase = "showing";
+      ok = true;
+    } else if ((body.action === "keep" || body.action === "revert") && (t.phase === "showing" || t.phase === "counting")) {
+      t.phase = body.action === "revert" ? "reverting" : null;
+      ok = true;
+    }
+  }
+  return { ok, trial: trialViewOf(w) };
+}
+
+/* The small server learns the trial's route, and the page gets the bridge's allow_focus when focus says how it answers
+ * ("now": at once, "held": when the run calls w.grant(), "never"). Called right after load(), before the first state lands. */
+function trialServe(view, focus) {
+  const w = view.world;
+  w.clock = view.clock;
+  const fetch = view.box.fetch;
+  view.box.fetch = (url, options) => {
+    const where = new URL(String(url), view.box.location.href);
+    if (where.pathname === "/api/language/trial" && String((options && options.method) || "GET").toUpperCase() === "POST") {
+      const body = JSON.parse(options.body);
+      w.trialPosts.push([view.clock.now - NOW, body.action, body.id]);
+      w.serial += 1;
+      return Promise.resolve(response(200, trialAnswer(w, body)));
+    }
+    return fetch(url, options);
+  };
+  if (focus) {
+    view.box.pywebview = { api: { allow_focus: () => {
+      w.focusAsks.push(view.clock.now - NOW);
+      if (focus === "now") { return Promise.resolve(true); }
+      return new Promise((resolve) => { if (focus === "held") { w.grant = () => resolve(true); } });
+    } } };
+  }
+}
+
+/* What the prompt shows now. */
+function trialRead(view) {
+  const doc = view.doc;
+  const el = doc.getElementById("language-trial");
+  const active = doc.activeElement;
+  const text = (sel) => { const found = el && el.querySelector(sel); return found ? found.textContent : null; };
+  return {
+    open: !!el, markup: el ? el.outerHTML : null, inert: doc.querySelector(".nm-content").hasAttribute("inert"),
+    focus: active === el ? "dialog" : (active && (active.getAttribute("data-action") || active.id)) || (active && active.localName) || null,
+    body: text("#trial-d"), previousBody: text("#trial-d2"),
+  };
+}
+
+const trialAnswered = (w) => w.trialPosts.filter((p) => p[1] === "keep" || p[1] === "revert").map((p) => p[1]);
+
+/* A key as Chromium delivers it: keydown to the focused element, then (unless a listener prevented it) its default action
+ * in the same task, after the microtasks the listeners left: Enter's keypress clicks the button focused by then, Space marks
+ * the button that had the keydown, whose keyup clicks it. opts.repeat: an auto-repeat of a held key. Returns what keyup
+ * needs. */
+async function trialKeyDown(view, key, opts) {
+  const doc = view.doc;
+  const target = doc.activeElement;
+  const down = new D.Event("keydown", { bubbles: true, cancelable: true, key });
+  down.repeat = !!(opts && opts.repeat);
+  down.shiftKey = !!(opts && opts.shift);
+  target.dispatchEvent(down);
+  await drain();
+  if (down.defaultPrevented) { return null; }
+  const now = doc.activeElement;
+  if (key === "Enter" && now && now.localName === "button") { now.click(); await drain(); }
+  return key === " " && target.localName === "button" ? target : null;
+}
+
+async function trialKeyUp(view, key, pressed) {
+  const doc = view.doc;
+  const up = new D.Event("keyup", { bubbles: true, cancelable: true, key });
+  doc.activeElement.dispatchEvent(up);
+  if (key === " " && pressed && doc.activeElement === pressed && !up.defaultPrevented) { pressed.click(); }
+  await drain();
+}
+
+/* critic 1: in each look, a key that ends the opening (a tap, or held with its repeats) never answers the prompt, which
+ * opens after the opening with focus on Keep. */
+async function trialKeys(problems) {
+  const found = {};
+  for (const look of LOOKS) {
+    for (const key of ["Enter", " ", "Escape"]) {
+      for (const held of [false, true]) {
+        const seen = [];
+        const w = trialWorld(look);
+        const view = load(w, look, seen, { motion: true, moving: true });
+        trialServe(view);
+        await drain();
+        await play(view, 500, () => {}, seen);
+        const FX = view.box.USAGE_MONITOR_FX;
+        const during = { bootUp: !!FX.boot.active, open: trialRead(view).open };
+        let pressed = await trialKeyDown(view, key);
+        const atKey = trialRead(view).open;
+        if (held) {
+          for (let n = 0; n < 4; n++) {
+            await play(view, 40, () => {}, seen);
+            pressed = (await trialKeyDown(view, key, { repeat: true })) || pressed;
+          }
+        } else {
+          await play(view, 80, () => {}, seen);
+        }
+        await trialKeyUp(view, key, pressed);
+        await play(view, 2500, () => {}, seen);
+        const after = trialRead(view);
+        found[look.name + "|" + (key === " " ? "Space" : key) + "|" + (held ? "held" : "tap")] = {
+          during, atKey, answered: trialAnswered(w), open: after.open, focus: after.focus, bootUp: !!FX.boot.active,
+          shown: w.trialPosts.some((p) => p[1] === "shown"),
+        };
+        seen.forEach((p) => problems.push(look.name + " " + key + ": " + p));
+      }
+    }
+  }
+  return found;
+}
+
+/* With no key: the prompt opens only once the look's opening has ended, never while it is up. */
+async function trialAfterOpening(problems) {
+  const found = {};
+  for (const look of LOOKS) {
+    const seen = [];
+    const w = trialWorld(look);
+    const view = load(w, look, seen, { motion: true, moving: true });
+    trialServe(view);
+    await drain();
+    const FX = view.box.USAGE_MONITOR_FX;
+    let wasUp = false;
+    let ended = null;
+    let opened = null;
+    let overlap = false;
+    const watch = () => {
+      const up = !!FX.boot.active || view.doc.documentElement.hasAttribute("data-fx-boot");
+      const open = !!view.doc.getElementById("language-trial");
+      if (up) { wasUp = true; }
+      if (wasUp && !up && ended === null) { ended = view.clock.now - NOW; }
+      if (open && opened === null) { opened = view.clock.now - NOW; }
+      if (up && open) { overlap = true; }
+    };
+    watch();
+    await play(view, BOOT_PLAY_MS, watch, seen);
+    found[look.name] = { wasUp, ended, opened, overlap, shownAt: (w.trialPosts.filter((p) => p[1] === "shown")[0] || [null])[0] };
+    seen.forEach((p) => problems.push(look.name + ": " + p));
+  }
+  return found;
+}
+
+/* One page with no motion layer (no opening): the prompt with the first state. setup(view, w) runs before it lands. */
+async function trialPage(opts, problems, setup) {
+  const seen = [];
+  const w = trialWorld(null, opts);
+  if (opts.firstFails) { w.stateAnswer = "fail"; }                // the first state comes with the next poll
+  const view = load(w, LOOKS[0], seen, opts.motion ? { motion: true } : {});
+  trialServe(view, opts.focus);
+  if (setup) { setup(view, w); }
+  await settle(view);
+  view.seen = seen;
+  view.done = () => seen.forEach((p) => problems.push(p));
+  return { view, w };
+}
+
+async function runTrial() {
+  const problems = [];
+  const out = { keys: await trialKeys(problems), afterOpening: await trialAfterOpening(problems) };
+  // reduced motion: no opening, the prompt with the first state; a trial for another locale than the page's: no prompt
+  {
+    const { view, w } = await trialPage({ motion: true }, problems);
+    out.reduced = { ...trialRead(view), shown: w.trialPosts.map((p) => p[1]) };
+    view.done();
+    const other = await trialPage({ other: true }, problems);
+    out.otherLocale = { open: trialRead(other.view).open, posts: other.w.trialPosts.length };
+    other.view.done();
+    const answered = await trialPage({}, problems);
+    out.markupFrench = trialRead(answered.view);
+    answered.view.done();
+    const english = await trialPage({ english: true }, problems);
+    out.markupEnglish = trialRead(english.view).markup;
+    english.view.done();
+    const system = await trialPage({ previous: "system" }, problems);
+    out.markupSystem = trialRead(system.view).markup;
+    system.view.done();
+  }
+  // the keyboard: focus on Keep; Tab and Shift+Tab stay on Keep and Revert; Enter on a button is its own, on the dialog Keep;
+  // Esc reverts
+  {
+    const { view, w } = await trialPage({}, problems);
+    const focus = [trialRead(view).focus];
+    for (const shift of [false, false, true, true]) {
+      await trialKeyDown(view, "Tab", { shift });
+      focus.push(trialRead(view).focus);
+    }
+    out.tab = focus;
+    view.done();
+    out.enterOn = {};
+    for (const [name, where] of [["keep", '[data-action="trial-keep"]'], ["revert", '[data-action="trial-revert"]'], ["dialog", "#language-trial"]]) {
+      const page = await trialPage({}, problems);
+      page.view.doc.querySelector(where).focus();
+      const pressed = await trialKeyDown(page.view, "Enter");
+      await trialKeyUp(page.view, "Enter", pressed);
+      await settle(page.view);
+      out.enterOn[name] = { answered: trialAnswered(page.w), open: trialRead(page.view).open, focus: trialRead(page.view).focus };
+      page.view.done();
+    }
+    const esc = await trialPage({}, problems);
+    await trialKeyDown(esc.view, "Escape");
+    await settle(esc.view);
+    out.escape = { answered: trialAnswered(esc.w), open: trialRead(esc.view).open };
+    esc.view.done();
+    void w;
+  }
+  // the countdown: from remaining_ms (9000 -> 9), down to 0 and no further; the page never answers by itself; at 0 the next
+  // window may take the front (allow_focus, once)
+  {
+    const { view, w } = await trialPage({ phase: "counting", left: 9000, focus: "now" }, problems);
+    const bodies = [trialRead(view).body];
+    for (const ms of [1000, 3000, 4500, 600, 10000]) {
+      await advance(view, ms);
+      bodies.push(trialRead(view).body);
+    }
+    out.countdown = { bodies, previousBody: trialRead(view).previousBody, answered: trialAnswered(w), focusAsks: w.focusAsks.length,
+      posts: w.trialPosts.map((p) => p[1]), open: trialRead(view).open };
+    view.done();
+  }
+  // a window the monitor is closing (reopening, reverting) never reloads; one with no window to reopen (showing) reloads in
+  // place and forgets the openings first, so the reloaded page plays its opening
+  out.reload = {};
+  for (const phase of ["reopening", "reverting", "showing"]) {
+    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "other-key": "1" };
+    const { view } = await trialPage({ phase, motion: true, firstFails: true }, problems, (v, w) => {
+      v.box.sessionStorage = { getItem: (k) => (k in flags ? flags[k] : null), setItem: (k, s) => { flags[k] = String(s); },
+        removeItem: (k) => { delete flags[k]; } };
+      w.state.locale = clone(TRIAL_FRENCH_LOCALE);            // the monitor's locale is the trial's, not this page's
+      w.stateAnswer = undefined;
+      w.serial += 1;
+    });
+    await advance(view, 2500);
+    out.reload[phase] = { reloads: view.seen.filter((p) => p === "the page reloaded").length, flags: Object.keys(flags).sort() };
+    view.seen.splice(0, view.seen.length, ...view.seen.filter((p) => p !== "the page reloaded"));
+    view.done();
+  }
+  // critic 6: the count runs only while the prompt can be seen
+  {
+    const { view, w } = await trialPage({}, problems, (v) => { v.doc.visibilityState = "hidden"; });
+    const steps = [{ open: trialRead(view).open, posts: w.trialPosts.map((p) => p[1]), phase: w.trial.phase }];
+    const turn = async (state) => {
+      view.doc.visibilityState = state;
+      view.doc.dispatchEvent(new D.Event("visibilitychange", { bubbles: false }));
+      await settle(view);
+      await advance(view, 3000);
+      steps.push({ open: trialRead(view).open, posts: w.trialPosts.map((p) => p[1]), phase: w.trial.phase,
+        left: w.trial.phase === "counting" ? w.trial.due - view.clock.now : w.trial.left });
+    };
+    await turn("visible");
+    await turn("hidden");
+    await turn("visible");
+    out.visibility = steps;
+    view.done();
+  }
+  // critic 17: shown waits for allow_focus's answer (or FOCUS_WAIT_MS); Keep asks for no grant, Revert for one before it posts
+  {
+    const held = await trialPage({ focus: "held" }, problems);
+    const before = { asks: held.w.focusAsks.length, posts: held.w.trialPosts.map((p) => p[1]) };
+    await advance(held.view, 300);
+    const waiting = held.w.trialPosts.map((p) => p[1]);
+    held.w.grant();
+    await settle(held.view);
+    out.focusHeld = { before, waiting, after: held.w.trialPosts.map((p) => p[1]) };
+    held.view.done();
+    const never = await trialPage({ focus: "never" }, problems);
+    await advance(never.view, 900);
+    const early = never.w.trialPosts.map((p) => p[1]);
+    await advance(never.view, 200);
+    out.focusNever = { early, late: never.w.trialPosts.map((p) => [p[0], p[1]]) };
+    never.view.done();
+    const keep = await trialPage({ focus: "held" }, problems);
+    keep.w.grant();
+    await settle(keep.view);
+    const asksBefore = keep.w.focusAsks.length;
+    keep.view.doc.querySelector('[data-action="trial-keep"]').click();
+    await settle(keep.view);
+    out.focusKeep = { asks: keep.w.focusAsks.length - asksBefore, answered: trialAnswered(keep.w), focus: trialRead(keep.view).focus };
+    keep.view.done();
+    const revert = await trialPage({ focus: "held" }, problems);
+    revert.w.grant();
+    await settle(revert.view);
+    const asked = revert.w.focusAsks.length;
+    revert.view.doc.querySelector('[data-action="trial-revert"]').click();
+    await settle(revert.view);
+    const beforeGrant = trialAnswered(revert.w);
+    revert.w.grant();
+    await settle(revert.view);
+    out.focusRevert = { asks: revert.w.focusAsks.length - asked, beforeGrant, after: trialAnswered(revert.w) };
+    revert.view.done();
+  }
+  // the openings say when they are done (mon:boot-done): not at begin(), at end() and at a release() with no overlay up;
+  // forget() takes every opening's flag and nothing else
+  {
+    const { view } = await trialPage({ motion: true }, problems);
+    const FX = view.box.USAGE_MONITOR_FX;
+    let heard = 0;
+    view.doc.addEventListener("mon:boot-done", () => { heard += 1; });
+    const counts = {};
+    for (const [name, call] of [["begin", () => FX.boot.begin()], ["end", () => FX.boot.end()], ["release", () => FX.boot.release()],
+      ["beginAgain", () => FX.boot.begin()], ["releaseUp", () => FX.boot.release()]]) {
+      const was = heard;
+      call();
+      counts[name] = heard - was;
+    }
+    FX.boot.end();
+    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "other-key": "1" };
+    view.box.sessionStorage = { getItem: (k) => (k in flags ? flags[k] : null), setItem() {}, removeItem: (k) => { delete flags[k]; } };
+    FX.boot.forget();
+    const kept = Object.keys(flags);
+    view.box.sessionStorage = { getItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); } };
+    let threw = false;
+    try { FX.boot.forget(); } catch (e) { threw = true; }
+    out.bootDone = { counts, kept, threw };
+    view.done();
+  }
+  return { ...out, problems };
+}
+
 async function main() {
+  if (TRIAL_RUN) {
+    process.stdout.write(JSON.stringify(await runTrial()));
+    return;
+  }
   if (WORLDS) {
     const out = {};
     for (const name of WORLDS) {

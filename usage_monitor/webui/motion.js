@@ -888,6 +888,16 @@
   var BOOT_KEYS = { nostromo: "nm-boot-session", night_city: "nc-boot-session", gates: "g-boot-session" };
   var failsafe = 0;
 
+  /* No opening is up any more: the page hears mon:boot-done on the document (#115: the language prompt waits for it). A
+   * document that cannot dispatch it (an old page, a test's fake) hears nothing. */
+  function bootDone() {
+    try {
+      document.dispatchEvent(new window.CustomEvent("mon:boot-done"));
+    } catch (e) {
+      /* nobody can hear it */
+    }
+  }
+
   var boot = FX.boot = {
     active: false,                           // an overlay is up: the page entrance is parked
     seen: function (id) {
@@ -907,11 +917,15 @@
     due: function (id) {
       return !!BOOT_KEYS[id] && !reduced() && !boot.seen(id);
     },
-    /* The theme's script is about to show its overlay (or has decided there is none): the curtain goes. */
+    /* The theme's script is about to show its overlay (or has decided there is none): the curtain goes. With no overlay
+     * up, no opening is: mon:boot-done. */
     release: function () {
       window.clearTimeout(failsafe);
       failsafe = 0;
       ROOT.removeAttribute("data-fx-boot");
+      if (!boot.active) {
+        bootDone();
+      }
     },
     begin: function () {
       boot.active = true;
@@ -924,6 +938,17 @@
       if (dir && dir.release) {
         dir.release();
       }
+      bootDone();
+    },
+    /* Every theme's opening plays again in this tab, as on a first open (#115: a page reloaded into a new language). */
+    forget: function () {
+      Object.keys(BOOT_KEYS).forEach(function (id) {
+        try {
+          window.sessionStorage.removeItem(BOOT_KEYS[id]);
+        } catch (e) {
+          /* blocked storage: nothing was kept */
+        }
+      });
     }
   };
 

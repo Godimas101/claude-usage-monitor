@@ -2433,6 +2433,186 @@ def test_a_language_change_reloads_the_page_once(checks: dict[str, Any]) -> None
     assert checks["i18nDefaultLocale"] == english == checks["i18nBadMeta"] and checks["i18nBadMetaKnown"] is False
 
 
+# ── The language trial's prompt (#115) ────────────────────────────────────────────
+
+# tests/page_words.js --language-trial: the real page (index.html, formats.js, the catalog, charts.js, app.js, and motion.js with
+# each look's theme script where an opening plays) on the small DOM, its small server holding a trial from French (made-up
+# words) to the page's language and answering POST /api/language/trial as language_trial.py does.
+TRIAL_JS = Path(__file__).resolve().parent / "page_words.js"
+TRIAL_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"]
+TRIAL_SHEET_RULES = {"nostromo": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
+                     "night_city": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
+                     "gates": ".nm-trial-actions .nm-btn { height: auto; min-height: 32px; padding-block: 4px; white-space: normal; }"}
+
+
+@pytest.fixture(scope="module")
+def trial_page() -> dict[str, Any]:
+    """What tests/page_words.js --language-trial found (one node run for the module, the inputs' TZ)."""
+    run = subprocess.run([node_binary(), str(TRIAL_JS), str(WEBUI), "--language-trial"], capture_output=True, text=True, timeout=300,
+                         check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    found = json.loads(run.stdout)
+    assert found["problems"] == []
+    return found
+
+
+@ui_only
+@pytest.mark.parametrize("key", ["Enter", "Space", "Escape"])
+@pytest.mark.parametrize("look", TRIAL_LOOKS)
+def test_a_key_that_ends_the_opening_never_answers_the_prompt(trial_page: dict[str, Any], look: str, key: str) -> None:
+    """#115's critic 1: in each look, Enter, Space or Esc pressed during the reopened window's opening ends it, and the prompt
+    opens after it with focus on Keep; that key never keeps or reverts, tapped (the prompt opens a task after it: Chromium's
+    Enter would click a Keep focused in the same task) or held (its repeats on Keep answer nothing)."""
+    for how in ("tap", "held"):
+        run = trial_page["keys"][f"{look}|{key}|{how}"]
+        assert run["during"] == {"bootUp": True, "open": False} and run["atKey"] is False, how     # no prompt over the opening
+        assert run["answered"] == [], how
+        assert run["open"] is True and run["focus"] == "trial-keep" and run["bootUp"] is False and run["shown"] is True, how
+
+
+@ui_only
+@pytest.mark.parametrize("look", TRIAL_LOOKS)
+def test_the_prompt_shows_after_the_opening(trial_page: dict[str, Any], look: str) -> None:
+    """T28: left alone, the prompt opens as the opening ends (never while its curtain or overlay is up) and says shown then;
+    with reduced motion there is no opening and it opens with the first state; a trial for another locale than the page's
+    (an old window the monitor is about to close) shows none."""
+    run = trial_page["afterOpening"][look]
+    assert run["wasUp"] is True and run["overlap"] is False
+    assert run["ended"] is not None and run["opened"] == run["ended"] == run["shownAt"]
+    reduced = trial_page["reduced"]
+    assert reduced["open"] is True and reduced["inert"] is True and reduced["focus"] == "trial-keep" and reduced["shown"] == ["shown"]
+    assert trial_page["otherLocale"] == {"open": False, "posts": 0}
+
+
+@ui_only
+def test_the_prompt_markup_speaks_both_languages(trial_page: dict[str, Any]) -> None:
+    """T29: an alertdialog labelled and described by both halves; the new language's half from the page's catalog, the previous
+    one's from the monitor's words with its lang; the language's name in itself, lang and translate="no"; each button a line a
+    language. The previous half and the second lines are left out where they read the same (an empty fr.json today)."""
+    two = trial_page["markupFrench"]["markup"]
+    name = '<span lang="fr" translate="no">Français</span>'
+    assert two.startswith('<div class="nm-trial" id="language-trial" role="alertdialog" aria-modal="true" tabindex="-1" '
+                          'aria-labelledby="trial-t trial-t2" aria-describedby="trial-d trial-d2"><div class="nm-trial-box">')
+    assert ('<section class="nm-trial-half" data-trial-half="chosen"><h2 class="nm-trial-t" id="trial-t">Keep this language?</h2>'
+            f'<p class="nm-trial-d" id="trial-d">Going back to {name} in 15 seconds.</p></section>') in two
+    assert ('<section class="nm-trial-half" data-trial-half="previous" lang="fr"><h2 class="nm-trial-t" id="trial-t2">Garder cette '
+            f'langue ?</h2><p class="nm-trial-d" id="trial-d2">Retour au {name} dans 15 secondes.</p></section>') in two
+    assert ('<div class="nm-trial-actions"><button class="nm-btn solid" type="button" data-action="trial-keep"><span>Keep</span>'
+            '<span lang="fr">Garder</span></button><button class="nm-btn" type="button" data-action="trial-revert"><span>Revert</span>'
+            '<span lang="fr">Revenir</span></button></div>') in two
+    assert "aria-live" not in two                                          # read once when it opens, not at each tick
+    one = trial_page["markupEnglish"]
+    assert 'aria-labelledby="trial-t" aria-describedby="trial-d"' in one and "trial-t2" not in one and 'data-trial-half="previous"' not in one
+    assert "<span>Keep</span></button>" in one and "<span>Revert</span></button>" in one
+    system = trial_page["markupSystem"]
+    assert f"Going back to System default ({name}) in 15 seconds." in system
+    assert f"Retour au Langue du système ({name}) dans 15 secondes." in system
+
+
+@ui_only
+def test_the_prompt_keyboard(trial_page: dict[str, Any]) -> None:
+    """T30: focus on Keep when it opens; Tab and Shift+Tab stay on Keep and Revert; Enter on Keep keeps, on Revert reverts (the
+    button's own action), on the dialog keeps; Esc reverts. After Keep focus goes back to the page."""
+    assert trial_page["tab"] == ["trial-keep", "trial-revert", "trial-keep", "trial-revert", "trial-keep"]
+    assert trial_page["enterOn"]["keep"] == {"answered": ["keep"], "open": False, "focus": "main"}
+    assert trial_page["enterOn"]["revert"]["answered"] == ["revert"] and trial_page["enterOn"]["revert"]["open"] is False
+    assert trial_page["enterOn"]["dialog"] == {"answered": ["keep"], "open": False, "focus": "main"}
+    assert trial_page["escape"] == {"answered": ["revert"], "open": False}
+
+
+@ui_only
+def test_the_page_never_reverts_by_itself(trial_page: dict[str, Any]) -> None:
+    """T31: the sentence counts the seconds the trial's view says are left (remaining_ms 9000 -> 9), on the page's clock between
+    states, in both halves; at 0 it stays at 0 and asks allow_focus once (the window a revert opens may take the front), and
+    the page sends nothing: the monitor reverts."""
+    run = trial_page["countdown"]
+    assert run["bodies"] == ["Going back to Français in 9 seconds.", "Going back to Français in 8 seconds.",
+                             "Going back to Français in 5 seconds.", "Going back to Français in 1 second.",
+                             "Going back to Français in 0 seconds.", "Going back to Français in 0 seconds."]
+    assert run["previousBody"] == "Retour au Français dans 0 seconde."              # French's one: 0 and 1
+    assert run["answered"] == [] and run["posts"] == [] and run["open"] is True and run["focusAsks"] == 1
+
+
+@ui_only
+def test_a_trial_page_waits_for_its_window_to_close(trial_page: dict[str, Any]) -> None:
+    """T32 and critic 3: a page whose monitor moved to another locale does not reload while the trial is closing its window
+    (reopening, reverting); with no window to reopen (showing: a browser, the dev server) it reloads once, and forgets every
+    opening's flag first (only those), so the reloaded page plays its opening."""
+    reload = trial_page["reload"]
+    flags = ["g-boot-session", "nc-boot-session", "nm-boot-session", "other-key"]
+    assert reload["reopening"] == {"reloads": 0, "flags": flags} and reload["reverting"] == {"reloads": 0, "flags": flags}
+    assert reload["showing"] == {"reloads": 1, "flags": ["other-key"]}
+
+
+@ui_only
+def test_the_countdown_runs_only_while_the_prompt_can_be_seen(trial_page: dict[str, Any]) -> None:
+    """#115's critic 6: a page hidden when the prompt opens says nothing (the monitor's show limit runs); seen, it says shown
+    and the count runs; hidden again (minimized, or covered where WebView2 says so) it says hidden and the count waits with
+    what was left; seen again, shown, and it goes on from there."""
+    steps = trial_page["visibility"]
+    assert steps[0] == {"open": True, "posts": [], "phase": "showing"}
+    assert steps[1] == {"open": True, "posts": ["shown"], "phase": "counting", "left": 12000}
+    assert steps[2] == {"open": True, "posts": ["shown", "hidden"], "phase": "showing", "left": 12000}
+    assert steps[3] == {"open": True, "posts": ["shown", "hidden", "shown"], "phase": "counting", "left": 9000}
+
+
+@ui_only
+def test_shown_waits_for_allow_focus_and_keep_needs_no_grant(trial_page: dict[str, Any]) -> None:
+    """#115's critic 17: the page asks allow_focus and waits for its answer before it says shown (and before Revert); a bridge
+    that never answers holds it FOCUS_WAIT_MS (1 s) at most. Keep asks for no grant: it reopens nothing."""
+    assert trial_page["focusHeld"] == {"before": {"asks": 1, "posts": []}, "waiting": [], "after": ["shown"]}
+    assert trial_page["focusNever"] == {"early": [], "late": [[1000, "shown"]]}
+    assert trial_page["focusKeep"] == {"asks": 0, "answered": ["keep"], "focus": "main"}
+    assert trial_page["focusRevert"] == {"asks": 1, "beforeGrant": [], "after": ["revert"]}
+
+
+@ui_only
+def test_the_boot_says_when_it_is_done_and_can_forget(trial_page: dict[str, Any]) -> None:
+    """T33: motion.js says mon:boot-done at end() and at a release() with no overlay up, never at begin() (whose release() has
+    one up); forget() takes the three openings' flags and nothing else, and blocked storage throws nothing."""
+    assert trial_page["bootDone"] == {"counts": {"begin": 0, "end": 1, "release": 1, "beginAgain": 0, "releaseUp": 0},
+                                      "kept": ["other-key"], "threw": False}
+
+
+def test_the_language_trial_is_wired_into_the_page() -> None:
+    """The prompt follows each state after the page's own render, and its listeners start with the page; the reload rule
+    reads the trial before it reloads; Apply asks allow_focus before it saves the language."""
+    assert re.search(r"render\(\);\s*syncTrial\(\);\s*// the language prompt", function_body(APP_CODE, "onState"))
+    assert "watchTrial();" in function_body(APP_CODE, "init")
+    assert "afterFocus(function () {" in function_body(APP_CODE, "applyLanguage")
+    assert "language_trial" in function_body(APP_CODE, "localeReload")
+
+
+def test_the_page_holds_no_countdown_of_its_own() -> None:
+    """T13's page half: the seconds come from the trial's view (countdown_s, remaining_ms); the trial's code holds no 15."""
+    start = APP_CODE.index("// ── The language trial")
+    block = strip_comments(APP_CODE[start:APP_CODE.index("/* The hint beside the override", start)])
+    assert "countdown_s" in block and "remaining_ms" in block
+    assert not re.search(r"\b15\b|\b15000\b", block)
+
+
+@pytest.mark.parametrize("theme_id", THEME_IDS)
+def test_the_prompts_buttons_grow_in_every_look(theme_id: str) -> None:
+    """T35: each sheet's prompt block (after its update banner's rules) lets the buttons grow to two lines, a span a line (Gates'
+    row buttons stack them); and nothing of the prompt moves: no animation, transition, transform or hover or press rule."""
+    css = THEME_CSS[theme_id]
+    assert css.count(TRIAL_SHEET_RULES[theme_id] + "\n") == 1
+    assert ".nm-trial-actions .nm-btn > span { display: block; }" in css
+    assert (".nm-trial-actions .nm-btn { flex-direction: column; gap: 0; }" in css) == (theme_id == "gates")
+    assert css.index(".nm-trial {") > css.index(".nm-update > .nm-uprog")
+    rules = [line for line in strip_comments(css).splitlines() if ".nm-trial" in line]
+    assert rules and not [line for line in rules if re.search(r"animation|transition|(?<![-\w])transform\s*:|:hover|:active", line)]
+
+
+def test_the_trial_keys_have_notes() -> None:
+    """T36: the prompt's four keys are in en.json with a note each, the sentence a plural with one and other."""
+    english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    for key in ("language.trial.title", "language.trial.body", "language.trial.keep", "language.trial.revert"):
+        assert key in english and english.get("_note." + key), key
+    assert set(english["language.trial.body"]) == {"one", "other"}
+    assert all("{language}" in form and "{count}" in form for form in english["language.trial.body"].values())
+
+
 @ui_only
 def test_the_two_compaction_and_context_figures_say_they_are_different_counters(checks: dict[str, Any]) -> None:
     compactions, context = checks["counters"]
