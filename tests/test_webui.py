@@ -5732,6 +5732,82 @@ def test_the_odometer_record_is_whole() -> None:
     assert "nostromo|en|1200x780" in moved and "nostromo|en|1060x640" not in moved
 
 
+# ── The sidebar as laid out before #124 ───────────────────────────────────────────────────────────────────────────────
+
+# Every look's sidebar as the code at c07f51d laid it out in headless Chromium: tests/browser/page_probe.js --steps sidebar
+# --record-sidebar on a git archive of that code (tests/fixtures/sidebar_layout.json), on the Overview in English, the
+# pseudo-locale and French, in the narrow window and in 1017, 1060 and 1200 px wide windows 480 to 780 px tall, in a browser
+# whose scrollbars take no room (hidden) and in one whose scrollbars take room as WebView2's do (classic); each view
+# sidebar()'s reading (tests/browser/page_checks.js). Never re-recorded: held to the sha256 it was made with (the recorder's
+# LF form).
+SIDEBAR_RECORD_SHA = "baa02025d2892f6e64175e06da9252073e6c05f4bba8db723fc6a75b40c48464"
+SIDEBAR_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "sidebar_layout.json").read_text(encoding="utf-8"))
+SIDEBAR_FIELDS = ["dir", "w", "cw", "sw", "ch", "sh", "bar", "hbar", "end", "lines", "tabs", "blocks"]
+
+
+def test_the_sidebar_record_is_as_its_recorder_made_it() -> None:
+    """#124's record is never re-recorded or edited: the file is, byte for byte, what page_probe.js --record-sidebar wrote on
+    the code at c07f51d (in the recorder's LF form)."""
+    data = (FIXTURES_DIR / "sidebar_layout.json").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == SIDEBAR_RECORD_SHA, "sidebar_layout.json is not the file its recorder made"
+
+
+def test_the_sidebar_record_is_whole() -> None:
+    """The sidebar record holds every look in English, the pseudo-locale and French at each of its windows (the narrow one,
+    where every sidebar is a row, and 1017, 1060 and 1200 px wide from 480 to 780 px tall), in both browsers: sidebar()'s
+    fields, seven tabs and four blocks each, its end reachable. In the hidden browser no scrollbar takes room and no
+    sidebar runs past its inner width; in the classic one a sidebar shows its scrollbar where it is taller than its box, and
+    where none shows it is laid out as in the hidden one. It holds #124 as found: night_city's sidebar (200 px wide, its
+    tabs 186 px in items 10 px in from its left edge) is 196 px wide inside, so wherever its thin scrollbar shows (10 px:
+    190 px inside, as WebView2 measured it at 1060 x 640) it runs 6 px past and a sideways scrollbar shows too: in English
+    and French in the windows up to 640 px tall, in the pseudo-locale in every two-column window, the default one included.
+    nostromo's and gates' sidebars never run past (nostromo 192 px inside with its 15 px scrollbar at 1060 x 640, gates 222
+    px at 1060 x 560). English and French tabs take one line, the pseudo-locale's two at most; no tab's words run into its
+    padding; night_city's narrow row has a pseudo tab wider than 186 px."""
+    record = SIDEBAR_RECORD
+    assert record["_about"].startswith("The sidebar as the dashboard laid it out before #124 (the code at c07f51d")
+    assert record["modes"] == ["hidden", "classic"]
+    sizes = record["sizes"]
+    columns = [f"{w}x{h}" for w in (1017, 1060, 1200) for h in (480, 520, 560, 600, 640, 680, 700, 720, 760, 780)]
+    assert sizes == ["720x480"] + columns
+    views = record["views"]
+    looks = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"]
+    assert list(views) == [f"{mode}|{look}|{lang}|{size}" for mode in record["modes"] for look in looks
+                           for lang in ("en", "pseudo", "fr") for size in sizes]
+    scrolls: dict[tuple[str, str], list[str]] = {}
+    for key, view in views.items():
+        mode, look, lang, size = key.split("|")
+        assert list(view) == SIDEBAR_FIELDS and len(view["blocks"]) == 4, key
+        assert len(view["tabs"]) == 7 and all(list(tab) == ["a", "li", "lines", "room"] for tab in view["tabs"]), key
+        assert view["dir"] == ("row" if size == "720x480" else "column") and view["end"] <= 0, key
+        assert view["lines"] in ((1, 2) if lang == "pseudo" else (1,)), key
+        assert all(tab["room"] >= 0 for tab in view["tabs"]), key
+        if mode == "hidden":
+            assert view["bar"] == view["hbar"] == 0 and view["sw"] <= view["cw"], key
+        else:
+            assert (view["bar"] > 0) is (view["dir"] == "column" and view["sh"] > view["ch"]), key
+            if view["bar"]:
+                scrolls.setdefault((look, lang), []).append(size)
+            else:
+                assert view == views[f"hidden|{look}|{lang}|{size}"], key
+        if look in ("night_city", "edgerun") and view["dir"] == "column":
+            assert view["w"] == 200 and view["sw"] == max(view["cw"], 196), key
+            assert all(tab["a"][2] == 186 and tab["li"][2] == view["cw"] - 10 for tab in view["tabs"]), key
+            assert (view["sw"] > view["cw"]) is (view["bar"] > 0), key
+            if view["bar"]:
+                assert (view["cw"], view["bar"], view["hbar"]) == (190, 10, 10), key
+        if look not in ("night_city", "edgerun"):
+            assert view["sw"] <= view["cw"] and view["hbar"] == 0, key
+    for look in ("night_city", "edgerun"):
+        for lang in ("en", "fr"):
+            assert scrolls[(look, lang)] == [size for size in columns if int(size.split("x")[1]) <= 640], (look, lang)
+        assert scrolls[(look, "pseudo")] == columns, look
+        assert max(tab["a"][2] for tab in views[f"hidden|{look}|pseudo|720x480"]["tabs"]) > 186, look
+    nostromo, gates = views["classic|nostromo|en|1060x640"], views["classic|gates-dark|en|1060x560"]
+    assert (nostromo["cw"], nostromo["bar"], gates["cw"], gates["bar"]) == (192, 15, 222, 10)
+    assert views["classic|gates-dark|en|1060x640"]["bar"] == 0
+
+
 # ── The form pages' English (#100) ────────────────────────────────────────────────
 
 # Settings (every card, the theme picker and the guard card among them, and the status line under them), About and the

@@ -25,6 +25,9 @@
  *   odometer(extra)    #122: History's odometer row: its digits against their box and the comparison's words, the columns,
  *                      the comparison's box and words, the row's and card's heights; with extra (ODO_STRESS), the same with
  *                      extra digits put before the total, read and taken out
+ *   sidebar()          #124: the sidebar (.nm-nav): its client and scroll widths and heights, the room its scrollbars take,
+ *                      whether its end can be scrolled to, each tab's and item's box with its words' lines and room, and
+ *                      its other blocks' boxes
  *   rooms()            the room each constrained text has in the window: px, and about how many capitals fit
  *   chartText(tol)     each chart text in #main (#99) that runs past its chart or its card's content box, or over another
  *                      text of its chart, by more than CHART_TOLERANCE (its advance box: decision 1): [{chart, card, text,
@@ -1095,6 +1098,67 @@ function odometer(extra) {
   return out;
 }
 
+/* #124: the sidebar (.nm-nav) as drawn, or null without one. Boxes [left, top, width, height] in CSS px, to 0.01, read with
+ * the sidebar scrolled to its start:
+ *   dir            its flex direction (column beside the page; row in the narrow layout)
+ *   w, cw, sw      its width, its client width and its scroll width; ch, sh: its client and scroll heights
+ *   bar, hbar      the room its vertical and its horizontal scrollbar take (0: none shows, or a browser's scrollbars take
+ *                  no room)
+ *   end            scrolled to its end, how far the last block it shows ends below its client box (negative: inside);
+ *                  scrolled back after
+ *   lines          the most lines a tab's words take
+ *   tabs           each tab: its box (a), its item's (li), the lines its words take and the room they leave (room: from
+ *                  their right end to the tab's padding; negative: into it)
+ *   blocks         its heading (.nm-kick), the health box, the colour picker (.nm-phos) and night_city's decoration
+ *                  (.nc-deco): each one's box, or null where it is not shown */
+function sidebar() {
+  var nav = document.querySelector(".nm-nav");
+  if (!nav) { return null; }
+  var px = function (v) { return Math.round(v * 100) / 100; };
+  var box = function (el) { var b = el.getBoundingClientRect(); return [px(b.left), px(b.top), px(b.width), px(b.height)]; };
+  var shown = function (el) { return !!el && el.getClientRects().length > 0; };
+  var lines = function (el) {
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    var tops = [];
+    Array.prototype.forEach.call(range.getClientRects(), function (q) {
+      if (q.width > 0 && !tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); }
+    });
+    return tops.length;
+  };
+  var cs = getComputedStyle(nav);
+  var side = function (a, b) { return (parseFloat(cs[a]) || 0) + (parseFloat(cs[b]) || 0); };
+  var kept = [nav.scrollTop, nav.scrollLeft];
+  nav.scrollTop = 0;
+  nav.scrollLeft = 0;
+  var tabs = Array.prototype.map.call(nav.querySelectorAll(".nm-menu a"), function (a) {
+    var words = a.querySelector("span") || a;
+    var range = document.createRange();
+    range.selectNodeContents(words);
+    var right = Math.max.apply(null, Array.prototype.map.call(range.getClientRects(), function (q) { return q.right; }).concat([-1e9]));
+    var acs = getComputedStyle(a);
+    var inner = a.getBoundingClientRect().right - parseFloat(acs.paddingRight) - parseFloat(acs.borderRightWidth);
+    return { a: box(a), li: box(a.parentElement), lines: lines(words), room: px(inner - right) };
+  });
+  var blocks = [":scope > .nm-kick", ":scope > .nm-health", ":scope > .nm-phos", ":scope > .nc-deco"].map(function (sel) {
+    var el = nav.querySelector(sel);
+    return shown(el) ? box(el) : null;
+  });
+  var out = { dir: cs.flexDirection, w: px(nav.getBoundingClientRect().width), cw: nav.clientWidth, sw: nav.scrollWidth,
+    ch: nav.clientHeight, sh: nav.scrollHeight, bar: nav.offsetWidth - nav.clientWidth - side("borderLeftWidth", "borderRightWidth"),
+    hbar: nav.offsetHeight - nav.clientHeight - side("borderTopWidth", "borderBottomWidth"), end: null,
+    lines: Math.max.apply(null, tabs.map(function (x) { return x.lines; }).concat([0])), tabs: tabs, blocks: blocks };
+  nav.scrollTop = nav.scrollHeight;
+  var kids = Array.prototype.filter.call(nav.children, shown);
+  if (kids.length) {
+    var r = nav.getBoundingClientRect();
+    out.end = px(kids[kids.length - 1].getBoundingClientRect().bottom - (r.top + nav.clientTop + nav.clientHeight));
+  }
+  nav.scrollTop = kept[0];
+  nav.scrollLeft = kept[1];
+  return out;
+}
+
 /* The room each constrained text has in the window, as en.json's notes give it to translators (#98's owner question 1):
  * px, and about how many capitals of the element's font fit (its letter spacing included). nav: a tab's words, from their
  * left edge to the tab's padding; metas: an Overview card's meta beside its title (the row's width less the title and the
@@ -1951,5 +2015,5 @@ if (typeof module !== "undefined") {
 
 /* #122 and #124: their readers, kept apart from the list above. */
 if (typeof module !== "undefined") {
-  Object.assign(module.exports, { ODO_STRESS: ODO_STRESS, odometer: odometer });
+  Object.assign(module.exports, { ODO_STRESS: ODO_STRESS, odometer: odometer, sidebar: sidebar });
 }

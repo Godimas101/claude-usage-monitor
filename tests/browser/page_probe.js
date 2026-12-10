@@ -39,6 +39,8 @@
 //   --record-odometer <file>  #122: the odometer step writes History's odometer row as laid out to <file> (refused once it
 //                       exists, and unless every look in English, the pseudo-locale and French was read): run on a copy of
 //                       the code at c07f51d (git archive) with --repo, it made tests/fixtures/odometer_layout.json
+//   --record-sidebar <file>   #124: the sidebar step writes every look's sidebar as laid out to <file> (refused as
+//                       --record-odometer is): run on that copy with --repo, it made tests/fixtures/sidebar_layout.json
 //   CHROMIUM_PATH       a Chromium to launch instead of Playwright's own
 //
 // The steps (each view: one page load, then the window's sizes one after the other):
@@ -238,6 +240,14 @@
 //           report held back (the placeholder: from 1000 px up and in those two windows), then again once it has landed.
 //           It judges nothing yet: each reading goes to page_probe.json, the windows where the digits run past their box
 //           are printed, and with --record-odometer every reading is written down.
+//
+// #124 adds the sidebar (a step of its own, not among the default steps):
+//   sidebar  The Overview in each language and look at each of SIDEBAR_SIZES (720 x 480, and 1017, 1060 and 1200 px wide
+//           windows from 480 to 780 px tall), in two browsers: this one (hidden: its scrollbars take no room) and one launched
+//           without --hide-scrollbars, whose scrollbars take room as WebView2's do (classic: checked first to draw them, else
+//           FAIL): sidebar() (page_checks.js) at each. It judges nothing yet: each reading goes to page_probe.json, the windows
+//           where the sidebar is wider inside than its inner width are printed, and with --record-sidebar every reading is
+//           written down.
 //
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
@@ -975,6 +985,82 @@ function writeOdometerRecord() {
   fs.writeFileSync(file, '{"_about": ' + JSON.stringify(about) + ',\n"sizes": ' + JSON.stringify(ODO_SIZES.map(sizeName)) +
     ',\n"views": {\n' + keys.map((key) => ' ' + JSON.stringify(key) + ': ' + JSON.stringify(odometerMade[key])).join(',\n') + '\n}}\n');
   console.log('odometer record written: ' + file + ' (' + keys.length + ' views)');
+}
+
+// ── step sidebar: the sidebar's widths and scrollbars (#124) ─────────────────────────────────────────────────────────
+
+// The windows the sidebar is read at: the narrow one, and 1017 (two columns' first), 1060 and 1200 px wide windows from 480 to
+// 780 px tall (every 40 px, and 700), where the sidebar scrolls or not.
+const SIDEBAR_SIZES = [[720, 480]].concat(...[1017, 1060, 1200].map((w) => [480, 520, 560, 600, 640, 680, 700, 720, 760, 780].map((h) => [w, h])));
+const SIDEBAR_MODES = ['hidden', 'classic'];
+const RECORD_SIDEBAR = opt('record-sidebar', '');
+const SIDEBAR_LANGS = ['en', 'pseudo', 'fr'];                  // the record's languages
+const sidebarMade = {};
+
+/* A Chromium that draws classic scrollbars, which take room as WebView2's do (Playwright's headless launch adds
+ * --hide-scrollbars, so this one leaves it out), or null and a failure where its scrollbars still take no room. */
+async function classicBrowser() {
+  const browser = await chromium.launch(Object.assign(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+    { ignoreDefaultArgs: ['--hide-scrollbars'] }));
+  const page = await browser.newPage();
+  await page.setContent('<div id="box" style="width: 100px; height: 50px; overflow-y: scroll"><div style="height: 200px"></div></div>');
+  const room = await page.evaluate(() => { const b = document.getElementById('box'); return b.offsetWidth - b.clientWidth; });
+  await page.close();
+  if (room > 0) { return browser; }
+  fail(`sidebar: the classic browser draws overlay scrollbars (a scrolling box's scrollbar takes ${room} px)`);
+  await browser.close();
+  return null;
+}
+
+/* The sidebar of a look on the Overview at each of SIDEBAR_SIZES, in a browser of a mode (hidden or classic). Each reading
+ * goes to page_probe.json and is kept for --record-sidebar; where the sidebar is wider inside than its inner width is printed. */
+async function sidebarLook(browser, mode, server, lang, look) {
+  const at = `sidebar/${mode}/${lang}/${look}`;
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIDEBAR_SIZES[0] });
+  const got = {};
+  try {
+    for (const size of SIDEBAR_SIZES) {
+      await page.setViewportSize({ width: size[0] - FRAME[0], height: size[1] - FRAME[1] });
+      await page.waitForTimeout(300);
+      got[sizeName(size)] = await page.evaluate(CHECKS.sidebar);
+    }
+  } catch (e) {
+    fail(`${at}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+  (result.sidebar = result.sidebar || {})[at] = got;
+  Object.keys(got).forEach((size) => { sidebarMade[`${mode}|${look}|${lang}|${size}`] = got[size]; });
+  const sizes = Object.keys(got).filter((size) => got[size]);
+  const wide = sizes.filter((size) => got[size].sw > got[size].cw);
+  console.log(`${at}: a scrollbar in ${sizes.filter((size) => got[size].bar > 0).length} of ${SIDEBAR_SIZES.length} windows; wider ` +
+    `inside than its inner width in ${wide.length}` + (wide.length ? ` (${wide.map((size) => `${size} ${got[size].sw}/${got[size].cw}`).join(', ')})` : ''));
+}
+
+/* --record-sidebar: every look's sidebar in English, the pseudo-locale and French at each of SIDEBAR_SIZES, in both browsers. */
+function writeSidebarRecord() {
+  const file = path.resolve(RECORD_SIDEBAR);
+  if (fs.existsSync(file)) { fail(`--record-sidebar: ${file} exists; it is never made again`); return; }
+  const keys = [];
+  SIDEBAR_MODES.forEach((mode) => Object.keys(LOOK).forEach((look) => SIDEBAR_LANGS.forEach((lang) =>
+    SIDEBAR_SIZES.forEach((size) => keys.push(`${mode}|${look}|${lang}|${sizeName(size)}`)))));
+  const missing = keys.filter((key) => !sidebarMade[key]);
+  if (missing.length || failures.length) {
+    fail(`--record-sidebar: ${file} not written: ${missing.length} views not read (every look in en, pseudo and fr, in both ` +
+      `browsers, is), ${failures.length} failures`);
+    return;
+  }
+  const about = 'The sidebar as the dashboard laid it out before #124 (the code at c07f51d, a copy made with git archive), in ' +
+    'headless Chromium at a device pixel ratio of 1 with reduced motion, by tests/browser/page_probe.js\'s sidebar step with ' +
+    '--record-sidebar: the Overview of the dev server\'s normal scenario, its clock and the page\'s held at ' + MOMENT + ', the ' +
+    'page in UTC, every look, in English, the pseudo-locale and French, at each window of sizes (the page is 16 x 39 px ' +
+    'smaller), in two browsers (views: mode|look|lang|WxH): hidden, Playwright\'s headless launch, whose scrollbars take no ' +
+    'room; classic, the same shell launched without --hide-scrollbars, whose scrollbars take room as WebView2\'s do. Each view ' +
+    'is sidebar() (tests/browser/page_checks.js, which names its fields). Never re-recorded.';
+  fs.writeFileSync(file, '{"_about": ' + JSON.stringify(about) + ',\n"modes": ' + JSON.stringify(SIDEBAR_MODES) + ',\n"sizes": ' +
+    JSON.stringify(SIDEBAR_SIZES.map(sizeName)) + ',\n"views": {\n' +
+    keys.map((key) => ' ' + JSON.stringify(key) + ': ' + JSON.stringify(sidebarMade[key])).join(',\n') + '\n}}\n');
+  console.log('sidebar record written: ' + file + ' (' + keys.length + ' views)');
 }
 
 // ── step header: the header's one row at every width, with every link word ───────────────────────────────────────────
@@ -2956,12 +3042,25 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
           await stopServer(server);
         }
       }
+      if (STEPS.includes('sidebar') && PAGES.includes('overview')) {          // #124
+        const server = await startServer('normal', lang);
+        const classic = await classicBrowser();
+        try {
+          for (const look of LOOKS) { await sidebarLook(browser, 'hidden', server, lang, look); }
+          if (classic) { for (const look of LOOKS) { await sidebarLook(classic, 'classic', server, lang, look); } }
+          console.log('sidebar', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
+        } finally {
+          if (classic) { await classic.close(); }
+          await stopServer(server);
+        }
+      }
     }
   } finally {
     await browser.close();
   }
   if (RECORD_CHARTS && STEPS.includes('charts')) { writeChartRecord(); }
   if (RECORD_ODOMETER) { writeOdometerRecord(); }                                 // #122
+  if (RECORD_SIDEBAR) { writeSidebarRecord(); }                                   // #124
   result.failures = failures;
   result.notes = notes;
   if (result.cuts.length) { console.log('designed cuts that fired (passed):', result.cuts.length); }
