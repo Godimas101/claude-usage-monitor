@@ -881,7 +881,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `Intl` alone). The rules sit at the end of each theme sheet under `:root:not(:lang(en))`, so English keeps its
   one-line layout, its own ellipses included. By element:
   - A nav tab wraps to a second line and grows (Night City's past 34 px, Gates' past 36 px; Nostromo's two lines fit its
-    34 px); it is never cut, and a third line is a fault for the translator.
+    34 px); it is never cut, and a third line is a fault for the translator. While the sidebar scrolls (a short window)
+    a tab has less room than the notes' default window gives: about 111 px in `night_city` (its tab 177 px, #124) and
+    112 px in `nostromo`.
   - The header's link words: the data age gives way first (Nostromo's below 1101 px and then its brand mark below 901 px,
     Night City's below 801 px; a pseudo-locale bar with its longest link word needs 1048 px, and 860 px without the data
     age; under 801 px every language hides Nostromo's data age and brand mark), then the words wrap to a second line
@@ -1397,6 +1399,20 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   at the display's scaling. `test_webui.py` holds the rules (`test_the_odometer_row_rules_hold_in_every_sheet`) and that
   no `@media` declaration of a look's sheet or motion sheet is undone by a later plain rule of the same selector
   (`media_rules_undone`).
+  #124's sidebar step (`--steps sidebar`, not a default step) reads every look's sidebar on the Overview (`sidebar()`) in
+  English, the pseudo-locale and French, in the narrow window and in 1017, 1060 and 1200 px wide windows 480 to 780 px
+  tall, in this browser and in one launched without `--hide-scrollbars`, whose scrollbars take room as WebView2's do
+  (checked first to draw them). It fails: the sidebar wider inside than its inner width or a sideways scrollbar; a column
+  sidebar taller than its box with no scrollbar; its end out of reach; a tab's words on two lines in English, three
+  elsewhere, or into its padding; an item of `measure()` in it (`measure()` reads the sidebar's own `scroll-x` since
+  #124, so every overflow test sees it); and where the record's view shows no scrollbar, a reading other than
+  `tests/fixtures/sidebar_layout.json`'s (the code at c07f51d, made with `--record-sidebar`). With motion, at 1060 x 640
+  and 1200 x 560, the pointer enters each tab and the sidebar is read for 300 ms (`navJitter()`): in 5 reads or more,
+  the tab moved, the inner height never dropping, never wider inside, the tab never past the inner edge.
+  `test_the_sidebar_scrolls_without_a_sideways_scrollbar_in_the_real_web_view` judges the same in WebView2
+  (`sidebar_problems`; each tab's hover set as `motion.js` sets it), each look's sidebar scrolling in one window at
+  least, and skips, saying so, where Windows reduces motion or every window is the narrow layout. `test_webui.py` holds
+  `night_city`'s rules (`test_the_sidebar_rules_keep_night_citys_tabs_inside_it`).
   The real-web-view tests in `tests/test_server.py` (gated; they open WebView2 windows parked off screen): the clip test
   in English and the pseudo-locale; `test_overview_and_limits_overflow_nothing_in_the_real_web_view` (every look,
   English and the pseudo-locale, `measure()` at the three sizes, English allowed only the record's known overflows, each
@@ -2266,7 +2282,9 @@ default browser instead, and the exit code says so (below).
   sixth more than the default window gives it), so a maximised window's extra height stays page and the cards
   keep their height. Night City shows its navigation decoration only where it fits the column (the reticle from
   720 px of window height; the code matrix from 735 px with two rows, in full from 786 px). Nostromo drops the
-  caption after the title and the data age at 800 px and below, so REFRESH stays on screen.
+  caption after the title and the data age at 800 px and below, so REFRESH stays on screen. A sidebar taller than the
+  window scrolls up and down, never sideways: `night_city`'s tabs (186 px) narrow to 177 px while its 10 px scrollbar
+  shows, so the hover jitter's 3 px step stays inside, and its sidebar clips sideways (`overflow: hidden auto`, #124).
 
 ## Motion
 

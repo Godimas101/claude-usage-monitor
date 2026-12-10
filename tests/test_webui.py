@@ -5971,6 +5971,22 @@ def test_the_sidebar_record_is_whole() -> None:
     assert views["classic|gates-dark|en|1060x640"]["bar"] == 0
 
 
+def test_the_sidebar_rules_keep_night_citys_tabs_inside_it() -> None:
+    """#124, the rules (the stand-in's sidebar step and the sidebar window test hold what they draw): night_city's sidebar
+    scrolls up and down, never sideways (overflow: hidden auto, its thin scrollbar kept); a tab, 10 px in from its left edge,
+    is 186 px but leaves its item 3 px for its hover jitter's first step (max-width: calc(100% - 3px): 177 px while the 10 px
+    scrollbar shows, 186 px, as before, where none does); in the narrow row a tab is as wide as its words (width: auto,
+    max-width: none). nostromo's and gates' tabs set no width of their own: they follow their item, as before."""
+    css = THEME_CSS["night_city"]
+    nav = css_rule_body(css, ".nm-nav")[1]
+    assert " overflow: hidden auto;" in nav and " scrollbar-width: thin;" in nav
+    assert css_rule_body(css, ".nm-menu li")[1].strip() == "margin-left: 10px;"
+    assert " width: 186px; max-width: calc(100% - 3px); height: 34px;" in css_rule_body(css, ".nm-menu a")[1]
+    assert css_rule_body(css, ".nm-menu a", "@media (max-width: 1000px)")[1].startswith(" width: auto; max-width: none; height: 28px;")
+    for theme_id in ("nostromo", "gates"):
+        assert not re.search(r"(?:^|[\s;])(?:min-|max-)?width:", css_rule_body(THEME_CSS[theme_id], ".nm-menu a")[1]), theme_id
+
+
 # ── The form pages' English (#100) ────────────────────────────────────────────────
 
 # Settings (every card, the theme picker and the guard card among them, and the status line under them), About and the

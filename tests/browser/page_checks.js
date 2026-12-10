@@ -11,7 +11,8 @@
  *   measure()          everything in the header, the nav and #main that runs past its room (page_probe.js's header says what
  *                      counts); {vw, vh, dpr, lang, over: [{at, kind, ...}], meters, bars, styled}. An element cut with a visible
  *                      ellipsis carries cut: {designed, role, full, title, named, catalog, lang}; one cut by less than a px
- *                      (its words past its content box, which whole-px scroll widths do not show) carries by, to 0.1 px
+ *                      (its words past its content box, which whole-px scroll widths do not show) carries by, to 0.1 px; the
+ *                      sidebar wider inside than its inner width is one item, scroll-x, its by in whole px (#124)
  *   meterStress(text)  the first meter with each label replaced by text, read and put back: its bars and its labels
  *   burnStress()       the burn card's chip with a word longer than its room beside the title, read and put back: whether it
  *                      moved below the title, the title's lines before and with it, and its right edge against the card's
@@ -29,6 +30,9 @@
  *   sidebar()          #124: the sidebar (.nm-nav): its client and scroll widths and heights, the room its scrollbars take,
  *                      whether its end can be scrolled to, each tab's and item's box with its words' lines and room, and
  *                      its other blocks' boxes
+ *   navJitter(args)    #124: args [i, pointer]: the sidebar's tab i as a pointer's entry leaves it (data-fx-hot and
+ *                      data-fx-play; with pointer true a real pointer sets them), the sidebar read on each frame and between
+ *                      them for 300 ms; navJitterSeen() gives those reads: {frames, painted, moved, reduced, ch, sw, cw, right}
  *   rooms()            the room each constrained text has in the window: px, and about how many capitals fit
  *   chartText(tol)     each chart text in #main (#99) that runs past its chart or its card's content box, or over another
  *                      text of its chart, by more than CHART_TOLERANCE (its advance box: decision 1): [{chart, card, text,
@@ -92,6 +96,7 @@
  *                      switch against the line's box, what is drawn at its box's centre, the focus, whether it is checked
  *
  * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(), and the guard boxes' test guardStress();
+ * History's odometer() (#122); the sidebar's test sidebar(), measure(), navJitter() and navJitterSeen() (#124);
  * #101's read readWords(), wordHosts(), metaRows(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and
  * oneCase();
  * header(), meterStress(), burnStress(), navStress(), sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
@@ -311,6 +316,12 @@ function measure(lists) {
           box: theme ? 'theme' : card ? 'card' : bar ? 'bar' : nav ? 'nav' : 'msg', text });
       }
     }
+  }
+  // #124: the sidebar wider inside than its inner width (whole px: one px past makes a sideways scrollbar, or under
+  // overflow-x: hidden a cut), whatever runs past; its words and tabs are judged above
+  const sideNav = document.querySelector('.nm-nav');
+  if (sideNav && shown(sideNav) && sideNav.scrollWidth > sideNav.clientWidth) {
+    over.push({ at: where(sideNav), kind: 'scroll-x', sw: sideNav.scrollWidth, cw: sideNav.clientWidth, by: sideNav.scrollWidth - sideNav.clientWidth });
   }
   // words drawn over other words in the same card, the bar, the nav or a banner (more than 2 px each way: a tall figure's glyph
   // box may touch the line beside it), line by line (textRect's parts)
@@ -1163,6 +1174,63 @@ function sidebar() {
   nav.scrollTop = kept[0];
   nav.scrollLeft = kept[1];
   return out;
+}
+
+/* #124: each look's tab moves on a pointer's entry (night_city's one-shot jitter steps it 3 px right, then 2 px left and 1 px
+ * right in 160 ms; nostromo's and gates' hover move it 1 and 2 px right). navJitter([i, pointer]) does to tab i what a
+ * pointer's entry does (data-fx-hot and data-fx-play, as motion.js sets them; with pointer true a real pointer is about to,
+ * so it sets nothing) and reads the sidebar on every frame and between frames (a timer: a window that draws no frame still
+ * lays out) for 300 ms, then takes off what it set. navJitterSeen(), once that time has passed: frames (the reads), painted
+ * (those on a frame), moved (a read where the tab's transform was not none), reduced (the page asks for reduced motion: no
+ * tab moves), ch [least, most] and sw (most) of the sidebar, its cw, and right: how far the tab's right edge ran past the
+ * sidebar's inner right edge at most (more than 0: cut, or past into a sideways scrollbar). */
+function navJitter(args) {
+  var i = args[0];
+  var pointer = args[1];
+  var MS = 300;
+  var nav = document.querySelector(".nm-nav");
+  var tab = nav ? nav.querySelectorAll(".nm-menu a")[i] : null;
+  var seen = window.__navJitter = { frames: 0, painted: 0, moved: false, ch: null, sw: 0, cw: null, right: null, done: false,
+    reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.getAttribute("data-reduce-motion") === "1" };
+  if (!tab) { seen.done = true; return false; }
+  var start = window.performance.now();
+  var read = function (painted) {
+    var r = nav.getBoundingClientRect();
+    var edge = r.left + nav.clientLeft + nav.clientWidth;
+    var right = Math.round((tab.getBoundingClientRect().right - edge) * 100) / 100;
+    seen.frames += 1;
+    seen.painted += painted ? 1 : 0;
+    seen.moved = seen.moved || getComputedStyle(tab).transform !== "none";
+    seen.ch = seen.ch ? [Math.min(seen.ch[0], nav.clientHeight), Math.max(seen.ch[1], nav.clientHeight)] : [nav.clientHeight, nav.clientHeight];
+    seen.sw = Math.max(seen.sw, nav.scrollWidth);
+    seen.cw = nav.clientWidth;
+    seen.right = seen.right === null ? right : Math.max(seen.right, right);
+    return window.performance.now() - start < MS;
+  };
+  var set = !pointer && !tab.hasAttribute("data-fx-hot");
+  if (set) {
+    tab.setAttribute("data-fx-hot", "");
+    tab.setAttribute("data-fx-play", "");
+  }
+  var frame = function () { if (!seen.done && read(true)) { window.requestAnimationFrame(frame); } };
+  var timer = function () {
+    if (read(false)) { window.setTimeout(timer, 4); return; }
+    seen.done = true;
+    if (set) {
+      tab.removeAttribute("data-fx-play");
+      tab.removeAttribute("data-fx-hot");
+    }
+  };
+  read(false);
+  window.requestAnimationFrame(frame);
+  window.setTimeout(timer, 4);
+  return true;
+}
+
+function navJitterSeen() {
+  var seen = window.__navJitter;
+  return seen && seen.done ? { frames: seen.frames, painted: seen.painted, moved: seen.moved, reduced: seen.reduced, ch: seen.ch,
+    sw: seen.sw, cw: seen.cw, right: seen.right } : null;
 }
 
 /* The room each constrained text has in the window, as en.json's notes give it to translators (#98's owner question 1):
@@ -2022,4 +2090,5 @@ if (typeof module !== "undefined") {
 /* #122 and #124: their readers, kept apart from the list above. */
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { ODO_STRESS: ODO_STRESS, ODO_LONG: ODO_LONG, odometer: odometer, sidebar: sidebar });
+  Object.assign(module.exports, { navJitter: navJitter, navJitterSeen: navJitterSeen });
 }

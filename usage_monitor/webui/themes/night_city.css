@@ -173,8 +173,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 
 /* ── body: module nav and the page ───────────────────────────────────────────── */
 .nm-app { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+/* the sidebar scrolls up and down, never sideways (#124): a tab's hover jitter steps 3 px right, and its scrollbar takes room */
 .nm-nav {
-  position: relative; display: flex; flex-direction: column; min-height: 0; padding: 18px 0 16px; overflow: auto;
+  position: relative; display: flex; flex-direction: column; min-height: 0; padding: 18px 0 16px; overflow: hidden auto;
   background: linear-gradient(180deg, var(--nc-bg-2), var(--nc-bg-0)); box-shadow: inset -1px 0 0 var(--nc-hair); scrollbar-width: thin; scrollbar-color: var(--nc-ink-3) transparent;
 }
 /* the heading block of the nav ("USAGE // MONITOR"): the MODULES kicker is replaced by it */
@@ -187,8 +188,10 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 }
 .nm-menu { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 24px 0 0; }
 .nm-menu li { margin-left: 10px; }
+/* a tab is 186 px but leaves its item 3 px for the hover jitter's first step (#124): 177 px while the sidebar's 10 px
+   scrollbar shows, so nothing runs past or under it; 186 px (its 4 px gap) wherever none shows */
 .nm-menu a {
-  position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; width: 186px; height: 34px; padding: 0 16px 0 22px;
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; width: 186px; max-width: calc(100% - 3px); height: 34px; padding: 0 16px 0 22px;
   font: 600 15px/1 var(--f-label); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
   color: var(--nc-ink-2); background: var(--nc-bg-1); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
 }
@@ -801,7 +804,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   .nm-nav > .nm-kick, .nm-health, .nm-phos, .nm-nav > .nc-deco { display: none !important; }
   .nm-menu { flex-direction: row; flex-wrap: wrap; gap: 4px; margin: 0; }
   .nm-menu li { margin-left: 0; }
-  .nm-menu a { width: auto; height: 28px; padding: 0 16px; font-size: 13px; }
+  .nm-menu a { width: auto; max-width: none; height: 28px; padding: 0 16px; font-size: 13px; }
   .nm-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; }
   .nm-card-in { height: auto; min-height: 0; }
   .nm-card.wide { grid-column: auto; }

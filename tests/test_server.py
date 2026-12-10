@@ -5530,6 +5530,7 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 # #123: "pin", Settings' status line at each size before and after a real save, then cleared by the page's clock (statusPin()
 # and the readers after it; status_pin_problems judges them).
 # #122: "overflow" reads History's odometer row at each size too, with ODO_STRESS more digits (odometer(ODO_STRESS)).
+# #124: "sidebar", on the first page at each size, sidebar(), measure() and each tab's hover read (navJitter, navJitterSeen).
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -5719,6 +5720,18 @@ def probe(window):
                 shown = wait_for(window, "!!document.querySelector('%s:not([hidden])')" % box, 40)
                 time.sleep(1.0)
                 results.append({"page": page, "settled": settled, "shown": shown, "update": ask(window, "readUpdate()")})
+        elif MODE == "sidebar":
+            settled = open_page(window, PAGES[0])
+            for width, height in SIZES:
+                window.resize(width, height)
+                time.sleep(1.0)
+                result = {"page": PAGES[0], "size": [width, height], "settled": settled, "sidebar": steady(window, "sidebar()"),
+                          "measured": steady(window, "measure()"), "jitter": []}
+                for i in range(len((result["sidebar"] or {}).get("tabs") or [])):
+                    ask(window, "navJitter([%d, false])" % i)
+                    wait_for(window, "!!navJitterSeen()", 5)
+                    result["jitter"].append(ask(window, "navJitterSeen()"))
+                results.append(result)
         else:
             for page in PAGES:
                 settled = open_page(window, page)
@@ -6751,6 +6764,176 @@ def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_p
     problems = overflow_problems(look, lang, stats) + chart_problems(results) + odometer_problems(results)
     assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
     unjudged = odometer_band_unjudged(results)
+    if unjudged:
+        pytest.skip(unjudged)
+
+
+# ── #124: the sidebar never scrolls sideways ────────────────────────────────────────────────────────────────────────
+
+SIDEBAR_SIZES = [[1200, 780], [1060, 640], [1060, 560], [1200, 560]]   # outer sizes: each look's sidebar scrolls in one at least
+
+
+def jitter_problem(seen: dict[str, Any] | None, rest: dict[str, Any]) -> str | None:
+    """What is wrong with one tab's hover as navJitterSeen() read it (tests/browser/page_checks.js, #124), against the sidebar
+    at rest; None where it holds. Read in fewer than 5 frames, or the tab never moved where the page plays motion: the hover
+    was not judged (#124's critic 3). The sidebar's inner height dropping below its height at rest (a sideways scrollbar for a
+    moment), the sidebar wider inside than its inner width, the tab's right edge past its inner edge (cut): what the tab's
+    hover must never do. The same rules as page_probe.js's jitterProblem."""
+    if seen is None:
+        return "its hover was not read"
+    why = []
+    if seen["frames"] < 5:
+        why.append(f"read in {seen['frames']} frames")
+    if not seen["moved"] and not seen["reduced"]:
+        why.append("the tab did not move (its hover did not play)")
+    if not seen["frames"]:
+        return "; ".join(why)
+    if seen["ch"][0] < rest["ch"]:
+        why.append(f"the sidebar's inner height dropped from {rest['ch']} to {seen['ch'][0]} px (a sideways scrollbar showed)")
+    if seen["sw"] > seen["cw"]:
+        why.append(f"the sidebar ran {seen['sw'] - seen['cw']} px wider inside than its inner width ({seen['sw']} / {seen['cw']})")
+    if seen["right"] > 0.5:
+        why.append(f"the tab ran {seen['right']} px past the sidebar's inner edge")
+    return "; ".join(why) or None
+
+
+def sidebar_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
+    """What sidebar(), measure() and navJitterSeen() (tests/browser/page_checks.js, #124) read in ``results`` (the "sidebar"
+    mode's: a page at each size) that the sidebar must never do: run wider inside than its inner width (WebView2's 190 / 196
+    px at 1060 x 640 in night_city, #124) or show a sideways scrollbar; be taller than its box (a column) with no scrollbar;
+    keep its end out of reach; put a tab's words on more lines than one in English, two in another language; anything
+    measure() finds in it; and in a column, each tab's hover (jitter_problem; every tab read). A view not read, a page that did
+    not settle, and a run where a column sidebar scrolled in no window (its scrollbar not judged) are problems too."""
+    problems = []
+    for result in results:
+        where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
+        side = result.get("sidebar")
+        if not result.get("settled", True):
+            problems.append(f"{where}: the page did not settle")
+        if not side:
+            problems.append(f"{where}: the sidebar was not read")
+            continue
+        if side["sw"] > side["cw"] or side["hbar"]:
+            problems.append(f"{where}: the sidebar is {side['sw'] - side['cw']} px wider inside than its inner width ({side['sw']} / "
+                            f"{side['cw']}, its scrollbar {side['bar']} px), a sideways scrollbar {side['hbar']} px")
+        if side["dir"] == "column" and side["sh"] > side["ch"] + 1 and not side["bar"]:
+            problems.append(f"{where}: the sidebar is taller than its box ({side['sh']} / {side['ch']}) and shows no scrollbar")
+        if side["end"] is None or side["end"] > 0.5:
+            problems.append(f"{where}: the sidebar's end cannot be scrolled to ({side['end']} px past)")
+        if side["lines"] > (1 if lang == "en" else 2):
+            problems.append(f"{where}: a tab's words take {side['lines']} lines")
+        for item in (result.get("measured") or {}).get("over", []):
+            if "nm-nav" in item["at"]:
+                problems.append(f"{where}: measure() finds {item['kind']} in the sidebar: {item}")
+        if side["dir"] != "column":
+            continue
+        jitter = result.get("jitter") or []
+        if len(jitter) != len(side["tabs"]):
+            problems.append(f"{where}: the hover was read on {len(jitter)} of {len(side['tabs'])} tabs")
+        for i, seen in enumerate(jitter):
+            why = jitter_problem(seen, side)
+            if why:
+                problems.append(f"{where}: tab {i}: {why}")
+    columns = [result["sidebar"] for result in results if result.get("sidebar") and result["sidebar"]["dir"] == "column"]
+    if columns and not any(side["bar"] for side in columns):
+        problems.append("the sidebar scrolled in no window: its scrollbar was not judged")
+    return problems
+
+
+def sidebar_unjudged(results: list[dict[str, Any]]) -> str | None:
+    """Why the sidebar window test judged less than it should, once sidebar_problems found nothing (#124): every window the
+    narrow layout at this display's scaling (the sidebar a row above the page: the page's width said), or the page asking for
+    reduced motion (Windows' animation effects off: no tab moved, the hover not judged); None where all was judged."""
+    read = [result for result in results if result.get("sidebar")]
+    if read and all(result["sidebar"]["dir"] != "column" for result in read):
+        return (f"every window is the narrow layout at this display scaling (the page {read[0]['measured']['vw']} px wide): the "
+                "sidebar was not judged as a column")
+    if any(seen and seen["reduced"] for result in read for seen in result.get("jitter") or []):
+        return "Windows asks for reduced motion here: no tab moved, so the tabs' hover was not judged"
+    return None
+
+
+def test_the_sidebar_judge_finds_what_it_should() -> None:
+    """sidebar_problems and sidebar_unjudged, without a window (#124): a sidebar that scrolls with its tabs inside and each
+    tab's hover read in its frames, moving and staying inside, passes; the sidebar wider inside than its inner width (#124's
+    196 / 190), taller with no scrollbar, its end out of reach, a tab on too many lines, an item of measure() in it, and a
+    hover read in no frames, not moving, dropping the inner height, running the sidebar wider or the tab past its edge, each
+    fail once; a sidebar that scrolls in no window fails. A row (the narrow layout) has no hover read; a page that asks for
+    reduced motion passes unmoved and says so. The window test's probe has the "sidebar" mode, which plays each tab's hover."""
+    tab = {"a": [10, 90, 177, 34], "li": [10, 90, 180, 34], "lines": 1, "room": 0.17}
+    side = {"dir": "column", "w": 200, "cw": 190, "sw": 190, "ch": 567, "sh": 780, "bar": 10, "hbar": 0, "end": -12, "lines": 1,
+            "tabs": [tab] * 7, "blocks": []}
+    seen = {"frames": 78, "painted": 19, "moved": True, "reduced": False, "ch": [567, 567], "sw": 190, "cw": 190, "right": 0}
+
+    def view(sidebar: dict[str, Any] | None = None, jitter: list[Any] | None = None, over: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        return {"page": "overview", "size": [1060, 640], "settled": True, "sidebar": side if sidebar is None else sidebar,
+                "measured": {"vw": 1044, "over": over or []}, "jitter": [seen] * 7 if jitter is None else jitter}
+
+    def one(problems: list[str], words: str) -> bool:
+        return len(problems) == 1 and words in problems[0]
+
+    row = dict(side, dir="row", bar=0, sh=50, ch=50)
+    assert sidebar_problems("en", [view()]) == [] and sidebar_problems("en", [view(), view(row, [])]) == []
+    assert one(sidebar_problems("en", [view(dict(side, sw=196, hbar=10))]),
+               "6 px wider inside than its inner width (196 / 190, its scrollbar 10 px), a sideways scrollbar 10 px")
+    assert one(sidebar_problems("en", [view(dict(side, sw=193))]), "3 px wider inside")
+    assert one(sidebar_problems("en", [view(dict(side, bar=0)), view()]), "taller than its box (780 / 567) and shows no scrollbar")
+    assert one(sidebar_problems("en", [view(dict(side, end=3.5))]), "end cannot be scrolled to (3.5 px past)")
+    assert one(sidebar_problems("en", [view(dict(side, lines=2))]), "take 2 lines")
+    assert sidebar_problems("pseudo", [view(dict(side, lines=2))]) == [] and one(sidebar_problems("pseudo", [view(dict(side, lines=3))]), "3 lines")
+    item = {"at": "nav.nm-nav", "kind": "scroll-x", "sw": 196, "cw": 190, "by": 6}
+    assert one(sidebar_problems("en", [view(over=[item])]), "measure() finds scroll-x in the sidebar")
+    assert sidebar_problems("en", [view(over=[dict(item, at="main#main>section.nm-card", kind="wide")])]) == []
+    # each tab's hover: read in its frames, moving, inside (#124's critic 3: a hover read in no frame, or one that never
+    # played, judged nothing)
+    for changed, words in (({"frames": 0}, "tab 3: read in 0 frames"), ({"frames": 4}, "read in 4 frames"),
+                           ({"moved": False}, "the tab did not move"), ({"ch": [557, 567]}, "dropped from 567 to 557 px"),
+                           ({"sw": 193}, "ran 3 px wider inside"), ({"right": 3}, "the tab ran 3 px past the sidebar's inner edge")):
+        assert one(sidebar_problems("en", [view(jitter=[seen] * 3 + [dict(seen, **changed)] + [seen] * 3)]), words), changed
+    assert one(sidebar_problems("en", [view(jitter=[seen] * 6 + [None])]), "tab 6: its hover was not read")
+    nothing = {"frames": 0, "painted": 0, "moved": False, "reduced": False, "ch": None, "sw": 0, "cw": None, "right": None}
+    assert one(sidebar_problems("en", [view(jitter=[nothing] + [seen] * 6)]), "tab 0: read in 0 frames; the tab did not move")
+    assert one(sidebar_problems("en", [view(jitter=[seen] * 6)]), "the hover was read on 6 of 7 tabs")
+    assert sidebar_problems("en", [view(jitter=[seen] * 6 + [dict(seen, right=0.4)])]) == []
+    # where no column sidebar scrolls, its scrollbar was not judged
+    assert sidebar_problems("en", [view(dict(side, bar=0, sh=500))]) == ["the sidebar scrolled in no window: its scrollbar was not judged"]
+    assert sidebar_problems("en", [dict(view(), sidebar=None)]) == ["overview 1060x640: the sidebar was not read"]
+    assert sidebar_problems("en", [dict(view(), settled=False)]) == ["overview 1060x640: the page did not settle"]
+    # what was left unjudged: a page that asks for reduced motion (its tabs unmoved pass), every window narrow
+    still = dict(seen, moved=False, reduced=True)
+    assert sidebar_problems("en", [view(jitter=[still] * 7)]) == []
+    assert sidebar_unjudged([view(jitter=[still] * 7)]) == "Windows asks for reduced motion here: no tab moved, so the tabs' hover was not judged"
+    assert sidebar_unjudged([view()]) is None
+    assert sidebar_unjudged([view(row, [])]) == ("every window is the narrow layout at this display scaling (the page 1044 px wide): "
+                                                 "the sidebar was not judged as a column")
+    assert 'elif MODE == "sidebar":' in _PAGE_PROBE and '"navJitter([%d, false])" % i' in _PAGE_PROBE and '"navJitterSeen()"' in _PAGE_PROBE
+
+
+@ui_only
+@pytest.mark.parametrize("lang", ["en", "pseudo"])
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_the_sidebar_scrolls_without_a_sideways_scrollbar_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                                 look: str, lang: str) -> None:
+    """#124: in WebView2, whose scrollbars take room, the sidebar on the Overview at SIDEBAR_SIZES never runs wider inside
+    than its inner width and shows no sideways scrollbar (night_city's was 196 px inside a 190 px inner width at 1060 x 640,
+    its tabs 186 px in 180 px items once its 10 px scrollbar showed); it shows its scrollbar where it is taller than its box
+    and its end can be scrolled to; its tabs' words keep to one line in English, two in the pseudo-locale; measure() finds
+    nothing in it; and each tab's hover (night_city's jitter steps it 3 px right; nostromo's and gates' hover move it), played
+    as a pointer's entry plays it and read on every frame for 300 ms, moves the tab without the sidebar running wider or its
+    inner height dropping, and the tab stays inside (sidebar_problems). Each look's sidebar must scroll in one window at
+    least. Where Windows asks for reduced motion (no tab moves) or every window is the narrow layout at the display's
+    scaling, the rest is judged and the test then skips, saying so (sidebar_unjudged)."""
+    server, settings = held_server(tmp_path, monkeypatch, look, lang)
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "sidebar", SIDEBAR_SIZES, ["overview"], timeout=360)
+    finally:
+        server.stop()
+        settings.close()
+    assert len(results) == len(SIDEBAR_SIZES)
+    problems = sidebar_problems(lang, results)
+    assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
+    unjudged = sidebar_unjudged(results)
     if unjudged:
         pytest.skip(unjudged)
 

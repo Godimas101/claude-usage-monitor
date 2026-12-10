@@ -50,7 +50,8 @@
 //           overflow is not visible, or its height is fixed: a model row, a nav item, the header bar, a chip, a button:
 //           scrollHeight > clientHeight + 1); text that leaves its card, the header bar or a banner (.nm-msg, the sign-in
 //           help among them: #100's review) at a side, the top or the bottom, or the nav at a side (the nav scrolls); words
-//           drawn over other words in a card, the bar, the nav or a banner; the nav's
+//           drawn over other words in a card, the bar, the nav or a banner; the sidebar wider inside than its inner width
+//           (#124: measure()'s scroll-x, a sideways scrollbar or a cut); the nav's
 //           blocks or the header's parts on top of each other; the two rows of a Limits meter whose bars do not start at the
 //           same x; a chip (a box of its own: .nm-chip, .nm-pace > b) whose words' ink reaches its 1 px frame at the top or
 //           the bottom (an accented capital, a cedilla: chips() measures the ink from the font's metrics), or whose frame runs
@@ -73,7 +74,8 @@
 //           for a view must be measured in that view: an entry the page, or the measure, no longer shows fails (#98's third
 //           review: a cut under a px that measure() stops seeing). And before the step, measure() is checked on a page of
 //           its own (measureSelfCheck): an ellipsis whose words run a third of a px past its box is one item, wide, its by
-//           under 1 px and its cut read; the same element 1 px wider is none.
+//           under 1 px and its cut read; the same element 1 px wider is none; a sidebar 6 px wider inside than its inner
+//           width is one scroll-x item, by 6, whether it scrolls or cuts (#124).
 //   header  The header bar in each language and look, with each link word (live, loading, stale, offline, rate_limited,
 //           no_credentials, paused, and lost: the monitor stops answering), at every page width from 704 to 1184 px (most
 //           20 px apart): the bar's one row never runs past the window (its scroll width), Refresh's right edge stays inside
@@ -254,9 +256,17 @@
 //   sidebar  The Overview in each language and look at each of SIDEBAR_SIZES (720 x 480, and 1017, 1060 and 1200 px wide
 //           windows from 480 to 780 px tall), in two browsers: this one (hidden: its scrollbars take no room) and one launched
 //           without --hide-scrollbars, whose scrollbars take room as WebView2's do (classic: checked first to draw them, else
-//           FAIL): sidebar() (page_checks.js) at each. It judges nothing yet: each reading goes to page_probe.json, the windows
-//           where the sidebar is wider inside than its inner width are printed, and with --record-sidebar every reading is
-//           written down.
+//           FAIL): sidebar() (page_checks.js) at each; each reading goes to page_probe.json, the windows where the sidebar is
+//           wider inside than its inner width are printed, and with --record-sidebar every reading is written down in place
+//           of judging them. Otherwise (judgeSidebar) it fails the sidebar wider inside than its inner width or a sideways
+//           scrollbar; in the classic browser a column sidebar taller than its box with no scrollbar, and an item of
+//           measure() in the sidebar; its end out of reach; a tab's words on two lines in English, three elsewhere, or into
+//           its padding; and wherever the record's view shows no scrollbar (every hidden view), a reading other than
+//           tests/fixtures/sidebar_layout.json's (SIDE_TOLERANCE). It prints where a tab is narrower than the record's (its
+//           scrollbar shows). Then in the classic browser with motion, at SIDEBAR_JITTER_SIZES, each tab hovered by the
+//           pointer, the sidebar read for 300 ms (navJitter): read in 5 frames or more, the tab moved, the sidebar's inner
+//           height never dropping (a sideways scrollbar for a moment), never wider inside than its inner width, the tab
+//           never past its inner edge (jitterProblem).
 //
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
@@ -601,7 +611,9 @@ const ROUTES = {
  * it); the same element 1 px wider than its words is none. So a measure that stops seeing a cut under a px fails here,
  * whatever English's record holds. And (#100) words over words are judged line by line: two names in a sentence, each
  * wrapped across the same two lines (their boxes around both lines cross), are none; the same two names drawn over each
- * other on one line are one words-overlap. */
+ * other on one line are one words-overlap. And (#124) a sidebar 190 px wide inside holding a block 196 px wide is one
+ * scroll-x item, by 6, whether it scrolls sideways (overflow: auto) or cuts (overflow: hidden auto); holding a 190 px block,
+ * none. */
 async function measureSelfCheck(browser) {
   const context = await browser.newContext({ viewport: { width: 800, height: 300 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   try {
@@ -638,6 +650,23 @@ async function measureSelfCheck(browser) {
     if (wrapped.some((n) => n < 2)) { fail(`measure: the line check's spans did not wrap (${JSON.stringify(wrapped)})`); }
     if (apart.length) { fail(`measure: two names wrapped across the same lines are read as words over words: ${JSON.stringify(apart)}`); }
     if (over.length !== 1) { fail(`measure: two names drawn over each other on one line are ${over.length} words-overlap items`); }
+    // #124: the sidebar wider inside than its inner width
+    await page.setContent('<!doctype html><html lang="en"><body><nav class="nm-nav" style="width: 190px; height: 100px">' +
+      '<div id="wide" style="height: 20px"></div></nav><main id="main"></main></body></html>');
+    const sideways = (overflow, width) => page.evaluate(([o, w]) => {
+      document.querySelector('.nm-nav').style.overflow = o;
+      document.getElementById('wide').style.width = w + 'px';
+    }, [overflow, width]).then(() => page.evaluate(CHECKS.measure, LISTS)).then((m) => m.over);
+    const scrolls = await sideways('auto', 196);
+    const cuts = await sideways('hidden auto', 196);
+    const inside = await sideways('auto', 190);
+    result.selfCheck.sidebar = { scrolls, cuts, inside };
+    for (const [how, got] of [['overflow: auto', scrolls], ['overflow: hidden auto', cuts]]) {
+      if (got.length !== 1 || got[0].kind !== 'scroll-x' || got[0].by !== 6) {
+        fail(`measure: a sidebar 190 px wide inside holding a 196 px block (${how}) is not one scroll-x item by 6: ${JSON.stringify(got)}`);
+      }
+    }
+    if (inside.length) { fail(`measure: a sidebar holding a block as wide as it is measured: ${JSON.stringify(inside)}`); }
   } finally {
     await context.close();
   }
@@ -1175,6 +1204,103 @@ const RECORD_SIDEBAR = opt('record-sidebar', '');
 const SIDEBAR_LANGS = ['en', 'pseudo', 'fr'];                  // the record's languages
 const sidebarMade = {};
 
+// #124's judge: the record the sidebar step holds each view to where no scrollbar shows (none while it is being made), how far a
+// reading may differ from it (px), and the windows where each tab's hover is played in the classic browser with motion.
+const SIDE_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'sidebar_layout.json');
+const SIDE_RECORD = !RECORD_SIDEBAR && fs.existsSync(SIDE_RECORD_FILE) ? JSON.parse(fs.readFileSync(SIDE_RECORD_FILE, 'utf8')).views : null;
+const SIDE_TOLERANCE = 0.05;
+const SIDEBAR_JITTER_SIZES = [[1060, 640], [1200, 560]];
+const sidebarNarrowed = {};              // look|lang: the classic windows where a tab is narrower than the record's (its scrollbar shows)
+
+/* Where two sidebar() readings differ: the paths of the fields (numbers to SIDE_TOLERANCE px). */
+function sidebarDiffers(got, want, at) {
+  const here = at || '';
+  if (Array.isArray(want) || (want && typeof want === 'object')) {
+    if (!got || typeof got !== 'object' || Array.isArray(got) !== Array.isArray(want) || Object.keys(got).length !== Object.keys(want).length) { return [here || 'all']; }
+    return [].concat(...Object.keys(want).map((k) => sidebarDiffers(got[k], want[k], here + (Array.isArray(want) ? `[${k}]` : `.${k}`))));
+  }
+  if (typeof want === 'number' && typeof got === 'number') { return Math.abs(got - want) > SIDE_TOLERANCE ? [here] : []; }
+  return got === want ? [] : [here];
+}
+
+/* The sidebar step's judge (#124) for one view: the sidebar never wider inside than its inner width (no sideways scrollbar,
+ * nothing cut) and no sideways scrollbar; in the classic browser a scrollbar wherever a column sidebar is taller than its box;
+ * its end reachable; a tab's words on one line in English, two at most in another language, never into its padding; nothing
+ * of measure()'s in the sidebar (classic: items); and wherever the record's view shows no scrollbar (every hidden view, and a
+ * classic one where the sidebar does not scroll), the reading equal to the record's (SIDE_TOLERANCE). */
+function judgeSidebar(where, key, mode, lang, v, items) {
+  if (!v) { fail(`${where}: the sidebar was not read`); return; }
+  if (v.sw > v.cw || v.hbar) { fail(`${where}: the sidebar is ${v.sw - v.cw} px wider inside than its inner width (${v.sw} / ${v.cw}, its scrollbar ${v.bar} px), a sideways scrollbar ${v.hbar} px`); }
+  if (mode === 'classic' && v.dir === 'column' && v.sh > v.ch + 1 && !v.bar) { fail(`${where}: the sidebar is taller than its box (${v.sh} / ${v.ch}) and shows no scrollbar`); }
+  if (v.end === null || v.end > 0.5) { fail(`${where}: the sidebar's end cannot be scrolled to (${v.end} px past)`); }
+  if (v.lines > (lang === 'en' ? 1 : 2)) { fail(`${where}: a tab's words take ${v.lines} lines`); }
+  v.tabs.forEach((tab, i) => { if (tab.room < 0) { fail(`${where}: tab ${i}'s words run ${-tab.room} px into its padding`); } });
+  (items || []).forEach((item) => fail(`${where}: measure() finds ${item.kind} in the sidebar: ${JSON.stringify(item).slice(0, 180)}`));
+  const rec = SIDE_RECORD && SIDE_RECORD[key];
+  if (rec && !rec.bar) {
+    const differs = sidebarDiffers(v, rec);
+    if (differs.length) { fail(`${where}: where no scrollbar shows, ${differs.slice(0, 6).join(', ')} differ from the record`); }
+  } else if (rec && v.tabs.some((tab, i) => tab.a[2] < rec.tabs[i].a[2] - SIDE_TOLERANCE)) {
+    const at = key.split('|');
+    (sidebarNarrowed[`${at[1]}|${at[2]}`] = sidebarNarrowed[`${at[1]}|${at[2]}`] || []).push(`${at[3]} ${rec.tabs[0].a[2]} -> ${v.tabs[0].a[2]}`);
+  } else if (SIDE_RECORD && !rec) {
+    fail(`${where}: not in the record`);
+  }
+}
+
+/* One tab's hover, as the sidebar step and the window test judge it (#124; null where it holds): read in at least 5 frames,
+ * the tab moved (unless the page asks for reduced motion), the sidebar's inner height never dropping below its height at rest
+ * (a sideways scrollbar showing for a moment), never wider inside than its inner width, the tab's right edge never past its
+ * inner right edge. */
+function jitterProblem(seen, rest) {
+  if (!seen) { return 'its hover was not read'; }
+  const why = [];
+  if (seen.frames < 5) { why.push(`read in ${seen.frames} frames`); }
+  if (!seen.moved && !seen.reduced) { why.push('the tab did not move (its hover did not play)'); }
+  if (!seen.frames) { return why.join('; '); }
+  if (seen.ch[0] < rest.ch) { why.push(`the sidebar's inner height dropped from ${rest.ch} to ${seen.ch[0]} px (a sideways scrollbar showed)`); }
+  if (seen.sw > seen.cw) { why.push(`the sidebar ran ${seen.sw - seen.cw} px wider inside than its inner width (${seen.sw} / ${seen.cw})`); }
+  if (seen.right > 0.5) { why.push(`the tab ran ${seen.right} px past the sidebar's inner edge`); }
+  return why.length ? why.join('; ') : null;
+}
+
+/* Each tab of a look's sidebar hovered by the pointer, in the classic browser with motion (reduced motion off), at each of
+ * SIDEBAR_JITTER_SIZES: navJitter (page_checks.js) reads the sidebar for 300 ms from just before the pointer enters the tab,
+ * judged by jitterProblem. */
+async function sidebarJitter(browser, server, lang, look) {
+  const at = `sidebar/jitter/${lang}/${look}`;
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIDEBAR_JITTER_SIZES[0], reduced: false });
+  const got = {};
+  try {
+    for (const size of SIDEBAR_JITTER_SIZES) {
+      await page.setViewportSize({ width: size[0] - FRAME[0], height: size[1] - FRAME[1] });
+      await page.waitForTimeout(400);
+      const rest = await page.evaluate(CHECKS.sidebar);
+      const tabs = await page.$$('.nm-menu a');
+      got[sizeName(size)] = { rest: { ch: rest.ch, cw: rest.cw, bar: rest.bar }, tabs: [] };
+      for (const [i, tab] of tabs.entries()) {
+        await page.mouse.move(size[0] - FRAME[0] - 40, size[1] - FRAME[1] - 40);        // off the sidebar, then a fresh entry
+        await page.waitForTimeout(500);
+        const box = await tab.boundingBox();
+        await page.evaluate(CHECKS.navJitter, [i, true]);
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForTimeout(400);
+        const seen = await page.evaluate(CHECKS.navJitterSeen);
+        got[sizeName(size)].tabs.push(seen);
+        const why = jitterProblem(seen, rest);
+        if (why) { fail(`${at} ${sizeName(size)}: tab ${i}: ${why}`); }
+      }
+    }
+  } catch (e) {
+    fail(`${at}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+  (result.sidebarJitter = result.sidebarJitter || {})[at] = got;
+  const frames = [].concat(...Object.values(got).map((s) => s.tabs.map((x) => (x ? x.frames : 0))));
+  console.log(`${at}: ${frames.length} hovers, ${Math.min(...frames)}-${Math.max(...frames)} frames each`);
+}
+
 /* A Chromium that draws classic scrollbars, which take room as WebView2's do (Playwright's headless launch adds
  * --hide-scrollbars, so this one leaves it out), or null and a failure where its scrollbars still take no room. */
 async function classicBrowser() {
@@ -1191,16 +1317,22 @@ async function classicBrowser() {
 }
 
 /* The sidebar of a look on the Overview at each of SIDEBAR_SIZES, in a browser of a mode (hidden or classic). Each reading
- * goes to page_probe.json and is kept for --record-sidebar; where the sidebar is wider inside than its inner width is printed. */
+ * goes to page_probe.json and is kept for --record-sidebar; where the sidebar is wider inside than its inner width is printed.
+ * Unless the record is being made, each is judged (judgeSidebar), in the classic browser with measure()'s items in the
+ * sidebar. */
 async function sidebarLook(browser, mode, server, lang, look) {
   const at = `sidebar/${mode}/${lang}/${look}`;
   const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIDEBAR_SIZES[0] });
   const got = {};
+  const items = {};
   try {
     for (const size of SIDEBAR_SIZES) {
       await page.setViewportSize({ width: size[0] - FRAME[0], height: size[1] - FRAME[1] });
       await page.waitForTimeout(300);
       got[sizeName(size)] = await page.evaluate(CHECKS.sidebar);
+      if (!RECORD_SIDEBAR && mode === 'classic') {
+        items[sizeName(size)] = (await page.evaluate(CHECKS.measure, LISTS)).over.filter((item) => /nm-nav/.test(item.at));
+      }
     }
   } catch (e) {
     fail(`${at}: ${String(e).split('\n')[0]}`);
@@ -1213,6 +1345,11 @@ async function sidebarLook(browser, mode, server, lang, look) {
   const wide = sizes.filter((size) => got[size].sw > got[size].cw);
   console.log(`${at}: a scrollbar in ${sizes.filter((size) => got[size].bar > 0).length} of ${SIDEBAR_SIZES.length} windows; wider ` +
     `inside than its inner width in ${wide.length}` + (wide.length ? ` (${wide.map((size) => `${size} ${got[size].sw}/${got[size].cw}`).join(', ')})` : ''));
+  if (RECORD_SIDEBAR) { return; }
+  SIDEBAR_SIZES.forEach((size) => judgeSidebar(`${at} ${sizeName(size)}`, `${mode}|${look}|${lang}|${sizeName(size)}`, mode, lang,
+    got[sizeName(size)], items[sizeName(size)]));
+  const narrowed = sidebarNarrowed[`${look}|${lang}`] || [];
+  if (mode === 'classic') { console.log(`${at}: tabs narrower than the record's where the scrollbar shows: ${narrowed.length ? narrowed.join(', ') : 'none'}`); }
 }
 
 /* --record-sidebar: every look's sidebar in English, the pseudo-locale and French at each of SIDEBAR_SIZES, in both browsers. */
@@ -3227,6 +3364,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         try {
           for (const look of LOOKS) { await sidebarLook(browser, 'hidden', server, lang, look); }
           if (classic) { for (const look of LOOKS) { await sidebarLook(classic, 'classic', server, lang, look); } }
+          if (classic && !RECORD_SIDEBAR) { for (const look of LOOKS) { await sidebarJitter(classic, server, lang, look); } }
           console.log('sidebar', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
         } finally {
           if (classic) { await classic.close(); }
