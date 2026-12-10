@@ -36,6 +36,9 @@
 //   --record-charts <file>    the charts step writes English's charts as drawn to <file> (refused once it exists) in
 //                       place of judging them: run on a copy of the code at 12245c9 (git archive) with --repo, it made
 //                       tests/fixtures/chart_labels_english.json
+//   --record-odometer <file>  #122: the odometer step writes History's odometer row as laid out to <file> (refused once it
+//                       exists, and unless every look in English, the pseudo-locale and French was read): run on a copy of
+//                       the code at c07f51d (git archive) with --repo, it made tests/fixtures/odometer_layout.json
 //   CHROMIUM_PATH       a Chromium to launch instead of Playwright's own
 //
 // The steps (each view: one page load, then the window's sizes one after the other):
@@ -228,6 +231,13 @@
 //           it clicked. After each line: the switch clear of the bar and in view, drawn at its box's centre (not the bar),
 //           changed, the focus kept (Tab); then the line clears 6 to 10 s of the page's clock after it was written though the
 //           pointer rests on the bar (it never moved onto it), and the switch ends as it was.
+//
+// #122 adds History's odometer row (a step of its own, not among the default steps):
+//   odometer  History in each language and look at each of ODO_SIZES (every 10 px from 720 to 1200 and the widths where the
+//           row changes today, 640 px tall; the default and the narrow window): odometer() (page_checks.js) with History's
+//           report held back (the placeholder: from 1000 px up and in those two windows), then again once it has landed.
+//           It judges nothing yet: each reading goes to page_probe.json, the windows where the digits run past their box
+//           are printed, and with --record-odometer every reading is written down.
 //
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
@@ -873,6 +883,98 @@ async function shiftLook(browser, server, lang, look) {
     if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
     await context.close();
   }
+}
+
+// ── step odometer: History's odometer row (#122) ─────────────────────────────────────────────────────────────────────
+
+// The windows History's odometer row is read at: every 10 px from 720 to 1200, and 1001 and 1016 (the narrow layout's last),
+// 1017 (two columns' first), 1101 and 1125 (where the digits come to fit today), 640 px tall; then the default and the
+// narrow window. The placeholder (History's report held back) is read from 1000 px up and in those two windows.
+const ODO_SIZES = (() => {
+  const widths = [1001, 1016, 1017, 1101, 1125];
+  for (let w = 720; w <= 1200; w += 10) { widths.push(w); }
+  return [...new Set(widths)].sort((a, b) => a - b).map((w) => [w, 640]).concat([[1200, 780], [720, 480]]);
+})();
+const odometerBefore = (size) => size[0] >= 1000 || size[1] !== 640;
+const RECORD_ODOMETER = opt('record-odometer', '');
+const ODOMETER_LANGS = ['en', 'pseudo', 'fr'];                 // the record's languages
+const odometerMade = {};
+
+/* A window's size, with no wait for the page to settle (a page with its report held back never does). */
+async function odometerResize(page, size) {
+  await page.setViewportSize({ width: size[0] - FRAME[0], height: size[1] - FRAME[1] });
+  await page.waitForTimeout(250);
+}
+
+/* History in a look at each of ODO_SIZES: odometer() with History's report held back (before), then once it has landed
+ * (after). Each reading goes to page_probe.json and is kept for --record-odometer; where the digits run past their box (by
+ * more than half a px) is printed. */
+async function odometerLook(browser, server, lang, look) {
+  const at = `odometer/${lang}/${look}`;
+  let release = () => {};
+  const held = new Promise((resolve) => { release = resolve; });
+  const routes = async (page) => {
+    await page.route('**/api/analytics/history*', async (r) => {
+      await held;
+      try { await r.continue(); } catch (e) { /* the page closed while the answer was held */ }
+    });
+  };
+  const { context, page, errors } = await openPage(browser, server, look, 'history', { size: ODO_SIZES[0], routes, wait: false });
+  const got = {};
+  try {
+    await page.waitForFunction(() => !!document.querySelector('#main .nm-odo[data-pending]'), null, { timeout: 30000 });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await page.waitForTimeout(700);
+    for (const size of ODO_SIZES.filter(odometerBefore)) {
+      await odometerResize(page, size);
+      got[sizeName(size)] = { before: await page.evaluate(CHECKS.odometer, 0) };
+    }
+    release();
+    await page.waitForFunction(() => !!document.querySelector('#main .nm-odo:not([data-pending])'), null, { timeout: 30000 });
+    await settle(page, false);
+    for (const size of ODO_SIZES) {
+      await odometerResize(page, size);
+      got[sizeName(size)] = Object.assign({ after: await page.evaluate(CHECKS.odometer, 0) }, got[sizeName(size)]);
+    }
+  } catch (e) {
+    fail(`${at}: ${String(e).split('\n')[0]}`);
+  }
+  release();
+  if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+  (result.odometer = result.odometer || {})[at] = got;
+  Object.keys(got).forEach((size) => { odometerMade[`${look}|${lang}|${size}`] = got[size]; });
+  const past = ODO_SIZES.map(sizeName).filter((size) => got[size] && got[size].after && got[size].after.past > 0.5);
+  const most = past.reduce((m, size) => (got[size].after.past > got[m].after.past ? size : m), past[0]);
+  console.log(`${at}: the digits run past their box in ${past.length} of ${ODO_SIZES.length} windows` +
+    (past.length ? ` (${past.join(' ')}; most ${got[most].after.past} px at ${most})` : ''));
+}
+
+/* --record-odometer: every look's odometer row in English, the pseudo-locale and French at each of ODO_SIZES. */
+function writeOdometerRecord() {
+  const file = path.resolve(RECORD_ODOMETER);
+  if (fs.existsSync(file)) { fail(`--record-odometer: ${file} exists; it is never made again`); return; }
+  const keys = [];
+  Object.keys(LOOK).forEach((look) => ODOMETER_LANGS.forEach((lang) => ODO_SIZES.forEach((size) => keys.push(`${look}|${lang}|${sizeName(size)}`))));
+  const missing = keys.filter((key) => {
+    const made = odometerMade[key];
+    return !made || !made.after || (odometerBefore(key.split('|')[2].split('x').map(Number)) && !made.before);
+  });
+  if (missing.length || failures.length) {
+    fail(`--record-odometer: ${file} not written: ${missing.length} views not read (every look in en, pseudo and fr is), ` +
+      `${failures.length} failures`);
+    return;
+  }
+  const about = 'History\'s odometer row as the dashboard laid it out before #122 (the code at c07f51d, a copy made with git ' +
+    'archive), in headless Chromium at a device pixel ratio of 1 with reduced motion, by tests/browser/page_probe.js\'s odometer ' +
+    'step with --record-odometer: the dev server\'s normal scenario (its total has 11 digits), its clock and the page\'s held at ' +
+    MOMENT + ', the page in UTC, every look, in English, the pseudo-locale and French, at each window of sizes (views: ' +
+    'look|lang|WxH; the page is 16 x 39 px smaller). after: odometer() (tests/browser/page_checks.js, which names its fields) ' +
+    'once History\'s report has landed; before: the same with the report held back (the placeholder), at the windows from 1000 ' +
+    'px up and the two that are not 640 px tall. Never re-recorded.';
+  fs.writeFileSync(file, '{"_about": ' + JSON.stringify(about) + ',\n"sizes": ' + JSON.stringify(ODO_SIZES.map(sizeName)) +
+    ',\n"views": {\n' + keys.map((key) => ' ' + JSON.stringify(key) + ': ' + JSON.stringify(odometerMade[key])).join(',\n') + '\n}}\n');
+  console.log('odometer record written: ' + file + ' (' + keys.length + ' views)');
 }
 
 // ── step header: the header's one row at every width, with every link word ───────────────────────────────────────────
@@ -2845,11 +2947,21 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         }
         console.log('pin-foot', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
       }
+      if (STEPS.includes('odometer') && STATS_PAGES.includes('history')) {     // #122
+        const server = await startServer('normal', lang);
+        try {
+          for (const look of LOOKS) { await odometerLook(browser, server, lang, look); }
+          console.log('odometer', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
+        } finally {
+          await stopServer(server);
+        }
+      }
     }
   } finally {
     await browser.close();
   }
   if (RECORD_CHARTS && STEPS.includes('charts')) { writeChartRecord(); }
+  if (RECORD_ODOMETER) { writeOdometerRecord(); }                                 // #122
   result.failures = failures;
   result.notes = notes;
   if (result.cuts.length) { console.log('designed cuts that fired (passed):', result.cuts.length); }

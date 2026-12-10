@@ -22,6 +22,9 @@
  *   guardStress(w)     #102: each box of Settings' guard card (a note, .nm-callout, and a refusal, .nm-error, where Python's
  *                      setup lines show) written as the one word w (GUARD_WORD), read and put back: how far each one's words
  *                      run past the box and past the card, and how many lines they take
+ *   odometer(extra)    #122: History's odometer row: its digits against their box and the comparison's words, the columns,
+ *                      the comparison's box and words, the row's and card's heights; with extra (ODO_STRESS), the same with
+ *                      extra digits put before the total, read and taken out
  *   rooms()            the room each constrained text has in the window: px, and about how many capitals fit
  *   chartText(tol)     each chart text in #main (#99) that runs past its chart or its card's content box, or over another
  *                      text of its chart, by more than CHART_TOLERANCE (its advance box: decision 1): [{chart, card, text,
@@ -987,6 +990,111 @@ function guardStress(word) {
   return out;
 }
 
+/* #122: how many digits odometer(ODO_STRESS) puts before History's total for its second reading (stress): the dev server's
+ * total has 11. */
+var ODO_STRESS = 2;
+
+/* #122: History's odometer row as drawn, or null on a page without one. Boxes in CSS px, to 0.01:
+ *   narrow, stacked  the window is in the narrow layout (max-width: 1000px); the comparison sits below the odometer
+ *   pending          the odometer is the placeholder, before History's report lands
+ *   n, chars         the odometer's digits, and its parts with the group signs
+ *   box, digits      the odometer's [left, top, width, height]; the width of its digits' run; past: how far the run
+ *                    passes the box
+ *   over             how far a digit or group sign lies across a line of the comparison's words (0: none)
+ *   cols             the row's computed columns
+ *   cmp              the comparison's [left, top, width, height]; pad, border: its left padding and border; shadow: a box
+ *                    shadow draws its divider; cmpPast: how far its widest line runs past its content box's right edge
+ *                    (negative: room left); cmpLines: the lines of its figure, unit and sentence (null: none)
+ *   facts            the odometer's facts under it [top, height], and the lines they take
+ *   rowH, card       the row's height; the odometer card's [top, height]
+ * With extra > 0, stress: the same reading with extra digits put before the total (and the group signs a total that long
+ * has), then taken out. */
+function odometer(extra) {
+  var row = document.querySelector("#main .nm-odo-row");
+  var odo = row && row.querySelector(".nm-odo");
+  var cmp = row && row.querySelector(".nm-compare");
+  if (!odo || !cmp || !odo.children.length) { return null; }
+  var px = function (v) { return Math.round(v * 100) / 100; };
+  // each line of an element's words, as high as its line box (a big figure at a short line height overhangs it, by design)
+  var lineRects = function (el) {
+    var lh = parseFloat(getComputedStyle(el).lineHeight);
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    return Array.prototype.filter.call(range.getClientRects(), function (q) { return q.width > 0 && q.height > 0; }).map(function (q) {
+      var trim = lh > 0 && q.height > lh ? (q.height - lh) / 2 : 0;
+      return { left: q.left, right: q.right, top: q.top + trim, bottom: q.bottom - trim };
+    });
+  };
+  var lines = function (el) {
+    if (!el) { return null; }
+    var tops = [];
+    lineRects(el).forEach(function (q) { if (!tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); } });
+    return tops.length;
+  };
+  // the rows of the facts (each fact a box of its own in a wrapping row)
+  var factLines = function (el) {
+    var tops = [];
+    Array.prototype.forEach.call(el.children, function (s) {
+      var top = s.getBoundingClientRect().top;
+      if (!tops.some(function (t) { return Math.abs(t - top) < 2; })) { tops.push(top); }
+    });
+    return tops.length;
+  };
+  var read = function () {
+    var parts = Array.prototype.slice.call(odo.children);
+    var box = odo.getBoundingClientRect();
+    var first = parts[0].getBoundingClientRect();
+    var last = parts[parts.length - 1].getBoundingClientRect();
+    var c = cmp.getBoundingClientRect();
+    var cs = getComputedStyle(cmp);
+    var inRight = c.left + cmp.clientLeft + cmp.clientWidth - parseFloat(cs.paddingRight);
+    var over = 0, cmpPast = null;
+    cmp.querySelectorAll(".nm-cmp-n, .nm-cmp-u, .nm-cmp-t, .nm-empty").forEach(function (el) {
+      lineRects(el).forEach(function (q) {
+        cmpPast = cmpPast === null ? q.right - inRight : Math.max(cmpPast, q.right - inRight);
+        parts.forEach(function (p) {
+          var r = p.getBoundingClientRect();
+          var x = Math.min(r.right, q.right) - Math.max(r.left, q.left);
+          var y = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+          if (x > 0 && y > 0) { over = Math.max(over, x); }
+        });
+      });
+    });
+    var card = row.closest(".nm-card");
+    var k = card ? card.getBoundingClientRect() : null;
+    var facts = row.querySelector(".nm-odo-facts");
+    var f = facts ? facts.getBoundingClientRect() : null;
+    var one = function (sel) { return lines(cmp.querySelector(sel)); };
+    return {
+      narrow: window.matchMedia("(max-width: 1000px)").matches, stacked: !(c.top < box.bottom && c.bottom > box.top),
+      pending: odo.hasAttribute("data-pending"), n: odo.querySelectorAll(".nm-od-d").length, chars: parts.length,
+      box: [px(box.left), px(box.top), px(box.width), px(box.height)], digits: px(last.right - first.left),
+      past: px(last.right - box.right), over: px(over),
+      cols: getComputedStyle(row).gridTemplateColumns, cmp: [px(c.left), px(c.top), px(c.width), px(c.height)],
+      pad: parseFloat(cs.paddingLeft), border: parseFloat(cs.borderLeftWidth), shadow: cs.boxShadow !== "none",
+      cmpPast: cmpPast === null ? null : px(cmpPast), cmpLines: [one(".nm-cmp-n"), one(".nm-cmp-u"), one(".nm-cmp-t")],
+      facts: f ? [px(f.top), px(f.height), factLines(facts)] : null,
+      rowH: px(row.getBoundingClientRect().height), card: k ? [px(k.top), px(k.height)] : null
+    };
+  };
+  var out = read();
+  if (extra > 0) {
+    // digits before the first, and a group sign before them wherever the leading group is full (threes; none without signs)
+    var digit = odo.querySelector(".nm-od-d");
+    var sign = odo.querySelector(".nm-od-sep");
+    var lead = 0;
+    while (lead < odo.children.length && !odo.children[lead].classList.contains("nm-od-sep")) { lead += 1; }
+    var added = [];
+    for (var i = 0; i < extra; i++) {
+      if (sign && lead === 3) { added.push(odo.insertBefore(sign.cloneNode(true), odo.firstChild)); lead = 0; }
+      added.push(odo.insertBefore(digit.cloneNode(true), odo.firstChild));
+      lead += 1;
+    }
+    try { out.stress = read(); } finally { added.forEach(function (el) { el.parentNode.removeChild(el); }); }
+  }
+  return out;
+}
+
 /* The room each constrained text has in the window, as en.json's notes give it to translators (#98's owner question 1):
  * px, and about how many capitals of the element's font fit (its letter spacing included). nav: a tab's words, from their
  * left edge to the tab's padding; metas: an Overview card's meta beside its title (the row's width less the title and the
@@ -1839,4 +1947,9 @@ function statusPinFoot(step) {
 
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { statusPinFoot: statusPinFoot });
+}
+
+/* #122 and #124: their readers, kept apart from the list above. */
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { ODO_STRESS: ODO_STRESS, odometer: odometer });
 }

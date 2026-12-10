@@ -5653,6 +5653,85 @@ def test_the_chart_record_is_whole() -> None:
     assert 'aria-label="line chart"' in record["svgs"][alone["own line"]]["head"]
 
 
+# ── History's odometer as laid out before #122 ────────────────────────────────────────────────────────────────────────
+
+# History's odometer row as the code at c07f51d laid it out in headless Chromium: tests/browser/page_probe.js --steps odometer
+# --record-odometer on a git archive of that code (tests/fixtures/odometer_layout.json), every look in English, the
+# pseudo-locale and French; each view odometer()'s reading (tests/browser/page_checks.js) once History's report has landed,
+# and from 1000 px up and in the default and narrow windows also before it lands. Never re-recorded: held to the sha256 it
+# was made with (the recorder's LF form).
+ODOMETER_RECORD_SHA = "b6f64670957132d9745b10485ecf855eb7a95f566e1f47e790f94dc29346fb32"
+ODOMETER_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "odometer_layout.json").read_text(encoding="utf-8"))
+ODOMETER_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"]
+ODOMETER_FIELDS = ["narrow", "stacked", "pending", "n", "chars", "box", "digits", "past", "over", "cols", "cmp", "pad", "border",
+                   "shadow", "cmpPast", "cmpLines", "facts", "rowH", "card"]
+
+
+def test_the_odometer_record_is_as_its_recorder_made_it() -> None:
+    """#122's record is never re-recorded or edited: the file is, byte for byte, what page_probe.js --record-odometer wrote on
+    the code at c07f51d (in the recorder's LF form)."""
+    data = (FIXTURES_DIR / "odometer_layout.json").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == ODOMETER_RECORD_SHA, "odometer_layout.json is not the file its recorder made"
+
+
+def test_the_odometer_record_is_whole() -> None:
+    """The odometer record holds every look in English, the pseudo-locale and French at each of its windows (every 10 px from
+    720 to 1200 and where the row changes, 640 px tall, and the default and narrow windows): odometer()'s fields once the
+    report has landed (an 11-digit total) and, from 1000 px up and in those two windows, before it (the 10-digit
+    placeholder). It holds #122 as found, the same in every language: nostromo's narrow rules lose to its plain ones (in the
+    narrow layout its comparison stays beside the odometer, and at 720 px the digits run more than 100 px past their box and
+    over the comparison's words); from 1017 px every look's digits run past their box (nostromo's to 1101, night_city's to
+    1120 and over the comparison's words to 1030, gates' to 1050); every look fits in the default window. And what moves
+    when the report lands today: the columns and the comparison's left and width never; the odometer card's height only where
+    the row is one column and the facts under the odometer take another line (night_city at 720 x 480 in English and French,
+    gates in the pseudo-locale); the odometer itself, where the facts wrap otherwise (nostromo in the default window)."""
+    record = ODOMETER_RECORD
+    assert record["_about"].startswith("History's odometer row as the dashboard laid it out before #122 (the code at c07f51d")
+    sizes = record["sizes"]
+    assert sizes == [f"{w}x640" for w in sorted({*range(720, 1201, 10), 1001, 1016, 1017, 1101, 1125})] + ["1200x780", "720x480"]
+    views = record["views"]
+    assert list(views) == [f"{look}|{lang}|{size}" for look in ODOMETER_LOOKS for lang in ("en", "pseudo", "fr") for size in sizes]
+    for key, view in views.items():
+        w, h = map(int, key.split("|")[2].split("x"))
+        assert list(view) == (["after", "before"] if w >= 1000 or h != 640 else ["after"]), key
+        for state, reading in view.items():
+            assert list(reading) == ODOMETER_FIELDS, key
+            assert reading["pending"] is (state == "before") and reading["narrow"] is (w <= 1016), key
+            assert (reading["n"], reading["chars"]) == ((10, 13) if state == "before" else (11, 14)), key
+    width = lambda size: int(size.split("x")[0])
+    widths = sorted({width(size) for size in sizes})
+    past = {"nostromo": [w for w in widths if w <= 900 or 1017 <= w <= 1101], "night_city": [w for w in widths if 1017 <= w <= 1120],
+            "gates-dark": [w for w in widths if 1017 <= w <= 1050]}
+    past["edgerun"], past["gates-light"] = past["night_city"], past["gates-dark"]
+    for look in ODOMETER_LOOKS:
+        en = {size: views[f"{look}|en|{size}"] for size in sizes}
+        for lang in ("en", "pseudo", "fr"):
+            after = {size: views[f"{look}|{lang}|{size}"]["after"] for size in sizes}
+            assert sorted({width(s) for s, r in after.items() if r["past"] > 0.5}) == past[look], (look, lang)
+            for size, reading in after.items():
+                assert reading["stacked"] is (reading["narrow"] and look != "nostromo"), (look, lang, size)
+                for field in ("digits", "past", "cols", "narrow", "stacked"):
+                    assert reading[field] == en[size]["after"][field], (look, lang, size, field)
+            assert after["1200x780"]["past"] < 0 and after["1200x780"]["over"] == 0, (look, lang)
+            if look == "nostromo":
+                assert all(after[s]["past"] > 100 and after[s]["over"] > 0 for s in ("720x640", "720x480")), lang
+            if look in ("night_city", "edgerun"):
+                assert after["1060x640"]["past"] > 40, lang
+                assert [width(s) for s, r in after.items() if r["over"] > 0] == [1017, 1020, 1030], lang
+    grew, moved = [], []
+    for key, view in views.items():
+        if "before" in view:
+            after, before = view["after"], view["before"]
+            assert after["cols"] == before["cols"] and after["cmp"][0::2] == before["cmp"][0::2], key
+            if after["card"] != before["card"]:
+                grew.append(key)
+            if after["box"][1] != before["box"][1]:
+                moved.append(key)
+    assert grew == ["night_city|en|720x480", "night_city|fr|720x480", "edgerun|en|720x480", "edgerun|fr|720x480",
+                    "gates-dark|pseudo|720x480", "gates-light|pseudo|720x480"]
+    assert "nostromo|en|1200x780" in moved and "nostromo|en|1060x640" not in moved
+
+
 # ── The form pages' English (#100) ────────────────────────────────────────────────
 
 # Settings (every card, the theme picker and the guard card among them, and the status line under them), About and the
