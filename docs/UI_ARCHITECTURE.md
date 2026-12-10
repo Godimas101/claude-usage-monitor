@@ -894,7 +894,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
     longer than the card, in every look and language (#118; Gates always did, and so did the other pages). The card and its
     row grow. Outside English Nostromo and Night City give the cost card's meta that line of its own at every width (and
     Nostromo in English from 1001 to 1100 px), so it does not move when the report's billing-cycle dates land (#117's
-    critic, finding 3). No look cuts a limit card's pace chip (#117, below): no words designed cut is left.
+    critic, finding 3). No look cuts a limit card's pace chip (#117, below): no designed cut of words is left.
   - The pace line, its verdict and the forecast are sentences: they wrap, a word longer than its line breaks (no hyphen),
     never an ellipsis: `overflow-wrap: break-word` in Nostromo's pace column, `anywhere` in Night City's and Gates' pace
     rows, whose items wrap as flex items and narrow below their longest word only with `anywhere` (#98's second review).
@@ -912,7 +912,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
     window and 1060 x 640), and French does too at 1060 x 640 (the stand-in, #98's second review).
 
   A designed cut keeps its whole text in the element (the CSS cuts only what is drawn), in its `title` and in an ancestor's
-  `aria-label`, outside English only. Since #117 none of words is left (the data cell is #99's, by its own rule), but the
+  `aria-label`, outside English only. Since #117 no designed cut of words is left (the data cell is #99's, by its own rule), but the
   markup #98 gave them stays: the pace chip's word in its `title` (`cutAttrs`, outside English only), every Overview meta's
   whole text in a `title` (`metaAttrs`, every language), and both in the card's name (`cardName`: `overview.card.name`, and
   `overview.card.name_chip` for a limit card), outside English only. `DESIGNED_CUTS` in
@@ -1611,12 +1611,18 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   the default window, and Night City's rows (#117's critic, finding 2: a taller card grows its own row, not every row). Night
   City's rows share the grid's height in their proportions, each its share less the gaps, never less than its cards'
   content (`minmax(min-content, calc(...))`, where fr rows grew every row by the row that needed most): where the window is
-  too short for the grid (the banner states, Edgerun's critical heading) the limit cards' row no longer stretches the cost
-  row and the last row. The widths step also shows Night City's Overview (and since #117 Nostromo's, whose facts may move
+  too short for the grid (the banner states and Edgerun's critical heading at 1200 x 780; in the normal state too at
+  1060 x 640, 1200 x 700 or 1017 x 700) each row takes what its cards need and no row stretches the others, so the cost row
+  and the last row (at 1100 x 640 the limit row too) are shorter than before #117: in English at 1060 x 640 the cost row by
+  16 to 17 px and the last row by 3 to 4 px, and the page scrolls 13 to 66 px less in such windows. The widths step also shows Night City's Overview (and since #117 Nostromo's, whose facts may move
   under the figure) with its scoped limit card warned and critical (`SCOPED_STATES`, answered by the probe; no dev scenario
-  warns it): judged as every view, and no card outside the scoped card's row grows. The shift step reads the Overview too, its reports held 5 s: in Nostromo, Night City and Edgerun no
-  card's note moves to or from a line of its own when its report lands (finding 3; Nostromo's narrow band and every look
-  outside English give the cost card's note its own line). The motion step reads each Overview card's height on every frame
+  warns it): judged as every view, and no card outside the scoped card's row grows. The shift step reads the Overview too, its reports held 5 s: at its sizes (1200 x 780, 1060 x 640, 720 x 480) in Nostromo, Night City and Edgerun no
+  card's note moves to or from a line of its own when its report lands, and no card's height or top moves by more than
+  1 px but as `OVERVIEW_SHIFT_KNOWN` names it (finding 3 and #117's review; Nostromo's narrow band and every look outside
+  English give the cost card's note its own line). Left, in English between those sizes: the efficiency or model mix note
+  ("this month", "share of cost, month") takes its own line and moves back up when "this cycle" lands, in Night City at
+  1019-1025 px (efficiency) and 1064-1073 px (models), in Edgerun at 1061-1073 and 1112-1121 px; only the last row's height
+  changes, by up to 16 px, and nothing below it moves. The motion step reads each Overview card's height on every frame
   of the entrance with its reports in, English and French, each size: within 0.5 px of where it settles (finding 9).
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95

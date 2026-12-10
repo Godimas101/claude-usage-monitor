@@ -568,6 +568,7 @@ def test_an_overview_limit_cards_facts_make_room_beside_or_under_its_figure() ->
         assert not re.search(r"\.nm-chip[^{]*\{[^}]*(text-overflow|white-space: normal)", css), theme_id
     assert ".nm-facts { display: contents; }" in THEME_CSS["night_city"] and ".nm-facts > .nm-chip { display: none; }" in THEME_CSS["night_city"]
 
+
 def test_nostromo_keeps_refresh_on_screen_in_a_720_px_window() -> None:
     """The title bar is one row that does not wrap, and at 720 px it was 55 px too long: REFRESH, the only manual
     control, was cut off. At 800 px and below the caption after the title and the data age leave it (the uplink pill
@@ -781,7 +782,10 @@ def test_the_overview_notes_say_a_long_note_moves_under_its_title() -> None:
     it is cut, and the cost card's two say Nostromo and Night City give it that line outside English whatever its length;
     night_city's two chips say the card's note has a line of its own on the Overview too (#101's rule); the card names read
     the meta with the name, and the chip's word with it, which no look cuts. #117: the six pace chips' notes say a longer chip
-    moves the card's facts under its figure, rooms as they were, and none says it is cut."""
+    moves the card's facts under its figure, rooms as they were, and none says it is cut; since #117's review that the room is
+    the default window's, that a longer chip widens the facts column past its 60 %, and that where the facts move depends on
+    the window, the look and the figure (no width is given for it), and the three facts' notes that their column grows past
+    its 60 % only for the time or the chip's word."""
     metas = ["limit.meta.session", "limit.meta.weekly", "overview.limit.no_scoped", "overview.cost.meta", "overview.cost.meta_range",
              "overview.efficiency.cycle", "overview.efficiency.month", "overview.models.cycle", "overview.models.month",
              "overview.surfaces.meta"]
@@ -802,9 +806,14 @@ def test_the_overview_notes_say_a_long_note_moves_under_its_title() -> None:
     for key in ("limit.pace.unused", "limit.pace.no_draw", "limit.pace.ahead", "limit.pace.under", "limit.pace.on", "limit.pace.no_clock"):
         note = ENGLISH_CATALOG["_note." + key]
         assert re.search(r"its words have room about \d+ px, about \d+ capitals \(with the figure at its widest, 100 % as French "
-                         r"writes it\); beyond that the card's facts move under its figure, where the chip has the card's width "
+                         r"writes it\) in the default window, less in a narrower one\. A longer chip widens the facts column, past "
+                         r"its 60 % if need be, and where it no longer fits beside the figure \(that depends on the window, the look "
+                         r"and the figure\) the card's facts move under the figure, where the chip has the card's width "
                          r"\(Nostromo and Gates; Night City shows no chip there\); it is never cut\.", note), key
-        assert "ellipsis" not in note and "tooltip" not in note, key
+        assert "ellipsis" not in note and "tooltip" not in note and "beyond that" not in note, key
+    for key in ("limit.fact.share", "limit.fact.resets", "limit.fact.in"):
+        assert ("in a column of at most 60 % of the row (wider only where the time or the chip's word needs it): room about "
+                in ENGLISH_CATALOG["_note." + key]), key
     assert not [key for key, note in ENGLISH_CATALOG.items() if key.startswith("_note.") and "Overview" in note and "cut it with an ellipsis" in note]
 
 

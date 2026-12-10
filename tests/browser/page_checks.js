@@ -78,7 +78,9 @@
  *                      whether it is cut, and its title's lines
  *   factsStress()      #117: each Overview limit card at its widest (critical, 100 %, the week's widest reset time, the
  *                      "ahead of pace" chip), read and put back: whether its facts sit under the figure, how far they run
- *                      past the card, their gap to the figure's box, the chip's words against its frame and their lines
+ *                      past the card, their gap to the figure's box, the chip's words against its frame and their lines,
+ *                      the reset time's lines and how far under the figure the facts sit (#117's review; factsStress(true)
+ *                      reads the cards as shown)
  *   layout()           #117 and #118: the Overview as laid out: #main's heights, the grid's box and rows, and each card's box
  *                      and the words of each element in it with words of its own, keyed by its path in the card (the
  *                      stand-in's alone: its layout step holds it to tests/fixtures/overview_layout_english.json)
@@ -1811,9 +1813,12 @@ function metaStress() {
  * figure's box (its critical highlight included) and a fact's words or the chip's frame beside it, negative where they cross
  * (gap; null when every fact sits under the figure, under); how far the chip's words run out of its frame (out) and how many
  * lines they take (lines); how far the card cuts its content off at the bottom (clip), and the card's height so (h). A
- * look that hides the chip (night_city) gives no chip frame and no lines. [{card, figure, time, chip, under, past, gap, out,
- * lines, clip, h}] for each limit card shown. */
-function factsStress() {
+ * look that hides the chip (night_city) gives no chip frame and no lines. The review added: how many lines the reset time's
+ * words take (timeLines; 0 where the look hides the time, edgerun), and where every fact sits under the figure the least
+ * distance from the figure's box down to a fact's words or the chip's frame (drop; null beside). factsStress(true) reads
+ * each card as the page shows it, nothing changed (the probe's normal look at 1200 and 1060 px). [{card, figure, time,
+ * chip, under, past, gap, out, lines, clip, h, timeLines, drop}] for each limit card shown. */
+function factsStress(asShown) {
   var out = [];
   var F = window.MonitorFormats && window.MonitorFormats.active ? window.MonitorFormats.active() : null;
   var words = window.USAGE_MONITOR_WORDS;
@@ -1832,10 +1837,12 @@ function factsStress() {
     var chip = facts.querySelector(".nm-chip");
     var kept = { cls: card.className, big: big.innerHTML, time: time ? time.innerHTML : null,
       chip: chip ? [chip.className, chip.innerHTML, chip.getAttribute("lang"), chip.getAttribute("data-tone")] : null };
-    card.classList.remove("is-warn");
-    card.classList.add("is-crit");
-    big.textContent = F ? F.percent("100") : "100%";
-    if (time) {
+    if (!asShown) {
+      card.classList.remove("is-warn");
+      card.classList.add("is-crit");
+      big.textContent = F ? F.percent("100") : "100%";
+    }
+    if (time && !asShown) {
       // the widest of the week's days at 22:59, in the case the page shows (English's are capitals already)
       var caps = time.textContent === time.textContent.toUpperCase();
       var widest = "SAT 10:59 PM", most = -1;
@@ -1846,7 +1853,7 @@ function factsStress() {
       }
       time.textContent = widest;
     }
-    if (chip) {
+    if (chip && !asShown) {
       var line = words ? words.line("limit.pace.ahead") : { text: "Ahead of pace", lang: "en" };
       chip.className = "nm-chip solid";
       chip.setAttribute("data-tone", "warn");
@@ -1879,9 +1886,16 @@ function factsStress() {
       chipLines = tops.length;
       chipOut = Math.max(chipOut, chip.scrollWidth - chip.clientWidth);
     }
+    // the review: the reset time's lines, and how far under the figure the facts sit where they all sit under it
+    var timeTops = [];
+    if (time) { rects(time).forEach(function (q) { if (!timeTops.some(function (t) { return Math.abs(t - q.top) < 2; })) { timeTops.push(q.top); } }); }
+    var drop = null;
+    if (under) { boxes.forEach(function (q) { drop = drop === null ? q.top - fig.bottom : Math.min(drop, q.top - fig.bottom); }); }
     out.push({ card: card.getAttribute("data-card"), figure: big.textContent, time: time ? time.textContent : null,
       chip: chip ? chip.textContent : null, under: under, past: r1(Math.max(past, 0)), gap: gap === null ? null : r1(gap),
-      out: r1(Math.max(chipOut, 0)), lines: chipLines, clip: inner.scrollHeight - inner.clientHeight, h: r1(card.getBoundingClientRect().height) });
+      out: r1(Math.max(chipOut, 0)), lines: chipLines, clip: inner.scrollHeight - inner.clientHeight, h: r1(card.getBoundingClientRect().height),
+      timeLines: timeTops.length, drop: drop === null ? null : r1(drop) });
+    if (asShown) { return; }
     card.className = kept.cls;
     big.innerHTML = kept.big;
     if (time) { time.innerHTML = kept.time; }

@@ -6276,8 +6276,9 @@ def facts_problems(facts: list[dict[str, Any]] | None) -> list[str]:
     """#117: what is wrong with the Overview's limit cards at their widest, as factsStress() (page_checks.js) reads them: a
     fact's words or the chip's frame past the card by more than 0.5 px, a fact beside the figure less than 2 px from the
     figure's box (its critical highlight included; crossing it is negative), the chip's words out of its frame by more than
-    0.5 px or on more than one line (its word keeps one line in every language: the facts make room for it), and a card
-    that cuts more than 1 px of its content off at the bottom. One problem each; none for no reading."""
+    0.5 px or on more than one line (its word keeps one line in every language: the facts make room for it), a card
+    that cuts more than 1 px of its content off at the bottom, and (#117's review) the reset time on more than one line and
+    facts that sit under the figure less than 2 px below its box. One problem each; none for no reading."""
     problems = []
     for card in facts or []:
         name = f"{card['card']} at {card['figure']}, {card['time']!r}, {card['chip']!r}"
@@ -6291,6 +6292,10 @@ def facts_problems(facts: list[dict[str, Any]] | None) -> list[str]:
             problems.append(f"{name}: the chip's word takes {card['lines']} lines")
         if card["clip"] > 1:
             problems.append(f"{name}: the card cuts {card['clip']} px of its content off")
+        if card["timeLines"] > 1:
+            problems.append(f"{name}: the reset time takes {card['timeLines']} lines")
+        if card["drop"] is not None and card["drop"] < 2:
+            problems.append(f"{name}: its facts sit {card['drop']} px under the figure")
     return problems
 
 
@@ -6298,16 +6303,21 @@ def test_the_facts_judge_finds_what_it_should() -> None:
     """#117: facts_problems passes a limit card whose facts sit 2 px or more beside the figure or under it, inside the card,
     with the chip's word on one line in its frame (a look that hides the chip, night_city, reads no lines), and finds one
     problem for each of: facts past the card, facts that touch or cross the figure's box, the chip's words out of its frame
-    or on two lines, and a card that cuts its content off. The window tests read it: the overflow test on the Overview
-    (overflow_problems) and the sweep (FACTS_SIZES)."""
+    or on two lines, a card that cuts its content off, and (#117's review) the reset time on two lines and facts under the
+    figure less than 2 px below it (a look that hides the time, edgerun, reads no lines). The window tests read it: the
+    overflow test on the Overview (overflow_problems) and the sweep (FACTS_SIZES)."""
     clean = {"card": "limit-weekly", "figure": "100%", "time": "MON 10:59 PM", "chip": "Ahead of pace", "under": False,
-             "past": 0, "gap": 12, "out": 0, "lines": 1, "clip": 0, "h": 202.1}
-    assert facts_problems([clean]) == [] and facts_problems([dict(clean, under=True, gap=None)]) == [] and facts_problems(None) == []
-    assert facts_problems([dict(clean, lines=0)]) == []
+             "past": 0, "gap": 12, "out": 0, "lines": 1, "clip": 0, "h": 202.1, "timeLines": 1, "drop": None}
+    assert facts_problems([clean]) == [] and facts_problems([dict(clean, under=True, gap=None, drop=6)]) == [] and facts_problems(None) == []
+    assert facts_problems([dict(clean, lines=0)]) == [] and facts_problems([dict(clean, timeLines=0)]) == []
     assert facts_problems([dict(clean, past=0.5, gap=2, out=0.5, clip=1)]) == []             # the tolerances
+    assert facts_problems([dict(clean, under=True, gap=None, drop=2)]) == []
     for change, words in (({"past": 0.6}, "past the card"), ({"gap": 1.9}, "1.9 px from the figure"),
                           ({"gap": -3.8}, "-3.8 px from the figure"), ({"out": 0.6}, "out of its frame"),
-                          ({"lines": 2}, "takes 2 lines"), ({"clip": 2}, "cuts 2 px")):
+                          ({"lines": 2}, "takes 2 lines"), ({"clip": 2}, "cuts 2 px"),
+                          ({"timeLines": 2}, "the reset time takes 2 lines"),
+                          ({"under": True, "gap": None, "drop": 1.9}, "1.9 px under the figure"),
+                          ({"under": True, "gap": None, "drop": -4}, "-4 px under the figure")):
         found = facts_problems([dict(clean, **change)])
         assert len(found) == 1 and words in found[0] and "MON 10:59 PM" in found[0], (change, found)
     measured = {"over": [], "styled": [], "bars": []}

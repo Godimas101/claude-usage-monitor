@@ -292,8 +292,8 @@
 //           --scoped: the probe answers the normal scenario's state), each size beside the normal Overview: judged as every
 //           view is, and no card outside the scoped card's row taller than in the normal view (#117's critic, finding 2).
 //   shift   also the Overview at each size, every report held back 5 s: in Nostromo, Night City and Edgerun no card's note
-//           moves to or from a line of its own when its report lands (#117's critic, finding 3); a card's height that
-//           changes all the same (Nostromo's and Gates' default window, as at c07f51d) is a note.
+//           moves to or from a line of its own when its report lands (#117's critic, finding 3), and since #117's review no
+//           card's height or top moves by more than 1 px but as OVERVIEW_SHIFT_KNOWN names it; in Gates both are notes.
 //   motion  also the Overview at each size, English and French: each card's height on every frame of the entrance with
 //           its reports in stays within 0.5 px of where it settles (#117's critic, finding 9: a note typed into a row that
 //           grows must not hop between lines).
@@ -303,8 +303,11 @@
 //   widths  also, on the Overview in every language, look, state and size, each limit card at its widest (factsStress(),
 //           page_checks.js: critical, 100 %, the week's widest reset time at 22:59, the "ahead of pace" chip): its facts and
 //           chip inside the card, at least 2 px off the figure's box, the chip's word on one line in its frame, the card not
-//           cutting its content (judgeFacts); and the same at every window width from 1000 to 1200 px, 10 apart, 640 px tall
+//           cutting its content (judgeFacts; since #117's review also the reset time on one line, and facts under the
+//           figure at least 2 px below it); and the same at every window width from 1000 to 1200 px, 10 apart, 640 px tall
 //           (FACTS_WIDTHS, the normal scenario: #117's critic, finding 1). The scoped card's states show in Nostromo too.
+//           English's normal Overview in Nostromo and Gates at 1200 x 780 and 1060 x 640 keeps its facts beside the
+//           figure and, at 1060 x 640, the plan's rows (factsNormalLook, #117's review).
 //
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
@@ -868,7 +871,8 @@ async function scopedView(browser, server, lang, look, state) {
 
 /* factsStress()'s cards (page_checks.js; tests/test_server.py's facts_problems judges the same): each limit card's facts
  * and chip inside the card (past), at least 2 px off the figure's box where they sit beside it (gap; crossing it is
- * negative), the chip's words inside its frame (out) and on one line, and no content cut off at the card's foot (clip). */
+ * negative) or under it (drop), the chip's words inside its frame (out) and on one line, the reset time on one line, and no
+ * content cut off at the card's foot (clip). */
 function judgeFacts(where, facts) {
   if (!facts || !facts.length) { fail(`${where}: no limit card was read`); return; }
   for (const c of facts) {
@@ -878,6 +882,8 @@ function judgeFacts(where, facts) {
     if (c.out > 0.5) { fail(`${name}: the chip's words run ${c.out} px out of its frame`); }
     if (c.lines > 1) { fail(`${name}: the chip's word takes ${c.lines} lines`); }
     if (c.clip > 1) { fail(`${name}: the card cuts ${c.clip} px of its content off`); }
+    if (c.timeLines > 1) { fail(`${name}: the reset time takes ${c.timeLines} lines`); }    // #117's review
+    if (c.drop !== null && c.drop < 2) { fail(`${name}: its facts sit ${c.drop} px under the figure`); }    // #117's review
   }
 }
 
@@ -902,6 +908,52 @@ async function factsSweepLook(browser, server, lang, look) {
     fail(`facts/${lang}/${look}: ${String(e).split('\n')[0]}`);
   }
   if (errors.length) { fail(`facts/${lang}/${look}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+// #117's review: English's normal Overview keeps the plan's layout at the default window and at 1060 x 640 (the decision on
+// #117): in the looks whose limit facts sit beside the figure, each card's facts stay beside it, at least 2 px off, and at
+// 1060 x 640 the grid's rows are the plan's (FACTS_NORMAL_ROWS, within LAYOUT_TOLERANCE). Nostromo: the cost row and the
+// last row as the plan and its critic measured them (finding 1: 303 and 157, the cost card's note on its own line); the
+// limit row c07f51d's 188 px and finding 8's sub-px growth, since at the stand-in's clock (7:39 PM) RESETS keeps its line
+// beside the time (the plan's 202.1 px is a reset that wrapped over its time, at another clock). Gates as the code at
+// c07f51d laid it out (#117 does not move it). A rule that moved the facts under the figure there would grow the limit
+// row. The 1200 x 780 rows are the layout record's.
+const FACTS_NORMAL_LOOKS = ['nostromo', 'gates-dark', 'gates-light'];
+const FACTS_NORMAL_SIZES = [[1200, 780], [1060, 640]];
+const FACTS_NORMAL_ROWS = {
+  'nostromo|1060x640': [188.9, 303, 157],
+  'gates-dark|1060x640': [179, 251, 156],
+  'gates-light|1060x640': [179, 251, 156],
+};
+
+/* The normal scenario's Overview in English in a look of FACTS_NORMAL_LOOKS at FACTS_NORMAL_SIZES: its limit cards as shown
+ * (factsStress(true), judgeFacts), each with its facts beside the figure, and the grid's rows (page_probe.json's
+ * factsNormal). */
+async function factsNormalLook(browser, server, look) {
+  result.factsNormal = result.factsNormal || {};
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: FACTS_NORMAL_SIZES[0] });
+  try {
+    for (const size of FACTS_NORMAL_SIZES) {
+      await resize(page, size);
+      const where = `facts normal/en/${look}/${sizeName(size)}`;
+      const facts = await page.evaluate(CHECKS.factsStress, true);
+      const rows = await page.evaluate(() => {
+        const grid = document.querySelector('#main .nm-grid');
+        return grid ? getComputedStyle(grid).gridTemplateRows.split(' ').map((v) => Math.round(parseFloat(v) * 10) / 10) : null;
+      });
+      judgeFacts(where, facts);
+      for (const c of facts || []) { if (c.under) { fail(`${where}: ${c.card}'s facts sit under its figure, not beside it`); } }
+      const want = FACTS_NORMAL_ROWS[`${look}|${sizeName(size)}`];
+      if (want && !(rows && rows.length === want.length && rows.every((v, i) => Math.abs(v - want[i]) <= LAYOUT_TOLERANCE))) {
+        fail(`${where}: the grid's rows are ${rows && rows.join(' / ')} px, the plan's ${want.join(' / ')}`);
+      }
+      result.factsNormal[where] = { rows, facts: (facts || []).map((c) => [c.card, c.under ? 'under' : 'beside', c.gap, c.h]) };
+    }
+  } catch (e) {
+    fail(`facts normal/en/${look}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`facts normal/en/${look}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
   await context.close();
 }
 
@@ -931,6 +983,10 @@ LAYOUT_CHANGED.push({ looks: ['edgerun'], states: '*', sizes: ['1200x780'], part
 // most. Where the window is too short for the grid (the banner states, and Edgerun's critical heading, 2 px taller), the
 // limit cards' row needs 6 px more than its share: it no longer stretches the cost row (by 9 to 11 px) and the last row (4 to
 // 5 px), so the page scrolls 14 to 16 px less, and Edgerun's critical Overview fits the default window (it scrolled 2 px).
+// So in every window too short for the grid, not only these recorded views (#117's review; English, the normal state, both
+// looks): at 1060 x 640 the cost row 16 to 17 px shorter and the last row 3 to 4 px, at 1200 x 700 9 to 11 and 4.5 to
+// 5.3 px, at 1017 x 700 (night_city) 46 and 20 px, at 1100 x 640 the limit row 5.5 to 6.5 px and the last row up to
+// 10.5 px; the page scrolls 13 to 66 px less. The record's sizes (1200 x 780, 720 x 480) hold none of these.
 LAYOUT_CHANGED.push(...['main', 'grid', 'rows', 'cost', 'efficiency', 'models', 'surfaces', 'burn'].flatMap((part) => [
   { looks: ['night_city', 'edgerun'], states: ['stale', 'status-offline'], sizes: ['1200x780'], part, at: '*', why: "#117's critic, finding 2: rows grow alone" },
   { looks: ['edgerun'], states: ['critical'], sizes: ['1200x780'], part, at: '*', why: "#117's critic, finding 2: rows grow alone" }]));
@@ -1776,10 +1832,29 @@ const OVERVIEW_NOTES = () => {
 // The looks whose Overview notes #118 moves under their titles (Gates moved its own before it, and its sheet is not #118's).
 const OVERVIEW_NOTE_LOOKS = ['nostromo', 'night_city', 'edgerun'];
 
+// #117's review: the cards of OVERVIEW_NOTE_LOOKS whose height or top still moves by more than 1 px when the reports land, each
+// {look, lang, size, cards, h: [held, landed], top: [held, landed], why}, matched within 1 px; any other such move fails.
+const OVERVIEW_SHIFT_LIMIT_CARDS = ['limit-session', 'limit-weekly', 'limit-scoped'];
+const OVERVIEW_SHIFT_LOWER_CARDS = ['models', 'surfaces', 'burn'];
+const OVERVIEW_SHIFT_HELD_COST = 'as at c07f51d: the held cost card\'s placeholder is taller than the landed card';
+const OVERVIEW_SHIFT_HELD_FORECAST = 'new with #118 (outside English the limit cards grow with their words; at c07f51d their row kept one ' +
+  'height): the session card\'s held forecast placeholder takes a line more than the landed forecast (its pace block 56.8 -> 43.6 px)';
+const OVERVIEW_SHIFT_KNOWN = [
+  { look: 'nostromo', lang: 'en', size: '1200x780', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [188.9, 194.3], top: [88.1, 88.1], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'nostromo', lang: 'en', size: '1200x780', cards: ['cost', 'efficiency'], h: [287, 273.9], top: [291, 296.4], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'nostromo', lang: 'en', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [144, 144.7], top: [592.1, 584.3], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'nostromo', lang: 'pseudo', size: '1200x780', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [290.1, 276.9], top: [98, 98], why: OVERVIEW_SHIFT_HELD_FORECAST },
+  { look: 'nostromo', lang: 'pseudo', size: '1200x780', cards: ['cost', 'efficiency'], h: [330.8, 330.8], top: [402.1, 388.9], why: OVERVIEW_SHIFT_HELD_FORECAST },
+  { look: 'nostromo', lang: 'pseudo', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [166.6, 166.6], top: [747, 733.8], why: OVERVIEW_SHIFT_HELD_FORECAST },
+  { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: ['cost', 'efficiency'], h: [344, 330.8], top: [433.3, 433.3], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [195.8, 195.8], top: [791.3, 778.1], why: OVERVIEW_SHIFT_HELD_COST },
+];
+
 /* The Overview in a look, at each size, read while its reports are held and again once they land: in OVERVIEW_NOTE_LOOKS no
- * card's note moves to or from a line of its own. A card whose height changes all the same, and Gates' notes, are notes, not
- * failures (the code at c07f51d already changed heights in Nostromo's and Gates' default window: the held cost card's
- * placeholder); the readings are kept (page_probe.json's shift). */
+ * card's note moves to or from a line of its own, and no card's height or top moves by more than 1 px but as
+ * OVERVIEW_SHIFT_KNOWN names it (#117's review: a note that keeps its line but wraps when its report lands drops the cards
+ * below it too). In Gates both are notes, not failures (its sheet is not #118's; the code at c07f51d already changed heights
+ * there); the readings are kept (page_probe.json's shift). */
 async function shiftOverviewLook(browser, server, lang, look) {
   for (const size of SIZES) {
     const where = `shift/${lang}/${look}/overview/${sizeName(size)}`;
@@ -1810,7 +1885,13 @@ async function shiftOverviewLook(browser, server, lang, look) {
           const said = `${where}: ${key}'s note moves ${was.own ? 'up beside' : 'under'} its title when its report lands ("${was.note}" -> "${now.note}")`;
           if (OVERVIEW_NOTE_LOOKS.includes(look)) { fail(said); } else { notes.push(said); }
         }
-        if (Math.abs(was.h - now.h) > 1) { notes.push(`${where}: ${key} ${was.h} -> ${now.h} px when its report lands`); }
+        if (Math.abs(was.h - now.h) > 1 || Math.abs(was.top - now.top) > 1) {
+          const said = `${where}: ${key} ${was.h} -> ${now.h} px tall, its top ${was.top} -> ${now.top}, when its report lands`;
+          const near = (pair, a, b) => Math.abs(pair[0] - a) <= 1 && Math.abs(pair[1] - b) <= 1;
+          const known = OVERVIEW_SHIFT_KNOWN.some((k) => k.look === look && k.lang === lang && k.size === sizeName(size) &&
+            k.cards.includes(key) && near(k.h, was.h, now.h) && near(k.top, was.top, now.top));
+          if (OVERVIEW_NOTE_LOOKS.includes(look) && !known) { fail(said); } else { notes.push(said); }
+        }
       }
     } catch (e) {
       fail(`${where}: ${String(e).split('\n')[0]}`);
@@ -3729,6 +3810,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
                 await formsWidthsLook(browser, server, lang, look, 'normal');           // #100
                 if (PAGES.includes('overview') && SCOPED_LOOKS.includes(look)) { for (const state of SCOPED_STATES) { await scopedView(browser, server, lang, look, state); } }    // #118
                 if (PAGES.includes('overview')) { await factsSweepLook(browser, server, lang, look); }    // #117
+                if (PAGES.includes('overview') && lang === 'en' && FACTS_NORMAL_LOOKS.includes(look)) { await factsNormalLook(browser, server, look); }    // #117's review
               }
               console.log('widths', lang, scenario, look, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
             }
