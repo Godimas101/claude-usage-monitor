@@ -24,6 +24,8 @@
 //   --scenarios a,b     the dev server's scenarios the widths step shows (default normal,warning,critical,stale)
 //   --routed a,b        the states the probe makes by answering the page itself (default status-offline,link-lost,
 //                       reports-failed,reports-stale; "none": none)
+//   --scoped a,b        #118: the scoped limit card's states the widths step shows on Night City's Overview (default
+//                       scoped-warning,scoped-critical; "none": none)
 //   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift,words,layout by default
 //   --pages a,b         the pages the steps open (default every one a step has: overview,limits,cost,efficiency,history,
 //                       settings,about, and help: the sign-in help, which #100's steps show on Limits)
@@ -58,18 +60,20 @@
 //           out of its card at a side while its words stay in (words that leave are the check above). English has exactly the overflows tests/fixtures/page_overflow_english.json names (#98's
 //           owner question 3 decided two; made from an English run of this step), each no more than 1 px past its English
 //           width; anything else fails. Another language (#98's owner question 1, as decided) has none but the designed cuts
-//           (DESIGNED_CUTS, page_checks.js): an Overview card's meta cut with an ellipsis in Nostromo, Night City and Edgerun,
-//           which passes only with its whole catalog text in the element, in its title and in an ancestor's aria-label, and
-//           in a real language (not the pseudo-locale) never in the default window but where its words are English's (a key
-//           the language has no words for yet) and English's record names the same cut. Also outside English: an ellipsis set on
+//           (DESIGNED_CUTS, page_checks.js): Nostromo's pace chip in a limit card's facts on the Overview cut with an
+//           ellipsis, which passes only with its whole catalog text in the element, in its title and in an ancestor's
+//           aria-label, and in a real language (not the pseudo-locale) never in the default window (#118 took the Overview's
+//           card metas out of the list: they move under their titles). Also outside English: an ellipsis set on
 //           a nav tab, the header's link words, a sentence line or a figure (NEVER_CUT), a nav tab over two lines, a chip
 //           whose word wraps, and a meter's bar narrower than BAR_FLOOR fail; on Limits the first meter is read again with
 //           each label far longer than a translation should be (meterStress): its bars keep BAR_FLOOR and start at the same
 //           x, and nothing leaves the card. On the Overview, outside English (#98's second review: rules the real words never
 //           reach): the burn card's chip written longer than its room moves below its title, leaves the title's lines and
-//           stays in the card (burnStress); a nav tab written for two lines keeps its words in the tab (navStress); and one
+//           stays in the card (burnStress); a nav tab written for two lines keeps its words in the tab (navStress); one
 //           word far longer than a line in the pace line, the verdict or the forecast breaks inside the card
-//           (sentenceStress). An element cut with an ellipsis is cut once its words run past its content box by more than
+//           (sentenceStress); and each card's note written wider than its card moves under its title, wraps inside the card,
+//           is never cut and leaves its title's lines (#118, metaStress). An element cut with an ellipsis is cut once its
+//           words run past its content box by more than
 //           Chromium's 1/64 px (measure(): its by to 0.1 px), however little. In English every overflow the record names
 //           for a view must be measured in that view: an entry the page, or the measure, no longer shows fails (#98's third
 //           review: a cut under a px that measure() stops seeing). And before the step, measure() is checked on a page of
@@ -192,7 +196,8 @@
 //           answered) and the update banner, at each size: each word inside its room, its host and its box (a card, the
 //           banner, the theme card, the header bar, the nav), a chip or a plate on one line (wordHosts()); outside English a
 //           warning or critical card of a page grid with a chip after its name has its note on a line of its own (metaRows(),
-//           Limits; a look that draws the chip must show one such card, NOTE_ROWS); in English each
+//           Limits and since #118 the Overview; a look that draws the chip must show one such card on each, NOTE_ROWS); in
+//           English each
 //           word of tests/fixtures/css_words_english.json read as drawn (readWords(): computed content through the
 //           pseudo-element's text-transform) equals the record's. A word a look draws that no view showed fails.
 //   rooms   also night_city's chips (chip, chipCrit: on the Overview's limit cards, each made warning or critical for the
@@ -282,6 +287,17 @@
 //           view it names). With --record-layout <file> the step writes its views to <file> in place of judging (refused
 //           once the file exists): run with --repo on a copy of the code at c07f51d (git archive), it made the record.
 //
+// #118 moves an Overview card's note that does not fit under its title, and Night City's rows grow alone:
+//   widths  also, in Night City and Edgerun, the Overview with its scoped limit card warned and critical (SCOPED_STATES,
+//           --scoped: the probe answers the normal scenario's state), each size beside the normal Overview: judged as every
+//           view is, and no card outside the scoped card's row taller than in the normal view (#117's critic, finding 2).
+//   shift   also the Overview at each size, every report held back 5 s: in Nostromo, Night City and Edgerun no card's note
+//           moves to or from a line of its own when its report lands (#117's critic, finding 3); a card's height that
+//           changes all the same (Nostromo's and Gates' default window, as at c07f51d) is a note.
+//   motion  also the Overview at each size, English and French: each card's height on every frame of the entrance with
+//           its reports in stays within 0.5 px of where it settles (#117's critic, finding 9: a note typed into a row that
+//           grows must not hop between lines).
+//
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
 // Exit code 1 and "VERDICT: FAIL" when any check fails.
@@ -337,10 +353,9 @@ const LOOK = {
 // it names, and anything else fails. Another language has none but the designed cuts (DESIGNED_CUTS below): it wraps.
 //   heading   Night City's page heading: its slanted cursor runs 3 px past the heading's box (nothing is cut): "decided,
 //             kept (Chris 2026-11-26)".
-//   ellipsis  the Overview grid's card subtitles, cut with an ellipsis by the theme's own rule (.nm-grid .nm-card-t
-//             .nm-meta-t; since #98 the whole text is in its title): Edgerun's surfaces meta in the default window, and at
-//             the 1060 x 640 window (Gates' 232 px nav column, which the plan never measured) more of them in Nostromo,
-//             Night City and Edgerun: "kept until #118 (approved 2026-11-27) moves the subtitle under the title".
+//   ellipsis  none since #118 (approved 2026-11-27), which moved an Overview card subtitle that does not fit under its
+//             title: its 13 entries (cut with an ellipsis by the theme's own rule, Edgerun's surfaces meta in the default
+//             window and more at 1060 x 640) left the record.
 //   find      not by design: at 1060 x 640 Nostromo's weekly and scoped Overview cards cut their reset lines and chip off
 //             when the figure has two digits (the warning and critical scenarios): "kept until #117".
 //   data      #99: at 720 x 480 Nostromo's top sessions table cuts a long session title (a name the report gave) with its
@@ -472,8 +487,8 @@ function englishKnownHere(look, state, page, size) {
 }
 
 /* Why a cut with a visible ellipsis outside English is not a designed cut that passes, or null when it is one. In a real
- * language a designed cut in the default window passes only where its words are English's (a key the language has no words
- * for yet, lang="en") and English's record names the same cut there. */
+ * language a designed cut never fires in the default window (#108), English's words standing in included: since #118
+ * English's record names no cut there to stand in for. */
 function cutProblem(item, look, lang, state, page, size) {
   const c = item.cut;
   const d = DESIGNED_CUTS.find((x) => x.id === c.designed);
@@ -488,9 +503,7 @@ function cutProblem(item, look, lang, state, page, size) {
   if (!c.catalog) { return `a designed cut (${d.id}) whose text is not a whole catalog string ("${c.full}")`; }
   if (c.title !== c.full) { return `a designed cut (${d.id}) without its whole text in its title (title ${JSON.stringify(c.title)})`; }
   if (!c.named) { return `a designed cut (${d.id}) whose whole text is in no ancestor's aria-label`; }
-  if (lang !== 'pseudo' && sizeName(size) === DEFAULT_SIZE && !(c.lang === 'en' && englishKnown(item, look, state, page, size))) {
-    return `a designed cut (${d.id}) in a real language in the default window`;
-  }
+  if (lang !== 'pseudo' && sizeName(size) === DEFAULT_SIZE) { return `a designed cut (${d.id}) in a real language in the default window`; }
   return null;
 }
 
@@ -546,8 +559,9 @@ const LONG_WORD = 'Abcdefghijklmnopqrstuvwxyz'.repeat(2) + 'ab';
 /* Outside English, on the Overview (#98's second review, owner question 1's rules that the real words never reach): the burn
  * card's chip written longer than its room beside the title moves below the title, leaves the title's lines as they were and
  * stays inside the card (burnStress); a nav tab written long enough for two lines keeps its words inside the tab (navStress);
- * and the first limit card's pace line, verdict and forecast, each one word longer than its line, break inside the card
- * (sentenceStress). */
+ * the first limit card's pace line, verdict and forecast, each one word longer than its line, break inside the card
+ * (sentenceStress); and (#118) each card's note written wider than its card moves under its title, wraps inside the card,
+ * is never cut and leaves its title's lines (metaStress). */
 async function judgeLongText(page, where) {
   const burn = await page.evaluate(CHECKS.burnStress);
   if (burn && !burn.skipped) {
@@ -562,6 +576,19 @@ async function judgeLongText(page, where) {
   }
   for (const s of (await page.evaluate(CHECKS.sentenceStress, LONG_WORD)) || []) {
     if (s.out > 0.5) { fail(`${where}/long word: one long word in the ${s.part} runs ${s.out} px past its card`); }
+  }
+  judgeMetaStress(where, await page.evaluate(CHECKS.metaStress));
+}
+
+/* #118: metaStress()'s notes, each written wider than its card: under its title, inside the card, not cut, its title's lines
+ * as they were. */
+function judgeMetaStress(where, notes) {
+  if (!notes || !notes.length) { fail(`${where}/long note: no card's note was written long`); return; }
+  for (const s of notes) {
+    if (!s.below) { fail(`${where}/long note: ${s.card}'s note written wider than its card stays beside its title`); }
+    if (s.past > 0.5) { fail(`${where}/long note: ${s.card}'s note written wider than its card runs ${s.past} px past its card`); }
+    if (s.cut) { fail(`${where}/long note: ${s.card}'s note written wider than its card is cut`); }
+    if (s.lines !== s.before) { fail(`${where}/long note: ${s.card}'s title takes ${s.lines} lines with its long note (${s.before} without)`); }
   }
 }
 
@@ -750,6 +777,83 @@ async function widthsView(browser, server, lang, look, state, routed) {
   }
 }
 
+// ── #118, step widths: the Overview with its scoped limit card warned and critical ───────────────────────────────────
+
+// No dev scenario warns the scoped limit (the Fable weekly card), so the probe answers the normal scenario's state with it
+// warned or critical (SCOPED_ROUTES: its severity and percent, as the warning and critical scenarios draw the session and
+// weekly limits). Night City's chip after the card's name then leaves its note no room beside it (Edgerun's in the default
+// window, both looks at 1060 x 640): the note moves under its title, and only the limit cards' row may grow (#117's critic,
+// finding 2). SCOPED_LOOKS: Night City's two looks (Nostromo draws no chip there, and its facts at 1060 x 640 are #117's).
+const SCOPED_STATES = list('scoped', 'scoped-warning,scoped-critical');
+const SCOPED_LOOKS = ['night_city', 'edgerun'];
+const SCOPED_ROUTES = { 'scoped-warning': ['warning', 74], 'scoped-critical': ['critical', 93] };
+// Each Overview card's top and height, the scoped card's classes and its note's line, and #main's heights.
+const SCOPED_CARDS = () => {
+  const main = document.getElementById('main');
+  const cards = {};
+  main.querySelectorAll('.nm-grid > [data-card]').forEach((c) => {
+    const b = c.getBoundingClientRect();
+    cards[c.getAttribute('data-card')] = { top: +b.top.toFixed(1), h: +b.height.toFixed(1) };
+  });
+  const scoped = main.querySelector('.nm-grid > [data-card="limit-scoped"]');
+  const meta = scoped && scoped.querySelector(':scope > .nm-card-in > .nm-card-t > .nm-meta-t');
+  const tag = scoped && scoped.querySelector(':scope > .nm-card-in > .nm-card-t > :is(.nm-tag, .nm-ttl)');
+  const t = tag && tag.getBoundingClientRect();
+  return { main: [main.clientHeight, main.scrollHeight], cards, cls: scoped ? scoped.className : '',
+    own: !!(meta && t && meta.getBoundingClientRect().top >= (t.top + t.bottom) / 2) };
+};
+
+/* The Overview in a look with its scoped limit card warned or critical, at each size, beside the same look's normal Overview:
+ * measured and judged as the widths step judges every view (English's record names nothing of these states but Night City's
+ * heading), and no card outside the scoped card's row taller than in the normal view by more than 0.5 px (only the row that
+ * holds the card grows). #main's heights of both, and whether the note moved, are kept (page_probe.json's scoped). */
+async function scopedView(browser, server, lang, look, state) {
+  const [severity, percent] = SCOPED_ROUTES[state];
+  const routes = async (page) => {
+    await page.route('**/api/state*', async (r) => {
+      try {
+        const res = await r.fetch();
+        if (res.status() !== 200) { return await r.fulfill({ response: res }); }
+        const body = await res.json();
+        ((body.state.usage && body.state.usage.limits) || []).filter((l) => l.kind === 'weekly_scoped').forEach((l) => {
+          Object.assign(l, { severity, percent, used_pct_of_weekly: percent });
+        });
+        return await r.fulfill({ response: res, body: JSON.stringify(body), headers: Object.assign({}, res.headers(), { etag: '' }) });
+      } catch (e) {
+        return undefined;                         // the page closed while the answer was on its way
+      }
+    });
+  };
+  result.scoped = result.scoped || {};
+  const plain = await openPage(browser, server, look, 'overview', { size: SIZES[0] });
+  const held = await openPage(browser, server, look, 'overview', { size: SIZES[0], routes });
+  try {
+    for (const size of SIZES) {
+      await resize(plain.page, size);
+      await resize(held.page, size);
+      const where = `widths/${lang}/${look}/${state}/overview/${sizeName(size)}`;
+      const m = await held.page.evaluate(CHECKS.measure, LISTS);
+      chipItems(m, lang, await held.page.evaluate(CHECKS.chips));
+      judgeWidths(where, lang, look, state, 'overview', size, m);
+      const was = await plain.page.evaluate(SCOPED_CARDS);
+      const now = await held.page.evaluate(SCOPED_CARDS);
+      if (!now.cls.includes(severity === 'warning' ? 'is-warn' : 'is-crit')) { fail(`${where}: the scoped card is not ${severity} (${now.cls})`); }
+      const row = now.cards['limit-scoped'].top;
+      const grown = Object.keys(now.cards).filter((k) => Math.abs(now.cards[k].top - row) > 0.5 && was.cards[k] && now.cards[k].h > was.cards[k].h + 0.5);
+      if (grown.length) {
+        fail(`${where}: a row the scoped card is not in grew with it: ${grown.map((k) => `${k} ${was.cards[k].h} -> ${now.cards[k].h}`).join(', ')}`);
+      }
+      result.scoped[where] = { main: now.main, normal: was.main, own: now.own, scoped: [was.cards['limit-scoped'].h, now.cards['limit-scoped'].h] };
+    }
+  } catch (e) {
+    fail(`widths/${lang}/${look}/${state}/overview: ${String(e).split('\n')[0]}`);
+  }
+  for (const v of [plain, held]) {
+    if (v.errors.length) { fail(`widths/${lang}/${look}/${state}/overview: page errors: ${v.errors.slice(0, 3).join(' | ')}`); }
+    await v.context.close();
+  }
+}
+
 // ── step layout: the Overview as English laid it out before #117 and #118 ───────────────────────────────────────────
 
 // tests/fixtures/overview_layout_english.json: English's Overview as the code at c07f51d laid it out in this browser (a copy
@@ -765,6 +869,20 @@ const LAYOUT_TOLERANCE = 1;                   // px a reading may be from the re
 // or a card's name, at '*' (all of the part) or a list of what in the card ('box', or a words key). Each must move by more
 // than LAYOUT_TOLERANCE in every view it names, or the step fails.
 const LAYOUT_CHANGED = [];
+// #118: Edgerun's surfaces note ("share, 7 days"), cut with "…" beside its title in the default window, moves under it, and
+// the card's two rows under it with it (the card's box and the grid's rows stay: the card had the room).
+LAYOUT_CHANGED.push({ looks: ['edgerun'], states: '*', sizes: ['1200x780'], part: 'surfaces',
+  at: ['div.nm-card-in:1>div.nm-card-t:1>span.nm-meta-t:2', 'div.nm-card-in:1>div.nm-mix:2>div.nm-mrow:1>span.k:1',
+    'div.nm-card-in:1>div.nm-mix:2>div.nm-mrow:1>span.v:3', 'div.nm-card-in:1>div.nm-mix:2>div.nm-mrow:2>span.k:1',
+    'div.nm-card-in:1>div.nm-mix:2>div.nm-mrow:2>span.v:3'], why: '#118: the surfaces note under its title' });
+// #117's critic, finding 2 (decided on #117: a taller card grows its own row, not every row): Night City's rows share the
+// grid's height by their proportions but each takes what its cards need, where fr rows grew every row by the row that needed
+// most. Where the window is too short for the grid (the banner states, and Edgerun's critical heading, 2 px taller), the
+// limit cards' row needs 6 px more than its share: it no longer stretches the cost row (by 9 to 11 px) and the last row (4 to
+// 5 px), so the page scrolls 14 to 16 px less, and Edgerun's critical Overview fits the default window (it scrolled 2 px).
+LAYOUT_CHANGED.push(...['main', 'grid', 'rows', 'cost', 'efficiency', 'models', 'surfaces', 'burn'].flatMap((part) => [
+  { looks: ['night_city', 'edgerun'], states: ['stale', 'status-offline'], sizes: ['1200x780'], part, at: '*', why: "#117's critic, finding 2: rows grow alone" },
+  { looks: ['edgerun'], states: ['critical'], sizes: ['1200x780'], part, at: '*', why: "#117's critic, finding 2: rows grow alone" }]));
 const layoutMade = {};
 
 /* One view's layout against the record's: every reading within LAYOUT_TOLERANCE and the words' lines equal, nothing the
@@ -1587,6 +1705,70 @@ function writeSidebarRecord() {
   console.log('sidebar record written: ' + file + ' (' + keys.length + ' views)');
 }
 
+// #118 (#117's critic, finding 3): the Overview with every report held back 5 s, at each size. A card's note that moves to or
+// from a line of its own when its report lands (the cost card's "At list prices", then the billing cycle's dates) grows or
+// shrinks its card and drops or lifts every card below it. Each card's note, its line, and its top and height, as the page
+// shows them.
+const OVERVIEW_NOTES = () => {
+  const cards = {};
+  document.querySelectorAll('#main .nm-grid > [data-card]').forEach((card) => {
+    const b = card.getBoundingClientRect();
+    const meta = card.querySelector(':scope > .nm-card-in > .nm-card-t > .nm-meta-t');
+    const title = card.querySelector(':scope > .nm-card-in > .nm-card-t > :is(.nm-ttl, .nm-tag)');
+    const t = title && title.getBoundingClientRect();
+    cards[card.getAttribute('data-card')] = { top: +b.top.toFixed(1), h: +b.height.toFixed(1), note: meta ? meta.textContent : null,
+      own: !!(meta && t && meta.getBoundingClientRect().top >= (t.top + t.bottom) / 2) };
+  });
+  return cards;
+};
+
+// The looks whose Overview notes #118 moves under their titles (Gates moved its own before it, and its sheet is not #118's).
+const OVERVIEW_NOTE_LOOKS = ['nostromo', 'night_city', 'edgerun'];
+
+/* The Overview in a look, at each size, read while its reports are held and again once they land: in OVERVIEW_NOTE_LOOKS no
+ * card's note moves to or from a line of its own. A card whose height changes all the same, and Gates' notes, are notes, not
+ * failures (the code at c07f51d already changed heights in Nostromo's and Gates' default window: the held cost card's
+ * placeholder); the readings are kept (page_probe.json's shift). */
+async function shiftOverviewLook(browser, server, lang, look) {
+  for (const size of SIZES) {
+    const where = `shift/${lang}/${look}/overview/${sizeName(size)}`;
+    const routes = async (page) => {
+      await page.route('**/api/analytics/**', async (r) => {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        try { await r.continue(); } catch (e) { /* the page closed while the answer was held */ }
+      });
+    };
+    const { context, page, errors } = await openPage(browser, server, look, 'overview', { size, routes, wait: false });
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#main .nm-grid > [data-card]').length > 0, null, { timeout: 30000 });
+      await page.waitForTimeout(1500);
+      const before = await page.evaluate(OVERVIEW_NOTES);
+      const cost = before.cost ? before.cost.note : null;
+      const landed = await page.waitForFunction((was) => {
+        const meta = document.querySelector('#main .nm-grid > [data-card="cost"] > .nm-card-in > .nm-card-t > .nm-meta-t');
+        return !!meta && meta.textContent !== was;
+      }, cost, { timeout: 30000 }).then(() => true, () => false);
+      await page.waitForTimeout(1500);
+      const after = await page.evaluate(OVERVIEW_NOTES);
+      result.shift[where] = { before, after, landed };
+      if (!landed) { fail(`${where}: the cost card's note did not change when its report landed (still "${cost}")`); }
+      for (const key of Object.keys(before)) {
+        const was = before[key], now = after[key];
+        if (!now) { fail(`${where}: the card ${key} went`); continue; }
+        if (was.note !== null && was.own !== now.own) {
+          const said = `${where}: ${key}'s note moves ${was.own ? 'up beside' : 'under'} its title when its report lands ("${was.note}" -> "${now.note}")`;
+          if (OVERVIEW_NOTE_LOOKS.includes(look)) { fail(said); } else { notes.push(said); }
+        }
+        if (Math.abs(was.h - now.h) > 1) { notes.push(`${where}: ${key} ${was.h} -> ${now.h} px when its report lands`); }
+      }
+    } catch (e) {
+      fail(`${where}: ${String(e).split('\n')[0]}`);
+    }
+    if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+    await context.close();
+  }
+}
+
 // ── step header: the header's one row at every width, with every link word ───────────────────────────────────────────
 
 // Where the data age cannot be read at all today: the header hides it and the sidebar's health box (its UPDATED row) is
@@ -2351,6 +2533,66 @@ async function motionView(browser, server, lang, look, hash, w, where) {
   await context.close();
 }
 
+// #118 (#117's critic, finding 9): the Overview's rows grow with their cards, so a note that hopped between lines while
+// Nostromo's entrance types it (its cursor adds 0.04 em) would move every card below it for as long as the typing lasts.
+// Before the page's scripts: on every frame of the entrance (#main.fx-run) in which no card but the burn card waits for its
+// report, each Overview card's height is read; the least and the most of each are kept when the entrance ends.
+const HEIGHTS_WATCH = () => {
+  window.__fxHeights = null;
+  const seen = {};
+  let frames = 0;
+  let began = false;
+  const tick = () => {
+    const main = document.getElementById('main');
+    const grid = main && main.querySelector('.nm-grid');
+    if (main && grid && main.classList.contains('fx-run')) {
+      began = true;
+      const waiting = [...grid.querySelectorAll('[data-pending], .nm-card[data-state=pending]')].some((el) => !el.closest('[data-card="burn"]'));
+      if (!waiting) {
+        frames += 1;
+        grid.querySelectorAll(':scope > [data-card]').forEach((card) => {
+          const h = card.getBoundingClientRect().height;
+          const s = seen[card.getAttribute('data-card')] = seen[card.getAttribute('data-card')] || [h, h];
+          s[0] = Math.min(s[0], h);
+          s[1] = Math.max(s[1], h);
+        });
+      }
+    } else if (began) {
+      window.__fxHeights = { frames, cards: seen };
+      return;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+};
+
+/* The Overview's entrance in a look that animates one (ANIMATED), with motion, at each size: every card's height through the
+ * entrance within 0.5 px of where it settles, and some frame read with every report in. */
+async function motionHeightsLook(browser, server, lang, look) {
+  if (!ANIMATED[LOOK[look].settings.theme_id]) { return; }
+  result.motionHeights = result.motionHeights || {};
+  for (const size of SIZES) {
+    const where = `motion/${lang}/${look}/overview/${sizeName(size)}/heights`;
+    const { context, page, errors } = await openPage(browser, server, look, 'overview', { size, reduced: false, wait: false, init: [HEIGHTS_WATCH] });
+    try {
+      await page.waitForFunction(() => !!window.__fxHeights, null, { timeout: 30000 });
+      await page.waitForTimeout(1200);
+      const read = await page.evaluate(() => window.__fxHeights);
+      const settled = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#main .nm-grid > [data-card]')].map((c) => [c.getAttribute('data-card'), c.getBoundingClientRect().height])));
+      if (!read.frames) { fail(`${where}: no frame of the entrance was read with every report in`); }
+      for (const [card, [least, most]] of Object.entries(read.cards)) {
+        const off = Math.max(Math.abs(most - settled[card]), Math.abs(least - settled[card]));
+        if (off > 0.5) { fail(`${where}: ${card} is ${least.toFixed(1)} to ${most.toFixed(1)} px tall during the entrance, ${settled[card].toFixed(1)} once settled`); }
+      }
+      result.motionHeights[where] = { frames: read.frames, cards: read.cards, settled };
+    } catch (e) {
+      fail(`${where}: ${String(e).split('\n')[0]}`);
+    }
+    if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+    await context.close();
+  }
+}
+
 // ── #100: Settings, About and the sign-in help ───────────────────────────────────────────────────────────────────────
 
 // The page's clipboard (openPage's opts.clipboard), before the page's own scripts: as a forms case of tests/page_words.js has
@@ -2370,7 +2612,7 @@ const FORMS_KEPT = { settings: '*', about: '*', overview: [] };
 // answers it (--worlds forms:<name>): what the scenarios never draw, with the longest data each part holds (the guard's states,
 // every setup answer with its paths and commands, the status line and the lines under a field, About's supporters list in
 // each answer) and the sign-in help with its buttons pressed. The help's cases are shown on Limits, not Overview, where they
-// were recorded: Overview's own English entries are #117's and #118's, and the help is one function on every page.
+// were recorded: Overview's own English entries are #117's (and were #118's), and the help is one function on every page.
 const FORM_WIDTH_CASES = ['live', 'dev-instance', 'themes-pending', 'plan-unknown', 'poll-odd', 'quiet-on', 'alerts-off', 'levels-none',
   'levels-five', 'guard-off', 'guard-lost', 'guard-armed-no-caps', 'guard-armed-three-caps', 'guard-watching-many', 'guard-watching-odd',
   'guard-holding', 'guard-holding-weekly', 'guard-holding-agents', 'guard-holding-odd', 'guard-resume-failed', 'setup-partial',
@@ -2867,8 +3109,9 @@ const WORD_TOLERANCE = 0.5;                  // px a word may run past its room 
 // The CSS words each look draws (by WORD_HOSTS' names), which the step must find drawn somewhere in its views.
 const WORDS_DRAWN = { nostromo: ['chart'], night_city: ['chip', 'active', 'update', 'brand', 'nav-top', 'nav-bottom', 'error', 'chart'] };
 WORDS_DRAWN.edgerun = WORDS_DRAWN.night_city;
-// The looks whose warning and critical cards on a page grid (Limits) draw a chip after the name: some view must read one
-// with its note (metaRows()), and the boots whose heading is written long outside English (catchBoot's stress).
+// The looks whose warning and critical cards on a page grid (Limits) and on the Overview (#118) draw a chip after the name:
+// some view of each page must read one with its note (metaRows()), and the boots whose heading is written long outside
+// English (catchBoot's stress).
 const NOTE_ROWS = ['night_city', 'edgerun'];
 
 /* A look's boot in a language at a size: the page opened afresh with motion (a new session: the boot is due) and catchBoot()
@@ -2945,6 +3188,7 @@ async function wordsView(browser, server, lang, look, state, hash, opts, seen) {
       const rows = await page.evaluate(CHECKS.metaRows);
       rows.forEach((row) => {
         (seen[look] = seen[look] || new Set()).add('note row');
+        if (hash === 'overview') { seen[look].add('note row on the Overview'); }          // #118
         if (lang !== 'en' && !row.own) {
           fail(`${where}: ${row.at}'s note sits beside its name (${row.by} px from its foot; it takes a line of its own)`);
         }
@@ -2983,10 +3227,11 @@ async function wordsLook(browser, server, lang, look, scenario, seen) {
 }
 
 /* Each look that draws CSS words drew every one of them in some view of the step, and a look of NOTE_ROWS showed a warning or
- * critical card of a page grid with its note ('note row', metaRows()). */
+ * critical card of a page grid with its note ('note row', metaRows()), and one of the Overview (#118). */
 function judgeWordsSeen(lang, seen) {
   LOOKS.filter((look) => WORDS_DRAWN[look]).forEach((look) => {
-    const want = WORDS_DRAWN[look].concat(NOTE_ROWS.includes(look) ? ['note row'] : []);
+    const notes = NOTE_ROWS.includes(look) ? ['note row', ...(PAGES.includes('overview') ? ['note row on the Overview'] : [])] : [];
+    const want = WORDS_DRAWN[look].concat(notes);
     const missing = want.filter((word) => !(seen[look] && seen[look].has(word)));
     if (missing.length) { fail(`words/${lang}/${look}: never drawn in the step's views: ${missing.join(', ')}`); }
   });
@@ -3431,6 +3676,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
               if (scenario === 'normal') {
                 for (const state of ROUTED) { await widthsView(browser, server, lang, look, state, true); }
                 await formsWidthsLook(browser, server, lang, look, 'normal');           // #100
+                if (PAGES.includes('overview') && SCOPED_LOOKS.includes(look)) { for (const state of SCOPED_STATES) { await scopedView(browser, server, lang, look, state); } }    // #118
               }
               console.log('widths', lang, scenario, look, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
             }
@@ -3476,8 +3722,10 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
               }
             }
             if (STEPS.includes('motion') && lang !== 'pseudo') { await motionLook(browser, server, lang, look); }
+            if (STEPS.includes('motion') && lang !== 'pseudo' && PAGES.includes('overview')) { await motionHeightsLook(browser, server, lang, look); }    // #118
             if (STEPS.includes('charts')) { await chartsLook(browser, server, lang, look); }
             if (STEPS.includes('shift') && lang !== 'fr' && STATS_PAGES.includes('cost')) { await shiftLook(browser, server, lang, look); }
+            if (STEPS.includes('shift') && lang !== 'fr' && PAGES.includes('overview')) { await shiftOverviewLook(browser, server, lang, look); }    // #118
             console.log('steps', lang, look, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
           }
         } finally {

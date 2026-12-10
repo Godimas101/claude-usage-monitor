@@ -2130,17 +2130,17 @@
   }
 
   /* The attributes of an Overview card's meta (its subtitle, .nm-meta-t): its line's, and its whole text in a title, in every
-   * language (Chris on #98, 2026-11-27: a cut subtitle can be read). English's own rule cuts a meta with "…" where its row
-   * has no room (#118 moves it under the title instead); outside English the Overview's rows keep their height, so a meta
-   * longer than its room is cut there too (#98's owner question 1: a designed cut), its whole text in the element, in this
-   * title and in the card's name (cardName). In every look the title is the words the subtitle shows. */
+   * language (Chris on #98, 2026-11-27: a cut subtitle can be read). No look cuts a meta now: since #118 one too long for its
+   * title's line moves under it, in every language, and the card grows. The title stays (approved markup), and outside
+   * English the card's name reads the meta too (cardName). In every look the title is the words the subtitle shows. */
   function metaAttrs(line) {
     var text = lineText(line);
     return lineAttrs(line) + (text ? ' title="' + esc(text) + '"' : "");
   }
 
-  /* The attributes of a limit card's pace chip, which the Overview may cut outside English (the other designed cut): its
-   * word in its title there, and in the card's name (cardName). English keeps its markup. */
+  /* The attributes of a limit card's pace chip, which Nostromo's Overview may cut outside English (its designed cut: the chip's
+   * word keeps one line in the facts column beside the figure): its word in its title there, and in the card's name
+   * (cardName). English keeps its markup. */
   function cutAttrs(line) {
     var text = lineText(line);
     return lineAttrs(line) + (I18N.language !== "en" && text ? ' title="' + esc(text) + '"' : "");
@@ -2158,8 +2158,8 @@
   }
 
   /* The name (aria-label) of an Overview card with a meta: the card's own name, and outside English the meta's whole text with
-   * it (overview.card.name), and a limit card's chip word (overview.card.name_chip), since the Overview may cut them. English
-   * keeps the card's own name. */
+   * it (overview.card.name), and a limit card's chip word (overview.card.name_chip), which Nostromo may cut. English keeps
+   * the card's own name. */
   function cardName(name, meta, chip) {
     var text = lineText(meta);
     if (I18N.language === "en" || !text) {

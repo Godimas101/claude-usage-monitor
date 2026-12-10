@@ -5410,7 +5410,7 @@ def test_overview_cards_never_clip_their_content_in_the_real_web_view(tmp_path: 
 
 # What the real-web-view tests read from the page: the same functions tests/browser/page_probe.js (their headless stand-in)
 # uses. English's own overflows, made from an English run of the stand-in, each kept by the owner's decision it names (#98:
-# Night City's heading decided, the cut subtitles until #118, Nostromo's facts until #117); the page-words record of
+# Night City's heading decided, Nostromo's facts until #117; #118 moved the cut subtitles under their titles); the page-words record of
 # today's English (#98); #97's update lines.
 PAGE_CHECKS = Path(__file__).resolve().parent / "browser" / "page_checks.js"
 OVERFLOW_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_overflow_english.json"
@@ -5422,16 +5422,15 @@ LOOKS_98 = {"nostromo": "nostromo/amber", "night_city": "night_city/blackwall", 
 CAPS_LOOKS = frozenset({"nostromo", "night_city", "edgerun"})       # the looks that set these words in capitals by CSS
 OVERFLOW_SIZES = [[1200, 780], [1060, 640], [720, 480]]              # outer sizes; at 1060 Gates' nav column is 232 px
 DEFAULT_SIZE = "1200x780"                                            # the default window
-# Outside English, the designed cuts (#98's owner question 1, decided on #98): where a row's height is fixed a look may cut a
-# text with an ellipsis, its whole text kept in the element, in its title and in an ancestor's aria-label. The same list as
+# Outside English, the designed cuts (#98's owner question 1, decided on #98): where a row keeps one line by design a look may
+# cut a text with an ellipsis, its whole text kept in the element, in its title and in an ancestor's aria-label (#118 took the
+# Overview's card metas out: they move under their titles, as the Overview's rows grow). The same list as
 # tests/browser/page_checks.js's DESIGNED_CUTS, which measure() reads in the page to mark each cut
 # (test_the_designed_cuts_are_page_checks_own holds them equal); overflow_problems holds each cut to the rules.
 DESIGNED_CUTS = [
-    {"id": "overview-meta", "sel": "#main .nm-grid .nm-card-t:not(.nm-chart-t) > .nm-meta-t", "looks": ["nostromo", "night_city", "edgerun"],
-     "why": "an Overview card's meta: the Overview's rows keep their height, and the meta describes the card; it is not data"},
     {"id": "overview-chip", "sel": "#main .nm-grid .nm-row2 > .nm-facts > .nm-chip", "looks": ["nostromo"],
-     "why": "a limit card's pace chip on the Overview: its facts column beside the figure has no more room, and the pace line under "
-            "it says the same in a sentence"},
+     "why": "a limit card's pace chip on the Overview: its word keeps one line, its facts column beside the figure has no more "
+            "room, and the pace line under it says the same in a sentence"},
     # #99's critic 17: data, not words. Its rule is the data's own (cut_problem): not a catalog string, whole in the cell's title
     {"id": "data-cell", "sel": "#main .nm-table td.nm-trunc", "looks": ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"],
      "data": True,
@@ -5801,10 +5800,10 @@ def known_match(known: list[dict[str, Any]], item: dict[str, Any], page: str, si
 def cut_problem(item: dict[str, Any], look: str, lang: str, page: str, size: str) -> str | None:
     """Why an element cut with a visible ellipsis outside English (measure()'s cut) is not a designed cut that passes, or None
     when it is one: in DESIGNED_CUTS and in one of its looks, its text a whole catalog string (no script cut it), its title
-    that text, an ancestor's aria-label holding it, and in a real language never in the default window but where its words
-    are English's (a key the language has no words for yet, lang en) and English's record names the same cut there. A data
-    cut (#99: a name the report gave, in a table cell) passes at any size in any language when its text is no catalog string
-    and its title holds that text whole."""
+    that text, an ancestor's aria-label holding it, and in a real language never in the default window (#108), English's
+    words standing in included (since #118 English's record names no cut there to stand in for). A data cut (#99: a name the
+    report gave, in a table cell) passes at any size in any language when its text is no catalog string and its title holds
+    that text whole."""
     cut = item["cut"]
     designed = next((d for d in DESIGNED_CUTS if d["id"] == cut["designed"]), None)
     if designed is None:
@@ -5825,22 +5824,9 @@ def cut_problem(item: dict[str, Any], look: str, lang: str, page: str, size: str
         return f"a designed cut ({designed['id']}) without its whole text in its title (title {cut['title']!r})"
     if not cut["named"]:
         return f"a designed cut ({designed['id']}) whose whole text is in no ancestor's aria-label"
-    if lang != "pseudo" and size == DEFAULT_SIZE and not (cut.get("lang") == "en" and known_match(overflow_known(look, "en"), item, page, size)):
+    if lang != "pseudo" and size == DEFAULT_SIZE:
         return f"a designed cut ({designed['id']}) in a real language in the default window"
     return None
-
-
-def english_subtitle_cut(item: dict[str, Any], look: str) -> bool:
-    """Whether ``item`` is an English Overview card subtitle cut with an ellipsis in a look that cuts it, its whole text a
-    catalog string and in its title (Chris's tooltip, #98, 2026-11-27): #118's to remove (approved 2026-11-27), so it passes
-    at any width. How far such a cut runs hangs on the renderer's glyph metrics: WebView2 cuts Night City's English subtitles
-    wider than the headless stand-in measured them (even "share, 7 days" in the default window), so the record's widths
-    cannot pin them."""
-    cut = item.get("cut")
-    if not cut or cut.get("designed") != "overview-meta":
-        return False
-    designed = next(d for d in DESIGNED_CUTS if d["id"] == "overview-meta")
-    return look in designed["looks"] and bool(cut.get("catalog")) and cut.get("title") == cut.get("full")
 
 
 def chip_problems(chip: dict[str, Any], lang: str) -> list[str]:
@@ -5867,8 +5853,8 @@ def overflow_problems(look: str, lang: str, results: list[dict[str, Any]]) -> li
     glyph metrics); and each chip chips() reads that chip_problems fails, in every language. Outside English (#98's owner
     question 1, as decided): a cut with an ellipsis that is not a designed cut passing cut_problem's rules, an ellipsis set
     on a nav tab, the header's link words, a sentence line or a figure (measure()'s styled), and a meter's bar under
-    BAR_FLOOR. In English an Overview subtitle cut with its whole text in its title passes at any width (#118's;
-    english_subtitle_cut), while the record still pins every other English overflow and asks for each known one."""
+    BAR_FLOOR. Since #118 an English Overview subtitle cut is no exception: English cuts none (they move under their titles),
+    so one fails as anything else the record does not name, at any width and in WebView2 too."""
     known = overflow_known(look, lang)
     problems = []
     for result in results:
@@ -5878,8 +5864,6 @@ def overflow_problems(look: str, lang: str, results: list[dict[str, Any]]) -> li
         if not result.get("settled", True):
             problems.append(f"{page} {size}: the page did not settle")
         for item in measured["over"]:
-            if lang == "en" and english_subtitle_cut(item, look):
-                continue   # #118's, at any width (english_subtitle_cut)
             past = item["sw"] - item["cw"] if item["kind"] == "wide" and "by" not in item else item.get("by")   # a cut under a px: by
             match = known_match(known, item, page, size)
             if match is None and lang != "en" and item.get("cut"):
@@ -5912,8 +5896,9 @@ def test_the_designed_cuts_are_page_checks_own() -> None:
     """DESIGNED_CUTS, BAR_FLOOR and CHART_TOLERANCE here are tests/browser/page_checks.js's, which measure() and chartText()
     read in the page (the stand-in and the real web view), and so are CAPS_STATE_BOUND and CAPS_STATE_BOUND_STATS, the
     selectors the stand-in's caps step and stats_caps_problems let a page show none of: each cut names its elements, the
-    looks that cut them (by the records' names) and why. #98's two are words, in the looks that set them in capitals; #99's
-    data cut (critic 17) is a table's data cell, in every look, the one cut marked data."""
+    looks that cut them (by the records' names) and why. #98's one left is words (Nostromo's pace chip; #118 took the
+    Overview's card metas out), in the look that sets it in capitals; #99's data cut (critic 17) is a table's data cell, in
+    every look, the one cut marked data."""
     source = PAGE_CHECKS.read_text(encoding="utf-8")
     listed = re.search(r"^var DESIGNED_CUTS = (\[.*?^\]);$", source, re.S | re.M)
     assert listed and json.loads(listed.group(1)) == DESIGNED_CUTS
@@ -5928,19 +5913,21 @@ def test_the_designed_cuts_are_page_checks_own() -> None:
         else:
             assert set(cut) == {"id", "sel", "looks", "why"} and set(cut["looks"]) <= CAPS_LOOKS, cut
     assert [cut["id"] for cut in DESIGNED_CUTS if cut.get("data")] == ["data-cell"]
+    assert [cut["id"] for cut in DESIGNED_CUTS] == ["overview-chip", "data-cell"]             # #118: no Overview meta is cut
 
 
 def test_the_overflow_judge_holds_the_designed_cuts_to_their_rules() -> None:
     """#98's owner question 1, as decided: outside English an element cut with an ellipsis passes only as a designed cut, in
     one of its looks, with its text a whole catalog string, its title that text and an ancestor's aria-label holding it; in
-    a real language never in the default window but where English's own cut shows through a key the language has no words
-    for yet. Any other ellipsis fails (one on a nav tab says so), an ellipsis set on a never-cut element fails, and so does
-    a meter's bar under BAR_FLOOR. English is judged by its record, but an Overview subtitle cut with its whole text in its
-    title, which passes at any width (#118's; english_subtitle_cut)."""
-    at = "section#models.nm-card[data-card=models]>div.nm-card-in>div.nm-card-t>span.nm-meta-t"
-    cut = {"designed": "overview-meta", "role": None, "full": "[ŞHÁRÉ ÖF ÇÖŞT ıİğ]", "title": "[ŞHÁRÉ ÖF ÇÖŞT ıİğ]", "named": True,
+    a real language never in the default window, English's words standing in included (#118: English's record names no cut
+    there to stand in for). Any other ellipsis fails (one on a nav tab says so, and since #118 an Overview card's meta, which
+    moves under its title), an ellipsis set on a never-cut element fails, and so does a meter's bar under BAR_FLOOR. English
+    is judged by its record alone: an English Overview subtitle cut fails at any width, its whole text in its title or not
+    (#118 removed english_subtitle_cut, which passed one)."""
+    at = "section.nm-card[data-card=limit-weekly][data-limit=weekly_all]>div.nm-card-in>div.nm-row2>div.nm-facts>span.nm-chip"
+    cut = {"designed": "overview-chip", "role": None, "full": "[ÁHÉÁD ÖF PÁÇÉ ıİğ]", "title": "[ÁHÉÁD ÖF PÁÇÉ ıİğ]", "named": True,
            "catalog": True, "lang": None}
-    item = {"kind": "wide", "at": at, "sw": 140, "cw": 90, "text": "[ŞHÁRÉ ÖF", "cut": cut}
+    item = {"kind": "wide", "at": at, "sw": 140, "cw": 90, "text": "[ÁHÉÁD ÖF", "cut": cut}
 
     def judge(look: str = "nostromo", lang: str = "pseudo", size: list[int] | None = None, page: str = "overview",
               **changes: Any) -> list[str]:
@@ -5951,30 +5938,35 @@ def test_the_overflow_judge_holds_the_designed_cuts_to_their_rules() -> None:
     def one(problems: list[str], words: str) -> bool:
         return len(problems) == 1 and words in problems[0]
 
-    assert one(judge(title=None), "in its title") and one(judge(title="[ŞHÁRÉ ÖF"), "in its title")
+    assert one(judge(title=None), "in its title") and one(judge(title="[ÁHÉÁD ÖF"), "in its title")
     assert one(judge(named=False), "aria-label")
     assert one(judge(catalog=False), "catalog")
-    assert one(judge(look="gates-dark"), "a look that does not cut it")
+    assert one(judge(look="night_city"), "a look that does not cut it")
     assert one(judge(designed=None, role="nav tab"), "DESIGNED_CUTS (on a nav tab)")
     assert one(judge(lang="fr", size=[1200, 780]), "default window")
-    # English's own cut through a fallback: Edgerun's surfaces meta, which English's record names in the default window
-    surfaces = next(k for k in json.loads(OVERFLOW_RECORD.read_text(encoding="utf-8"))["known"]
-                    if k["why"] == "ellipsis" and k["sizes"] == [DEFAULT_SIZE])
-    english = {"kind": "wide", "at": surfaces["at"], "sw": 100, "cw": 90,
-               "cut": dict(cut, full="share, 7 days", title="share, 7 days", lang="en")}
-    shown = {"page": "overview", "size": [1200, 780], "measured": {"over": [english], "styled": [], "bars": []}}
-    assert overflow_problems("edgerun", "fr", [shown]) == []
-    assert overflow_problems("edgerun", "fr", [dict(shown, measured={"over": [dict(english, cut=dict(english["cut"], lang="fr"))]})])
-    assert overflow_problems("nostromo", "fr", [shown])
-    # English: an Overview subtitle cut is #118's at any width while its whole text is in its title (WebView2 cuts Night
-    # City's wider than the stand-in measured); without that title, or on another element, English's record decides
-    en_cut = dict(cut, full="share of cost, cycle", title="share of cost, cycle", named=False, lang="en")
-    def english(look: str = "nostromo", **changes: Any) -> list[str]:
-        over = [dict(item, sw=150, cw=90, text="SHARE OF CO", cut=dict(en_cut, **changes))]
-        return overflow_problems(look, "en", [{"page": "overview", "size": [1200, 780], "measured": {"over": over, "styled": [], "bars": []}}])
-    assert english() == []
-    assert one(english(title=None), "SHARE OF CO") and one(english(designed="overview-chip"), "SHARE OF CO")
-    assert one(english(look="gates-dark"), "SHARE OF CO")
+    # English's words standing in a real language pass no default-window cut: English's record names none to stand in for
+    standing = {"over": [dict(item, cut=dict(cut, lang="en"))], "styled": [], "bars": []}
+    assert one(overflow_problems("nostromo", "fr", [{"page": "overview", "size": [1200, 780], "measured": standing}]), "default window")
+    # #118: an Overview card's meta is no designed cut (measure() marks it none): a pseudo-locale or French one fails
+    meta_at = "section.nm-card[data-card=surfaces]>div.nm-card-in>div.nm-card-t>span.nm-meta-t"
+    meta = {"kind": "wide", "at": meta_at, "sw": 100, "cw": 90,
+            "cut": dict(cut, designed=None, full="share, 7 days", title="share, 7 days", lang="en")}
+    shown = {"page": "overview", "size": [1200, 780], "measured": {"over": [meta], "styled": [], "bars": []}}
+    for look in ("nostromo", "night_city", "edgerun"):
+        assert one(overflow_problems(look, "fr", [shown]), "not in DESIGNED_CUTS"), look
+        assert one(overflow_problems(look, "pseudo", [dict(shown, size=[1060, 640])]), "not in DESIGNED_CUTS"), look
+    # English: an Overview subtitle cut fails at any width, whether its whole text is in its title or not (WebView2 once cut
+    # Night City's wider than the stand-in measured, so english_subtitle_cut passed them all; #118 moves them instead)
+    en_cut = dict(cut, designed=None, full="share of cost, cycle", title="share of cost, cycle", named=False, lang="en")
+    heading = next(k for k in json.loads(OVERFLOW_RECORD.read_text(encoding="utf-8"))["known"] if k["why"] == "heading" and k["page"] == "overview")
+    def english(look: str = "nostromo", size: list[int] | None = None, **changes: Any) -> list[str]:
+        over = [dict(item, at=meta_at, sw=150, cw=90, text="SHARE OF CO", cut=dict(en_cut, **changes))]
+        if look in heading["looks"]:                    # Night City's known heading, which every view of its must measure
+            over.append({"kind": heading["kind"], "at": heading["at"], "sw": 100 + heading["by"], "cw": 100})
+        return overflow_problems(look, "en", [{"page": "overview", "size": size or [1200, 780], "measured": {"over": over, "styled": [], "bars": []}}])
+    for look in ("nostromo", "night_city", "edgerun"):
+        assert one(english(look), "SHARE OF CO") and one(english(look, title=None), "SHARE OF CO"), look
+        assert one(english(look, size=[1060, 640]), "SHARE OF CO"), look
     # never cut, and the meter's bar
     styled = {"over": [], "styled": [{"at": "li>a", "role": "nav tab"}], "bars": [{"at": "div.nm-meter", "widths": [90, 90]}]}
     found = overflow_problems("night_city", "pseudo", [{"page": "limits", "size": [720, 480], "measured": styled}])
@@ -6072,32 +6064,31 @@ def test_the_overflow_record_names_englishs_own_and_no_other_language_has_any() 
     """OVERFLOW_RECORD names each of English's overflows with its look, page, size, element and width, by what it is, and the
     owner's decision that keeps it (owner), as Chris made them on #98 (owner question 3 on 2026-11-26, then all of them looked
     at one by one on 2026-11-27): Night City's heading (its slanted cursor, 3 px past the heading's box, nothing cut; both
-    pages, every size) "decided, kept (Chris 2026-11-26)"; every Overview card subtitle cut with the theme's ellipsis
-    (Edgerun's surfaces meta in the default window, the others at 1060 x 640, two of them by less than a px, which the
-    record names since #98's second review) "kept until #118 (approved 2026-11-27) moves the subtitle under the title"; the six entries of Nostromo's facts cut at 1060 x 640 (its warning and critical scenarios,
-    never the normal one) "kept until #117". Since #99 the statistics pages' (plan 99's section 5): Night City's heading on
+    pages, every size) "decided, kept (Chris 2026-11-26)"; the six entries of Nostromo's facts cut at 1060 x 640 (its
+    warning and critical scenarios, never the normal one) "kept until #117". #118 (approved 2026-11-27) moved every Overview
+    card subtitle English cut with the theme's ellipsis under its title and took their 13 entries out (Edgerun's surfaces
+    meta in the default window, the others at 1060 x 640, two of them by less than a px): no subtitle, and nothing of the
+    Overview in the default window but Night City's heading. Since #99 the statistics pages' (plan 99's section 5): Night City's heading on
     Cost & value (4 px), Efficiency and History (3 px), the same decision; and Nostromo's top sessions title cut at 720 x 480
     (why data: a name the report gave, owner the designed data-cell cut, whole in the cell's title). Since #100 Settings' and
     About's: Night City's heading on each (3 px), the same decision, and nothing else. The record keeps them so
-    English does not change until those tickets land. The judge passes a known one in English, fails it 2 px further, fails
+    English does not change until #117 lands. The judge passes a known one in English, fails it 2 px further, fails
     it in another language, fails anything it does not name, and judges a cut under a px (measure()'s by) by how far it runs
     past."""
     record = json.loads(OVERFLOW_RECORD.read_text(encoding="utf-8"))
-    owners = {"heading": "decided, kept (Chris 2026-11-26)",
-              "ellipsis": "kept until #118 (approved 2026-11-27) moves the subtitle under the title", "find": "kept until #117",
+    owners = {"heading": "decided, kept (Chris 2026-11-26)", "find": "kept until #117",
               "data": "designed: a name the report gave, cut where its table has no room, whole in the cell's title (#99's data-cell)"}
     assert {k["why"] for k in record["known"]} == set(owners)
-    assert [sum(k["why"] == why for k in record["known"]) for why in ("heading", "ellipsis", "find", "data")] == [7, 13, 6, 1]
-    # the two cuts under a px that #98's second review's measure sees (by to 0.1 px), both at 1060 x 640
-    assert sorted((k["looks"], k["at"].split(">")[0], k["by"]) for k in record["known"] if k["by"] < 1) == [
-        (["edgerun"], "section#efficiency.nm-card[data-card=efficiency]", 0.2), (["night_city"], "section#models.nm-card[data-card=models]", 0.6)]
+    assert [sum(k["why"] == why for k in record["known"]) for why in ("heading", "ellipsis", "find", "data")] == [7, 0, 6, 1]
+    # #118 took out the two cuts under a px (both subtitles at 1060 x 640, 0.2 and 0.6 px) with the other eleven
+    assert not any(k["by"] < 1 for k in record["known"])
     assert "#117" in record["_about"] and "#118" in record["_about"] and "awaiting" not in record["_about"]
+    assert "#118 (2026-12) moved an Overview card subtitle that does not fit beside its title under it" in record["_about"]
     assert [(k["looks"], k["page"], k["sizes"], k["by"]) for k in record["known"] if k["why"] == "heading"] == [
         (["night_city", "edgerun"], page, ["1200x780", "1060x640", "720x480"], by)
         for page, by in (("limits", 3), ("overview", 3), ("cost", 4), ("efficiency", 3), ("history", 3), ("settings", 3), ("about", 3))]
-    default = [k for k in record["known"] if k["why"] not in ("heading", "data") and k["sizes"] != ["1060x640"]]
-    assert [(k["why"], k["looks"], k["sizes"]) for k in default] == [("ellipsis", ["edgerun"], [DEFAULT_SIZE])]
-    assert default[0]["at"].endswith("[data-card=surfaces]>div.nm-card-in>div.nm-card-t>span.nm-meta-t")
+    # nothing of the Overview in the default window but Night City's heading (#118: Edgerun's surfaces subtitle moved)
+    assert [k for k in record["known"] if k["why"] not in ("heading", "data") and k["sizes"] != ["1060x640"]] == []
     data = [k for k in record["known"] if k["why"] == "data"]
     assert [(k["looks"], k["page"], k["sizes"], k["by"]) for k in data] == [(["nostromo"], "cost", ["720x480"], 54)]
     assert data[0]["at"].endswith("td.nm-trunc") and "normal" in data[0]["states"] and "reports-failed" not in data[0]["states"]
@@ -6108,7 +6099,7 @@ def test_the_overflow_record_names_englishs_own_and_no_other_language_has_any() 
         assert k["why"] != "heading" or (k["at"].endswith("h1.nm-h1") and set(k["looks"]) <= {"night_city", "edgerun"}
                                          and k["by"] <= 4), k
         assert k["why"] != "data" or k["page"] == "cost", k
-        assert k["why"] != "ellipsis" or (k["at"].endswith("span.nm-meta-t") and k["page"] == "overview"), k
+        assert not k["at"].endswith("span.nm-meta-t"), k                  # #118: no card subtitle is cut in English
         assert k["why"] != "find" or (k["states"] != "*" and "normal" not in k["states"] and k["looks"] == ["nostromo"]), k
     heading = next(k for k in record["known"] if k["why"] == "heading")
     item = {"kind": heading["kind"], "at": heading["at"], "sw": 100 + heading["by"], "cw": 100}
@@ -6124,19 +6115,20 @@ def test_the_overflow_record_names_englishs_own_and_no_other_language_has_any() 
     assert overflow_problems(look, "en", [dict(result, measured={"over": [dict(fine, by=heading["by"] + 1.2)]})])
 
 
-def test_the_overflow_judge_asks_for_each_known_overflow_in_every_view_it_names() -> None:
+def test_the_overflow_judge_asks_for_each_known_overflow_in_every_view_it_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """#98's third review: in English each overflow OVERFLOW_RECORD names for a view (its look, the normal scenario, its page
     and size) must be measured there, or the record and the page have parted ways: a measure that stopped seeing a cut under
     a px (Night City's model-mix subtitle by 0.6 px at 1060 x 640) once failed nothing. A cut under a px is asked for at the
     record's device pixel ratio of 1 alone (measure()'s dpr), since at another display scaling it hangs on the glyph
     metrics; a whole-px one at any. An entry of another view (a scenario the test does not draw, another page or size) is
-    not asked for, and another language has no record to measure."""
-    known = json.loads(OVERFLOW_RECORD.read_text(encoding="utf-8"))["known"]
+    not asked for, and another language has no record to measure. Since #118 the record names no cut under a px (both were
+    Overview subtitles, which now move under their titles), so the judge's branch for one is held on a made-up record that
+    names the 0.6 px cut beside Night City's heading, as the record did before #118."""
     assert "dpr: devicePixelRatio," in PAGE_CHECKS.read_text(encoding="utf-8")       # measure() says the ratio it read at
 
     def as_recorded(look: str, page: str, size: str) -> list[dict[str, Any]]:
         items = []
-        for k in known:
+        for k in json.loads(OVERFLOW_RECORD.read_text(encoding="utf-8"))["known"]:
             if look in k["looks"] and k["page"] == page and size in k["sizes"] and (k["states"] == "*" or "normal" in k["states"]):
                 item: dict[str, Any] = {"kind": k["kind"], "at": k["at"], "text": k["why"]}
                 if k["kind"] == "wide" and k["by"] >= 1:
@@ -6152,8 +6144,29 @@ def test_the_overflow_judge_asks_for_each_known_overflow_in_every_view_it_names(
               dpr: float = 1, lang: str = "en") -> list[str]:
         return overflow_problems(look, lang, [{"page": page, "size": list(size), "measured": {"over": items, "dpr": dpr}}])
 
+    # the record: Night City's Overview at 1060 x 640 asks for its heading alone (#118 took its two subtitle cuts out)
     night = as_recorded("night_city", "overview", "1060x640")
-    assert sorted((i["text"], i.get("by", 1) < 1) for i in night) == [("ellipsis", False), ("ellipsis", True), ("heading", False)]
+    assert [i["text"] for i in night] == ["heading"] and judge("night_city", night) == [] and judge("night_city", night, dpr=1.25) == []
+    heading = night[0]
+    for dpr in (1, 1.25, 1.5):
+        found = judge("night_city", [], dpr=dpr)
+        assert len(found) == 1 and "known heading" in found[0], (dpr, found)
+    assert judge("night_city", [], lang="pseudo") == []
+    # other views: Night City's Limits asks for its heading alone; Nostromo's Overview asks for nothing in the normal scenario
+    # (#117's find is drawn in the warning and critical scenarios, and #118 took its three subtitles out), in no window
+    limits = as_recorded("night_city", "limits", "1060x640")
+    assert [i["at"] for i in limits] == [heading["at"]] and judge("night_city", limits, page="limits") == []
+    assert as_recorded("nostromo", "overview", "1060x640") == [] and judge("nostromo", []) == [] and judge("nostromo", [], size=(1200, 780)) == []
+    # a cut under a px, on a made-up record that names one beside the heading (as the record did before #118)
+    record = json.loads(OVERFLOW_RECORD.read_text(encoding="utf-8"))
+    fine_at = "section#models.nm-card[data-card=models]>div.nm-card-in>div.nm-card-t>span.nm-meta-t"
+    made_up = dict(record, known=record["known"] + [{"why": "ellipsis", "owner": "a made-up cut under a px", "looks": ["night_city"],
+                                                    "states": ["normal"], "page": "overview", "sizes": ["1060x640"], "kind": "wide",
+                                                    "at": fine_at, "by": 0.6}])
+    (tmp_path / "page_overflow_english.json").write_text(json.dumps(made_up), encoding="utf-8")
+    monkeypatch.setitem(globals(), "OVERFLOW_RECORD", tmp_path / "page_overflow_english.json")
+    night = as_recorded("night_city", "overview", "1060x640")
+    assert sorted((i["text"], i.get("by", 1) < 1) for i in night) == [("ellipsis", True), ("heading", False)]
     assert judge("night_city", night) == [] and judge("night_city", night, dpr=1.25) == []
     fine = next(i for i in night if i.get("by", 1) < 1)
     found = judge("night_city", [i for i in night if i is not fine])
@@ -6162,19 +6175,7 @@ def test_the_overflow_judge_asks_for_each_known_overflow_in_every_view_it_names(
     # the same element measured as another kind is not the record's overflow: it is one of its own, and the record's is missing
     found = judge("night_city", [dict(i, kind="tall") if i is fine else i for i in night])
     assert len(found) == 2 and sum("not measured" in p for p in found) == 1, found
-    heading = next(i for i in night if i["text"] == "heading")
-    for dpr in (1, 1.25, 1.5):
-        found = judge("night_city", [i for i in night if i is not heading], dpr=dpr)
-        assert len(found) == 1 and "known heading" in found[0], (dpr, found)
-    assert judge("night_city", [i for i in night if i is not heading and i is not fine], dpr=1.25) != []
-    assert judge("night_city", [], lang="pseudo") == []
-    # other views: Night City's Limits asks for its heading alone; Nostromo's find is drawn in the warning and critical
-    # scenarios, not the normal one; nothing of Nostromo's in the default window
-    limits = as_recorded("night_city", "limits", "1060x640")
-    assert [i["at"] for i in limits] == [heading["at"]] and judge("night_city", limits, page="limits") == []
-    nostromo = as_recorded("nostromo", "overview", "1060x640")
-    assert len(nostromo) == 3 and not any("nm-facts" in i["at"] for i in nostromo) and judge("nostromo", nostromo) == []
-    assert judge("nostromo", [], size=(1200, 780)) == [] and len(judge("nostromo", nostromo[1:])) == 1
+    assert judge("night_city", [i for i in night if i["text"] == "ellipsis"], dpr=1.25) != []
 
 
 # #117 and #118: English's Overview as the code at c07f51d laid it out, before either ticket changed its rows, in headless
@@ -6266,8 +6267,9 @@ def test_overview_and_limits_overflow_nothing_in_the_real_web_view(tmp_path: Pat
     its box. English has exactly its own known overflows (OVERFLOW_RECORD: none more than 1 px further, and since #98's
     third review each measured in every view it names, a cut under a px at a device pixel ratio of 1 alone). The
     pseudo-locale has none but the designed cuts
-    (#98's owner question 1, as decided: a longer line wraps, and an Overview card's meta or a limit card's chip may be cut
-    with an ellipsis, its whole text kept in the element, its title and the card's name), no ellipsis on a nav tab, the
+    (#98's owner question 1, as decided: a longer line wraps, and Nostromo's limit card chip may be cut with an ellipsis,
+    its whole text kept in the element, its title and the card's name; since #118 an Overview card's meta that does not fit
+    moves under its title, in English too, and a cut one fails), no ellipsis on a nav tab, the
     link's words, a sentence line or a figure, no nav tab over two lines, and no meter bar under BAR_FLOOR (overflow_problems).
     Measured in WebView2 by tests/browser/page_checks.js, which the headless stand-in (tests/browser/page_probe.js) runs too,
     with the page's clock and the dev server's held at NOW."""
@@ -7150,7 +7152,7 @@ GATES_STATUS_APPROVED = Path(__file__).resolve().parent / "fixtures" / "gates_st
 FORM_PAGES = ["settings", "about"]
 # What the overflow test measures, by the dev server's scenario: Settings and About in the normal scenario, Settings with the
 # guard holding, and the sign-in help on Limits with no sign-in, an expired one and a refused one (on Limits, not Overview:
-# Overview's own English entries are #117's and #118's, and the help is one function on every page).
+# Overview's own English entries are #117's (and were #118's), and the help is one function on every page).
 FORM_VIEWS = [("normal", ["settings", "about"]), ("guard", ["settings"]), ("no_login", ["limits"]), ("stale", ["limits"]),
               ("refused", ["limits"])]
 ACCENT_WIDTH = 86                                                    # each of Gates' colour buttons, px (page_checks.js's)
@@ -7927,8 +7929,9 @@ def boot_problems(look: str, lang: str, caught: dict[str, Any] | None) -> list[s
 def words_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[str]:
     """What the "words" mode found wrong: each boot (boot_problems); each CSS word drawn now whose widest word is wider than its
     room, whose host or box runs past (more than 1 px), or that takes more than one line where it keeps one (a chip, a plate);
-    a word ``look`` draws that no page showed (WORDS_SEEN); outside English a warning or critical card of a page grid whose
-    note sits beside its name and chip (metaRows: it takes a line of its own), or, in a look of WORDS_SEEN, no such card read;
+    a word ``look`` draws that no page showed (WORDS_SEEN); outside English a warning or critical card of a page grid (the
+    Overview's too since #118: metaRows reads it) whose note sits beside its name and chip (it takes a line of its own), or,
+    in a look of WORDS_SEEN, no such card read;
     and in English each word of the CSS words record read as drawn (readWords) not the record's, in its text or its
     text-transform."""
     problems: list[str] = []
@@ -8024,8 +8027,9 @@ def test_the_words_judges_find_what_they_should() -> None:
     """The judges of #101's real-web-view tests, without a window: a boot as the record has it, CSS words inside their rooms and
     the record's words as drawn pass; a boot not caught, another's, one run past or with other words, a word too wide, past its
     box or on two lines, a look's word never drawn and a word drawn in other capitals fail, each once. Outside English
-    night_city's heading written long on one line or past its room, or not written long, a card's note beside its name, and
-    no such card read fail, each once. A boot the page did not play under reduced motion is left out and the words are still
+    night_city's heading written long on one line or past its room, or not written long, a card's note beside its name (an
+    Overview limit card's, as metaRows reads the Overview since #118), and no such card read fail, each once. A boot the
+    page did not play under reduced motion is left out and the words are still
     judged (boots_played). The tooltip judge passes a dated tip shown in Gates' case and fails one that shows its label's
     capitals or another date's words; the one-case judge fails a capital month."""
     boots = json.loads(BOOTS_RECORD.read_text(encoding="utf-8"))["boots"]

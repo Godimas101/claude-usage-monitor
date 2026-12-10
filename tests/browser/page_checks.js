@@ -5,8 +5,8 @@
  *
  *   settled()          the page has drawn its cards, nothing in #main is a placeholder (but the burn card's), and no boot
  *                      and no entrance is playing
- *   DESIGNED_CUTS      the elements a look may cut with an ellipsis outside English, where a row's height is fixed (#98's
- *                      owner question 1, decided on #98); NEVER_CUT the kinds of element never cut; BAR_FLOOR the narrowest
+ *   DESIGNED_CUTS      the elements a look may cut with an ellipsis outside English, where a row keeps one line by design
+ *                      (#98's owner question 1, decided on #98); NEVER_CUT the kinds of element never cut; BAR_FLOOR the narrowest
  *                      a meter's bar may be outside English
  *   measure()          everything in the header, the nav and #main that runs past its room (page_probe.js's header says what
  *                      counts); {vw, vh, dpr, lang, over: [{at, kind, ...}], meters, bars, styled}. An element cut with a visible
@@ -71,8 +71,11 @@
  *   catchBoot()        #101: run before the page's scripts, keeps the boot at the frame its record keeps; bootCaught() gives
  *                      it, with each word element of the boot measured against its room, and outside English night_city's
  *                      heading and link name each written long, read and put back (stress)
- *   metaRows()         #101: each warning or critical card of a page grid that draws a severity chip after its name: where its
- *                      note (.nm-meta-t) sits against its name
+ *   metaRows()         #101: each warning or critical card of a page grid (the Overview's too, #118) that draws a severity
+ *                      chip after its name: where its note (.nm-meta-t) sits against its name
+ *   metaStress()       #118: each Overview card's note written as its own text again and again, half as wide again as
+ *                      the card, read and put back: whether it moved under its title, how far its words run past the card,
+ *                      whether it is cut, and its title's lines
  *   layout()           #117 and #118: the Overview as laid out: #main's heights, the grid's box and rows, and each card's box
  *                      and the words of each element in it with words of its own, keyed by its path in the card (the
  *                      stand-in's alone: its layout step holds it to tests/fixtures/overview_layout_english.json)
@@ -102,7 +105,7 @@
  * History's odometer() (#122); the sidebar's test sidebar(), measure(), navJitter() and navJitterSeen() (#124);
  * #101's read readWords(), wordHosts(), metaRows(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and
  * oneCase();
- * header(), meterStress(), burnStress(), navStress(), sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
+ * header(), meterStress(), burnStress(), metaStress(), navStress(), sentenceStress(), rooms() and chartLabels() are the stand-in's alone (they write words into the page, need its routed
  * states, or compare with a record made in headless Chromium).
  * #123's statusPin functions are the stand-in's pin step's; each takes one argument at most and keeps its state on window,
  * so a real-web-view test can call them one by one too.
@@ -120,7 +123,8 @@ function settled() {
 }
 
 /* The designed cuts outside English (#98's owner question 1, decided on #98: wrap first, then the translator's short form,
- * an ellipsis last, only where a row's height is fixed and the whole text can still be read). Each: its id, the elements
+ * an ellipsis last, only where a row keeps one line by design and the whole text can still be read; #118 took the Overview's
+ * card metas out: they move under their titles, as the Overview's rows now grow). Each: its id, the elements
  * (sel), the looks that cut them (by the records' names) and why. A cut of one passes only in one of its looks, with a
  * visible ellipsis (computed text-overflow: ellipsis, overflow hidden, nowrap), its text a whole catalog string (no script
  * cut it), its title that text and an ancestor's aria-label holding it; and, in a real language, never in the default
@@ -132,10 +136,8 @@ function settled() {
  * cut is no translator's to shorten. tests/test_server.py keeps the same list beside its record of English's own
  * overflows. */
 var DESIGNED_CUTS = [
-  {"id": "overview-meta", "sel": "#main .nm-grid .nm-card-t:not(.nm-chart-t) > .nm-meta-t", "looks": ["nostromo", "night_city", "edgerun"],
-   "why": "an Overview card's meta: the Overview's rows keep their height, and the meta describes the card; it is not data"},
   {"id": "overview-chip", "sel": "#main .nm-grid .nm-row2 > .nm-facts > .nm-chip", "looks": ["nostromo"],
-   "why": "a limit card's pace chip on the Overview: its facts column beside the figure has no more room, and the pace line under it says the same in a sentence"},
+   "why": "a limit card's pace chip on the Overview: its word keeps one line, its facts column beside the figure has no more room, and the pace line under it says the same in a sentence"},
   {"id": "data-cell", "sel": "#main .nm-table td.nm-trunc", "looks": ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"], "data": true,
    "why": "a table cell that holds a name the report gave (a session's title, a folder), cut as English cuts it when the table has no room: data, whole in the cell's title"}
 ];
@@ -1733,13 +1735,14 @@ function oneCase() {
   return out;
 }
 
-/* #101: each warning or critical card of a page grid (.nm-pgrid: the pages but the Overview) whose look draws a word after its
+/* #101: each warning or critical card of a page grid (.nm-pgrid, and since #118 the Overview's .nm-grid, whose rows grow)
+ * whose look draws a word after its
  * name (the title row's ::after: night_city's severity chip) and whose title row holds a note (.nm-meta-t): how far the note's
  * top sits below its name's foot (by) and whether it is on a line of its own (own: its top past the name's middle, as a look's
  * line boxes may overlap by a px or two; outside English night_city gives it one, so the chip never moves it): [{at, own, by}]. */
 function metaRows() {
   var out = [];
-  var rows = document.querySelectorAll("#main .nm-pgrid > :is(.nm-card.is-warn, .nm-card.is-crit) > .nm-card-in > .nm-card-t");
+  var rows = document.querySelectorAll("#main :is(.nm-pgrid, .nm-grid) > :is(.nm-card.is-warn, .nm-card.is-crit) > .nm-card-in > .nm-card-t");
   Array.prototype.forEach.call(rows, function (row) {
     var meta = row.querySelector(":scope > .nm-meta-t");
     var name = row.querySelector(":scope > :is(.nm-ttl, .nm-tag)");
@@ -1748,6 +1751,52 @@ function metaRows() {
     var m = meta.getBoundingClientRect(), n = name.getBoundingClientRect();
     out.push({ at: (row.closest("[data-card]") || row).getAttribute("data-card"), own: m.top >= (n.top + n.bottom) / 2,
       by: +(m.top - n.bottom).toFixed(1) });
+  });
+  return out;
+}
+
+/* #118: each Overview card's note (.nm-meta-t beside a card's title, not a chart's) written as its own text again and again
+ * (at least four times) until it is half as wide again as the card's content box, read, and put back: outside English it
+ * moves under its title (below: its top past the title's middle) and wraps inside the card (past: how far its words run
+ * past the card's content box at either side), it is not cut (cut: an ellipsis set on it, or its words wider than its box),
+ * and its title keeps its lines (lines, before). [{card, below, past, cut, lines, before}] for each note shown. */
+function metaStress() {
+  var out = [];
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-grid > [data-card] > .nm-card-in > .nm-card-t:not(.nm-chart-t)"), function (row) {
+    var meta = row.querySelector(":scope > .nm-meta-t");
+    var title = row.querySelector(":scope > :is(.nm-ttl, .nm-tag)");
+    var card = row.closest(".nm-card-in");
+    if (!meta || !title || !meta.getClientRects().length || !meta.textContent.trim()) { return; }
+    var lines = function (el) {
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      var tops = [];
+      Array.prototype.forEach.call(range.getClientRects(), function (q) { if (q.width > 0 && !tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); } });
+      return tops.length;
+    };
+    var kept = meta.innerHTML;
+    var text = meta.textContent.trim();
+    var before = lines(title);
+    var cs = getComputedStyle(card);
+    var box = card.getBoundingClientRect();
+    var inner = { left: box.left + parseFloat(cs.paddingLeft), right: box.right - parseFloat(cs.paddingRight) };
+    var ms0 = getComputedStyle(meta);
+    var ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = ms0.fontStyle + " " + ms0.fontWeight + " " + ms0.fontSize + " " + ms0.fontFamily;
+    var once = ctx.measureText(text + " ").width + (parseFloat(ms0.letterSpacing) || 0) * (text.length + 1);
+    var count = Math.max(4, Math.ceil(1.5 * (inner.right - inner.left) / Math.max(once, 1)));
+    meta.textContent = new Array(count).fill(text).join(" ");
+    var range = document.createRange();
+    range.selectNodeContents(meta);
+    var left = Infinity, right = -Infinity;
+    Array.prototype.forEach.call(range.getClientRects(), function (q) { if (q.width > 0) { left = Math.min(left, q.left); right = Math.max(right, q.right); } });
+    var t = title.getBoundingClientRect();
+    var m = meta.getBoundingClientRect();
+    var ms = getComputedStyle(meta);
+    out.push({ card: row.closest("[data-card]").getAttribute("data-card"), below: m.top >= (t.top + t.bottom) / 2,
+      past: isFinite(left) ? +Math.max(right - inner.right, inner.left - left, 0).toFixed(1) : 0,
+      cut: ms.textOverflow === "ellipsis" || meta.scrollWidth > meta.clientWidth + 1, lines: lines(title), before: before });
+    meta.innerHTML = kept;
   });
   return out;
 }
@@ -2175,3 +2224,4 @@ if (typeof module !== "undefined") {
   Object.assign(module.exports, { navJitter: navJitter, navJitterSeen: navJitterSeen });
 }
 if (typeof module !== "undefined") { module.exports.layout = layout; }        // #117 and #118's layout step
+if (typeof module !== "undefined") { module.exports.metaStress = metaStress; }        // #118's long notes on the Overview

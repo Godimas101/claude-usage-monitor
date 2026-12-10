@@ -472,19 +472,65 @@ def test_stat_figures_tell_the_theme_their_length_and_nostromo_fits_them_to_the_
 
 def test_nostromo_fits_the_overview_in_the_default_window() -> None:
     """The default window is about 741 px tall inside its frame; the limit cards need 201 px normally and 187 px
-    with the short-window rhythm, and the overview's floors must be what its content needs."""
-    base = re.search(r"\.nm-grid \{ flex: 1 1 auto; min-height: (\d+)px;.*?grid-template-rows: minmax\((\d+)px,", CSS, re.S)
-    assert base and (int(base.group(1)), int(base.group(2))) == (657, 201)      # (the last row's floor is 154: the burn card's trace)
-    assert "minmax(154px, 146fr)" in CSS.split("short windows")[0]               # it ran over the card's figures at 140
+    with the short-window rhythm, and the overview's floors must be what its content needs. Since #118 the rows grow with
+    their cards (minmax(auto, ...), as Night City's did), so a note moved under its title never cuts a card: from 1001 px every
+    card but the burn card is at least as tall as its content, and the floors sit on the cards' inner boxes, inside the card's
+    1 px frame (the rows' old floors less 2 px): the limit cards 199 and 186 px, the model mix and surfaces cards 152 and 142
+    (the last row's 154 and 144: the burn card's trace ran over its figures at 140). The burn card keeps min-height: 0 in
+    English, so its short-window squeeze stays as designed; outside English it grows with its words."""
+    base = re.search(r"\.nm-grid \{ flex: 1 1 auto; min-height: (\d+)px;.*?grid-template-rows: ([^;]+);", CSS, re.S)
+    assert base and base.group(1) == "657" and base.group(2) == "minmax(auto, 196fr) minmax(auto, 276fr) minmax(auto, 146fr)"
+    floors = [block for block in re.findall(r"^@media \(min-width: 1001px\) \{\n(.*?)\n\}", CSS, re.S | re.M) if "limit-" in block]
+    assert len(floors) == 1
+    assert '.nm-grid > .nm-card:not([data-card="burn"]) { min-height: auto; }' in floors[0]
+    assert '.nm-grid > [data-card^="limit-"] > .nm-card-in { min-height: 199px; }' in floors[0]
+    assert '.nm-grid > :is([data-card="models"], [data-card="surfaces"]) > .nm-card-in { min-height: 152px; }' in floors[0]
     short = re.search(r"@media \(min-width: 1001px\) and \(max-height: (\d+)px\) \{(.*?)\n\}", CSS, re.S)
-    assert short and int(short.group(1)) < 800 and "min-height: 634px" in short.group(2)
-    assert "minmax(188px, 196fr)" in short.group(2) and "minmax(144px, 146fr)" in short.group(2)
+    assert short and int(short.group(1)) < 800 and ".nm-grid { min-height: 634px; }" in short.group(2)
+    assert "grid-template-rows" not in short.group(2)                 # the base rule's rows, which grow, hold there too
+    assert '.nm-grid > [data-card^="limit-"] > .nm-card-in { min-height: 186px; }' in short.group(2)
+    assert '.nm-grid > :is([data-card="models"], [data-card="surfaces"]) > .nm-card-in { min-height: 142px; }' in short.group(2)
     assert ".nm-sub { max-width: 680px; }" in short.group(2)
+    # the burn card is content-sized outside English alone
+    rules = re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S))
+    burn = [" ".join(sel.split()) for sel, body in rules if "min-height: auto" in body and re.search(r'(?<!:not\()\[data-card="burn"\]', sel)]
+    assert burn == [':root:not(:lang(en)) .nm-grid > [data-card="burn"]'], burn
 
 
 def test_nostromo_keeps_a_long_card_note_inside_the_card() -> None:
-    assert re.search(r"\.nm-pgrid \.nm-card-t, \.nm-chart-t \{[^}]*flex-wrap: wrap", CSS)
-    assert re.search(r"\.nm-grid \.nm-card-t:not\(\.nm-chart-t\) \.nm-meta-t \{[^}]*text-overflow: ellipsis", CSS)
+    """A note too long for its card's title line drops under the title, right-aligned, and the card grows: on the pages and,
+    since #118, on the Overview, whose rows grow with their cards (Nostromo and Night City; Gates' title rows always wrapped).
+    Only a title row that holds a note wraps there, so the burn card's title keeps its line. No sheet cuts a note with an
+    ellipsis any more. In Nostromo's narrow band (1001 to 1100 px), and outside English in Nostromo and Night City, the
+    Overview cost card's note keeps a line of its own, so it does not move under its title when the cost report lands and
+    drop every card below (#117's critic, finding 3)."""
+    for theme_id in ("nostromo", "night_city"):
+        css = re.sub(r"/\*.*?\*/", "", THEME_CSS[theme_id], flags=re.S)
+        assert ".nm-pgrid .nm-card-t, .nm-grid .nm-card-t:has(> .nm-meta-t), .nm-chart-t { flex-wrap: wrap; row-gap: 0; }" in css, theme_id
+        assert ":root:not(:lang(en)) .nm-grid > #cost > .nm-card-in > .nm-card-t > .nm-meta-t { flex-basis: 100%; text-align: right; }" in css, theme_id
+    for theme_id in THEME_IDS:
+        css = re.sub(r"/\*.*?\*/", "", THEME_CSS[theme_id], flags=re.S)
+        assert not re.search(r"\.nm-meta-t[^{}]*\{[^}]*text-overflow: ellipsis", css), theme_id
+    assert re.search(r"^@media \(min-width: 1001px\) and \(max-width: 1100px\) \{\n  \.nm-grid > #cost > \.nm-card-in > \.nm-card-t > "
+                     r"\.nm-meta-t \{ flex-basis: 100%; text-align: right; \}\n\}", CSS, re.M)
+
+
+def test_night_citys_overview_rows_grow_alone() -> None:
+    """#117's critic, finding 2 (decided: a taller card grows its own row, not every row): Night City's Overview rows share
+    the grid's height in their proportions (194 / 283 / 149, and 182 / 258 / 143 in a short window), each row its share of
+    the height less the two gaps, and never less than its cards' content (min-content). Its fr rows grew every row by the
+    row that needed most: a warned scoped limit card whose note moved under its title stretched the cost row and the last
+    row with it (Edgerun's default window scrolled 51 px). The stand-in's scoped states hold the behaviour: no card outside
+    the scoped card's row grows."""
+    css = THEME_CSS["night_city"]
+    base = re.search(r"^\.nm-grid \{ flex: 1 1 auto; [^}]*grid-template-rows: ([^;]+); gap: (\d+)px; \}$", css, re.M)
+    short = re.search(r"^  \.nm-grid \{ gap: (\d+)px; grid-template-rows: ([^;]+); \}$", css, re.M)
+    assert base and short
+    for value, gap, weights in ((base.group(1), int(base.group(2)), [194, 283, 149]), (short.group(2), int(short.group(1)), [182, 258, 143])):
+        tracks = re.findall(r"minmax\(min-content, calc\(\(100% - (\d+)px\) \* (\d+) / (\d+)\)\)", value)
+        assert [int(share) for _, share, _ in tracks] == weights, value
+        assert all(int(gaps) == 2 * gap and int(total) == sum(weights) for gaps, _, total in tracks), value
+        assert "fr" not in value, value
 
 
 # ── The overview in a tall window and the title bar in a narrow one ───────────────
@@ -588,9 +634,10 @@ def outside_english_rules(theme_id: str) -> list[tuple[str, str]]:
 
 def test_outside_english_long_text_follows_the_owners_rules() -> None:
     """#98's owner question 1, as decided on #98, in each sheet's Outside English block: nothing shrinks (no font, no scale,
-    no zoom, no hyphenation); the only ellipsis of the block is Nostromo's pace chip in a limit card's facts, a designed cut,
-    and the Overview's card metas keep English's own ellipsis in Nostromo and Night City (one line beside the title, the
-    title whole up to 70 % of the row, the meta alone giving way), where Gates moves them below the title as in English; nothing sets a nav tab, the link's words, a
+    no zoom, no hyphenation); the only ellipsis of the block is Nostromo's pace chip in a limit card's facts, a designed cut;
+    since #118 the Overview's card metas move under their titles in every look and language, as Gates' always did (no meta
+    rule keeps one line, holds the title to 70 % of the row or cuts with an ellipsis, in English or the block), and Night
+    City's warned card has its note on a line of its own on the Overview too (#101's rule); nothing sets a nav tab, the link's words, a
     sentence line or a chip's own word on one line but the chip, which never wraps; a card's title row wraps, so a chip
     moves below its title; a nav tab that wraps grows where its tab has a fixed height (Night City, Gates); a word longer
     than a sentence's line breaks (overflow-wrap: break-word in Nostromo's pace column, anywhere in Night City's and Gates'
@@ -598,7 +645,6 @@ def test_outside_english_long_text_follows_the_owners_rules() -> None:
     and the meter's bar keeps tests/browser/page_checks.js's BAR_FLOOR."""
     checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
     floor = re.search(r"^var BAR_FLOOR = (\d+);$", checks_js, re.M).group(1)
-    meta = ":root:not(:lang(en)) .nm-grid .nm-card-t:not(.nm-chart-t) > .nm-meta-t"
     for theme_id in ("nostromo", "night_city", "gates"):
         rules = outside_english_rules(theme_id)
         bodies = {sel: body for sel, body in rules}
@@ -629,15 +675,15 @@ def test_outside_english_long_text_follows_the_owners_rules() -> None:
             assert not any(".nm-meta-t" in sel for sel, _ in rules)
             assert any(sel == ":root:not(:lang(en)) .nm-menu a" and "white-space: normal" in body for sel, body in rules)
         else:
-            assert "white-space: nowrap" in bodies[meta], theme_id
-            title = bodies[":root:not(:lang(en)) .nm-grid .nm-card-t:not(.nm-chart-t):has(> .nm-meta-t) > :is(.nm-tag, .nm-ttl)"]
-            assert "flex-shrink: 0" in title and "max-width: 70%" in title, theme_id
-            assert "flex-wrap: nowrap" in bodies[":root:not(:lang(en)) .nm-grid .nm-card-t:not(.nm-chart-t):has(> .nm-meta-t)"], theme_id
-            # a card's title row wraps, so a chip moves below its title (Gates' row wraps in every language)
+            # #118: no rule keeps an Overview card's meta on its title's line, holds the title to 70 %, or cuts the meta
+            assert not any(".nm-meta-t" in sel and re.search(r"nowrap|70%|ellipsis", body) for sel, body in rules), theme_id
+            assert not any(".nm-grid" in sel and ".nm-meta-t" in sel and "flex-wrap: nowrap" in body for sel, body in rules), theme_id
+            # a card's title row wraps, so a chip or a note moves below its title (Gates' row wraps in every language)
             assert "flex-wrap: wrap" in bodies[":root:not(:lang(en)) .nm-card-t"], theme_id
-            # English's own cut, which the designed cut keeps outside English
-            english = THEME_CSS[theme_id][:THEME_CSS[theme_id].index("/* Outside English (#98, owner question 1")]
-            assert ".nm-grid .nm-card-t:not(.nm-chart-t) .nm-meta-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }" in english
+    # #101's rule, on the Overview too since #118: a warned card's note has a line of its own under the name and the chip
+    night = dict(outside_english_rules("night_city"))
+    assert "flex-basis: 100%" in night[":root:not(:lang(en)) :is(.nm-card.is-warn, .nm-card.is-crit) > .nm-card-in > .nm-card-t > .nm-meta-t"]
+    assert not any(".nm-pgrid > :is(.nm-card.is-warn" in sel for sel in night)
     assert "white-space: normal" in dict(outside_english_rules("night_city"))[":root:not(:lang(en)) .nm-menu a"]
 
 
@@ -705,6 +751,32 @@ def test_the_constrained_keys_notes_give_their_room() -> None:
         assert "never cut" in ENGLISH_CATALOG[f"_note.page.gates.link.{code}"], code
     for key in ("limit.pace.line", "limit.diff.ahead", "limit.forecast.weekly", "limit.forecast.at_risk"):
         assert "no shorthand" in ENGLISH_CATALOG["_note." + key], key
+
+
+def test_the_overview_notes_say_a_long_note_moves_under_its_title() -> None:
+    """#118: an Overview card's note that does not fit beside its title moves to a line of its own under it, in every look and
+    language, so the ten notes of the Overview's metas tell the translator so, with their rooms as they were, and none says
+    it is cut, and the cost card's two say Nostromo and Night City give it that line outside English whatever its length;
+    night_city's two chips say the card's note has a line of its own on the Overview too (#101's rule); the card names read
+    the meta with the name, and say only a long chip may be cut (Nostromo's pace chip, the one designed cut left there)."""
+    metas = ["limit.meta.session", "limit.meta.weekly", "overview.limit.no_scoped", "overview.cost.meta", "overview.cost.meta_range",
+             "overview.efficiency.cycle", "overview.efficiency.month", "overview.models.cycle", "overview.models.month",
+             "overview.surfaces.meta"]
+    for key in metas:
+        note = ENGLISH_CATALOG["_note." + key]
+        assert re.search(r"Beside the card's (tag|title) on the Overview: room about \d+ px, about \d+ capitals; a longer one moves to "
+                         r"a line of its own under the (tag|title) in every look \(the card grows\), and wraps there if it is longer "
+                         r"than the card\.", note), key
+        assert "ellipsis" not in note and "height is fixed" not in note, key
+    for key in ("overview.cost.meta", "overview.cost.meta_range"):
+        assert ENGLISH_CATALOG["_note." + key].endswith(" Outside English Nostromo and Night City give it that line whatever its "
+                                                        "length, so it stays put when the cost report lands."), key
+    for key in ("page.night_city.chip.warn", "page.night_city.chip.crit"):
+        assert ENGLISH_CATALOG["_note." + key].endswith("outside English the card's note moves to a line of its own, on the Overview too."), key
+    assert "may cut" not in ENGLISH_CATALOG["_note.overview.card.name"]
+    chip = ENGLISH_CATALOG["_note.overview.card.name_chip"]
+    assert "may cut a long chip (Nostromo)" in chip and "meta or chip" not in chip
+    assert not [key for key, note in ENGLISH_CATALOG.items() if key.startswith("_note.") and "Overview" in note and "cut it with an ellipsis" in note]
 
 
 def test_the_time_left_bar_keeps_both_texts_readable_over_the_fill_and_the_track() -> None:
@@ -4742,9 +4814,10 @@ def test_an_unknown_plan_is_worded_by_the_page(checks: dict[str, Any]) -> None:
 
 @ui_only
 def test_the_overviews_cut_lines_keep_their_whole_text_outside_english(checks: dict[str, Any]) -> None:
-    """#98's owner question 1, as decided: outside English the Overview may cut a card's meta, and a limit card's pace chip,
-    with an ellipsis (the designed cuts). Each keeps its whole text in the element, in its title, and in the card's name
-    (aria-label: overview.card.name, overview.card.name_chip for a limit card). Every Overview card subtitle carries its
+    """#98's owner question 1, as decided: outside English the Overview may cut a limit card's pace chip with an ellipsis (the
+    designed cut; since #118 a card's meta moves under its title instead, its markup unchanged). Each keeps its whole text in
+    the element, in its title, and in the card's name (aria-label: overview.card.name, overview.card.name_chip for a limit
+    card). Every Overview card subtitle carries its
     whole text in a title in English too (Chris on #98, 2026-11-27: a cut subtitle can be read), the cost card's daily
     chart's too; otherwise English keeps its markup: no title on a chip, no name on a limit card, each other card named by
     its title as before."""

@@ -139,17 +139,25 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-hazard.is-off { display: none; }
 
 /* ── overview grid (approved 3-column layout) ─────────────────────────────────── */
-/* Rows follow the approved 196 / 276 / 146 proportions. The first and last rows have a fixed floor, the height
-   their content needs (the limit cards need 201 px: each has a forecast line the approved 180 px card lacks). The
-   cost row's floor is its own content (minmax(auto, ...) with min-height: auto on its card), so a short or
+/* Rows follow the approved 196 / 276 / 146 proportions, and each grows with what its cards hold (minmax(auto, ...), as
+   Night City's always did): a subtitle too long for its title's line moves under the title and its card grows, never cut
+   (#118). From 1001 px every card but the burn card is at least as tall as its content (min-height: auto), and the floors
+   sit on the cards' inner boxes, inside the card's 1 px frame: the limit cards need 201 px (each has a forecast line the
+   approved 180 px card lacks), the model mix and surfaces cards 154. The cost row's floor is its own content, so a short or
    narrow window scrolls the page instead of cutting the tiles' numerals off. Its bottom padding is 8 px, the
    space the approved 276 px row leaves under the tiles. The burn card (the last row) needs 152 px in this rhythm: its trace
    sits under its figures, and a floor of 140 let the trace run over them when the update banner took the window's height.
-   The grid's min-height is the three floors (201 + about 274 + 154) plus the two 14 px gaps. A short window gets the
-   tighter rhythm further down. */
+   In English it keeps min-height: 0, so the short window's squeeze of its trace stays as designed; the row's floor is its
+   neighbours'. The grid's min-height is the three floors (201 + about 274 + 154) plus the two 14 px gaps. A short window
+   gets the tighter rhythm further down. */
 .nm-grid { flex: 1 1 auto; min-height: 657px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: minmax(201px, 196fr) minmax(auto, 276fr) minmax(154px, 146fr); gap: 14px; }
+  grid-template-rows: minmax(auto, 196fr) minmax(auto, 276fr) minmax(auto, 146fr); gap: 14px; }
 .nm-grid > #cost { min-height: auto; }
+@media (min-width: 1001px) {
+  .nm-grid > .nm-card:not([data-card="burn"]) { min-height: auto; }
+  .nm-grid > [data-card^="limit-"] > .nm-card-in { min-height: 199px; }
+  .nm-grid > :is([data-card="models"], [data-card="surfaces"]) > .nm-card-in { min-height: 152px; }
+}
 .nm-grid > #cost .nm-card-in { padding-bottom: 8px; }
 .nm-card { position: relative; min-width: 0; min-height: 0; background: var(--edge); padding: 1px;
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
@@ -158,10 +166,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   overflow: hidden; clip-path: polygon(13.4px 0, 100% 0, 100% calc(100% - 13.4px), calc(100% - 13.4px) 100%, 0 100%, 0 13.4px);
   background: linear-gradient(180deg, var(--plate) 0%, var(--crt) 100%); }
 .nm-card-t { display: flex; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 16px; }
-/* A note too long for a narrow card drops under the title where the card's height is free (the pages and the daily
-   chart) and is cut with an ellipsis where it is not (the overview's three fixed rows). */
-.nm-pgrid .nm-card-t, .nm-chart-t { flex-wrap: wrap; row-gap: 0; }
-.nm-grid .nm-card-t:not(.nm-chart-t) .nm-meta-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A note too long for a narrow card drops under the title, right-aligned, and the card grows (#118: on the Overview too,
+   whose rows grow with their cards). Only a title row that holds a note wraps there: the burn card's title keeps its line. */
+.nm-pgrid .nm-card-t, .nm-grid .nm-card-t:has(> .nm-meta-t), .nm-chart-t { flex-wrap: wrap; row-gap: 0; }
 .nm-tag { background: var(--main); color: var(--crt); font: 600 11px/16px var(--f-body); letter-spacing: .14em; padding: 0 8px; text-transform: uppercase; white-space: nowrap; }
 .nm-ttl { font: 600 11px/16px var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--main); white-space: nowrap; margin: 0; }
 .nm-meta-t { font: 400 11px/16px var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: var(--label); white-space: nowrap; margin-left: auto; }
@@ -368,13 +375,16 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 
 /* ── short windows: the default window is about 740 px tall inside its frame, a little less than the approved
    mockup's 760. One line for the subtitle, tighter page padding and card gaps (the limit cards then need 187 px
-   and the whole overview 634) let it fit without scrolling, and the top row never overlaps its own header. ── */
+   and the whole overview 634; the floors on the cards' inner boxes, as above) let it fit without scrolling, and the top
+   row never overlaps its own header. ── */
 @media (min-width: 1001px) and (max-height: 790px) {
   .nm-main { padding-top: 14px; padding-bottom: 12px; gap: 12px; }
   .nm-main { --pin-b: 12px; }
   .nm-hazard { margin-top: -14px; }
   .nm-sub { max-width: 680px; }
-  .nm-grid { min-height: 634px; grid-template-rows: minmax(188px, 196fr) minmax(auto, 276fr) minmax(144px, 146fr); }
+  .nm-grid { min-height: 634px; }
+  .nm-grid > [data-card^="limit-"] > .nm-card-in { min-height: 186px; }
+  .nm-grid > :is([data-card="models"], [data-card="surfaces"]) > .nm-card-in { min-height: 142px; }
   .nm-grid .nm-card-in { gap: 6px; }
   .nm-grid .nm-row2 .nm-facts { gap: 3px; }
   .nm-grid .nm-pace { gap: 2px; }
@@ -391,6 +401,12 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 /* ── narrow windows: tighter card padding, then the nav above the page and the grid in one column ── */
 @media (min-width: 1001px) and (max-width: 1100px) {
   .nm-card-in { padding-left: 13px; padding-right: 13px; }
+}
+/* There the cost card's note has a line of its own under the title, right-aligned (#117's critic, finding 3): its long form,
+   the billing cycle's dates, does not fit beside the title, and moving under it when the cost report lands dropped every
+   card below by a line. */
+@media (min-width: 1001px) and (max-width: 1100px) {
+  .nm-grid > #cost > .nm-card-in > .nm-card-t > .nm-meta-t { flex-basis: 100%; text-align: right; }
 }
 @media (max-width: 1000px) {
   .nm-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -627,18 +643,18 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 .nm-why { white-space: normal; }
 
 /* Outside English (#98, owner question 1), as the owner decided on #98: a line longer than its room wraps and its box grows; the
-   translator writes a short form to the room its key's note gives; "…" only where a row's height is fixed and the whole text
-   can still be read (the Overview's card metas, a designed cut: app.js puts the meta's whole text in its title and in the
-   card's name). Nothing shrinks, and no code cuts a translation. Each rule holds only on a page whose language is not
-   English, so English keeps its one-line layout, its own ellipses included. */
-/* a card's title row wraps, so a chip moves below the title; on the Overview's fixed rows the title and the meta keep one
-   line: the title keeps its words whole up to 70 % of the row (past that it wraps), and the meta takes the rest, cut with
-   "…" (English's own rule above) */
+   translator writes a short form to the room its key's note gives; "…" only where a row keeps one line and the whole text
+   can still be read (the Overview's pace chip, a designed cut: app.js puts its word in its title and in the card's name).
+   Nothing shrinks, and no code cuts a translation. Each rule holds only on a page whose language is not English, so English
+   keeps its one-line layout, its own ellipses included. */
+/* a card's title row wraps, so a chip or a note moves below the title (on the Overview too, #118: its rows grow), and a
+   title or a note longer than the card wraps on its own line */
 :root:not(:lang(en)) .nm-card-t { flex-wrap: wrap; row-gap: 0; }
 :root:not(:lang(en)) :is(.nm-tag, .nm-ttl, .nm-meta-t) { white-space: normal; overflow-wrap: break-word; }
-:root:not(:lang(en)) .nm-grid .nm-card-t:not(.nm-chart-t):has(> .nm-meta-t) { flex-wrap: nowrap; }
-:root:not(:lang(en)) .nm-grid .nm-card-t:not(.nm-chart-t):has(> .nm-meta-t) > :is(.nm-tag, .nm-ttl) { flex-shrink: 0; max-width: 70%; }
-:root:not(:lang(en)) .nm-grid .nm-card-t:not(.nm-chart-t) > .nm-meta-t { white-space: nowrap; }
+/* the Overview cost card's note has a line of its own under the title at every width (#117's critic, finding 3, as in the
+   narrow band above): a longer language's billing-cycle dates take more room than its note before the report, and moving
+   under the title when the report lands dropped every card below */
+:root:not(:lang(en)) .nm-grid > #cost > .nm-card-in > .nm-card-t > .nm-meta-t { flex-basis: 100%; text-align: right; }
 /* sentences (the pace line, its verdict, the forecast) wrap; a word longer than the line breaks, with no hyphen and no "…" */
 :root:not(:lang(en)) :is(.nm-pace, .nm-pace > *) { white-space: normal; overflow-wrap: break-word; }
 /* a limit's facts: a label wraps within its room (at most 60 % of the row), its figure (b) and the chip's word stay on one
@@ -648,8 +664,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* #101, the boot: a line of the log too long for the window wraps, and a word longer than the line breaks (English's
    lines never do) */
 :root:not(:lang(en)) .nm-boot { white-space: pre-wrap; overflow-wrap: break-word; }
-/* the pace chip in a limit card's facts, on the Overview's fixed rows: cut with "…" when it is wider than the column (a
-   designed cut: app.js puts its word in its title and in the card's name) */
+/* the pace chip in a limit card's facts on the Overview: its word keeps one line, so it is cut with "…" when it is wider
+   than the facts column beside the figure (a designed cut: app.js puts its word in its title and in the card's name) */
 :root:not(:lang(en)) .nm-grid .nm-row2 > .nm-facts > .nm-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 :root:not(:lang(en)) :is(.nm-callout, .nm-error) { overflow-wrap: break-word; }     /* a word longer than the line breaks (mono is
    wide): in a refusal, and since #102 in a note (the guard card's boxes show Python's setup lines) */
@@ -664,10 +680,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root:not(:lang(en)) .nm-brand em { display: none; }
 }
 :root:not(:lang(en)) .nm-uplink { white-space: normal; }
-/* the Overview grid's rows grow with what their cards hold (as Night City's do), so a wrapped line never cuts a card off */
+/* the Overview grid's rows grow with what their cards hold in every language (#118, above); outside English the burn card's
+   too, so a wrapped line never cuts it off */
 @media (min-width: 1001px) {
-  :root:not(:lang(en)) .nm-grid { grid-template-rows: minmax(auto, 196fr) minmax(auto, 276fr) minmax(auto, 146fr); }
-  :root:not(:lang(en)) .nm-grid > .nm-card { min-height: auto; }
+  :root:not(:lang(en)) .nm-grid > [data-card="burn"] { min-height: auto; }
 }
 /* the meter: its two rows share one first column, as wide as the longer label up to half the meter, so their bars start at
    the same x; the bar keeps at least 96 px (a label never squeezes it), and a longer label wraps */
