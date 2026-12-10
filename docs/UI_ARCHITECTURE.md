@@ -938,8 +938,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   stand-in measured them (even "share, 7 days" in the default window), so the record's widths cannot pin those; every other
   English overflow stays pinned to its width.
   #99, the statistics pages: Cost's two tables' headers and the windows table's row labels wrap in their columns (Nostromo
-  and Night City: `.nm-table thead th`, `.nm-card[data-card="windows"] .nm-table td.lead`), and Nostromo's comparison
-  sentence under the odometer breaks a word longer than its line (`.nm-cmp-t`); Gates needed none. With those the windows
+  and Night City: `.nm-table thead th`, `.nm-card[data-card="windows"] .nm-table td.lead`), and the comparison under the
+  odometer breaks a word longer than its line, in its sentence and its unit (`.nm-cmp-t`, `.nm-cmp-u`; `nostromo`'s
+  sentence since #99, every look's since #122, whose odometer can take room from the comparison). With those the windows
   table fits its card at 720 x 480 in every look (the pseudo-locale's longer headers had run it 146 px out), so its scroll
   box is never the room (decision 7). A Cost card is as tall before its report lands as after in a longer language too:
   outside English the line under a stat beside another in the Main and subagents and Haiku cards holds two lines
@@ -1380,6 +1381,22 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   capitals test reads the normal scenario, and the static cascade (`tests/css_case.js`) covers the rest. Its limits: headless
   Chromium at a device pixel ratio of 1 (WebView2 at 125 or 150 % display scaling rounds text widths otherwise), and the
   daily chart's axis may draw a date fewer than the small DOM's (a note, not a failure).
+  #122's odometer step (`--steps odometer`, not a default step) reads History's odometer row (`odometer()`) in every
+  look, in English, the pseudo-locale and French, every 10 px from 720 to 1200 px wide (640 px tall) and in the default
+  and narrow windows, before the report lands and after, and fails: the comparison beside the odometer in a narrow
+  window, or below it in a wider one but with a long total (`ODO_LONG`); the digits past their box or over the
+  comparison's words, or the odometer's box into the comparison's, with `ODO_STRESS` more digits too; an item of
+  `measure()` on the odometer card (`measure()` reads `.nm-odo` as a box since #122); anything moving at landing but
+  what the facts under the odometer move, or a 12-digit total that would move the columns; a comparison's word past its
+  column or its figure on two lines (each comparison at 720, 1017 and 1060 px, and with 12 and 13 digits at 1017); the
+  same once with motion; and, where today's row was right and its column held 12 digits, a reading other than
+  `tests/fixtures/odometer_layout.json`'s (the code at c07f51d, made with `--record-odometer`, held by its sha256 in
+  `test_webui.py`). It prints the windows where the 12-digit room changed a row that fitted, and first checks
+  `odometer()` on a made-up row (`odometerSelfCheck`). The History overflow test in the real web view judges
+  `odometer(ODO_STRESS)` the same way (`odometer_problems`) and skips, saying so, where 1060 x 640 is the narrow layout
+  at the display's scaling. `test_webui.py` holds the rules (`test_the_odometer_row_rules_hold_in_every_sheet`) and that
+  no `@media` declaration of a look's sheet or motion sheet is undone by a later plain rule of the same selector
+  (`media_rules_undone`).
   The real-web-view tests in `tests/test_server.py` (gated; they open WebView2 windows parked off screen): the clip test
   in English and the pseudo-locale; `test_overview_and_limits_overflow_nothing_in_the_real_web_view` (every look,
   English and the pseudo-locale, `measure()` at the three sizes, English allowed only the record's known overflows, each
@@ -2001,7 +2018,16 @@ default browser instead, and the exit code says so (below).
   to the same standard at 1200x780 and 1000x700, where no row of a taller card hides a jump: its Fast mode card says the same
   explainer sentence in every state (the placeholder, the report with no fast-mode use and the report with some, as a full-width
   tile so its sub-lines do not wrap differently) and its thread tiles are sized for a real figure, and a test in a real web view
-  holds the reports back, lets them land and fails if any card changed height (`test_server.py`, `USAGE_MONITOR_UI_TESTS=1`). The Overview's
+  holds the reports back, lets them land and fails if any card changed height (`test_server.py`, `USAGE_MONITOR_UI_TESTS=1`).
+  History's odometer (#122) keeps room for twelve digits and their three group signs (a `min-width` in each look's
+  sheet), and its column is never narrower than its digits (`minmax(min-content, 1.7fr)`), so the ten-digit placeholder
+  and a total of up to twelve digits take the same column. What still moves when the report lands is the facts under the
+  odometer where the placeholder's take fewer lines than the real ones (in two columns the odometer moves by half a
+  line, the row being `align-items: center`; in one column the card grows), as before #122. Where 1.7 : 1 leaves the
+  digits too little room (windows of about 1017 px up to 1170 px in `nostromo`, 1190 px in `night_city` and `edgerun`,
+  1130 px in `gates`) the comparison's column gives it up and its words wrap; a total of 13 digits or more sits above
+  the comparison in a page up to 1100 px wide (`:has(.nm-od-d:nth-child(13 of .nm-od-d))`), as in a narrow window.
+  `nostromo`'s narrow rules for the row now come after its plain ones, which undid them before. The Overview's
   cost, efficiency and model cards draw from the cost report like the Cost page does: while it is on its way they are pending,
   and when it fails they say so (`data-state="error"` and the page's `problem` banner) instead of staying pending for good.
   A PC with no Claude Code activity is the exception: nothing is asked for there (below).

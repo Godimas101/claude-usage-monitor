@@ -24,7 +24,8 @@
  *                      run past the box and past the card, and how many lines they take
  *   odometer(extra)    #122: History's odometer row: its digits against their box and the comparison's words, the columns,
  *                      the comparison's box and words, the row's and card's heights; with extra (ODO_STRESS), the same with
- *                      extra digits put before the total, read and taken out
+ *                      extra digits put before the total, read and taken out (ODO_LONG: where a long total sits above the
+ *                      comparison)
  *   sidebar()          #124: the sidebar (.nm-nav): its client and scroll widths and heights, the room its scrollbars take,
  *                      whether its end can be scrolled to, each tab's and item's box with its words' lines and room, and
  *                      its other blocks' boxes
@@ -247,7 +248,8 @@ function measure(lists) {
     return { designed: d ? d.id : null, role: roleOf(el), full, title: el.hasAttribute('title') ? squash(el.getAttribute('title')) : null,
       named, catalog: catalog(full), lang: marked ? marked.getAttribute('lang') : null };
   };
-  const WIDE = '.nm-menu a, .nm-mrow > *, .nm-chip, .nm-tag, .nm-uplink, #data-age, .nm-refresh, .nm-sw button, .nm-kick';
+  // #122: History's odometer too (its digits are aria-hidden, so the words checks below never see them past their box)
+  const WIDE = '.nm-menu a, .nm-mrow > *, .nm-chip, .nm-tag, .nm-uplink, #data-age, .nm-refresh, .nm-sw button, .nm-kick, .nm-odo';
   const FIXED = '.nm-mrow, .nm-menu a, .nm-bar, .nm-refresh, .nm-chip, .nm-sw button, .nm-btn, .nm-pill';
   const over = [];
   const styled = [];
@@ -996,6 +998,10 @@ function guardStress(word) {
 /* #122: how many digits odometer(ODO_STRESS) puts before History's total for its second reading (stress): the dev server's
  * total has 11. */
 var ODO_STRESS = 2;
+
+/* #122: a total of ODO_LONG[0] digits or more sits above the comparison in a page up to ODO_LONG[1] px wide, as in a narrow
+ * window (each look's sheet): beside it the comparison would have too little room. */
+var ODO_LONG = [13, 1100];
 
 /* #122: History's odometer row as drawn, or null on a page without one. Boxes in CSS px, to 0.01:
  *   narrow, stacked  the window is in the narrow layout (max-width: 1000px); the comparison sits below the odometer
@@ -2015,5 +2021,5 @@ if (typeof module !== "undefined") {
 
 /* #122 and #124: their readers, kept apart from the list above. */
 if (typeof module !== "undefined") {
-  Object.assign(module.exports, { ODO_STRESS: ODO_STRESS, odometer: odometer, sidebar: sidebar });
+  Object.assign(module.exports, { ODO_STRESS: ODO_STRESS, ODO_LONG: ODO_LONG, odometer: odometer, sidebar: sidebar });
 }

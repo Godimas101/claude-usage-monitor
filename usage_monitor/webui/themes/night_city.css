@@ -618,7 +618,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-set > .nm-err { margin: 4px 0 8px; }
 
 /* ── history: odometer, comparison ───────────────────────────────────────────── */
-.nm-odo-row { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 28px; align-items: center; }
+/* #122: the odometer's column is never narrower than its digits (min-content); where 1.7 : 1 leaves them too little
+   room, the comparison's column gives it up and its words wrap */
+.nm-odo-row { display: grid; grid-template-columns: minmax(min-content, 1.7fr) minmax(0, 1fr); gap: 28px; align-items: center; }
 .nm-odo-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .nm-odo { display: flex; align-items: center; gap: 4px; font: 700 50px/1 var(--f-display); color: var(--nc-fg-hi); flex-wrap: nowrap; max-width: 100%; }
 .nm-od-d { position: relative; display: block; flex: none; width: .76em; height: 1.1em; overflow: hidden; background: var(--nc-bg-1); box-shadow: inset 0 0 0 1px var(--nc-line-a); }
@@ -626,6 +628,15 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-od-d .strip { display: flex; flex-direction: column; transform: translateY(calc(var(--d, 0) * -1.1em)); }
 .nm-od-d .strip i { display: block; flex: none; height: 1.1em; line-height: 1.1em; text-align: center; font-style: normal; }
 .nm-od-sep { display: block; flex: none; align-self: flex-end; width: .22em; margin-bottom: .12em; text-align: center; color: var(--nc-ink-3); }
+/* #122: the odometer keeps room for twelve digits, their three group signs and the gaps between them, so its column
+   does not change when History's total replaces the ten-digit placeholder; a longer total widens it */
+.nm-odo { min-width: calc(12 * .76em + 3 * .22em + 14 * 4px); }
+/* #122: a total of 13 digits or more (a trillion tokens) leaves the comparison too little room beside it in a page up
+   to 1100 px wide: there it goes below the odometer, as in a narrow window */
+@media (max-width: 1100px) {
+  .nm-odo-row:has(.nm-od-d:nth-child(13 of .nm-od-d)) { grid-template-columns: minmax(0, 1fr); }
+  .nm-odo-row:has(.nm-od-d:nth-child(13 of .nm-od-d)) > .nm-compare { padding-left: 0; box-shadow: none; }
+}
 .nm-odo-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; font: 700 11px/1.3 var(--f-label); letter-spacing: .14em; text-transform: uppercase; color: var(--nc-ink-2); }
 .nm-odo-facts b { font: 700 18px/1 var(--f-display); letter-spacing: .02em; color: var(--nc-fg-hi); margin-right: 4px; }
 .nm-compare { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-left: 28px; box-shadow: inset 1px 0 0 var(--nc-hair); }
@@ -894,6 +905,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    wrap in their columns, never cut (each key's note gives its room) */
 :root:not(:lang(en)) .nm-table thead th { white-space: normal; overflow-wrap: break-word; }
 :root:not(:lang(en)) .nm-card[data-card="windows"] .nm-table td.lead { white-space: normal; overflow-wrap: break-word; }
+/* #122: a word longer than the comparison's line under the odometer breaks, in its sentence and its unit (the column
+   gives up room where the odometer's digits need it) */
+:root:not(:lang(en)) :is(.nm-cmp-t, .nm-cmp-u) { overflow-wrap: break-word; }
 /* #99: a placeholder's line under a stat beside another (Cost's Main and subagents and Haiku cards, "88,888 requests")
    is wider than most real ones: outside English it holds two lines, so a longer language's card is as tall before its
    report lands as after */

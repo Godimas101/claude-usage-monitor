@@ -5529,6 +5529,7 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 # (gatesTips()); "case", on each page the month and weekday names of #main as Intl writes them and in capitals (oneCase()).
 # #123: "pin", Settings' status line at each size before and after a real save, then cleared by the page's clock (statusPin()
 # and the readers after it; status_pin_problems judges them).
+# #122: "overflow" reads History's odometer row at each size too, with ODO_STRESS more digits (odometer(ODO_STRESS)).
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -5588,6 +5589,8 @@ def probe(window):
                     results.append({"page": page, "size": [width, height], "settled": settled,
                                     "measured": steady(window, "measure()"), "chips": steady(window, "chips()"),
                                     "charts": steady(window, "chartText(CHART_TOLERANCE)"), "forms": steady(window, "formChecks()")})
+                    if page == "history":
+                        results[-1]["odometer"] = steady(window, "odometer(ODO_STRESS)")
         elif MODE == "stats":
             for page in PAGES:
                 settled = open_page(window, page)
@@ -6618,6 +6621,102 @@ def test_the_statistics_zone_bound_regions_are_the_records_and_hold_a_time() -> 
             assert len(view) - len(STATS_ZONE_BOUND[page]) >= 4, (page, look)
 
 
+# ── #122: History's odometer row ──────────────────────────────────────────────────────────────────────────────────────
+
+ODO_STRESS = 2                                                       # page_checks.js's: the odometer read with 2 more digits too
+ODO_LONG = [13, 1100]               # page_checks.js's: a total of 13 digits or more sits above the comparison up to a 1100 px page
+
+
+def odometer_problems(results: list[dict[str, Any]]) -> list[str]:
+    """What odometer() (tests/browser/page_checks.js, #122) read on History in ``results`` (each page at each size, the overflow
+    mode's), as the stand-in's odometer step judges it: the comparison beside the odometer in a narrow window (up to 1000 px)
+    or below it in a wider one (but with a total of ODO_LONG[0] digits or more, which sits above it in a page up to ODO_LONG[1]
+    px wide, measure()'s vw); the odometer's digits past their box or across the comparison's words, its box into the
+    comparison's (beside it), a word of the
+    comparison past its column, or its figure on more than one line (more than 0.5 px; with ODO_STRESS more digits too). A
+    History result with no reading, or none with the longer total, is one too; the other pages are not read."""
+    problems = []
+    for result in results:
+        if result["page"] != "history":
+            continue
+        where = f"history {'%dx%d' % tuple(result['size'])}"
+        reading = result.get("odometer")
+        for what, read in (("", reading), (f" with {ODO_STRESS} more digits", (reading or {}).get("stress"))):
+            if read is None:
+                problems.append(f"{where}: History's odometer was not read{what}")
+                break
+            if read["stacked"] != (read["narrow"] or (read["n"] >= ODO_LONG[0] and result["measured"]["vw"] <= ODO_LONG[1])):
+                problems.append(f"{where}{what}: the comparison sits {'below' if read['stacked'] else 'beside'} the odometer "
+                                f"({read['n']} digits, {'a narrow' if read['narrow'] else 'a two-column'} window)")
+            if read["past"] > 0.5 or read["over"] > 0.5:
+                problems.append(f"{where}{what}: the odometer's digits run {read['past']} px past their box and lie {read['over']} px "
+                                f"across the comparison's words")
+            if not read["stacked"] and read["box"][0] + read["box"][2] > read["cmp"][0] + 0.5:
+                problems.append(f"{where}{what}: the odometer's box runs {round(read['box'][0] + read['box'][2] - read['cmp'][0], 2)} px "
+                                f"into the comparison's")
+            if read["cmpPast"] is None or read["cmpPast"] > 0.5 or read["cmpLines"][0] != 1:
+                problems.append(f"{where}{what}: the comparison's words run {read['cmpPast']} px past its column, its figure on "
+                                f"{read['cmpLines'][0]} lines")
+    return problems
+
+
+def odometer_band_unjudged(results: list[dict[str, Any]]) -> str | None:
+    """Why the History window test did not judge the odometer between 1017 and 1125 px (#122's critic 5): its 1060 x 640 window
+    is the narrow layout at this display's scaling (the page's width said); None where it is two columns. A missing reading is
+    odometer_problems' to fail."""
+    at = next((result for result in results if result["page"] == "history" and result["size"] == [1060, 640]), None)
+    if at is None or not at.get("odometer") or not at["odometer"]["narrow"]:
+        return None
+    return (f"1060 x 640 is the narrow layout at this display scaling (the page {at['measured']['vw']} px wide): the odometer "
+            "between 1017 and 1125 px was not judged")
+
+
+def test_the_odometer_judge_finds_what_it_should() -> None:
+    """odometer_problems, without a window (#122): a reading whose digits fit beside the comparison in a wide window, or above
+    it in a narrow one, passes; the comparison beside the odometer in a narrow window or below it in a wide one, digits past
+    their box or across the comparison's words, a word of the comparison past its column or its figure broken, each with
+    ODO_STRESS more digits too, and the odometer's box running into the comparison's beside it, fail once each; no reading on
+    History fails, and the other pages are not judged.
+    ODO_STRESS is page_checks.js's, and the probe's overflow mode reads odometer(ODO_STRESS) on History."""
+    fits = {"narrow": False, "stacked": False, "n": 11, "box": [262, 201, 528.31, 70.4], "past": -40.2, "over": 0,
+            "cmp": [818.31, 160, 197.69, 160], "cmpPast": -10.3, "cmpLines": [1, 2, 5]}
+
+    def judge(reading: dict[str, Any] | None, page: str = "history", vw: int = 1044) -> list[str]:
+        return odometer_problems([{"page": page, "size": [1060, 640], "odometer": reading, "measured": {"vw": vw}}])
+
+    def one(problems: list[str], words: str) -> bool:
+        return len(problems) == 1 and words in problems[0]
+
+    reading = dict(fits, stress=dict(fits, n=13, stacked=True, past=-80, cmpPast=-149))
+    assert judge(reading) == [] and judge(dict(reading, narrow=True, stacked=True, stress=dict(fits, narrow=True, stacked=True))) == []
+    # a long total (ODO_LONG) sits above the comparison in a page up to 1100 px wide, beside it in a wider one
+    assert judge(dict(reading, stress=dict(fits, n=13, cmpPast=-1.9)), vw=1101) == []
+    assert one(judge(dict(reading, stress=dict(fits, n=13, cmpPast=-1.9))), f"with {ODO_STRESS} more digits: the comparison sits beside the odometer (13 digits")
+    assert one(judge(dict(reading, stress=dict(fits, n=13, stacked=True)), vw=1101), "sits below the odometer (13 digits, a two-column window)")
+    assert one(judge(dict(reading, narrow=True, stress=dict(fits, narrow=True, stacked=True))), "sits beside the odometer (11 digits, a narrow window)")
+    assert one(judge(dict(reading, stacked=True)), "sits below the odometer (11 digits, a two-column window)")
+    assert one(judge(dict(reading, past=0.6)), "run 0.6 px past their box") and one(judge(dict(reading, over=3.8)), "3.8 px across")
+    # the odometer's box wider than its column (its room for 12 digits on a column that does not take it) runs into the comparison
+    assert one(judge(dict(reading, cmp=[747.1, 160, 268.9, 160])), "box runs 43.21 px into the comparison's")
+    assert judge(dict(reading, stacked=True, narrow=True, cmp=[262, 300, 616, 160], stress=dict(fits, narrow=True, stacked=True,
+                                                                                             cmp=[262, 300, 616, 160]))) == []
+    assert one(judge(dict(reading, cmpPast=7.6)), "run 7.6 px past its column") and one(judge(dict(reading, cmpLines=[2, 4, 13])), "on 2 lines")
+    assert one(judge(dict(reading, stress=dict(fits, past=70.1))), f"with {ODO_STRESS} more digits: the odometer's digits run 70.1 px")
+    assert one(judge(dict(reading, stress=dict(fits, cmpLines=[3, 4, 10]))), f"with {ODO_STRESS} more digits: the comparison's words")
+    assert judge(None) == ["history 1060x640: History's odometer was not read"]
+    assert judge(dict(fits)) == [f"history 1060x640: History's odometer was not read with {ODO_STRESS} more digits"]
+    assert judge(None, page="cost") == []
+    # the History window test judges the 1017-1125 px band only where 1060 x 640 is two columns, else it says why it skips
+    at = {"page": "history", "size": [1060, 640], "odometer": reading, "measured": {"vw": 832}}
+    assert odometer_band_unjudged([at]) is None and odometer_band_unjudged([dict(at, size=[720, 480], odometer=dict(fits, narrow=True))]) is None
+    assert odometer_band_unjudged([dict(at, odometer=dict(fits, narrow=True))]) == (
+        "1060 x 640 is the narrow layout at this display scaling (the page 832 px wide): the odometer between 1017 and 1125 px was not judged")
+    checks = PAGE_CHECKS.read_text(encoding="utf-8")
+    assert re.search(r"^var ODO_STRESS = (\d+);$", checks, re.M).group(1) == str(ODO_STRESS)
+    assert json.loads(re.search(r"^var ODO_LONG = (\[\d+, \d+\]);$", checks, re.M).group(1)) == ODO_LONG
+    assert 'results[-1]["odometer"] = steady(window, "odometer(ODO_STRESS)")' in _PAGE_PROBE
+
+
 @ui_only
 @pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
 @pytest.mark.parametrize("look", list(LOOKS_98))
@@ -6633,7 +6732,12 @@ def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_p
     English a longer line wraps (the tables' headers and the windows table's row labels), and only the designed cuts pass,
     the data cut (#99's critic 17: a session's title or folder, whole in its cell's title) among them. French is a real
     language: fr.json has none of #99's keys yet, so its pages show English's words marked lang="en", and French's own
-    formats (the calendar's weekdays, the line chart's percents)."""
+    formats (the calendar's weekdays, the line chart's percents).
+    #122: on History the odometer row too (odometer_problems: the comparison below the odometer exactly in a narrow window,
+    the digits inside their box and off the comparison's words, with ODO_STRESS more digits too); measure() reads the
+    odometer's box (WIDE). 1060 x 640 must be the two-column layout, where the digits ran past their box before #122; where
+    the display's scaling makes it the narrow one, the rest is judged and the test then skips, saying so
+    (odometer_band_unjudged)."""
     server, settings = held_server(tmp_path, monkeypatch, look, lang)
     server.start()
     try:
@@ -6644,8 +6748,11 @@ def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_p
     assert len(results) == 5 * len(OVERFLOW_SIZES)
     assert all(result["measured"]["lang"] == lang for result in results)
     stats = [result for result in results if result["page"] in STATS_PAGES]
-    problems = overflow_problems(look, lang, stats) + chart_problems(results)
+    problems = overflow_problems(look, lang, stats) + chart_problems(results) + odometer_problems(results)
     assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
+    unjudged = odometer_band_unjudged(results)
+    if unjudged:
+        pytest.skip(unjudged)
 
 
 @ui_only

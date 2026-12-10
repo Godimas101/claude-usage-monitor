@@ -5732,6 +5732,169 @@ def test_the_odometer_record_is_whole() -> None:
     assert "nostromo|en|1200x780" in moved and "nostromo|en|1060x640" not in moved
 
 
+# ── History's odometer row: its rules (#122) ──────────────────────────────────────────────────────────────────────────
+
+# The sheets whose @media blocks the dead-rule check reads: each look's sheet and its motion sheet.
+MEDIA_SHEETS = [f"themes/{theme_id}.css" for theme_id in THEME_IDS] + [f"themes/{theme_id}.motion.css" for theme_id in THEME_IDS]
+_SIDES = ("top", "right", "bottom", "left")
+_BORDER = ("width", "style", "color")
+# The longhands a shorthand sets, so a narrow rule's padding-left is seen undone by a later padding (and the other way round).
+CSS_LONGHANDS: dict[str, list[str]] = {
+    "padding": [f"padding-{side}" for side in _SIDES], "margin": [f"margin-{side}" for side in _SIDES], "inset": list(_SIDES),
+    "border": [f"border-{side}-{part}" for side in _SIDES for part in _BORDER],
+    **{f"border-{side}": [f"border-{side}-{part}" for part in _BORDER] for side in _SIDES},
+    **{f"border-{part}": [f"border-{side}-{part}" for side in _SIDES] for part in _BORDER},
+    "grid-template": ["grid-template-columns", "grid-template-rows", "grid-template-areas"],
+    "gap": ["row-gap", "column-gap"], "overflow": ["overflow-x", "overflow-y"], "flex": ["flex-grow", "flex-shrink", "flex-basis"],
+    "flex-flow": ["flex-direction", "flex-wrap"],
+}
+
+
+def css_style_rules(css: str) -> list[tuple[tuple[str, ...], list[str], dict[str, str]]]:
+    """Each style rule of a sheet in source order: the @media and @supports blocks it sits in (their preludes, whitespace
+    folded), its selectors (a list split at its own commas, each whitespace folded) and its declarations by longhand (a
+    shorthand gives each longhand it sets its value). @keyframes, @font-face and the like are skipped."""
+    text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    rules: list[tuple[tuple[str, ...], list[str], dict[str, str]]] = []
+
+    def split(body: str, sep: str) -> list[str]:            # at sep outside brackets and quotes
+        parts, depth, quote, start = [], 0, "", 0
+        for i, ch in enumerate(body):
+            if quote:
+                quote = "" if ch == quote else quote
+            elif ch in "\"'":
+                quote = ch
+            elif ch in "([":
+                depth += 1
+            elif ch in ")]":
+                depth -= 1
+            elif ch == sep and depth == 0:
+                parts.append(body[start:i])
+                start = i + 1
+        return [" ".join(part.split()) for part in parts + [body[start:]] if part.strip()]
+
+    def walk(body: str, stack: tuple[str, ...]) -> None:
+        i, start = 0, 0
+        while i < len(body):
+            if body[i] == "{":
+                head = " ".join(body[start:i].split())
+                depth, j = 1, i + 1
+                while j < len(body) and depth:
+                    depth += {"{": 1, "}": -1}.get(body[j], 0)
+                    j += 1
+                inner = body[i + 1:j - 1]
+                if head.startswith(("@media", "@supports")):
+                    walk(inner, stack + (head,))
+                elif not head.startswith("@"):
+                    declared: dict[str, str] = {}
+                    for declaration in split(inner, ";"):
+                        name, _, value = declaration.partition(":")
+                        for longhand in CSS_LONGHANDS.get(name.strip().lower(), [name.strip().lower()]):
+                            declared[longhand] = value.strip()
+                    rules.append((stack, split(head, ","), declared))
+                i = start = j
+                continue
+            if body[i] in ";}":
+                start = i + 1
+            i += 1
+
+    walk(text, ())
+    return rules
+
+
+def media_rules_undone(css: str) -> list[str]:
+    """Each declaration in an @media (or @supports) block that a later rule of the same selector outside any such block
+    undoes wherever it applies: one that sets the same longhand (a shorthand counts for each longhand it sets). The earlier
+    one is dead: the same specificity, later in the sheet. One marked !important is left alone. What it leaves out:
+    selectors that match the same elements but are written otherwise (each selector of a list is compared as written, an
+    :is() list as one), a later rule of another selector that wins by its specificity, and a later rule in a block (the same
+    query, where a sheet may mean it, or a broader one: it undoes the earlier one only where both apply)."""
+    rules = css_style_rules(css)
+    found = []
+    for index, (stack, selectors, declared) in enumerate(rules):
+        if not stack:
+            continue
+        for later_stack, later_selectors, later_declared in rules[index + 1:]:
+            if later_stack:
+                continue
+            for selector in set(selectors) & set(later_selectors):
+                for longhand, value in declared.items():
+                    if longhand in later_declared and "!important" not in value:
+                        found.append(f"{stack[-1]} {selector} {{ {longhand}: {value} }} is undone by a later "
+                                     f"{selector} {{ {longhand}: {later_declared[longhand]} }}")
+    return found
+
+
+def test_no_rule_in_a_theme_sheets_media_blocks_is_undone_by_a_later_plain_rule() -> None:
+    """#122: nostromo's narrow rules for History's odometer row sat in its (max-width: 1000px) block above the plain rules of
+    the same selectors, which undid them at every width. No declaration of a look's sheet or its motion sheet (MEDIA_SHEETS)
+    in an @media or @supports block is undone so (media_rules_undone, which says what it leaves out); and the check finds one
+    in a made-up sheet, through a shorthand too, and passes the ones that work."""
+    for name in MEDIA_SHEETS:
+        assert media_rules_undone(read(name)) == [], name
+    made = ("@media (max-width: 1000px) {\n  .row, .other { padding-left: 0; }\n  .edge { border-left: 0; }\n  .gap { gap: 4px; }\n}\n"
+            ".row { padding: 0 0 0 28px; }\n.edge { color: red; }\n.gap { row-gap: 2px; }\n"
+            "@media (max-width: 1000px) {\n  .row { padding-left: 0; }\n  .edge { border-left: 0 !important; }\n}\n.edge { border: 1px; }\n")
+    assert media_rules_undone(made) == [
+        "@media (max-width: 1000px) .row { padding-left: 0 } is undone by a later .row { padding-left: 0 0 0 28px }",
+        "@media (max-width: 1000px) .edge { border-left-width: 0 } is undone by a later .edge { border-left-width: 1px }",
+        "@media (max-width: 1000px) .edge { border-left-style: 0 } is undone by a later .edge { border-left-style: 1px }",
+        "@media (max-width: 1000px) .edge { border-left-color: 0 } is undone by a later .edge { border-left-color: 1px }",
+        "@media (max-width: 1000px) .gap { row-gap: 4px } is undone by a later .gap { row-gap: 2px }"]
+
+
+ODOMETER_RESERVE = 12        # the digits each look's odometer keeps room for (#122: the placeholder has 10, the dev total 11)
+
+
+def css_rule_body(css: str, selector: str, media: str | None = None) -> tuple[int, str]:
+    """The one rule of ``selector`` in ``css`` outside any block (media None) or in the block whose prelude is ``media``:
+    where it starts in the sheet (comments taken out) and its body."""
+    text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    if media is None:
+        found = [(m.start(), m.group(1)) for m in re.finditer(r"^" + re.escape(selector) + r" \{([^}]*)\}", text, re.M)]
+    else:
+        found = [(block.start(), m.group(1)) for block in re.finditer(r"^" + re.escape(media) + r" \{\n(.*?)^\}", text, re.M | re.S)
+                 for m in re.finditer(r"^  " + re.escape(selector) + r" \{([^}]*)\}", block.group(1), re.M)]
+    assert len(found) == 1, (selector, media, len(found))
+    return found[0]
+
+
+def test_the_odometer_row_rules_hold_in_every_sheet() -> None:
+    """#122, the rules (the stand-in's odometer step and the History window test hold what they draw): in each look's sheet
+    the odometer's column is never narrower than its digits (minmax(min-content, 1.7fr)), and the odometer keeps room for
+    ODOMETER_RESERVE digits, their group signs and the gaps between them (as wide as the sheet's own digit, sign and gap), so
+    the column does not move when the total replaces the placeholder; in a narrow window (up to 1000 px) the row is one
+    column and the comparison drops its divider, in a rule after the plain ones (so they cannot undo it, as they did in
+    nostromo), and so with a total of page_checks.js's ODO_LONG[0] digits or more in a page up to ODO_LONG[1] px wide; and
+    outside English a word longer than the comparison's line breaks, in its sentence and its unit."""
+    checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
+    digits, page = json.loads(re.search(r"^var ODO_LONG = (\[\d+, \d+\]);$", checks_js, re.M).group(1))
+    long_row = f".nm-odo-row:has(.nm-od-d:nth-child({digits} of .nm-od-d))"
+    for theme_id in THEME_IDS:
+        css = THEME_CSS[theme_id]
+        row_at, row = css_rule_body(css, ".nm-odo-row")
+        assert "grid-template-columns: minmax(min-content, 1.7fr) minmax(0, 1fr);" in row, theme_id
+        narrow_at, narrow = css_rule_body(css, ".nm-odo-row", "@media (max-width: 1000px)")
+        assert narrow.strip() == "grid-template-columns: minmax(0, 1fr);" and narrow_at > row_at, theme_id
+        compare_at, compare = css_rule_body(css, ".nm-compare")
+        divider = "box-shadow: none" if theme_id == "night_city" else "border-left: 0"
+        narrow_at, narrow = css_rule_body(css, ".nm-compare", "@media (max-width: 1000px)")
+        assert divider in narrow and "padding-left: 0" in narrow and narrow_at > compare_at, theme_id
+        assert css_rule_body(css, long_row, f"@media (max-width: {page}px)")[1].strip() == "grid-template-columns: minmax(0, 1fr);", theme_id
+        long_compare = css_rule_body(css, long_row + " > .nm-compare", f"@media (max-width: {page}px)")[1]
+        assert divider in long_compare and "padding-left: 0" in long_compare, theme_id
+        digit = re.search(r"(?:^|; )width: ([\d.]+em);", css_rule_body(css, ".nm-od-d")[1]).group(1)
+        sign = re.search(r"(?:^|; )width: ([\d.]+em);", css_rule_body(css, ".nm-od-sep")[1]).group(1)
+        odo = re.findall(r"^\.nm-odo \{([^}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S), re.M)
+        assert len(odo) == 2, theme_id
+        gap = re.search(r"(?:^| )gap: (\d+px);", odo[0]).group(1)
+        signs = (ODOMETER_RESERVE - 1) // 3
+        assert odo[1].strip() == (f"min-width: calc({ODOMETER_RESERVE} * {digit} + {signs} * {sign} + "
+                                  f"{ODOMETER_RESERVE + signs - 1} * {gap});"), theme_id
+        rules = dict(outside_english_rules(theme_id))
+        assert rules.get(":root:not(:lang(en)) :is(.nm-cmp-t, .nm-cmp-u)", "").strip() == "overflow-wrap: break-word;", theme_id
+
+
 # ── The sidebar as laid out before #124 ───────────────────────────────────────────────────────────────────────────────
 
 # Every look's sidebar as the code at c07f51d laid it out in headless Chromium: tests/browser/page_probe.js --steps sidebar

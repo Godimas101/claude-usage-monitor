@@ -46,7 +46,7 @@
 // The steps (each view: one page load, then the window's sizes one after the other):
 //   widths  Overview and Limits in each language, look, scenario and routed state, at each size. Fails on: an element that
 //           runs wider than its box (a nowrap or pre element, a nav item, a meter or model row's cell, the header's words, a
-//           chip or a tag: scrollWidth > clientWidth + 1); an element taller than its box where the box cannot grow (its
+//           chip or a tag, History's odometer since #122: scrollWidth > clientWidth + 1); an element taller than its box where the box cannot grow (its
 //           overflow is not visible, or its height is fixed: a model row, a nav item, the header bar, a chip, a button:
 //           scrollHeight > clientHeight + 1); text that leaves its card, the header bar or a banner (.nm-msg, the sign-in
 //           help among them: #100's review) at a side, the top or the bottom, or the nav at a side (the nav scrolls); words
@@ -238,8 +238,17 @@
 //   odometer  History in each language and look at each of ODO_SIZES (every 10 px from 720 to 1200 and the widths where the
 //           row changes today, 640 px tall; the default and the narrow window): odometer() (page_checks.js) with History's
 //           report held back (the placeholder: from 1000 px up and in those two windows), then again once it has landed.
-//           It judges nothing yet: each reading goes to page_probe.json, the windows where the digits run past their box
-//           are printed, and with --record-odometer every reading is written down.
+//           Each reading goes to page_probe.json and the windows where the digits run past their box are printed. With
+//           --record-odometer every reading is written down in place of judging them; otherwise (judgeOdometer) it fails
+//           the comparison beside the odometer in a narrow window or below it in a wider one (but with a total of
+//           ODO_LONG[0] digits or more, below it in a page up to ODO_LONG[1] px); the digits past their box or over the
+//           comparison's words, or the odometer's box into the comparison's, with ODO_STRESS more too; an item of measure() on the odometer card; anything that moves when
+//           the report lands but what the facts under the odometer move when they take another line, and a 12-digit total
+//           that would move the columns; a comparison's word past its column or its figure on two lines (each comparison
+//           at ODO_COMPARE_SIZES, with 12 and 13 digits at ODO_LONG_SIZE); and where today's row was right and its column
+//           held 12 digits, a reading other than tests/fixtures/odometer_layout.json's (ODO_TOLERANCE). It prints where
+//           the odometer's room for 12 digits changed a row that fitted, reads the three windows once more with motion
+//           after the roll, and first checks odometer() on a made-up row (odometerSelfCheck).
 //
 // #124 adds the sidebar (a step of its own, not among the default steps):
 //   sidebar  The Overview in each language and look at each of SIDEBAR_SIZES (720 x 480, and 1017, 1060 and 1200 px wide
@@ -916,9 +925,119 @@ async function odometerResize(page, size) {
   await page.waitForTimeout(250);
 }
 
+// #122's judge: the record the odometer step holds the page to (none while it is being made), how far a reading may differ
+// from it (px), the windows where each comparison (each of its dots pressed) is read, the one where it is read with longer
+// totals too (12 and 13 digits: odometer(1) and odometer(ODO_STRESS)), and the windows read once with motion after the roll.
+const ODO_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'odometer_layout.json');
+const ODO_RECORD = !RECORD_ODOMETER && fs.existsSync(ODO_RECORD_FILE) ? JSON.parse(fs.readFileSync(ODO_RECORD_FILE, 'utf8')).views : null;
+const ODO_TOLERANCE = 0.05;
+const ODO_STRESS = CHECKS.ODO_STRESS;
+const ODO_LONG = CHECKS.ODO_LONG;
+const ODO_COMPARE_SIZES = [[720, 640], [1017, 640], [1060, 640]];
+const ODO_LONG_SIZE = '1017x640';
+const ODO_MOTION_SIZES = [[1200, 780], [1060, 640], [720, 480]];
+const odometerReserved = {};             // look|lang: the windows where the odometer's room for 12 digits moves today's row
+
+/* Whether two odometer() readings differ (each field; numbers, the columns' among them, to ODO_TOLERANCE px): the names of
+ * the fields that do. */
+function odometerDiffers(got, want) {
+  const nums = (v) => (typeof v === 'string' ? (v.match(/-?[\d.]+/g) || []).map(Number) : [].concat(v));
+  return Object.keys(want).filter((field) => {
+    const a = nums(got[field]);
+    const b = nums(want[field]);
+    return a.length !== b.length || a.some((x, i) => (typeof x === 'number' && typeof b[i] === 'number' ? Math.abs(x - b[i]) > ODO_TOLERANCE : x !== b[i]));
+  });
+}
+
+/* Whether the comparison should sit below the odometer in a reading at a window's size: in a narrow window, and with a total
+ * of ODO_LONG[0] digits or more in a page up to ODO_LONG[1] px wide (#122). */
+const odometerStacks = (r, size) => r.narrow || (r.n >= ODO_LONG[0] && size[0] - FRAME[0] <= ODO_LONG[1]);
+
+/* The odometer step's judge (#122) for one window: the comparison below the odometer exactly where it should be (odometerStacks); the digits
+ * inside their box and off the comparison's words, and the box clear of the comparison's, with ODO_STRESS more digits too; nothing of measure()'s on the odometer
+ * card; when the report lands, nothing moves but what the facts under the odometer move when they take another line (the
+ * columns, the odometer's box and the comparison's never), and a 12-digit total would move the columns no more; where
+ * today's row was right and its column held 12 digits, the reading equal to the record's (ODO_TOLERANCE) before and after
+ * the report; where today's digits fit in less, the odometer as wide as its room for 12 digits (the window kept for the
+ * step's report); each comparison's words inside its column and its figure on one line, with 12 and 13 digits at
+ * ODO_LONG_SIZE too. */
+function judgeOdometer(where, key, v, reserve, size) {
+  const a = v.after;
+  if (!a) { fail(`${where}: History's odometer was not read`); return; }
+  const say = (r, what) => {
+    if (r.stacked !== odometerStacks(r, size)) { fail(`${where}${what}: the comparison sits ${r.stacked ? 'below' : 'beside'} the odometer (${r.n} digits, ${r.narrow ? 'a narrow' : 'a two-column'} window)`); }
+    if (r.past > 0.5) { fail(`${where}${what}: the odometer's digits run ${r.past} px past their box`); }
+    if (r.over > 0.5) { fail(`${where}${what}: the odometer's digits lie ${r.over} px across the comparison's words`); }
+    if (!r.stacked && r.box[0] + r.box[2] > r.cmp[0] + 0.5) { fail(`${where}${what}: the odometer's box runs ${Math.round((r.box[0] + r.box[2] - r.cmp[0]) * 100) / 100} px into the comparison's`); }
+  };
+  say(a, '');
+  if (!v.stress) { fail(`${where}: the odometer was not read with ${ODO_STRESS} more digits`); } else { say(v.stress, ` (${ODO_STRESS} more digits)`); }
+  (v.items || []).forEach((item) => fail(`${where}: measure() finds ${item.kind} on the odometer card: ${item.at} ${JSON.stringify(item).slice(0, 160)}`));
+  if (v.before) {
+    const b = v.before;
+    const moved = odometerDiffers({ cols: a.cols, box: [a.box[0], a.box[2], a.box[3]], cmp: [a.cmp[0], a.cmp[2], a.cmp[3]], cmpLines: a.cmpLines },
+      { cols: b.cols, box: [b.box[0], b.box[2], b.box[3]], cmp: [b.cmp[0], b.cmp[2], b.cmp[3]], cmpLines: b.cmpLines });
+    if (!b.facts || !a.facts || Math.abs(a.facts[1] - b.facts[1]) <= ODO_TOLERANCE) {
+      moved.push(...odometerDiffers({ top: a.box[1], cmpTop: a.cmp[1], rowH: a.rowH, card: a.card }, { top: b.box[1], cmpTop: b.cmp[1], rowH: b.rowH, card: b.card }));
+    }
+    if (moved.length) { fail(`${where}: when History's report lands, ${moved.join(', ')} change`); }
+    if (!v.twelve || odometerDiffers({ cols: v.twelve.cols, w: v.twelve.box[2] }, { cols: b.cols, w: b.box[2] }).length) {
+      fail(`${where}: a 12-digit total would move the columns when it lands (${v.twelve ? v.twelve.cols : 'not read'} against ${b.cols})`);
+    }
+  }
+  const rec = ODO_RECORD && ODO_RECORD[key];
+  if (rec) {
+    const right = rec.after.stacked === rec.after.narrow && rec.after.past <= 0 && rec.after.over === 0;
+    if (right && rec.after.box[2] >= reserve - ODO_TOLERANCE) {
+      ['after', 'before'].filter((state) => rec[state]).forEach((state) => {
+        const differs = v[state] ? odometerDiffers(v[state], rec[state]) : ['all'];
+        if (differs.length) { fail(`${where}: ${state} the report lands, ${differs.join(', ')} differ from the record (today's row, which fits)`); }
+      });
+    } else if (right) {
+      if (Math.abs(a.box[2] - reserve) > ODO_TOLERANCE) { fail(`${where}: the odometer is ${a.box[2]} px wide, not its room for 12 digits (${reserve} px)`); }
+      (odometerReserved[key.split('|').slice(0, 2).join('|')] = odometerReserved[key.split('|').slice(0, 2).join('|')] || []).push(key.split('|')[2]);
+    }
+  } else if (ODO_RECORD) {
+    fail(`${where}: not in the record`);
+  }
+  (v.compare || []).forEach((c) => {
+    const what = `comparison ${c.dot}` + (c.extra ? ` with ${c.extra} more digits` : '');
+    if (c.cmpPast === null || c.cmpPast > 0.5) { fail(`${where}: ${what}: its words run ${c.cmpPast} px past its column`); }
+    if (c.cmpLines[0] !== 1) { fail(`${where}: ${what}: its figure takes ${c.cmpLines[0]} lines`); }
+  });
+}
+
+/* The odometer step's own check (#122): odometer() reads a made-up row whose digits run 100 px past their box as past (about
+ * 100), beside the comparison and over its words, and the same row in one column as stacked and inside its box. */
+async function odometerSelfCheck(browser) {
+  const context = await browser.newContext({ viewport: { width: 800, height: 400 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    const digit = '<span class="nm-od-d" style="flex: none; width: 30px; height: 40px"></span>';
+    await page.setContent('<!doctype html><html lang="en"><body style="margin: 0"><main id="main"><div class="nm-card"><div class="nm-odo-row" ' +
+      'style="display: grid; grid-template-columns: 200px 200px; gap: 20px; width: 420px; align-items: center"><div class="nm-odo-main" ' +
+      'style="min-width: 0"><div class="nm-odo" style="display: flex; max-width: 100%">' + digit.repeat(10) + '</div><div class="nm-odo-facts">' +
+      '<span>facts</span></div></div><div class="nm-compare" style="min-width: 0"><div class="nm-cmp-n" style="font: 30px/40px sans-serif">' +
+      '287</div><div class="nm-cmp-u" style="font: 16px/20px sans-serif">copies</div><p class="nm-cmp-t" style="margin: 0; font: 16px/20px ' +
+      'sans-serif">of a book</p></div></div></div></main></body></html>');
+    const beside = await page.evaluate(CHECKS.odometer, 0);
+    await page.evaluate(() => { document.querySelector('.nm-odo-row').style.gridTemplateColumns = '420px'; });
+    const stacked = await page.evaluate(CHECKS.odometer, 0);
+    result.odometerSelfCheck = { beside, stacked };
+    if (!beside || Math.abs(beside.past - 100) > 1 || beside.stacked || !(beside.over > 0)) {
+      fail(`odometer: a row whose digits run 100 px past their box beside the comparison is read ${JSON.stringify(beside)}`);
+    }
+    if (!stacked || !stacked.stacked || stacked.past > 0) { fail(`odometer: the row in one column is read ${JSON.stringify(stacked)}`); }
+  } finally {
+    await context.close();
+  }
+}
+
 /* History in a look at each of ODO_SIZES: odometer() with History's report held back (before), then once it has landed
  * (after). Each reading goes to page_probe.json and is kept for --record-odometer; where the digits run past their box (by
- * more than half a px) is printed. */
+ * more than half a px) is printed. Unless the record is being made, each window is judged (judgeOdometer): read too are
+ * the odometer with ODO_STRESS more digits and, where the placeholder was read, with one more (12), measure()'s items on
+ * the odometer card, and each comparison at ODO_COMPARE_SIZES (with 12 and 13 digits at ODO_LONG_SIZE). */
 async function odometerLook(browser, server, lang, look) {
   const at = `odometer/${lang}/${look}`;
   let release = () => {};
@@ -931,6 +1050,8 @@ async function odometerLook(browser, server, lang, look) {
   };
   const { context, page, errors } = await openPage(browser, server, look, 'history', { size: ODO_SIZES[0], routes, wait: false });
   const got = {};
+  const more = {};
+  let reserve = null;
   try {
     await page.waitForFunction(() => !!document.querySelector('#main .nm-odo[data-pending]'), null, { timeout: 30000 });
     await page.evaluate(() => document.fonts.ready.then(() => true));
@@ -944,7 +1065,32 @@ async function odometerLook(browser, server, lang, look) {
     await settle(page, false);
     for (const size of ODO_SIZES) {
       await odometerResize(page, size);
-      got[sizeName(size)] = Object.assign({ after: await page.evaluate(CHECKS.odometer, 0) }, got[sizeName(size)]);
+      if (RECORD_ODOMETER) {
+        got[sizeName(size)] = Object.assign({ after: await page.evaluate(CHECKS.odometer, 0) }, got[sizeName(size)]);
+        continue;
+      }
+      const read = await page.evaluate(CHECKS.odometer, ODO_STRESS);
+      const stress = read.stress;
+      delete read.stress;
+      got[sizeName(size)] = Object.assign({ after: read }, got[sizeName(size)]);
+      more[sizeName(size)] = { stress, items: (await page.evaluate(CHECKS.measure, LISTS)).over.filter((item) => /\[data-card=odometer\]/.test(item.at)) };
+      if (odometerBefore(size)) { more[sizeName(size)].twelve = (await page.evaluate(CHECKS.odometer, 1)).stress; }
+    }
+    if (!RECORD_ODOMETER) {
+      reserve = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#main .nm-odo')).minWidth));
+      const dots = await page.$$eval('#compare .nm-dots button[data-cmp]', (b) => b.map((x) => x.getAttribute('data-cmp')));
+      for (const size of ODO_COMPARE_SIZES) {
+        await odometerResize(page, size);
+        for (const dot of dots.length ? dots : [null]) {
+          if (dot !== null) { await page.click(`#compare .nm-dots button[data-cmp="${dot}"]`); await page.waitForTimeout(250); }
+          const extras = sizeName(size) === ODO_LONG_SIZE ? [0, 1, ODO_STRESS] : [0];
+          for (const extra of extras) {
+            const r = await page.evaluate(CHECKS.odometer, extra);
+            const c = extra ? r.stress : r;
+            (more[sizeName(size)].compare = more[sizeName(size)].compare || []).push({ dot, extra, cmpPast: c.cmpPast, cmpLines: c.cmpLines, cmp: c.cmp });
+          }
+        }
+      }
     }
   } catch (e) {
     fail(`${at}: ${String(e).split('\n')[0]}`);
@@ -958,6 +1104,38 @@ async function odometerLook(browser, server, lang, look) {
   const most = past.reduce((m, size) => (got[size].after.past > got[m].after.past ? size : m), past[0]);
   console.log(`${at}: the digits run past their box in ${past.length} of ${ODO_SIZES.length} windows` +
     (past.length ? ` (${past.join(' ')}; most ${got[most].after.past} px at ${most})` : ''));
+  if (RECORD_ODOMETER) { return; }
+  (result.odometerMore = result.odometerMore || {})[at] = { reserve, more };
+  ODO_SIZES.forEach((size) => judgeOdometer(`${at} ${sizeName(size)}`, `${look}|${lang}|${sizeName(size)}`, Object.assign({}, got[sizeName(size)], more[sizeName(size)]), reserve, size));
+  const kept = odometerReserved[`${look}|${lang}`] || [];
+  console.log(`${at}: room for 12 digits (${reserve} px) moves today's fitting row at ${kept.length ? kept.join(' ') : 'no window'}`);
+  await odometerMotion(browser, server, lang, look);
+}
+
+/* History in a look with motion (reduced motion off): once the total has rolled in, at each of ODO_MOTION_SIZES the digits
+ * inside their box and off the comparison's words, the comparison below them exactly in a narrow window. */
+async function odometerMotion(browser, server, lang, look) {
+  const at = `odometer/${lang}/${look}/motion`;
+  const { context, page, errors } = await openPage(browser, server, look, 'history', { size: ODO_MOTION_SIZES[0], reduced: false });
+  const got = {};
+  try {
+    await page.waitForFunction(() => !!document.querySelector('#main .nm-odo:not([data-pending])'), null, { timeout: 30000 });
+    await page.waitForTimeout(3000);                    // the roll: 1.5 s and 80 ms a digit
+    for (const size of ODO_MOTION_SIZES) {
+      await odometerResize(page, size);
+      const r = await page.evaluate(CHECKS.odometer, 0);
+      got[sizeName(size)] = r;
+      if (!r) { fail(`${at} ${sizeName(size)}: History's odometer was not read`); continue; }
+      if (r.stacked !== odometerStacks(r, size)) { fail(`${at} ${sizeName(size)}: the comparison sits ${r.stacked ? 'below' : 'beside'} the odometer`); }
+      if (r.past > 0.5 || r.over > 0.5) { fail(`${at} ${sizeName(size)}: the digits run ${r.past} px past their box, ${r.over} px across the words`); }
+      if (!r.stacked && r.box[0] + r.box[2] > r.cmp[0] + 0.5) { fail(`${at} ${sizeName(size)}: the odometer's box runs into the comparison's`); }
+    }
+  } catch (e) {
+    fail(`${at}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+  (result.odometerMotion = result.odometerMotion || {})[at] = got;
 }
 
 /* --record-odometer: every look's odometer row in English, the pseudo-locale and French at each of ODO_SIZES. */
@@ -3034,6 +3212,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         console.log('pin-foot', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
       }
       if (STEPS.includes('odometer') && STATS_PAGES.includes('history')) {     // #122
+        if (lang === LANGS[0] && !RECORD_ODOMETER) { await odometerSelfCheck(browser); }
         const server = await startServer('normal', lang);
         try {
           for (const look of LOOKS) { await odometerLook(browser, server, lang, look); }
