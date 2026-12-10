@@ -5527,6 +5527,8 @@ def test_the_held_page_is_the_page_with_its_clock_held(tmp_path: Path, monkeypat
 # warning or critical card's note sits (metaRows()), and with the CSS words record's [host, pseudo] pairs (the argument of the
 # lines) each of them as drawn (readWords()); "tips", on each page every chart item hovered and what the tooltip shows
 # (gatesTips()); "case", on each page the month and weekday names of #main as Intl writes them and in capitals (oneCase()).
+# #123: "pin", Settings' status line at each size before and after a real save, then cleared by the page's clock (statusPin()
+# and the readers after it; status_pin_problems judges them).
 _PAGE_PROBE = r"""
 import json, sys, time
 import webview
@@ -5637,6 +5639,66 @@ def probe(window):
             for page in PAGES:
                 settled = open_page(window, page)
                 results.append({"page": page, "settled": settled, "case": ask(window, "oneCase()")})
+        elif MODE == "pin":
+            # #123: Settings' status line at each size: the empty line, then (in the first size) a real save, then at each size
+            # the line at the page's top, middle and end, a control scrolled under its bar and focused as Tab does, the same
+            # with a 4-line line; then the page's held clock moved on a second at a time until the line clears
+            settled = open_page(window, "settings")
+            views = []
+            for width, height in SIZES:
+                window.resize(width, height)
+                time.sleep(1.0)
+                ask(window, "statusPinScroll('top')")
+                views.append({"size": [width, height], "settled": settled, "empty": steady(window, "statusPin()")})
+            window.resize(*SIZES[0])
+            time.sleep(1.0)
+            saved = []
+            for _ in range(2):
+                ask(window, "statusPinSaved(true)")
+                window.evaluate_js("document.querySelector('#main input[data-key=\"float_text_fx\"]').click()")
+                saved.append(wait_for(window, "statusPinSaved(false)", 15))
+            time.sleep(0.4)
+
+            def at(where):
+                ask(window, "statusPinScroll('%s')" % where)
+                time.sleep(0.2)
+                return dict(steady(window, "statusPin()") or {}, over=ask(window, "statusPinOver()"))
+
+            def tab():
+                prepared = ask(window, "statusPinFocus('prepare')") or {"found": False}
+                if prepared.get("found"):
+                    ask(window, "statusPinFocus('focus')")
+                    time.sleep(0.3)
+                    prepared["after"] = ask(window, "statusPinFocus('read')")
+                return prepared
+
+            for view in views:
+                window.resize(*view["size"])
+                time.sleep(1.0)
+                view.update(saved=saved, top=at("top"), middle=at("middle"), end=at("end"), tab=tab())
+                view["long"] = ask(window, "statusPinLong(4)")
+                view.update(longTop=at("top"), longTab=tab())
+                ask(window, "statusPinLong(null)")
+                results.append(view)
+            clear = {"size": SIZES[0], "ticks": 0}
+            window.resize(*SIZES[0])
+            time.sleep(1.0)
+            clear["shown"] = at("top")
+            words = "document.getElementById('set-status').textContent"
+
+            def tick():
+                ask(window, "statusPinClock(1000)")
+                time.sleep(0.9)
+                clear["ticks"] += 1
+
+            while clear["ticks"] < 5:
+                tick()
+            clear["at5"] = ask(window, words)
+            while clear["ticks"] < 12 and ask(window, words):
+                tick()
+            time.sleep(0.4)
+            clear["after"] = at("top")
+            results.append({"clear": clear})
         elif MODE == "run":
             for page in PAGES:
                 settled = open_page(window, page)
@@ -7007,6 +7069,297 @@ def test_the_guard_boxes_break_a_long_word_in_the_real_web_view(tmp_path: Path, 
     assert len(results) == len(OVERFLOW_SIZES) and all(result["lang"] == "pseudo" for result in results), results
     problems = guard_stress_problems(results)
     assert not problems, f"{look}: " + "; ".join(problems[:20])
+
+
+# ── #123: Settings' status line stays in view (real web view) ─────────────────────
+
+# English's status line as the code at c07f51d drew it (tests/browser/page_probe.js --steps pin --record-pin; test_webui.py
+# holds the file to its sha256): the empty line's style and attributes, the saved line's words and where they sit in its slot.
+STATUS_LINE_RECORD = Path(__file__).resolve().parent / "fixtures" / "status_line_english.json"
+PIN_LONG_LINES = 4                                                   # the long line: the catalog's "Not saved: {reason}"
+
+
+def status_pin_bar_problems(where: str, at: str, r: dict[str, Any]) -> list[str]:
+    """The bar at one reading (page_probe.js's judgePinBar): on #main's bottom edge (1 px), as much room under its words as
+    #main's bottom padding (1 px: critic 1, a bar that shrank under its words), its words inside it, the line drawn at three
+    points of its box, and nothing of #main drawn over it or raised into its layer (critic 9)."""
+    problems = []
+    if abs(r["gap"]) > 1:
+        problems.append(f"{where}: at the {at} the line's box ends {r['gap']} px above #main's bottom edge")
+    if r["room"] is None or r["room"] < r["padBottom"] - 1:
+        problems.append(f"{where}: at the {at} {r['room']} px under the line's words, #main's bottom padding {r['padBottom']} px")
+    if r["words"] and r["words"]["top"] < r["box"]["top"] - 0.5:
+        problems.append(f"{where}: at the {at} the line's words start above its box")
+    over = [h["at"] for h in r.get("hits") or [] if not h["on"]]
+    if over:
+        problems.append(f"{where}: at the {at} {', '.join(over)} drawn over the line")
+    seen = r.get("over")
+    if not seen:
+        problems.append(f"{where}: at the {at} nothing read of what is drawn over the line")
+    elif seen["over"] or seen["raised"]:
+        problems.append(f"{where}: at the {at} drawn over the line: {', '.join(seen['over'] + seen['raised'])}")
+    return problems
+
+
+def status_pin_tab_problems(where: str, what: str, t: dict[str, Any] | None) -> tuple[list[str], list[str]]:
+    """A control scrolled under the bar, then focused as Tab does (page_probe.js's judgePinTab): it stays clear of the bar and
+    in #main's visible part. Where every control is taller than the room between #main's top and the bar (a long line in a
+    small window at a high scaling), nothing can be kept clear: a note, not a problem."""
+    if not t or not t.get("found"):
+        if t and t.get("tried") and t.get("skipped") == t["tried"]:
+            return [], [f"{where}: Tab{what}: no control fits between #main's top and the line's box"]
+        return [f"{where}: Tab{what}: no control could be scrolled under the line's box"], []
+    a = t.get("after")
+    if not a or not a["focused"]:
+        return [f"{where}: Tab{what}: nothing in #main took the focus"], []
+    if not a["clear"] or not a["inView"]:
+        side = "above #main's visible part" if a["clear"] else "under the line"
+        return [f"{where}: Tab{what}: {a['key']} focused {side} (its box {a['top']}-{a['bottom']} px, the line's top {a['barTop']} px)"], []
+    return [], []
+
+
+def status_pin_clear_problems(where: str, empty: dict[str, Any], c: dict[str, Any]) -> list[str]:
+    """The owner's answer to Q1 (page_probe.js's judgePinClear): with the page's clock moved on a second at a time, the line
+    still shows after 5 s and is gone after 6 to 10 s (its count looks every half second, a slow look counting a second at
+    most), and the page is the empty page again (the line's words, style, class and
+    lang, its height, the page's height, the cards, #main's scroll padding), with no animation or transition as it clears.
+    While it showed, #main's scroll padding cleared the bar (critic 2)."""
+    shown, after = c["shown"], c["after"]
+    problems = []
+    pad = re.fullmatch(r"([\d.]+)px", str(shown["scrollPadBottom"]))                    # auto: none
+    if (float(pad.group(1)) if pad else 0) < shown["box"]["h"]:
+        problems.append(f"{where}: #main's scroll padding {shown['scrollPadBottom']} with a {shown['box']['h']} px bar")
+    if not c["at5"]:
+        problems.append(f"{where}: the line cleared before 5 s")
+    if after["stored"] != "":
+        return problems + [f"{where}: the line still shows {after['stored']!r} after {c['ticks']} s"]
+    if not 6 <= c["ticks"] <= 10:
+        problems.append(f"{where}: the line cleared after {c['ticks']} s, not 6")
+    for key in ("cls", "lang", "role", "live", "scrollHeight", "scrollPadBottom"):
+        if after[key] != empty[key]:
+            problems.append(f"{where}: after the clear the {key} is {after[key]!r}, the empty page's {empty[key]!r}")
+    problems += [f"{where}: after the clear the line's {p} is {after['style'][p]}, the empty line's {v}"
+                 for p, v in empty["style"].items() if after["style"][p] != v]
+    if abs(after["box"]["h"] - empty["box"]["h"]) > 0.5 or abs(after["lastCard"] - empty["lastCard"]) > 0.5:
+        problems.append(f"{where}: after the clear the line is {after['box']['h']} px and the lowest card ends at {after['lastCard']} px")
+    if after["fx"][len(shown["fx"]):]:
+        problems.append(f"{where}: the line moved as it cleared: {after['fx'][len(shown['fx']):]}")
+    return problems
+
+
+def status_pin_problems(look: str, lang: str, results: list[dict[str, Any]], record: dict[str, Any],
+                        notes: list[str] | None = None) -> list[str]:
+    """What the "pin" probe read of Settings' status line (#123; page_probe.js's pin step judges the same readings): before a
+    change the line is today's (English: its style, lang and attributes the record's view at this window and scaling, or at
+    100 % where the record has none); at the page's top and middle a saved line's words are in #main's visible part and its bar
+    sits on the bottom edge with its room; at the end nothing is covered, the cards and the page's height are the empty
+    page's (1 px; 2 px either way, critic 1), the words start where today's sit in the slot (1 px, the record's view at this
+    scaling); its words, case and attributes are today's; nothing moved as it was written; Tab keeps a control clear of the
+    bar, with one line and with a 4-line line; then the line clears (status_pin_clear_problems). A probe that read nothing is a
+    problem too."""
+    problems: list[str] = []
+    views = [r for r in results if "empty" in r]
+    clears = [r["clear"] for r in results if "clear" in r]
+    if len(views) != len(OVERFLOW_SIZES) or len(clears) != 1:
+        return [f"{look} {lang}: the probe read {len(views)} sizes and {len(clears)} clears"]
+    for v in views:
+        e = v["empty"]
+        scale = round(100 * (e or {}).get("dpr", 1))
+        size = "%dx%d" % tuple(v["size"])
+        where = f"{look} {lang} {size} at {scale} %"
+        want = record["views"].get(f"{look}|{size}|{scale}")
+        today = want or record["views"][f"{look}|{size}|100"]
+        style_want = today["empty"]
+        if not e or not all(v.get(k) for k in ("top", "middle", "end", "longTop")):
+            problems.append(f"{where}: the probe read no line")
+            continue
+        if not all(v["saved"]):
+            problems.append(f"{where}: a save did not end in its line")
+        if e["stored"] != "":
+            problems.append(f"{where}: the line shows {e['stored']!r} before any change")
+        for key in ("role", "live", "cls"):
+            if e[key] != style_want[key]:
+                problems.append(f"{where}: the empty line's {key} is {e[key]}, today's {style_want[key]}")
+        if lang == "en":
+            problems += [f"{where}: the empty line's {p} is {e['style'][p]}, today's {value}"
+                         for p, value in style_want["style"].items() if e["style"][p] != value]
+            if e["lang"] != style_want["lang"]:
+                problems.append(f"{where}: the empty line's lang is {e['lang']}, today's {style_want['lang']}")
+        for at in ("top", "middle"):
+            r = v[at]
+            if not r["words"]:
+                problems.append(f"{where}: no words in the line at the {at}")
+                continue
+            if not r["inView"]:
+                problems.append(f"{where}: out of view at the {at} of the page (its words {r['words']['top']}-{r['words']['bottom']} px, "
+                                f"#main shows {r['visTop']}-{r['visBottom']} px)")
+            problems += status_pin_bar_problems(where, at, r)
+        if v["top"]["alpha"] < 1:
+            problems.append(f"{where}: the line's background is not opaque ({v['top']['style']['background-color']})")
+        end = v["end"]
+        if end["words"]:
+            problems += status_pin_bar_problems(where, "end", end)
+            if end["covered"]:
+                problems.append(f"{where}: at the end the line covers {', '.join(end['covered'])}")
+            if abs(end["lastCard"] - e["lastCard"]) > 1:
+                problems.append(f"{where}: the cards moved: the lowest ends at {end['lastCard']} px with a line, {e['lastCard']} px without")
+            taller = end["scrollHeight"] - e["scrollHeight"]
+            if abs(taller) > 2:
+                problems.append(f"{where}: the page is {abs(taller)} px {'taller' if taller > 0 else 'shorter'} with a line")
+            in_slot = round(end["words"]["inTop"] - e["box"]["inTop"], 2)
+            if want and abs(in_slot - want["shown"]["words"]["inSlot"]) > 1:
+                problems.append(f"{where}: at the end the line's words start {in_slot} px into its empty slot, today's "
+                                f"{want['shown']['words']['inSlot']} px")
+        if lang == "en":
+            problems += [f"{where}: the saved line's {k} is {v['top'][k]!r}, today's {today['shown'][k]!r}"
+                         for k in ("stored", "shown", "cls", "lang", "lines") if v["top"][k] != today["shown"][k]]
+        if v["top"]["role"] != "status" or v["top"]["live"] != "polite":
+            problems.append(f"{where}: the saved line's role {v['top']['role']}, aria-live {v['top']['live']}")
+        if v["top"]["fx"]:
+            problems.append(f"{where}: the line moved when written: {', '.join(v['top']['fx'])}")
+        found, noted = status_pin_tab_problems(where, "", v["tab"])
+        problems += found
+        long = v["longTop"]
+        lines = (v.get("long") or {}).get("lines", 0)
+        if lines < PIN_LONG_LINES:
+            noted.append(f"{where}: the long line took {lines} lines")
+        if not long["words"] or not long["inView"]:
+            problems.append(f"{where}: a {lines}-line line runs out of view at the top")
+        else:
+            problems += status_pin_bar_problems(where, f"top with a {lines}-line line", long)
+        found, more = status_pin_tab_problems(where, f" with a {lines}-line line", v["longTab"])
+        problems += found
+        if notes is not None:
+            notes += noted + more
+    first = views[0]["empty"]
+    if first:
+        problems += status_pin_clear_problems(f"{look} {lang} {'%dx%d' % tuple(clears[0]['size'])}: the clear", first, clears[0])
+    return problems
+
+
+def status_pin_reading(**changes: Any) -> dict[str, Any]:
+    """A made-up statusPin() reading of a saved line that passes (Nostromo, the default window at 100 %), with changes."""
+    r: dict[str, Any] = {
+        "vw": 1184, "vh": 741, "dpr": 1, "scrollTop": 0, "scrollHeight": 2998, "clientHeight": 620, "visTop": 104, "visBottom": 724,
+        "padBottom": 12, "scrollPadBottom": "42px", "box": {"top": 690.61, "bottom": 724, "left": 222, "right": 1160, "h": 33.39,
+                                                             "inTop": 586.61, "inBottom": 620},
+        "words": {"top": 697, "bottom": 712, "h": 15, "inTop": 593, "inBottom": 608}, "lines": 1, "lastCard": 400,
+        "inView": True, "gap": 0, "room": 12, "style": {}, "alpha": 1, "role": "status", "live": "polite", "cls": "nm-status",
+        "lang": None, "stored": "Saved float text fx", "shown": "SAVED FLOAT TEXT FX",
+        "hits": [{"on": True, "at": "#set-status"}] * 3, "covered": [], "fx": [], "over": {"over": [], "raised": []}}
+    r.update(changes)
+    return r
+
+
+def test_the_status_pin_judge_finds_a_line_out_of_view() -> None:
+    """status_pin_problems, without a window (#123): a good reading passes; each of the line out of view at the top or the
+    middle, a gap under the bar over 1 px, no room under its words (critic 1), another element hit over the bar, a decoration
+    drawn over it or raised into its layer (critic 9), its words moved at the end, the page taller or shorter by over 2 px
+    (critic 1), the cards moved, the empty line's style not the record's (English), the bar not opaque, a long line past the
+    bar, a Tab target under the bar or above the page or none found, an animation seen, its words or case or role changed,
+    and the clear late, early or leaving another page than the empty one: one problem each. A reading of no line fails, and a
+    Tab with no control that fits above the bar is a note."""
+    record = json.loads(STATUS_LINE_RECORD.read_text(encoding="utf-8"))
+    view = record["views"]["nostromo|1200x780|100"]
+    end_words = {"top": 697, "bottom": 712, "h": 15, "inTop": 2965 + view["shown"]["words"]["inSlot"], "inBottom": 2980}
+    empty = status_pin_reading(stored="", shown="", words=None, lines=0, box={"top": 760, "bottom": 774, "left": 222, "right": 1160,
+                               "h": 14, "inTop": 2965, "inBottom": 2979}, scrollHeight=2996, scrollPadBottom="auto",
+                               style=dict(view["empty"]["style"]), gap=-50, room=None, alpha=0)
+    tab = {"found": True, "key": "show_taskbar", "tried": 9, "skipped": 0,
+           "after": {"focused": True, "same": True, "key": "show_taskbar", "top": 600, "bottom": 640, "barTop": 690.6, "visTop": 104,
+                     "clear": True, "inView": True}}
+    shown_style = dict(view["empty"]["style"], position="sticky")
+
+    def good() -> list[dict[str, Any]]:
+        views = [{"size": size, "settled": True, "saved": [True, True], "empty": dict(empty),
+                  "top": status_pin_reading(style=shown_style), "middle": status_pin_reading(style=shown_style),
+                  "end": status_pin_reading(style=shown_style, scrollHeight=2998, words=dict(end_words), lastCard=400),
+                  "tab": dict(tab), "long": {"lines": 4, "repeats": 2, "text": "Not saved: …"},
+                  "longTop": status_pin_reading(style=shown_style, lines=4), "longTab": dict(tab)} for size in OVERFLOW_SIZES]
+        for v in views:
+            v["empty"]["lastCard"] = 400
+        clear = {"size": OVERFLOW_SIZES[0], "ticks": 7, "at5": "Saved float text fx", "shown": status_pin_reading(fx=[]),
+                 "after": dict(empty, fx=[])}
+        return json.loads(json.dumps([*views, {"clear": clear}]))                # each reading its own
+
+    def judge(results: list[dict[str, Any]], lang: str = "en") -> list[str]:
+        sizes = {"1200x780", "1060x640", "720x480"}
+        shown = {size: record["views"][f"nostromo|{size}|100"] for size in sizes}
+        made = {"views": {**record["views"], **{f"nostromo|{s}|100": dict(shown[s], empty=dict(shown[s]["empty"], style=view["empty"]["style"]))
+                                                 for s in sizes}}}
+        return status_pin_problems("nostromo", lang, results, made)
+
+    assert judge(good()) == []
+
+    def bad(change: Any, lang: str = "en") -> list[str]:
+        results = good()
+        change(results)
+        return judge(results, lang)
+
+    one = [
+        ("out of view at the top", lambda rs: rs[0]["top"].update(inView=False)),
+        ("ends 3 px above", lambda rs: rs[0]["middle"].update(gap=3)),
+        ("under the line's words", lambda rs: rs[0]["top"].update(room=0.6)),
+        ("div.nm-card drawn over the line", lambda rs: rs[0]["top"].update(hits=[{"on": False, "at": "div.nm-card"}] * 3)),
+        ("drawn over the line: section.nm-card::after z-index 3",
+         lambda rs: rs[0]["middle"].update(over={"over": [], "raised": ["section.nm-card::after z-index 3"]})),
+        ("into its empty slot", lambda rs: rs[0]["end"]["words"].update(inTop=2972)),
+        ("16 px shorter with a line", lambda rs: rs[0]["end"].update(scrollHeight=2980)),
+        ("4 px taller with a line", lambda rs: rs[0]["end"].update(scrollHeight=3000)),
+        ("the cards moved", lambda rs: rs[0]["end"].update(lastCard=404)),
+        ("the empty line's position is sticky", lambda rs: rs[1]["empty"]["style"].update(position="sticky")),
+        ("not opaque", lambda rs: rs[0]["top"].update(alpha=0.5)),
+        ("runs out of view at the top", lambda rs: rs[0]["longTop"].update(inView=False)),
+        ("focused under the line", lambda rs: rs[0]["longTab"]["after"].update(clear=False)),
+        ("focused above #main's visible part", lambda rs: rs[0]["tab"]["after"].update(inView=False)),
+        ("no control could be scrolled under", lambda rs: rs[0].update(tab={"found": False, "tried": 9, "skipped": 2})),
+        ("moved when written", lambda rs: rs[0]["top"].update(fx=["transitionrun:opacity@set-status"])),
+        ("the saved line's shown is", lambda rs: rs[0]["top"].update(shown="Saved float text fx")),
+        ("aria-live off", lambda rs: rs[0]["top"].update(live="off")),
+        ("still shows 'Saved float text fx' after 12 s", lambda rs: rs[3]["clear"].update(ticks=12, after=status_pin_reading())),
+        ("cleared before 5 s", lambda rs: rs[3]["clear"].update(at5="")),
+        ("cleared after 3 s", lambda rs: rs[3]["clear"].update(ticks=3)),
+        ("the scrollHeight is 3010", lambda rs: rs[3]["clear"]["after"].update(scrollHeight=3010)),
+        ("moved as it cleared", lambda rs: rs[3]["clear"]["after"].update(fx=["animationstart:fade@set-status"])),
+        ("scroll padding 12px with a 33.39 px bar", lambda rs: rs[3]["clear"]["shown"].update(scrollPadBottom="12px")),
+        ("scroll padding auto with a 33.39 px bar", lambda rs: rs[3]["clear"]["shown"].update(scrollPadBottom="auto")),
+    ]
+    for words, change in one:
+        found = bad(change)
+        assert len(found) == 1 and words in found[0], (words, found)
+    # English's own: another language's empty style and saved words are not held to English's record
+    assert bad(lambda rs: rs[1]["empty"]["style"].update(position="sticky"), "fr") == []
+    assert bad(lambda rs: rs[0]["top"].update(shown="Saved float text fx"), "fr") == []
+    assert judge([*good()[:2], good()[3]]) == ["nostromo en: the probe read 2 sizes and 1 clears"]
+    assert any("the probe read no line" in p for p in bad(lambda rs: rs[0].update(top=None)))
+    notes: list[str] = []
+    fits = good()
+    fits[2]["longTab"] = {"found": False, "tried": 41, "skipped": 41}
+    assert status_pin_problems("nostromo", "fr", fits, record, notes) == [] and any("no control fits" in n for n in notes)
+    assert 'MODE == "pin"' in _PAGE_PROBE and "statusPinClock(1000)" in _PAGE_PROBE and "statusPinFocus('focus')" in _PAGE_PROBE
+
+
+@ui_only
+@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_settings_status_line_stays_in_view_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                 look: str, lang: str) -> None:
+    """#123: in WebView2, at the three windows at the machine's display scaling, Settings' status line (a real save: the
+    floating widget's text effect switched twice) stays in view at the page's top and middle as a bar on #main's bottom edge,
+    sits where today's sat at the end, covers nothing there, moves no card and keeps the page's height; a control scrolled
+    under it and focused as Tab does stays clear of it, with one line and with a 4-line line; it clears once the page's held
+    clock has moved on 6 s, leaving the empty page (status_pin_problems). English's empty line is the record's
+    (status_line_english.json). The page's clock is held (held_server), so the line stays while it is read."""
+    server, settings = held_server(tmp_path, monkeypatch, look, lang)
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "pin", OVERFLOW_SIZES, ["settings"], timeout=360)
+    finally:
+        server.stop()
+        settings.close()
+    notes: list[str] = []
+    problems = status_pin_problems(look, lang, results, json.loads(STATUS_LINE_RECORD.read_text(encoding="utf-8")), notes)
+    assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20]) + (" | notes: " + "; ".join(notes) if notes else "")
 
 
 # ── #101: the boots, the CSS words and Gates' tooltips (real web view) ────────────

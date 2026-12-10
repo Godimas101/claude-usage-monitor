@@ -6041,6 +6041,91 @@
     if (el) {
       writeHtmlLine(el, line);
       el.className = "nm-status" + (isError ? " is-err" : "");
+      startStatusClear(el);
+    }
+  }
+
+  // Settings' status line clears itself (#123, the owner's answer): STATUS_CLEAR_MS after its last change the line is taken away
+  // at once, with no motion, and the slot is today's empty line again. Its words are only removed, so a screen reader, which
+  // heard the line once as it was written, hears nothing then. The count runs on the page's clock (Date.now) and waits while the
+  // pointer is on the line or the window is hidden, so a line is not missed; a new line starts it again, every line alike, a
+  // refusal too; leaving Settings ends it (stopStatusClear). While the line shows, #main keeps the bar's height (--pin-h), which
+  // each look's scroll padding reads, so a control Tab or focus() scrolls to stays above the bar however many lines it takes.
+  var STATUS_CLEAR_MS = 6000;
+  var STATUS_STEP_MS = 500;                      // how often the count looks; a longer gap (a PC asleep) counts as two looks
+  var statusCount = { timer: 0, shown: 0, at: 0, room: null, roomOf: null };
+
+  /* A line was written into el: the count starts again, and #main keeps the line's height from now on. */
+  function startStatusClear(el) {
+    window.clearTimeout(statusCount.timer);
+    statusCount.shown = 0;
+    statusCount.at = Date.now();
+    statusCount.timer = window.setTimeout(countStatus, STATUS_STEP_MS);
+    watchStatusRoom(el);
+  }
+
+  /* One look of the count: the time since the last look counts unless the window is hidden or the pointer is on the line. */
+  function countStatus() {
+    statusCount.timer = 0;
+    var el = $("#set-status");
+    if (!el || !el.textContent) {
+      return;
+    }
+    var now = Date.now();
+    if (document.visibilityState !== "hidden" && !el.matches(":hover")) {
+      statusCount.shown += Math.min(Math.max(now - statusCount.at, 0), 2 * STATUS_STEP_MS);
+    }
+    statusCount.at = now;
+    if (statusCount.shown < STATUS_CLEAR_MS) {
+      statusCount.timer = window.setTimeout(countStatus, STATUS_STEP_MS);
+      return;
+    }
+    S.status = { html: "", lang: "", error: false };
+    writeHtmlLine(el, { html: "", lang: "" });
+    el.className = "nm-status";
+  }
+
+  /* Settings left: the count ends, the page keeps no line and #main no bar's height. */
+  function stopStatusClear() {
+    window.clearTimeout(statusCount.timer);
+    statusCount.timer = 0;
+    S.status = { html: "", lang: "", error: false };
+    if (statusCount.room) {
+      statusCount.room.disconnect();
+      var main = $("#main");
+      if (main) {
+        main.style.removeProperty("--pin-h");
+      }
+    }
+    statusCount.room = null;
+    statusCount.roomOf = null;
+  }
+
+  /* The line's height, kept on #main as --pin-h each time the line's box changes size (its words, a wrap, a narrower window, a
+   * look), and none once it is empty. */
+  function watchStatusRoom(el) {
+    if (statusCount.roomOf === el || !window.ResizeObserver) {
+      return;
+    }
+    if (statusCount.room) {
+      statusCount.room.disconnect();
+    }
+    statusCount.roomOf = el;
+    statusCount.room = new window.ResizeObserver(function () {
+      keepStatusRoom(el);
+    });
+    statusCount.room.observe(el, { box: "border-box" });
+  }
+
+  function keepStatusRoom(el) {
+    var main = el.parentNode;
+    if (!main || !main.style) {
+      return;
+    }
+    if (el.textContent) {
+      main.style.setProperty("--pin-h", Math.ceil(el.getBoundingClientRect().height) + "px");
+    } else {
+      main.style.removeProperty("--pin-h");
     }
   }
 
@@ -7354,6 +7439,7 @@
     if (opened) {
       cancelFx(main);
       stopUpdateAsks();                                  // the quick asks stop; the new page asks at once if it shows the run
+      stopStatusClear();                                 // Settings' status line goes with its page
       S.page = key;
       S.formKey = null;
       S.sig = "";
@@ -7784,6 +7870,8 @@
       signInHelp: signInHelp, copyButton: copyButton, renderSupporters: renderSupporters, fontsCardBody: fontsCardBody,
       englishData: englishData, inLine: inLine, tPluralLine: tPluralLine, writeHtmlLine: writeHtmlLine, planHintLine: planHintLine,
       startupHintLine: startupHintLine, quietRangeHtml: quietRangeHtml, alertsCard: alertsCard, applyThemeChoice: applyThemeChoice,
+      // Settings' status line clears itself, and #main keeps its bar's height (#123)
+      STATUS_CLEAR_MS: STATUS_CLEAR_MS, STATUS_STEP_MS: STATUS_STEP_MS, countStatus: countStatus, stopStatusClear: stopStatusClear,
       // Python's words (#102)
       noteText: noteText, noteLine: noteLine, claudeName: claudeName, serverReason: serverReason, statReasonHtml: statReasonHtml,
       detailHtml: detailHtml, supportersReason: supportersReason, exportReason: exportReason, taglineLine: taglineLine, FMT: FMT,

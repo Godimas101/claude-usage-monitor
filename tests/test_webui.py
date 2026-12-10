@@ -6320,6 +6320,168 @@ def test_the_status_line_record_is_whole() -> None:
         assert (shown["cls"], shown["lang"], shown["lines"]) == ("nm-status", None, 1) and shown["words"]["h"] > 0, key
 
 
+# Settings' status line pinned while it shows (#123): each look's sheet, before its Outside English block, makes the line a
+# sticky bar at the foot of #main (tests/test_motion.py's reading of the sheets; @starting-style read here, critic 12).
+import test_motion  # noqa: E402  (its CSS reader: every block, @media entered)
+
+PIN_SHEETS = ["motion.css"] + [f"themes/{theme_id}{kind}.css" for theme_id in THEME_IDS for kind in ("", ".motion")]
+PIN_MOVES = ("animation", "transition", "transform", "translate", "rotate", "scale", "opacity", "offset")
+POINTER_STATES = re.compile(r":hover|:active|:focus|\[data-fx-(?:hot|play)\]")
+
+
+def pin_rules(theme_id: str) -> list[Any]:
+    """The rules of a theme's sheet before its Outside English block (#98), comments out, @media entered."""
+    css = THEME_CSS[theme_id]
+    return test_motion.css_rules(css[:css.index("/* Outside English (#98, owner question 1")])
+
+
+@pytest.mark.parametrize("theme_id", THEME_IDS)
+def test_the_status_line_is_pinned_while_it_shows_in_every_theme(theme_id: str) -> None:
+    """#123: while Settings' status line has words, each look draws it as a bar pinned to the foot of the page: one rule for
+    #set-status:not(:empty), so the empty line is today's (sticky at #main's bottom edge: its bottom, bottom margin and bottom
+    padding on --pin-b, #main's bottom padding; margin-top the negative of padding-top, so its words sit where they sat;
+    flex: none, so it never shrinks under its words; an opaque band from a token with a hairline above; no z-index: it is
+    #main's last part and paints over the cards, critic 9), and while it shows #main's scroll padding is the bar's height
+    (--pin-h, which app.js keeps) and a little, so Tab or focus() leaves a control above it (critic 2). No rule of a page sheet
+    that names the line moves it (animation, transition, a transform, opacity, @starting-style): it appears in place. app.js
+    builds it as #main's last part, after the cards."""
+    rules = pin_rules(theme_id)
+    bars = [r for r in rules if r.is_style_rule and r.header.startswith("#set-status")]
+    assert [r.header for r in bars] == ["#set-status:not(:empty)"] and bars[0].ancestors == (), theme_id
+    bar = dict(test_motion.declarations(bars[0].body))
+    assert set(bar) == {"position", "bottom", "flex", "margin", "padding", "background", "box-shadow"}, (theme_id, bar)
+    assert (bar["position"], bar["bottom"], bar["flex"]) == ("sticky", "calc(-1 * var(--pin-b))", "none"), (theme_id, bar)
+    margin, padding = bar["margin"].split(" ", 2), bar["padding"].split(" ", 2)
+    assert margin[2] == "calc(-1 * var(--pin-b))" and padding[2] == "var(--pin-b)" and margin[1] == padding[1] == "0", (theme_id, bar)
+    assert re.fullmatch(r"-(\d+)px", margin[0]) and margin[0] == "-" + padding[0], (theme_id, bar)
+    assert re.fullmatch(r"var\(--[\w-]+\)", bar["background"]), (theme_id, bar)
+    assert re.fullmatch(r"0 -1px 0 var\(--[\w-]+\)", bar["box-shadow"]), (theme_id, bar)
+    base = [r for r in rules if r.header == ".nm-main" and r.ancestors == () and "--pin-b" in r.body]
+    assert len(base) == 1 and re.fullmatch(r"--pin-b: \d+px", base[0].body.strip().rstrip(";")), theme_id
+    room = [r for r in rules if "#set-status" in r.header and r.header != "#set-status:not(:empty)"]
+    assert [(r.header, r.ancestors) for r in room] == [(".nm-main:has(> #set-status:not(:empty))", ())], theme_id
+    assert re.fullmatch(r"scroll-padding-bottom: calc\(var\(--pin-h, 0px\) \+ \d+px\)", room[0].body.strip().rstrip(";")), theme_id
+    for sheet in PIN_SHEETS:
+        for rule in test_motion.css_rules(read(sheet)):
+            if rule.header.startswith("@starting-style"):
+                assert "status" not in rule.body, (sheet, rule.header)
+            elif rule.is_style_rule and re.search(r"set-status|nm-status|\.nm-main:has", rule.header):
+                moves = [p for p, _ in test_motion.declarations(rule.body) if p.split("-")[0] in PIN_MOVES]
+                assert not moves, (sheet, rule.header, moves)
+    built = APP.count('"</div>" +\n        \'<p class="nm-status" id="set-status" role="status" aria-live="polite"></p>\';\n')
+    assert built == 1 and APP.count('id="set-status"') == 1
+
+
+def test_no_pointer_state_raises_anything_over_the_status_line() -> None:
+    """#123 (critic 9): the bar has no z-index; it paints over the cards because it is #main's last part and nothing in a card
+    sets a z-index outside the card's own stacking context (the stand-in's pin step reads that on the page, every look). No
+    rule of a page sheet raises anything on hover, press or focus (a z-index under a pointer state) that could scroll under
+    the bar and paint over it."""
+    raised = [(sheet, rule.header) for sheet in PIN_SHEETS for rule in test_motion.css_rules(read(sheet))
+              if rule.is_style_rule and POINTER_STATES.search(rule.header)
+              and any(p == "z-index" for p, _ in test_motion.declarations(rule.body))]
+    assert not raised, raised
+
+
+@pytest.mark.parametrize("theme_id", THEME_IDS)
+def test_the_pin_reaches_mains_bottom_edge_in_every_window(theme_id: str) -> None:
+    """#123: the bar reaches #main's bottom edge because --pin-b is #main's bottom padding: each block of a look's sheet (the
+    base, or an @media) that sets .nm-main's bottom padding (padding or padding-bottom) sets --pin-b to the same value in a rule
+    of its own in the same block, after it; no block sets --pin-b without one."""
+    rules = [r for r in pin_rules(theme_id) if r.is_style_rule and r.header == ".nm-main"]
+    pads: dict[tuple[str, ...], list[str]] = {}
+    pins: dict[tuple[str, ...], list[str]] = {}
+    for rule in rules:
+        for prop, value in test_motion.declarations(rule.body):
+            if prop == "padding":
+                parts = value.split()
+                pads.setdefault(rule.ancestors, []).append(parts[2] if len(parts) > 2 else parts[0])
+            elif prop in ("padding-bottom", "padding-block", "padding-block-end"):
+                pads.setdefault(rule.ancestors, []).append(value.split()[-1])
+            elif prop == "--pin-b":
+                pins.setdefault(rule.ancestors, []).append(value)
+    assert pads and pins == pads, (theme_id, pads, pins)
+    for block in pads:
+        here = [i for i, r in enumerate(rules) if r.ancestors == block]
+        first_pin = min(i for i in here if "--pin-b" in rules[i].body)
+        assert any("padding" in rules[i].body for i in here if i < first_pin), (theme_id, block)
+
+
+# Settings' status line clears itself (#123, the owner's answer to Q1): tests/webui_checks.js's statusClear, a page of its own
+# whose clock and timers the checks move.
+
+
+@ui_only
+def test_the_status_line_clears_about_six_seconds_after_its_last_change(checks: dict[str, Any]) -> None:
+    """#123: a status line stays STATUS_CLEAR_MS (6 s, one constant) after it was written, then clears at once, its count
+    looking every STATUS_STEP_MS: still there at 5.5 s, gone by 6.5 s, and the slot back to today's empty line: no words, class
+    nm-status, no lang, its role and aria-live as built; the line the page keeps (S.status) cleared with it; no timer left."""
+    c = checks["statusClear"]
+    assert (c["STATUS_CLEAR_MS"], c["STATUS_STEP_MS"]) == (6000, 500)
+    cleared = c["cleared"]
+    assert cleared["written"]["text"] == cleared["at55"]["text"] == "Saved float text fx" and cleared["at55"]["timers"] == 1
+    assert cleared["at"] is not None and 6000 <= cleared["at"] <= 6500, cleared["at"]
+    assert cleared["after"] == {"text": "", "cls": "nm-status", "lang": None, "role": "status", "live": "polite",
+                                "kept": {"html": "", "lang": "", "error": False}, "timers": 0, "room": None}
+
+
+@ui_only
+def test_a_new_status_line_starts_the_count_again(checks: dict[str, Any]) -> None:
+    """#123: a line written 4 s after another (a refusal after a save) shows its own 6 s: still there 5 s after it, cleared
+    6 to 6.5 s after it, the refusal's red (is-err) gone with it."""
+    restart = checks["statusClear"]["restart"]
+    assert restart["at9"]["text"] == "Not saved: HTTP 502" and restart["at9"]["cls"] == "nm-status is-err"
+    assert restart["at"] is not None and 4000 + 6000 <= restart["at"] <= 4000 + 6500, restart["at"]
+    assert restart["after"]["text"] == "" and restart["after"]["cls"] == "nm-status" and restart["after"]["timers"] == 0
+
+
+@ui_only
+@pytest.mark.parametrize("hold", ["hover", "hidden"])
+def test_the_status_lines_count_waits_while_the_pointer_is_on_it_or_the_window_is_hidden(checks: dict[str, Any], hold: str) -> None:
+    """#123: with the pointer on the line (or the window hidden) from 1 s to 21 s after it was written, the line stays the whole
+    time and the count goes on where it stopped once the pointer leaves (or the window shows): the line shows 4.5 s more, and
+    clears 5 to 5.5 s after (6 s in all)."""
+    seen = checks["statusClear"][hold]
+    assert seen["held"]["text"] == seen["freed"]["text"] == "Saved float text fx" and seen["held"]["timers"] == 1
+    assert seen["at"] is not None and 21000 + 5000 <= seen["at"] <= 21000 + 5500 and seen["after"]["text"] == "", seen["at"]
+
+
+@ui_only
+def test_the_status_line_clears_without_a_word_for_a_screen_reader(checks: dict[str, Any]) -> None:
+    """#123: a screen reader hears each line once, as it is written (role status, aria-live polite, as before), and nothing as
+    it clears: the clear only takes the words away (its text emptied, or on another language's page its markup, its lang mark
+    gone) and puts the class back; it writes no word, no space and no attribute that would be read, and nothing after. Every
+    line alike: a refusal on an English page, a French page's line marked lang="en"."""
+    announce = checks["statusClear"]["announce"]
+    assert announce["en"]["writes"] == [["text", ""], ["class", "nm-status"]] and announce["en"]["later"] == 0
+    assert announce["fr"]["written"]["lang"] == "en" and announce["fr"]["written"]["kept"]["html"] == 'Saved <span lang="en">float text fx</span>'
+    assert announce["fr"]["writes"] == [["html", ""], ["unattr", "lang"], ["class", "nm-status"]]
+    for after in (announce["en"]["after"], announce["fr"]["after"]):
+        assert (after["text"], after["cls"], after["lang"], after["role"], after["live"]) == ("", "nm-status", None, "status", "polite")
+        assert after["kept"] == {"html": "", "lang": "", "error": False} and after["timers"] == 0
+
+
+@ui_only
+def test_leaving_settings_ends_the_status_lines_count(checks: dict[str, Any]) -> None:
+    """#123: Settings left 2 s after a line (renderPage on another page): the count's timer is gone, the line the page keeps is
+    cleared, the bar's height observer is let go and #main keeps no height; nothing is written to the old line after."""
+    leave = checks["statusClear"]["leave"]
+    assert leave["error"] is None and leave["page"] == "about"
+    assert leave["shown"]["timers"] == 1 and leave["shown"]["room"] == "38px"
+    assert leave["left"]["timers"] == 0 and leave["left"]["kept"] == {"html": "", "lang": "", "error": False} and leave["left"]["room"] is None
+    assert leave["writes"] == [] and leave["disconnects"] == 1
+
+
+@ui_only
+def test_main_keeps_the_status_bars_height_while_it_shows(checks: dict[str, Any]) -> None:
+    """#123 (critic 2): while the line shows, #main keeps the bar's height as --pin-h (its border box, rounded up: 37.39 px is
+    38px), which each look's scroll-padding-bottom reads, so a control Tab or focus() scrolls to stays above a bar of any
+    number of lines; one observer for the line however many lines are written; none once the line is empty."""
+    room = checks["statusClear"]["room"]
+    assert room["observed"] == [{"line": True, "opts": {"box": "border-box"}}]
+    assert room["shown"] == "38px" and room["after"] is None and room["disconnects"] == 0
+
+
 @ui_only
 def test_the_hidden_guard_status_uses_the_catalogs_words(checks: dict[str, Any]) -> None:
     """#100: the guard's status block before the monitor answers is hidden sizing text of the common case's shape: the armed

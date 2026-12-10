@@ -3806,4 +3806,150 @@ async function refreshStale() {
   }
 }
 
+// ── #123: Settings' status line clears itself, and #main keeps the bar's height while it shows ──────────────────────────────
+// A page of its own (English; a French one whose line is marked lang="en"), its clock (Date.now) and its timers made up here: a
+// line written with setStatus, then the count's looks fired as their time comes. Gives each write the line took (and when),
+// what it showed at given times, its attributes and class, the line the page keeps (S.status), the timers left, and what #main
+// keeps of the bar's height through a ResizeObserver made up here (the line's box 37.39 px tall).
+{
+  const clearPage = (locale) => {
+    const L = formsPage(locale);
+    const P = L.api;
+    const line = L.els["#set-status"];
+    const main = L.els["#main"];
+    const pg = { L, P, line, main, clock: 0, timers: [], next: 0, writes: [], hovered: false, props: {}, observed: [], disconnects: 0 };
+    vm.runInContext("Date", L.box).now = () => pg.clock;
+    L.box.setTimeout = (fn, ms) => { pg.timers.push({ id: ++pg.next, at: pg.clock + ms, fn }); return pg.next; };
+    L.box.clearTimeout = (id) => { pg.timers = pg.timers.filter((t) => t.id !== id); };
+    let text = "", html = "", cls = "nm-status";
+    Object.defineProperty(line, "textContent", { get: () => text, set: (v) => { text = String(v); html = text; pg.writes.push(["text", text, pg.clock]); } });
+    Object.defineProperty(line, "innerHTML", { get: () => html, set: (v) => { html = String(v); text = html.replace(/<[^>]*>/g, ""); pg.writes.push(["html", html, pg.clock]); } });
+    Object.defineProperty(line, "className", { get: () => cls, set: (v) => { cls = String(v); pg.writes.push(["class", cls, pg.clock]); } });
+    const setAttr = line.setAttribute, unsetAttr = line.removeAttribute;
+    line.setAttribute = (k, v) => { setAttr(k, v); pg.writes.push(["attr", k + "=" + v, pg.clock]); };
+    line.removeAttribute = (k) => { if (line.getAttribute(k) !== null) { pg.writes.push(["unattr", k, pg.clock]); } unsetAttr(k); };
+    setAttr("role", "status");
+    setAttr("aria-live", "polite");
+    line.matches = (sel) => sel === ":hover" && pg.hovered;
+    line.parentNode = main;
+    line.getBoundingClientRect = () => ({ top: 400, bottom: 437.39, height: 37.39 });
+    main.style = { setProperty: (k, v) => { pg.props[k] = v; }, removeProperty: (k) => { delete pg.props[k]; } };
+    L.box.ResizeObserver = function (fn) {
+      this.observe = (el, opts) => { pg.observed.push({ line: el === line, opts, fn }); };
+      this.disconnect = () => { pg.disconnects += 1; };
+    };
+    return pg;
+  };
+  // the clock moved on by ms, each timer fired as its time comes, in order
+  const run = (pg, ms) => {
+    const end = pg.clock + ms;
+    for (;;) {
+      const due = pg.timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0];
+      if (!due) { break; }
+      pg.timers = pg.timers.filter((t) => t !== due);
+      pg.clock = Math.max(pg.clock, due.at);
+      due.fn();
+    }
+    pg.clock = end;
+  };
+  const saved = (pg) => pg.P.setStatus(pg.P.tHtmlLine("settings.status.saved", { setting: pg.P.inLine(pg.P.settingLine("float_text_fx")) }), false);
+  const refused = (pg) => pg.P.setStatus(pg.P.tHtmlLine("settings.status.not_saved", { reason: "HTTP 502" }), true);
+  // when the line was emptied after it was last written (ms on the page's clock), or null
+  const clearedAt = (pg) => {
+    const words = pg.writes.filter((w) => w[0] === "text" || w[0] === "html");
+    const last = words[words.length - 1];
+    return last && last[1] === "" && words.length > 1 ? last[2] : null;
+  };
+  const state = (pg) => ({ text: pg.line.textContent, cls: pg.line.className, lang: pg.line.getAttribute("lang"), role: pg.line.getAttribute("role"),
+    live: pg.line.getAttribute("aria-live"), kept: JSON.parse(JSON.stringify(pg.P.S.status)), timers: pg.timers.length, room: pg.props["--pin-h"] || null });
+  const result = { STATUS_CLEAR_MS: null, STATUS_STEP_MS: null };
+  {
+    const pg = clearPage(FORMS_ENGLISH);
+    result.STATUS_CLEAR_MS = pg.P.STATUS_CLEAR_MS;
+    result.STATUS_STEP_MS = pg.P.STATUS_STEP_MS;
+    // a "Saved" line: what it shows at 5.5 s, when it clears, the page after
+    saved(pg);
+    const written = state(pg);
+    run(pg, 5500);
+    const at55 = state(pg);
+    run(pg, 1500);
+    result.cleared = { written, at55, after: state(pg), at: clearedAt(pg), writes: pg.writes.map((w) => w.slice(0, 2)) };
+  }
+  {
+    // a new line 4 s after the first: the count starts again
+    const pg = clearPage(FORMS_ENGLISH);
+    saved(pg);
+    run(pg, 4000);
+    refused(pg);
+    run(pg, 5000);
+    const at9 = state(pg);
+    run(pg, 2000);
+    result.restart = { at9, after: state(pg), at: clearedAt(pg) };
+  }
+  for (const [name, hold, free] of [["hover", (pg) => { pg.hovered = true; }, (pg) => { pg.hovered = false; }],
+    ["hidden", (pg) => { pg.L.box.document.visibilityState = "hidden"; }, (pg) => { pg.L.box.document.visibilityState = "visible"; }]]) {
+    // the pointer on the line (or the window hidden) from 1 s to 21 s: the count waits, then goes on where it was
+    const pg = clearPage(FORMS_ENGLISH);
+    saved(pg);
+    run(pg, 1000);
+    hold(pg);
+    run(pg, 20000);
+    const held = state(pg);
+    free(pg);
+    run(pg, 4500);
+    const freed = state(pg);
+    run(pg, 1500);
+    result[name] = { held, freed, after: state(pg), at: clearedAt(pg) };
+  }
+  {
+    // a refusal (is-err) on an English page, and a French page's line marked lang="en": each write the line took from the
+    // line's own write to the clear, and nothing written after it
+    const english = clearPage(FORMS_ENGLISH);
+    refused(english);
+    const before = english.writes.length;
+    run(english, 7000);
+    const enWrites = english.writes.slice(before).map((w) => w.slice(0, 2));
+    run(english, 10000);
+    const french = clearPage(FORMS_FRENCH);
+    saved(french);
+    const frWritten = state(french);
+    const frBefore = french.writes.length;
+    run(french, 7000);
+    result.announce = { en: { writes: enWrites, after: state(english), later: english.writes.length - before - enWrites.length },
+      fr: { written: frWritten, writes: french.writes.slice(frBefore).map((w) => w.slice(0, 2)), after: state(french) } };
+  }
+  {
+    // Settings left 2 s after a line: the count ends; nothing is written to the line after, and #main keeps no height
+    const pg = clearPage(FORMS_ENGLISH);
+    pg.L.elements.main = pg.main;
+    pg.P.S.page = "settings";
+    saved(pg);
+    pg.observed.forEach((o) => o.fn());
+    run(pg, 2000);
+    const shown = state(pg);
+    const before = pg.writes.length;
+    pg.L.box.location.hash = "#about";
+    let error = null;
+    try { pg.P.renderPage(); } catch (e) { error = String(e); }
+    const left = state(pg);
+    run(pg, 10000);
+    result.leave = { shown, left, error, page: pg.P.S.page, writes: pg.writes.slice(before).filter((w) => w[0] !== "html").map((w) => w.slice(0, 2)),
+      disconnects: pg.disconnects };
+  }
+  {
+    // #main keeps the bar's height: one observer of the line's border box, the height rounded up while the line shows, none once
+    // it is empty
+    const pg = clearPage(FORMS_ENGLISH);
+    saved(pg);
+    refused(pg);
+    const observed = pg.observed.map((o) => ({ line: o.line, opts: o.opts }));
+    pg.observed.forEach((o) => o.fn());
+    const shown = pg.props["--pin-h"] || null;
+    run(pg, 7000);
+    pg.observed.forEach((o) => o.fn());
+    result.room = { observed, shown, after: pg.props["--pin-h"] || null, disconnects: pg.disconnects };
+  }
+  out.statusClear = result;
+}
+
 failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(forms100).then(refreshStale).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });

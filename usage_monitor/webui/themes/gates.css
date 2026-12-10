@@ -490,6 +490,14 @@ html[data-g-icons] .nm-refresh::before { content: "\E72C"; font: 400 12px/1 var(
 
 .nm-status { min-height: 16px; font: 400 12px/16px var(--g-font); letter-spacing: 0; text-transform: none; color: var(--g-text-3); }
 .nm-status.is-err { color: var(--alert); }
+/* Settings' status line stays in view while it shows (#123): a bar pinned to the foot of the page, an opaque band in the
+   look's base colour with a hairline above it; its words, case and place as before. Its margins take back its padding
+   (flex: none keeps it from shrinking under its words). Its bottom padding is #main's (--pin-b, set beside each of #main's
+   bottom paddings), so the bar reaches the page's bottom edge. A control Tab or focus() scrolls to stays above the bar:
+   #main's scroll padding is the bar's own height (--pin-h, which app.js keeps while the line shows). Nothing slides in. */
+.nm-main { --pin-b: 20px; }
+#set-status:not(:empty) { position: sticky; bottom: calc(-1 * var(--pin-b)); flex: none; margin: -6px 0 calc(-1 * var(--pin-b)); padding: 6px 0 var(--pin-b); background: var(--g-layer); box-shadow: 0 -1px 0 var(--border); }
+.nm-main:has(> #set-status:not(:empty)) { scroll-padding-bottom: calc(var(--pin-h, 0px) + 8px); }
 .nm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nm-mode-k { margin-right: 4px; color: var(--text-dim); font-size: 13px; line-height: 20px; }
 
@@ -653,6 +661,7 @@ html[data-g-swatches] .nm-variants .nm-btn[aria-pressed="true"]::before { box-sh
 /* ── short and narrow windows ───────────────────────────────────────────────────────────────────────────── */
 @media (max-height: 769px), (min-width: 1001px) and (max-width: 1100px) {
   .nm-main { gap: 10px; padding-top: 14px; padding-bottom: 12px; }
+  .nm-main { --pin-b: 12px; }
   .nm-hazard { margin-top: -14px; margin-bottom: 1px; }
   .nm-grid { gap: 10px; }
   .nm-grid .nm-card-in { gap: 6px; padding-top: 10px; padding-bottom: 10px; }
@@ -680,6 +689,7 @@ html[data-g-swatches] .nm-variants .nm-btn[aria-pressed="true"]::before { box-sh
   .nm-menu a.on { background: none; font-weight: 600; }
   .nm-menu a.on::after { left: 12px; right: 12px; top: auto; bottom: 1px; width: auto; height: 3px; box-shadow: none; }
   .nm-main { margin: 0 8px 8px; padding: 16px 16px 16px; }
+  .nm-main { --pin-b: 16px; }
   .nm-hazard { margin: -16px -16px 1px; }
   .nm-odo-row { grid-template-columns: minmax(0, 1fr); }
   .nm-compare { border-left: 0; padding-left: 0; }

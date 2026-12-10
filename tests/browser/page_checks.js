@@ -77,6 +77,9 @@
  *   statusPinFocus(s)  #123: s "prepare": scrolls a control under the line's box and focuses the control before it (no
  *                      scroll), for a Tab to reach it; "focus": focuses that control (it scrolls as Tab does); "read": where
  *                      the focused control's box is against the line's
+ *   statusPinOver()    #123 (critic 9): what is drawn over the line's box (elementsFromPoint, every part of #main hit-testable
+ *                      for the reading), and each part of #main whose z-index puts it in the line's stacking layer
+ *   statusPinClock(ms) #123: the page's held clock (Date.now) moved on by ms, as the line's count reads it
  *
  * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(), and the guard boxes' test guardStress();
  * #101's read readWords(), wordHosts(), metaRows(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and
@@ -1697,4 +1700,78 @@ function statusPinFocus(step) {
 if (typeof module !== "undefined") {
   Object.assign(module.exports, { statusPin: statusPin, statusPinScroll: statusPinScroll, statusPinSaved: statusPinSaved,
     statusPinLong: statusPinLong, statusPinFocus: statusPinFocus });
+}
+
+/* #123 (critic 9): what could be drawn over Settings' status line, which has no z-index of its own. over: at points along its box
+ * (its top and bottom edges and its middle, every 12 px; where the box is inside the window), each element that
+ * elementsFromPoint finds above the line, with every part of #main made hit-testable for the reading (a decoration the pointer
+ * passes through, pointer-events: none, included). raised: each element of #main, or its ::before or ::after, whose positive
+ * z-index puts it in the line's own stacking layer (no stacking context between it and #main), so it would paint over the
+ * bar wherever it scrolled under it. */
+function statusPinOver() {
+  var main = document.getElementById("main");
+  var line = document.getElementById("set-status");
+  if (!main || !line) { return null; }
+  var name = function (el) {
+    if (el.id) { return "#" + el.id; }
+    var cls = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).join(".") : "";
+    return el.tagName.toLowerCase() + cls;
+  };
+  var over = [];
+  var b = line.getBoundingClientRect();
+  var probe = document.createElement("style");
+  probe.textContent = "#main *, #main *::before, #main *::after { pointer-events: auto !important; }";
+  document.head.appendChild(probe);
+  try {
+    if (b.height > 3 && b.top >= 0 && b.bottom <= innerHeight + 0.5) {
+      for (var x = b.left + 2; x < b.right - 1; x += 12) {
+        [b.top + 1, (b.top + b.bottom) / 2, b.bottom - 2].forEach(function (y) {
+          var all = document.elementsFromPoint(x, y);
+          for (var i = 0; i < all.length && all[i] !== line && !line.contains(all[i]); i++) {
+            if (over.indexOf(name(all[i])) < 0) { over.push(name(all[i])); }
+          }
+        });
+      }
+    }
+  } finally {
+    probe.remove();
+  }
+  var flexOrGrid = function (el) { return !!el && /flex|grid/.test(getComputedStyle(el).display); };
+  var stacks = function (el) {
+    var s = getComputedStyle(el);
+    return (s.zIndex !== "auto" && (s.position !== "static" || flexOrGrid(el.parentElement))) || s.position === "fixed" ||
+      s.position === "sticky" || +s.opacity < 1 || s.transform !== "none" || s.translate !== "none" || s.rotate !== "none" ||
+      s.scale !== "none" || s.filter !== "none" || s.backdropFilter !== "none" || s.clipPath !== "none" ||
+      (s.maskImage || "none") !== "none" || s.isolation === "isolate" || s.mixBlendMode !== "normal" ||
+      /paint|layout|strict|content/.test(s.contain) || /transform|opacity|filter|z-index/.test(s.willChange) ||
+      (s.containerType || "normal") !== "normal";
+  };
+  var raised = [];
+  Array.prototype.forEach.call(main.querySelectorAll("*"), function (el) {
+    if (el === line || line.contains(el)) { return; }
+    [null, "::before", "::after"].forEach(function (pseudo) {
+      var s = getComputedStyle(el, pseudo);
+      if (pseudo && (s.content === "none" || s.content === "normal")) { return; }
+      var host = pseudo ? el : el.parentElement;
+      if (!(parseInt(s.zIndex, 10) > 0) || (s.position === "static" && !flexOrGrid(host))) { return; }
+      for (var a = host; a && a !== main; a = a.parentElement) {
+        if (stacks(a)) { return; }
+      }
+      raised.push(name(el) + (pseudo || "") + " z-index " + s.zIndex);
+    });
+  });
+  return { over: over, raised: raised };
+}
+
+/* #123: the page's held clock moved on by ms: Date.now, which Settings' status line counts its seconds by, answers ms later
+ * from now on (the stand-in holds the page's clock with Playwright's, the real-web-view tests with their held-clock script).
+ * Gives the new time. */
+function statusPinClock(ms) {
+  var t = Date.now() + ms;
+  Date.now = function () { return t; };
+  return t;
+}
+
+if (typeof module !== "undefined") {
+  Object.assign(module.exports, { statusPinOver: statusPinOver, statusPinClock: statusPinClock });
 }

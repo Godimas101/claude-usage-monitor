@@ -215,6 +215,13 @@
 //           line (its style, attributes, height and slot: below the lowest card and at the page's end) is today's:
 //           tests/fixtures/status_line_english.json, made from a copy of the code at c07f51d (git archive) by --record-pin
 //           <file> (refused once the file exists), never re-recorded; tests/test_webui.py holds it by its sha256.
+//           #123's b1: at each reading nothing of #main drawn over the bar (statusPinOver: elementsFromPoint along its box,
+//           every part of #main hit-testable) or raised into its layer (critic 9); a Tab where every control is taller than
+//           the room above the bar is a note (nothing could be kept clear). The line clears itself (the owner's answer):
+//           its count runs on the page's clock, which the stand-in holds, so it stays while it is read; then, in each look
+//           with motion on, the clock moved on a second at a time (statusPinClock): still there after 5 s, gone after 6 to
+//           10, the empty page again (the line's style, the page's height, the cards, #main's scroll padding) and nothing
+//           moving as it clears; and once a language with the pointer on the bar: it stays 8 s, then clears.
 //
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
@@ -2325,7 +2332,7 @@ async function pinSave(page, selector) {
 async function pinAt(page, where) {
   await page.evaluate(CHECKS.statusPinScroll, where);
   await page.waitForTimeout(150);
-  return page.evaluate(CHECKS.statusPin);
+  return Object.assign(await page.evaluate(CHECKS.statusPin), { over: await page.evaluate(CHECKS.statusPinOver) });
 }
 
 /* A control scrolled under the line's box, the control before it focused, then Tab: where the focused control sits. */
@@ -2358,9 +2365,21 @@ function judgePinBar(where, at, r) {
   if (r.words.top < r.box.top - 0.5) { fail(`${where}: at the ${at} the line's words start ${pinR2(r.box.top - r.words.top)} px above its box`); }
   const over = (r.hits || []).filter((h) => !h.on);
   if (over.length) { fail(`${where}: at the ${at} ${over.map((h) => h.at).join(', ')} drawn over the line`); }
+  judgePinOver(where, at, r.over);
+}
+
+/* Critic 9: nothing of #main drawn over the bar (every part hit-testable, along its box) and nothing raised into its layer. */
+function judgePinOver(where, at, o) {
+  if (!o) { fail(`${where}: at the ${at} nothing read of what is drawn over the line`); return; }
+  if (o.over.length) { fail(`${where}: at the ${at} ${o.over.join(', ')} drawn over the line (every part of #main hit-testable)`); }
+  if (o.raised.length) { fail(`${where}: at the ${at} raised into the line's layer: ${o.raised.join(', ')}`); }
 }
 
 function judgePinTab(where, what, t) {
+  if (!t.found && t.tried && t.skipped === t.tried) {        // a long line in a small window: nothing fits above the bar
+    notes.push(`${where}: Tab${what}: no control fits between #main's top and the line's box`);
+    return;
+  }
   if (!t.found) { fail(`${where}: Tab${what}: no control could be scrolled under the line's box`); return; }
   const a = t.after;
   if (!a || !a.focused) { fail(`${where}: Tab${what}: nothing in #main took the focus`); return; }
@@ -2499,6 +2518,67 @@ async function pinThemeView(browser, server, lang, look) {
   }
   if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
   await context.close();
+}
+
+/* The owner's answer to Q1: the line clears itself. Its count runs on the page's clock (Date.now), which the stand-in holds:
+ * the line stays put while the other readings are taken. Here, Settings with motion on in the first window at 100 %: the
+ * empty page read, a real save (the bar's height then in #main's scroll padding), then the page's clock moved on a second at a
+ * time (statusPinClock) with the page's own timers running between. hover: the pointer on the bar first, 8 s that do not
+ * count, then the pointer off it. */
+async function pinClear(browser, server, lang, look, hover) {
+  const where = `pin/${lang}/${look}/clear` + (hover ? ' with the pointer on the bar' : '');
+  const { context, page, errors } = await pinOpen(browser, server, look, pinViewport(SIZES[0], 100), 100, true);
+  const tick = async () => { await page.evaluate(CHECKS.statusPinClock, 1000); await page.waitForTimeout(900); };
+  const words = () => page.evaluate(() => document.getElementById('set-status').textContent);
+  try {
+    const empty = await pinAt(page, 'top');
+    for (let i = 0; i < 2; i++) { await pinSave(page, PIN_SWITCH); }
+    const shown = await pinAt(page, 'top');
+    const seen = { empty, shown, held: null, ticks: 0 };
+    if (hover) {
+      await page.mouse.move((shown.box.left + shown.box.right) / 2, (shown.box.top + shown.box.bottom) / 2);
+      for (let i = 0; i < 8; i++) { await tick(); }
+      seen.held = await words();
+      await page.mouse.move(1, 1);
+    }
+    for (; seen.ticks < 5; seen.ticks++) { await tick(); }
+    seen.at5 = await words();
+    for (; seen.ticks < 12 && (await words()); seen.ticks++) { await tick(); }
+    await page.waitForTimeout(400);
+    seen.after = await pinAt(page, 'top');
+    judgePinClear(where, seen, hover);
+    result.pin[where] = seen;
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+/* The clear: the line still there after 5 s (and after 8 s with the pointer on it), gone after 6 to 10 (the page's timers
+ * look every half second: a slow look counts at most a second), and the page the empty
+ * page again: no words, the line's style, class and lang, its height, the page's height, the cards and #main's scroll padding
+ * as before the save, and no animation or transition at the clear. While it showed, #main's scroll padding cleared the bar. */
+function judgePinClear(where, s, hover) {
+  const e = s.empty, a = s.after;
+  if ((parseFloat(s.shown.scrollPadBottom) || 0) < s.shown.box.h) {          // auto: none
+    fail(`${where}: #main's scroll padding ${s.shown.scrollPadBottom} with a ${s.shown.box.h} px bar`);
+  }
+  if (hover && !s.held) { fail(`${where}: the line cleared with the pointer on it`); }
+  if (!s.at5) { fail(`${where}: the line cleared before 5 s`); }
+  if (a.stored !== '') { fail(`${where}: the line still shows "${a.stored}" after ${s.ticks} s`); return; }
+  if (s.ticks < 6 || s.ticks > 10) { fail(`${where}: the line cleared after ${s.ticks} s, not 6`); }
+  for (const k of ['cls', 'lang', 'role', 'live', 'scrollHeight', 'scrollPadBottom']) {
+    if (a[k] !== e[k]) { fail(`${where}: after the clear the ${k} is ${JSON.stringify(a[k])}, the empty page's ${JSON.stringify(e[k])}`); }
+  }
+  for (const [p, value] of Object.entries(e.style)) {
+    if (a.style[p] !== value) { fail(`${where}: after the clear the line's ${p} is ${a.style[p]}, the empty line's ${value}`); }
+  }
+  if (Math.abs(a.box.h - e.box.h) > 0.5 || Math.abs(a.lastCard - e.lastCard) > 0.5) {
+    fail(`${where}: after the clear the line is ${a.box.h} px and the lowest card ends at ${a.lastCard} px, empty ${e.box.h} and ${e.lastCard} px`);
+  }
+  const fx = a.fx.slice(s.shown.fx.length);
+  if (fx.length) { fail(`${where}: the line moved as it cleared: ${fx.join(', ')}`); }
 }
 
 /* The bar's share of #main's visible part in each view (one line, and the long line), and the views out of view. */
@@ -2662,6 +2742,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
             console.log('pin', lang, look, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
           }
           if (!(RECORD_PIN && lang === 'en') && LOOKS.length) { await pinThemeView(browser, server, lang, LOOKS[0]); }
+          if (!RECORD_PIN) { for (const look of LOOKS) { await pinClear(browser, server, lang, look, look === LOOKS[0]); } }
         } finally {
           await stopServer(server);
         }
