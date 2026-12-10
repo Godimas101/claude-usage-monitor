@@ -715,8 +715,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-update > .nm-uprog { flex: 1 0 100%; margin-top: 0; }
 
 /* the language prompt (#115): after a language change the reopened dashboard asks to keep the new language, in it and in the
-   previous one. A plate over the page, which is inert behind it: above the tooltip (which it closes), under the boot and the
-   overlays. Its buttons grow to two lines, the previous language's word smaller under the new one's. Nothing in it moves. */
+   previous one. A plate over the page, which is inert behind it: under this sheet's z 80 tooltip, which the prompt hides and
+   which cannot open again behind the inert page, and under the boot and the overlays (the scan lines, z 71). Its buttons grow
+   to two lines, the previous language's word smaller under the new one's. Nothing in it moves. */
 .nm-trial { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: color-mix(in srgb, var(--nc-bg-0) 82%, transparent); }
 .nm-trial-box {

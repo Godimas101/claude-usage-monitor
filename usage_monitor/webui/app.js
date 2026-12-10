@@ -4875,7 +4875,10 @@
    * shows what is left and never reverts by itself: Keep, Revert and Esc are the person's. */
   var TRIAL_PHASES = ["showing", "counting"];
   var FOCUS_WAIT_MS = 1000;            // the longest the page waits for allow_focus's answer before it goes on
-  var TRIAL = { id: null, el: null, view: null, answered: null, asking: false, left: null, at: 0, seconds: null, zero: false, timer: 0 };
+  var TRIAL_OVERLAYS = "#boot.is-on, .g-boot.is-on, .nc-boot.is-on";    // each look's opening overlay while it is drawn
+  var TRIAL_OVERLAY_MS = 1500;         // the longest the prompt waits for that overlay to leave once the opening ended
+  var TRIAL = { id: null, el: null, view: null, answered: null, asking: false, left: null, at: 0, seconds: null, zero: false, timer: 0,
+    overlay: null, overlayLate: false };
 
   /* The trial the prompt is for: one the monitor waits on (showing or counting) whose new locale is this page's, and that this
    * page has not answered. null otherwise. */
@@ -4889,11 +4892,51 @@
     return view;
   }
 
-  /* Whether a theme's opening is up (the curtain that waits for it, or its overlay): the prompt waits for its end. False
-   * without motion.js. */
+  /* Whether a theme's opening is up (the curtain that waits for it, its overlay, or that overlay still leaving the screen):
+   * the prompt waits for its end. False without motion.js. */
   function trialBootUp() {
     var fx = window.USAGE_MONITOR_FX;
-    return document.documentElement.getAttribute("data-fx-boot") !== null || !!(fx && fx.boot && fx.boot.active);
+    return document.documentElement.getAttribute("data-fx-boot") !== null || !!(fx && fx.boot && (fx.boot.active || trialOverlayUp()));
+  }
+
+  /* An opening's overlay still drawn. Each look's leaves after its opening ended (mon:boot-done): nostromo's tube collapses
+   * for 700 ms, gates' screen fades for 373, night_city's collapses for 240; it sits above the prompt. Past
+   * TRIAL_OVERLAY_MS (overlayLate) one that never went counts as gone, so the prompt cannot wait for ever. */
+  function trialOverlayUp() {
+    return !TRIAL.overlayLate && Array.prototype.some.call(document.querySelectorAll(TRIAL_OVERLAYS), function (el) {
+      return !el.hidden;
+    });
+  }
+
+  /* The opening ended with its overlay still drawn: the prompt is tried again a task after the overlay is hidden or taken
+   * out, or once TRIAL_OVERLAY_MS has passed. */
+  function watchTrialOverlay() {
+    if (TRIAL.overlay || !trialOverlayUp()) {
+      return;
+    }
+    var watch = TRIAL.overlay = { observer: null, timer: 0 };
+    var gone = function (late) {
+      if (TRIAL.overlay !== watch || (late !== true && trialOverlayUp())) {
+        return;
+      }
+      TRIAL.overlay = null;
+      TRIAL.overlayLate = late === true;
+      window.clearTimeout(watch.timer);
+      if (watch.observer) {
+        watch.observer.disconnect();
+      }
+      window.setTimeout(syncTrial, 0);
+    };
+    if (typeof window.MutationObserver === "function") {
+      watch.observer = new window.MutationObserver(function () { gone(false); });
+      Array.prototype.forEach.call(document.querySelectorAll(TRIAL_OVERLAYS), function (el) {
+        watch.observer.observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
+        if (el.parentNode) {
+          watch.observer.observe(el.parentNode, { childList: true });
+        }
+      });
+    }
+    watch.timer = window.setTimeout(function () { gone(true); }, TRIAL_OVERLAY_MS);
   }
 
   /* After each state, and a task after an opening ended (watchTrial): the prompt opens, follows its trial, or closes. */
@@ -4913,11 +4956,13 @@
     tellTrialSeen();
   }
 
-  /* The prompt's listeners, once (init). The prompt opens a task after the opening ended: a key that ended it (Enter, Space,
-   * Esc) is over by then and never answers the prompt (#115's critic 1). */
+  /* The prompt's listeners, once (init). The prompt opens a task after the opening ended and its overlay went (#115's critic
+   * 1 and its review): a key that ended the opening (Enter, Space, Esc) never answers it, as trialKey says. */
   function watchTrial() {
     document.addEventListener("mon:boot-done", function () {
+      TRIAL.overlayLate = false;
       window.setTimeout(syncTrial, 0);
+      watchTrialOverlay();
     });
     document.addEventListener("visibilitychange", tellTrialSeen);
     document.addEventListener("keydown", trialKey);
@@ -4951,14 +4996,15 @@
   }
 
   /* The prompt's texts for seconds left: the new language's (this page's catalog) and the previous one's (the monitor's
-   * words), each as HTML. {language} is the previous choice: a language's name in itself, or System default naming the
-   * language it gave. */
+   * words), each as HTML. {language} is the previous choice as its locale reads it (a stored language that is not offered
+   * reads as System): a language's name in itself, or System default naming the language it gave. */
   function trialTexts(view, seconds) {
     var previous = view.previous || {};
     var words = previous.words || {};
     var language = typeof previous.language === "string" ? previous.language : "en";
-    var system = previous.setting === "system";
-    var name = trialLanguageName(system ? language : previous.setting);
+    var setting = previous.locale && typeof previous.locale.setting === "string" ? previous.locale.setting : previous.setting;
+    var system = setting === "system";
+    var name = trialLanguageName(system ? language : setting);
     var systemWord = system ? trialWord(words["settings.language.system"], null, { language: markup(name) }) : null;
     var then = {
       title: trialWord(words["language.trial.title"]),
@@ -5232,12 +5278,18 @@
   }
 
   /* The prompt's keys: Esc reverts, Enter on the dialog keeps (on a button it is the button's own), Tab and Shift+Tab stay on
-   * Keep and Revert. A held key's repeat answers nothing (#115's critic 1). */
+   * Keep and Revert. A held key's repeat answers nothing (#115's critic 1). While a trial waits for its prompt (behind an
+   * opening, or a task before the prompt opens), Enter, Space and Esc are cancelled as they go down: they still end the
+   * opening, and Chromium then makes no keypress of them. That keypress is an input event of its own, which can reach the
+   * page after the prompt opened and click Keep, which has focus (#115's review). */
   function trialKey(event) {
+    var key = event.key;
     if (!TRIAL.el) {
+      if ((key === "Enter" || key === " " || key === "Escape") && trialView()) {
+        event.preventDefault();
+      }
       return;
     }
-    var key = event.key;
     if (event.repeat) {
       if (key === "Enter" || key === " " || key === "Escape") {
         event.preventDefault();

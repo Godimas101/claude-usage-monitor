@@ -319,10 +319,12 @@
 //           (TRIAL_STRESS: the buttons wrap and grow inside the box); two halves, the previous one in its language, each
 //           button's two languages on two lines; the title in capitals
 //           in nostromo, night_city and edgerun and as stored in gates. With motion a boot plays first: the prompt never shows
-//           while it is up, and Enter pressed during it ends it but neither keeps nor reverts (#115's F1), focus on Keep; then
-//           Esc reverts. With reduced motion no boot plays and the prompt comes with the first state; Enter keeps. The page's
-//           shown goes through to the server (its demo trial has no show limit and a 600 s countdown); keep and revert are
-//           answered by the probe, which records them. A screenshot of each view and size.
+//           while it or its overlay is up, and Enter pressed during it ends it but neither keeps nor reverts (#115's F1), nor
+//           does a second key pressed while the overlay leaves (Enter, Space or Esc by case), each key's keydown and char
+//           sent apart through the DevTools protocol, the second's char once the prompt shows (#115's review); focus on
+//           Keep; then Esc reverts. With reduced motion no boot plays and the prompt comes with the first state; Enter
+//           keeps. The page's shown goes through to the server (its demo trial has no show limit and a 600 s countdown);
+//           keep and revert are answered by the probe, which records them. A screenshot of each view and size.
 //
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
@@ -431,6 +433,7 @@ function startServer(scenario, lang, demo) {
     const data = path.join(DATA, 'server-' + (++serial));
     fs.mkdirSync(data, { recursive: true });
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
+    delete env.USAGE_MONITOR_OFFER;                      // #115: a shell's dev offer would add Settings' Language row
     const child = spawn(process.env.PYTHON || 'python', ['-c', SERVE, scenario, lang, demo || '', MOMENT, PORT], { cwd: REPO, env, windowsHide: true });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('dev server did not print its address: ' + buf)); }, 90000);
@@ -3846,6 +3849,7 @@ function startTrialServer(lang, previous, words) {
     const data = path.join(DATA, 'trial-' + (++serial));
     fs.mkdirSync(data, { recursive: true });
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
+    delete env.USAGE_MONITOR_OFFER;                      // #115: a shell's dev offer would add Settings' Language row
     const child = spawn(process.env.PYTHON || 'python', ['-c', TRIAL_SERVE, lang, previous, JSON.stringify(words ? TRIAL_WORDS : {}), MOMENT, PORT],
       { cwd: REPO, env, windowsHide: true });
     let buf = '';
@@ -3907,7 +3911,29 @@ function judgeTrial(where, look, lang, previous, c) {
   });
 }
 
-/* One view of a trial case: Settings opened afresh in a look, with motion or reduced. */
+// #115's review: a key as Windows sends it, its keydown and its char two input events (WM_KEYDOWN, WM_CHAR) that Chromium
+// handles one at a time; Playwright's keyboard.press sends them together. Each case's second key (TRIAL_SECOND_KEY), so each
+// look sees all three.
+const TRIAL_KEYS = {
+  Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: '\r' },
+  ' ': { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32, text: ' ' },
+  Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27, text: '' },
+};
+const TRIAL_SECOND_KEY = { en: 'Enter', pseudo: ' ', fr: 'Escape' };
+const TRIAL_CHAR_GAP_MS = 10;                                  // the first key's char after its keydown
+
+/* One part of a key (rawKeyDown, char or keyUp) through the DevTools protocol. Esc has no char. */
+async function trialKeyPart(cdp, name, part) {
+  const k = TRIAL_KEYS[name];
+  const event = { type: part, key: k.key, code: k.code, windowsVirtualKeyCode: k.windowsVirtualKeyCode, nativeVirtualKeyCode: k.nativeVirtualKeyCode };
+  if (part === 'char' && !k.text) { return; }
+  if (part === 'char') { Object.assign(event, { text: k.text, unmodifiedText: k.text }); }
+  await cdp.send('Input.dispatchKeyEvent', event);
+}
+
+/* One view of a trial case: Settings opened afresh in a look, with motion or reduced. With motion, Enter ends the opening (its
+ * char TRIAL_CHAR_GAP_MS later), then a second key goes down while the opening's overlay leaves and its char comes once the
+ * prompt shows: neither answers it (#115's critic 1 and its review). */
 async function trialView(browser, server, look, lang, previous, reduced) {
   const at = `trial/${lang}/${look}/${reduced ? 'reduced' : 'motion'}`;
   const said = [];
@@ -3917,16 +3943,30 @@ async function trialView(browser, server, look, lang, previous, reduced) {
     const t0 = Date.now();
     let bootSeen = false;
     let pressed = false;
+    let leaving = null;
+    const cdp = reduced ? null : await context.newCDPSession(page);
+    const second = TRIAL_SECOND_KEY[lang];
     let c = await page.evaluate(CHECKS.trialChecks);
     while (!c.shown && Date.now() - t0 < 20000) {
       if (c.bootUp) { bootSeen = true; }
       if (!reduced && c.bootUp && !pressed && await page.evaluate(() => !!(window.USAGE_MONITOR_FX && window.USAGE_MONITOR_FX.boot && window.USAGE_MONITOR_FX.boot.active))) {
         await page.waitForTimeout(250);
-        await page.keyboard.press('Enter');                 // F1: the key that ends the opening never answers the prompt
+        await trialKeyPart(cdp, 'Enter', 'rawKeyDown');      // F1: the key that ends the opening never answers the prompt
+        await page.waitForTimeout(TRIAL_CHAR_GAP_MS);
+        await trialKeyPart(cdp, 'Enter', 'char');
+        await trialKeyPart(cdp, 'Enter', 'keyUp');
         pressed = true;
+        await page.waitForTimeout(30);
+        leaving = await page.evaluate(CHECKS.trialChecks);
+        await trialKeyPart(cdp, second, 'rawKeyDown');       // the review: a second key while the overlay leaves
       }
       await page.waitForTimeout(50);
       c = await page.evaluate(CHECKS.trialChecks);
+    }
+    if (leaving) {
+      await trialKeyPart(cdp, second, 'char');               // its char once the prompt shows, on Keep
+      await trialKeyPart(cdp, second, 'keyUp');
+      if (!leaving.bootUp || leaving.shown) { fail(`${at}: at the second key the overlay was ${leaving.bootUp ? 'up' : 'gone'} and the prompt ${leaving.shown ? 'shown' : 'not shown'}`); }
     }
     if (c.shown && c.bootUp) { fail(`${at}: the prompt shows while the opening is up`); }
     if (!reduced && !bootSeen) { fail(`${at}: no opening played with motion`); }

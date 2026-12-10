@@ -153,6 +153,7 @@ function startServer(extra) {
     const data = path.join(DATA, 'server-' + (++serial));
     fs.mkdirSync(data, { recursive: true });
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
+    delete env.USAGE_MONITOR_OFFER;                      // #115: a shell's dev offer would add Settings' Language row
     const port = PORT ? String(PORT + (serial - 1) % 10) : '0';
     const child = spawn(process.env.PYTHON || 'python', ['-m', 'usage_monitor.ui.devserver', '--port', port, '--scenario', 'normal', '--offline', ...extra],
       { cwd: REPO, env, windowsHide: true });

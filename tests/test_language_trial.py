@@ -362,15 +362,16 @@ def test_the_view_carries_the_previous_languages_words(settings: Settings, other
 
 def test_one_countdown_constant() -> None:
     """The countdown is COUNTDOWN_S, 15 s (#115), written once. SHOW_LIMIT_S outlasts what a reopen may take before its
-    page can say the prompt is seen: the old window's close (its bounds saved, then its notice: dashboard.py's two
-    timeouts), the guard's LOAD_TIMEOUT_S (a page that has not loaded by then goes to the browser, and the trial back), and
-    10 s for the new process's start and the opening; and a page that never answers is reverted within a minute."""
+    page can say the prompt is seen: REOPEN_WAIT_S (the launcher starts the new process then, notice or not), the guard's
+    LOAD_TIMEOUT_S, and the longer of the opening and the fallback window's close (a page that has not loaded by then goes
+    to the browser: its bounds saved, then its notice, dashboard.py's two timeouts, before the trial goes back), with 10 s
+    for the new process's start and the opening; and a page that never answers is reverted within a minute."""
     assert COUNTDOWN_S == 15 and type(COUNTDOWN_S) is int
     source = (REPO / "usage_monitor" / "ui" / "dashboard.py").read_text(encoding="utf-8")
     close = sum(float(re.search(r"def " + name + r"\(.*?timeout=([\d.]+)\)", source, re.S).group(1))
-                for name in ("_save_bounds", "_notify_closed"))
+                for name in ("_save_bounds", "_notify_closed"))              # the fallback window's close
     assert close == 5.0
-    assert close + dashboard.LOAD_TIMEOUT_S + 10 <= SHOW_LIMIT_S <= 60
+    assert dashboard.REOPEN_WAIT_S + dashboard.LOAD_TIMEOUT_S + close + 10 <= SHOW_LIMIT_S <= 60
     module = ast.parse((REPO / "usage_monitor" / "language_trial.py").read_text(encoding="utf-8"))
     fifteens = [node.lineno for node in ast.walk(module) if isinstance(node, ast.Constant) and node.value == 15]
     assert len(fifteens) == 1, fifteens

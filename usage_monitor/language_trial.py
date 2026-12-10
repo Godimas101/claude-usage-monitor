@@ -31,11 +31,12 @@ COUNTDOWN_S = 15        # the keep-or-revert countdown (#115: "15 second timer")
 SHOW_LIMIT_S = 45.0     # how long a reopened page may take to show the prompt before the monitor reverts
 TRIAL_KEY = "_language_trial"
 
-# What SHOW_LIMIT_S must outlast, at worst, before the reopened page can say its prompt is seen: the old window's close
-# (its bounds saved, then its notice: ui/dashboard.py's 3 s and 2 s timeouts), the new process's start, the guard's
-# LOAD_TIMEOUT_S (20 s: a WebView2 that never loads is sent to the browser then, and its window's close comes back as a
-# failure, which reverts and opens the dashboard again) and the theme's opening. A page hidden all that time, or one that
-# never answers, is reverted by the limit.
+# What SHOW_LIMIT_S must outlast, at worst, before the reopened page can say its prompt is seen: ui/dashboard.py's
+# REOPEN_WAIT_S (3 s: the new process starts then, whether the old window's notice came or not), the new process's start,
+# the guard's LOAD_TIMEOUT_S (20 s), then the longer of two ends: the theme's opening, for a page that loads just in time,
+# or the fallback window's close, for one that never loads (it is sent to the browser; its bounds saved, then its notice,
+# dashboard.py's 3 s and 2 s timeouts, before the trial goes back and the dashboard opens again). A page hidden all that
+# time, or one that never answers, is reverted by the limit.
 
 REOPENING = "reopening"     # the old window is closing; the new one starts at its notice
 SHOWING = "showing"         # waiting for the page to say the prompt can be seen (again, after it was hidden)

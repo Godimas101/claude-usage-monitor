@@ -2439,6 +2439,7 @@ def test_a_language_change_reloads_the_page_once(checks: dict[str, Any]) -> None
 # each look's theme script where an opening plays) on the small DOM, its small server holding a trial from French (made-up
 # words) to the page's language and answering POST /api/language/trial as language_trial.py does.
 TRIAL_JS = Path(__file__).resolve().parent / "page_words.js"
+from test_motion import css_rules as motion_css_rules  # noqa: E402  (T35 reads the prompt's rules whole)
 TRIAL_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"]
 TRIAL_SHEET_RULES = {"nostromo": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
                      "night_city": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
@@ -2462,26 +2463,40 @@ def trial_page() -> dict[str, Any]:
 def test_a_key_that_ends_the_opening_never_answers_the_prompt(trial_page: dict[str, Any], look: str, key: str) -> None:
     """#115's critic 1: in each look, Enter, Space or Esc pressed during the reopened window's opening ends it, and the prompt
     opens after it with focus on Keep; that key never keeps or reverts, tapped (the prompt opens a task after it: Chromium's
-    Enter would click a Keep focused in the same task) or held (its repeats on Keep answer nothing)."""
-    for how in ("tap", "held"):
+    Enter would click a Keep focused in the same task) or held (its repeats on Keep answer nothing). The review: nor with
+    its keypress coming once the prompt is open (late: on Windows it is an input event of its own; the keydown is
+    cancelled, so none comes), nor a second key pressed while the opening's overlay leaves (again: the prompt waits for the
+    overlay, and that key's keypress, once the prompt is open, never comes either)."""
+    for how in ("tap", "held", "late", "again"):
         run = trial_page["keys"][f"{look}|{key}|{how}"]
         assert run["during"] == {"bootUp": True, "open": False} and run["atKey"] is False, how     # no prompt over the opening
         assert run["answered"] == [], how
         assert run["open"] is True and run["focus"] == "trial-keep" and run["bootUp"] is False and run["shown"] is True, how
+    assert trial_page["keys"][f"{look}|{key}|again"]["again"] == {"overlay": True, "open": False}   # no prompt under it
 
 
 @ui_only
 @pytest.mark.parametrize("look", TRIAL_LOOKS)
 def test_the_prompt_shows_after_the_opening(trial_page: dict[str, Any], look: str) -> None:
-    """T28: left alone, the prompt opens as the opening ends (never while its curtain or overlay is up) and says shown then;
-    with reduced motion there is no opening and it opens with the first state; a trial for another locale than the page's
-    (an old window the monitor is about to close) shows none."""
+    """T28: left alone, the prompt opens as the opening ends and its overlay has gone (never while its curtain or overlay is
+    up, the overlay still leaving included: #115's review) and says shown then; with reduced motion there is no opening and
+    it opens with the first state; a trial for another locale than the page's (an old window the monitor is about to
+    close) shows none."""
     run = trial_page["afterOpening"][look]
     assert run["wasUp"] is True and run["overlap"] is False
     assert run["ended"] is not None and run["opened"] == run["ended"] == run["shownAt"]
     reduced = trial_page["reduced"]
     assert reduced["open"] is True and reduced["inert"] is True and reduced["focus"] == "trial-keep" and reduced["shown"] == ["shown"]
     assert trial_page["otherLocale"] == {"open": False, "posts": 0}
+
+
+@ui_only
+def test_an_overlay_that_never_leaves_holds_the_prompt_for_its_limit_only(trial_page: dict[str, Any]) -> None:
+    """#115's review: the prompt waits for the opening's overlay to leave, but one that never goes holds it for
+    TRIAL_OVERLAY_MS (1.5 s) after the key that ended the opening, and no longer: it opens then and says shown, so the
+    monitor's show limit need not revert it."""
+    assert trial_page["stuckOverlay"] == {"opened": 1500, "shownAt": 1500, "answered": []}
+    assert re.search(r"var TRIAL_OVERLAY_MS = 1500;", APP)
 
 
 @ui_only
@@ -2507,17 +2522,21 @@ def test_the_prompt_markup_speaks_both_languages(trial_page: dict[str, Any]) -> 
     system = trial_page["markupSystem"]
     assert f"Going back to System default ({name}) in 15 seconds." in system
     assert f"Retour au Langue du système ({name}) dans 15 secondes." in system
+    # the review: a stored language that is not offered reads as System, and the prompt names what a revert shows
+    assert trial_page["markupNotOffered"] == system and 'lang="es"' not in trial_page["markupNotOffered"]
 
 
 @ui_only
 def test_the_prompt_keyboard(trial_page: dict[str, Any]) -> None:
     """T30: focus on Keep when it opens; Tab and Shift+Tab stay on Keep and Revert; Enter on Keep keeps, on Revert reverts (the
-    button's own action), on the dialog keeps; Esc reverts. After Keep focus goes back to the page."""
+    button's own action), on the dialog keeps; Esc reverts. After Keep focus goes back to the page, and after each answer
+    the page behind is live again (no inert left: #115's review)."""
     assert trial_page["tab"] == ["trial-keep", "trial-revert", "trial-keep", "trial-revert", "trial-keep"]
-    assert trial_page["enterOn"]["keep"] == {"answered": ["keep"], "open": False, "focus": "main"}
-    assert trial_page["enterOn"]["revert"]["answered"] == ["revert"] and trial_page["enterOn"]["revert"]["open"] is False
-    assert trial_page["enterOn"]["dialog"] == {"answered": ["keep"], "open": False, "focus": "main"}
-    assert trial_page["escape"] == {"answered": ["revert"], "open": False}
+    assert trial_page["enterOn"]["keep"] == {"answered": ["keep"], "open": False, "focus": "main", "inert": False}
+    revert = trial_page["enterOn"]["revert"]
+    assert revert["answered"] == ["revert"] and revert["open"] is False and revert["inert"] is False
+    assert trial_page["enterOn"]["dialog"] == {"answered": ["keep"], "open": False, "focus": "main", "inert": False}
+    assert trial_page["escape"] == {"answered": ["revert"], "open": False, "inert": False}
 
 
 @ui_only
@@ -2562,8 +2581,19 @@ def test_shown_waits_for_allow_focus_and_keep_needs_no_grant(trial_page: dict[st
     that never answers holds it FOCUS_WAIT_MS (1 s) at most. Keep asks for no grant: it reopens nothing."""
     assert trial_page["focusHeld"] == {"before": {"asks": 1, "posts": []}, "waiting": [], "after": ["shown"]}
     assert trial_page["focusNever"] == {"early": [], "late": [[1000, "shown"]]}
-    assert trial_page["focusKeep"] == {"asks": 0, "answered": ["keep"], "focus": "main"}
+    assert trial_page["focusKeep"] == {"asks": 0, "answered": ["keep"], "focus": "main", "inert": False}
     assert trial_page["focusRevert"] == {"asks": 1, "beforeGrant": [], "after": ["revert"]}
+
+
+@ui_only
+def test_an_answer_the_monitor_did_not_hear_brings_the_prompt_back(trial_page: dict[str, Any]) -> None:
+    """#115's review: the prompt goes at once on Keep; a Keep the monitor did not hear (answered with an error status, or a
+    request that failed) brings it back as it opened, focus on Keep and the page behind inert, while the monitor still
+    counts. A changed state that lands while Revert waits for allow_focus does not reopen the prompt it answered; the
+    revert goes once, on the grant."""
+    for fails in ("status", "reject"):
+        assert trial_page["answerLost"][fails] == {"answered": ["keep"], "open": True, "focus": "trial-keep", "inert": True}, fails
+    assert trial_page["pollBeforeAnswer"] == {"waiting": {"open": False, "answered": [], "states": 1}, "after": ["revert"], "open": False}
 
 
 @ui_only
@@ -2594,14 +2624,19 @@ def test_the_page_holds_no_countdown_of_its_own() -> None:
 @pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_the_prompts_buttons_grow_in_every_look(theme_id: str) -> None:
     """T35: each sheet's prompt block (after its update banner's rules) lets the buttons grow to two lines, a span a line (Gates'
-    row buttons stack them); and nothing of the prompt moves: no animation, transition, transform or hover or press rule."""
+    row buttons stack them); and nothing of the prompt moves: no rule that names it (read whole, each declaration on any of
+    its lines: #115's review) is a hover or press rule or sets an animation, a transition, or a transform, translate, scale
+    or rotate."""
     css = THEME_CSS[theme_id]
     assert css.count(TRIAL_SHEET_RULES[theme_id] + "\n") == 1
     assert ".nm-trial-actions .nm-btn > span { display: block; }" in css
     assert (".nm-trial-actions .nm-btn { flex-direction: column; gap: 0; }" in css) == (theme_id == "gates")
     assert css.index(".nm-trial {") > css.index(".nm-update > .nm-uprog")
-    rules = [line for line in strip_comments(css).splitlines() if ".nm-trial" in line]
-    assert rules and not [line for line in rules if re.search(r"animation|transition|(?<![-\w])transform\s*:|:hover|:active", line)]
+    rules = [rule for rule in motion_css_rules(css) if rule.is_style_rule and ".nm-trial" in rule.header]
+    assert len(rules) >= 10, [rule.header for rule in rules]
+    assert not [rule.header for rule in rules if re.search(r":hover|:active", rule.header)]
+    moves = re.compile(r"animation|transition|(?<![-\w])(?:transform|translate|scale|rotate)\s*:")
+    assert not [(rule.header, rule.body.strip()) for rule in rules if moves.search(rule.body)]
 
 
 def test_the_trial_keys_have_notes() -> None:

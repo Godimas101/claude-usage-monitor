@@ -1983,18 +1983,22 @@ function bootCaught() {
 var TRIAL_STRESS = new Array(11).join("Wwwwwwwwww ").trim();
 
 /* #115: the language prompt (#language-trial) as it is drawn now, for the stand-in's trial step and the real-web-view tests.
- * shown: the prompt is on screen; bootUp: an opening is up (html[data-fx-boot] or FX.boot.active), when the prompt must not
- * be; box: the prompt's box and the window; inside: the box inside the window; problems: an element of the prompt wider or
- * taller than its box where the box cannot grow, a text that leaves the box, words drawn over other words, a button's line
- * outside its button; focus: the focused element's data-action; halves: each half's data-trial-half and lang; titles: each
- * title as stored (textContent), as shown (innerText) and its text-transform; buttons: each button's lines and height;
- * modal: role, aria-modal and the page behind inert.
+ * shown: the prompt is on screen; bootUp: an opening is up (html[data-fx-boot] or FX.boot.active) or its overlay is still
+ * drawn as it leaves (#115's review), when the prompt must not be; box: the prompt's box and the window; inside: the box
+ * inside the window; problems: an element of the prompt wider or taller than its box where the box cannot grow, a text
+ * that leaves the box, words drawn over other words, a button's line outside its button; focus: the focused element's
+ * data-action; halves: each half's data-trial-half and lang; titles: each title as stored (textContent), as shown
+ * (innerText) and its text-transform; buttons: each button's lines and height; modal: role, aria-modal and the page
+ * behind inert.
  * With stress (a text of many words), each button's first line is written as it for the reading and put back after:
  * the buttons must wrap and grow inside the box, never run past it (#98's long-text rule). Uses nothing outside itself. */
 function trialChecks(stress) {
   var root = document.getElementById("language-trial");
   var fx = window.USAGE_MONITOR_FX;
-  var bootUp = document.documentElement.hasAttribute("data-fx-boot") || !!(fx && fx.boot && fx.boot.active);
+  var overlay = Array.prototype.some.call(document.querySelectorAll("#boot.is-on, .g-boot.is-on, .nc-boot.is-on"), function (el) {
+    return !el.hidden && el.getClientRects().length > 0;
+  });
+  var bootUp = document.documentElement.hasAttribute("data-fx-boot") || !!(fx && fx.boot && fx.boot.active) || overlay;
   var out = { shown: false, bootUp: bootUp, window: [window.innerWidth, window.innerHeight], problems: [] };
   if (!root || !root.getClientRects().length || getComputedStyle(root).display === "none") {
     return out;

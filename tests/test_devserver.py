@@ -1039,8 +1039,9 @@ def test_the_language_trial_demo(started: Callable[..., ApiServer]) -> None:
 
 
 def test_the_demos_countdown_lasts_what_it_is_told(started: Callable[..., ApiServer], monkeypatch: pytest.MonkeyPatch) -> None:
-    """--trial-countdown S: the demo's countdown lasts S real seconds while the page still counts COUNTDOWN_S down, so a
-    probe can look at the prompt for as long as it needs."""
+    """--trial-countdown S: the demo's countdown lasts S real seconds (its own timer stretched; its views count COUNTDOWN_S
+    down, slower), so a probe can look at the prompt for as long as it needs. The page counts real seconds between states
+    and each state sets its number again, so a paced demo's number keeps falling back toward COUNTDOWN_S."""
     trials = devserver.trials
     delays: list[float] = []
     real = trials.timer
@@ -1078,6 +1079,24 @@ def test_the_dev_server_takes_the_dev_offer_and_tries_a_language_for_real(starte
     trial_answer(server, trial["id"], "shown")
     assert trial_answer(server, trial["id"], "keep") == {"ok": True, "trial": None}
     assert get_json(server, "/api/state")["settings"]["language"] == "fr"
+
+
+def test_the_probes_dev_servers_take_no_dev_offer() -> None:
+    """A probe run by hand from a shell that set USAGE_MONITOR_OFFER (the trial's hand checks do) must not offer that language:
+    its English Settings would gain the Language row and its measures would move. So every dev server a node probe in
+    tests/browser/ starts drops the variable from the environment it copies (conftest drops it for pytest). A reading of
+    the source; the run-time half is the stand-in run from such a shell (#115's review)."""
+    tests = Path(__file__).resolve().parent
+    copies: dict[str, list[bool]] = {}
+    for path in sorted((tests / "browser").glob("*.js")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for at, line in enumerate(lines):
+            if re.match(r"\s*const env = Object\.assign\(\{\}, process\.env, \{ USAGE_MONITOR_DEV_INSTANCE: '1'", line):
+                after = lines[at + 1].strip() if at + 1 < len(lines) else ""
+                copies.setdefault(path.name, []).append(after.startswith("delete env.USAGE_MONITOR_OFFER;"))
+    assert {name: len(found) for name, found in copies.items()} == {
+        "hover_probe.js": 1, "page_probe.js": 2, "still_probe.js": 1, "update_probe.js": 1}, copies
+    assert all(dropped for found in copies.values() for dropped in found), copies
 
 
 # ── The real thing, as a child process (USAGE_MONITOR_UI_TESTS=1) ───────────────────────────

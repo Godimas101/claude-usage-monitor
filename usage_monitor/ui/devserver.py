@@ -50,8 +50,9 @@ shows the made-up list unless it is asked for the live one (``live_supporters=Tr
 The language trial (#115): ``--language-trial PREVIOUS`` starts a made-up trial from PREVIOUS (a catalog language) to the
 language the page shows (``--lang``'s), waiting for its prompt, so the keep-or-revert prompt shows in a browser in both
 languages. Nothing reopens and no show limit runs; Keep or Revert ends it (the language cannot move under ``--lang``).
-``--trial-countdown S`` makes its countdown last S seconds (the page still counts COUNTDOWN_S down, slower). A dev server,
-like a dev instance, also takes USAGE_MONITOR_OFFER (i18n.dev_offered): Apply then tries a language for real.
+``--trial-countdown S`` stretches the trial's own timer to S seconds. The page counts real seconds between states and each
+state sets its number again, so a paced demo's number keeps falling back toward COUNTDOWN_S. A dev server, like a dev
+instance, also takes USAGE_MONITOR_OFFER (i18n.dev_offered): Apply then tries a language for real.
 """
 from __future__ import annotations
 
@@ -740,7 +741,8 @@ def dev_supporters(url: str, timeout: float) -> bytes:
 
 def paced_trial_clock(countdown_s: float) -> tuple[Callable[[], float], Callable[[float, Callable[[], Any]], Callable[[], Any]]]:
     """A clock and a timer for a demo trial whose countdown lasts ``countdown_s`` real seconds: the trial's own seconds run
-    slower, so the page still counts COUNTDOWN_S down and its words are the real ones. ValueError unless it is positive."""
+    slower, so its views say COUNTDOWN_S's words. The page counts real seconds between states and each state sets its
+    number again, so the number keeps falling back toward COUNTDOWN_S. ValueError unless it is positive."""
     if not countdown_s > 0:
         raise ValueError(f"the trial's countdown must be positive, not {countdown_s!r}")
     scale = countdown_s / trials.COUNTDOWN_S

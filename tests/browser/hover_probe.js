@@ -69,6 +69,7 @@ const KINDS = [
 function startServer() {
   return new Promise((resolve, reject) => {
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: APPDATA, PYTHONUNBUFFERED: '1' });
+    delete env.USAGE_MONITOR_OFFER;                      // #115: a shell's dev offer would add Settings' Language row
     const child = spawn(process.env.PYTHON || 'python', ['-m', 'usage_monitor.ui.devserver', '--port', '0', '--scenario', 'normal', '--offline'],
       { cwd: REPO, env, windowsHide: true });
     let buf = '';

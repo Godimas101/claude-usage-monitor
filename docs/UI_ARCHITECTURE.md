@@ -654,14 +654,16 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   is tried before it is kept; one that shows nothing new (System resolving to the language already shown) is saved
   quietly, as before. The choice goes into the runtime key `_language_trial` (never saved, so a restart, a crash or an
   End task goes back), the whole app follows it at once, and the monitor reopens the dashboard on Settings ("Dashboard
-  process"). Once no opening is up (`mon:boot-done`, one task after the key or click that ended it, so that key never
-  answers), the page shows a modal prompt in `#screen` (`#language-trial`, `role="alertdialog"`, the page behind
-  `inert`, focus on Keep, no live region): `language.trial.title` and the ticking `language.trial.body` in the new
-  language and, when they read otherwise, in the previous one (its words come in the trial's view, marked with its
-  `lang`; the language's name in itself, `translate="no"`); Keep and Revert each carry the previous language's word on
-  a second, smaller line. Tab cycles the two buttons, Enter on the dialog keeps, Esc reverts, a held key's repeat is
-  ignored. The page posts `shown` once the prompt is on screen and the page visible (after `allow_focus` answered, or
-  `FOCUS_WAIT_MS`), and `hidden` when it is hidden; the countdown (`COUNTDOWN_S`, 15 s) runs in the monitor only
+  process"). Once no opening is up and its overlay has left the screen (`mon:boot-done`, then the overlay hidden or taken
+  out, `TRIAL_OVERLAY_MS` at most; a task later), the page shows a modal prompt in `#screen` (`#language-trial`,
+  `role="alertdialog"`, the page behind `inert`, focus on Keep, no live region): `language.trial.title` and the ticking
+  `language.trial.body` in the new language and, when they read otherwise, in the previous one (its words come in the
+  trial's view, marked with its `lang`; the language's name in itself, `translate="no"`); Keep and Revert each carry the
+  previous language's word on a second, smaller line. Tab cycles the two buttons, Enter on the dialog keeps, Esc
+  reverts, a held key's repeat is ignored. Until the prompt opens, Enter, Space and Esc are cancelled as they go down:
+  they end the opening only, and Chromium makes no keypress of them, which could reach the page after the prompt opened
+  and click Keep. The page posts `shown` once the prompt is on screen and the page visible (after `allow_focus`
+  answered, or `FOCUS_WAIT_MS`), and `hidden` when it is hidden; the countdown (`COUNTDOWN_S`, 15 s) runs in the monitor only
   while the prompt is seen, and the page never reverts by itself (at 0 it shows 0). Keep saves `language`. Revert, Esc,
   the countdown, a prompt not seen within `SHOW_LIMIT_S` (45 s), or a reopened window that fails go back and reopen
   the window (a failed one opens the dashboard again the usual way); closing the window goes back with no reopen.
@@ -1929,7 +1931,8 @@ with its locale source's `for_setting` (none: no trial, so a fixed test locale b
   choosing what `previous` showed ends it. Every reopen callback carries the trial's id; a stale one changes nothing.
 - **Dev:** `devserver --language-trial PREVIOUS [--trial-countdown S]` (`make_server(..., language_trial=,
   trial_countdown_s=, trial_catalogs=)`): a demo trial from PREVIOUS to the page's language, `showing` at once, no show
-  limit, nothing reopened; S paces its clock (the page still counts 15 down). `USAGE_MONITOR_OFFER` ("Languages").
+  limit, nothing reopened; S stretches the trial's own timer (the page counts real seconds between states and each
+  state sets its number again, so a paced demo's number keeps falling back toward 15). `USAGE_MONITOR_OFFER` ("Languages").
 
 ### Updates
 
@@ -2503,7 +2506,7 @@ before the overlay (the curtain also lifts after 3.5 s whatever happens), and th
 leave (`FX.boot.begin()`, `end()`). Their words are the catalog's since #101 ("Languages", the looks' own words), with the
 same timings in every language: `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length.
 Once no opening is up, motion.js dispatches `mon:boot-done` on the document: in `end()`, and in `release()` when no
-overlay is active, never in `begin()` (#115: the language prompt waits for it, one task later). `FX.boot.forget()`
+overlay is active, never in `begin()` (#115: the language prompt waits for it and for the overlay to go). `FX.boot.forget()`
 removes the three flags (each inside `try`), so a reload in place plays the opening again. A new look's opening must
 use `FX.boot` so the event fires.
 
