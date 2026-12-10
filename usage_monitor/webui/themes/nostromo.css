@@ -183,6 +183,13 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-facts { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; text-align: right; white-space: nowrap;
   font: 600 11px/1.2 var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: var(--label); }
 .nm-facts b { font: 400 22px/1 var(--f-read); letter-spacing: .02em; color: var(--main); }
+/* An Overview limit card's facts (#117) take the room the figure leaves, never less than their widest piece: the reset time
+   and the chip's word keep one line each, and a label wraps over its time. Where even that does not fit beside the figure
+   (a narrow window, a figure of three digits) the facts move under it, right-aligned, and the card grows, so they never run
+   off the card or over the figure. In every language: the rule outside English below keeps its 60 %, not its min-width. */
+.nm-grid > [data-limit] .nm-row2 { flex-wrap: wrap; row-gap: 6px; }
+.nm-grid > [data-limit] > .nm-card-in > .nm-row2 > .nm-facts { flex: 1 1 0; min-width: min-content; margin-left: auto; white-space: normal; }
+.nm-grid > [data-limit] .nm-row2 > .nm-facts b { white-space: nowrap; }
 .nm-remain { display: none; }       /* the time left as a bar is Night City's Edgerun; here the RESETS and IN facts say it */
 .nm-remain .l { text-transform: uppercase; }     /* its label, hidden here, in the capitals it always had */
 .nm-chip { display: inline-block; border: 1px solid var(--rule-strong); padding: 2px 6px; font: 600 11px/1.2 var(--f-body);
@@ -644,9 +651,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 
 /* Outside English (#98, owner question 1), as the owner decided on #98: a line longer than its room wraps and its box grows; the
    translator writes a short form to the room its key's note gives; "…" only where a row keeps one line and the whole text
-   can still be read (the Overview's pace chip, a designed cut: app.js puts its word in its title and in the card's name).
-   Nothing shrinks, and no code cuts a translation. Each rule holds only on a page whose language is not English, so English
-   keeps its one-line layout, its own ellipses included. */
+   can still be read. This look cuts none: the Overview's card metas move under their titles (#118) and its pace chip has
+   the room its word needs (#117: the limit card's facts make it). Nothing shrinks, and no code cuts a translation. Each rule
+   holds only on a page whose language is not English, so English keeps its one-line layout. */
 /* a card's title row wraps, so a chip or a note moves below the title (on the Overview too, #118: its rows grow), and a
    title or a note longer than the card wraps on its own line */
 :root:not(:lang(en)) .nm-card-t { flex-wrap: wrap; row-gap: 0; }
@@ -664,9 +671,6 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* #101, the boot: a line of the log too long for the window wraps, and a word longer than the line breaks (English's
    lines never do) */
 :root:not(:lang(en)) .nm-boot { white-space: pre-wrap; overflow-wrap: break-word; }
-/* the pace chip in a limit card's facts on the Overview: its word keeps one line, so it is cut with "…" when it is wider
-   than the facts column beside the figure (a designed cut: app.js puts its word in its title and in the card's name) */
-:root:not(:lang(en)) .nm-grid .nm-row2 > .nm-facts > .nm-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 :root:not(:lang(en)) :is(.nm-callout, .nm-error) { overflow-wrap: break-word; }     /* a word longer than the line breaks (mono is
    wide): in a refusal, and since #102 in a note (the guard card's boxes show Python's setup lines) */
 /* the header's one row: the data age gives way first, below the width where longer words leave Refresh no room (#98's

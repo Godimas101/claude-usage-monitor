@@ -76,6 +76,9 @@
  *   metaStress()       #118: each Overview card's note written as its own text again and again, half as wide again as
  *                      the card, read and put back: whether it moved under its title, how far its words run past the card,
  *                      whether it is cut, and its title's lines
+ *   factsStress()      #117: each Overview limit card at its widest (critical, 100 %, the week's widest reset time, the
+ *                      "ahead of pace" chip), read and put back: whether its facts sit under the figure, how far they run
+ *                      past the card, their gap to the figure's box, the chip's words against its frame and their lines
  *   layout()           #117 and #118: the Overview as laid out: #main's heights, the grid's box and rows, and each card's box
  *                      and the words of each element in it with words of its own, keyed by its path in the card (the
  *                      stand-in's alone: its layout step holds it to tests/fixtures/overview_layout_english.json)
@@ -101,7 +104,8 @@
  *                      before it focused (no scroll), for Tab; "focus": the switch itself focused (no scroll); "read": its
  *                      switch against the line's box, what is drawn at its box's centre, the focus, whether it is checked
  *
- * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks(), and the guard boxes' test guardStress();
+ * The real-web-view overflow tests read measure(), chips(), chartText() and formChecks() (and #117's factsStress() on the
+ * Overview, which its sweep reads too), and the guard boxes' test guardStress();
  * History's odometer() (#122); the sidebar's test sidebar(), measure(), navJitter() and navJitterSeen() (#124);
  * #101's read readWords(), wordHosts(), metaRows(), bootCaught() (catchBoot() is a script of the page they serve), gatesTips() and
  * oneCase();
@@ -124,7 +128,8 @@ function settled() {
 
 /* The designed cuts outside English (#98's owner question 1, decided on #98: wrap first, then the translator's short form,
  * an ellipsis last, only where a row keeps one line by design and the whole text can still be read; #118 took the Overview's
- * card metas out: they move under their titles, as the Overview's rows now grow). Each: its id, the elements
+ * card metas out: they move under their titles, as the Overview's rows now grow; #117 took Nostromo's pace chip out: a limit
+ * card's facts make room for its word, under the figure where it does not fit beside it). Each: its id, the elements
  * (sel), the looks that cut them (by the records' names) and why. A cut of one passes only in one of its looks, with a
  * visible ellipsis (computed text-overflow: ellipsis, overflow hidden, nowrap), its text a whole catalog string (no script
  * cut it), its title that text and an ancestor's aria-label holding it; and, in a real language, never in the default
@@ -136,8 +141,6 @@ function settled() {
  * cut is no translator's to shorten. tests/test_server.py keeps the same list beside its record of English's own
  * overflows. */
 var DESIGNED_CUTS = [
-  {"id": "overview-chip", "sel": "#main .nm-grid .nm-row2 > .nm-facts > .nm-chip", "looks": ["nostromo"],
-   "why": "a limit card's pace chip on the Overview: its word keeps one line, its facts column beside the figure has no more room, and the pace line under it says the same in a sentence"},
   {"id": "data-cell", "sel": "#main .nm-table td.nm-trunc", "looks": ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"], "data": true,
    "why": "a table cell that holds a name the report gave (a session's title, a folder), cut as English cuts it when the table has no room: data, whole in the cell's title"}
 ];
@@ -1801,6 +1804,97 @@ function metaStress() {
   return out;
 }
 
+/* #117: each Overview limit card at its widest, read and put back: made critical, its figure 100 % as the page writes it, its
+ * reset time the widest the page writes for a weekday at 22:59 (10:59 PM on a 12-hour clock: English's "SAT 10:59 PM"), its
+ * chip the catalog's "ahead of pace" (limit.pace.ahead, solid). Then: how far its facts' words and the chip's frame run past
+ * the card (its inner box, as measure() judges words that leave a card) at either side (past); the least gap between the
+ * figure's box (its critical highlight included) and a fact's words or the chip's frame beside it, negative where they cross
+ * (gap; null when every fact sits under the figure, under); how far the chip's words run out of its frame (out) and how many
+ * lines they take (lines); how far the card cuts its content off at the bottom (clip), and the card's height so (h). A
+ * look that hides the chip (night_city) gives no chip frame and no lines. [{card, figure, time, chip, under, past, gap, out,
+ * lines, clip, h}] for each limit card shown. */
+function factsStress() {
+  var out = [];
+  var F = window.MonitorFormats && window.MonitorFormats.active ? window.MonitorFormats.active() : null;
+  var words = window.USAGE_MONITOR_WORDS;
+  var r1 = function (v) { return Math.round(v * 10) / 10; };
+  var rects = function (el) {
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    return Array.prototype.filter.call(range.getClientRects(), function (q) { return q.width > 0 && q.height > 0; });
+  };
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-grid > [data-limit]"), function (card) {
+    var inner = card.querySelector(":scope > .nm-card-in");
+    var big = card.querySelector(".nm-row2 > .nm-big");
+    var facts = card.querySelector(".nm-row2 > .nm-facts");
+    if (!inner || !big || !facts || !big.getClientRects().length) { return; }
+    var time = facts.querySelector("b");
+    var chip = facts.querySelector(".nm-chip");
+    var kept = { cls: card.className, big: big.innerHTML, time: time ? time.innerHTML : null,
+      chip: chip ? [chip.className, chip.innerHTML, chip.getAttribute("lang"), chip.getAttribute("data-tone")] : null };
+    card.classList.remove("is-warn");
+    card.classList.add("is-crit");
+    big.textContent = F ? F.percent("100") : "100%";
+    if (time) {
+      // the widest of the week's days at 22:59, in the case the page shows (English's are capitals already)
+      var caps = time.textContent === time.textContent.toUpperCase();
+      var widest = "SAT 10:59 PM", most = -1;
+      for (var day = 19; day <= 25 && F; day++) {
+        var text = F.dayClock(new Date(2026, 9, day, 22, 59));
+        time.textContent = caps ? F.upper(text) : text;
+        if (time.getBoundingClientRect().width > most) { most = time.getBoundingClientRect().width; widest = time.textContent; }
+      }
+      time.textContent = widest;
+    }
+    if (chip) {
+      var line = words ? words.line("limit.pace.ahead") : { text: "Ahead of pace", lang: "en" };
+      chip.className = "nm-chip solid";
+      chip.setAttribute("data-tone", "warn");
+      if (line.lang !== document.documentElement.lang) { chip.setAttribute("lang", line.lang); } else { chip.removeAttribute("lang"); }
+      chip.textContent = line.text;
+    }
+    var room = inner.getBoundingClientRect();
+    var fig = big.getBoundingClientRect();
+    var boxes = [];
+    Array.prototype.forEach.call(facts.children, function (el) { boxes = boxes.concat(rects(el)); });
+    var shown = chip && chip.getClientRects().length > 0;
+    if (shown) { boxes.push(chip.getBoundingClientRect()); }
+    var past = 0, gap = null, under = true;
+    boxes.forEach(function (q) {
+      past = Math.max(past, q.right - room.right, room.left - q.left);
+      if (q.top < fig.bottom - 0.5 && q.bottom > fig.top + 0.5) {
+        under = false;
+        var apart = Math.max(q.left - fig.right, fig.left - q.right);
+        gap = gap === null ? apart : Math.min(gap, apart);
+      }
+    });
+    var chipOut = 0, chipLines = 0;
+    if (shown) {
+      var frame = chip.getBoundingClientRect();
+      var tops = [];
+      rects(chip).forEach(function (q) {
+        chipOut = Math.max(chipOut, q.right - frame.right, frame.left - q.left);
+        if (!tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); }
+      });
+      chipLines = tops.length;
+      chipOut = Math.max(chipOut, chip.scrollWidth - chip.clientWidth);
+    }
+    out.push({ card: card.getAttribute("data-card"), figure: big.textContent, time: time ? time.textContent : null,
+      chip: chip ? chip.textContent : null, under: under, past: r1(Math.max(past, 0)), gap: gap === null ? null : r1(gap),
+      out: r1(Math.max(chipOut, 0)), lines: chipLines, clip: inner.scrollHeight - inner.clientHeight, h: r1(card.getBoundingClientRect().height) });
+    card.className = kept.cls;
+    big.innerHTML = kept.big;
+    if (time) { time.innerHTML = kept.time; }
+    if (chip) {
+      chip.className = kept.chip[0];
+      chip.innerHTML = kept.chip[1];
+      if (kept.chip[2] === null) { chip.removeAttribute("lang"); } else { chip.setAttribute("lang", kept.chip[2]); }
+      if (kept.chip[3] === null) { chip.removeAttribute("data-tone"); } else { chip.setAttribute("data-tone", kept.chip[3]); }
+    }
+  });
+  return out;
+}
+
 /* #117 and #118: the Overview as it is laid out, which tests/fixtures/overview_layout_english.json records (the stand-in's
  * layout step): #main's client and scroll heights, the grid's box and rows, and each card of the grid (by its data-card) with
  * its box and the words of every element in it that has words of its own, each line as high as its line box (as measure()'s
@@ -2225,3 +2319,4 @@ if (typeof module !== "undefined") {
 }
 if (typeof module !== "undefined") { module.exports.layout = layout; }        // #117 and #118's layout step
 if (typeof module !== "undefined") { module.exports.metaStress = metaStress; }        // #118's long notes on the Overview
+if (typeof module !== "undefined") { module.exports.factsStress = factsStress; }        // #117's limit facts at their widest

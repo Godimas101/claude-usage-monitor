@@ -313,6 +313,12 @@ html[data-g-icons] .nm-card-t:not(.nm-chart-t) > .nm-ttl::before, html[data-g-ic
 .nm-grid > [data-limit] .nm-rail { order: 2; margin-top: 2px; }
 .nm-grid > [data-limit] > .nm-card-in > .nm-cells { order: 3; margin-top: -4px; }
 .nm-grid > [data-limit] .nm-pace { order: 4; }
+/* A limit card's facts (#117) take the room the figure leaves, never less than their widest line, and where even that does
+   not fit beside the figure (100 % in a narrow window, a longer language's chip) they move under it, right-aligned, and the
+   card grows, never running off the card or over the figure. In every language: the rule outside English below keeps its
+   60 %, not its min-width. */
+.nm-grid > [data-limit] .nm-row2 { flex-wrap: wrap; }
+.nm-grid > [data-limit] > .nm-card-in > .nm-row2 > .nm-facts { flex: 1 1 0; min-width: min-content; margin-left: auto; }
 .nm-grid .nm-chart-t { padding: 0; }
 
 /* the cost card */

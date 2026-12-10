@@ -545,6 +545,29 @@ def test_a_tall_window_does_not_stretch_the_overview_cards(theme_id: str) -> Non
     assert 640 <= int(match.group(1)) <= 760, theme_id
 
 
+def test_an_overview_limit_cards_facts_make_room_beside_or_under_its_figure() -> None:
+    """#117 (its critic, finding 1): in Nostromo and Gates an Overview limit card's row of figure and facts wraps, and its facts
+    column fills what the figure leaves but never narrows below its widest piece (min-content), pushed to the right, so where
+    even that does not fit beside the figure the facts move under it and the card grows: they never run off the card or
+    over the figure. Nostromo's labels wrap over their time, which keeps one line, and in every language: the column's rule
+    beats the Outside English block's min-width (one more class), whose 60 % still holds. No chip's word wraps or is cut
+    (#117 took the chip's designed cut out: the facts make room for it). Night City lays its facts out as a row of their own
+    and hides the chip there, so it needs neither."""
+    nostromo, gates = THEME_CSS["nostromo"], THEME_CSS["gates"]
+    column = ".nm-grid > [data-limit] > .nm-card-in > .nm-row2 > .nm-facts { flex: 1 1 0; min-width: min-content; margin-left: auto;"
+    assert re.search(r"^\.nm-grid > \[data-limit\] \.nm-row2 \{ flex-wrap: wrap; row-gap: 6px; \}$", nostromo, re.M)
+    assert re.search("^" + re.escape(column) + r" white-space: normal; \}$", nostromo, re.M)
+    assert re.search(r"^\.nm-grid > \[data-limit\] \.nm-row2 > \.nm-facts b \{ white-space: nowrap; \}$", nostromo, re.M)
+    assert re.search(r"^\.nm-grid > \[data-limit\] \.nm-row2 \{ flex-wrap: wrap; \}$", gates, re.M)
+    assert re.search("^" + re.escape(column) + " }$", gates, re.M)
+    for theme_id, css in (("nostromo", nostromo), ("gates", gates)):
+        # the rules hold in every window, not in a media query, and before the Outside English block
+        rules = css[:css.index("/* Outside English (#98, owner question 1")]
+        assert rules.count(column) == 1 and css.count(column) == 1, theme_id
+        assert "max-width: 60%" in dict(outside_english_rules(theme_id))[":root:not(:lang(en)) .nm-row2 > .nm-facts"], theme_id
+        assert not re.search(r"\.nm-chip[^{]*\{[^}]*(text-overflow|white-space: normal)", css), theme_id
+    assert ".nm-facts { display: contents; }" in THEME_CSS["night_city"] and ".nm-facts > .nm-chip { display: none; }" in THEME_CSS["night_city"]
+
 def test_nostromo_keeps_refresh_on_screen_in_a_720_px_window() -> None:
     """The title bar is one row that does not wrap, and at 720 px it was 55 px too long: REFRESH, the only manual
     control, was cut off. At 800 px and below the caption after the title and the data age leave it (the uplink pill
@@ -634,8 +657,8 @@ def outside_english_rules(theme_id: str) -> list[tuple[str, str]]:
 
 def test_outside_english_long_text_follows_the_owners_rules() -> None:
     """#98's owner question 1, as decided on #98, in each sheet's Outside English block: nothing shrinks (no font, no scale,
-    no zoom, no hyphenation); the only ellipsis of the block is Nostromo's pace chip in a limit card's facts, a designed cut;
-    since #118 the Overview's card metas move under their titles in every look and language, as Gates' always did (no meta
+    no zoom, no hyphenation); no rule of the block cuts with an ellipsis (#117 gave Nostromo's pace chip, its last designed
+    cut, the room its word needs); since #118 the Overview's card metas move under their titles in every look and language, as Gates' always did (no meta
     rule keeps one line, holds the title to 70 % of the row or cuts with an ellipsis, in English or the block), and Night
     City's warned card has its note on a line of its own on the Overview too (#101's rule); nothing sets a nav tab, the link's words, a
     sentence line or a chip's own word on one line but the chip, which never wraps; a card's title row wraps, so a chip
@@ -650,8 +673,7 @@ def test_outside_english_long_text_follows_the_owners_rules() -> None:
         bodies = {sel: body for sel, body in rules}
         for sel, body in rules:
             assert not re.search(r"(^|[;\s])font(-size)?\s*:|hyphens|scale\(|zoom", body), (theme_id, sel)
-            if "ellipsis" in body:
-                assert (theme_id, sel) == ("nostromo", ":root:not(:lang(en)) .nm-grid .nm-row2 > .nm-facts > .nm-chip"), (theme_id, sel)
+            assert "ellipsis" not in body, (theme_id, sel)
             if re.search(r"\.nm-menu|\.nm-uplink|\.nm-pace|\.fc\b|\.nm-story", sel):
                 assert "nowrap" not in body and "ellipsis" not in body, (theme_id, sel)
             if re.search(r"(?<!:not\()\.nm-chip\b", sel):                # a chip itself, not an element that is not one
@@ -758,7 +780,8 @@ def test_the_overview_notes_say_a_long_note_moves_under_its_title() -> None:
     language, so the ten notes of the Overview's metas tell the translator so, with their rooms as they were, and none says
     it is cut, and the cost card's two say Nostromo and Night City give it that line outside English whatever its length;
     night_city's two chips say the card's note has a line of its own on the Overview too (#101's rule); the card names read
-    the meta with the name, and say only a long chip may be cut (Nostromo's pace chip, the one designed cut left there)."""
+    the meta with the name, and the chip's word with it, which no look cuts. #117: the six pace chips' notes say a longer chip
+    moves the card's facts under its figure, rooms as they were, and none says it is cut."""
     metas = ["limit.meta.session", "limit.meta.weekly", "overview.limit.no_scoped", "overview.cost.meta", "overview.cost.meta_range",
              "overview.efficiency.cycle", "overview.efficiency.month", "overview.models.cycle", "overview.models.month",
              "overview.surfaces.meta"]
@@ -775,7 +798,13 @@ def test_the_overview_notes_say_a_long_note_moves_under_its_title() -> None:
         assert ENGLISH_CATALOG["_note." + key].endswith("outside English the card's note moves to a line of its own, on the Overview too."), key
     assert "may cut" not in ENGLISH_CATALOG["_note.overview.card.name"]
     chip = ENGLISH_CATALOG["_note.overview.card.name_chip"]
-    assert "may cut a long chip (Nostromo)" in chip and "meta or chip" not in chip
+    assert "(no look cuts the chip)" in chip and "may cut" not in chip and "meta or chip" not in chip
+    for key in ("limit.pace.unused", "limit.pace.no_draw", "limit.pace.ahead", "limit.pace.under", "limit.pace.on", "limit.pace.no_clock"):
+        note = ENGLISH_CATALOG["_note." + key]
+        assert re.search(r"its words have room about \d+ px, about \d+ capitals \(with the figure at its widest, 100 % as French "
+                         r"writes it\); beyond that the card's facts move under its figure, where the chip has the card's width "
+                         r"\(Nostromo and Gates; Night City shows no chip there\); it is never cut\.", note), key
+        assert "ellipsis" not in note and "tooltip" not in note, key
     assert not [key for key, note in ENGLISH_CATALOG.items() if key.startswith("_note.") and "Overview" in note and "cut it with an ellipsis" in note]
 
 
@@ -4814,8 +4843,9 @@ def test_an_unknown_plan_is_worded_by_the_page(checks: dict[str, Any]) -> None:
 
 @ui_only
 def test_the_overviews_cut_lines_keep_their_whole_text_outside_english(checks: dict[str, Any]) -> None:
-    """#98's owner question 1, as decided: outside English the Overview may cut a limit card's pace chip with an ellipsis (the
-    designed cut; since #118 a card's meta moves under its title instead, its markup unchanged). Each keeps its whole text in
+    """#98's owner question 1, as decided: outside English the Overview once cut a limit card's pace chip and a card's meta with
+    an ellipsis (designed cuts; since #118 a meta moves under its title, and since #117 the chip has its room: the markup is
+    unchanged). Each keeps its whole text in
     the element, in its title, and in the card's name (aria-label: overview.card.name, overview.card.name_chip for a limit
     card). Every Overview card subtitle carries its
     whole text in a title in English too (Chris on #98, 2026-11-27: a cut subtitle can be read), the cost card's daily

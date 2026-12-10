@@ -5424,13 +5424,11 @@ OVERFLOW_SIZES = [[1200, 780], [1060, 640], [720, 480]]              # outer siz
 DEFAULT_SIZE = "1200x780"                                            # the default window
 # Outside English, the designed cuts (#98's owner question 1, decided on #98): where a row keeps one line by design a look may
 # cut a text with an ellipsis, its whole text kept in the element, in its title and in an ancestor's aria-label (#118 took the
-# Overview's card metas out: they move under their titles, as the Overview's rows grow). The same list as
-# tests/browser/page_checks.js's DESIGNED_CUTS, which measure() reads in the page to mark each cut
-# (test_the_designed_cuts_are_page_checks_own holds them equal); overflow_problems holds each cut to the rules.
+# Overview's card metas out: they move under their titles, as the Overview's rows grow; #117 took Nostromo's pace chip out:
+# the limit card's facts make room for its word). The same list as tests/browser/page_checks.js's DESIGNED_CUTS, which
+# measure() reads in the page to mark each cut (test_the_designed_cuts_are_page_checks_own holds them equal);
+# overflow_problems holds each cut to the rules.
 DESIGNED_CUTS = [
-    {"id": "overview-chip", "sel": "#main .nm-grid .nm-row2 > .nm-facts > .nm-chip", "looks": ["nostromo"],
-     "why": "a limit card's pace chip on the Overview: its word keeps one line, its facts column beside the figure has no more "
-            "room, and the pace line under it says the same in a sentence"},
     # #99's critic 17: data, not words. Its rule is the data's own (cut_problem): not a catalog string, whole in the cell's title
     {"id": "data-cell", "sel": "#main .nm-table td.nm-trunc", "looks": ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"],
      "data": True,
@@ -5599,6 +5597,17 @@ def probe(window):
                     if page == "history":
                         results[-1]["odometer"] = steady(window, "odometer(ODO_STRESS)")
                         results[-1]["figures"] = steady(window, "[odometer([1, true]), odometer([ODO_STRESS, true])]")
+                    if page == "overview":                      # #117: the limit cards at their widest
+                        results[-1]["facts"] = steady(window, "factsStress()")
+        elif MODE == "facts":
+            # #117 (its critic, finding 1): the Overview's limit cards at their widest at each size
+            for page in PAGES:
+                settled = open_page(window, page)
+                for width, height in SIZES:
+                    window.resize(width, height)
+                    time.sleep(1.0)
+                    results.append({"page": page, "size": [width, height], "settled": settled, "facts": steady(window, "factsStress()"),
+                                    "gutter": ask(window, "document.getElementById('main').offsetWidth - document.getElementById('main').clientWidth")})
         elif MODE == "stats":
             for page in PAGES:
                 settled = open_page(window, page)
@@ -5854,7 +5863,8 @@ def overflow_problems(look: str, lang: str, results: list[dict[str, Any]]) -> li
     question 1, as decided): a cut with an ellipsis that is not a designed cut passing cut_problem's rules, an ellipsis set
     on a nav tab, the header's link words, a sentence line or a figure (measure()'s styled), and a meter's bar under
     BAR_FLOOR. Since #118 an English Overview subtitle cut is no exception: English cuts none (they move under their titles),
-    so one fails as anything else the record does not name, at any width and in WebView2 too."""
+    so one fails as anything else the record does not name, at any width and in WebView2 too. And since #117, in every
+    language, what facts_problems finds in the Overview's limit cards at their widest (a result's facts)."""
     known = overflow_known(look, lang)
     problems = []
     for result in results:
@@ -5876,6 +5886,7 @@ def overflow_problems(look: str, lang: str, results: list[dict[str, Any]]) -> li
                 problems.append(f"{page} {size}: {item['at']} runs {past} px past its box, English's known {match['by']} px")
         for chip in result.get("chips") or []:
             problems.extend(f"{page} {size}: {why}" for why in chip_problems(chip, lang))
+        problems.extend(f"{page} {size}: {why}" for why in facts_problems(result.get("facts")))      # #117
         if lang == "en":
             dpr = measured.get("dpr", 1)
             for k in known:
@@ -5896,9 +5907,9 @@ def test_the_designed_cuts_are_page_checks_own() -> None:
     """DESIGNED_CUTS, BAR_FLOOR and CHART_TOLERANCE here are tests/browser/page_checks.js's, which measure() and chartText()
     read in the page (the stand-in and the real web view), and so are CAPS_STATE_BOUND and CAPS_STATE_BOUND_STATS, the
     selectors the stand-in's caps step and stats_caps_problems let a page show none of: each cut names its elements, the
-    looks that cut them (by the records' names) and why. #98's one left is words (Nostromo's pace chip; #118 took the
-    Overview's card metas out), in the look that sets it in capitals; #99's data cut (critic 17) is a table's data cell, in
-    every look, the one cut marked data."""
+    looks that cut them (by the records' names) and why. #98's words cuts are gone (#118 moved the Overview's card metas under
+    their titles, #117 gave Nostromo's pace chip its room); #99's data cut (critic 17) is a table's data cell, in every look,
+    the one cut left."""
     source = PAGE_CHECKS.read_text(encoding="utf-8")
     listed = re.search(r"^var DESIGNED_CUTS = (\[.*?^\]);$", source, re.S | re.M)
     assert listed and json.loads(listed.group(1)) == DESIGNED_CUTS
@@ -5913,21 +5924,30 @@ def test_the_designed_cuts_are_page_checks_own() -> None:
         else:
             assert set(cut) == {"id", "sel", "looks", "why"} and set(cut["looks"]) <= CAPS_LOOKS, cut
     assert [cut["id"] for cut in DESIGNED_CUTS if cut.get("data")] == ["data-cell"]
-    assert [cut["id"] for cut in DESIGNED_CUTS] == ["overview-chip", "data-cell"]             # #118: no Overview meta is cut
+    assert [cut["id"] for cut in DESIGNED_CUTS] == ["data-cell"]          # #118: no Overview meta is cut; #117: nor the chip
 
 
-def test_the_overflow_judge_holds_the_designed_cuts_to_their_rules() -> None:
+def test_the_overflow_judge_holds_the_designed_cuts_to_their_rules(monkeypatch: pytest.MonkeyPatch) -> None:
     """#98's owner question 1, as decided: outside English an element cut with an ellipsis passes only as a designed cut, in
     one of its looks, with its text a whole catalog string, its title that text and an ancestor's aria-label holding it; in
     a real language never in the default window, English's words standing in included (#118: English's record names no cut
-    there to stand in for). Any other ellipsis fails (one on a nav tab says so, and since #118 an Overview card's meta, which
-    moves under its title), an ellipsis set on a never-cut element fails, and so does a meter's bar under BAR_FLOOR. English
-    is judged by its record alone: an English Overview subtitle cut fails at any width, its whole text in its title or not
-    (#118 removed english_subtitle_cut, which passed one)."""
+    there to stand in for). Any other ellipsis fails (one on a nav tab says so, since #118 an Overview card's meta, which
+    moves under its title, and since #117 Nostromo's pace chip, whose facts make room for it), an ellipsis set on a never-cut
+    element fails, and so does a meter's bar under BAR_FLOOR. English is judged by its record alone: an English Overview
+    subtitle cut fails at any width, its whole text in its title or not (#118 removed english_subtitle_cut, which passed one).
+    No words cut is left in DESIGNED_CUTS, so the rules for one are held on a made-up cut of the chip, in Nostromo, as #98
+    designed the chip's."""
     at = "section.nm-card[data-card=limit-weekly][data-limit=weekly_all]>div.nm-card-in>div.nm-row2>div.nm-facts>span.nm-chip"
-    cut = {"designed": "overview-chip", "role": None, "full": "[ÁHÉÁD ÖF PÁÇÉ ıİğ]", "title": "[ÁHÉÁD ÖF PÁÇÉ ıİğ]", "named": True,
+    cut = {"designed": "made-up-chip", "role": None, "full": "[ÁHÉÁD ÖF PÁÇÉ ıİğ]", "title": "[ÁHÉÁD ÖF PÁÇÉ ıİğ]", "named": True,
            "catalog": True, "lang": None}
     item = {"kind": "wide", "at": at, "sw": 140, "cw": 90, "text": "[ÁHÉÁD ÖF", "cut": cut}
+    # #117: the chip is no designed cut (measure() marks it none): one cut with an ellipsis fails in every look and language
+    chip = {"page": "overview", "size": [1060, 640], "measured": {"over": [dict(item, cut=dict(cut, designed=None))], "styled": [], "bars": []}}
+    for look, lang in (("nostromo", "pseudo"), ("nostromo", "fr"), ("gates-dark", "pseudo")):
+        found = overflow_problems(look, lang, [chip])
+        assert len(found) == 1 and "not in DESIGNED_CUTS" in found[0], (look, lang, found)
+    monkeypatch.setitem(globals(), "DESIGNED_CUTS", DESIGNED_CUTS + [
+        {"id": "made-up-chip", "sel": "#main .nm-grid .nm-row2 > .nm-facts > .nm-chip", "looks": ["nostromo"], "why": "made up"}])
 
     def judge(look: str = "nostromo", lang: str = "pseudo", size: list[int] | None = None, page: str = "overview",
               **changes: Any) -> list[str]:
@@ -6064,31 +6084,31 @@ def test_the_overflow_record_names_englishs_own_and_no_other_language_has_any() 
     """OVERFLOW_RECORD names each of English's overflows with its look, page, size, element and width, by what it is, and the
     owner's decision that keeps it (owner), as Chris made them on #98 (owner question 3 on 2026-11-26, then all of them looked
     at one by one on 2026-11-27): Night City's heading (its slanted cursor, 3 px past the heading's box, nothing cut; both
-    pages, every size) "decided, kept (Chris 2026-11-26)"; the six entries of Nostromo's facts cut at 1060 x 640 (its
-    warning and critical scenarios, never the normal one) "kept until #117". #118 (approved 2026-11-27) moved every Overview
-    card subtitle English cut with the theme's ellipsis under its title and took their 13 entries out (Edgerun's surfaces
-    meta in the default window, the others at 1060 x 640, two of them by less than a px): no subtitle, and nothing of the
-    Overview in the default window but Night City's heading. Since #99 the statistics pages' (plan 99's section 5): Night City's heading on
+    pages, every size) "decided, kept (Chris 2026-11-26)". #118 (approved 2026-11-27) moved every Overview card subtitle
+    English cut with the theme's ellipsis under its title and took their 13 entries out (Edgerun's surfaces meta in the
+    default window, the others at 1060 x 640, two of them by less than a px), and #117 gave Nostromo's limit facts their room
+    and took the six entries of their cut at 1060 x 640 out (its warning and critical scenarios): of the Overview, Night
+    City's heading alone. Since #99 the statistics pages' (plan 99's section 5): Night City's heading on
     Cost & value (4 px), Efficiency and History (3 px), the same decision; and Nostromo's top sessions title cut at 720 x 480
     (why data: a name the report gave, owner the designed data-cell cut, whole in the cell's title). Since #100 Settings' and
-    About's: Night City's heading on each (3 px), the same decision, and nothing else. The record keeps them so
-    English does not change until #117 lands. The judge passes a known one in English, fails it 2 px further, fails
+    About's: Night City's heading on each (3 px), the same decision, and nothing else. The judge passes a known one in English, fails it 2 px further, fails
     it in another language, fails anything it does not name, and judges a cut under a px (measure()'s by) by how far it runs
     past."""
     record = json.loads(OVERFLOW_RECORD.read_text(encoding="utf-8"))
-    owners = {"heading": "decided, kept (Chris 2026-11-26)", "find": "kept until #117",
+    owners = {"heading": "decided, kept (Chris 2026-11-26)",
               "data": "designed: a name the report gave, cut where its table has no room, whole in the cell's title (#99's data-cell)"}
     assert {k["why"] for k in record["known"]} == set(owners)
-    assert [sum(k["why"] == why for k in record["known"]) for why in ("heading", "ellipsis", "find", "data")] == [7, 0, 6, 1]
+    assert [sum(k["why"] == why for k in record["known"]) for why in ("heading", "ellipsis", "find", "data")] == [7, 0, 0, 1]
     # #118 took out the two cuts under a px (both subtitles at 1060 x 640, 0.2 and 0.6 px) with the other eleven
     assert not any(k["by"] < 1 for k in record["known"])
     assert "#117" in record["_about"] and "#118" in record["_about"] and "awaiting" not in record["_about"]
     assert "#118 (2026-12) moved an Overview card subtitle that does not fit beside its title under it" in record["_about"]
+    assert "#117 (2026-12) gave Nostromo's limit facts the room they need" in record["_about"]
     assert [(k["looks"], k["page"], k["sizes"], k["by"]) for k in record["known"] if k["why"] == "heading"] == [
         (["night_city", "edgerun"], page, ["1200x780", "1060x640", "720x480"], by)
         for page, by in (("limits", 3), ("overview", 3), ("cost", 4), ("efficiency", 3), ("history", 3), ("settings", 3), ("about", 3))]
-    # nothing of the Overview in the default window but Night City's heading (#118: Edgerun's surfaces subtitle moved)
-    assert [k for k in record["known"] if k["why"] not in ("heading", "data") and k["sizes"] != ["1060x640"]] == []
+    # nothing of the Overview but Night City's heading (#118: the subtitles moved; #117: the limit facts make room)
+    assert [k for k in record["known"] if k["page"] == "overview" and k["why"] != "heading"] == []
     data = [k for k in record["known"] if k["why"] == "data"]
     assert [(k["looks"], k["page"], k["sizes"], k["by"]) for k in data] == [(["nostromo"], "cost", ["720x480"], 54)]
     assert data[0]["at"].endswith("td.nm-trunc") and "normal" in data[0]["states"] and "reports-failed" not in data[0]["states"]
@@ -6100,7 +6120,7 @@ def test_the_overflow_record_names_englishs_own_and_no_other_language_has_any() 
                                          and k["by"] <= 4), k
         assert k["why"] != "data" or k["page"] == "cost", k
         assert not k["at"].endswith("span.nm-meta-t"), k                  # #118: no card subtitle is cut in English
-        assert k["why"] != "find" or (k["states"] != "*" and "normal" not in k["states"] and k["looks"] == ["nostromo"]), k
+        assert ">div.nm-facts>" not in k["at"], k                         # #117: nor a limit card's facts
     heading = next(k for k in record["known"] if k["why"] == "heading")
     item = {"kind": heading["kind"], "at": heading["at"], "sw": 100 + heading["by"], "cw": 100}
     result = {"page": heading["page"], "size": [int(x) for x in heading["sizes"][0].split("x")], "measured": {"over": [item]}}
@@ -6152,8 +6172,8 @@ def test_the_overflow_judge_asks_for_each_known_overflow_in_every_view_it_names(
         found = judge("night_city", [], dpr=dpr)
         assert len(found) == 1 and "known heading" in found[0], (dpr, found)
     assert judge("night_city", [], lang="pseudo") == []
-    # other views: Night City's Limits asks for its heading alone; Nostromo's Overview asks for nothing in the normal scenario
-    # (#117's find is drawn in the warning and critical scenarios, and #118 took its three subtitles out), in no window
+    # other views: Night City's Limits asks for its heading alone; Nostromo's Overview asks for nothing (#118 took its three
+    # subtitles out, #117 its facts' cut in the warning and critical scenarios), in no window
     limits = as_recorded("night_city", "limits", "1060x640")
     assert [i["at"] for i in limits] == [heading["at"]] and judge("night_city", limits, page="limits") == []
     assert as_recorded("nostromo", "overview", "1060x640") == [] and judge("nostromo", []) == [] and judge("nostromo", [], size=(1200, 780)) == []
@@ -6252,6 +6272,52 @@ def test_the_overview_layout_record_is_englishs_from_c07f51d() -> None:
     assert probe.count("  if (" + refusal) == 1, "no refusal before writing"
 
 
+def facts_problems(facts: list[dict[str, Any]] | None) -> list[str]:
+    """#117: what is wrong with the Overview's limit cards at their widest, as factsStress() (page_checks.js) reads them: a
+    fact's words or the chip's frame past the card by more than 0.5 px, a fact beside the figure less than 2 px from the
+    figure's box (its critical highlight included; crossing it is negative), the chip's words out of its frame by more than
+    0.5 px or on more than one line (its word keeps one line in every language: the facts make room for it), and a card
+    that cuts more than 1 px of its content off at the bottom. One problem each; none for no reading."""
+    problems = []
+    for card in facts or []:
+        name = f"{card['card']} at {card['figure']}, {card['time']!r}, {card['chip']!r}"
+        if card["past"] > 0.5:
+            problems.append(f"{name}: its facts run {card['past']} px past the card")
+        if card["gap"] is not None and card["gap"] < 2:
+            problems.append(f"{name}: its facts sit {card['gap']} px from the figure")
+        if card["out"] > 0.5:
+            problems.append(f"{name}: the chip's words run {card['out']} px out of its frame")
+        if card["lines"] > 1:
+            problems.append(f"{name}: the chip's word takes {card['lines']} lines")
+        if card["clip"] > 1:
+            problems.append(f"{name}: the card cuts {card['clip']} px of its content off")
+    return problems
+
+
+def test_the_facts_judge_finds_what_it_should() -> None:
+    """#117: facts_problems passes a limit card whose facts sit 2 px or more beside the figure or under it, inside the card,
+    with the chip's word on one line in its frame (a look that hides the chip, night_city, reads no lines), and finds one
+    problem for each of: facts past the card, facts that touch or cross the figure's box, the chip's words out of its frame
+    or on two lines, and a card that cuts its content off. The window tests read it: the overflow test on the Overview
+    (overflow_problems) and the sweep (FACTS_SIZES)."""
+    clean = {"card": "limit-weekly", "figure": "100%", "time": "MON 10:59 PM", "chip": "Ahead of pace", "under": False,
+             "past": 0, "gap": 12, "out": 0, "lines": 1, "clip": 0, "h": 202.1}
+    assert facts_problems([clean]) == [] and facts_problems([dict(clean, under=True, gap=None)]) == [] and facts_problems(None) == []
+    assert facts_problems([dict(clean, lines=0)]) == []
+    assert facts_problems([dict(clean, past=0.5, gap=2, out=0.5, clip=1)]) == []             # the tolerances
+    for change, words in (({"past": 0.6}, "past the card"), ({"gap": 1.9}, "1.9 px from the figure"),
+                          ({"gap": -3.8}, "-3.8 px from the figure"), ({"out": 0.6}, "out of its frame"),
+                          ({"lines": 2}, "takes 2 lines"), ({"clip": 2}, "cuts 2 px")):
+        found = facts_problems([dict(clean, **change)])
+        assert len(found) == 1 and words in found[0] and "MON 10:59 PM" in found[0], (change, found)
+    measured = {"over": [], "styled": [], "bars": []}
+    found = overflow_problems("nostromo", "en", [{"page": "overview", "size": [1060, 640], "measured": measured,
+                                                  "facts": [dict(clean, gap=-3.8)]}])
+    assert len(found) == 1 and found[0].startswith("overview 1060x640: limit-weekly") and "from the figure" in found[0]
+    assert '"facts": steady(window, "factsStress()")' in _PAGE_PROBE and 'results[-1]["facts"] = steady(window, "factsStress()")' in _PAGE_PROBE
+    assert FACTS_SIZES[0] == [1000, 640] and FACTS_SIZES[-1] == [1200, 640] and [1020, 640] in FACTS_SIZES and [1040, 640] in FACTS_SIZES
+
+
 @ui_only
 @pytest.mark.parametrize("lang", ["en", "pseudo"])
 @pytest.mark.parametrize("look", list(LOOKS_98))
@@ -6267,11 +6333,11 @@ def test_overview_and_limits_overflow_nothing_in_the_real_web_view(tmp_path: Pat
     its box. English has exactly its own known overflows (OVERFLOW_RECORD: none more than 1 px further, and since #98's
     third review each measured in every view it names, a cut under a px at a device pixel ratio of 1 alone). The
     pseudo-locale has none but the designed cuts
-    (#98's owner question 1, as decided: a longer line wraps, and Nostromo's limit card chip may be cut with an ellipsis,
-    its whole text kept in the element, its title and the card's name; since #118 an Overview card's meta that does not fit
-    moves under its title, in English too, and a cut one fails), no ellipsis on a nav tab, the
-    link's words, a sentence line or a figure, no nav tab over two lines, and no meter bar under BAR_FLOOR (overflow_problems).
-    Measured in WebView2 by tests/browser/page_checks.js, which the headless stand-in (tests/browser/page_probe.js) runs too,
+    (#98's owner question 1, as decided: a longer line wraps; since #118 an Overview card's meta that does not fit moves under
+    its title, in English too, and since #117 Nostromo's limit card chip is no longer cut: a cut one fails), no ellipsis on a
+    nav tab, the link's words, a sentence line or a figure, no nav tab over two lines, and no meter bar under BAR_FLOOR
+    (overflow_problems). On the Overview, in every language (#117), each limit card at its widest (factsStress()) keeps its
+    facts in the card and off the figure, its chip's word on one line (facts_problems). Measured in WebView2 by tests/browser/page_checks.js, which the headless stand-in (tests/browser/page_probe.js) runs too,
     with the page's clock and the dev server's held at NOW."""
     server, settings = held_server(tmp_path, monkeypatch, look, lang)
     server.start()
@@ -6284,6 +6350,36 @@ def test_overview_and_limits_overflow_nothing_in_the_real_web_view(tmp_path: Pat
     assert all(result["measured"]["lang"] == lang for result in results)
     assert any(result["measured"]["meters"] for result in results if result["page"] == "limits")
     problems = overflow_problems(look, lang, results)
+    assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
+    assert all(result.get("facts") for result in results if result["page"] == "overview"), "the limit facts were not read"
+
+
+# #117 (its critic, finding 1): the window widths the three-column Overview's limit facts are swept at, 1000 to 1200 px every
+# 10 (1020 and 1040 among them: there a plain shrinking column let the reset time run over the figure), 640 px tall.
+FACTS_SIZES = [[width, 640] for width in range(1000, 1201, 10)]
+
+
+@ui_only
+@pytest.mark.parametrize("lang", ["en", "pseudo"])
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_the_overview_limit_facts_make_room_at_every_width_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                                 look: str, lang: str) -> None:
+    """#117: at every width of FACTS_SIZES each Overview limit card at its widest (factsStress(): critical, 100 %, the
+    week's widest reset time at 22:59, the "ahead of pace" chip) keeps its facts inside the card, off the figure's box and
+    its chip's word on one line in its frame (facts_problems), in WebView2 at the user's display scaling, whose scrollbar
+    gutter and text widths may differ from the headless stand-in's (which sweeps the same widths). It prints #main's
+    scrollbar gutter as WebView2 draws it (offsetWidth - clientWidth; headless Chromium's is 10 px: the critic's finding 6),
+    which pytest's -s shows."""
+    server, settings = held_server(tmp_path, monkeypatch, look, lang)
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "facts", FACTS_SIZES, ["overview"])
+    finally:
+        server.stop()
+        settings.close()
+    assert len(results) == len(FACTS_SIZES) and all(result["facts"] for result in results), "the limit facts were not read"
+    print(f"{look} in {lang}: #main's scrollbar gutter {sorted({result['gutter'] for result in results}, key=str)} px (headless: 10)")
+    problems = [f"{'%dx%d' % tuple(result['size'])}: {why}" for result in results for why in facts_problems(result["facts"])]
     assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
 
 

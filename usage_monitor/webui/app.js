@@ -2138,9 +2138,9 @@
     return lineAttrs(line) + (text ? ' title="' + esc(text) + '"' : "");
   }
 
-  /* The attributes of a limit card's pace chip, which Nostromo's Overview may cut outside English (its designed cut: the chip's
-   * word keeps one line in the facts column beside the figure): its word in its title there, and in the card's name
-   * (cardName). English keeps its markup. */
+  /* The attributes of a limit card's pace chip outside English: its word in its title, and in the card's name (cardName), as
+   * #98 gave them while Nostromo's Overview cut a long chip. Since #117 no look cuts it (the card's facts make room for its
+   * word, under the figure where it does not fit beside it); the markup stays as approved. English keeps its markup. */
   function cutAttrs(line) {
     var text = lineText(line);
     return lineAttrs(line) + (I18N.language !== "en" && text ? ' title="' + esc(text) + '"' : "");
@@ -2158,7 +2158,7 @@
   }
 
   /* The name (aria-label) of an Overview card with a meta: the card's own name, and outside English the meta's whole text with
-   * it (overview.card.name), and a limit card's chip word (overview.card.name_chip), which Nostromo may cut. English keeps
+   * it (overview.card.name), and a limit card's chip word (overview.card.name_chip), which no look cuts since #117. English keeps
    * the card's own name. */
   function cardName(name, meta, chip) {
     var text = lineText(meta);

@@ -894,12 +894,15 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
     longer than the card, in every look and language (#118; Gates always did, and so did the other pages). The card and its
     row grow. Outside English Nostromo and Night City give the cost card's meta that line of its own at every width (and
     Nostromo in English from 1001 to 1100 px), so it does not move when the report's billing-cycle dates land (#117's
-    critic, finding 3). Nostromo's pace chip in a limit card's facts is the one designed cut left: its word keeps one line
-    in the column beside the figure, which has no more room.
+    critic, finding 3). No look cuts a limit card's pace chip (#117, below): no words designed cut is left.
   - The pace line, its verdict and the forecast are sentences: they wrap, a word longer than its line breaks (no hyphen),
     never an ellipsis: `overflow-wrap: break-word` in Nostromo's pace column, `anywhere` in Night City's and Gates' pace
     rows, whose items wrap as flex items and narrow below their longest word only with `anywhere` (#98's second review).
-  - A limit card's facts wrap within at most 60 % of the row; their figure (`b`) stays on one line.
+  - A limit card's facts wrap within at most 60 % of the row; their figure (`b`) stays on one line. On the Overview, in every
+    language (#117), the facts column fills what the figure leaves but never narrows below its widest piece (the reset
+    time, the chip's word, each on one line); Nostromo's labels wrap over their time, and where even that does not fit
+    beside the figure (100 % in a narrow window, a longer language's chip) the facts move under it, right-aligned, and the
+    card grows (Nostromo and Gates; Night City lays its facts out as a row of their own and hides the chip there).
   - The meter's two rows share one first column (a grid with the rows as subgrids, `fit-content(50%)`, never under
     English's 112 px), so their bars start at the same x, and the bar keeps at least 96 px (`minmax(96px, 1fr)`); a longer
     label wraps (Gates' English ellipsis on the label stays English's).
@@ -908,10 +911,11 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
     that growth the pseudo-locale's limit cards draw their meta over their facts and run their facts off the card (default
     window and 1060 x 640), and French does too at 1060 x 640 (the stand-in, #98's second review).
 
-  A designed cut keeps its whole text in the element (the CSS cuts only what is drawn), in its `title` (the pace chip's
-  `cutAttrs`, outside English only; every Overview meta keeps its whole text in a `title` too, `metaAttrs`, in every
-  language) and in the card's name (`aria-label`, `cardName`: `overview.card.name`, and `overview.card.name_chip` for a
-  limit card, with its chip's word), outside English only. `DESIGNED_CUTS` in
+  A designed cut keeps its whole text in the element (the CSS cuts only what is drawn), in its `title` and in an ancestor's
+  `aria-label`, outside English only. Since #117 none of words is left (the data cell is #99's, by its own rule), but the
+  markup #98 gave them stays: the pace chip's word in its `title` (`cutAttrs`, outside English only), every Overview meta's
+  whole text in a `title` (`metaAttrs`, every language), and both in the card's name (`cardName`: `overview.card.name`, and
+  `overview.card.name_chip` for a limit card), outside English only. `DESIGNED_CUTS` in
   `tests/browser/page_checks.js` (the same list in `tests/test_server.py`) names them, `NEVER_CUT` the elements never cut
   (a nav tab, the link's words, a sentence line, a figure) and `BAR_FLOOR` the meter's 96 px ("Test tools"). The designed
   cuts are the one exception to #98's acceptance "nothing cut in the pseudo-locale"; in a real language the target is
@@ -920,7 +924,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   the default window as the stand-in's rooms step measures it (and holds the note to, within 1 px and 1 capital): a nav
   tab 120 px (Night City), an Overview card's meta from 76 px (the surfaces card) to 311 px (the cost card), a limit
   card's facts 120 px and its pace chip's words 106 px (Nostromo, beside the figure at its widest, 100 % as French writes
-  it, and the chip's words without its frame and padding: #98's second review), the burn card's chip 147 px, a meter's
+  it, and the chip's words without its frame and padding: #98's second review; beyond them the facts move under the
+  figure, #117), the burn card's chip 147 px, a meter's
   label 112 px. A string over its room goes back
   to its translator; the CSS is not changed to fit it. The header's link words have no px room (they share the row with
   the data age and Refresh), and a sentence line's note asks for no shorthand.
@@ -1372,7 +1377,11 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   label long enough for two lines (`navStress()`: its words stay in the tab), one word far longer than a line in the
   first limit card's pace line, verdict and forecast (`sentenceStress()`: each breaks inside the card), and since #118 each
   card's note written wider than its card (`metaStress()`: it moves under its title, wraps inside the card, is never cut and
-  leaves the title's lines as they were). An element cut with
+  leaves the title's lines as they were). On the Overview, in every language, look, state and size, and in the normal
+  scenario at every window width from 1000 to 1200 px 10 apart (`FACTS_WIDTHS`, 640 px tall: #117's critic, finding 1), it
+  reads each limit card at its widest (`factsStress()`: critical, 100 %, the week's widest reset time at 22:59, the "ahead
+  of pace" chip; `judgeFacts`): its facts and chip inside the card, at least 2 px off the figure's box (its critical
+  highlight), the chip's word on one line in its frame, the card not cutting its content. An element cut with
   an ellipsis counts as cut once its words run past its content box by more than Chromium's 1/64 px layout unit, which
   whole-px scroll widths do not show under about 1 px (`measure()` gives such a cut's `by` to 0.1 px). In English every
   overflow the record names for a view must be measured there (#98's third review: a record entry the page, or the
@@ -1428,7 +1437,11 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   measured in every view it names (since #98's third review; a cut under a px at a device pixel ratio of 1 alone), and the
   pseudo-locale only the designed cuts, judged by `overflow_problems` as the stand-in judges them, and since #98's second
   review `chips()` there too, each chip held by `chip_problems` to the stand-in's rules: its ink clear of a 1 px frame,
-  its frame inside its card, and outside English its word on one line);
+  its frame inside its card, and outside English its word on one line; since #117 on the Overview `factsStress()` too,
+  held by `facts_problems` as the stand-in's `judgeFacts` holds it, in every language);
+  `test_the_overview_limit_facts_make_room_at_every_width_in_the_real_web_view` (#117: every look, English and the
+  pseudo-locale, `factsStress()` at `FACTS_SIZES`, 1000 to 1200 px 10 apart, 640 px tall: the critic's finding 1 in the
+  user's display scaling and scrollbar gutter);
   `test_css_capitals_read_as_todays_english_in_the_real_web_view` (the header, the sidebar and the headings against the
   page-words record, the CSS capitals, and #97's update texts, which #97 left to #98); and
   `test_webview2_follows_the_language_the_dashboard_passes_in_the_real_web_view` (`navigator.language` follows
@@ -1599,9 +1612,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   City's rows share the grid's height in their proportions, each its share less the gaps, never less than its cards'
   content (`minmax(min-content, calc(...))`, where fr rows grew every row by the row that needed most): where the window is
   too short for the grid (the banner states, Edgerun's critical heading) the limit cards' row no longer stretches the cost
-  row and the last row. The widths step also shows Night City's Overview with its scoped limit card warned and critical
-  (`SCOPED_STATES`, answered by the probe; no dev scenario warns it): judged as every view, and no card outside the scoped
-  card's row grows. The shift step reads the Overview too, its reports held 5 s: in Nostromo, Night City and Edgerun no
+  row and the last row. The widths step also shows Night City's Overview (and since #117 Nostromo's, whose facts may move
+  under the figure) with its scoped limit card warned and critical (`SCOPED_STATES`, answered by the probe; no dev scenario
+  warns it): judged as every view, and no card outside the scoped card's row grows. The shift step reads the Overview too, its reports held 5 s: in Nostromo, Night City and Edgerun no
   card's note moves to or from a line of its own when its report lands (finding 3; Nostromo's narrow band and every look
   outside English give the cost card's note its own line). The motion step reads each Overview card's height on every frame
   of the entrance with its reports in, English and French, each size: within 0.5 px of where it settles (finding 9).

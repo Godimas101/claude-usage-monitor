@@ -24,8 +24,8 @@
 //   --scenarios a,b     the dev server's scenarios the widths step shows (default normal,warning,critical,stale)
 //   --routed a,b        the states the probe makes by answering the page itself (default status-offline,link-lost,
 //                       reports-failed,reports-stale; "none": none)
-//   --scoped a,b        #118: the scoped limit card's states the widths step shows on Night City's Overview (default
-//                       scoped-warning,scoped-critical; "none": none)
+//   --scoped a,b        #118: the scoped limit card's states the widths step shows on Night City's Overview, and since
+//                       #117 Nostromo's (default scoped-warning,scoped-critical; "none": none)
 //   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift,words,layout by default
 //   --pages a,b         the pages the steps open (default every one a step has: overview,limits,cost,efficiency,history,
 //                       settings,about, and help: the sign-in help, which #100's steps show on Limits)
@@ -60,10 +60,10 @@
 //           out of its card at a side while its words stay in (words that leave are the check above). English has exactly the overflows tests/fixtures/page_overflow_english.json names (#98's
 //           owner question 3 decided two; made from an English run of this step), each no more than 1 px past its English
 //           width; anything else fails. Another language (#98's owner question 1, as decided) has none but the designed cuts
-//           (DESIGNED_CUTS, page_checks.js): Nostromo's pace chip in a limit card's facts on the Overview cut with an
-//           ellipsis, which passes only with its whole catalog text in the element, in its title and in an ancestor's
-//           aria-label, and in a real language (not the pseudo-locale) never in the default window (#118 took the Overview's
-//           card metas out of the list: they move under their titles). Also outside English: an ellipsis set on
+//           (DESIGNED_CUTS, page_checks.js), of which no words cut is left (#118 took the Overview's card metas out of the
+//           list: they move under their titles; #117 Nostromo's pace chip: its limit card's facts make room for it); a
+//           words cut would pass only with its whole catalog text in the element, in its title and in an ancestor's
+//           aria-label, and in a real language (not the pseudo-locale) never in the default window. Also outside English: an ellipsis set on
 //           a nav tab, the header's link words, a sentence line or a figure (NEVER_CUT), a nav tab over two lines, a chip
 //           whose word wraps, and a meter's bar narrower than BAR_FLOOR fail; on Limits the first meter is read again with
 //           each label far longer than a translation should be (meterStress): its bars keep BAR_FLOOR and start at the same
@@ -298,6 +298,14 @@
 //           its reports in stays within 0.5 px of where it settles (#117's critic, finding 9: a note typed into a row that
 //           grows must not hop between lines).
 //
+// #117 gives Nostromo's limit facts their room (a label wraps over its time; where the time or the chip does not fit beside
+// the figure the facts move under it), and Gates' the same:
+//   widths  also, on the Overview in every language, look, state and size, each limit card at its widest (factsStress(),
+//           page_checks.js: critical, 100 %, the week's widest reset time at 22:59, the "ahead of pace" chip): its facts and
+//           chip inside the card, at least 2 px off the figure's box, the chip's word on one line in its frame, the card not
+//           cutting its content (judgeFacts); and the same at every window width from 1000 to 1200 px, 10 apart, 640 px tall
+//           (FACTS_WIDTHS, the normal scenario: #117's critic, finding 1). The scoped card's states show in Nostromo too.
+//
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
 // Exit code 1 and "VERDICT: FAIL" when any check fails.
@@ -356,8 +364,8 @@ const LOOK = {
 //   ellipsis  none since #118 (approved 2026-11-27), which moved an Overview card subtitle that does not fit under its
 //             title: its 13 entries (cut with an ellipsis by the theme's own rule, Edgerun's surfaces meta in the default
 //             window and more at 1060 x 640) left the record.
-//   find      not by design: at 1060 x 640 Nostromo's weekly and scoped Overview cards cut their reset lines and chip off
-//             when the figure has two digits (the warning and critical scenarios): "kept until #117".
+//   find      none since #117, which gave Nostromo's limit facts their room: its six entries (at 1060 x 640 the weekly and
+//             scoped Overview cards cut their reset lines and chip off when the figure had two digits) left the record.
 //   data      #99: at 720 x 480 Nostromo's top sessions table cuts a long session title (a name the report gave) with its
 //             ellipsis, the whole title in the cell's title: "designed" (DESIGNED_CUTS' data-cell). And Night City's heading
 //             on the three statistics pages, as on #98's (heading).
@@ -727,7 +735,7 @@ function chipItems(m, lang, chips) {
     const room = c.framed ? 1 : 0;              // clear of a 1 px frame, or inside an unframed chip's box
     if (c.top < room || c.bottom < room) { m.over.push({ at: c.at, kind: 'ink', top: c.top, bottom: c.bottom, h: c.h, text: c.text }); }
     // a chip whose frame leaves its card while its words stay in (words that leave are measure()'s leaves-side, which
-    // English's record judges: Nostromo's find at 1060 x 640)
+    // English's record judges)
     if (c.out > 0.5 && c.wordsOut <= 0.5) { m.over.push({ at: c.at, kind: 'chip-out', by: c.out, text: c.text }); }
     // outside English a chip's own word stays on one line (#98's owner question 1)
     if (lang !== 'en' && c.chip && c.lines > 1) { m.over.push({ at: c.at, kind: 'chip-wraps', lines: c.lines, text: c.text }); }
@@ -763,6 +771,7 @@ async function widthsView(browser, server, lang, look, state, routed) {
           if (label) { judgeStress(where + '/long label', await page.evaluate(CHECKS.meterStress, (label + ' ').repeat(4).trim() + ' ' + 'W'.repeat(40))); }
         }
         if (lang !== 'en' && hash === 'overview' && !routed) { await judgeLongText(page, where); }
+        if (hash === 'overview') { judgeFacts(where + '/widest facts', await page.evaluate(CHECKS.factsStress)); }    // #117
         if (hash === 'limits' && !m.meters && !routed) { fail(`${where}: no meter on Limits`); }
         if (SHOTS === 'all' || (SHOTS === 'narrow' && size === SIZES[SIZES.length - 1])) {
           await page.screenshot({ path: path.join(OUT, `widths-${lang}-${look}-${state}-${hash}-${sizeName(size)}.png`) });
@@ -783,9 +792,10 @@ async function widthsView(browser, server, lang, look, state, routed) {
 // warned or critical (SCOPED_ROUTES: its severity and percent, as the warning and critical scenarios draw the session and
 // weekly limits). Night City's chip after the card's name then leaves its note no room beside it (Edgerun's in the default
 // window, both looks at 1060 x 640): the note moves under its title, and only the limit cards' row may grow (#117's critic,
-// finding 2). SCOPED_LOOKS: Night City's two looks (Nostromo draws no chip there, and its facts at 1060 x 640 are #117's).
+// finding 2). SCOPED_LOOKS: Night City's two looks, and since #117 Nostromo's (no chip there, but its facts make room: they
+// may move under the figure, and only the limit cards' row may grow with them).
 const SCOPED_STATES = list('scoped', 'scoped-warning,scoped-critical');
-const SCOPED_LOOKS = ['night_city', 'edgerun'];
+const SCOPED_LOOKS = ['night_city', 'edgerun', 'nostromo'];
 const SCOPED_ROUTES = { 'scoped-warning': ['warning', 74], 'scoped-critical': ['critical', 93] };
 // Each Overview card's top and height, the scoped card's classes and its note's line, and #main's heights.
 const SCOPED_CARDS = () => {
@@ -852,6 +862,47 @@ async function scopedView(browser, server, lang, look, state) {
     if (v.errors.length) { fail(`widths/${lang}/${look}/${state}/overview: page errors: ${v.errors.slice(0, 3).join(' | ')}`); }
     await v.context.close();
   }
+}
+
+// ── #117, step widths: the Overview's limit facts at their widest ──────────────────────────────────────────────────
+
+/* factsStress()'s cards (page_checks.js; tests/test_server.py's facts_problems judges the same): each limit card's facts
+ * and chip inside the card (past), at least 2 px off the figure's box where they sit beside it (gap; crossing it is
+ * negative), the chip's words inside its frame (out) and on one line, and no content cut off at the card's foot (clip). */
+function judgeFacts(where, facts) {
+  if (!facts || !facts.length) { fail(`${where}: no limit card was read`); return; }
+  for (const c of facts) {
+    const name = `${where}: ${c.card} at ${c.figure}, "${c.time}", "${c.chip}"`;
+    if (c.past > 0.5) { fail(`${name}: its facts run ${c.past} px past the card`); }
+    if (c.gap !== null && c.gap < 2) { fail(`${name}: its facts sit ${c.gap} px from the figure`); }
+    if (c.out > 0.5) { fail(`${name}: the chip's words run ${c.out} px out of its frame`); }
+    if (c.lines > 1) { fail(`${name}: the chip's word takes ${c.lines} lines`); }
+    if (c.clip > 1) { fail(`${name}: the card cuts ${c.clip} px of its content off`); }
+  }
+}
+
+// #117's critic, finding 1: the three-column Overview from its narrowest to the default window's width, where a facts column
+// that only shrinks ran the reset time over the figure (1020 and 1040 px among them), 640 px tall.
+const FACTS_WIDTHS = Array.from({ length: 21 }, (_, i) => [1000 + 10 * i, 640]);
+
+/* The Overview in a look at every width of FACTS_WIDTHS, each limit card at its widest (judgeFacts); how many cards' facts
+ * sit under the figure, and their heights, are kept (page_probe.json's facts). */
+async function factsSweepLook(browser, server, lang, look) {
+  result.facts = result.facts || {};
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: FACTS_WIDTHS[0] });
+  try {
+    for (const size of FACTS_WIDTHS) {
+      await resize(page, size);
+      const where = `facts/${lang}/${look}/${sizeName(size)}`;
+      const facts = await page.evaluate(CHECKS.factsStress);
+      judgeFacts(where, facts);
+      result.facts[where] = (facts || []).map((c) => [c.card, c.under ? 'under' : 'beside', c.h]);
+    }
+  } catch (e) {
+    fail(`facts/${lang}/${look}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`facts/${lang}/${look}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
 }
 
 // ── step layout: the Overview as English laid it out before #117 and #118 ───────────────────────────────────────────
@@ -3677,6 +3728,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
                 for (const state of ROUTED) { await widthsView(browser, server, lang, look, state, true); }
                 await formsWidthsLook(browser, server, lang, look, 'normal');           // #100
                 if (PAGES.includes('overview') && SCOPED_LOOKS.includes(look)) { for (const state of SCOPED_STATES) { await scopedView(browser, server, lang, look, state); } }    // #118
+                if (PAGES.includes('overview')) { await factsSweepLook(browser, server, lang, look); }    // #117
               }
               console.log('widths', lang, scenario, look, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
             }
