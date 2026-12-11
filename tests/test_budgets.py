@@ -192,7 +192,7 @@ _FR_ROW_LINE = ("the row measured with English's share words standing in (100 % 
                 "(Part 100 %, PART DE 100 %) is shorter and fits. Q3 (a): hebdomadaire kept, hebdo not taken")
 _FR_PILL = ("the status word with a French narrow minute (59min) needs more than the pill's room: the pill leaves its age "
             "out (drawn only where it fits) and keeps the word; Hors ligne and Déconnecté are the usual words, with no "
-            "shorter usual form (Obsolète beside English's 59m fits)")
+            "shorter usual form (Obsolète beside English's 59m fits): a question for the reviewer")
 _FR_BAND = ("the no-sign-in cause beside the guard's hold chip (ATTENTE): Déconnecté // ouvrir tableau de bord needs "
             "218.5 px of 152.7; the band ends it with an ellipsis (without the chip it shows whole, in 220 px); no "
             "shorter natural wording keeps the instruction: a question for the reviewer")
