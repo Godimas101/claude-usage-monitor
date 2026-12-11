@@ -6207,7 +6207,10 @@ def probe(window):
                     page = ask(window, "[innerWidth, innerHeight]") or [0, 0]
                 results.append({"page": PAGES[0], "size": [width, height], "window": outer, "vw": page[0], "vh": page[1],
                                 "settled": settled, "shown": steady(window, "costStress(['shown', 0])"),
-                                "widest": steady(window, "costStress(['widest', 0])"), "measured": steady(window, "measure()"),
+                                "widest": steady(window, "costStress(['widest', 0])"),
+                                "beside": steady(window, "costStress(['beside', 0])"),
+                                "extra": steady(window, "costStress(['widest', COST_EXTRA])"),
+                                "word": steady(window, "costStress(['word', 0])"), "measured": steady(window, "measure()"),
                                 "gutter": ask(window, "document.getElementById('main').offsetWidth - "
                                                       "document.getElementById('main').clientWidth")})
         else:
@@ -6907,6 +6910,113 @@ def cost_as_found(look: str, results: list[dict[str, Any]]) -> tuple[list[str], 
     return problems, lines
 
 
+COST_JUDGE_CASES = Path(__file__).resolve().parent / "fixtures" / "cost_judge_cases.json"
+COST_CLEAR = 2          # px: the big figure and the plan block (beside it or under it) keep at least this apart
+
+
+def cost_problems(reading: dict[str, Any] | None, look: str) -> list[str]:
+    """#112, stage b: what is wrong with a cost card reading outside English (costCard(), tests/browser/page_checks.js), by
+    the rules the stand-in's judgeCost (tests/browser/page_probe.js) holds too, on the same cases
+    (tests/fixtures/cost_judge_cases.json). One problem each; none for no reading:
+    1. a tile's figure or label runs more than 0.5 px past its tile's content box, or is wider than its box (sw > cw + 1);
+    2. the big figure, the multiple, the plan's lines, a tile or a tile's figure runs more than 0.5 px past the cost column;
+    3. side by side, the two tiles' figures sit closer than the column gap less 1 px;
+    4. the tiles are stacked though they fit side by side (need <= room - 0.5): under only when needed;
+    5. (Nostromo) the plan block is under the big figure though the figure, its 20 px gap and the plan's least width fit
+       the cost column (0.5 px to spare);
+    6. the big figure and the plan block sit closer than COST_CLEAR: beside it, their texts (the multiple's and the lines');
+       under it, their own boxes (heroBox, planBox: a text's box reaches past its element's where the line is lower than
+       the font's, as the big figure's is, so under the figure their texts' boxes may meet though the block sits a row
+       gap below);
+    7. the card cuts its content (clip > 0), or the lowest tile figure is less than 4 px from the card's inner edge."""
+    if not reading:
+        return []
+    r1 = lambda value: round(value, 1)
+    problems: list[str] = []
+    left, right = reading["costL"]
+    for i, tile in enumerate(reading["tiles"]):
+        for part in ("figure", "label"):
+            words = tile.get(part)
+            if not words or not words.get("rect"):
+                continue
+            past = r1(words["rect"][0] + words["rect"][2] - tile["inner"][1])
+            if past > 0.5:
+                problems.append(f"tile {i + 1}'s {part} runs {past} px past its tile")
+            if words["sw"] > words["cw"] + 1:
+                problems.append(f"tile {i + 1}'s {part} is wider than its box ({words['sw']} > {words['cw']})")
+    boxes = [("the big figure", reading.get("hero")), ("the multiple", reading.get("multiple")), ("the plan's lines", reading.get("plan"))]
+    for i, tile in enumerate(reading["tiles"]):
+        boxes += [(f"tile {i + 1}", tile.get("box")), (f"tile {i + 1}'s figure", (tile.get("figure") or {}).get("rect"))]
+    for what, rect in boxes:
+        if rect:
+            past = r1(max(rect[0] + rect[2] - right, left - rect[0]))
+            if past > 0.5:
+                problems.append(f"{what} runs {past} px past the cost column")
+    first, second = (tile["figure"]["rect"] for tile in reading["tiles"])
+    if not reading["stacked"] and first and second:
+        gap = r1(second[0] - (first[0] + first[2]))
+        if gap < reading["colGap"] - 1:
+            problems.append(f"the tiles' figures sit {gap} px apart (their gap is {reading['colGap']})")
+    if reading["stacked"] and r1(reading["need"]) <= r1(reading["room"] - 0.5):
+        problems.append(f"the tiles are stacked though they fit side by side (need {reading['need']} of {reading['room']})")
+    hero = reading.get("hero")
+    if look == "nostromo" and reading.get("planUnder") and hero and reading.get("planMin") is not None:
+        need = r1(hero[2] + 20 + reading["planMin"])
+        if need <= r1(right - left - 0.5):
+            problems.append(f"the plan block is under the figure though it fits beside it (need {need} of {r1(right - left)})")
+    rects = [rect for rect in (reading.get("multiple"), reading.get("plan")) if rect]
+    if reading.get("planUnder") and reading.get("heroBox") and reading.get("planBox"):
+        apart = r1(reading["planBox"][1] - (reading["heroBox"][1] + reading["heroBox"][3]))
+        if apart < COST_CLEAR:
+            problems.append(f"the plan block sits {apart} px from the big figure")
+    elif hero and rects:
+        x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
+        x1, y1 = max(r[0] + r[2] for r in rects), max(r[1] + r[3] for r in rects)
+        dx = max(x0 - (hero[0] + hero[2]), hero[0] - x1)
+        dy = max(y0 - (hero[1] + hero[3]), hero[1] - y1)
+        apart = r1(max(dx, dy))
+        if apart < COST_CLEAR:
+            problems.append(f"the plan block sits {apart} px from the big figure")
+    if reading.get("clip") is not None and reading["clip"] > 0:
+        problems.append(f"the card cuts {reading['clip']} px of its content")
+    if reading.get("bottom") is not None and reading["bottom"] < 4:
+        problems.append(f"the lowest tile figure is {reading['bottom']} px from the card's edge")
+    return problems
+
+
+def cost_case(base: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
+    """A copy of a judge case's base reading with its changes set (each a dotted path, a number an array's index)."""
+    reading = json.loads(json.dumps(base))
+    for where, value in changes.items():
+        keys = where.split(".")
+        node = reading
+        for key in keys[:-1]:
+            node = node[int(key)] if isinstance(node, list) else node[key]
+        if isinstance(node, list):
+            node[int(keys[-1])] = value
+        else:
+            node[keys[-1]] = value
+    return reading
+
+
+def test_the_cost_judge_finds_what_it_should() -> None:
+    """#112, stage b: cost_problems on the shared cases (tests/fixtures/cost_judge_cases.json, which the stand-in's
+    judgeCost reads too): a clean reading has no problem; each rule pushed just past its tolerance has exactly its one
+    problem, with its words; each held at its tolerance has none; and the two word cases (tiles stacked for a label word
+    wider than its half, the plan block under for a word wider than the room beside the figure) pass."""
+    cases = json.loads(COST_JUDGE_CASES.read_text(encoding="utf-8"))
+    assert len(cases["cases"]) >= 20
+    assert cost_problems(None, "nostromo") == []
+    for case in cases["cases"]:
+        got = cost_problems(cost_case(cases["base"], case["set"]), case["look"])
+        assert len(got) == len(case["want"]), (case["name"], got)
+        for problem, words in zip(got, case["want"]):
+            assert words in problem, (case["name"], got)
+    for rule in range(1, 8):
+        assert any(case["name"].startswith(f"rule {rule}:") and case["want"] for case in cases["cases"]), rule
+        assert any(case["name"].startswith(f"rule {rule}:") and not case["want"] for case in cases["cases"]), rule
+
+
 def test_the_cost_card_reading_is_judged_as_found() -> None:
     """#112, a0: cost_as_found judges a size only where its page is the size asked (1 px either way), says the rest is out of
     reach but fails 1017 x 640 or 1060 x 640 out of reach, fails a card not read, an item of measure() in the cost card at
@@ -6968,6 +7078,87 @@ def test_the_cost_card_as_found_in_the_real_web_view(tmp_path: Path, monkeypatch
     problems, lines = cost_as_found(look, results)
     print("\n".join([f"{look} (the cost card as found, #112):"] + lines))
     assert not problems, f"{look}: " + "; ".join(problems[:20])
+
+
+COST_READINGS = ("shown", "widest", "beside", "extra", "word")      # _PAGE_PROBE's cost mode outside English (stage b)
+
+
+def cost_room_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[str]:
+    """#112, stage b: the cost mode's readings outside English, judged. A size is judged only where its page is the size asked
+    (1 px either way), and 1017 x 640 and 1060 x 640 must be reached (as cost_as_found); where judged, each of COST_READINGS
+    by cost_problems, the Overview by overflow_problems, and at 1017 x 640 the extra reading (a figure longer than any real
+    one) must stack."""
+    problems: list[str] = []
+    for result in results:
+        size = "%dx%d" % tuple(result["size"])
+        asked = [result["size"][0] - 16, result["size"][1] - 39]
+        if abs(result["vw"] - asked[0]) > 1 or abs(result["vh"] - asked[1]) > 1:
+            if size in COST_MUST_REACH:
+                problems.append(f"{size}: not reached (page {result['vw']}x{result['vh']}); it must be")
+            continue
+        for name in COST_READINGS:
+            if not result.get(name):
+                problems.append(f"{size}: the {name} reading was not made")
+                continue
+            problems.extend(f"{size} {name}: {why}" for why in cost_problems(result[name], look))
+        problems.extend(overflow_problems(look, lang, [result]))
+        if size == "1017x640" and result.get("extra") and not result["extra"]["stacked"]:
+            problems.append(f"{size}: the extra reading does not stack")
+    return problems
+
+
+def test_the_cost_probe_reads_every_size() -> None:
+    """#112, stage b: COST_SIZES holds the narrowest two-column window, 1060 x 640, the default window, the narrow one and
+    1400 x 900; _PAGE_PROBE's cost mode makes every reading cost_room_problems judges (the extra one with page_checks.js's
+    COST_EXTRA, which is 2); and cost_room_problems fails a reading not made, a problem cost_problems finds, and an extra
+    reading at 1017 x 640 that does not stack."""
+    for size in ([1017, 640], [1060, 640], [1200, 780], [720, 480], [1400, 900]):
+        assert size in COST_SIZES, size
+    for expression in ("costStress(['shown', 0])", "costStress(['widest', 0])", "costStress(['beside', 0])",
+                       "costStress(['widest', COST_EXTRA])", "costStress(['word', 0])"):
+        assert f'"{expression}"' in _PAGE_PROBE, expression
+    checks = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
+    assert re.search(r"^var COST_EXTRA = 2;$", checks, re.M)
+    base = json.loads(COST_JUDGE_CASES.read_text(encoding="utf-8"))["base"]
+
+    def at(size: list[int], **readings: Any) -> dict[str, Any]:
+        out = {"page": "overview", "size": size, "window": size, "vw": size[0] - 16, "vh": size[1] - 39, "settled": True,
+               "gutter": 10, "measured": {"over": [], "styled": [], "bars": [], "dpr": 1}}
+        out.update({name: readings.get(name, base) for name in COST_READINGS})
+        return out
+
+    stacked = dict(base, stacked=True, need=330)
+    assert cost_room_problems("nostromo", "fr", [at([1017, 640], extra=stacked), at([1200, 780])]) == []
+    assert cost_room_problems("nostromo", "fr", [at([1017, 640])]) == ["1017x640: the extra reading does not stack"]
+    assert cost_room_problems("nostromo", "fr", [at([1200, 780], word=None)]) == ["1200x780: the word reading was not made"]
+    problems = cost_room_problems("nostromo", "fr", [at([1200, 780], beside=dict(base, clip=2))])
+    assert problems == ["1200x780 beside: the card cuts 2 px of its content"]
+
+
+@ui_only
+@pytest.mark.parametrize("lang", ["pseudo", "fr"])
+@pytest.mark.parametrize("look", list(LOOKS_98))
+def test_the_cost_figures_have_room_at_every_width_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                        look: str, lang: str) -> None:
+    """#112, stage b: outside English the Overview's cost card gives a cost figure the room it needs (the tiles stack where
+    two do not fit side by side, Nostromo's plan block moves under the big figure where it does not fit beside it), in
+    WebView2 at this machine's display scaling, at each of COST_SIZES the screen lets the page reach (1017 x 640 and
+    1060 x 640 must be): as shown, with the widest figure, beside a small one, with COST_EXTRA more digits and with a
+    made-up word, every reading by cost_problems' rules, the Overview by overflow_problems, and at 1017 x 640 the extra
+    reading stacks (cost_room_problems). It prints #main's scrollbar gutter (pytest's -s shows it). English is not a case:
+    its rules did not change (a0's reading and the English window tests hold it)."""
+    server, settings = held_server(tmp_path, monkeypatch, look, lang)
+    server.start()
+    try:
+        results = run_page_probe(server, tmp_path, "cost", COST_SIZES, ["overview"], timeout=1200)
+    finally:
+        server.stop()
+        settings.close()
+    assert len(results) == len(COST_SIZES), f"{look} in {lang}: {len(results)} of {len(COST_SIZES)} sizes read"
+    assert all(result["measured"]["lang"] == lang for result in results if result.get("measured"))
+    print(f"{look} in {lang}: #main's scrollbar gutter {sorted({result['gutter'] for result in results}, key=str)} px (headless: 10)")
+    problems = cost_room_problems(look, lang, results)
+    assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
 
 
 def caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:

@@ -648,6 +648,55 @@ def test_the_longer_words_rules_hold_only_outside_english() -> None:
         assert not stray, (theme_id, stray)
 
 
+# #112: the Overview's cost card outside English, word for word in each sheet's Outside English block (Nostromo's plan block
+# too), and English's own cost card rules as they were before it (the grid, the hero row, the plan block's min-width: 0)
+COST_ROOM_RULES = {
+    "nostromo": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
+                 (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
+                 (":root:not(:lang(en)) .nm-cost .nm-hero", "flex-wrap: wrap; row-gap: 8px;"),
+                 (":root:not(:lang(en)) .nm-cost .nm-plan", "flex: 1 1 0; min-width: min-content;")],
+    "night_city": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
+                   (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;")],
+    "gates": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
+              (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
+              (":root:not(:lang(en)) .nm-grid > #cost", "min-height: auto;")],
+}
+COST_ENGLISH_RULES = {
+    "nostromo": [".nm-hero { display: flex; align-items: flex-end; gap: 20px; min-width: 0; }",
+                 ".nm-plan { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; min-width: 0; }",
+                 ".nm-tiles { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; "
+                 "padding-top: 10px; border-top: 1px solid var(--ghost); }"],
+    "night_city": [".nm-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }",
+                   ".nm-plan { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }",
+                   ".nm-tiles { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; "
+                   "padding-top: 10px; box-shadow: inset 0 1px 0 var(--nc-hair); }",
+                   ".nm-tile { padding-left: 10px; box-shadow: inset 2px 0 0 var(--nc-line-a); }"],
+    "gates": [".nm-hero { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }",
+              ".nm-plan { flex: 1 1 96px; display: flex; flex-flow: row wrap; align-items: center; gap: 3px 8px; min-width: 0; }",
+              ".nm-tiles { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; "
+              "padding-top: 8px; border-top: 1px solid var(--border-dim); }"],
+}
+
+
+def test_the_cost_figures_make_room_outside_english_and_english_keeps_its_rules() -> None:
+    """#112 (the owner's Q1, 2026-12-10: (a)): outside English the Overview's cost card gives a figure the room it needs. Each
+    sheet's Outside English block has the tiles' two rules word for word (side by side while both fit, else the second under
+    the first), and Nostromo's the plan block's two (beside the big figure while it fits, else under it); Gates' cost card
+    keeps its content's height (from 1100 px wide its Overview is held to 690 px, and a card may be shorter than its
+    content); no other rule of a sheet sets them; English's own rules for the hero row, the plan block and the tiles' grid
+    are as they were."""
+    for theme_id, wanted in COST_ROOM_RULES.items():
+        rules = outside_english_rules(theme_id)
+        for sel, body in wanted:
+            assert [b.strip() for s, b in rules if s == sel] == [body], (theme_id, sel)
+        english = THEME_CSS[theme_id][:THEME_CSS[theme_id].index("/* Outside English (#98, owner question 1")]
+        for line in COST_ENGLISH_RULES[theme_id]:
+            assert re.search("^" + re.escape(line) + "$", english, re.M), (theme_id, line)
+        assert not re.search(r"^\.nm-(tiles|tile|hero|plan)\b[^{]*\{[^}]*row-gap: 8px", english, re.M), theme_id
+        others = [s for s, _ in rules if re.search(r"\.nm-(tiles|tile|hero|plan)\b|#cost$", s)]
+        assert sorted(others) == sorted(sel for sel, _ in wanted), (theme_id, others)
+
+
 def outside_english_rules(theme_id: str) -> list[tuple[str, str]]:
     """Each rule of a theme sheet's Outside English block (#98's owner question 1), in a media query too: (selector, body),
     with the comments taken out."""
@@ -3000,6 +3049,31 @@ def test_the_overview_says_so_when_the_cost_report_failed_and_nothing_stands_in(
     # a report that is only on its way is still a placeholder, and the monitor's own month still stands in when there is one
     assert cost["waiting"]["states"] == ["cost:pending", "efficiency:pending", "models:pending"] and cost["waiting"]["problem"] == ""
     assert cost["fallback"]["states"] == ["cost:ready", "efficiency:ready", "models:ready"] and cost["fallback"]["problem"] == ""
+
+
+@ui_only
+def test_the_waiting_cost_card_holds_the_monitors_own_figures_outside_english(checks: dict[str, Any]) -> None:
+    """#112: with a billing day set and the cost report on its way, outside English's formats the Overview's cost card holds
+    the monitor's own figures (today, the week, and the cycle when the state has one; the multiple when the price is known),
+    still waiting (its figures hidden until the report lands), so it takes its final shape at once (a figure wider than
+    English's six characters stacks the tiles or moves Nostromo's plan block before it shows, not when it lands). English and
+    the pseudo-locale keep their zeros, as page_words_english.json records them."""
+    cost = checks["waitingCost"]
+    for name in ("frFR", "esES"):
+        card = cost[name]
+        assert card["state"] == "cost:pending", name
+        assert card["tiles"] == card["own"]["tiles"] and card["hero"] == card["own"]["hero"], name
+        assert card["multiple"] == card["own"]["multiple"], name
+    assert cost["esES"]["tiles"][1] == "12,3 mil$"                     # Spain's format: wider than English's six
+    assert cost["noCycle"]["tiles"] == cost["noCycle"]["own"]["tiles"]      # no cycle window: the big figure waits as zeros
+    assert cost["noCycle"]["hero"] == cost["noCycle"]["zeros"]["hero"] and cost["noCycle"]["multiple"] == cost["noCycle"]["zeros"]["multiple"]
+    assert cost["noPrice"]["hero"] == cost["noPrice"]["own"]["hero"]        # no price: the multiple waits as zeros
+    assert cost["noPrice"]["multiple"] == cost["noPrice"]["zeros"]["multiple"]
+    for name in ("en", "pseudo"):
+        card = cost[name]
+        assert card["state"] == "cost:pending", name
+        assert card["tiles"] == [card["zeros"]["tile"]] * 2 and card["hero"] == card["zeros"]["hero"], name
+        assert card["multiple"] == card["zeros"]["multiple"], name
 
 
 @ui_only

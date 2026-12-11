@@ -115,7 +115,9 @@
  * Overview    .nm-cost > .nm-cost-l (.nm-hero, .nm-plan, .nm-tiles > .nm-tile > small + .nm-big) + .nm-cost-r
  *             (.nm-chart-t, .nm-chart > the daily chart host .nm-daily). The figure in .nm-hero is
  *             .nm-big.h with style="--n:<characters>", its length, so a theme can size it to the column
- *             (Nostromo does, with a container query) and let the .nm-plan text wrap beside it.
+ *             (Nostromo does, with a container query) and let the .nm-plan text wrap beside it. Outside English a
+ *             theme may move .nm-plan under the figure when it does not fit beside it, and the second .nm-tile
+ *             under the first (#112).
  * History     .nm-odo-row > .nm-odo-main (.nm-odo > .nm-od-d > .strip > i, the digit shown set by --d;
  *             .nm-od-sep; .nm-odo-facts) + .nm-compare (.nm-cmp-body > .nm-cmp-n .nm-cmp-u .nm-cmp-t; .nm-dots
  *             > button, the comparison picker).
@@ -3083,14 +3085,21 @@
     out.week = week ? num(week.totals.cost_usd) : null;
     if (out.cycle === null) {
       // Nothing to show yet (no report, and the monitor has no month to stand in): a placeholder of the right shape.
+      // Outside English's formats a figure can be wider than its tile or leave the plan block no room beside it (#112),
+      // so the waiting card holds the monitor's own figures (the same windows the report sends) and takes its shape
+      // before they show; English's formats never write wider than six characters, and English keeps its zeros
+      // (page_words_english.json records them).
+      var own = !FMT.english;
+      var cycle = own ? windowOf("cycle") : null;
+      var known = out.price;
       out.pending = true;
-      out.cycle = 0;
-      out.today = 0;
-      out.week = 0;
+      out.cycle = cycle ? num(cycle.totals.cost_usd) || 0 : 0;
+      out.today = own ? out.today || 0 : 0;
+      out.week = own ? out.week || 0 : 0;
       out.saved = 0;
       out.hit = 0;
       out.thinking = 0;
-      out.multiplier = 0;
+      out.multiplier = own && out.cycle && known ? out.cycle / known : 0;
       out.price = out.price === null ? 100 : out.price;              // the plan the monitor knows, if it knows one
       out.planName = out.planName || "PLAN";
       out.models = blankRows(4, function () { return { id: "", name: "", share: 0 }; });

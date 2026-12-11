@@ -38,7 +38,8 @@
  *                      figure's words, its least width), the tiles side by side or stacked, the card's height and clip
  *   costStress(args)   #112: args [mode, extra, keep]: the cost card with figures written in (shown: none; widest: the widest
  *                      figure, COST_WIDEST's outside English, in both tiles and the big figure; beside: in the second tile;
- *                      known: English's "$1000.0K"), read by costCard() and put back (with keep, by costStress(["put-back"])).
+ *                      known: English's "$1000.0K"; word: a made-up word in a tile's label and the plan's line; extra: more
+ *                      digits, COST_EXTRA's), read by costCard() and put back (with keep, by costStress(["put-back"])).
  *                      It uses costCard() and COST_WIDEST: the stand-in's cost step evaluates the whole file with it, as the
  *                      real-web-view tests do
  *   rooms()            the room each constrained text has in the window: px, and about how many capitals fit
@@ -1038,6 +1039,10 @@ var ODO_LONG = [13, 1100];
  * costStress writes the widest of them outside English; the cost step fails where the browser writes otherwise. */
 var COST_WIDEST = { fr: "99,9\u00a0k$", es: "99,9\u00a0mil$", tr: "99,9\u00a0Mn$" };
 
+/* #112: how many more digits costStress(["widest", COST_EXTRA]) writes before the tile figures' first digit: a figure longer
+ * than any real one, so a look whose real figures always fit (Gates) is seen to stack at the narrowest two-column window. */
+var COST_EXTRA = 2;
+
 /* #122: History's odometer row as drawn, or null on a page without one. Boxes in CSS px, to 0.01:
  *   narrow, stacked  the window is in the narrow layout (max-width: 1000px); the comparison sits below the odometer
  *   pending          the odometer is the placeholder, before History's report lands
@@ -1226,6 +1231,8 @@ function sidebar() {
  *   multiple, plan   the plan block's multiple (.nm-big.m) and its lines (.nm-facts) as texts; null without a plan block
  *   planMin          the plan block's least width: its multiple or the longest word of its lines, whichever is wider
  *   planUnder        the plan block's top is under the big figure's bottom (their boxes)
+ *   heroBox, planBox the big figure's and the plan block's own boxes (#112, stage b: a text's box can reach past its element's
+ *                    where the line is lower than the font's, so the plan block under the figure is measured by these)
  *   tiles            each tile: box; inner, its content box's [left, right]; label and figure, each {rect: its text, sw, cw:
  *                    its scroll and client widths, text}; minW, the tile's least width: its figure or its label's longest word,
  *                    whichever is wider, with its padding
@@ -1293,6 +1300,7 @@ function costCard() {
     n: parseFloat(heroEl.style.getPropertyValue("--n")) || null, heroPx: parseFloat(getComputedStyle(heroEl).fontSize),
     costL: [px(col[0] - k.left), px(col[1] - k.left)], hero: text(heroEl), multiple: mult ? text(mult) : null,
     plan: facts ? text(facts) : null, planMin: null, planUnder: plan ? plan.getBoundingClientRect().top >= hb.bottom - 0.5 : null,
+    heroBox: box(hb.left, hb.top, hb.right, hb.bottom), planBox: plan ? (function (q) { return box(q.left, q.top, q.right, q.bottom); })(plan.getBoundingClientRect()) : null,
     tiles: tiles, stacked: t1.top >= t0.bottom - 0.5, colGap: colGap, need: null, room: px(rc[1] - rc[0]), card: px(k.height),
     clip: inner ? inner.scrollHeight - inner.clientHeight : null, bottom: inner ? px(inner.getBoundingClientRect().bottom - lowest) : null
   };
@@ -1315,8 +1323,13 @@ function costCard() {
  *            tr-TR's formats write in the browser at $99,949 and $99,940,000, for the step's check of COST_WIDEST)
  *   beside   that widest figure in the second tile only, and the page's own usd("5.96", tight) in the first (widths too)
  *   known    English's known overrun "$1000.0K" (tests/budgets.py's KNOWN_ENGLISH_OVERRUNS) in both tiles and the big figure
- * extra is #112's stage b (more digits); 0 reads the figures as written. It uses costCard() and COST_WIDEST, so it is
- * evaluated with the whole file. */
+ *   word     (outside English; in English the card as shown) a made-up word of accented capitals in the first tile's label, as wide as the tile's half
+ *            and 10 px more or a letter past that, at most the cost column less 10 px; in Nostromo, where the plan block
+ *            sits beside the big figure (#112 moves only Nostromo's), another in its second line, as wide as the room beside the figure and 10 px more
+ *            or a letter past that. The figures stay the page's own; the reading's word has the texts written
+ * extra (outside English): that many more "9"s before the tile figures' first digit (the big figure keeps the widest), so a
+ * figure longer than any real one; 0 reads the figures as written. It uses costCard() and COST_WIDEST, so it is evaluated
+ * with the whole file. */
 function costStress(args) {
   var a = Array.isArray(args) ? args : [args];
   var mode = a[0];
@@ -1334,7 +1347,12 @@ function costStress(args) {
   if (!hero || figs.length !== 2 || !figs[0] || !figs[1]) { return null; }
   var F = window.MonitorFormats.active();
   var outside = document.documentElement.lang !== "en";
-  var kept = [hero, figs[0], figs[1]].concat(mult ? [mult] : []).map(function (el) { return [el, el.innerHTML]; });
+  var extra = outside ? Number(a[1]) || 0 : 0;
+  var label = left.querySelector(".nm-tiles > .nm-tile small");
+  var plan = left.querySelector(".nm-hero > .nm-plan");
+  var line2 = plan && plan.querySelector(".nm-facts > span:nth-child(2)");
+  var kept = [hero, figs[0], figs[1]].concat(mult ? [mult] : [], label ? [label] : [], line2 ? [line2] : [])
+    .map(function (el) { return [el, el.innerHTML]; });
   var style = hero.getAttribute("style");
   var putBack = function () {
     kept.forEach(function (k) { k[0].innerHTML = k[1]; });
@@ -1370,6 +1388,42 @@ function costStress(args) {
       [hero, figs[0], figs[1]].forEach(function (el) { el.textContent = pick; });
       hero.style.setProperty("--n", String(pick.length));
       if (mult) { mult.textContent = F.number("99.9") + "\u00d7"; }
+      if (extra > 0) {
+        var longer = pick.replace(/\d/, new Array(extra + 1).join("9") + "$&");
+        figs[0].textContent = longer;
+        figs[1].textContent = longer;
+      }
+    } else if (mode === "word") {
+      written = outside;                       // in English nothing is written: the card as shown, with word null
+      // a word of accented capitals (the pseudo-locale's kind of letters), grown a letter at a time in the element it is
+      // written into until it is at least `least` px wide; null when even that is wider than `most`
+      var grow = function (el, least, most) {
+        var letters = "\u0174\u00c4\u0158\u00d0\u0174\u00d6\u0158\u00d0\u015c\u00c9\u0174\u00c2", s = "";
+        var range = document.createRange();
+        for (var i = 0; i < 60; i++) {
+          s += letters.charAt(i % letters.length);
+          el.textContent = s;
+          range.selectNodeContents(el);
+          var w = range.getBoundingClientRect().width;
+          if (w >= least) { return w <= most ? s : null; }
+        }
+        return null;
+      };
+      var first = costCard();
+      var colW = first.costL[1] - first.costL[0];
+      var half = (first.room - first.colGap) / 2;
+      var wrote = outside ? { label: label ? grow(label, half + 10, colW - 10) : null, plan: null } : null;
+      if (outside && label && wrote.label === null) { label.innerHTML = kept[3 + (mult ? 1 : 0)][1]; }
+      if (outside && line2 && !first.planUnder && document.documentElement.getAttribute("data-theme") === "nostromo") {
+        var heroW = first.hero ? first.hero[2] : 0;
+        var gap = parseFloat(getComputedStyle(hero.parentNode).columnGap) || 0;
+        wrote.plan = grow(line2, colW - heroW - gap + 10, colW - 10);
+        if (wrote.plan === null) { line2.innerHTML = kept[kept.length - 1][1]; }
+      }
+      var outWord = costCard();
+      outWord.mode = mode;
+      outWord.word = wrote;
+      return outWord;
     } else if (mode === "beside") {
       figs[0].textContent = F.usd("5.96", { tight: true });
       figs[1].textContent = pick;
@@ -1382,6 +1436,7 @@ function costStress(args) {
     }
     var out = costCard();
     out.mode = mode;
+    if (extra > 0 && mode === "widest") { out.extra = extra; }
     if (widths) { out.widths = widths; }
     if (writes) { out.writes = writes; }
     return out;
@@ -2631,7 +2686,7 @@ if (typeof module !== "undefined") {
   Object.assign(module.exports, { ODO_STRESS: ODO_STRESS, ODO_LONG: ODO_LONG, odometer: odometer, sidebar: sidebar });
   Object.assign(module.exports, { navJitter: navJitter, navJitterSeen: navJitterSeen });
 }
-if (typeof module !== "undefined") { Object.assign(module.exports, { COST_WIDEST: COST_WIDEST, costCard: costCard, costStress: costStress }); }    // #112
+if (typeof module !== "undefined") { Object.assign(module.exports, { COST_WIDEST: COST_WIDEST, COST_EXTRA: COST_EXTRA, costCard: costCard, costStress: costStress }); }    // #112
 if (typeof module !== "undefined") { module.exports.layout = layout; }        // #117 and #118's layout step
 if (typeof module !== "undefined") { module.exports.metaStress = metaStress; }        // #118's long notes on the Overview
 if (typeof module !== "undefined") { module.exports.factsStress = factsStress; }        // #117's limit facts at their widest

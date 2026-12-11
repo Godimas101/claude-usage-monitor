@@ -685,6 +685,15 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    line */
 :root:not(:lang(en)) .nm-row2 > .nm-facts { min-width: 0; max-width: 60%; white-space: normal; overflow-wrap: break-word; }
 :root:not(:lang(en)) .nm-row2 > .nm-facts b { white-space: nowrap; }
+/* #112, the Overview's cost card: a cost figure the language writes wider than English's six characters (Spanish's
+   "99,9 mil$") gets the room it needs, as a limit card's facts do (#117). The two tiles stay side by side while their
+   figures and their labels' words fit (a wider one takes more than half), else the second moves under the first; the
+   plan block stays beside the big figure while its widest piece (the multiple or a word) fits there, else it moves
+   under it. The card grows; nothing shrinks or is cut. English keeps its grid and its one row. */
+:root:not(:lang(en)) .nm-tiles { display: flex; flex-wrap: wrap; row-gap: 8px; }
+:root:not(:lang(en)) .nm-tile { flex: 1 1 0; min-width: min-content; }
+:root:not(:lang(en)) .nm-cost .nm-hero { flex-wrap: wrap; row-gap: 8px; }
+:root:not(:lang(en)) .nm-cost .nm-plan { flex: 1 1 0; min-width: min-content; }
 /* #101, the boot: a line of the log too long for the window wraps, and a word longer than the line breaks (English's
    lines never do) */
 :root:not(:lang(en)) .nm-boot { white-space: pre-wrap; overflow-wrap: break-word; }

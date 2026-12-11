@@ -991,6 +991,34 @@ out.overviewCost = {
   fallback: overviewState({ billing_day: null }, MONTH, 500),                   // the monitor's own month stands in: numbers, no banner
 };
 
+// #112: the cost card while its report is on its way (a billing day set), outside English's formats, holds the monitor's own
+// figures (invisible until they land) so it takes its shape at once; English and the pseudo-locale keep their zeros.
+{
+  const localeMeta = (locale) => (sel) => (sel === 'meta[name="monitor-locale"]'
+    ? { getAttribute: (k) => (k === "content" ? JSON.stringify(locale) : null) } : null);
+  const pageIn = (language, format) => load(localeMeta({ setting: "system", language, system: language, format,
+    clock: 24, offered: ["en", language] })).api;
+  const OWN = { today: { totals: { cost_usd: 1234 } }, week: { totals: { cost_usd: 12345 } }, cycle: { totals: { cost_usd: 23456 } } };
+  const waitingCost = (language, format, windows, price) => {
+    const a = pageIn(language, format);
+    a.S.stats = {};
+    a.S.settings = { billing_day: 5 };
+    a.S.data = { state: { status: "live", plan: { name: "Max 20x", monthly_price_usd: price }, windows, ingest: null, unpriced_models: [],
+      usage: { limits: [liveLimit("session", "SESSION", 13), liveLimit("weekly_all", "WEEKLY", 2)], breakdown: [], spend: null } }, model_names: {} };
+    const card = a.buildModel("overview").cards.filter((c) => c.key === "cost")[0];
+    const bigs = Array.from(card.html.matchAll(/class="nm-big [hm]"[^>]*>([^<]*)</g), (m) => m[1]);
+    return { state: "cost:" + card.state, hero: bigs[0], multiple: bigs[1], tiles: bigs.slice(2, 4),
+      own: { tiles: [a.fmtUsdTile(1234), a.fmtUsdTile(12345)], hero: a.fmtUsdHero(23456), multiple: a.fmtMult(23456 / 200) },
+      zeros: { tile: a.fmtUsdTile(0), hero: a.fmtUsdHero(0), multiple: a.fmtMult(0) } };
+  };
+  const noCycle = { today: OWN.today, week: OWN.week };
+  out.waitingCost = {
+    frFR: waitingCost("fr", "fr-FR", OWN, 200), esES: waitingCost("es", "es-ES", OWN, 200),
+    noCycle: waitingCost("fr", "fr-FR", noCycle, 200), noPrice: waitingCost("es", "es-ES", OWN, null),
+    en: waitingCost("en", "en-US", OWN, 200), pseudo: waitingCost("pseudo", "en-US", OWN, 200),
+  };
+}
+
 // ── the update banner is on every page the page model draws, not only the Overview ──────────────────────────────────────────
 const UPDATE = { available: true, version: "2.1.0", url: RELEASE, can_self_update: true, skipped: false, info: null, skip_version: "" };
 function bannerOn(page, update) {

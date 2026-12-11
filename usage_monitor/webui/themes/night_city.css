@@ -915,6 +915,12 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* a card's facts: a label wraps within its room (at most 60 % of the row), its figure (b) stays on one line */
 :root:not(:lang(en)) .nm-row2 > .nm-facts { min-width: 0; max-width: 60%; }
 :root:not(:lang(en)) .nm-facts b { white-space: nowrap; }
+/* #112, the Overview's cost card: a cost figure the language writes wider than English's six characters (Spanish's
+   "99,9 mil$") gets the room it needs, as a limit card's facts do (#117). The two tiles stay side by side while their
+   figures and their labels' words fit (a wider one takes more than half), else the second moves under the first. The
+   card grows; nothing shrinks or is cut. English keeps its grid. */
+:root:not(:lang(en)) .nm-tiles { display: flex; flex-wrap: wrap; row-gap: 8px; }
+:root:not(:lang(en)) .nm-tile { flex: 1 1 0; min-width: min-content; }
 /* a limit card's facts and its sentences (the pace line, the forecast) wrap; a word longer than the line breaks, with no
    hyphen and no "…" (anywhere, not break-word: the pace row is a wrapping flex row, and only anywhere lets an item narrow
    below its longest word, #98's second review) */

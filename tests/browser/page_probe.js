@@ -300,6 +300,20 @@
 //           --record-cost every reading is written down in place of comparing them. Each reading goes to page_probe.json;
 //           where the widest figure runs past its tile is printed, and the card with it is saved at 1200 x 780, 1060 x 640
 //           and 720 x 480 (<out>/cost/<look>-<lang>-<size>.png).
+//           Stage b (#112, the owner's Q1 (a): outside English the card grows when a figure does not fit): before any page
+//           opens, judgeCost's self-check on tests/fixtures/cost_judge_cases.json (the cases test_server.py's cost_problems
+//           reads too). Outside English every reading, with two more (word: a made-up word in a tile's label and in
+//           Nostromo's plan line; widest+COST_EXTRA: a figure longer than any real one), is judged by the rules, and at
+//           1017 x 640 the extra reading must stack in every look; the pseudo-locale is held to the record only in its shown
+//           views and where the record's widest and beside views fit. Then two routed states, every look: cost-widest (the
+//           state and the cost report agree on a $200 plan, a $19,980 cycle, today and the week at $99,949, $99,940,000 in
+//           Turkish) at 1200 x 780, 1060 x 640 and 720 x 480, whose first frame with figures must show the texts that land,
+//           judged by the rules and by measure() (an item in the cost card fails, another is said for a ticket), saved as
+//           <out>/cost/routed-<look>-<lang>-<size>.png; and in es, fr and tr cost-billing (a billing day, the cost report held
+//           until the card has waited 1 s) at 1200 x 780 and 1060 x 640, read on every frame from the first drawn with the
+//           state in: the tiles, the plan block and the card's height must not change (once with motion in Nostromo es).
+//           In es and fr, with motion (the openings counted as played), cost-widest read on every frame from the first whose
+//           figures show: the same.
 //
 // #117 and #118 add the Overview's layout as English drew it before them:
 //   layout  English, the Overview in every look, in the widths step's scenarios and routed states, at 1200 x 780 and
@@ -1982,6 +1996,11 @@ const COST_RECORD_LANGS = ['en', 'pseudo', 'fr'];               // the record's 
 // French's words change as its catalog fills (#104): its readings are #112's rules' to judge, not the record's.
 const COST_COMPARED = ['en', 'pseudo'];
 const costModes = (lang) => (lang === 'en' ? ['shown', 'widest', 'beside', 'known'] : ['shown', 'widest', 'beside']);
+// #112, stage b: the readings outside English that the record does not hold, judged by the rules alone: a made-up word in a
+// tile's label and the plan's line, and the widest figure with COST_EXTRA more digits in the tiles
+const COST_EXTRA_MODE = `widest+${CHECKS.COST_EXTRA}`;
+const costJudged = (lang) => (lang === 'en' ? [] : ['word', COST_EXTRA_MODE]);
+const costExpression = (mode) => (mode === COST_EXTRA_MODE ? `costStress(['widest', ${CHECKS.COST_EXTRA}])` : `costStress(['${mode}', 0])`);
 const COST_SHOTS = ['1200x780', '1060x640', '720x480'];        // the windows the card is saved at with the widest figure
 const RECORD_COST = opt('record-cost', '');
 const COST_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'cost_card_layout.json');
@@ -2017,6 +2036,81 @@ function costWidestProblem(writes) {
   return null;
 }
 
+/* #112, stage b: what is wrong with a cost card reading outside English, by the rules tests/test_server.py's cost_problems
+ * holds too (its docstring names them), on the same cases (tests/fixtures/cost_judge_cases.json): a tile's figure or label
+ * past its tile; anything past the cost column; side by side, the tiles' figures closer than their gap less 1 px; stacked
+ * though they fit; (Nostromo) the plan block under the figure though it fits beside; the plan block closer than COST_CLEAR
+ * to the big figure (beside it their texts, under it their own boxes); the card cutting its content or its lowest tile figure under 4 px from its edge. One problem each. */
+const COST_CLEAR = 2;
+const COST_JUDGE_CASES = path.join(REPO, 'tests', 'fixtures', 'cost_judge_cases.json');
+function judgeCost(r, look) {
+  if (!r) { return []; }
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const problems = [];
+  const [left, right] = r.costL;
+  r.tiles.forEach((tile, i) => {
+    for (const part of ['figure', 'label']) {
+      const words = tile[part];
+      if (!words || !words.rect) { continue; }
+      const past = r1(words.rect[0] + words.rect[2] - tile.inner[1]);
+      if (past > 0.5) { problems.push(`tile ${i + 1}'s ${part} runs ${past} px past its tile`); }
+      if (words.sw > words.cw + 1) { problems.push(`tile ${i + 1}'s ${part} is wider than its box (${words.sw} > ${words.cw})`); }
+    }
+  });
+  const boxes = [['the big figure', r.hero], ['the multiple', r.multiple], ["the plan's lines", r.plan]];
+  r.tiles.forEach((tile, i) => { boxes.push([`tile ${i + 1}`, tile.box], [`tile ${i + 1}'s figure`, tile.figure && tile.figure.rect]); });
+  for (const [what, rect] of boxes) {
+    if (!rect) { continue; }
+    const past = r1(Math.max(rect[0] + rect[2] - right, left - rect[0]));
+    if (past > 0.5) { problems.push(`${what} runs ${past} px past the cost column`); }
+  }
+  const [first, second] = r.tiles.map((tile) => tile.figure && tile.figure.rect);
+  if (!r.stacked && first && second) {
+    const gap = r1(second[0] - (first[0] + first[2]));
+    if (gap < r.colGap - 1) { problems.push(`the tiles' figures sit ${gap} px apart (their gap is ${r.colGap})`); }
+  }
+  if (r.stacked && r1(r.need) <= r1(r.room - 0.5)) {
+    problems.push(`the tiles are stacked though they fit side by side (need ${r.need} of ${r.room})`);
+  }
+  const hero = r.hero;
+  if (look === 'nostromo' && r.planUnder && hero && r.planMin !== null && r.planMin !== undefined) {
+    const need = r1(hero[2] + 20 + r.planMin);
+    if (need <= r1(right - left - 0.5)) { problems.push(`the plan block is under the figure though it fits beside it (need ${need} of ${r1(right - left)})`); }
+  }
+  const rects = [r.multiple, r.plan].filter(Boolean);
+  if (r.planUnder && r.heroBox && r.planBox) {            // under the figure: their own boxes (cost_problems says why)
+    const apart = r1(r.planBox[1] - (r.heroBox[1] + r.heroBox[3]));
+    if (apart < COST_CLEAR) { problems.push(`the plan block sits ${apart} px from the big figure`); }
+  } else if (hero && rects.length) {
+    const x0 = Math.min(...rects.map((q) => q[0])), y0 = Math.min(...rects.map((q) => q[1]));
+    const x1 = Math.max(...rects.map((q) => q[0] + q[2])), y1 = Math.max(...rects.map((q) => q[1] + q[3]));
+    const apart = r1(Math.max(Math.max(x0 - (hero[0] + hero[2]), hero[0] - x1), Math.max(y0 - (hero[1] + hero[3]), hero[1] - y1)));
+    if (apart < COST_CLEAR) { problems.push(`the plan block sits ${apart} px from the big figure`); }
+  }
+  if (r.clip !== null && r.clip !== undefined && r.clip > 0) { problems.push(`the card cuts ${r.clip} px of its content`); }
+  if (r.bottom !== null && r.bottom !== undefined && r.bottom < 4) { problems.push(`the lowest tile figure is ${r.bottom} px from the card's edge`); }
+  return problems;
+}
+
+/* judgeCost's self-check, before any page opens: on every shared case it finds what cost_problems must find (each want's
+ * words, one problem each, none where want is empty); the cases where it does not, or [] when it does. */
+function costJudgeSelfCheck() {
+  const cases = JSON.parse(fs.readFileSync(COST_JUDGE_CASES, 'utf8'));
+  const wrong = [];
+  for (const c of cases.cases) {
+    const reading = JSON.parse(JSON.stringify(cases.base));
+    for (const [where, value] of Object.entries(c.set)) {
+      const keys = where.split('.');
+      let node = reading;
+      for (const key of keys.slice(0, -1)) { node = node[key]; }
+      node[keys[keys.length - 1]] = value;
+    }
+    const got = judgeCost(reading, c.look);
+    if (got.length !== c.want.length || c.want.some((words, i) => !got[i].includes(words))) { wrong.push(`${c.name}: ${JSON.stringify(got)}`); }
+  }
+  return wrong;
+}
+
 /* Whether a reading's tile figure runs past its tile's content box (0.5 px) or its own box (sw > cw + 1). */
 const costTilePast = (r, i) => {
   const t = r.tiles[i];
@@ -2037,8 +2131,8 @@ async function costLook(browser, server, lang, look) {
       const first = await costAsk(page, "costStress(['shown', 0])");
       if (!first) { fail(`${at} ${name}: the cost card was not read`); continue; }
       got[`shown|${name}`] = first;
-      for (const mode of costModes(lang).slice(1)) {
-        const r = await costAsk(page, `costStress(['${mode}', 0])`);
+      for (const mode of costModes(lang).slice(1).concat(RECORD_COST ? [] : costJudged(lang))) {
+        const r = await costAsk(page, costExpression(mode));
         got[`${mode}|${name}`] = r;
         const why = mode === 'widest' ? costWidestProblem(r && r.writes) : null;
         if (why) { fail(`${at} ${name}: ${why}`); }
@@ -2070,13 +2164,192 @@ async function costLook(browser, server, lang, look) {
     `${COST_SIZES.length} windows${past.length ? ` (${past.join(' ')})` : ''}` +
     (w ? `; 1200x780: column ${Math.round((w.costL[1] - w.costL[0]) * 10) / 10} px, tiles ${w.tiles.map((t) => Math.round((t.inner[1] - t.inner[0]) * 10) / 10).join(' + ')}, ` +
       `need ${w.need} of ${w.room}` : ''));
-  if (RECORD_COST || !COST_COMPARED.includes(lang)) { return; }
+  if (RECORD_COST) { return; }
+  if (lang !== 'en') {
+    // #112, stage b: outside English every reading is judged by the rules; at the narrowest two-column window the extra
+    // reading (a figure longer than any real one) must stack in every look, so each look's rule is seen to work
+    for (const [key, reading] of Object.entries(got)) {
+      judgeCost(reading, look).forEach((why) => fail(`${at} ${key}: ${why}`));
+    }
+    const extra = got[`${COST_EXTRA_MODE}|1017x640`];
+    if (COST_SIZES.some((size) => sizeName(size) === '1017x640') && !(extra && extra.stacked)) {
+      fail(`${at}: the 1017 x 640 extra reading does not stack`);
+    }
+  }
+  if (!COST_COMPARED.includes(lang)) { return; }
   if (!COST_RECORD) { fail(`${at}: no record to hold the card to (${COST_RECORD_FILE})`); return; }
   for (const [key, reading] of Object.entries(got)) {
     const want = COST_RECORD[`${look}|${lang}|${key}`];
+    // English: every view as the record has it. The pseudo-locale (whose words are English's): its shown views, and its
+    // widest and beside views where the record shows them fitting (#112's rules find nothing in them); where the record's
+    // figures ran past, the card makes room now and the rules judge it
+    if (lang !== 'en' && (!want || (key.split('|')[0] !== 'shown' && judgeCost(want, look).length))) { continue; }
     const differs = want ? costDiffers(reading, want) : ['the view'];
     if (differs.length) { fail(`${at} ${key}: not the record's reading (${differs.slice(0, 6).join(', ')})`); }
   }
+}
+
+/* #112, stage b: the cost card's routed states. cost-widest: the state and the cost report agree on a $200 plan (Max 20x)
+ * with a $19,980 cycle (a 99.9× multiple) and today and the week at $99,949 ($99,940,000 in Turkish), the report's saved
+ * figure that much more again; cost-billing: the same with a billing day (15) and the state's own cycle window, the cost
+ * report held until the card has been drawn waiting and 1 s more. */
+const COST_ROUTED_SIZES = [[1200, 780], [1060, 640], [720, 480]];
+const COST_BILLING_SIZES = [[1200, 780], [1060, 640]];
+const COST_BILLING_LANGS = ['es', 'fr', 'tr'];
+const COST_MOTION_LANGS = ['es', 'fr'];
+const COST_CYCLE = 19980;
+const costBig = (lang) => (lang === 'tr' ? 99940000 : 99949);
+async function costRoutes(page, lang, billing) {
+  const big = costBig(lang);
+  let release = null;
+  const held = billing ? new Promise((resolve) => { release = resolve; }) : null;
+  const answer = async (r, change) => {
+    try {
+      const res = await r.fetch();
+      if (res.status() !== 200) { return await r.fulfill({ response: res }); }
+      const body = await res.json();
+      change(body);
+      return await r.fulfill({ response: res, body: JSON.stringify(body), headers: Object.assign({}, res.headers(), { etag: '' }) });
+    } catch (e) {
+      return undefined;                         // the page closed while the answer was on its way
+    }
+  };
+  await page.route('**/api/state*', (r) => answer(r, (body) => {
+    const s = body.state;
+    s.plan = Object.assign({}, s.plan, { subscription_type: 'max', rate_limit_tier: 'default_claude_max_20x', name: 'Max 20x', monthly_price_usd: 200 });
+    s.windows.month.totals.cost_usd = COST_CYCLE;
+    s.windows.today.totals.cost_usd = big;
+    s.windows.week.totals.cost_usd = big;
+    if (billing) {
+      body.settings = Object.assign({}, body.settings, { billing_day: 15 });
+      s.windows.cycle = JSON.parse(JSON.stringify(s.windows.month));
+    }
+  }));
+  await page.route('**/api/analytics/cost*', async (r) => {
+    if (held) { await held; }
+    return answer(r, (body) => {
+      body.windows.cycle.cost_usd = COST_CYCLE;
+      body.windows.cycle.nocache_cost_usd = COST_CYCLE + big;
+      body.windows.today.cost_usd = big;
+      body.windows.week.cost_usd = big;
+      body.plan = Object.assign({}, body.plan, { subscription_type: 'max', name: 'Max 20x', price_usd: 200 });
+      body.value.multiplier = 99.9;
+    });
+  });
+  return () => { if (release) { release(); } };
+}
+
+// Before the page's own scripts: the cost card on every animation frame (consecutive equal frames counted, not repeated):
+// waiting (data-state pending), stacked, the plan block under the figure, the card's height, the figures' texts and the plan
+// block's lines (in the routed states they name Max 20x once the page has its state). With
+// skipBoot the looks' openings count as played this session (motion.js's flags), so with motion the page enters at once.
+const COST_WATCH = (skipBoot) => {
+  if (skipBoot) {
+    try { ['nm-boot-session', 'nc-boot-session', 'g-boot-session'].forEach((key) => window.sessionStorage.setItem(key, '1')); } catch (e) { /* none */ }
+  }
+  window.__costFrames = [];
+  const tick = () => {
+    const card = document.querySelector('#main #cost');
+    const left = card && card.querySelector('.nm-cost-l');
+    const hero = left && left.querySelector('.nm-hero > .nm-big.h');
+    const tiles = left ? [...left.querySelectorAll('.nm-tiles > .nm-tile')] : [];
+    if (hero && tiles.length === 2) {
+      const plan = left.querySelector('.nm-hero > .nm-plan');
+      const mult = plan && plan.querySelector('.nm-big.m');
+      const t0 = tiles[0].getBoundingClientRect();
+      const t1 = tiles[1].getBoundingClientRect();
+      const hb = hero.getBoundingClientRect();
+      const facts = plan && plan.querySelector('.nm-facts');
+      const f = { pending: card.getAttribute('data-state') === 'pending', stacked: t1.top >= t0.bottom - 0.5, plan: facts ? facts.textContent : null,
+        planUnder: plan ? plan.getBoundingClientRect().top >= hb.bottom - 0.5 : null, card: Math.round(card.getBoundingClientRect().height * 10) / 10,
+        texts: [hero.textContent, mult ? mult.textContent : null].concat(tiles.map((t) => { const b = t.querySelector('.nm-big'); return b ? b.textContent : null; })) };
+      const frames = window.__costFrames;
+      const last = frames[frames.length - 1];
+      const same = last && JSON.stringify(Object.assign({}, last, { n: 0 })) === JSON.stringify(Object.assign({}, f, { n: 0 }));
+      if (same) { last.n += 1; } else if (frames.length < 4000) { f.n = 1; frames.push(f); }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+};
+
+/* The frames of COST_WATCH from the first one whose figures show, or with from 'state' from the first one drawn with the
+ * page's state in (its plan block names the routed plan, Max 20x: before the first state every look draws the card's
+ * zeros, in every language, and no card can know the figures then): where stacked, the plan block's place or the card's
+ * height (0.5 px) is not as the last frame has it, said once each. */
+function costMoves(frames, from) {
+  const start = frames.findIndex((f) => (from === 'state' ? /20x/i.test(f.plan || '') : !f.pending));
+  if (start < 0) { return [from === 'state' ? 'the card was never drawn with the state in' : 'the figures never showed']; }
+  const end = frames[frames.length - 1];
+  const out = new Set();
+  frames.slice(start).forEach((f) => {
+    if (f.stacked !== end.stacked) { out.add(`the tiles ${f.stacked ? 'stacked' : 'side by side'} before they settle ${end.stacked ? 'stacked' : 'side by side'}`); }
+    if (f.planUnder !== end.planUnder) { out.add(`the plan block ${f.planUnder ? 'under' : 'beside'} the figure before it settles ${end.planUnder ? 'under' : 'beside'}`); }
+    if (Math.abs(f.card - end.card) > 0.5) { out.add(`the card ${f.card} px tall before it settles at ${end.card}`); }
+  });
+  return [...out];
+}
+
+/* cost-widest in a look and language, with reduced motion, at COST_ROUTED_SIZES: the first frame its figures show has the
+ * texts that land (else the routed state is not self-consistent); then, outside English, costCard() judged by the rules;
+ * and measure() on the Overview: an item inside the cost card's left column fails, another is said (outside #112, for a
+ * ticket). The card is saved as <out>/cost/routed-<look>-<lang>-<size>.png. */
+async function costRoutedLook(browser, server, lang, look) {
+  for (const size of COST_ROUTED_SIZES) {
+    const at = `cost/routed/${lang}/${look}/${sizeName(size)}`;
+    const { context, page, errors } = await openPage(browser, server, look, 'overview', { size, wait: false, init: [COST_WATCH, false],
+      routes: (p) => costRoutes(p, lang, false) });
+    try {
+      await settle(page, false);
+      const frames = await page.evaluate(() => window.__costFrames);
+      const shown = frames.filter((f) => !f.pending);
+      const landed = shown.length ? JSON.stringify(shown[shown.length - 1].texts) : null;
+      if (!shown.length || JSON.stringify(shown[0].texts) !== landed) {
+        fail(`${at}: the routed state is not self-consistent (first shown ${shown.length ? JSON.stringify(shown[0].texts) : 'never'}, landed ${landed})`);
+      }
+      const reading = await costAsk(page, "costStress(['shown', 0])");
+      if (lang !== 'en') { judgeCost(reading, look).forEach((why) => fail(`${at}: ${why}`)); }
+      const over = (await page.evaluate(CHECKS.measure, LISTS)).over;
+      over.filter((o) => o.at.includes('nm-cost-l')).forEach((o) => fail(`${at}: in the cost card: ${JSON.stringify(o)}`));
+      const outside = over.filter((o) => !o.at.includes('nm-cost-l'));
+      if (outside.length) { console.log(`${at}: outside #112, for a ticket: ${outside.map((o) => `${o.kind} ${o.at}`).join('; ')}`); }
+      fs.mkdirSync(path.join(OUT, 'cost'), { recursive: true });
+      await page.locator('#cost').screenshot({ path: path.join(OUT, 'cost', `routed-${look}-${lang}-${sizeName(size)}.png`) });
+      (result.costRouted = result.costRouted || {})[at] = { reading, frames: frames.length, outside };
+    } catch (e) {
+      fail(`${at}: ${String(e).split('\n')[0]}`);
+    }
+    if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+    await context.close();
+  }
+}
+
+/* The waiting card (cost-billing) and the entrance with motion (cost-widest): the card read on every animation frame, from
+ * the first frame it is drawn with the page's state in (billing) or the first its figures show (motion) until it settles;
+ * it fails where the tiles, the plan block's place or the card's height (0.5 px) change on the way. */
+async function costFramesLook(browser, server, lang, look, kind, size, motion) {
+  const at = `cost/${kind}/${lang}/${look}/${sizeName(size)}${motion ? '/motion' : ''}`;
+  let release = null;
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size, wait: false, reduced: !motion,
+    init: [COST_WATCH, motion], routes: async (p) => { release = await costRoutes(p, lang, kind === 'billing'); } });
+  try {
+    if (kind === 'billing') {
+      await page.waitForFunction(() => { const c = document.querySelector('#main #cost'); return !!c && c.getAttribute('data-state') === 'pending'; },
+        null, { timeout: 30000 });
+      await page.waitForTimeout(1000);
+      release();
+    }
+    await page.waitForFunction(() => { const c = document.querySelector('#main #cost'); return !!c && c.getAttribute('data-state') !== 'pending'; },
+      null, { timeout: 30000 });
+    await settle(page, motion);
+    const frames = await page.evaluate(() => window.__costFrames);
+    costMoves(frames, kind === 'billing' ? 'state' : 'shown').forEach((why) => fail(`${at}: ${why}`));
+    (result.costFrames = result.costFrames || {})[at] = frames;
+  } catch (e) {
+    fail(`${at}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${at}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
 }
 
 /* --record-cost: every look's cost card in English, the pseudo-locale and French, in each mode, at each of COST_SIZES. */
@@ -4417,6 +4690,8 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
       }
     }
     if (STEPS.includes('cost') && PAGES.includes('overview')) {             // #112: its own languages, COST_LANGS
+      const wrong = RECORD_COST ? [] : costJudgeSelfCheck();
+      wrong.forEach((why) => fail(`cost: the judge's self-check: ${why}`));
       if (RECORD_COST && fs.existsSync(path.resolve(RECORD_COST))) {
         fail(`--record-cost: ${path.resolve(RECORD_COST)} exists; it is never made again`);
       } else {
@@ -4424,6 +4699,20 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
           const server = await startServer('normal', lang);
           try {
             for (const look of LOOKS) { await costLook(browser, server, lang, look); }
+            if (!RECORD_COST) {                                               // stage b: the routed states and the frames
+              for (const look of LOOKS) { await costRoutedLook(browser, server, lang, look); }
+              if (COST_BILLING_LANGS.includes(lang)) {
+                for (const look of LOOKS) {
+                  for (const size of COST_BILLING_SIZES) { await costFramesLook(browser, server, lang, look, 'billing', size, false); }
+                }
+                if (lang === 'es' && LOOKS.includes('nostromo')) { await costFramesLook(browser, server, lang, 'nostromo', 'billing', [1200, 780], true); }
+              }
+              if (COST_MOTION_LANGS.includes(lang)) {
+                for (const look of LOOKS) {
+                  for (const size of COST_BILLING_SIZES) { await costFramesLook(browser, server, lang, look, 'motion', size, true); }
+                }
+              }
+            }
             console.log('cost', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
           } finally {
             await stopServer(server);

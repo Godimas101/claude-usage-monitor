@@ -1,0 +1,41 @@
+{"_about": "#112: the cost card judge's cases, written by hand, read by tests/test_server.py's cost_problems and tests/browser/page_probe.js's judgeCost (its self-check before any page opens). base is a clean reading as costCard() (tests/browser/page_checks.js) gives it, Nostromo's default window in px from the card's top left; each case sets fields of a copy of it (set: a dotted path to its value, a number in a path an array's index) and names the look judged and the words each problem must have, one problem each (want; [] for none). Each rule is pushed just past its tolerance once and held at it once.",
+"base": {
+  "costL": [17, 311.8], "hero": [17, 20, 124.8, 52], "multiple": [161.8, 30, 88, 40], "plan": [161.8, 74, 120, 30],
+  "planMin": 120, "planUnder": false, "heroBox": [17, 30, 124.8, 41.6], "planBox": [161.8, 30, 120, 74],
+  "tiles": [
+    {"box": [17, 120, 140.4, 70], "inner": [17, 157.4], "minW": 105.6,
+     "label": {"rect": [17, 130, 60, 13], "sw": 140, "cw": 140, "text": "TODAY"},
+     "figure": {"rect": [17, 150, 105.6, 40], "sw": 140, "cw": 140, "text": "$11.84"}},
+    {"box": [171.4, 120, 140.4, 70], "inner": [171.4, 311.8], "minW": 105.6,
+     "label": {"rect": [171.4, 130, 50, 13], "sw": 140, "cw": 140, "text": "7 DAYS"},
+     "figure": {"rect": [171.4, 150, 105.6, 40], "sw": 140, "cw": 140, "text": "$211"}}
+  ],
+  "stacked": false, "colGap": 14, "need": 225.2, "room": 294.8, "card": 300, "clip": 0, "bottom": 20
+},
+"cases": [
+  {"name": "clean", "look": "nostromo", "set": {}, "want": []},
+  {"name": "clean in night_city", "look": "night_city", "set": {}, "want": []},
+  {"name": "rule 1: a tile's figure 0.6 px past its tile", "look": "nostromo", "set": {"tiles.0.figure.rect": [17, 150, 141, 40]}, "want": ["tile 1's figure runs 0.6 px past its tile"]},
+  {"name": "rule 1: a tile's figure 0.5 px past its tile", "look": "nostromo", "set": {"tiles.0.figure.rect": [17, 150, 140.9, 40]}, "want": []},
+  {"name": "rule 1: a tile's label wider than its box", "look": "nostromo", "set": {"tiles.1.label.sw": 142}, "want": ["tile 2's label is wider than its box"]},
+  {"name": "rule 1: a tile's label 1 px wider than its box", "look": "nostromo", "set": {"tiles.1.label.sw": 141}, "want": []},
+  {"name": "rule 2: the multiple 0.6 px past the cost column", "look": "nostromo", "set": {"multiple": [161.8, 30, 150.6, 40]}, "want": ["the multiple runs 0.6 px past the cost column"]},
+  {"name": "rule 2: the multiple 0.5 px past the cost column", "look": "nostromo", "set": {"multiple": [161.8, 30, 150.5, 40]}, "want": []},
+  {"name": "rule 2: a tile 0.6 px past the cost column", "look": "night_city", "set": {"tiles.1.box": [171.4, 120, 141, 70]}, "want": ["tile 2 runs 0.6 px past the cost column"]},
+  {"name": "rule 3: the tiles' figures 12.9 px apart", "look": "nostromo", "set": {"tiles.1.figure.rect": [135.5, 150, 105.6, 40]}, "want": ["the tiles' figures sit 12.9 px apart"]},
+  {"name": "rule 3: the tiles' figures 13 px apart", "look": "nostromo", "set": {"tiles.1.figure.rect": [135.6, 150, 105.6, 40]}, "want": []},
+  {"name": "rule 4: stacked though they fit by 0.5 px", "look": "nostromo", "set": {"stacked": true, "need": 294.3}, "want": ["stacked though they fit side by side"]},
+  {"name": "rule 4: stacked where they miss by 0.4 px", "look": "nostromo", "set": {"stacked": true, "need": 294.4}, "want": []},
+  {"name": "rule 5: the plan under though it fits by 0.5 px", "look": "nostromo", "set": {"planUnder": true, "planMin": 149.5, "multiple": [17, 80, 88, 40], "plan": [110, 80, 120, 30], "planBox": [17, 79.6, 170, 74]}, "want": ["under the figure though it fits beside it"]},
+  {"name": "rule 5: the plan under where it misses by 0.4 px", "look": "nostromo", "set": {"planUnder": true, "planMin": 149.6, "multiple": [17, 80, 88, 40], "plan": [110, 80, 120, 30], "planBox": [17, 79.6, 170, 74]}, "want": []},
+  {"name": "rule 5: Night City's plan is under the figure by design", "look": "night_city", "set": {"planUnder": true, "planMin": 60, "multiple": [17, 80, 88, 40], "plan": [110, 80, 120, 30], "planBox": [17, 79.6, 170, 74]}, "want": []},
+  {"name": "rule 6: the plan block 1.9 px from the big figure", "look": "nostromo", "set": {"multiple": [143.7, 30, 88, 40]}, "want": ["the plan block sits 1.9 px from the big figure"]},
+  {"name": "rule 6: the plan block 2 px from the big figure", "look": "nostromo", "set": {"multiple": [143.8, 30, 88, 40]}, "want": []},
+  {"name": "rule 6: the plan block under, 1.9 px below the big figure", "look": "night_city", "set": {"planUnder": true, "multiple": [17, 73.5, 88, 40], "plan": [17, 120, 120, 30], "planBox": [17, 73.5, 120, 74]}, "want": ["the plan block sits 1.9 px from the big figure"]},
+  {"name": "rule 6: the plan block under, its text's box meeting the figure's but 8 px below it", "look": "night_city", "set": {"planUnder": true, "multiple": [17, 70, 88, 44], "plan": [17, 120, 120, 30], "planBox": [17, 79.6, 120, 74]}, "want": []},
+  {"name": "rule 7: the card cuts 1 px", "look": "nostromo", "set": {"clip": 1}, "want": ["the card cuts 1 px of its content"]},
+  {"name": "rule 7: the lowest figure 3.9 px from the card's edge", "look": "nostromo", "set": {"bottom": 3.9}, "want": ["the lowest tile figure is 3.9 px from the card's edge"]},
+  {"name": "rule 7: the lowest figure 4 px from the card's edge", "look": "nostromo", "set": {"bottom": 4}, "want": []},
+  {"name": "a word: the tiles stacked for a label word wider than its half", "look": "night_city", "set": {"stacked": true, "need": 330, "tiles.0.minW": 170, "tiles.0.inner": [17, 311.8], "tiles.0.box": [17, 120, 294.8, 70], "tiles.0.label.rect": [17, 130, 160, 13], "tiles.1.inner": [17, 311.8], "tiles.1.box": [17, 198, 294.8, 70], "tiles.1.label.rect": [17, 208, 50, 13], "tiles.1.figure.rect": [17, 228, 105.6, 40]}, "want": []},
+  {"name": "a word: the plan block under for a word wider than the room beside", "look": "nostromo", "set": {"planUnder": true, "planMin": 160, "multiple": [17, 80, 88, 40], "plan": [110, 80, 160, 30], "planBox": [17, 79.6, 170, 74]}, "want": []}
+]}

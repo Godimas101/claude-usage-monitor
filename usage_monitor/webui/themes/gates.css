@@ -814,6 +814,15 @@ html[data-reduce-motion="1"][data-g-swatches] .nm-variants .nm-btn:active::befor
    line */
 :root:not(:lang(en)) .nm-row2 > .nm-facts { min-width: 0; max-width: 60%; white-space: normal; overflow-wrap: break-word; }
 :root:not(:lang(en)) .nm-row2 > .nm-facts b { white-space: nowrap; }
+/* #112, the Overview's cost card: a cost figure the language writes wider than English's six characters (Spanish's
+   "99,9 mil$") gets the room it needs, as a limit card's facts do (#117). The two tiles stay side by side while their
+   figures and their labels' words fit (a wider one takes more than half), else the second moves under the first. The
+   card grows; nothing shrinks or is cut. English keeps its grid. From 1100 px wide Gates holds its Overview to 690 px
+   (.nm-grid's max-height) and a card may be shorter than its content (min-height: 0), so there the cost card keeps its
+   content's height: its row may run past the grid's cap, and the page scrolls. */
+:root:not(:lang(en)) .nm-tiles { display: flex; flex-wrap: wrap; row-gap: 8px; }
+:root:not(:lang(en)) .nm-tile { flex: 1 1 0; min-width: min-content; }
+:root:not(:lang(en)) .nm-grid > #cost { min-height: auto; }
 /* the meter: its two rows share one first column, as wide as the longer label up to half the meter, so their bars start at
    the same x; the bar keeps at least 96 px (a label never squeezes it), and a longer label wraps where English cuts it */
 :root:not(:lang(en)) .nm-meter { display: grid; grid-template-columns: fit-content(50%) minmax(96px, 1fr) 48px; gap: 9px 10px; }
