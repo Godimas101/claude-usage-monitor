@@ -149,7 +149,7 @@ having `update_check.py` verify the signature as well as the digest, would also 
     `Démarrage :` above the Start with Windows box. Run it once more over that install while a Claude Code session
     uses the monitor's tool, so the last page says what Setup closed. Uninstall: its confirmation and Inno Setup's
     own words in French. Our own texts (the boxes, the status lines, the last page's sentences, the delete question)
-    stay English until French's draft (#104) lands; nothing may be cut off. Apps lists `Claude Usage Monitor version
+    are in French too (`installer-messages/fr.isl`, #104); nothing may be cut off. Apps lists `Claude Usage Monitor version
     <VERSION>`, as in English;
   - the same with a display language Setup does not have (German): everything in English;
   - without a French display pack: the same Setup with `/LANG=fr`, then `/LANG=es` and `/LANG=tr`. Note the words on

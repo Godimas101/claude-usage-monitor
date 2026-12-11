@@ -131,9 +131,11 @@ FOR_91: dict[str, set[tuple[str, str]]] = {
     "es": _COMPACT["es"],                                                 # #91: the compact tiles (above)
     "tr": _COMPACT["tr"],                                                 # #91: the compact tiles (above)
 }
-# What the budgets report and nothing will settle, kept apart from FOR_91 (critic 7 of #94's plan): a cut that comes
-# from a CLDR format, not from a word, so no draft (#104 to #106) can shorten it. Each row says which format tags write
-# it and why the cut is right. A cut a draft's word causes is no row here: it goes in that draft's reviewer questions.
+# What the budgets report and is kept, apart from FOR_91 (critic 7 of #94's plan): a cut that comes from a CLDR format,
+# not from a word, so no draft (#104 to #106) can shorten it, each row saying which format tags write it and why the cut
+# is right; and, since the owner's Q3 (a) (2026-12-10), a designed give-way beside a draft's natural word, its reason
+# naming the word kept and the shorter one not taken. A cut the draft's word alone causes says so in its reason and is
+# among that draft's reviewer questions (docs/l10n/<lang>.md).
 # Recompute with budgets.over() after a change, never by hand.
 # Nostromo's header leaves its age out before it cuts the pill (Q2, nostromo.HEADER_GIVE_WAY), and its rooms in a
 # language are its own (budgets.header_room): beside the widest pill and a tag's own widest hold chip (CLDR's units:

@@ -7426,8 +7426,8 @@ def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_p
     sessions title at 720 x 480); outside
     English a longer line wraps (the tables' headers and the windows table's row labels), and only the designed cuts pass,
     the data cut (#99's critic 17: a session's title or folder, whole in its cell's title) among them. French is a real
-    language: fr.json has none of #99's keys yet, so its pages show English's words marked lang="en", and French's own
-    formats (the calendar's weekdays, the line chart's percents).
+    language: its pages show fr.json's words (#104's draft) and French's own formats (the calendar's weekdays, the line
+    chart's percents).
     #122: on History the odometer row too (odometer_problems: the comparison below the odometer exactly in a narrow window,
     the digits inside their box and off the comparison's words, with ODO_STRESS more digits too, and the comparison's figure
     on one line with the longest figure a total of 11, 12 and 13 digits gives, or two in the look's known edge,
@@ -8446,8 +8446,8 @@ WORD_TOLERANCE = 0.5                                                 # px a word
 WORDS_SEEN = {"night_city": {"chip", "active", "update", "brand", "nav-top", "nav-bottom"},
               "edgerun": {"chip", "active", "update", "brand", "nav-top", "nav-bottom"}}
 WORDS_PAGES = ["overview", "limits", "settings"]
-# Made-up French for night_city's two chips, two words each (fr.json has none yet): the French page's chips then hold the
-# page's own words, which must keep one line (W6).
+# Made-up French for night_city's two chips, two words each (never fr.json's, whose are one word each since #104): the
+# French page's chips then hold the page's own words, which must keep one line (W6).
 FRENCH_TEST_WORDS = {"page.night_city.chip.warn": "Limite proche", "page.night_city.chip.crit": "Limite atteinte"}
 # English's month and weekday names in capitals, which Gates never shows in a tooltip since #101 (its own case, Q1)
 CAPS_DATE_WORD = re.compile(r"\b(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|MON|TUE|WED|THU|FRI|SAT|SUN)\b")
@@ -8840,9 +8840,9 @@ def test_webview2_follows_the_language_the_dashboard_passes_in_the_real_web_view
 
 # ── #115: the language trial in the real web view ──────────────────────────────────────────────────────────────────
 
-# Made-up French for the prompt (fr.json has none yet; never its words): the previous language's in the English case (the
-# trial's view, through make_server's trial_catalogs) and the page's own in the French case (held_webui's words). The same
-# words as tests/browser/page_probe.js' TRIAL_WORDS.
+# Made-up French for the prompt (never fr.json's words, so the test does not follow the draft): the previous language's
+# in the English case (the trial's view, through make_server's trial_catalogs) and the page's own in the French case
+# (held_webui's words). The same words as tests/browser/page_probe.js' TRIAL_WORDS.
 TRIAL_TEST_WORDS: dict[str, Any] = {
     "language.trial.title": "Garder cette langue ?",
     "language.trial.body": {"one": "Retour au {language} dans {count} seconde.", "other": "Retour au {language} dans {count} secondes."},

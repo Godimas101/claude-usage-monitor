@@ -6877,7 +6877,7 @@ def test_options_and_placeholders_take_the_looks_capitals(checks: dict[str, Any]
 def test_the_guard_counts_follow_the_languages_plurals(checks: dict[str, Any]) -> None:
     """#100: the guard's counts (conversations, agents, sessions, each kind of work and a kind the page has no words for, And n
     more, the conversations not told) and the minutes of Fetch usage every are plural forms chosen by the rules of the
-    language the form came from (#87), with test catalogs' forms (#100's critic 15: fr.json has none yet): French counts 0
+    language the form came from (#87), with test catalogs' forms (#100's critic 15: made up, never fr.json's): French counts 0
     and 1 as one and a million as many; Turkish and English 1 as one. English's words are today's."""
     plurals = checks["forms100"]["plurals"]
     en = plurals["en"]
@@ -9037,7 +9037,7 @@ def test_a_gates_page_in_another_language_writes_each_chart_label_in_one_case(ch
 @ui_only
 def test_gates_keeps_a_french_month_and_a_turkish_capital_whole(checks: dict[str, Any]) -> None:
     """#101: Cost's cycle range on a Gates page is the formats' own text in the catalog's span (format.span: English's
-    "{start} - {end}" while French has none of its own): "1 déc. - 1 janv." in French where nostromo writes "1 DÉC. - 1
+    "{start} - {end}" where the test's French catalog has none of its own): "1 déc. - 1 janv." in French where nostromo writes "1 DÉC. - 1
     JANV."; English's "Dec 1 - Jan 1" in Gates, "DEC 1 - JAN 1" elsewhere. A Turkish catalog's word with a dotted capital is
     shown as stored in gates ("İleri", never a small i with a combining dot), in Turkish capitals in nostromo ("İLERİ")."""
     found = checks["gates101"]

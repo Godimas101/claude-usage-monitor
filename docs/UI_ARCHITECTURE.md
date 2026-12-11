@@ -1216,8 +1216,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `installer-messages/<lang>.isl`, one file per language, each the second `MessagesFile` of its `[Languages]` entry after
   Inno Setup's own file (`compiler:Default.isl`, `compiler:Languages\French.isl`, ...), which words Inno's pages and
   buttons. `installer.iss` stays ASCII and names each text by `{cm:Name}` or `CustomMessage('Name')`; `en.isl` holds
-  the English with a note above each message (where it shows, its arguments, its line breaks), and `fr.isl`, `es.isl`
-  and `tr.isl` the drafts (#104 to #106), empty until then. The entries' names are the app's ids (`en`, `fr`, `es`,
+  the English with a note above each message (where it shows, its arguments, its line breaks), `fr.isl` French's draft
+  (#104), and `es.isl` and `tr.isl` empty until their drafts (#105, #106). The entries' names are the app's ids (`en`, `fr`, `es`,
   `tr`). English is the first entry, so it is Setup's language for a Windows language it does not offer, and ISCC fills
   a message a language's file lacks from the first language that defines it: English, one warning per missing message
   and language. The release build declares the languages the app offers (`i18n.OFFERED`, English alone today); the
@@ -1314,7 +1314,10 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   language's own word, at the size Q2's order draws it whole at (`g_pill_room`: RATE LIMITED's without the holding
   capsule only; each status word's note gives its own), and the cap badge to the least
   its rows leave it where English shows its widest badge (`g_badge_room`). `ACCEPTED_CUTS` in `test_budgets.py` holds,
-  apart from `FOR_91`, the cuts a CLDR format causes: the ages Nostromo's header leaves out beside a tag's own hold chip
+  apart from `FOR_91`, the cuts a CLDR format causes and, since the owner's Q3 (a) on #104 (2026-12-10), a designed
+  give-way kept beside a draft's natural word, its reason naming the word kept and the shorter one not taken (a cut the
+  word alone causes says so and is among the draft's reviewer questions, `docs/l10n/<lang>.md`). Before French's draft
+  the CLDR rows were measured with English's words standing in: the ages Nostromo's header leaves out beside a tag's own hold chip
   (every French tag's but fr-CA's, every Spanish tag's, and in es-CO every age) and the state word Spanish's widest ages
   leave less room; and Night City's (#95), each with its tags and whether a draft's word could settle it: fr-CA's
   12-hour day clock, which the floating row leaves out and beside which the hover line's pace takes its short form;
@@ -1322,10 +1325,13 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   day, which the band leaves out beside its widest cause; and Gates' (#96): es-CO's spaced day, beside which the pill
   leaves its age out; French's and Spanish's spaced percent (every French tag but fr-CH; es-ES, es-EA, es-GQ, es-IC
   and es-PH), beside which a full share's row leaves its cap badge out; and most French and Spanish tags' 12-hour day
-  clocks (fr-CA's and es-CO's the widest), whose guard footer's rest is cut at its end as English's widest is. A
-  draft's shorter word could settle each.
+  clocks (fr-CA's and es-CO's the widest), whose guard footer's rest is cut at its end as English's widest is. French's
+  rows (#104) are measured with French's own words: its 12-hour clocks' resets, the guard footer's rest, a full share's
+  badge, tag and name, the hold chip's narrow minute, and three the words alone cause (Night City's no-sign-in band
+  beside the hold chip, Nostromo's header age beside the 13-letter state words, and Gates' status pill, which keeps its
+  word and leaves its age out beside a narrow minute); each row's reason names the word kept.
   `python tests/budgets.py --tooltips` prints each language's
-  longest tooltip, which `test_budgets.py` pins as `TOOLTIPS` (en 113, fr 120, es 121, tr 114, pseudo 127 units today;
+  longest tooltip, which `test_budgets.py` pins as `TOOLTIPS` (en 113, fr 126, es 121, tr 114, pseudo 127 units today;
   the pseudo-locale's is a same-day resume that keeps its countdown at the shell's limit).
   `tests/test_budgets.py` holds each box's measure to the widths the skins work out as the frame dump draws, and every
   drawn run to a box. It pins every room (`python tests/budgets.py --limits` prints them after a skin
