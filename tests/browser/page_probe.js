@@ -1914,11 +1914,10 @@ const OVERVIEW_SHIFT_KNOWN = [
   { look: 'nostromo', lang: 'pseudo', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [166.6, 166.6], top: [747, 733.8], why: OVERVIEW_SHIFT_HELD_FORECAST },
   { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: ['cost', 'efficiency'], h: [344, 330.8], top: [433.3, 433.3], why: OVERVIEW_SHIFT_HELD_COST },
   { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [195.8, 195.8], top: [791.3, 778.1], why: OVERVIEW_SHIFT_HELD_COST },
-  // #104's a0, measured on the stubs (English's words standing in, Turkish's formats): the cost row's 13.1 px, English's own
-  // held-cost move, with no limit row move beside it. Spanish has none, with its own words too (#105's b2). Each draft
-  // measures its rows again (b2).
-  { look: 'nostromo', lang: 'tr', size: '1200x780', cards: ['cost', 'efficiency'], h: [303, 289.9], top: [291, 291], why: OVERVIEW_SHIFT_HELD_COST },
-  { look: 'nostromo', lang: 'tr', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [166.6, 166.6], top: [608.1, 594.9], why: OVERVIEW_SHIFT_HELD_COST },
+  // #106's b2, Turkish's words: the cost row's 13.1 px, English's own held-cost move, at 1060x640 (on #104's stubs it was
+  // at 1200x780), with no limit row move beside it. Spanish has none, with its own words too (#105's b2).
+  { look: 'nostromo', lang: 'tr', size: '1060x640', cards: ['cost', 'efficiency'], h: [303, 289.9], top: [330.1, 330.1], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'nostromo', lang: 'tr', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [166.6, 166.6], top: [647.2, 634], why: OVERVIEW_SHIFT_HELD_COST },
   // #104's b2, French's words: English's own held-cost move in Nostromo, and in Night City and Edgerun at 1060x640 a landed
   // forecast a line taller than its held placeholder (OVERVIEW_SHIFT_FR_FORECAST)
   { look: 'nostromo', lang: 'fr', size: '1200x780', cards: ['cost', 'efficiency'], h: [303, 289.9], top: [330.1, 330.1], why: OVERVIEW_SHIFT_HELD_COST },
