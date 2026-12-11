@@ -360,7 +360,7 @@ ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
 
 # Each language's longest tray tooltip in UTF-16 units (#93: "the longest tooltip per language is recorded as the
 # budget"), as `python tests/budgets.py --tooltips` prints them, each with its text. tr shows English's words while its
-# catalog is empty; a draft records its own figure here (#104's French draft did, #105's Spanish, #106).
+# catalog is empty; a draft records its own figure here (#104's French and #105's Spanish did; #106's Turkish will).
 TOOLTIPS: dict[str, int] = {
     "en": 113,       # ... - rate limited - guard holding, resumes Fri 10:00 AM (in 10h 10m) (dev)
     "fr": 126,       # fr-CA, 12-hour: ... - garde déclenchée, reprise dim. 10 h 00 a.m. (dans 10h 10m) (dev)

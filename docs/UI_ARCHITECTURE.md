@@ -1228,8 +1228,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `installer-messages/<lang>.isl`, one file per language, each the second `MessagesFile` of its `[Languages]` entry after
   Inno Setup's own file (`compiler:Default.isl`, `compiler:Languages\French.isl`, ...), which words Inno's pages and
   buttons. `installer.iss` stays ASCII and names each text by `{cm:Name}` or `CustomMessage('Name')`; `en.isl` holds
-  the English with a note above each message (where it shows, its arguments, its line breaks), `fr.isl` French's draft
-  (#104), and `es.isl` and `tr.isl` empty until their drafts (#105, #106). The entries' names are the app's ids (`en`, `fr`, `es`,
+  the English with a note above each message (where it shows, its arguments, its line breaks), `fr.isl` and `es.isl` the
+  French and Spanish drafts (#104, #105), and `tr.isl` empty until its draft (#106). The entries' names are the app's ids (`en`, `fr`, `es`,
   `tr`). English is the first entry, so it is Setup's language for a Windows language it does not offer, and ISCC fills
   a message a language's file lacks from the first language that defines it: English, one warning per missing message
   and language. The release build declares the languages the app offers (`i18n.OFFERED`, English alone today); the
@@ -1344,9 +1344,13 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   rows (#104) are measured with French's own words: its 12-hour clocks' resets, the guard footer's rest, a full share's
   badge, tag and name, the hold chip's narrow minute, and three the words alone cause (Night City's no-sign-in band
   beside the hold chip, Nostromo's header age beside the 13-letter state words, and Gates' status pill, which keeps its
-  word and leaves its age out beside a narrow minute); each row's reason names the word kept.
+  word and leaves its age out beside a narrow minute); each row's reason names the word kept. Spanish's rows (#105)
+  are measured with Spanish's own words: its 12-hour clocks after HASTA (the floating row's reset) and Hasta (the guard
+  footer's rest), the CLDR ages the status pill and the headers leave out, Night City's hold chip after ESPERA, a
+  full share's badge beside Tope, and Nostromo's row with English's share words standing in; and one the word alone
+  causes (Gates' status pill, which keeps Obsoleto and leaves its age out beside English's 59m too).
   `python tests/budgets.py --tooltips` prints each language's
-  longest tooltip, which `test_budgets.py` pins as `TOOLTIPS` (en 113, fr 126, es 121, tr 114, pseudo 127 units today;
+  longest tooltip, which `test_budgets.py` pins as `TOOLTIPS` (en 113, fr 126, es 120, tr 114, pseudo 127 units today;
   the pseudo-locale's is a same-day resume that keeps its countdown at the shell's limit).
   `tests/test_budgets.py` holds each box's measure to the widths the skins work out as the frame dump draws, and every
   drawn run to a box. It pins every room (`python tests/budgets.py --limits` prints them after a skin
