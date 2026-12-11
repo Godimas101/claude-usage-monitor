@@ -135,31 +135,52 @@ _FR_DAYS = ("LUN.", "MAR.", "MER.", "JEU.", "VEN.", "SAM.", "DIM.")
 # 8.4 in es-CO, where English's has 37.2; fr-CA's chip is English's width and keeps every age. The budgets pair each
 # box's widest texts, so a row is the worst a tag can draw, at every age of that shape ("59MIN" stands for "41MIN").
 _LEFT_OUT = "left out beside the tag's own HOLD 23H 59MIN"
-_ES_CO = "es-CO's narrow unit, spaced: beside its own HOLD 23 H 59 MIN no age fits (8.4 px)"
 # Night City's (#95): its rooms in a language are its own tags' too (budgets.nc_room), so a reset or an age a tag writes
 # wider than English's is reported where its line gives way. Each row names the tags that write it and says whether a
 # draft's word could settle it (critic 14 of #95's plan); the budgets measure the pace's points with both signs.
-_ES_PACE = ("beside a 12-hour day clock with its spaced p. m. (RST MIÉ, 12:59 P. M., 123.2 px: es-ES's and most Latin "
-            "American tags' on a 12-hour clock) the pace has 84.8 px: it takes its short form, its signed points; "
-            "English's UNDER PACE -100, which Spanish shows until #105, needs 86.8 px, so a draft's shorter pace word "
-            "could settle it")
 # Gates' (#96): its rooms in a language are its own tags' too (budgets.g_room, g_pill_room, g_badge_room). Each row
 # names the tags that write it and says whether a draft's word could settle it (critic 15 of #96's plan).
 _HOLD = ("the guard footer's rest after Guard holding, beside a 12-hour day clock, is cut at its end (186 px), as "
          "English's own widest is (KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole; 24-hour tags fit; "
          "a draft's shorter Guard holding or Resumes")
-_ES_HOLD = f"{_HOLD}, which Spanish shows in English until #105, could settle it"
 _BADGE = ("{tags}: the share's, the value's and the badge's spaced percent (CLDR's) beside a scoped model's row at a "
           "100 % share leave the {surface} badge {room} px where English's has {limit:g}: it is left out (drawn only "
           "where it fits; the value's alert colour and the footer carry the hold); a draft's shorter share or weekly, "
           "which {language} shows in English until {ticket}, could settle it")
-_ES_BADGE = {surface: _BADGE.format(tags="es-ES's (es-EA's, es-GQ's, es-IC's and es-PH's too)", surface=surface,
-                                    room=room, limit=limit, language="Spanish", ticket="#105")
-             for surface, room, limit in (("floating", 37.7, 52.972), ("hover card's", 31.0, 46.246))}
-_ES_PILL = ("es-CO's narrow day, spaced and in full ( · 100 días): beside English's RATE LIMITED, which Spanish shows "
-            "until #105, the pill leaves its age out without the guard (108.7 px against 106.2) and beside the armed "
-            "shield on the hover card (against 107.2), where English keeps its widest age; a draft's shorter status word "
-            "could settle it")
+# Spanish's (#105's draft): each row says why the box gives way and, under the owner's Q3 (a) (2026-12-10), the natural
+# word kept and the shorter one not taken; a row the draft's word alone causes says so and is in docs/l10n/es.md's
+# questions.
+_ES_RESET = ("a 12-hour day clock (es-ES's and most Latin American tags' 12:59 p. m., others' 12:59 p.m.) after HASTA needs "
+             "more than the floating row's 128.3 px between the row's name and its value: the row leaves its reset out whole "
+             "(drawn only where it fits); 24-hour tags fit, and so does an English-width clock (HASTA MIÉ, 12:59 PM: 117 px). "
+             "Q3 (a): HASTA kept; Spanish has no shorter usual word for until (RST is English's abbreviation)")
+_ES_PILL = ("the status word with a Spanish age (CLDR's narrow and spaced units: 59min, 59 min, 59seg., 47 h, 100d, 100d., "
+            "100dd., es-CO's 100 días) needs more than the pill's room: the pill leaves its age out (drawn only where it "
+            "fits) and keeps the word. En vivo, Obsoleto, API limitada and Sin acceso are the usual words; Obsoleto needs "
+            "78 px beside English's 59m too (of 76.2), with no shorter usual word for stale: a question for the reviewer")
+_ES_AGE = ("a Spanish tag's age (CLDR's narrow units: 59S, 59SEG., 59MIN, 47H, 100D, 100D., 100DD., and es-CO's spaced 59 S, "
+           "47 H, 59 MIN, 100 DÍAS) beside the tag's own hold chip (ESPERA 23H 59MIN, es-CO's ESPERA 23 H 59 MIN) has 8.4 "
+           "px, or none: the header leaves its age out (Q2, nostromo.HEADER_GIVE_WAY), as English does beside its own "
+           "widest; the units are CLDR's, so no word of the draft can shorten them")
+_ES_BAND_AGE = ("beside the band's widest Spanish cause the age has 58.6 px: the band leaves it out and keeps the cause whole "
+                "(night_city.BAND_GIVE_WAY). The long ages are CLDR's (es-AR's 59SEG., es-419's 100DD., es-DO's 100D., "
+                "es-CO's spaced units), measured both with Spanish's HACE and with English's OLD standing in; HACE is no "
+                "longer than OLD, so no word of the draft can settle it")
+_ES_CHIP = ("a Spanish tag's hold countdown after ESPERA (es-ES's narrow 23H 59MIN, es-CO's spaced 23 H 59 MIN, a long "
+            "hold's 6 DÍAS 23 H) needs up to 102.1 px of 93.4: the chip gives way to ESPERA alone "
+            "(night_city.HEADER_GIVE_WAY); beside an English-width countdown (ESPERA 23H 59M, 85.2 px) it fits. Q3 (a): "
+            "ESPERA kept, no shorter usual word for hold")
+_ES_HOLD = ("the guard footer's rest after the hold word, beside a 12-hour day clock, is cut at its end (182.6 px), as "
+            "English's own widest is (KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole; 24-hour tags fit. "
+            "Q3 (a): Hasta kept, the shortest usual word for until")
+_ES_BADGE = {surface: (f"the share's, the value's and the badge's spaced percent (CLDR's) beside a scoped model's row at a "
+                       f"100 % share, with Spanish's name and tag (Claude Code semanal, Parte 100 %), leave the {surface} "
+                       f"badge {room} px: it is left out (drawn only where it fits; the value's alert colour and the footer "
+                       f"carry the hold), both with Spanish's Tope and with English's Cap standing in. Q3 (a): Tope kept")
+             for surface, room in (("floating", 30.0), ("hover card's", 23.3))}
+_ES_ROW_LINE = ("the row measured with English's share words standing in (OF 100 % SHARE) beside Spanish's scoped name "
+                "(SEMANAL ESPECÍFICO): past the room once the tag is out, the name ends in an ellipsis; Spanish's own "
+                "qualifier (PARTE DE 100 %) is shorter. Q3 (a): semanal específico kept, as the other looks' names")
 # French's (#104's draft): each row says why the box gives way and, under the owner's Q3 (a) (2026-12-10), the natural word
 # kept and the shorter one not taken; a row the draft's word alone causes says so and is in docs/l10n/fr.md's questions.
 _FR_CA_ROW = ("fr-CA's 12-hour day clock (129.4 px), 1.1 px past the room beside SESSION: the floating row leaves its "
@@ -271,49 +292,79 @@ ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
         ("nostromo.tooltip.row_name_line", "HEBDOMADAIRE SPÉCIFIQUE | OF 100\u00a0% SHARE"): _FR_ROW_LINE,
     },
     "es": {
-        ("gates.floating.status_pill", "RATE LIMITED · 100 días"): _ES_PILL,
-        ("gates.tooltip.status_pill", "RATE LIMITED · 100 días"): _ES_PILL,
         ("gates.floating.cap_badge", "Cap 100\u00a0%"): _ES_BADGE["floating"],
+        ("gates.floating.cap_badge", "Tope 100\u00a0%"): _ES_BADGE["floating"],
+        ("gates.floating.hold_rest", " · Hasta dom 12:59\u202fp.m. (en 23h 59min)"): f"es-MX's and es-US's on a 12-hour clock (188.2 px): {_ES_HOLD}",
+        ("gates.floating.hold_rest", " · Hasta dom, 12:59\u202fp.m. (en 23h 59min)"): f"es-419's (es-BR's, es-BZ's and es-CU's too) on a 12-hour clock (190.6 px): {_ES_HOLD}",
+        ("gates.floating.hold_rest", " · Hasta dom, 12:59\u202fp.\u202fm. (en 23 h 59 min)"): f"es-CO's on a 12-hour clock (199.6 px): {_ES_HOLD}",
+        ("gates.floating.hold_rest", " · Hasta dom, 12:59\u202fp.\u202fm. (en 23h 59min)"): f"es-ES's and most Latin American tags' on a 12-hour clock (193.6 px): {_ES_HOLD}",
+        ("gates.floating.status_pill", "API LIMITADA · 100 días"): _ES_PILL,
+        ("gates.floating.status_pill", "EN VIVO · 100 días"): _ES_PILL,
+        ("gates.floating.status_pill", "EN VIVO · 100dd."): _ES_PILL,
+        ("gates.floating.status_pill", "EN VIVO · 59 min"): _ES_PILL,
+        ("gates.floating.status_pill", "EN VIVO · 59seg."): _ES_PILL,
+        ("gates.floating.status_pill", "OBSOLETO · 100 días"): _ES_PILL,
+        ("gates.floating.status_pill", "OBSOLETO · 100d"): _ES_PILL,
+        ("gates.floating.status_pill", "OBSOLETO · 100d."): _ES_PILL,
+        ("gates.floating.status_pill", "OBSOLETO · 100dd."): _ES_PILL,
+        ("gates.floating.status_pill", "OBSOLETO · 47 h"): _ES_PILL,
+        ("gates.floating.status_pill", "OBSOLETO · 59 min"): _ES_PILL,
+        ("gates.floating.status_pill", "OBSOLETO · 59min"): _ES_PILL,
+        ("gates.floating.status_pill", "OBSOLETO · 59seg."): _ES_PILL,
         ("gates.tooltip.cap_badge", "Cap 100%"): _ES_BADGE["hover card's"],
-        ("gates.floating.hold_rest", " · Resumes dom 12:59\u202fp.m. (in 23h 59min)"): (
-            f"es-MX's and es-US's on a 12-hour clock (200.8 px): {_ES_HOLD}"),
-        ("gates.floating.hold_rest", " · Resumes dom, 12:59\u202fp.m. (in 23h 59min)"): (
-            f"es-419's (es-BR's, es-BZ's and es-CU's too) on a 12-hour clock (203.2 px): {_ES_HOLD}"),
-        ("gates.floating.hold_rest", " · Resumes dom, 12:59\u202fp.\u202fm. (in 23 h 59 min)"): (
-            f"es-CO's on a 12-hour clock (212.2 px): {_ES_HOLD}"),
-        ("gates.floating.hold_rest", " · Resumes dom, 12:59\u202fp.\u202fm. (in 23h 59min)"): (
-            f"es-ES's and most Latin American tags' on a 12-hour clock (206.2 px): {_ES_HOLD}"),
-        ("nostromo.floating.age", "59MIN"): f"the narrow minute of every Spanish tag but es-CO: {_LEFT_OUT}",
-        ("nostromo.floating.age", "100D"): f"es-ES's narrow day (es-MX's, es-US's, es-EA's, es-GQ's, es-IC's and "
-                                           f"es-PH's too): {_LEFT_OUT}",
-        ("nostromo.floating.age", "100DD."): f"es-419's narrow day (es-AR's and most Latin American tags'): {_LEFT_OUT}",
-        ("nostromo.floating.age", "100D."): f"es-DO's narrow day: {_LEFT_OUT}",
-        ("nostromo.floating.age", "59SEG."): f"es-AR's narrow second: {_LEFT_OUT}",
-        ("nostromo.floating.age", "59 S"): _ES_CO,
-        ("nostromo.floating.age", "59 MIN"): _ES_CO,
-        ("nostromo.floating.age", "47 H"): _ES_CO,
-        ("nostromo.floating.age", "100 DÍAS"): _ES_CO,
-        # The state word is cut before the age goes: beside the widest pill and es-CO's 100 DÍAS (or es-419's 100DD.)
-        # English's widest word, which Spanish shows until #105, has 78.8 px. NO LOGIN, the state that words it, has no
-        # age, so no frame draws this pair: the budgets pair every box's widest.
-        ("nostromo.floating.state_word", "AUTH REQUIRED"): "beside es-CO's and es-419's widest ages, cut first (Q2)",
-        ("night_city.floating.band_age", "100 DÍAS OLD"): (
-            "es-CO's narrow day, spaced and in full (73.9 px against the band's 62.4 beside the widest cause): the band "
-            "leaves the age out and keeps the cause whole (BAND_GIVE_WAY; before #95 it cut the cause and dropped the age "
-            "too); the day is CLDR's, and only an age word (OLD) two characters shorter, a draft's (#105), could settle "
-            "it"),
-        ("night_city.tooltip.info_pace", "UNDER PACE -100"): _ES_PACE,
-        ("night_city.tooltip.info_pace", "UNDER PACE +100"): _ES_PACE,
+        ("gates.tooltip.cap_badge", "Tope 100%"): _ES_BADGE["hover card's"],
+        ("gates.tooltip.status_pill", "API LIMITADA · 100 días"): _ES_PILL,
+        ("gates.tooltip.status_pill", "SIN ACCESO · 100 días"): _ES_PILL,
+        ("night_city.floating.band_age", "100 DÍAS OLD"): _ES_BAND_AGE,
+        ("night_city.floating.band_age", "100DD. OLD"): _ES_BAND_AGE,
+        ("night_city.floating.band_age", "59 MIN OLD"): _ES_BAND_AGE,
+        ("night_city.floating.band_age", "59SEG. OLD"): _ES_BAND_AGE,
+        ("night_city.floating.band_age", "HACE 100 DÍAS"): _ES_BAND_AGE,
+        ("night_city.floating.band_age", "HACE 100D."): _ES_BAND_AGE,
+        ("night_city.floating.band_age", "HACE 100DD."): _ES_BAND_AGE,
+        ("night_city.floating.band_age", "HACE 59 MIN"): _ES_BAND_AGE,
+        ("night_city.floating.band_age", "HACE 59MIN"): _ES_BAND_AGE,
+        ("night_city.floating.band_age", "HACE 59SEG."): _ES_BAND_AGE,
+        ("night_city.floating.hold_chip", "ESPERA 23 H 59 MIN"): _ES_CHIP,
+        ("night_city.floating.hold_chip", "ESPERA 23H 59MIN"): _ES_CHIP,
+        ("night_city.floating.hold_chip", "ESPERA 6 DÍAS 23 H"): _ES_CHIP,
+        ("night_city.floating.row_reset", "HASTA DOM, 12:59\u202fP.M."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA DOM, 12:59\u202fP.\u202fM."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA JUE, 12:59\u202fP.M."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA JUE, 12:59\u202fP.\u202fM."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA LUN, 12:59\u202fP.M."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA LUN, 12:59\u202fP.\u202fM."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA MAR, 12:59\u202fP.M."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA MAR, 12:59\u202fP.\u202fM."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA MIÉ, 12:59\u202fP.M."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA MIÉ, 12:59\u202fP.\u202fM."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA SÁB, 12:59\u202fP.M."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA SÁB, 12:59\u202fP.\u202fM."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA VIE, 12:59\u202fP.M."): _ES_RESET,
+        ("night_city.floating.row_reset", "HASTA VIE, 12:59\u202fP.\u202fM."): _ES_RESET,
+        ("nostromo.floating.age", "100 DÍAS"): _ES_AGE,
+        ("nostromo.floating.age", "100D"): _ES_AGE,
+        ("nostromo.floating.age", "100D."): _ES_AGE,
+        ("nostromo.floating.age", "100DD."): _ES_AGE,
+        ("nostromo.floating.age", "47 H"): _ES_AGE,
+        ("nostromo.floating.age", "47H"): _ES_AGE,
+        ("nostromo.floating.age", "59 MIN"): _ES_AGE,
+        ("nostromo.floating.age", "59 S"): _ES_AGE,
+        ("nostromo.floating.age", "59MIN"): _ES_AGE,
+        ("nostromo.floating.age", "59S"): _ES_AGE,
+        ("nostromo.floating.age", "59SEG."): _ES_AGE,
+        ("nostromo.floating.row_name_line", "SEMANAL ESPECÍFICO | OF 100\u00a0% SHARE"): _ES_ROW_LINE,
+        ("nostromo.tooltip.row_name_line", "SEMANAL ESPECÍFICO | OF 100\u00a0% SHARE"): _ES_ROW_LINE,
     },
 }
 
 # Each language's longest tray tooltip in UTF-16 units (#93: "the longest tooltip per language is recorded as the
-# budget"), as `python tests/budgets.py --tooltips` prints them, each with its text. es and tr show English's words
-# while their catalogs are empty; a draft that lengthens one records it here again (#104's French draft did, #105, #106).
+# budget"), as `python tests/budgets.py --tooltips` prints them, each with its text. tr shows English's words while its
+# catalog is empty; a draft records its own figure here (#104's French draft did, #105's Spanish, #106).
 TOOLTIPS: dict[str, int] = {
     "en": 113,       # ... - rate limited - guard holding, resumes Fri 10:00 AM (in 10h 10m) (dev)
     "fr": 126,       # fr-CA, 12-hour: ... - garde déclenchée, reprise dim. 10 h 00 a.m. (dans 10h 10m) (dev)
-    "es": 121,       # es-CO, 12-hour: ... - guard holding, resumes dom, 10:00 a. m. (in 10 h 10 min) (dev)
+    "es": 120,       # es-CO, 12-hour: ... - API limitada - vigía en acción hasta dom, 10:00 a. m. (en 10 h 10 min) (dev)
     "tr": 114,       # 12-hour, CLDR's one hour: ... - guard holding, resumes Cmt ÖS 10:00 (in 1 sa 10d) (dev)
     "pseudo": 127,   # live (no status word), a same-day resume with its countdown, at the shell's limit:
                      # ... [ğüárd höldıñğ, réşüméş 10:00 AM (ıñ 1m) ıİğşéñıİğşéñ] (dev)
@@ -980,7 +1031,7 @@ TOAST_BOXES = tuple(box_id for box_id in budgets.BOX if box_id.startswith("app.t
 # closed the monitor's tool in a Claude Code session. ... 9999 sessions waiting on the usage guard were let go early.").
 # The pseudo-locale sits exactly at app.py's cut (UPDATE_NOTE_MAX, 250): a longer English note, or a draft of fr, es or
 # tr that runs past it, fails here (#104 to #106 record their own figure).
-LONGEST_NOTES: dict[str, int] = {"en": 180, "fr": 239, "es": 180, "tr": 180, "pseudo": 250}
+LONGEST_NOTES: dict[str, int] = {"en": 180, "fr": 239, "es": 233, "tr": 180, "pseudo": 250}
 
 
 def test_the_toast_boxes_compose_the_toasts_the_code_words() -> None:
