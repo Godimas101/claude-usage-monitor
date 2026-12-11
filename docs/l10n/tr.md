@@ -412,6 +412,10 @@ Each question gives the key, the English, the Turkish now in the catalog and the
 78. `overview.efficiency.month` and `.cycle`: "this month" → "bu takvim ayı", "this cycle" → "bu fatura ayı" (and the models card's "maliyet payı, takvim ayı", "maliyet payı, fatura ayı"). Chosen so the note keeps its place when the report lands (`bu ay` and `bu fatura dönemi` made it jump a line). Is `fatura ayı` clear for the billing cycle here, or is `fatura dönemi` worth the jump?
 79. `limit.forecast.more_readings`: "Forecast needs more readings" → "Tahmin için okuma yetersiz", and `limit.forecast.more_time`: "Projection needs more time" → "Öngörü için süre yetersiz". Shortened so the limit cards keep their height when the forecast lands. Natural?
 
+### Formats
+
+80. **Durations.** They are not catalog words: the app writes them with CLDR's Turkish units. The widgets, the countdowns and most sentences use the narrow units: `3s 27d` is 3 hours 27 minutes, `41d` is 41 minutes, `12sn` 12 seconds, `2g 3s` 2 days 3 hours; one hour alone is `1 sa`. Where there is room the short units are `3 sa. 27 dk.`, `41 dk.`, `12 sn.`, `2 gün 3 sa.`. Is the narrow form clear (`s` for hours can be read as seconds), or should the app use the short form wherever it fits?
+
 ## Every key stored in capitals, both forms
 
 Each key's natural-case draft and the capitals the catalog stores, made from it by Turkish's rule outside the placeholders (`i` to `İ`, `ı` to `I`).
