@@ -1494,7 +1494,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   (.04 em) and Night City's decode can sit a figure the other way for the moment they draw, within about 2 px of a
   width where the tiles or the plan change place; English's own rare amounts (`$99,950` to `$999,949`) are wider in
   every language and stack too. `test_the_cost_figures_have_room_at_every_width_in_the_real_web_view` judges the same
-  readings in WebView2 in the pseudo-locale and French (#108 adds Spanish and Turkish there and to `COST_LANGS`), and
+  readings in WebView2 in the pseudo-locale and French (#108 adds Spanish and Turkish there; the stand-in's `COST_LANGS` holds all five), and
   the rest of the Overview by the overflow rules, less the one overflow it found that #112 did not make
   (`COST_OVERVIEW_KNOWN`: in Gates the pseudo-locale's "Where the week went" title, up to 5.7 px past its card at 1017
   to 1030 x 640, the same with a0's theme sheets; noted on #108).
