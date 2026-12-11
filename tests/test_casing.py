@@ -53,7 +53,7 @@ def turkish_cldr() -> list[str]:
 
 def test_no_turkish_case_holds_a_combining_dot():
     """str.lower() turns İ into i and U+0307. Nothing the Turkish frames can draw may hold one, in any case and back:
-    the Turkish catalog (empty until it is drafted), the pseudo-locale's text and letters, and CLDR's Turkish words."""
+    the Turkish catalog (#106's draft), the pseudo-locale's text and letters, and CLDR's Turkish words."""
     english = i18n._read_catalog(i18n.CATALOG_DIR / "en.json")
     letters = "".join(str(v) for v in i18n._PSEUDO_LETTERS.values()) + i18n._PSEUDO_PAD + "iIİı"
     texts = strings(i18n._read_catalog(i18n.CATALOG_DIR / "tr.json")) + strings(i18n.pseudo_catalog(english))
