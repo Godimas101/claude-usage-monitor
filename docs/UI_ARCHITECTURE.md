@@ -1515,6 +1515,10 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   (`sidebar_problems`; each tab's hover set as `motion.js` sets it), each look's sidebar scrolling in one window at
   least, and skips, saying so, where Windows reduces motion or every window is the narrow layout. `test_webui.py` holds
   `night_city`'s rules (`test_the_sidebar_rules_keep_night_citys_tabs_inside_it`).
+  Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
+  (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
+  #125 found was the server's: a fresh server's listen backlog of 5 lost a page's first burst of font requests in about
+  half of the first windows; `_Httpd.request_queue_size` is 64.
   The real-web-view tests in `tests/test_server.py` (gated; they open WebView2 windows parked off screen): the clip test
   in English and the pseudo-locale; `test_overview_and_limits_overflow_nothing_in_the_real_web_view` (every look,
   English and the pseudo-locale, `measure()` at the three sizes, English allowed only the record's known overflows, each

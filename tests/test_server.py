@@ -6184,7 +6184,7 @@ def probe(window):
                 window.resize(width, height)
                 time.sleep(1.0)
                 result = {"page": PAGES[0], "size": [width, height], "settled": settled, "sidebar": steady(window, "sidebar()"),
-                          "measured": steady(window, "measure()"), "jitter": [], "failedFonts": ask(window, FAILED_FONTS)}
+                          "measured": steady(window, "measure()"), "jitter": []}
                 for i in range(len((result["sidebar"] or {}).get("tabs") or [])):
                     ask(window, "navJitter([%d, false])" % i)
                     wait_for(window, "!!navJitterSeen()", 5)
@@ -6231,6 +6231,7 @@ def probe(window):
             results.append({"page": "banner", "update": ask(window, "readUpdate()"),
                             "lines": ask(window, "writeLines(%s)" % json.dumps([".nm-update .nm-status", LINES]))})
     finally:
+        print("FAILED_FONTS " + json.dumps(ask(window, FAILED_FONTS)), flush=True)    # #125: run_page_probe fails on any
         print(json.dumps(results), flush=True)
         window.destroy()
 
@@ -6254,7 +6255,18 @@ def run_page_probe(server: ApiServer, tmp_path: Path, mode: str, sizes: list[lis
     if run.returncode == 3:
         pytest.skip("pywebview or WebView2 is not available here")
     assert run.returncode == 0, run.stderr[-800:]
-    return json.loads(run.stdout.strip().splitlines()[-1])
+    lines = run.stdout.strip().splitlines()
+    assert not failed_fonts(lines), (f"#125: {', '.join(failed_fonts(lines))} did not load in the probe window, so its "
+                                     "words were measured in a fallback face")
+    return json.loads(lines[-1])
+
+
+def failed_fonts(lines: list[str]) -> list[str]:
+    """#125: the font faces _PAGE_PROBE's window reports as not loaded (document.fonts' "error"), named without quotes; a
+    probe that printed no such line (it stopped before its end) names none."""
+    found = next((line for line in lines if line.startswith("FAILED_FONTS ")), None)
+    faces = json.loads(found.split(" ", 1)[1]) if found else []
+    return sorted({str(face).replace('"', "") for face in faces or []})
 
 
 def overflow_known(look: str, lang: str) -> list[dict[str, Any]]:
@@ -7892,17 +7904,22 @@ def sidebar_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
     return problems
 
 
-def sidebar_failed_fonts(results: list[dict[str, Any]]) -> list[str]:
-    """#125: the font faces that did not load in any of the "sidebar" probe's windows (its failedFonts), named without
-    quotes. A label face that did not load draws the tabs' words in a wider face, so their room is not the page's."""
-    return sorted({str(face).replace('"', "") for result in results for face in (result.get("failedFonts") or [])})
+def test_a_probe_window_names_the_fonts_that_did_not_load() -> None:
+    """#125: failed_fonts names each face _PAGE_PROBE's window reports as not loaded, once and without quotes; a probe that
+    printed no such line names none; _PAGE_PROBE prints the line before its results, and run_page_probe fails on it."""
+    lines = ["FAILED_FONTS " + json.dumps(['"Rajdhani" 600', '"Rajdhani" 500', '"Rajdhani" 600']), "[]"]
+    assert failed_fonts(lines) == ["Rajdhani 500", "Rajdhani 600"]
+    assert failed_fonts(["FAILED_FONTS []", "[]"]) == failed_fonts(["FAILED_FONTS null", "[]"]) == failed_fonts(["[]"]) == []
+    assert 'print("FAILED_FONTS " + json.dumps(ask(window, FAILED_FONTS))' in _PAGE_PROBE
+    assert "assert not failed_fonts(lines)" in inspect.getsource(run_page_probe)
 
 
-def test_the_sidebar_failed_fonts_are_named_from_every_window() -> None:
-    """#125: sidebar_failed_fonts names each face that did not load once, without quotes, from every window's reading."""
-    results = [{"failedFonts": ['"Rajdhani" 600', '"Rajdhani" 500']}, {"failedFonts": ['"Rajdhani" 600']}, {"failedFonts": None}, {}]
-    assert sidebar_failed_fonts(results) == ["Rajdhani 500", "Rajdhani 600"]
-    assert sidebar_failed_fonts([{"failedFonts": []}]) == []
+def test_the_server_keeps_a_pages_first_burst_of_connections() -> None:
+    """#125: the listen backlog holds a page's first burst (about six connections at once). With socketserver's default of 5,
+    WebView2 lost Night City's Rajdhani 500 and 600 requests in 8 of 16 first windows; with 64, in none of 12. A plain client
+    does not see the loss, so the window tests are the check that the fonts load (run_page_probe); this holds the number."""
+    assert server_mod._Httpd.request_queue_size == 64
+    assert server_mod._Httpd.request_queue_size > http.server.ThreadingHTTPServer.request_queue_size
 
 
 def sidebar_unjudged(results: list[dict[str, Any]]) -> str | None:
@@ -8010,13 +8027,7 @@ def test_the_sidebar_scrolls_without_a_sideways_scrollbar_in_the_real_web_view(t
         settings.close()
     assert len(results) == len(SIDEBAR_SIZES)
     problems = sidebar_problems(lang, results)
-    failed = sidebar_failed_fonts(results)
-    roomless = [problem for problem in problems if problem.endswith("into its padding")] if failed else []
-    problems = [problem for problem in problems if problem not in roomless]
     assert not problems, f"{look} in {lang}: " + "; ".join(problems[:20])
-    if roomless:            # #125: the rest is judged; the tabs' room waits for the fonts to load in this window
-        pytest.skip(f"{look} in {lang}: {', '.join(failed)} did not load in this window, so the tabs' words were drawn in a "
-                    f"wider face and their room is not judged (#125): " + "; ".join(roomless[:4]))
     unjudged = sidebar_unjudged(results)
     if unjudged:
         pytest.skip(unjudged)

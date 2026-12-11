@@ -966,6 +966,11 @@ class _Reader:
 class _Httpd(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
+    # The listen backlog (#125). A page's first load opens about six connections to a fresh server at once (the fonts,
+    # the stylesheets, the scripts). With socketserver's default of 5, WebView2 lost Night City's Rajdhani 500 and 600
+    # requests in 8 of 16 first windows (each ended about 60 ms after it began, with no response; document.fonts said
+    # "error" and the labels drew in a wider fallback face); with 64, in none of 12.
+    request_queue_size = 64
     api: ApiServer
 
     def handle_error(self, request: Any, client_address: Any) -> None:
