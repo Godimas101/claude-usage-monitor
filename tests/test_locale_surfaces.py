@@ -596,7 +596,7 @@ def test_every_language_fits_the_tooltip_in_every_tag(monkeypatch):
     # Today's worst: fr-CA's with French's draft (#104), Spanish's with its draft (#105), Turkish with CLDR's one hour ("1 sa"),
     # and the pseudo-locale live (no status word) with a same-day resume, its countdown kept at the shell's limit. A
     # draft of fr, es or tr changes its own figure here and in test_budgets.TOOLTIPS (#104 to #106).
-    assert longest == {"en": 113, "fr": 126, "es": 120, "tr": 114, "pseudo": 127}
+    assert longest == {"en": 113, "fr": 126, "es": 120, "tr": 117, "pseudo": 127}
 
 
 # ── The alerts (step 1.8) ─────────────────────────────────────────────────────

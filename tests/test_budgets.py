@@ -181,6 +181,12 @@ _ES_BADGE = {surface: (f"the share's, the value's and the badge's spaced percent
 _ES_ROW_LINE = ("the row measured with English's share words standing in (OF 100 % SHARE) beside Spanish's scoped name "
                 "(SEMANAL ESPECÍFICO): past the room once the tag is out, the name ends in an ellipsis; Spanish's own "
                 "qualifier (PARTE DE 100 %) is shorter. Q3 (a): semanal específico kept, as the other looks' names")
+# Turkish's (#106's draft): as Spanish's, each row says why the box gives way and, under the owner's Q3 (a), the
+# natural word kept.
+_TR_HOLD = ("tr's 12-hour day clock (ÖS 12:59) after Devam, beside the hold's countdown (23s 59d sonra), needs 189.5 px "
+            "of the guard footer rest's 178.6: it is cut at its end, as English's own widest is (KNOWN_ENGLISH_OVERRUNS); "
+            "the hover card's guard bar shows it whole; Turkish's usual 24-hour clock fits. Q3 (a): Devam kept, the "
+            "shortest usual word for resumes")
 # French's (#104's draft): each row says why the box gives way and, under the owner's Q3 (a) (2026-12-10), the natural word
 # kept and the shorter one not taken; a row the draft's word alone causes says so and is in docs/l10n/fr.md's questions.
 _FR_CA_ROW = ("fr-CA's 12-hour day clock (129.4 px), 1.1 px past the room beside SESSION: the floating row leaves its "
@@ -356,6 +362,9 @@ ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
         ("nostromo.floating.row_name_line", "SEMANAL ESPECÍFICO | OF 100\u00a0% SHARE"): _ES_ROW_LINE,
         ("nostromo.tooltip.row_name_line", "SEMANAL ESPECÍFICO | OF 100\u00a0% SHARE"): _ES_ROW_LINE,
     },
+    "tr": {
+        ("gates.floating.hold_rest", " · Devam Cum ÖS\u202f12:59 (23s 59d sonra)"): _TR_HOLD,
+    },
 }
 
 # Each language's longest tray tooltip in UTF-16 units (#93: "the longest tooltip per language is recorded as the
@@ -365,7 +374,7 @@ TOOLTIPS: dict[str, int] = {
     "en": 113,       # ... - rate limited - guard holding, resumes Fri 10:00 AM (in 10h 10m) (dev)
     "fr": 126,       # fr-CA, 12-hour: ... - garde déclenchée, reprise dim. 10 h 00 a.m. (dans 10h 10m) (dev)
     "es": 120,       # es-CO, 12-hour: ... - API limitada - vigía en acción hasta dom, 10:00 a. m. (en 10 h 10 min) (dev)
-    "tr": 114,       # 12-hour, CLDR's one hour: ... - guard holding, resumes Cmt ÖS 10:00 (in 1 sa 10d) (dev)
+    "tr": 117,       # 12-hour, CLDR's one hour: ... - bekçi bekletiyor, devam Cmt ÖS 10:00 (1 sa 10d sonra) (dev)
     "pseudo": 127,   # live (no status word), a same-day resume with its countdown, at the shell's limit:
                      # ... [ğüárd höldıñğ, réşüméş 10:00 AM (ıñ 1m) ıİğşéñıİğşéñ] (dev)
 }
@@ -1031,7 +1040,7 @@ TOAST_BOXES = tuple(box_id for box_id in budgets.BOX if box_id.startswith("app.t
 # closed the monitor's tool in a Claude Code session. ... 9999 sessions waiting on the usage guard were let go early.").
 # The pseudo-locale sits exactly at app.py's cut (UPDATE_NOTE_MAX, 250): a longer English note, or a draft of fr, es or
 # tr that runs past it, fails here (#104 to #106 record their own figure).
-LONGEST_NOTES: dict[str, int] = {"en": 180, "fr": 239, "es": 233, "tr": 180, "pseudo": 250}
+LONGEST_NOTES: dict[str, int] = {"en": 180, "fr": 239, "es": 233, "tr": 215, "pseudo": 250}
 
 
 def test_the_toast_boxes_compose_the_toasts_the_code_words() -> None:
