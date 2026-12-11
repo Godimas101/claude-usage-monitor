@@ -789,6 +789,24 @@ def test_nostromos_sign_in_help_keeps_its_words_inside_its_box_outside_english()
     assert re.search(r"^\.nm-help p, \.nm-help ol \{ max-width: 90ch; \}$", css, re.M)
 
 
+def test_the_cost_card_notes_say_where_the_words_go() -> None:
+    """#112: outside English the Overview's cost card makes room for a figure or a word that does not fit, so the notes tell
+    translators where the words go: the two tile labels' notes give the room (half the cost column) and say that beside a
+    wider figure it is less, that the tiles stack where two do not fit side by side or a single word is longer than the
+    room, and that a label wraps and is never cut; the plan block's four notes say that in Nostromo a word longer than
+    about 11 capitals can move the block under the cost figure, never cut."""
+    for key in ("overview.cost.today", "overview.cost.week"):
+        note = ENGLISH_CATALOG["_note." + key]
+        assert re.search(r"room about \d+ px, about \d+ capitals in the default window", note), key
+        assert "Beside a wider cost figure in the other tile it has less" in note, key
+        assert "or a single word is longer than the room, the tiles stack" in note and "it is never cut" in note, key
+    for key in ("your_plan", "plan_price", "price_unknown", "set_price"):
+        note = ENGLISH_CATALOG["_note.overview.cost." + key]
+        assert note.endswith("On the Overview in Nostromo, a single word longer than about 11 capitals (88 px, the widest plan "
+                             "multiple) can move this block under the cost figure in a narrow window (the card grows); it is "
+                             "never cut."), key
+
+
 def test_the_constrained_keys_notes_give_their_room() -> None:
     """#98's owner question 1, as decided: each constrained key's note in en.json gives translators its room, as the stand-in
     measured it (tests/browser/page_probe.js's rooms step, which fails a note more than 1 px or 1 capital off): every key
@@ -800,11 +818,13 @@ def test_the_constrained_keys_notes_give_their_room() -> None:
     (86 px each, a longer word wraps inside) and the switches' two words (a longer one widens the switch). The guard card's
     row labels have none: each row spans the card (373 px or more beside its value at 720 x 480), so they are not in it. #101
     adds the 4 words night_city's stylesheet draws that keep one line: the two severity chips, the chosen theme's chip and the
-    update banner's plate; its boots' lines wrap outside English (their notes give the leader's column), so they are not in it."""
+    update banner's plate; its boots' lines wrap outside English (their notes give the leader's column), so they are not in it.
+    #112 adds the Overview's two cost tile labels (half the cost column; the narrowest look's in the default window)."""
     probe = (Path(__file__).resolve().parent / "browser" / "page_probe.js").read_text(encoding="utf-8")
     listed = re.search(r"^const ROOM_KEYS = \{(.*?)^\};$", probe, re.S | re.M).group(1)
     keys = re.findall(r"'([a-z_]+(?:\.[a-z_]+)+)'", listed)
-    assert len(keys) == len(set(keys)) == 61
+    assert len(keys) == len(set(keys)) == 63
+    assert {"overview.cost.today", "overview.cost.week"} <= set(keys)
     assert {"page.night_city.chip.warn", "page.night_city.chip.crit", "page.night_city.theme.active", "page.night_city.update.mark"} <= set(keys)
     assert not any(key.startswith(("page.nostromo.boot.", "page.night_city.boot.", "page.gates.")) for key in keys)
     assert {f"settings.theme.accent.{accent}" for accent in ("system", "blue", "teal", "purple", "rose", "orange", "green")} | {
@@ -2070,8 +2090,8 @@ def test_the_budgets_measure_the_money_boxes_with_what_the_page_writes(checks: d
     those boxes take it, is what the page writes there for one of its language's format tags, at an amount where
     English's own figure has six characters at most (French's and Spanish's exactly; Turkish's with its "$" on either
     side, sign_last, since CLDR 48 puts Turkish's compact "$" first and the boxes count characters); nothing the page
-    writes there in any of those tags is wider, so budgets.over() measures the widest (test_budgets.py's FOR_91 lists
-    what runs past); and none of it has a space beside the "$"."""
+    writes there in any of those tags is wider, so budgets.over() measures the widest (test_budgets.py's ACCEPTED_CUTS
+    lists what runs past); and none of it has a space beside the "$"."""
     import budgets
 
     money = checks["pageMoney"]

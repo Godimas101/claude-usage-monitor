@@ -2951,6 +2951,7 @@ const ROOM_KEYS = {
   'meta:efficiency': ['overview.efficiency.cycle', 'overview.efficiency.month'],
   'meta:models': ['overview.models.cycle', 'overview.models.month'],
   'meta:surfaces': ['overview.surfaces.meta'],
+  'cost:tile': ['overview.cost.today', 'overview.cost.week'],                // #112
   facts: ['limit.fact.share', 'limit.fact.resets', 'limit.fact.in'],
   'facts:chip': ['limit.pace.unused', 'limit.pace.no_draw', 'limit.pace.ahead', 'limit.pace.under', 'limit.pace.on', 'limit.pace.no_clock'],
   burn: ['overview.burn.velocity.idle', 'overview.burn.velocity.slow', 'overview.burn.velocity.normal', 'overview.burn.velocity.fast',
@@ -2994,6 +2995,7 @@ async function roomsLook(browser, server, look) {
         found.facts = r.facts;
         found['facts:chip'] = r.facts.filter((f) => f.chipCaps !== null).map((f) => ({ card: f.card, room: f.chipRoom, caps: f.chipCaps }));
         found.burn = r.burn;
+        found['cost:tile'] = r.costTile;          // #112: the cost tiles' labels
         found.chip = r.chip;                     // #101: night_city's chips and the update banner's plate
         found.chipCrit = r.chipCrit;
         found.update = r.update;

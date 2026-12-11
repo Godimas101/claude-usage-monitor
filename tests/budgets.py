@@ -17,8 +17,8 @@ A text past its budget is a fault in a box that has no fallback or only shrinks 
 shrinks to); a box that cuts its text with an ellipsis, clips it, leaves it out, or wraps it, and a line of such
 boxes, gets a report instead. A pixel box's budget is its room, or what English already takes there where English
 runs past it by design (the strip's 100%: KNOWN_ENGLISH_OVERRUNS). A character box's limit is a contract or a hard cut
-(the money tiles' six characters, the tray's 127 units), so its budget is the limit, and only the English listed in
-KNOWN_ENGLISH_OVERRUNS may pass it.
+(the money tiles' six characters in English, outside English MONEY_ROOM, the room the page makes since #112; the
+tray's 127 units), so its budget is the limit, and only the English listed in KNOWN_ENGLISH_OVERRUNS may pass it.
 
 What goes in a box: English as the skins draw it today; each language's longest figures (FIGURES), set in the box's
 text where the box holds one (``templates``, the language's day clock where English writes WED), as the skin draws
@@ -145,6 +145,13 @@ FIGURES: dict[str, dict[str, tuple[str, ...]]] = {
 # where CLDR 47 writes "99,9 Mn $"), and test_webui.py takes a figure with its "$" on either side.
 PAGE_MONEY: dict[str, tuple[str, ...]] = {"fr": ("99,9\u00a0k\u00a0$",), "es": ("99,9\u00a0mil\u00a0$",),
                                           "tr": ("99,9\u00a0Mn\u00a0$",)}
+# #112 (the owner's Q1, 2026-12-10: (a)): outside English the page gives a cost figure the room it needs (the Overview's
+# tiles stack where two do not fit side by side, and Nostromo's plan block moves under the big figure where it does not
+# fit beside it), so the dashboard's money boxes hold MONEY_ROOM characters there; English keeps six. The room is proven
+# in px by the stand-in's cost step and test_server.py's window test with page_checks.js's COST_WIDEST, and 9 is the
+# widest PAGE_MONEY figure (tight) those tests were run with: a CLDR that writes longer, or wider, fails here or in the
+# step until they are run again (test_budgets.py ties COST_WIDEST to PAGE_MONEY).
+MONEY_ROOM = 9
 # What each figure is: "duration" a countdown (the time left), "age" how long ago a reading was (one unit), "count" a
 # whole number. A "clock" box takes the "day_clock" figures where its template writes English's weekday (_ON_A_DAY).
 _KINDS = ("percent", "clock", "money", "duration", "age", "count")
@@ -1886,19 +1893,22 @@ BOXES: tuple[Box, ...] = (
         "the ring's hole at the number's baseline on a 32 px icon, in device px", "none",
         ("--", "0", "13", "99", "100", "999"), words=False),
 
-    # ── The dashboard's money figures (fmtUsdTile, fmtUsdHero in app.js): "six characters at most", tight (#91) ──
-    _chars("dashboard.nostromo.cost_tile", 6, "fmtUsdTile's six characters", "none", kinds=("money",), english=_TILES,
+    # ── The dashboard's money figures (fmtUsdTile, fmtUsdHero in app.js): "six characters at most", tight (#91), in
+    # English; outside English MONEY_ROOM, the room the page makes (#112: allowed()) ──
+    _chars("dashboard.nostromo.cost_tile", 6, "fmtUsdTile's six characters in English, outside English MONEY_ROOM (#112)",
+           "none", kinds=("money",), english=_TILES, tight=True),
+    _chars("dashboard.night_city.cost_tile", 6, "fmtUsdTile's six characters in English, outside English MONEY_ROOM (#112)",
+           "none", kinds=("money",), english=_TILES, tight=True),
+    _chars("dashboard.gates.cost_tile", 6, "fmtUsdTile's six characters in English, outside English MONEY_ROOM (#112)",
+           "none", kinds=("money",), english=_TILES, tight=True),
+    _chars("dashboard.nostromo.cost_hero", 6, "fmtUsdHero's six characters in English, outside English MONEY_ROOM (#112); "
+           "the stylesheet shrinks the figure with its length down to 52 px", "shrink", kinds=("money",), english=_HEROES,
            tight=True),
-    _chars("dashboard.night_city.cost_tile", 6, "fmtUsdTile's six characters", "none", kinds=("money",), english=_TILES,
-           tight=True),
-    _chars("dashboard.gates.cost_tile", 6, "fmtUsdTile's six characters", "none", kinds=("money",), english=_TILES,
-           tight=True),
-    _chars("dashboard.nostromo.cost_hero", 6, "fmtUsdHero's six characters; the stylesheet shrinks the figure with its "
-           "length down to 52 px", "shrink", kinds=("money",), english=_HEROES, tight=True),
-    _chars("dashboard.night_city.cost_hero", 6, "fmtUsdHero's six characters; the stylesheet does not shrink it", "none",
-           kinds=("money",), english=_HEROES, tight=True),
-    _chars("dashboard.gates.cost_hero", 6, "fmtUsdHero's six characters; the stylesheet shrinks it to 30 px (40 px "
-           "flat on short or 1001 to 1100 px windows)", "shrink", kinds=("money",), english=_HEROES, tight=True),
+    _chars("dashboard.night_city.cost_hero", 6, "fmtUsdHero's six characters in English, outside English MONEY_ROOM (#112); "
+           "the stylesheet does not shrink it", "none", kinds=("money",), english=_HEROES, tight=True),
+    _chars("dashboard.gates.cost_hero", 6, "fmtUsdHero's six characters in English, outside English MONEY_ROOM (#112); "
+           "the stylesheet shrinks it to 30 px (40 px flat on short or 1001 to 1100 px windows)", "shrink", kinds=("money",),
+           english=_HEROES, tight=True),
     # ── The tray (ui/tray.py: TIP_LIMIT, TITLE_LIMIT, BODY_LIMIT) and its toasts ──
     _chars("app.tray.tooltip", tray.TIP_LIMIT, "TIP_LIMIT (szTip holds 128 UTF-16 units with the terminator); past "
            "it the guard's countdown, then its resume time, drop (app.tray_tooltip), and only then is it cut", "drop",
@@ -2319,10 +2329,12 @@ def allowed(box: Box, language: str, text: str, scale: float) -> float:
     reported too; Night City's GUARD chip no more than the room its header leaves beside the language's own status
     words (nc_guard_room); Gates' pill its room where English shows the age (g_pill_room, which can be more than
     English's widest pill), and its cap badge no more than its rows leave it beside the language's own label, tag and
-    value (g_badge_room)."""
+    value (g_badge_room); outside English the dashboard's money boxes MONEY_ROOM characters (#112)."""
     room = budget(box, scale)
     if language == i18n.DEFAULT:
         return room
+    if box.id.startswith("dashboard.") and box.unit == "chars":    # #112: outside English the page makes the room
+        return max(room, MONEY_ROOM)
     if box.id == _NC_GUARD:
         return min(room, nc_guard_room(language))
     if box.id in (_GF + "status_pill", _GT + "status_pill"):        # its own room, past English's widest pill

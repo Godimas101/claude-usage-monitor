@@ -1534,7 +1534,7 @@ function rooms() {
       right: b.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth) };
   };
   var shown = function (el) { return !!el && getComputedStyle(el).display !== "none" && el.getClientRects().length > 0; };
-  var out = { nav: [], metas: [], facts: [], burn: [], meter: [] };
+  var out = { nav: [], metas: [], facts: [], burn: [], meter: [], costTile: [] };
   Array.prototype.forEach.call(document.querySelectorAll(".nm-menu a"), function (a) {
     var words = a.querySelector("span");
     if (!shown(a) || !words) { return; }
@@ -1582,6 +1582,11 @@ function rooms() {
       parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
     out.burn.push({ card: "burn", room: px(room), caps: caps(chip, room) });
   }
+  // #112: the Overview's cost tiles' labels: each tile's content box, side by side (each has half the cost column, less
+  // where the other tile's figure is wider)
+  Array.prototype.forEach.call(document.querySelectorAll("#main #cost .nm-tiles > .nm-tile > small"), function (small) {
+    if (shown(small)) { var box = inner(small); out.costTile.push({ card: "cost", room: px(box.right - box.left), caps: caps(small, box.right - box.left) }); }
+  });
   Array.prototype.forEach.call(document.querySelectorAll("#main .nm-meter .nm-mrow .k"), function (k) {
     if (shown(k)) { out.meter.push({ room: px(k.clientWidth), caps: caps(k, k.clientWidth) }); }
   });

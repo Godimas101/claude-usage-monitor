@@ -109,29 +109,21 @@ NOT_DRAWN_WHOLE = frozenset({"nostromo.floating.armed_guard_short", "nostromo.to
                              "gates.floating.refused_step_alone", "gates.floating.refused_lead",
                              "gates.floating.refused_step"})
 
-# What still runs past before French or Spanish is offered (#107), each with the ticket that settles it: #91 the
-# dashboard's money figures (#94, #95 and #96 settled the skins' boxes). The dollar is the plain "$" (Chris's decision
-# on #91), and the boxes sized for English's figures (the strips' values, the cap badge on Gates' hover card, the
-# dashboard's cost tiles and big cost figure) draw their percents and dollars without the space beside the sign
-# (Box.tight, Chris's decision on #91): Turkish's "%100" fits, and so do the cents and whole dollars of every language.
-# Gates' floating badge keeps the space; beside a row's own spaced share and value (critic 5 of #96) French's and
-# Spanish's badge is left out there (ACCEPTED_CUTS). Recompute with budgets.over() after a change, never by hand.
+# The dollar is the plain "$" (Chris's decision on #91), and the boxes sized for English's figures (the strips' values,
+# the cap badge on Gates' hover card, the dashboard's cost tiles and big cost figure) draw their percents and dollars
+# without the space beside the sign (Box.tight, Chris's decision on #91): Turkish's "%100" fits, and so do the cents and
+# whole dollars of every language. Gates' floating badge keeps the space; beside a row's own spaced share and value
+# (critic 5 of #96) French's and Spanish's badge is left out there (ACCEPTED_CUTS). A compact figure keeps CLDR's space
+# before its unit ("99,9 k$"), wider than English's six characters: outside English the page makes its room (#112, the
+# owner's Q1 (a)), and the dashboard's money boxes hold budgets.MONEY_ROOM characters there, so nothing of #91 is left.
+# Recompute with budgets.over() after a change, never by hand.
 _MONEY = tuple(f"dashboard.{skin}.cost_{part}" for part in ("tile", "hero")
                for skin in ("nostromo", "night_city", "gates"))
 TIGHT_BOXES = frozenset({"nostromo.strip.value_5h", "nostromo.strip.value_5h_chip", "nostromo.strip.value_7d",
                          "nostromo.strip.value_7d_chip", "night_city.strip.percent", "gates.tooltip.cap_badge",
                          *_MONEY})
-# #91: a compact figure keeps CLDR's space before its unit, even tight ("99,9 k$", 7 characters where English's "$99.9K"
-# has 6); Chris's decision covered the space beside the sign only, so the compact tiles wait on his call.
-_COMPACT = {language: {(box, budgets.tight(figure)) for box in _MONEY for figure in budgets.PAGE_MONEY[language]}
-            for language in ("fr", "es", "tr")}
 _FR_DAYS = ("LUN.", "MAR.", "MER.", "JEU.", "VEN.", "SAM.", "DIM.")
-FOR_91: dict[str, set[tuple[str, str]]] = {
-    "fr": _COMPACT["fr"],                                                 # #91: the compact tiles (above)
-    "es": _COMPACT["es"],                                                 # #91: the compact tiles (above)
-    "tr": _COMPACT["tr"],                                                 # #91: the compact tiles (above)
-}
-# What the budgets report and is kept, apart from FOR_91 (critic 7 of #94's plan): a cut that comes from a CLDR format,
+# What the budgets report and is kept (critic 7 of #94's plan): a cut that comes from a CLDR format,
 # not from a word, so no draft (#104 to #106) can shorten it, each row saying which format tags write it and why the cut
 # is right; and, since the owner's Q3 (a) (2026-12-10), a designed give-way beside a draft's natural word, its reason
 # naming the word kept and the shorter one not taken. A cut the draft's word alone causes says so in its reason and is
@@ -554,18 +546,43 @@ def test_no_offered_language_is_past_a_budget() -> None:
         assert [(r.box.id, r.text) for r in budgets.over(language) if r.box.enforced] == [], language
 
 
-def test_what_91_has_to_settle_is_all_that_runs_past() -> None:
-    """French's and Spanish's longest figures run past only where FOR_91 says, or where ACCEPTED_CUTS accepts a
-    format's cut; #91 and the skins' tickets strike each FOR_91 row as they settle it. An accepted cut is a box or a line
-    that gives way (never a fault), and no FOR_91 row is a skin's: #94, #95 and #96 settled Nostromo's, Night City's and
-    Gates'."""
-    for language in sorted(set(FOR_91) | set(ACCEPTED_CUTS)):
-        expected = FOR_91.get(language, set()) | set(ACCEPTED_CUTS.get(language, {}))
+def test_only_the_accepted_cuts_run_past() -> None:
+    """French's, Spanish's and Turkish's longest figures and words run past only where ACCEPTED_CUTS accepts a cut (#94,
+    #95 and #96 settled the skins' boxes; #112 the dashboard's compact money figures, #91's last rows, whose room the page
+    now makes). An accepted cut is a box or a line that gives way (never a fault)."""
+    for language in sorted({"fr", "es", "tr"} | set(ACCEPTED_CUTS)):
+        expected = set(ACCEPTED_CUTS.get(language, {}))
         assert {(r.box.id, r.text) for r in budgets.over(language)} == expected, language
     boxes_and_lines = {**budgets.BOX, **{line.id: line for line in budgets.LINES}}
     assert not any(boxes_and_lines[box].enforced for cuts in ACCEPTED_CUTS.values() for box, _text in cuts)
-    assert not any(box.startswith(("nostromo.", "night_city.", "gates.")) for rows in FOR_91.values()
-                   for box, _text in rows)
+    assert not any(box.startswith("dashboard.") for cuts in ACCEPTED_CUTS.values() for box, _text in cuts)
+
+
+def test_the_money_boxes_have_their_room_outside_english() -> None:
+    """#112 (the owner's Q1 (a), 2026-12-10): outside English the page makes the room a cost figure needs (the Overview's
+    tiles stack, Nostromo's plan block moves under the big figure), so allowed() gives every dashboard money box
+    budgets.MONEY_ROOM characters in French, Spanish, Turkish and the pseudo-locale, and English its six; no money box runs
+    past in fr, es or tr; tests/browser/page_checks.js's COST_WIDEST (the figures the stand-in's cost step and the window
+    test prove that room with) is PAGE_MONEY's widest, tight, in each language (Turkish's "$" on either side); and
+    MONEY_ROOM is at least the longest of them. So a new CLDR figure fails here, or in the cost step, until COST_WIDEST,
+    PAGE_MONEY and the proof in px are made again together."""
+    for box_id in _MONEY:
+        box = budgets.BOX[box_id]
+        assert budgets.allowed(box, "en", "", 1.0) == 6, box_id
+        for language in ("fr", "es", "tr", i18n.PSEUDO):
+            assert budgets.allowed(box, language, "", 1.0) == budgets.MONEY_ROOM, (box_id, language)
+    for language in ("fr", "es", "tr"):
+        assert not [r for r in budgets.over(language) if r.box.id in _MONEY], language
+    checks = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
+    found = re.search(r'^var COST_WIDEST = \{ fr: ("[^"]+"), es: ("[^"]+"), tr: ("[^"]+") \};$', checks, re.M)
+    assert found, "COST_WIDEST not found in page_checks.js"
+    widest = dict(zip(("fr", "es", "tr"), (json.loads(text) for text in found.groups())))
+    for language, text in widest.items():
+        tight = {budgets.tight(figure) for figure in budgets.PAGE_MONEY[language]}
+        sides = tight | ({"$" + t.rstrip("$") for t in tight} if language == "tr" else set())   # CLDR 48: "$99,9 Mn"
+        assert text in sides, (language, text, tight)
+        assert budgets.Measure("chars").width(text) <= budgets.MONEY_ROOM, (language, text)
+    assert budgets.MONEY_ROOM == max(budgets.Measure("chars").width(text) for text in widest.values())
 
 
 def test_the_boxes_sized_for_englishs_figures_take_their_percents_and_dollars_tight(english_words: Any) -> None:
@@ -615,8 +632,8 @@ def test_a_box_that_shrinks_its_text_is_measured_at_the_size_it_shrinks_to(monke
 def test_a_character_limit_stays_the_budget_where_english_runs_past() -> None:
     """A pixel box where English already runs past its room budgets what English takes there (the strip's 100%). A
     character box's limit is a contract or a hard cut (the money figures' six characters, the tray's 127 units), so it
-    stays the budget: Spanish's compact "99,9 mil$" fails a tile, and only the English in KNOWN_ENGLISH_OVERRUNS passes
-    one."""
+    stays the budget: only the English in KNOWN_ENGLISH_OVERRUNS passes one, and outside English the money boxes' room is
+    MONEY_ROOM, the room the page makes since #112 (Spanish's compact "99,9 mil$" fits it)."""
     strip = budgets.BOX["nostromo.strip.value_5h"]
     assert strip.width("100%") > strip.limit
     for scale in strip.scales:
@@ -624,7 +641,8 @@ def test_a_character_limit_stays_the_budget_where_english_runs_past() -> None:
     tile = budgets.BOX["dashboard.nostromo.cost_tile"]
     assert (tile.unit, tile.limit, budgets.budget(tile)) == ("chars", 6, 6)
     assert (tile.id, "$100.00") in budgets.KNOWN_ENGLISH_OVERRUNS
-    assert (tile.id, "99,9\u00a0mil$") in {(r.box.id, r.text) for r in budgets.over("es")}
+    assert (tile.id, "99,9\u00a0mil$") not in {(r.box.id, r.text) for r in budgets.over("es")}
+    assert budgets.allowed(tile, "es", "99,9\u00a0mil$", 1.0) == budgets.MONEY_ROOM
     tip = budgets.BOX["app.tray.tooltip"]
     assert (tip.unit, tip.limit, budgets.budget(tip)) == ("chars", tray.TIP_LIMIT, tray.TIP_LIMIT)
 
@@ -1899,8 +1917,9 @@ def test_the_pseudo_locale_gets_a_report_not_a_failure(capsys: pytest.CaptureFix
 def test_any_language_can_be_reported_and_only_an_offered_one_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     for language in i18n.DEV_LANGUAGES:
         assert budgets.main(["--lang", language]) == 0, language
-    monkeypatch.setattr(i18n, "OFFERED", ("en", "es", "tr"))
-    assert budgets.main(["--lang", "es"]) == 1                             # what #107 runs before it offers Spanish
-    assert budgets.main(["--lang", "tr"]) == 1                             # offered: its compact tiles run past (#91)
+    monkeypatch.setattr(i18n, "OFFERED", ("en", "es", "tr", i18n.PSEUDO))
+    assert budgets.main(["--lang", i18n.PSEUDO]) == 1                      # offered, with texts past boxes that do not give way
+    assert budgets.main(["--lang", "es"]) == 0                             # what #107 runs: it fits (#112 made its tiles' room)
+    assert budgets.main(["--lang", "tr"]) == 0                             # offered: it fits (#112 made its tiles' room)
     assert budgets.main(["--lang", "en"]) == 0                             # offered, and it fits
     assert budgets.main(["--lang", "fr"]) == 0                             # not offered: a report

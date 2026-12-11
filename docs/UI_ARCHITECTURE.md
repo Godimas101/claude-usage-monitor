@@ -545,8 +545,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   tiles and the big cost figure are the page's boxes sized for English's figures: their dollar is tight. A compact
   figure keeps CLDR's space before its unit, so French's `99,9 k$` has seven characters where English's `$99.9K` has six
   (`tests/budgets.py` measures them with `PAGE_MONEY`, which `test_webui.py` holds to the page in every format tag,
-  with the `$` on either side, since the boxes count characters; `FOR_91` in `test_budgets.py` lists them until Chris
-  decides). Dates and times are the page's local time: English
+  with the `$` on either side, since the boxes count characters). Spain's format writes `99,9 mil$`, nine. Outside
+  English the page makes the room such a figure needs (#112, the owner's Q1 (a), 2026-12-10: "Longer words" below), so
+  the money boxes' budget there is `MONEY_ROOM` (9), and English keeps six. Dates and times are the page's local time: English
   writes them as it always did, in capitals and on the 12-hour clock (`WED 7:39 PM`, `OCT 21`); French, Spanish and
   Turkish take `Intl.DateTimeFormat` for the tag on the monitor's clock (`hourCycle` from `Locale.clock`), the hour as
   wide as the tag's own short time writes it (`09:05` in fr-FR, `9:05` in es-ES, as CLDR's `Hm`), and `app.js` sets
@@ -936,6 +937,17 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
     the burn card outside English only), and Night City's slanted cursor after the page heading gets 4 px of room. Without
     that growth the pseudo-locale's limit cards draw their meta over their facts and run their facts off the card (default
     window and 1060 x 640), and French does too at 1060 x 640 (the stand-in, #98's second review).
+  - The Overview's cost card (#112, the owner's Q1 (a)): a cost figure wider than English's six characters (Spain's
+    `99,9 mil$`) gets the room it needs. The two tiles stay side by side while their figures and their labels' words fit
+    (a wider one takes more than half), else the second moves under the first; Nostromo's plan block stays beside the big
+    figure while its multiple or longest word fits there, else it moves under it. The card grows; nothing shrinks or is
+    cut, and no figure changes. In Gates, which holds its Overview to 690 px from 1100 px wide (`.nm-grid`'s
+    `max-height`) and lets a card be shorter than its content, the cost card keeps its content's height. While the cost
+    report is on its way with a billing day set, outside English's formats the card holds the monitor's own today, week
+    and cycle (hidden until they land), so it has its final shape before its figures show; English and the
+    pseudo-locale keep their zeros. With figures under $1,000 nothing moves anywhere. Spain's format stacks Nostromo's
+    tiles in the default window from about $1,000 a day; below about 1150 px heavier days and weeks stack them in the
+    other looks and languages too; Gates' never stack for a real figure.
 
   A designed cut keeps its whole text in the element (the CSS cuts only what is drawn), in its `title` and in an ancestor's
   `aria-label`, outside English only. Since #117 no designed cut of words is left (the data cell is #99's, by its own rule), but the
@@ -1313,8 +1325,11 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   word and age, is held per status to the least of the headers English shows that status's widest age in, beside the
   language's own word, at the size Q2's order draws it whole at (`g_pill_room`: RATE LIMITED's without the holding
   capsule only; each status word's note gives its own), and the cap badge to the least
-  its rows leave it where English shows its widest badge (`g_badge_room`). `ACCEPTED_CUTS` in `test_budgets.py` holds,
-  apart from `FOR_91`, the cuts a CLDR format causes and, since the owner's Q3 (a) on #104 (2026-12-10), a designed
+  its rows leave it where English shows its widest badge (`g_badge_room`), and outside English the dashboard's money
+  boxes `MONEY_ROOM` characters, the room the page makes since #112 (proven in px by the stand-in's cost step and its
+  window test with `page_checks.js`'s `COST_WIDEST`, which `test_budgets.py` ties to `PAGE_MONEY`, so a new CLDR
+  figure fails until the three are made again together). `ACCEPTED_CUTS` in `test_budgets.py` holds the cuts a CLDR
+  format causes and, since the owner's Q3 (a) on #104 (2026-12-10), a designed
   give-way kept beside a draft's natural word, its reason naming the word kept and the shorter one not taken (a cut the
   word alone causes says so and is among the draft's reviewer questions, `docs/l10n/<lang>.md`). Before French's draft
   the CLDR rows were measured with English's words standing in: the ages Nostromo's header leaves out beside a tag's own hold chip
@@ -1457,6 +1472,25 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   the page after the report only (landing is the stand-in's). `test_webui.py` holds the rules
   (`test_the_odometer_row_rules_hold_in_every_sheet`) and that no `@media` declaration of a look's sheet or motion
   sheet is undone by a later plain rule of the same selector (`media_rules_undone`).
+  #112's cost step (`--steps cost`, not a default step) reads the Overview's cost card (`costCard()`, `costStress()`)
+  in every look in English, the pseudo-locale, French, Spanish and Turkish, at every 10 px from 1010 to 1200 px wide
+  640 px tall and 1017 x 640, the default window, the narrow one and 1400 x 900: as shown, with the widest figure
+  (`COST_WIDEST` outside English), with it beside a small one, and outside English with a made-up word in a tile's label
+  (and Nostromo's plan line) and with `COST_EXTRA` more digits, which must stack at 1017 x 640 in every look. English,
+  and the pseudo-locale where the base fit, are held to `tests/fixtures/cost_card_layout.json` (the code at 7b9aab7,
+  made with `--record-cost`, within 0.15 px); every reading outside English is judged by seven rules (`judgeCost`, the
+  same as `test_server.py`'s `cost_problems`, both checked on `tests/fixtures/cost_judge_cases.json`): a figure or a
+  label past its tile, anything past the cost column, the tiles' figures closer than their gap, stacked though they
+  fit, Nostromo's plan block under though it fits beside, the plan block within 2 px of the big figure (beside it their
+  texts, under it their boxes), and a cut card. Two routed states: `cost-widest` (the state and the report agree on a
+  $200 plan, a $19,980 cycle and today and the week at $99,949) must show the texts that land from its first frame, and
+  in Spanish, French and Turkish `cost-billing` (a billing day, the report held) and the entrance with motion must not
+  move the card's tiles, plan block or height once the page has its state. Named edges: a request counted between the
+  monitor's read and the report's can change a figure's last digit and move the card once; Nostromo's typing cursor
+  (.04 em) and Night City's decode can sit a figure the other way for the moment they draw, within about 2 px of a
+  width where the tiles or the plan change place; English's own rare amounts (`$99,950` to `$999,949`) are wider in
+  every language and stack too. `test_the_cost_figures_have_room_at_every_width_in_the_real_web_view` judges the same
+  readings in WebView2 in the pseudo-locale and French (#108 adds Spanish and Turkish there and to `COST_LANGS`).
   #124's sidebar step (`--steps sidebar`, not a default step) reads every look's sidebar on the Overview (`sidebar()`) in
   English, the pseudo-locale and French, in the narrow window and in 1017, 1060 and 1200 px wide windows 480 to 780 px
   tall, in this browser and in one launched without `--hide-scrollbars`, whose scrollbars take room as WebView2's do
