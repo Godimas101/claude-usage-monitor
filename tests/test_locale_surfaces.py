@@ -430,7 +430,8 @@ def test_nostromo_writes_names_and_units_in_the_language(runs):
         model = build_model(state, NOW, show_scoped="always", locale=locale)
         floating, tooltip = (texts(drawn(runs, "nostromo", surface, model)) for surface in ("floating", "tooltip"))
         assert {name, hold, age} <= set(floating) and name in tooltip, (locale.format, floating)
-        lead = words.text("widget.nostromo.guard.holding_list")
+        # the guard's statement is drawn with plain spaces (French's lead "GARDE DÉCLENCHÉE :" as one run)
+        lead = words.text("widget.nostromo.guard.holding_list").replace(" ", " ")
         assert f"{name} " in " ".join(tooltip[tooltip.index(lead):]), (locale.format, tooltip)
         assert not [text for text in floating + tooltip if COMBINING_DOT in text], locale.format
 
@@ -592,10 +593,10 @@ def test_every_language_fits_the_tooltip_in_every_tag(monkeypatch):
         if language != i18n.PSEUDO:
             assert texts == [app.tray_tooltip(model, dev=True, limit=sys.maxsize) for model in models], language
         longest[language] = max(map(_units, texts))
-    # Today's worst: es-CO and fr-CA on a 12-hour clock with English's words, Turkish with CLDR's one hour ("1 sa"),
+    # Today's worst: es-CO on a 12-hour clock with English's words, fr-CA's with French's draft (#104), Turkish with CLDR's one hour ("1 sa"),
     # and the pseudo-locale live (no status word) with a same-day resume, its countdown kept at the shell's limit. A
     # draft of fr, es or tr changes its own figure here and in test_budgets.TOOLTIPS (#104 to #106).
-    assert longest == {"en": 113, "fr": 120, "es": 121, "tr": 114, "pseudo": 127}
+    assert longest == {"en": 113, "fr": 126, "es": 121, "tr": 114, "pseudo": 127}
 
 
 # ── The alerts (step 1.8) ─────────────────────────────────────────────────────

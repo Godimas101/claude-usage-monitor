@@ -145,12 +145,6 @@ _ES_CO = "es-CO's narrow unit, spaced: beside its own HOLD 23 H 59 MIN no age fi
 # Night City's (#95): its rooms in a language are its own tags' too (budgets.nc_room), so a reset or an age a tag writes
 # wider than English's is reported where its line gives way. Each row names the tags that write it and says whether a
 # draft's word could settle it (critic 14 of #95's plan); the budgets measure the pace's points with both signs.
-_FR_CA_ROW = ("fr-CA's 12-hour day clock (129.4 px), 1.1 px past the room beside SESSION: the floating row leaves its "
-              "reset out (a weekday is shown only for a session that resets on another day) and the hover card shows "
-              "it whole; a draft's shorter RST or SESSION (#104) could settle it")
-_FR_CA_PACE = ("beside fr-CA's 12-hour day clock in the hover line's reset (RST LUN. 12 H 59 P.M., 129.4 px) the pace has "
-               "78.6 px: it takes its short form, its signed points; English's UNDER PACE, which French shows until "
-               "#104, needs 80.3 px at -18 and 86.8 at -100, so a draft's shorter pace word could settle it")
 _ES_PACE = ("beside a 12-hour day clock with its spaced p. m. (RST MIÉ, 12:59 P. M., 123.2 px: es-ES's and most Latin "
             "American tags' on a 12-hour clock) the pace has 84.8 px: it takes its short form, its signed points; "
             "English's UNDER PACE -100, which Spanish shows until #105, needs 86.8 px, so a draft's shorter pace word "
@@ -160,15 +154,11 @@ _ES_PACE = ("beside a 12-hour day clock with its spaced p. m. (RST MIÉ, 12:59 P
 _HOLD = ("the guard footer's rest after Guard holding, beside a 12-hour day clock, is cut at its end (186 px), as "
          "English's own widest is (KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole; 24-hour tags fit; "
          "a draft's shorter Guard holding or Resumes")
-_FR_HOLD = f"{_HOLD}, which French shows in English until #104, could settle it"
 _ES_HOLD = f"{_HOLD}, which Spanish shows in English until #105, could settle it"
 _BADGE = ("{tags}: the share's, the value's and the badge's spaced percent (CLDR's) beside a scoped model's row at a "
           "100 % share leave the {surface} badge {room} px where English's has {limit:g}: it is left out (drawn only "
           "where it fits; the value's alert colour and the footer carry the hold); a draft's shorter share or weekly, "
           "which {language} shows in English until {ticket}, could settle it")
-_FR_BADGE = {surface: _BADGE.format(tags="every French tag but fr-CH", surface=surface, room=room, limit=limit,
-                                    language="French", ticket="#104")
-             for surface, room, limit in (("floating", 37.7, 52.972), ("hover card's", 31.0, 46.246))}
 _ES_BADGE = {surface: _BADGE.format(tags="es-ES's (es-EA's, es-GQ's, es-IC's and es-PH's too)", surface=surface,
                                     room=room, limit=limit, language="Spanish", ticket="#105")
              for surface, room, limit in (("floating", 37.7, 52.972), ("hover card's", 31.0, 46.246))}
@@ -176,19 +166,115 @@ _ES_PILL = ("es-CO's narrow day, spaced and in full ( · 100 días): beside Engl
             "until #105, the pill leaves its age out without the guard (108.7 px against 106.2) and beside the armed "
             "shield on the hover card (against 107.2), where English keeps its widest age; a draft's shorter status word "
             "could settle it")
+# French's (#104's draft): each row says why the box gives way and, under the owner's Q3 (a) (2026-12-10), the natural word
+# kept and the shorter one not taken; a row the draft's word alone causes says so and is in docs/l10n/fr.md's questions.
+_FR_CA_ROW = ("fr-CA's 12-hour day clock (129.4 px), 1.1 px past the room beside SESSION: the floating row leaves its "
+              "reset out (a weekday is shown only for a session that resets on another day) and the hover card shows "
+              "it whole; RAZ is already French's short form for the reset")
+_FR_HOLD = ("the guard footer's rest after the hold word is cut at its end, as English's own widest is "
+            "(KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole; French's Reprise is shorter than "
+            "Resumes, and a 24-hour tag's French countdown (dans 23h 59m) runs past too")
+_FR_RESET = ("a 12-hour day clock (fr-CA's 12 h 59 p.m., others' 12:59 p.m. or PM) after Remise à zéro runs past the "
+             "footer's 142.4 px beside the pace: the footer ends its reset with an ellipsis and the hover card shows it "
+             "whole; every 24-hour clock fits. Q3 (a): Remise à zéro kept, RAZ (Night City's short form) not taken")
+_FR_BADGE = {surface: (f"beside a scoped model's row at a 100 % share, French's longer name and tag (Claude Code "
+                       f"hebdomadaire, Part 100 %) and CLDR's spaced percents leave the {surface} badge {room} px where "
+                       f"English's has {limit:g}: it is left out (drawn only where it fits; the value's alert colour and "
+                       f"the footer carry the hold); no shorter usual word than Seuil")
+             for surface, room, limit in (("floating", 2.9, 52.972), ("hover card's", -3.8, 46.246))}
+_FR_TAG = ("beside French's longer scoped name (Claude Code hebdomadaire) a scoped row's share tag at 100 % has 49.9 px: "
+           "the row leaves its tag out first and keeps its value. Q3 (a): hebdomadaire kept, the colloquial hebdo not "
+           "taken")
+_FR_ROW_LINE = ("the row measured with English's share words standing in (100 % share, OF 100 % SHARE) beside French's "
+                "scoped name: past the room once the tag is out, the name ends in an ellipsis; French's own tag "
+                "(Part 100 %, PART DE 100 %) is shorter and fits. Q3 (a): hebdomadaire kept, hebdo not taken")
+_FR_PILL = ("the status word with a French narrow minute (59min) needs more than the pill's room: the pill leaves its age "
+            "out (drawn only where it fits) and keeps the word; Hors ligne and Déconnecté are the usual words, with no "
+            "shorter usual form (Obsolète beside English's 59m fits)")
+_FR_BAND = ("the no-sign-in cause beside the guard's hold chip (ATTENTE): Déconnecté // ouvrir tableau de bord needs "
+            "218.5 px of 152.7; the band ends it with an ellipsis (without the chip it shows whole, in 220 px); no "
+            "shorter natural wording keeps the instruction: a question for the reviewer")
+_FR_CHIP = ("fr-FR's narrow minute (23H 59MIN) after ATTENTE needs 99.8 px of 93.4: the chip gives way to ATTENTE alone "
+            "(night_city.HEADER_GIVE_WAY); beside English-width figures (fr-CA's 23H 59M, 89.1 px) it fits. Q3 (a): "
+            "ATTENTE kept, ARRÊT not taken")
+_FR_AGE = ("beside French's longest state words (Ancien relevé, Sans porteuse, Avertissement: 13 letters, where English's "
+           "longest is LAST KNOWN) the header leaves its age out at every age (Q2, nostromo.HEADER_GIVE_WAY): a "
+           "question for the reviewer (shorter state words not taken)")
 ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
     "fr": {
         ("gates.floating.cap_badge", "Cap 100\u00a0%"): _FR_BADGE["floating"],
+        ("gates.floating.cap_badge", "Seuil 100\u00a0%"): _FR_BADGE["floating"],
+        ("gates.floating.hold_rest", " · Reprise sam. 12 h 59 (dans 23h 59m)"): _FR_HOLD,
+        ("gates.floating.hold_rest", " · Reprise sam. 12 h 59\u202fp.m. (dans 23h 59m)"): _FR_HOLD,
+        ("gates.floating.hold_rest", " · Reprise sam. 12:59 (dans 23h 59min)"): _FR_HOLD,
+        ("gates.floating.hold_rest", " · Reprise sam. 12:59\u202fPM (dans 23h 59min)"): _FR_HOLD,
+        ("gates.floating.hold_rest", " · Reprise sam. 12:59\u202fp.m. (dans 23h 59min)"): _FR_HOLD,
+        ("gates.floating.pace_reset", " · Remise à zéro dim. 12 h 59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro dim. 12:59\u202fPM"): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro dim. 12:59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro dim. 4 h 12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro dim. 4:12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro jeu. 12 h 59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro jeu. 12:59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro jeu. 4 h 12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro lun. 12 h 59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro lun. 12:59\u202fPM"): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro lun. 12:59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro lun. 4 h 12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mar. 12 h 59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mar. 12:59\u202fPM"): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mar. 12:59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mar. 4 h 12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mar. 4:12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mer. 12 h 59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mer. 12:59\u202fPM"): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mer. 12:59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mer. 4 h 12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro mer. 4:12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro sam. 12 h 59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro sam. 12:59\u202fPM"): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro sam. 12:59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro sam. 4 h 12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro sam. 4:12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro ven. 12 h 59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro ven. 12:59\u202fPM"): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro ven. 12:59\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro ven. 4 h 12\u202fp.m."): _FR_RESET,
+        ("gates.floating.pace_reset", " · Remise à zéro ven. 4:12\u202fp.m."): _FR_RESET,
+        ("gates.floating.row_line", "Claude Code hebdomadaire | 100\u00a0% share | 100\u00a0%"): _FR_ROW_LINE,
+        ("gates.floating.row_tag", "100\u00a0% share"): _FR_TAG,
+        ("gates.floating.row_tag", "Part 100\u00a0%"): _FR_TAG,
+        ("gates.floating.status_pill", "HORS LIGNE · 59min"): _FR_PILL,
+        ("gates.floating.status_pill", "OBSOLÈTE · 59min"): _FR_PILL,
         ("gates.tooltip.cap_badge", "Cap 100%"): _FR_BADGE["hover card's"],
-        ("gates.floating.hold_rest", " · Resumes sam. 12 h 59\u202fp.m. (in 23h 59m)"): f"fr-CA's (201.5 px): {_FR_HOLD}",
-        ("gates.floating.hold_rest", " · Resumes sam. 12:59\u202fPM (in 23h 59min)"): (
-            f"fr-FR's and most French tags' on a 12-hour clock (195.9 px): {_FR_HOLD}"),
-        ("gates.floating.hold_rest", " · Resumes sam. 12:59\u202fp.m. (in 23h 59min)"): f"fr-MA's (200.6 px): {_FR_HOLD}",
-        **{("night_city.floating.row_reset", f"RST {day} 12 H 59{chr(0x202F)}P.M."): _FR_CA_ROW for day in _FR_DAYS},
-        ("night_city.tooltip.info_pace", "UNDER PACE -100"): _FR_CA_PACE,
-        ("night_city.tooltip.info_pace", "UNDER PACE +100"): _FR_CA_PACE,
-        ("nostromo.floating.age", "59MIN"): f"the narrow minute of every French tag but fr-CA (59M): {_LEFT_OUT}",
+        ("gates.tooltip.cap_badge", "Seuil 100%"): _FR_BADGE["hover card's"],
+        ("gates.tooltip.row_line", "Claude Code hebdomadaire | 100\u00a0% share | 100\u00a0%"): _FR_ROW_LINE,
+        ("gates.tooltip.row_tag", "100\u00a0% share"): _FR_TAG,
+        ("gates.tooltip.row_tag", "Part 100\u00a0%"): _FR_TAG,
+        ("gates.tooltip.status_pill", "DÉCONNECTÉ · 59min"): _FR_PILL,
+        ("night_city.floating.band_hold_text", "DÉCONNECTÉ // OUVRIR TABLEAU DE BORD"): _FR_BAND,
+        ("night_city.floating.hold_chip", "ATTENTE 23H 59MIN"): _FR_CHIP,
+        ("night_city.floating.row_reset", "RAZ DIM. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RAZ JEU. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RAZ LUN. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RAZ MAR. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RAZ MER. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RAZ SAM. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RAZ VEN. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RST DIM. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RST JEU. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RST LUN. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RST MAR. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RST MER. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RST SAM. 12 H 59\u202fP.M."): _FR_CA_ROW,
+        ("night_city.floating.row_reset", "RST VEN. 12 H 59\u202fP.M."): _FR_CA_ROW,
         ("nostromo.floating.age", "100J"): f"every French tag's narrow day: {_LEFT_OUT} (every tag's but fr-CA's)",
+        ("nostromo.floating.age", "47H"): _FR_AGE,
+        ("nostromo.floating.age", "59M"): _FR_AGE,
+        ("nostromo.floating.age", "59MIN"): f"the narrow minute of every French tag but fr-CA (59M): {_LEFT_OUT}",
+        ("nostromo.floating.age", "59S"): _FR_AGE,
+        ("nostromo.floating.row_name_line", "HEBDOMADAIRE SPÉCIFIQUE | OF 100\u00a0% SHARE"): _FR_ROW_LINE,
+        ("nostromo.tooltip.row_name_line", "HEBDOMADAIRE SPÉCIFIQUE | OF 100\u00a0% SHARE"): _FR_ROW_LINE,
     },
     "es": {
         ("gates.floating.status_pill", "RATE LIMITED · 100 días"): _ES_PILL,
@@ -228,11 +314,11 @@ ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
 }
 
 # Each language's longest tray tooltip in UTF-16 units (#93: "the longest tooltip per language is recorded as the
-# budget"), as `python tests/budgets.py --tooltips` prints them, each with its text. fr, es and tr show English's words
-# while their catalogs are empty; a draft that lengthens one records it here again (#104 to #106).
+# budget"), as `python tests/budgets.py --tooltips` prints them, each with its text. es and tr show English's words
+# while their catalogs are empty; a draft that lengthens one records it here again (#104's French draft did, #105, #106).
 TOOLTIPS: dict[str, int] = {
     "en": 113,       # ... - rate limited - guard holding, resumes Fri 10:00 AM (in 10h 10m) (dev)
-    "fr": 120,       # fr-CA, 12-hour: ... - guard holding, resumes dim. 10 h 00 a.m. (in 10h 10m) (dev)
+    "fr": 126,       # fr-CA, 12-hour: ... - garde déclenchée, reprise dim. 10 h 00 a.m. (dans 10h 10m) (dev)
     "es": 121,       # es-CO, 12-hour: ... - guard holding, resumes dom, 10:00 a. m. (in 10 h 10 min) (dev)
     "tr": 114,       # 12-hour, CLDR's one hour: ... - guard holding, resumes Cmt ÖS 10:00 (in 1 sa 10d) (dev)
     "pseudo": 127,   # live (no status word), a same-day resume with its countdown, at the shell's limit:
@@ -468,13 +554,14 @@ def test_no_offered_language_is_past_a_budget() -> None:
 
 def test_what_91_has_to_settle_is_all_that_runs_past() -> None:
     """French's and Spanish's longest figures run past only where FOR_91 says, or where ACCEPTED_CUTS accepts a
-    format's cut; #91 and the skins' tickets strike each FOR_91 row as they settle it. An accepted cut is a box that
-    gives way (never a fault), and no FOR_91 row is a skin's: #94, #95 and #96 settled Nostromo's, Night City's and
+    format's cut; #91 and the skins' tickets strike each FOR_91 row as they settle it. An accepted cut is a box or a line
+    that gives way (never a fault), and no FOR_91 row is a skin's: #94, #95 and #96 settled Nostromo's, Night City's and
     Gates'."""
     for language in sorted(set(FOR_91) | set(ACCEPTED_CUTS)):
         expected = FOR_91.get(language, set()) | set(ACCEPTED_CUTS.get(language, {}))
         assert {(r.box.id, r.text) for r in budgets.over(language)} == expected, language
-    assert not any(budgets.BOX[box].enforced for cuts in ACCEPTED_CUTS.values() for box, _text in cuts)
+    boxes_and_lines = {**budgets.BOX, **{line.id: line for line in budgets.LINES}}
+    assert not any(boxes_and_lines[box].enforced for cuts in ACCEPTED_CUTS.values() for box, _text in cuts)
     assert not any(box.startswith(("nostromo.", "night_city.", "gates.")) for rows in FOR_91.values()
                    for box, _text in rows)
 
@@ -873,7 +960,7 @@ TOAST_BOXES = tuple(box_id for box_id in budgets.BOX if box_id.startswith("app.t
 # closed the monitor's tool in a Claude Code session. ... 9999 sessions waiting on the usage guard were let go early.").
 # The pseudo-locale sits exactly at app.py's cut (UPDATE_NOTE_MAX, 250): a longer English note, or a draft of fr, es or
 # tr that runs past it, fails here (#104 to #106 record their own figure).
-LONGEST_NOTES: dict[str, int] = {"en": 180, "fr": 180, "es": 180, "tr": 180, "pseudo": 250}
+LONGEST_NOTES: dict[str, int] = {"en": 180, "fr": 239, "es": 180, "tr": 180, "pseudo": 250}
 
 
 def test_the_toast_boxes_compose_the_toasts_the_code_words() -> None:
