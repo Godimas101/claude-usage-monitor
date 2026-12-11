@@ -1870,6 +1870,10 @@ const OVERVIEW_SHIFT_LOWER_CARDS = ['models', 'surfaces', 'burn'];
 const OVERVIEW_SHIFT_HELD_COST = 'as at c07f51d: the held cost card\'s placeholder is taller than the landed card';
 const OVERVIEW_SHIFT_HELD_FORECAST = 'new with #118 (outside English the limit cards grow with their words; at c07f51d their row kept one ' +
   'height): the session card\'s held forecast placeholder takes a line more than the landed forecast (its pace block 56.8 -> 43.6 px)';
+const OVERVIEW_SHIFT_FR_FORECAST = '#104\'s French: each limit card\'s landed forecast (Sans risque jusqu’à la remise à zéro, Fin à ~3 % · ' +
+  'budget de 33 % par jour) takes a line more than its held placeholder (Pas assez de relevés pour prévoir), 13.8 px, and ' +
+  'the cards below follow; under the owner\'s Q3 (a) (2026-12-10) the natural words are kept (RAZ and 33 %/jour not taken), ' +
+  'a question for the reviewer in docs/l10n/fr.md';
 const OVERVIEW_SHIFT_KNOWN = [
   { look: 'nostromo', lang: 'en', size: '1200x780', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [188.9, 194.3], top: [88.1, 88.1], why: OVERVIEW_SHIFT_HELD_COST },
   { look: 'nostromo', lang: 'en', size: '1200x780', cards: ['cost', 'efficiency'], h: [287, 273.9], top: [291, 296.4], why: OVERVIEW_SHIFT_HELD_COST },
@@ -1880,9 +1884,19 @@ const OVERVIEW_SHIFT_KNOWN = [
   { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: ['cost', 'efficiency'], h: [344, 330.8], top: [433.3, 433.3], why: OVERVIEW_SHIFT_HELD_COST },
   { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [195.8, 195.8], top: [791.3, 778.1], why: OVERVIEW_SHIFT_HELD_COST },
   // #104's a0, measured on the stubs (English's words standing in, Turkish's formats): the cost row's 13.1 px, English's own
-  // held-cost move, with no limit row move beside it. French and Spanish have none. Each draft measures its rows again (b2).
+  // held-cost move, with no limit row move beside it. Spanish has none. Each draft measures its rows again (b2).
   { look: 'nostromo', lang: 'tr', size: '1200x780', cards: ['cost', 'efficiency'], h: [303, 289.9], top: [291, 291], why: OVERVIEW_SHIFT_HELD_COST },
   { look: 'nostromo', lang: 'tr', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [166.6, 166.6], top: [608.1, 594.9], why: OVERVIEW_SHIFT_HELD_COST },
+  // #104's b2, French's words: English's own held-cost move in Nostromo, and in Night City and Edgerun at 1060x640 a landed
+  // forecast a line taller than its held placeholder (OVERVIEW_SHIFT_FR_FORECAST)
+  { look: 'nostromo', lang: 'fr', size: '1200x780', cards: ['cost', 'efficiency'], h: [303, 289.9], top: [330.1, 330.1], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'nostromo', lang: 'fr', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [182.6, 182.6], top: [647.2, 634], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'night_city', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [241.1, 254.9], top: [103.8, 103.8], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'night_city', lang: 'fr', size: '1060x640', cards: ['cost', 'efficiency'], h: [285.7, 285.7], top: [356.9, 370.7], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'night_city', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [155, 155], top: [654.6, 668.4], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'edgerun', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [221.1, 234.9], top: [103.8, 103.8], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'edgerun', lang: 'fr', size: '1060x640', cards: ['cost', 'efficiency'], h: [285.7, 285.7], top: [336.9, 350.7], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'edgerun', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [155, 155], top: [634.6, 648.4], why: OVERVIEW_SHIFT_FR_FORECAST },
 ];
 
 /* The Overview in a look, at each size, read while its reports are held and again once they land: in OVERVIEW_NOTE_LOOKS no

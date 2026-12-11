@@ -530,6 +530,28 @@ function saidReply(said) {
     http: [502, null], lost: 'lost' }[reason];
 }
 const stored = (line) => line.gates.replace('2.4.0', '9.9.9');
+// A drafted language's own line (#104 on): its catalog's text for the line's key with the line's values, or null where its
+// catalog has none (the page then shows the English, marked lang="en"). The pseudo-language has no catalog file.
+const CATALOGS = {};
+function ownLine(lang, line) {
+  if (!(lang in CATALOGS)) {
+    const file = path.join(REPO, 'usage_monitor', 'webui', 'i18n', `${lang}.json`);
+    CATALOGS[lang] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  }
+  const text = CATALOGS[lang][line.key];
+  if (typeof text !== 'string') return null;
+  return text.replace(/\{(\w+)\}/g, (m, name) => (name in line.values ? String(line.values[name]).replace('2.4.0', '9.9.9') : m));
+}
+// The line a drafted language shows: its own, with no lang of its own, or the English one marked lang="en"
+function judgeOwn(at, lang, line, item) {
+  const own = ownLine(lang, line);
+  if (own === null) {
+    if (item.lang !== 'en') fail(`${at}: an English line on the ${lang} page has no lang="en"`);
+    return;
+  }
+  if (item.stored !== own.trim()) fail(`${at}: says "${item.stored}", its ${lang} catalog "${own}"`);
+  if (item.lang !== null) fail(`${at}: a ${lang} line on the ${lang} page carries lang="${item.lang}"`);
+}
 // the waits last (their requests are never answered), the installer's line in the banner only (in Settings it hides under
 // the run's block, #58), and a skip that works in Settings only (in the banner it hides the banner)
 const SETTINGS_SAID = SAID_LINES.filter((l) => /^(check|install|skip):/.test(l.said) && l.said !== 'install:installer')
@@ -634,7 +656,7 @@ async function saidLook(browser, server, look, opts) {
           await page.waitForFunction(([want, was]) => {
             const s = document.getElementById('set-update-status');
             return !s.hidden && (want === null ? s.textContent !== was && s.textContent !== '' : s.textContent === want);
-          }, [english ? stored(line) : null, before], { timeout: 8000 });
+          }, [english ? stored(line) : (lang === 'pseudo' ? null : ownLine(lang, line)), before], { timeout: 8000 });
         } catch (e) {
           fail(`${at}/${line.said}: the line did not change (it says "${await page.evaluate(() => document.getElementById('set-update-status').textContent)}")`);
         }
@@ -645,8 +667,8 @@ async function saidLook(browser, server, look, opts) {
           if (caps && info.settings.line.shown !== line.today) fail(`${at}/${line.said}: shown "${info.settings.line.shown}", before #97 "${line.today}"`);
           if (!caps && info.settings.line.shown !== line.gates) fail(`${at}/${line.said}: shown "${info.settings.line.shown}", Gates before #97 "${line.gates}"`);
           if (info.settings.line.lang !== null) fail(`${at}/${line.said}: an English line on an English page carries lang="${info.settings.line.lang}"`);
-        } else if (lang === 'fr' && info.settings.line.lang !== 'en') {
-          fail(`${at}/${line.said}: an English line on the French page has no lang="en"`);
+        } else if (lang !== 'pseudo') {
+          judgeOwn(`${at}/${line.said}`, lang, line, info.settings.line);
         }
         judgeWide(`${at}/${line.said}`, info);
         replies[SAID_STEP[op]] = null;
@@ -686,7 +708,7 @@ async function saidLook(browser, server, look, opts) {
           await page.waitForFunction(([want, was]) => {
             const l = document.querySelector('.nm-update .nm-status');
             return !!l && (want === null ? l.textContent !== was && l.textContent !== '' : l.textContent === want);
-          }, [english ? stored(line) : null, before], { timeout: 8000 });
+          }, [english ? stored(line) : (lang === 'pseudo' ? null : ownLine(lang, line)), before], { timeout: 8000 });
         } catch (e) {
           fail(`${at}/${line.said}: the banner's line did not change`);
         }
@@ -696,8 +718,8 @@ async function saidLook(browser, server, look, opts) {
           judgeText(`${at}/${line.said}`, info.banner.line, stored(line), caps);
           if (caps && info.banner.line.shown !== line.today) fail(`${at}/${line.said}: shown "${info.banner.line.shown}", before #97 "${line.today}"`);
           if (!caps && info.banner.line.shown !== line.gates) fail(`${at}/${line.said}: shown "${info.banner.line.shown}", Gates before #97 "${line.gates}"`);
-        } else if (lang === 'fr' && info.banner.line.lang !== 'en') {
-          fail(`${at}/${line.said}: an English line on the French page has no lang="en"`);
+        } else if (lang !== 'pseudo') {
+          judgeOwn(`${at}/${line.said}`, lang, line, info.banner.line);
         }
         judgeWide(`${at}/${line.said}`, info);
         replies[SAID_STEP[op]] = null;
