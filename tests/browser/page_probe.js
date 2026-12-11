@@ -2806,6 +2806,14 @@ const CLIPBOARD = (kind) => {
 // About, the status line, and the sign-in help on Overview), and the cards it keeps (page_words.js's FORMS_CARDS).
 const FORMS_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'page_words_english_forms.json');
 const FORMS_RECORD = fs.existsSync(FORMS_RECORD_FILE) ? JSON.parse(fs.readFileSync(FORMS_RECORD_FILE, 'utf8')) : { views: {}, strings: [] };
+// #104, the owner's change (tests/fixtures/english_approved_104.json): Settings' language help, old sentence for new, in exactly the
+// strings that hold it (the record itself is never edited)
+const APPROVED_104_FILE = path.join(REPO, 'tests', 'fixtures', 'english_approved_104.json');
+for (const [was, now] of fs.existsSync(APPROVED_104_FILE) ? JSON.parse(fs.readFileSync(APPROVED_104_FILE, 'utf8')).forms : []) {
+  const held = FORMS_RECORD.strings.filter((text) => text.includes(was)).length;
+  if (FORMS_RECORD.strings.length && held !== 3) throw new Error(`english_approved_104.json: the forms record holds "${was}" ${held} times, not 3`);
+  FORMS_RECORD.strings = FORMS_RECORD.strings.map((text) => text.split(was).join(now));
+}
 const FORMS_KEPT = { settings: '*', about: '*', overview: [] };
 // The forms record's cases the widths step shows besides the dev server's scenarios, each answered as tests/page_words.js
 // answers it (--worlds forms:<name>): what the scenarios never draw, with the longest data each part holds (the guard's states,

@@ -7694,6 +7694,18 @@ FORMS_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_englis
 # #101, the owner's change (Q1): Gates shows Settings' status line as written; the forms record's Gates line of these cases, old
 # for new (tests/fixtures/gates_status_approved.json, which test_webui.py's record tests and the stand-in read too)
 GATES_STATUS_APPROVED = Path(__file__).resolve().parent / "fixtures" / "gates_status_approved.json"
+# #104, the owner's change: Settings' language help, old sentence for new, in exactly the forms record's strings that hold it
+# (tests/fixtures/english_approved_104.json, which test_webui.py's record tests and the stand-in read too)
+ENGLISH_APPROVED_104 = Path(__file__).resolve().parent / "fixtures" / "english_approved_104.json"
+
+
+def forms_record() -> dict[str, Any]:
+    """#100's forms record as the page now draws its English: the record, with #104's approved sentence old for new."""
+    record = json.loads(FORMS_RECORD.read_text(encoding="utf-8"))
+    for was, now in json.loads(ENGLISH_APPROVED_104.read_text(encoding="utf-8"))["forms"]:
+        assert sum(was in text for text in record["strings"]) == 3, was
+        record["strings"] = [text.replace(was, now) for text in record["strings"]]
+    return record
 FORM_PAGES = ["settings", "about"]
 # What the overflow test measures, by the dev server's scenario: Settings and About in the normal scenario, Settings with the
 # guard holding, and the sign-in help on Limits with no sign-in, an expired one and a refused one (on Limits, not Overview:
@@ -7800,7 +7812,7 @@ def forms_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
     on Settings the status lines written into its line (STATUS_LINES, as the catalog words them): each stored as that, which
     is the record's natural English (Gates' status line of the case, as the owner's change of #101 has Gates show it:
     GATES_STATUS_APPROVED), shown in capitals where the look sets them."""
-    record = json.loads(FORMS_RECORD.read_text(encoding="utf-8"))
+    record = forms_record()
     strings = record["strings"]
     approved = json.loads(GATES_STATUS_APPROVED.read_text(encoding="utf-8"))["forms"]
     caps = look in CAPS_LOOKS
@@ -7869,7 +7881,7 @@ def test_the_forms_capitals_judge_holds_the_record_the_css_and_the_status_lines(
     look that sets capitals and one shown in capitals in Gates fail, each once; so does About with a version other than the
     record's (a VERSION bump the dev server would show unpinned: pin_record_version); a selector the page always draws with
     no element fails by name."""
-    record = json.loads(FORMS_RECORD.read_text(encoding="utf-8"))
+    record = forms_record()
     strings = record["strings"]
     english = json.loads((Path(__file__).resolve().parents[1] / "usage_monitor" / "webui" / "i18n" / "en.json").read_text(encoding="utf-8"))
     lines = [{"case": "saved-show_floating", "text": english["settings.status.saved"].replace("{setting}", english["settings.setting.show_floating"])},
@@ -7954,7 +7966,7 @@ def test_the_english_forms_test_holds_the_dev_servers_version_at_the_records(tmp
     (tmp_path / "VERSION").write_text("9.9.9\n", encoding="utf-8")
     monkeypatch.setattr(devserver.paths, "resource_dir", lambda: tmp_path)
     assert devserver._app_version() == "9.9.9"                     # what the dev server would show unpinned
-    record = json.loads(FORMS_RECORD.read_text(encoding="utf-8"))
+    record = forms_record()
     version = pin_record_version(monkeypatch)
     assert version != "9.9.9" and any(f"VERSION {version} · DEV" in text for text in record["strings"])
     server, settings = devserver.make_server("normal", 0, settings_dir=tmp_path / "dev", clock=lambda: NOW)

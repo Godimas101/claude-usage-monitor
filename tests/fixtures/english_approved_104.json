@@ -1,0 +1,14 @@
+{
+  "_about": [
+    "#104, the owner's change (2026-12-10): Settings' language help says what Apply has done since #115 (the dashboard",
+    "reopens in the new language and asks whether to keep it), no longer that Apply reloads the dashboard. #100's forms record",
+    "(page_words_english_forms.json) is never edited: test_webui.py, test_server.py and the stand-in (tests/browser/page_probe.js)",
+    "each read it with this sentence old for new, in exactly the strings that hold it."
+  ],
+  "forms": [
+    [
+      "Apply reloads the dashboard.",
+      "Apply reopens the dashboard in the new language, then asks whether to keep it."
+    ]
+  ]
+}

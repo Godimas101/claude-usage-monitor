@@ -6336,6 +6336,14 @@ def test_the_sidebar_rules_keep_night_citys_tabs_inside_it() -> None:
 # frozen answers as #98's and #99's records. Never re-recorded: held to the sha256 it was made with (the recorder's LF form).
 FORMS_RECORD_SHA = "5ace4add459d9c807a852329a15c634b3e70183042fb76ae0b384c2a48541681"
 FORMS_RECORD: dict[str, Any] = json.loads((FIXTURES_DIR / "page_words_english_forms.json").read_text(encoding="utf-8"))
+FORMS_AS_RECORDED = page_views(FORMS_RECORD)
+# #104, the owner's change (2026-12-10): Settings' language help says what Apply has done since #115, no longer that it reloads
+# the dashboard. The record is never edited: its strings are read with the sentence old for new
+# (tests/fixtures/english_approved_104.json, which test_server.py's forms tests and the stand-in read too).
+ENGLISH_APPROVED_104: list[tuple[str, str]] = [
+    (was, now) for was, now in json.loads((FIXTURES_DIR / "english_approved_104.json").read_text(encoding="utf-8"))["forms"]]
+for _was, _now in ENGLISH_APPROVED_104:
+    FORMS_RECORD = dict(FORMS_RECORD, strings=[text.replace(_was, _now) for text in FORMS_RECORD["strings"]])
 FORMS_THEN = page_views(FORMS_RECORD)
 # The regions each page's view holds: Settings' and About's cards by their data-card, and the parts above Overview's cards
 # (the sign-in help is its status banner)
@@ -6655,6 +6663,21 @@ def approved_101(key: str, name: str, region: dict[str, Any], table: dict[str, t
     old, new = table[case]
     assert region["text"] == old and recased_alike(old, new), (key, region)
     return dict(region, text=new)
+
+
+def test_the_language_help_change_is_one_sentence_of_the_language_row() -> None:
+    """#104's approved change (ENGLISH_APPROVED_104): the sentence the record holds is the one en.json no longer has, its
+    replacement is settings.language.help's own last sentence, and in the record it moves exactly the Widgets card of the
+    cases whose Settings show the language row (three strings: the card as each look's case draws it), nothing else."""
+    [(was, now)] = ENGLISH_APPROVED_104
+    help_line = ENGLISH_CATALOG["settings.language.help"]
+    assert help_line.endswith(" " + now) and was not in help_line
+    raw = json.loads((FIXTURES_DIR / "page_words_english_forms.json").read_text(encoding="utf-8"))
+    assert sum(was in text for text in raw["strings"]) == 3 and not any(now in text for text in raw["strings"])
+    moved = {name for key, regions in FORMS_AS_RECORDED.items() for name, region in regions.items()
+             if FORMS_THEN[key].get(name) != region}
+    assert moved == {"card:widgets"}
+    assert all(set(FORMS_THEN[key]) == set(regions) for key, regions in FORMS_AS_RECORDED.items())
 
 
 def test_the_owners_status_line_change_names_its_forms_regions_exactly() -> None:

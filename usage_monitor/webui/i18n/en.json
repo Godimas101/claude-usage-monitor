@@ -1574,7 +1574,7 @@
   "_note.efficiency.why.effort_mix": "Efficiency, the explanation of a figure: its tooltip, and what a screen reader reads after the figure. One sentence or two, under 140 characters. A tooltip, and what a screen reader reads: as written.",
   "efficiency.why.effort_mix": "How hard Claude was set to think on each request. Higher effort costs more tokens.",
   "settings.language.label": "Language",
-  "settings.language.help": "System default follows the Windows display language when the monitor offers it, else English. Apply reloads the dashboard.",
+  "settings.language.help": "System default follows the Windows display language when the monitor offers it, else English. Apply reopens the dashboard in the new language, then asks whether to keep it.",
   "settings.language.system": "System default ({language})",
   "settings.language.apply": "Apply",
   "_note.language.trial.title": "The keep-or-revert prompt that opens after a language change (Settings, Language, Apply): its heading. Shown in the new language and again in the language before it. Nostromo and Night City set it in capitals. It wraps; never cut.",
