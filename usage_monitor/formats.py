@@ -268,16 +268,26 @@ def month(index: int, locale: Locale) -> str:
 
 # ── Durations and ages ────────────────────────────────────────────────────────
 
+# The narrow units a language's reader chose over CLDR's (#106, 2026-12-11, the owner's decision on the Turkish reader's
+# note): CLDR's Turkish minute "d" ("41d", "41D" in capitals) reads like an o or a 0, and its hour "s" ("3s", "1 sa" for
+# one) like the seconds' "sn". Turkish writes hours "sa" and minutes "dk" beside CLDR's "g" and "sn", every count alike.
+# webui/formats.js holds the same table (READER_UNITS), so the page and the widgets write the same.
+READER_UNITS: Mapping[str, Mapping[str, str]] = {"tr": {"d": "{0}g", "h": "{0}sa", "m": "{0}dk", "s": "{0}sn"}}
+
+
 def duration(parts: Sequence[tuple[int, str]], locale: Locale, width: str = "narrow") -> str:
     """Time as countdown_units and age_unit give it, ((2, "d"), (3, "h")), in CLDR's duration units: "2j 3h" in French,
-    "3s 27d" in Turkish (3 hours 27 minutes; one hour is "1 sa"), "2dd." in es-419. ``width`` is "narrow" or "short"
-    ("3 h" in Spanish); both join units with CLDR's unit-narrow list (Babel 2.18 has no whole unit-short list for
-    French and Spanish). No parts give "". English keeps its callers' own text (ValueError)."""
+    "2dd." in es-419; Turkish's narrow ones are READER_UNITS' ("3sa 27dk" for 3 hours 27 minutes, where CLDR writes
+    "3s 27d"). ``width`` is "narrow" or "short" ("3 h" in Spanish); both join units with CLDR's unit-narrow list (Babel
+    2.18 has no whole unit-short list for French and Spanish). No parts give "". English keeps its callers' own text
+    (ValueError)."""
     table = _require(locale, "duration")
     if width not in WIDTHS:
         raise ValueError(f"width must be one of {WIDTHS}, not {width!r}")
     units = table["units"][width]
-    words = [_form(units[unit], count, locale).replace("{0}", number(count, locale)) for count, unit in parts]
+    own = READER_UNITS.get(locale.language) if width == "narrow" else None
+    words = [(own[unit] if own else _form(units[unit], count, locale)).replace("{0}", number(count, locale))
+             for count, unit in parts]
     return _joined(words, table["unit_list"])
 
 

@@ -183,10 +183,10 @@ _ES_ROW_LINE = ("the row measured with English's share words standing in (OF 100
                 "qualifier (PARTE DE 100 %) is shorter. Q3 (a): semanal específico kept, as the other looks' names")
 # Turkish's (#106's draft): as Spanish's, each row says why the box gives way and, under the owner's Q3 (a), the
 # natural word kept.
-_TR_HOLD = ("tr's 12-hour day clock (ÖS 12:59) after Devam, beside the hold's countdown (23s 59d sonra), needs 189.5 px "
-            "of the guard footer rest's 178.6: it is cut at its end, as English's own widest is (KNOWN_ENGLISH_OVERRUNS); "
-            "the hover card's guard bar shows it whole; Turkish's usual 24-hour clock fits. Q3 (a): Devam kept, the "
-            "shortest usual word for resumes")
+_TR_HOLD = ("the guard footer's rest after Devam, beside the hold's countdown in the Turkish reader's units (23sa 59dk "
+            "sonra, #106), needs more than its 178.6 px: it is cut at its end, as English's own widest is "
+            "(KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole. Q3 (a): Devam kept, the shortest usual "
+            "word for resumes, and the reader's units kept")
 # French's (#104's draft): each row says why the box gives way and, under the owner's Q3 (a) (2026-12-10), the natural word
 # kept and the shorter one not taken; a row the draft's word alone causes says so and is in docs/l10n/fr.md's questions.
 _FR_CA_ROW = ("fr-CA's 12-hour day clock (129.4 px), 1.1 px past the room beside SESSION: the floating row leaves its "
@@ -363,7 +363,8 @@ ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
         ("nostromo.tooltip.row_name_line", "SEMANAL ESPECÍFICO | OF 100\u00a0% SHARE"): _ES_ROW_LINE,
     },
     "tr": {
-        ("gates.floating.hold_rest", " · Devam Cum ÖS\u202f12:59 (23s 59d sonra)"): _TR_HOLD,
+        ("gates.floating.hold_rest", " · Devam Cum 12:59 (23sa 59dk sonra)"): f"Turkish's 24-hour clock (183.4 px): {_TR_HOLD}",
+        ("gates.floating.hold_rest", " · Devam Cum ÖS\u202f12:59 (23sa 59dk sonra)"): f"a 12-hour clock (200.6 px): {_TR_HOLD}",
     },
 }
 
@@ -374,7 +375,7 @@ TOOLTIPS: dict[str, int] = {
     "en": 113,       # ... - rate limited - guard holding, resumes Fri 10:00 AM (in 10h 10m) (dev)
     "fr": 126,       # fr-CA, 12-hour: ... - garde déclenchée, reprise dim. 10 h 00 a.m. (dans 10h 10m) (dev)
     "es": 120,       # es-CO, 12-hour: ... - API limitada - vigía en acción hasta dom, 10:00 a. m. (en 10 h 10 min) (dev)
-    "tr": 117,       # 12-hour, CLDR's one hour: ... - bekçi bekletiyor, devam Cmt ÖS 10:00 (1 sa 10d sonra) (dev)
+    "tr": 118,       # 12-hour, the reader's units (#106): ... - bekçi bekletiyor, devam Cmt ÖS 10:00 (10sa 10dk sonra) (dev)
     "pseudo": 127,   # live (no status word), a same-day resume with its countdown, at the shell's limit:
                      # ... [ğüárd höldıñğ, réşüméş 10:00 AM (ıñ 1m) ıİğşéñıİğşéñ] (dev)
 }
@@ -796,7 +797,7 @@ def test_each_languages_longest_figures_are_set_in_the_boxs_text(english_words: 
     assert "RST CMT ÖS\u202f12:59" in budgets.texts(budgets.BOX["night_city.floating.row_reset"], "tr")
     assert budgets.texts(budgets.BOX["nostromo.floating.hold_chip"], "fr") == ["HOLD 23H 59MIN", "HOLD 23H 59M",
                                                                                "HOLD 6J 23H"]
-    assert budgets.texts(budgets.BOX["night_city.floating.band_age"], "tr") == ["59SN OLD", "59D OLD", "47S OLD",
+    assert budgets.texts(budgets.BOX["night_city.floating.band_age"], "tr") == ["59SN OLD", "59DK OLD", "47SA OLD",
                                                                                 "100G OLD"]
     assert "RATE LIMITED · 100 días" in budgets.texts(budgets.BOX["gates.floating.status_pill"], "es")
     guard = budgets.texts(budgets.BOX["gates.tooltip.guard_text"], "fr")       # whole statements, the figures glued

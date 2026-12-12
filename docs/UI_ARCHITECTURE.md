@@ -554,7 +554,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   them in its capitals with `FMT.upper` (`SAM. 16:12`, Turkish `NİS`); a month alone takes the form a date writes, as
   `formats.month` does (`ene`, not es-CL's stand-alone `ene.`). `charts.js` takes the calendar's month and weekday names
   from `MonitorFormats.active()`, English's on a page without the layer. Durations (`fmtRemain` and the ages) are CLDR's
-  narrow units in French, Spanish and Turkish (`2J 3H`; Turkish `3S 27D` is 3 hours 27 minutes), with the widgets'
+  narrow units in French and Spanish (`2J 3H`); Turkish's are its reader's units (`3SA 27DK` for 3 hours 27 minutes,
+  where CLDR writes `3S 27D`; #106, `READER_UNITS` in `formats.py` and `formats.js`, written without Intl), with the widgets'
   parts, so the page's countdown is `render.model.format_countdown`'s (under a minute the page still says `NOW`); they
   come from `Intl.DurationFormat` where the WebView has it, else from each unit through `NumberFormat`, joined as a unit
   list (D14 of #91's plan: the two must write the same text, and `DURATION_FORMAT = false` in `formats.js` would write

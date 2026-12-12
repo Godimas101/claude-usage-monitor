@@ -131,10 +131,10 @@ FIGURES: dict[str, dict[str, tuple[str, ...]]] = {
                   "tr": _days("Pzt Sal Çar Per Cum Cmt Paz", ("16:12", "ÖS\u202f12:59"))},
     "duration": {"fr": ("23h 59min", "23h 59m", "6j 23h"),
                  "es": ("23h 59min", "23 h 59 min", "6dd. 23h", "6 días 23 h", "6d. 23h", "6d 23h"),
-                 "tr": ("23s 59d", "6g 23s")},
+                 "tr": ("23sa 59dk", "6g 23sa")},
     "age": {"fr": ("59s", "59min", "59m", "47h", "100j"),
             "es": ("59s", "59seg.", "59 s", "59min", "59 min", "47h", "47 h", "100dd.", "100 días", "100d.", "100d"),
-            "tr": ("59sn", "59d", "47s", "100g")},
+            "tr": ("59sn", "59dk", "47sa", "100g")},
 }
 # The dashboard's money figures (app.js's fmtUsdTile and fmtUsdHero, written through webui/formats.js, #91 part 2): in
 # each language the widest the page writes, in any of the language's format tags, at the amounts where English's own

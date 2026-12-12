@@ -2158,17 +2158,17 @@ def test_the_pages_dates_and_times_follow_the_format_tag_and_the_clock(checks: d
 def test_the_pages_durations_are_the_widgets_countdowns_in_cldrs_narrow_units(checks: dict[str, Any]) -> None:
     """#91 step 2.4 (D14): fmtRemain and the ages in French, Spanish and Turkish are CLDR's narrow units, in capitals on a
     badge and as written inside a sentence, with the widgets' parts (no zero tail): the page's countdown is
-    render.model.format_countdown's in every tag. Turkish 3S 27D is 3 hours 27 minutes and one hour is 1 SA. English keeps
+    render.model.format_countdown's in every tag. Turkish writes its reader's units (#106): 3SA 27DK. English keeps
     2 D 3 H, 2 D 0 H and 3 M; NOW stays English's word (its text ticket's)."""
     d = checks["pageDates"]
-    assert d["trTR"]["remain"] == ["2G 3S", "2G", "3S 27D", "1 SA", "27D", "NOW"]
+    assert d["trTR"]["remain"] == ["2G 3SA", "2G", "3SA 27DK", "1SA", "27DK", "NOW"]
     assert d["frFR"]["remain"] == ["2J 3H", "2J", "3H 27MIN", "1H", "27MIN", "NOW"] and d["frCA"]["remain"][2] == "3H 27M"
     assert d["en"]["remain"] == d["pseudo"]["remain"] == ["2 D 3 H", "2 D 0 H", "3 H 27 M", "1 H 0 M", "27 M", "NOW"]
     for name, language, tag in (("frFR", "fr", "fr-FR"), ("frCA", "fr", "fr-CA"), ("esES", "es", "es-ES"),
                                 ("esMX12", "es", "es-MX"), ("trTR", "tr", "tr-TR")):
         locale = locale_of(language, tag)
         assert d[name]["remain"][:5] == [widget_model.format_countdown(s, locale) for s in (183600, 172800, 12420, 3600, 1620)], name
-    assert d["trTR"]["age"] == [["0SN", "0sn"], ["12SN", "12sn"], ["3D", "3d"], ["1 SA", "1 sa"], ["3S", "3s"], ["2G", "2g"]]
+    assert d["trTR"]["age"] == [["0SN", "0sn"], ["12SN", "12sn"], ["3DK", "3dk"], ["1SA", "1sa"], ["3SA", "3sa"], ["2G", "2g"]]
     assert d["frFR"]["age"][2] == ["3MIN", "3min"] and d["esES"]["age"][5] == ["2D", "2d"]
     assert d["en"]["age"] == [["0 S", "0 s"], ["12 S", "12 s"], ["3 M", "3 m"], ["1 H", "1 h"], ["3 H", "3 h"], ["2 D", "2 d"]]
     assert checks["formatsCase"]["englishDuration"].startswith("MonitorFormats.duration serves French, Spanish and Turkish")
@@ -2449,7 +2449,7 @@ def test_a_duration_is_the_same_with_intls_duration_format_and_without(cldr_page
     differ = {tag: [row["duration"], row["durationUnits"]] for tag, row in cldr_page["tags"].items()
               if row["duration"] != row["durationUnits"]}
     assert not differ, differ
-    assert cldr_page["tags"]["tr-TR"]["duration"][3:5] == ["1 sa", "3s 27d"]
+    assert cldr_page["tags"]["tr-TR"]["duration"][3:5] == ["1sa", "3sa 27dk"]                # #106's reader's units
 
 
 def test_the_language_row_is_wired_into_the_settings_page() -> None:

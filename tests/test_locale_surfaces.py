@@ -236,8 +236,8 @@ def test_ages_countdowns_and_shares_follow_the_locale_in_capitals(english_words)
     assert view.format_age(now - timedelta(seconds=12), now, fr) == "IL Y A 12\u00a0S"
     assert view.format_age(now - timedelta(hours=3), now, tr) == "3 SA. ÖNCE"
     assert view.format_countdown(2 * 86400 + 3 * 3600, fr) == "2J 3H"
-    assert view.format_countdown(3 * 3600 + 27 * 60, tr) == "3S 27D"           # 3 hours 27 minutes
-    assert view.format_countdown(3600, tr) == "1 SA"
+    assert view.format_countdown(3 * 3600 + 27 * 60, tr) == "3SA 27DK"         # 3 hours 27 minutes (#106's units)
+    assert view.format_countdown(3600, tr) == "1SA"
     assert view.format_countdown(30, fr) == "<1MIN" and view.format_countdown(30, FR_CA) == "<1M"
     assert view.share_text(50.0, fr) == "50\u00a0% SHARE" and view.share_text(49.5, tr) == "%50 SHARE"
     for locale in (EN, PSEUDO):                                                   # English's own shapes
@@ -422,7 +422,7 @@ def test_nostromo_writes_names_and_units_in_the_language(runs):
     state = held(at, NOW, label="", scope_model="Haiku")
     over = [*state.guard["over"], {"name": "Haiku weekly", "label": "Haiku weekly", "percent": 12.0, "cap": 10}]
     state = dataclasses.replace(state, usage_fetched_at=NOW - timedelta(minutes=41), guard={**state.guard, "over": over})
-    for locale, scope, countdown, age in ((loc("tr-TR"), "HAİKU", "2G 3S", "41D"), (loc("fr-FR"), "HAIKU", "2J 3H", "41MIN"),
+    for locale, scope, countdown, age in ((loc("tr-TR"), "HAİKU", "2G 3SA", "41DK"), (loc("fr-FR"), "HAIKU", "2J 3H", "41MIN"),
                                           (EN, "HAIKU", "2D 3H", "41 M")):
         words = i18n.app_catalog(locale.language)
         name = words.text("widget.nostromo.limit.scoped", {"name": scope})
@@ -452,7 +452,7 @@ def test_night_city_writes_names_and_units_in_the_language(runs, monkeypatch):
     over = [*state.guard["over"], {"name": "Haiku weekly", "label": "Haiku weekly", "percent": 12.0, "cap": 10}]
     state = dataclasses.replace(state, guard={**state.guard, "over": over})
     stale = dataclasses.replace(state, status=ApiStatus.STALE, guard=None, usage_fetched_at=NOW - timedelta(minutes=41))
-    for locale, name, countdown, age in ((loc("tr-TR"), "HAİKU", "2G 3S", "41D"), (loc("fr-FR"), "HAIKU", "2J 3H", "41MIN"),
+    for locale, name, countdown, age in ((loc("tr-TR"), "HAİKU", "2G 3SA", "41DK"), (loc("fr-FR"), "HAIKU", "2J 3H", "41MIN"),
                                          (EN, "HAIKU", "2D 3H", "41 M")):
         words = i18n.app_catalog(locale.language)
         hold = words.text("widget.night_city.guard.hold_for", {"countdown": countdown})
@@ -502,9 +502,9 @@ def test_the_tray_countdown_is_cldrs_outside_english(english_words):
 
     two_hours = 2 * 3600 + 14 * 60
     assert [countdown(locale, two_hours) for locale in (EN, PSEUDO, loc("fr-FR"), loc("tr-TR"), loc("es-ES"))] == [
-        "2h 14m", "2h 14m", "2h 14min", "2s 14d", "2h 14min"]
+        "2h 14m", "2h 14m", "2h 14min", "2sa 14dk", "2h 14min"]
     assert [countdown(locale, 30) for locale in (EN, PSEUDO, loc("fr-FR"), loc("fr-CA"), loc("tr-TR"))] == [
-        "<1m", "<1m", "<1min", "<1m", "<1d"]
+        "<1m", "<1m", "<1min", "<1m", "<1dk"]
     assert countdown(loc("es-CO"), (6 * 24 + 23) * 3600) == "6 días 23 h"
 
 
@@ -555,8 +555,8 @@ def test_the_tooltip_sweep_tries_a_clock_of_every_length():
 
 def test_the_tooltip_sweep_tries_a_countdown_of_every_length():
     """The same for the guard's countdown: of every countdown the guard can show (each minute up to a week, and under a
-    minute), the sweep tries one of each length the tooltip writes, once. Turkish's one hour ("1 sa 10d") is longer
-    than any of its other hours ("10s 10d")."""
+    minute), the sweep tries one of each length the tooltip writes, once. Turkish's longest is two-digit hours and
+    minutes in the reader's units ("10sa 10dk", #106)."""
     shapes: dict[Any, int] = {}                     # each countdown_units shape, at the first second that has it
     for seconds in (30, *range(60, 7 * 86400 + 1, 60)):
         shapes.setdefault(view.countdown_units(seconds), seconds)
@@ -570,7 +570,7 @@ def test_the_tooltip_sweep_tries_a_countdown_of_every_length():
             tried = [app._tray_countdown(seconds, locale) for seconds in widget_words.sweep_countdowns(locale)]
             assert sorted(map(_units, tried)) == sorted(set(map(_units, written))), locale
     turkish = [app._tray_countdown(seconds, loc("tr-TR")) for seconds in widget_words.sweep_countdowns(loc("tr-TR"))]
-    assert max(turkish, key=_units) == "1 sa 10d"
+    assert max(turkish, key=_units) == "10sa 10dk"
 
 
 def test_every_language_fits_the_tooltip_in_every_tag(monkeypatch):
@@ -596,7 +596,7 @@ def test_every_language_fits_the_tooltip_in_every_tag(monkeypatch):
     # Today's worst: fr-CA's with French's draft (#104), Spanish's with its draft (#105), Turkish with CLDR's one hour ("1 sa"),
     # and the pseudo-locale live (no status word) with a same-day resume, its countdown kept at the shell's limit. A
     # draft of fr, es or tr changes its own figure here and in test_budgets.TOOLTIPS (#104 to #106).
-    assert longest == {"en": 113, "fr": 126, "es": 120, "tr": 117, "pseudo": 127}
+    assert longest == {"en": 113, "fr": 126, "es": 120, "tr": 118, "pseudo": 127}
 
 
 # ── The alerts (step 1.8) ─────────────────────────────────────────────────────
@@ -935,7 +935,7 @@ def test_gates_writes_names_ages_and_countdowns_in_the_language(runs, monkeypatc
     stale = dataclasses.replace(state, status=ApiStatus.STALE, guard=None, usage_fetched_at=NOW - timedelta(minutes=41))
     days = dataclasses.replace(stale, usage_fetched_at=NOW - timedelta(days=100))
     for locale, minutes, hundred in ((loc("fr-FR"), "41min", "100j"), (loc("es-CO"), "41 min", "100 días"),
-                                     (loc("tr-TR"), "41d", "100g"), (EN, "41 min", "100 d"),
+                                     (loc("tr-TR"), "41dk", "100g"), (EN, "41 min", "100 d"),
                                      (PSEUDO, "41 min", "100 d")):
         model = build_model(stale, NOW, show_scoped="always", locale=locale)
         assert gates._age_label(model) == minutes, locale.format

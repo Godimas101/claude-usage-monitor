@@ -369,9 +369,16 @@ def test_weekday_zero_is_monday_in_every_language():
 
 
 def test_durations_use_cldrs_units():
-    """Turkish narrow units are the trap: "3s 27d" is 3 hours 27 minutes, and one hour is "1 sa"."""
-    assert formats.duration(((3, "h"), (27, "m")), loc("tr-TR")) == "3s 27d"
-    assert formats.duration(((1, "h"),), loc("tr-TR")) == "1 sa"
+    """CLDR's units, but Turkish's narrow ones, which are READER_UNITS' (#106: CLDR's "3s 27d" is 3 hours 27 minutes,
+    its one hour "1 sa", and its minute "d" reads like an o or a 0): hours "sa", minutes "dk", seconds "sn", days "g",
+    every count alike, in every Turkish tag. Turkish's short units stay CLDR's."""
+    for tag in ("tr-TR", "tr-CY"):
+        assert formats.duration(((3, "h"), (27, "m")), loc(tag)) == "3sa 27dk"
+        assert formats.duration(((1, "h"),), loc(tag)) == "1sa"
+        assert formats.duration(((2, "d"), (3, "h")), loc(tag)) == "2g 3sa"
+        assert formats.duration(((12, "s"),), loc(tag)) == "12sn"
+    assert formats.duration(((3, "h"), (27, "m")), loc("tr-TR"), "short") == "3 sa. 27 dk."
+    assert formats.READER_UNITS == {"tr": {"d": "{0}g", "h": "{0}sa", "m": "{0}dk", "s": "{0}sn"}}
     assert formats.duration(((2, "d"), (3, "h")), loc("fr-FR")) == "2j 3h"
     assert formats.duration(((14, "m"),), loc("fr-CA")) == "14m"
     assert formats.duration(((14, "m"),), loc("fr-FR")) == "14min"

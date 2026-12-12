@@ -57,6 +57,9 @@
   // formats.py's duration units (countdown_units and age_unit's codes), as Intl's NumberFormat and DurationFormat name them.
   var UNITS = { d: "day", h: "hour", m: "minute", s: "second" };
   var DURATION_FIELDS = { d: "days", h: "hours", m: "minutes", s: "seconds" };
+  // formats.py's READER_UNITS (#106): the narrow units a language's reader chose over CLDR's, each after its number with
+  // no space, the units joined by a space: Turkish "3sa 27dk", where Intl writes "3s 27d".
+  var READER_UNITS = { tr: { d: "g", h: "sa", m: "dk", s: "sn" } };
   // Intl.DurationFormat when the WebView has it (D14). Set to false to write every duration through NumberFormat's units.
   var DURATION_FORMAT = typeof Intl.DurationFormat === "function";
   // The languages whose capitals and lower case keep the dot on the i (usage_monitor/casing.py's TURKIC).
@@ -468,9 +471,9 @@
 
     // ── Durations, lists and case ─────────────────────────────────────────────────────────────────────────────
 
-    /* Time as formats.py's duration takes it, [[2, "d"], [3, "h"]], in CLDR's narrow units: "2j 3h" in French, "3s 27d"
-     * in Turkish (3 hours 27 minutes; one hour is "1 sa"). French, Spanish and Turkish only: English keeps its callers'
-     * own text ("2 D 3 H"), so it throws there, as formats.py's does. No parts give "". */
+    /* Time as formats.py's duration takes it, [[2, "d"], [3, "h"]], in CLDR's narrow units: "2j 3h" in French; Turkish's
+     * are READER_UNITS' ("3sa 27dk" for 3 hours 27 minutes, where Intl writes "3s 27d"). French, Spanish and Turkish only:
+     * English keeps its callers' own text ("2 D 3 H"), so it throws there, as formats.py's does. No parts give "". */
     function duration(parts) {
       if (!cldr) {
         throw new Error("MonitorFormats.duration serves French, Spanish and Turkish; English keeps its callers' own text");
@@ -479,6 +482,14 @@
         return "";
       }
       var i;
+      var reader = own(READER_UNITS, language) ? READER_UNITS[language] : null;
+      if (reader) {
+        var said = [];
+        for (i = 0; i < parts.length; i++) {
+          said.push(number(parts[i][0]) + reader[parts[i][1]]);
+        }
+        return said.join(" ");
+      }
       if (DURATION_FORMAT) {
         // Each unit given is shown, a 0 too ("0s", as a unit through NumberFormat writes it); the others are not.
         var fields = {};
