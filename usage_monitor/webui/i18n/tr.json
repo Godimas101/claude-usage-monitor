@@ -75,7 +75,7 @@
   "page.gates.link.lost": "Bağlantı yok",
   "page.gates.age": "{age} önce yenilendi",
   "page.gates.age_none": "Yenilendi --",
-  "page.gates.burn.unit": "Belirteç / dk",
+  "page.gates.burn.unit": "Jeton / dk",
   "page.gates.burn.per_hour_none": "-- / Saat",
   "page.gates.boot.status": "Kullanımınız hazırlanıyor",
   "page.nostromo.boot.mark": "Claude Usage Monitor  //  Onboard Computer",
@@ -109,7 +109,7 @@
   "page.night_city.boot.ram": "RAM",
   "page.night_city.boot.granted": "Erişim verildi",
   "page.night_city.boot.sharp": "// Tetikte olun",
-  "overview.burn.unit": "Belirteç / dk",
+  "overview.burn.unit": "Jeton / dk",
   "banner.stats.unavailable_title": "İstatistikler kullanılamıyor",
   "banner.stats.old_title": "İstatistikler eski",
   "banner.stats.old_line": "Son yenileme başarısız oldu ({reason}). Bu rakamlar {age} öncesine ait.",
@@ -225,7 +225,7 @@
   "overview.efficiency.hit": "Önbellek isabet oranı",
   "overview.efficiency.thinking": "Çıktıda düşünme payı",
   "overview.efficiency.saved": "Önbellek tasarrufu",
-  "overview.efficiency.saved_title": "Aynı belirteçlerin önbelleksiz maliyeti ile gerçek maliyeti arasındaki fark",
+  "overview.efficiency.saved_title": "Aynı jetonların önbelleksiz maliyeti ile gerçek maliyeti arasındaki fark",
   "overview.models.title": "Model dağılımı",
   "overview.models.cycle": "maliyet payı, fatura ayı",
   "overview.models.month": "maliyet payı, takvim ayı",
@@ -465,22 +465,22 @@
   "cost.monthly.none": "Henüz aylık geçmiş yok.",
   "cost.monthly.so_far": "{month} (şu ana kadar)",
   "cost.monthly.tip": {
-    "one": "{month}: API fiyatıyla {cost}, plan katı {multiple}, {count} istek, {tokens} belirteç",
-    "other": "{month}: API fiyatıyla {cost}, plan katı {multiple}, {count} istek, {tokens} belirteç"
+    "one": "{month}: API fiyatıyla {cost}, plan katı {multiple}, {count} istek, {tokens} jeton",
+    "other": "{month}: API fiyatıyla {cost}, plan katı {multiple}, {count} istek, {tokens} jeton"
   },
   "cost.monthly.tip_no_plan": {
-    "one": "{month}: API fiyatıyla {cost}, {count} istek, {tokens} belirteç",
-    "other": "{month}: API fiyatıyla {cost}, {count} istek, {tokens} belirteç"
+    "one": "{month}: API fiyatıyla {cost}, {count} istek, {tokens} jeton",
+    "other": "{month}: API fiyatıyla {cost}, {count} istek, {tokens} jeton"
   },
   "cost.windows.title": "Dönemler",
-  "cost.windows.meta": "döneme göre istek, belirteç ve maliyet",
+  "cost.windows.meta": "döneme göre istek, jeton ve maliyet",
   "cost.windows.caption": "Zaman dönemine göre maliyet, API liste fiyatlarıyla",
   "cost.windows.since_start": "ilk istekten beri",
   "cost.windows.to_now": "{start} ile şimdi arası",
   "cost.windows.not_open": "Açık değil",
   "cost.head.window": "Dönem",
   "cost.head.requests": "İstek",
-  "cost.head.tokens": "Belirteç",
+  "cost.head.tokens": "Jeton",
   "cost.head.cache_hit": "Önbellek isabeti",
   "cost.head.saved": "Önbellekle tasarruf",
   "cost.head.api_equiv": "API fiyatıyla",
@@ -499,12 +499,12 @@
   "cost.folder_mode.folder": "Klasör",
   "cost.folder_mode.launch": "Başlatma klasörü",
   "cost.breakdown.tip": {
-    "one": "{name}: {cost} (maliyet payı {share}), {count} istek, {tokens} belirteç",
-    "other": "{name}: {cost} (maliyet payı {share}), {count} istek, {tokens} belirteç"
+    "one": "{name}: {cost} (maliyet payı {share}), {count} istek, {tokens} jeton",
+    "other": "{name}: {cost} (maliyet payı {share}), {count} istek, {tokens} jeton"
   },
   "cost.breakdown.tip_where": {
-    "one": "{name}: {cost} (maliyet payı {share}), {count} istek, {tokens} belirteç. {where}",
-    "other": "{name}: {cost} (maliyet payı {share}), {count} istek, {tokens} belirteç. {where}"
+    "one": "{name}: {cost} (maliyet payı {share}), {count} istek, {tokens} jeton. {where}",
+    "other": "{name}: {cost} (maliyet payı {share}), {count} istek, {tokens} jeton. {where}"
   },
   "cost.breakdown.more": {
     "one": "ve {count} satır daha, daha küçük",
@@ -562,7 +562,7 @@
     "other": "{window}, {count} etkin gün"
   },
   "efficiency.cache.title": "Önbellek",
-  "efficiency.cache.meta": "önbellekten istem belirteçleri",
+  "efficiency.cache.meta": "önbellekten gelen jetonlar",
   "efficiency.cache.hit": "Önbellek isabet oranı",
   "efficiency.cache.saved": "Önbellek tasarrufu",
   "efficiency.cache.list_prices": "liste fiyatları",
@@ -573,30 +573,30 @@
   "efficiency.cache.tip_read": "Önbellekten okunan: {tokens}",
   "efficiency.cache.tip_written": "Önbelleğe yazılan: {tokens}",
   "efficiency.cache.tip_fresh": "Yeni girdi: {tokens}",
-  "efficiency.cache.label": "İstem belirteçlerinin kaynağı: önbellekten okumalar, önbelleğe yazmalar, yeni girdi",
-  "efficiency.cache.note": "İstem belirteçleri: önbellekten okumalar, önbelleğe yazmalar, yeni girdi",
+  "efficiency.cache.label": "Jetonların kaynağı: önbellekten okumalar, önbelleğe yazmalar, yeni girdi",
+  "efficiency.cache.note": "Jetonlar: önbellekten okumalar, önbelleğe yazmalar, yeni girdi",
   "efficiency.thinking.title": "Düşünme",
   "efficiency.thinking.meta": "çıktı payı",
   "efficiency.thinking.share": "Düşünme payı",
-  "efficiency.thinking.tokens": "Düşünme belirteçleri",
-  "efficiency.thinking.output": "Çıktı belirteçleri",
+  "efficiency.thinking.tokens": "Düşünme jetonları",
+  "efficiency.thinking.output": "Çıktı jetonları",
   "efficiency.compactions.title": "Sıkıştırmalar",
   "efficiency.compactions.meta": "konuşma özetleri",
   "efficiency.compactions.total": "Sıkıştırmalar",
-  "efficiency.compactions.split": "{auto} otomatik · {manual} elle",
+  "efficiency.compactions.split": "{auto} otomatik · {manual} manuel",
   "efficiency.compactions.per_day": "Etkin gün başına",
   "efficiency.compactions.active_days": "Etkin günler",
   "efficiency.compactions.size": "Sıkıştırmadaki boyut",
-  "efficiency.compactions.size_note": "belirteç, ortalama, {product} kendi sayımına göre",
+  "efficiency.compactions.size_note": "jeton, ortalama, {product} kendi sayımına göre",
   "efficiency.context.title": "Bağlam boyutu",
-  "efficiency.context.meta": "istek başına istem belirteci, API sayımı",
+  "efficiency.context.meta": "istek başına jeton, API sayımı",
   "efficiency.context.avg": "Ortalama",
   "efficiency.context.p50": "Medyan (p50)",
   "efficiency.context.p95": "p95",
   "efficiency.context.max": "En büyük istek",
   "efficiency.context.note": {
-    "one": "{count} istek ölçüldü, API'nin belirteç sayımlarına göre. Sıkıştırmadaki boyutu {product} kendisi saydığı için ikisi farklı olabilir.",
-    "other": "{count} istek ölçüldü, API'nin belirteç sayımlarına göre. Sıkıştırmadaki boyutu {product} kendisi saydığı için ikisi farklı olabilir."
+    "one": "{count} istek ölçüldü, API'nin jeton sayımlarına göre. Sıkıştırmadaki boyutu {product} kendisi saydığı için ikisi farklı olabilir.",
+    "other": "{count} istek ölçüldü, API'nin jeton sayımlarına göre. Sıkıştırmadaki boyutu {product} kendisi saydığı için ikisi farklı olabilir."
   },
   "efficiency.tools.title": "Araç sağlığı",
   "efficiency.tools.meta": "çağrılar ve hatalar",
@@ -631,7 +631,7 @@
   "efficiency.mcp.note": "MCP araçları, onları sağlayan sunucuya göre gruplanır.",
   "efficiency.mcp.none": "Hiçbir MCP sunucusu çağrılmadı.",
   "efficiency.productivity.title": "Verimlilik",
-  "efficiency.productivity.meta": "belirteçlerin ürettikleri",
+  "efficiency.productivity.meta": "jetonların ürettikleri",
   "efficiency.productivity.lines_added": "Eklenen satırlar",
   "efficiency.productivity.lines_removed": "Kaldırılan satırlar",
   "efficiency.productivity.files_created": "Oluşturulan dosyalar",
@@ -651,9 +651,9 @@
   },
   "efficiency.effort.none": "Bu dönemde istek yok.",
   "efficiency.effort.default": "varsayılan",
-  "efficiency.tokens.title": "Tam belirteç sayıları",
+  "efficiency.tokens.title": "Tam jeton sayıları",
   "efficiency.tokens.meta": "bu dönem",
-  "efficiency.tokens.caption": "Seçilen dönem için tam belirteç sayıları",
+  "efficiency.tokens.caption": "Seçilen dönem için tam jeton sayıları",
   "efficiency.tokens.output": "Çıktı",
   "efficiency.tokens.thinking": "Düşünme",
   "efficiency.tokens.total": "Toplam",
@@ -685,18 +685,18 @@
   "efficiency.not_priced.meta": "fiyat satırı olmayan modeller",
   "efficiency.not_priced.none": "Yok",
   "history.odometer.title": "Tüm zamanlar sayacı",
-  "history.odometer.meta": "belirteç, Claude'un okuduğu ve yazdığı her şey",
+  "history.odometer.meta": "jeton, Claude'un okuduğu ve yazdığı her şey",
   "history.odometer.label": {
-    "one": "{count} belirteç, tüm zamanlar",
-    "other": "{count} belirteç, tüm zamanlar"
+    "one": "{count} jeton, tüm zamanlar",
+    "other": "{count} jeton, tüm zamanlar"
   },
   "history.odometer.requests": {
     "one": "{count} istek",
     "other": "{count} istek"
   },
   "history.odometer.output": {
-    "one": "{count} çıktı belirteci",
-    "other": "{count} çıktı belirteci"
+    "one": "{count} çıktı jetonu",
+    "other": "{count} çıktı jetonu"
   },
   "history.odometer.api_equivalent": "API fiyatıyla {amount}",
   "history.odometer.active_days": {
@@ -712,7 +712,7 @@
     "one": "Encyclopaedia Britannica takımı",
     "other": "Encyclopaedia Britannica takımı"
   },
-  "history.compare.britannica.text": "Aranızda geçen her belirteç, önbellekten okumalar dahil, bu kadar eksiksiz takımı doldururdu.",
+  "history.compare.britannica.text": "Aranızda geçen her jeton, önbellekten okumalar dahil, bu kadar eksiksiz takımı doldururdu.",
   "history.compare.pages.unit_km": {
     "one": "km basılı sayfa",
     "other": "km basılı sayfa"
@@ -726,7 +726,7 @@
   "history.compare.group": "Karşılaştırmalar",
   "history.compare.pick": "Karşılaştırma {n} / {total}",
   "history.metric.cost": "Maliyet",
-  "history.metric.tokens": "Belirteç",
+  "history.metric.tokens": "Jeton",
   "history.metric.requests": "İstek",
   "history.calendar.title": "Her gün",
   "history.calendar.seg": "Günleri renklendirme ölçütü",
@@ -735,16 +735,16 @@
     "other": "Günlük maliyet ısı haritası, {count} gün"
   },
   "history.calendar.label_tokens": {
-    "one": "Günlük belirteç ısı haritası, {count} gün",
-    "other": "Günlük belirteç ısı haritası, {count} gün"
+    "one": "Günlük jeton ısı haritası, {count} gün",
+    "other": "Günlük jeton ısı haritası, {count} gün"
   },
   "history.calendar.tip": {
-    "one": "{day}: API fiyatıyla {cost}, {tokens} belirteç, {count} istek",
-    "other": "{day}: API fiyatıyla {cost}, {tokens} belirteç, {count} istek"
+    "one": "{day}: API fiyatıyla {cost}, {tokens} jeton, {count} istek",
+    "other": "{day}: API fiyatıyla {cost}, {tokens} jeton, {count} istek"
   },
   "history.calendar.tip_none": "{day}: etkinlik yok",
   "history.calendar.note_cost": "Renk koyulaştıkça API fiyatıyla maliyet artar. Bugün çerçeveyle gösterilir. Günler arasında ok tuşlarıyla geçin.",
-  "history.calendar.note_tokens": "Renk koyulaştıkça belirteç artar. Bugün çerçeveyle gösterilir. Günler arasında ok tuşlarıyla geçin.",
+  "history.calendar.note_tokens": "Renk koyulaştıkça jeton artar. Bugün çerçeveyle gösterilir. Günler arasında ok tuşlarıyla geçin.",
   "history.matrix.title": "Çalışma saatleri",
   "history.matrix.seg": "Saatleri renklendirme ölçütü",
   "history.matrix.label": "Haftanın gününe ve günün saatine göre etkinlik, yerel saat",
@@ -774,11 +774,11 @@
     "one": "{count} gün önce",
     "other": "{count} gün önce"
   },
-  "history.streaks.busiest_sub": "{cost} · {tokens} belirteç",
+  "history.streaks.busiest_sub": "{cost} · {tokens} jeton",
   "history.streaks.days_used_sub": "ilk kullanımdan bu yana günler: {percent}",
   "history.export.title": "Dışa aktar",
   "history.export.meta": "günlük toplamlar",
-  "history.export.lede": "{product} kullandığınız her gün için bir satır: istekler, türe göre belirteçler ve maliyet (API liste fiyatlarıyla). İstemler, yanıtlar ve kod hiçbir zaman dahil edilmez.",
+  "history.export.lede": "{product} kullandığınız her gün için bir satır: istekler, türe göre jetonlar ve maliyet (API liste fiyatlarıyla). İstemler, yanıtlar ve kod hiçbir zaman dahil edilmez.",
   "history.export.button": "{format} olarak dışa aktar",
   "history.export.preparing": "{format} hazırlanıyor…",
   "history.export.saved": "{format} şuraya kaydedildi: {path}",
@@ -800,19 +800,19 @@
   "history.export.json.filter": "JSON dosyası (*.json)",
   "history.export.all.filter": "Tüm dosyalar (*.*)",
   "efficiency.why.cache_hit": "Claude'un okuduğunun ne kadarı yeniden gönderilmek yerine önbellekten geldi. Yüksek olması daha ucuz ve daha hızlı demektir.",
-  "efficiency.why.cache_saved": "Aynı belirteçlerin önbelleksiz maliyeti ile gerçek maliyeti arasındaki fark. Liste fiyatlarıdır, fatura değil.",
-  "efficiency.why.cache_fresh": "Önbellek kullanılmadan, yeni gönderilen girdi belirteçleri. Girdinin pahalı olan türü budur.",
-  "efficiency.why.cache_read": "Önbellekten geri okunan belirteçler; normal girdi fiyatının küçük bir kesriyle faturalandırılır.",
-  "efficiency.why.cache_write_5m": "5 dakikalık önbellekte saklanan belirteçler. Yazmanın maliyeti normal girdiden %25 daha fazladır.",
-  "efficiency.why.cache_write_1h": "1 saatlik önbellekte saklanan belirteçler. Yazmanın maliyeti normal girdi fiyatının iki katıdır.",
+  "efficiency.why.cache_saved": "Aynı jetonların önbelleksiz maliyeti ile gerçek maliyeti arasındaki fark. Liste fiyatlarıdır, fatura değil.",
+  "efficiency.why.cache_fresh": "Önbellek kullanılmadan, yeni gönderilen girdi jetonları. Girdinin pahalı olan türü budur.",
+  "efficiency.why.cache_read": "Önbellekten geri okunan jetonlar; normal girdi fiyatının küçük bir kesriyle faturalandırılır.",
+  "efficiency.why.cache_write_5m": "5 dakikalık önbellekte saklanan jetonlar. Yazmanın maliyeti normal girdiden %25 daha fazladır.",
+  "efficiency.why.cache_write_1h": "1 saatlik önbellekte saklanan jetonlar. Yazmanın maliyeti normal girdi fiyatının iki katıdır.",
   "efficiency.why.thinking_share": "Claude'un çıktısının görünür metin değil, genişletilmiş düşünme olan kısmı. Düşünme çıktı olarak faturalandırılır.",
-  "efficiency.why.thinking_tokens": "Claude'un genişletilmiş düşünmeye harcadığı çıktı belirteçleri.",
+  "efficiency.why.thinking_tokens": "Claude'un genişletilmiş düşünmeye harcadığı çıktı jetonları.",
   "efficiency.why.output_tokens": "Claude'un size geri yazdığı her şey, düşünme dahil.",
   "efficiency.why.ctx_avg": "Bir isteğin ortalama boyutu: Claude'un okuduğu her şey, yeni ve önbellekteki birlikte.",
   "efficiency.why.ctx_p50": "İsteklerinizin yarısı bundan daha az bağlam taşıdı.",
   "efficiency.why.ctx_p95": "Yirmi istekten on dokuzu bundan azını taşıdı. Yüksek değerler, bağlam limitine yakın uzun oturumlar demektir.",
-  "efficiency.why.ctx_max": "Bu dönemdeki en büyük tek istek, API'nin kendi belirteç sayımıyla. {product} sıkıştırmayı kendisi sayar, bu yüzden ikisi farklı olabilir.",
-  "efficiency.why.compactions": "{product} yer açmak için konuşmayı kaç kez özetledi. Otomatik: yer tükendi; elle: siz {command} komutunu çalıştırdınız.",
+  "efficiency.why.ctx_max": "Bu dönemdeki en büyük tek istek, API'nin kendi jeton sayımıyla. {product} sıkıştırmayı kendisi sayar, bu yüzden ikisi farklı olabilir.",
+  "efficiency.why.compactions": "{product} yer açmak için konuşmayı kaç kez özetledi. Otomatik: yer tükendi; manuel: siz {command} komutunu çalıştırdınız.",
   "efficiency.why.compactions_day": "{product} kullandığınız gün başına sıkıştırma. Daha az olması genelde daha kısa, daha odaklı oturumlar demektir.",
   "efficiency.why.compact_pre": "Sıkıştırmadan hemen önceki ortalama konuşma boyutu, {product} kendi sayımına göre. API'nin istek sayımları farklı olabilir.",
   "efficiency.why.active_days": "Bu dönemde en az bir isteğin olduğu yerel günler.",
@@ -842,7 +842,7 @@
   "cost.why.thread_sub": "Claude'un kendiliğinden başlattığı alt ajanların yaptığı iş.",
   "cost.why.fast_mode": "Hızlı mod, daha yüksek fiyata daha hızlı yanıt verir. Pro ve Max planlarında ödeme plan limitlerinden değil, kullanım kredilerinden yapılır.",
   "efficiency.why.tool_mix": "Claude'un hangi araçlara başvurduğu. MCP araçları, onları sağlayan sunucuya göre gruplanır.",
-  "efficiency.why.effort_mix": "Claude'un her istekte ne kadar çok düşünecek şekilde ayarlandığı. Yüksek çaba daha çok belirteç harcar.",
+  "efficiency.why.effort_mix": "Claude'un her istekte ne kadar çok düşünecek şekilde ayarlandığı. Yüksek çaba daha çok jeton harcar.",
   "settings.language.label": "Dil",
   "settings.language.help": "Sistem varsayılanı, izleyici sunuyorsa Windows görüntü dilini izler, yoksa İngilizce kullanılır. Uygula, panoyu yeni dilde yeniden açar ve ardından dilin korunup korunmayacağını sorar.",
   "settings.language.system": "Sistem varsayılanı ({language})",
@@ -1204,7 +1204,7 @@
   "about.app.version_none": "Sürüm --",
   "about.app.lede": "{product} plan limitleri için yerel bir izleyici. Kullanım API'sini mevcut {product} girişinizle, ayrıca kendi konuşma kayıtlarınızı okur. Hiçbir model isteği göndermez.",
   "about.app.licence": "Ücretsiz ve açık kaynaklı, MIT lisansı altında.",
-  "about.app.basis": "Maliyet rakamları API liste fiyatlarıyla hesaplanır: aynı belirteçlerin yayımlanmış API fiyatlarıyla ne tutacağı. Planınıza faturalandırılan tutarlar değildir. Gerçek parayı yalnızca kullanım kredileri kartı gösterir.",
+  "about.app.basis": "Maliyet rakamları API liste fiyatlarıyla hesaplanır: aynı jetonların yayımlanmış API fiyatlarıyla ne tutacağı. Planınıza faturalandırılan tutarlar değildir. Gerçek parayı yalnızca kullanım kredileri kartı gösterir.",
   "about.links.title": "Bağlantılar",
   "about.links.meta": "tarayıcıda açılır",
   "about.links.repo": "GitHub'da depo",
