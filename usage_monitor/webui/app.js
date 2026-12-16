@@ -2301,7 +2301,10 @@
     return '<div class="nm-chart-host' + (cls ? " " + cls : "") + '" data-chart="' + esc(id) + '" data-d="' + digest + '"' + (pending ? ' data-pending=""' : "") + "></div>";
   }
 
-  function hydrateCharts(main) {
+  /* Draws each chart of the page at its host's width, unless it is drawn so already. fontsCame: a web font of the look has
+   * loaded since, and a chart sizes its label columns by its words as measured when it was drawn (charts.js' textWidth), so
+   * every chart is built once more and one that comes out otherwise takes the other's place (#108). */
+  function hydrateCharts(main, fontsCame) {
     if (!CHARTS) {
       return;
     }
@@ -2315,13 +2318,19 @@
         continue;
       }
       var key = width + "|" + spec.digest + "|" + (pips ? "p" : "s");
-      if (host.__built === key) {
+      if (host.__built === key && !fontsCame) {
         continue;
       }
-      host.__built = key;
       try {
-        host.innerHTML = spec.build(width);
+        var drawn = spec.build(width);
+        if (host.__built !== key || host.__drawn !== drawn) {
+          host.innerHTML = drawn;
+        }
+        host.__built = key;
+        host.__drawn = drawn;
       } catch (e) {
+        host.__built = key;
+        host.__drawn = null;
         host.innerHTML = '<p class="nm-error" role="status">' + tHtml("stats.chart_failed") + "</p>";
         if (window.console && console.error) {
           console.error("chart failed", e);
@@ -8331,6 +8340,9 @@
           });
         }).observe(main);
       }
+      if (document.fonts && typeof document.fonts.addEventListener === "function") {
+        document.fonts.addEventListener("loadingdone", function () { hydrateCharts(main, true); });
+      }
     }
     watchTrial();
     window.setInterval(tick, 1000);
@@ -8370,7 +8382,7 @@
       settingsPage: settingsPage, settingsChange: settingsChange, settingLine: settingLine, guardCard: guardCard, guardView: guardView,
       guardLiveHtml: guardLiveHtml, guardSetupHtml: guardSetupHtml, guardResultHtml: guardResultHtml, syncGuard: syncGuard,
       pollGuard: pollGuard, guardTick: guardTick, statusBanner: statusBanner, limitsOnly: limitsOnly, pageStats: pageStats,
-      checkAgain: checkAgain, syncCheck: syncCheck, copyCommand: copyCommand, helpAction: helpAction, renderPage: renderPage, poll: poll,
+      checkAgain: checkAgain, syncCheck: syncCheck, copyCommand: copyCommand, helpAction: helpAction, renderPage: renderPage, hydrateCharts: hydrateCharts, poll: poll,
       loadStat: loadStat,
       // Refresh and the reports it marks (#116)
       refreshAll: refreshAll, invalidateStats: invalidateStats, lastGoodEntry: lastGoodEntry,

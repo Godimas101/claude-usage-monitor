@@ -379,6 +379,20 @@ def test_charts_are_drawn_at_the_width_of_their_host_and_redrawn_on_resize() -> 
     assert 'getPropertyValue("--chart-pips")' in CHARTS
 
 
+def test_a_chart_drawn_before_its_font_came_is_drawn_again(checks: dict[str, Any]) -> None:
+    """#108: a chart sizes its label columns by its words as measured when it is drawn, so one drawn before the look's web font
+    loaded kept the stand-in font's widths (French's "LUN." ran 1.9 px past History's calendar). When the fonts are in, each
+    chart is built once more: one that comes out otherwise takes the old one's place, one that does not is not written again,
+    and any other pass leaves a chart drawn already alone. A chart that fails says so, and comes back on the next."""
+    got = checks["fontsCame"]
+    assert got["first"][0][1] == 1 and got["first"][1:] == [["plain", 1], ["fine", 1]]
+    assert got["again"] == got["first"]
+    assert got["fonts"][0][0] > got["first"][0][0] and got["fonts"][0][1] == 2          # the labels' column grew: drawn again
+    assert got["fonts"][1:] == got["first"][1:] and got["twice"] == got["fonts"]
+    assert got["failed"] is True and got["back"][2][0] == "fine" and got["back"][:2] == got["fonts"][:2]
+    assert re.search(r'document\.fonts\.addEventListener\("loadingdone", function \(\) \{ hydrateCharts\(main, true\); \}\);', APP_CODE)
+
+
 # ── Every theme ───────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("theme_id", THEME_IDS)

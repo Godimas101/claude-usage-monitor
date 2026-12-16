@@ -4071,4 +4071,48 @@ async function refreshStale() {
   out.statusClear = result;
 }
 
+// The charts redrawn when a web font of the look arrives (#108): a chart sizes its label columns by its words as measured when
+// it was drawn, so one drawn before the font came is built again and replaced where it comes out otherwise; a chart drawn
+// already is left alone by any other pass.
+{
+  const L = load();
+  const P = L.api;
+  L.box.console = { error() {} };                      // the chart that fails on purpose
+  const host = (id) => {
+    const h = { clientWidth: 300, writes: 0, shown: "", getAttribute: (k) => (k === "data-chart" ? id : null) };
+    Object.defineProperty(h, "innerHTML", { get: () => h.shown, set: (v) => { h.shown = v; h.writes += 1; } });
+    return h;
+  };
+  const words = host("words");
+  const plain = host("plain");
+  const broken = host("broken");
+  const main = { querySelectorAll: () => [words, plain, broken] };
+  let throws = false;
+  P.S.charts = {
+    words: { digest: "a", build: (w) => L.charts.hbars([{ label: "lundi", value: 2, text: "2" }, { label: "mercredi après-midi", value: 1, text: "1" }], { width: w, fitLabels: true }) },
+    plain: { digest: "b", build: () => "plain" },
+    broken: { digest: "c", build: () => { if (throws) { throw new Error("no"); } return "fine"; } },
+  };
+  const bars = () => Math.max(...Array.from(words.shown.matchAll(/<rect[^>]* x="([\d.]+)"/g), (m) => Number(m[1])));      // where the bars start: after the labels
+  const read = () => [[bars(), words.writes], [plain.shown, plain.writes], [broken.shown, broken.writes]];
+  pxPerChar = 6;
+  P.hydrateCharts(main);
+  const first = read();
+  pxPerChar = 7;
+  P.hydrateCharts(main);
+  const again = read();
+  P.hydrateCharts(main, true);
+  const fonts = read();
+  P.hydrateCharts(main, true);
+  const twice = read();
+  throws = true;
+  P.hydrateCharts(main, true);
+  const failed = read()[2][0].includes("nm-error");
+  throws = false;
+  P.hydrateCharts(main, true);
+  const back = read();
+  pxPerChar = 6;
+  out.fontsCame = { first, again, fonts, twice, failed, back };
+}
+
 failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(forms100).then(refreshStale).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });
