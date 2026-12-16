@@ -27,7 +27,7 @@ Privacy, everywhere: never print, store or log message text, prompts, file conte
 | `usage_monitor/formats.py`, `casing.py`, `cldr.py` | The locale's numbers, percents, money, clocks, weekdays and durations, and letter case by the language's rules (#91). English keeps today's US formats byte for byte; French, Spanish and Turkish read `cldr.py`, CLDR 47 data that `tests/cldr_gen.py` generates. Standard library only |
 | `usage_monitor/webui/` | Dashboard HTML/CSS/JS, its formats and letter case in the locale (`formats.js`, #91), the motion layer (`motion.js`, `motion.css`, `themes/<id>.motion.css`) and the bundled OFL fonts (the Pillow skins read them too) |
 | `update_check.py`, `version.py` | GitHub release check and self-update; version read from `VERSION` |
-| `installer.iss`, `installer-messages/` | The installer and uninstaller (Inno Setup 6.7.1 exactly). Their own texts are in `installer-messages/<lang>.isl`, one file per language, `en.isl` the English (#103); the release build has the languages the app offers, `ISCC /DAllLanguages` all of them (a review build, never published). See `docs/UI_ARCHITECTURE.md`, "Languages" |
+| `installer.iss`, `installer-messages/` | The installer and uninstaller (Inno Setup 6.7.1 exactly). Their own texts are in `installer-messages/<lang>.isl`, one file per language, `en.isl` the English (#103); the release build has the languages the app offers (all four), `ISCC /DAllLanguages` also any not offered yet (a review build, never published). See `docs/UI_ARCHITECTURE.md`, "Languages" |
 | `tests/` | pytest, offline (`tests/net_guard.py`, #121: a test that left 127.0.0.1 fails, even if the code swallowed it, and so does the run for a step outside any test), synthetic fixtures only |
 
 Read before changing anything: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (data layer rules and
@@ -109,18 +109,18 @@ python main.py            (console: Ctrl+C quits, errors print)     or    launch
   processes. They need an interactive desktop, park widgets off-screen and use a fake data service.
   A new test that opens a window, a tray icon or a process must be gated the same way.
 - The dashboard scripts (`app.js`, `charts.js`, `formats.js`, `motion.js`) are tested by running them under node:
-  `tests/webui_checks.js` loads all but `motion.js` with a fake DOM and the test hook at the end of `app.js`, and
-  `tests/test_webui.py` asserts on what they return; `tests/test_motion.py` runs `motion.js` on its own fake DOM and
-  checks the motion stylesheets, and runs each theme script with no `motion.js` (`tests/theme_scripts_checks.js`). They
-  start node, so they are gated with `USAGE_MONITOR_UI_TESTS=1`; `tests.yml` runs them once more with it set
+  `tests/webui_checks.js` loads all but `motion.js` with a fake DOM and the test hook at the end of `app.js`
+  (`tests/test_webui.py` asserts on it); `tests/test_motion.py` runs `motion.js`, the motion stylesheets and each theme
+  script. They start node, so they are gated with `USAGE_MONITOR_UI_TESTS=1`; `tests.yml` runs them once more with it set
   (`tests/test_webui.py`, `tests/test_motion.py`, `tests/test_english_left.py`), so CI covers them. A test that only
   runs the frame dump in a fresh Python (the golden frames, the widgets' English scan, the width budgets' measures)
   opens no window and is not gated.
   A check that reads a script's source for a phrase proves the phrase is there, not that the script works: where the claim
   is behaviour, run the script.
-- **No new English outside the catalog.** `tests/test_english_left.py` holds the English the widgets and the dashboard
-  show under the pseudo-locale to `tests/fixtures/english_left.json` (About: a made-up supporters list, #121). Text moved
-  into the catalog is struck by `python tests/english_left.py --record` (needs node); new English goes into the catalog.
+- **No display text outside the catalogs**, and every offered language has every key (`CONTRIBUTING.md`, "Text and
+  languages"). An element that shows a name carries its own `lang`. What stays English: the agent modes, the logs, names,
+  the window title "Claude Usage Monitor" (Setup finds the window by it) and the Start-menu names. `tests/test_english_left.py`
+  holds what is left under the pseudo-locale to `tests/fixtures/english_left.json` (`python tests/english_left.py --record`).
 - **Widget rooms are pinned.** A skin change that moves a room fails `tests/test_budgets.py` until the table that
   `python tests/budgets.py --limits` prints replaces its `LIMITS`; English that runs past a room it fit fails it too.
 - **Formats and case (#91).** `usage_monitor/cldr.py` is generated, never edited by hand: run `python tests/cldr_gen.py`

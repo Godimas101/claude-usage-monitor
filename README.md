@@ -36,6 +36,7 @@ A free Windows tray utility that keeps your **Claude Code plan usage** where you
 | 🗓️ | **History that lasts:** a year of use as a heatmap, streaks, an all-time token odometer and CSV or JSON export. It outlives Claude Code's transcript cleanup. |
 | 🔔 | **Alerts** as Windows notifications at the levels you choose (80, 90 and 100% by default), when a limit resets, and when usage credits start being used. Quiet hours included. |
 | 🎨 | **Three themes**, switched live: Nostromo, Night City and Gates, each with motion of its own. |
+| 🌍 | **Four languages:** English, French, Spanish and Turkish, following Windows or [your own choice](#-languages). |
 | 🤖 | **Claude can check it too:** an MCP tool, `get_plan_usage`, and optional Claude Code hooks let a long run see how much of the plan is left. The usage guard tells working sessions when usage reaches a cap you set, so they can wrap up, and wakes the ones that wait when the limits allow work again. It pauses nothing. [Set it up](docs/AGENT_HOOK.md). |
 | 🔒 | **All local.** No account, no telemetry, no server of ours. The only network calls are listed [below](#-privacy). |
 | 😴 | **Polite:** it pauses while your screen is locked (unless a Claude session asked for the usage in the last hour), hides the strip while a fullscreen app runs, and only redraws when something changes. **Reduce motion** stops every animation, and the dashboard and the widgets' pointer response also follow Windows' own animation setting. |
@@ -146,9 +147,19 @@ Open it from the tray icon, a widget click, or by starting the app again. It is 
 | **Cost & value** | How many times over your plan has paid for itself, month by month; cost for the session, today, 7 days, the month, your billing cycle and all time; breakdowns by model, by folder (the repository the work happened in) and by launch folder; main threads against subagents; Haiku share; fast mode; your priciest sessions this week. |
 | **Efficiency** | Cache hit rate and what caching saved, thinking share, context size (average, median, p95), compactions, built-in and MCP tool use and error rate, lines changed, files created, commits, pushes, pull requests, cost per PR, effort mix, exact token counts and data health. Hover a figure to see what it means. |
 | **History** | The all-time token odometer with some fun comparisons, a calendar of every day for a year, an hour-by-weekday heatmap, streaks and records, and **Export** of your daily totals as CSV or JSON. |
-| **Settings** | Theme, accent and mode; widgets and display; how often to fetch (1 to 60 minutes); billing day; plan price override; alerts; the usage guard and its one-click setup; start with Windows; updates. |
+| **Settings** | Theme, accent and mode; widgets and display; the language; how often to fetch (1 to 60 minutes); billing day; plan price override; alerts; the usage guard and its one-click setup; start with Windows; updates. |
 
 There is also an **About** page with the version, credits and links. An older `#nerds` link or bookmark (the page's old name) still opens Efficiency. Every page draws all its cards at once, with placeholders in the theme's own style, and the numbers arrive into them; a page you have already seen shows its last numbers straight away while it refreshes.
+
+## 🌍 Languages
+
+The app speaks **English, French, Spanish and Turkish**: the widgets, the tray, the notifications, the dashboard, and Setup and the uninstaller. It follows your Windows display language when that is one of the four, and speaks English otherwise.
+
+To pick another, go to **Settings → Widgets & display → Language** and press **Apply**. The dashboard opens again in that language and asks whether to keep it. Without an answer within 15 seconds it goes back, so a language you can't read never locks you in.
+
+In French, Spanish and Turkish, numbers, dates and money follow your Windows regional format when it is of the same language, and times follow Windows' 12- or 24-hour clock. English keeps US formats.
+
+The French, Spanish and Turkish texts are first drafts, and they get better from what people tell us. If something reads wrong, [tell us](https://github.com/Godimas101/claude-usage-monitor/issues/new?template=bug_report.md&labels=bug): say which language, what it says and what it should say. The README, the logs and what the app tells Claude Code stay in English.
 
 ## 🤖 For Claude sessions
 
@@ -273,6 +284,7 @@ Why not just `claude`? Anthropic's installer puts Claude Code in that folder but
 | A model is listed as **not priced** | It is not in the bundled price table yet, so its requests are left out of the cost. | [Report it](https://github.com/Godimas101/claude-usage-monitor/issues/new?template=bug_report.md&labels=bug) so it can be added. |
 | The plan multiple is missing | Your plan is not Pro, Max 5x or Max 20x, so its price is unknown. | Settings → Data & plan → **Plan price override**. |
 | Cost looks huge next to my plan | It is API-equivalent, not a bill. | See [above](#-what-api-equivalent-at-list-prices-means). |
+| The app is in the wrong language | It follows the first language in Windows' list when it offers it. | **Settings → Widgets & display → Language**, then **Apply**. [More](#-languages). |
 | Windows SmartScreen warns about the installer | The installer is not code-signed, so Windows may show a SmartScreen warning. | **More info → Run anyway**, if you downloaded it from the Releases page. |
 
 Logs are in `%APPDATA%\ClaudeUsageMonitor` (`monitor.log`, plus `dashboard.log`, `faults.log` and, for the Claude session tools, `agent.log`). They never contain prompts or tokens. They can contain file paths, so give them a glance before you share them.

@@ -462,15 +462,17 @@ catalog key (`i18n._KEY`), which is what a build without its catalog files would
 
 Chris's rule (2026-11-21, epic #49): English by default, plus French, Spanish and Turkish. The app follows the Windows
 display language when it is one the app offers, and falls back to English. `usage_monitor/i18n.py` (no UI imports)
-holds the rule; the localization tickets (#86 to #109) fill the catalogs and move each surface's text into them.
+holds the rule; the localization tickets (#86 to #109) filled the catalogs and moved each surface's text into them.
+How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and languages".
 
-- **Offered.** `i18n.OFFERED` is the list Windows' language or the setting may pick. A language joins it only in its
-  sign-off change (#107), which also moves its `[Languages]` entry in `installer.iss` into the release build
-  ("Installer and uninstaller", below; a test holds the two lists equal). Until then it holds English alone, so a
-  half-done catalog is never shown. A dev instance can show any catalog language with `USAGE_MONITOR_LANG=<id>`
+- **Offered.** `i18n.OFFERED` is the list Windows' language or the setting may pick: all four languages since #107. A new
+  language joins it in one change with its `[Languages]` entry in `installer.iss`, which moves into the release build
+  ("Installer and uninstaller", below; a test holds the two lists equal), once its catalog is whole and its checks pass in
+  every theme (#108). It ships as a draft and is fixed from feedback (Chris, 2026-11-21; a native read is welcome, not a
+  gate). Until then it is not in the list, so a half-done catalog is never shown. A dev instance can show any catalog language with `USAGE_MONITOR_LANG=<id>`
   (honoured only with `USAGE_MONITOR_DEV_INSTANCE=1`). `USAGE_MONITOR_OFFER=fr,es,tr`, on the same condition and never in
   the installed build (the dev server takes it too), offers English and those catalog languages in that process, so a
-  language change and its keep-or-revert trial (#115) can be tried before #107; it shows nothing by itself, and
+  language not offered yet can be tried with its keep-or-revert trial (#115); it shows nothing by itself, and
   `USAGE_MONITOR_LANG` still wins over the setting. The resolver, the locale source and the server read `OFFERED`
   and `WALK_DISPLAY_LANGUAGES` when they use them, so the change (or a test) that sets them reaches all three; only the
   `i18n.ENGLISH` constant takes the list at import.
@@ -919,7 +921,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   - Chips: a card's title row wraps, so a chip moves below its title; a chip's own word never wraps. Night City's chips and
     its framed pace verdict grow past their 14 px line, so an accented capital or a cedilla clears the 1 px frame.
   - An Overview card's meta that does not fit beside its title moves under it, right-aligned, and wraps there if it is
-    longer than the card, in every look and language (#118; Gates always did, and so did the other pages). The card and its
+    longer than the card, in every look and language but English's Nostromo, which keeps a meta on one line (`nowrap`; #118; Gates always did, and so did the other pages). The card and its
     row grow. Outside English Nostromo and Night City give the cost card's meta that line of its own at every width (and
     Nostromo in English from 1001 to 1100 px), so it does not move when the report's billing-cycle dates land (#117's
     critic, finding 3). No look cuts a limit card's pace chip (#117, below): no designed cut of words is left.
@@ -1234,9 +1236,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `tr.isl` the French, Spanish and Turkish drafts (#104 to #106). The entries' names are the app's ids (`en`, `fr`, `es`,
   `tr`). English is the first entry, so it is Setup's language for a Windows language it does not offer, and ISCC fills
   a message a language's file lacks from the first language that defines it: English, one warning per missing message
-  and language. The release build declares the languages the app offers (`i18n.OFFERED`, English alone today); the
-  others sit behind `#ifdef AllLanguages`, the review build (`ISCC /DAllLanguages`), never published, and a language
-  moves above it in its sign-off change (#107).
+  and language. The release build declares the languages the app offers (`i18n.OFFERED`, all four since
+  #107); one not offered yet sits behind `#ifdef AllLanguages`, the review build (`ISCC /DAllLanguages`), never published,
+  and moves above it in the change that offers it.
   Setup's language: `LanguageDetectionMethod=uilanguage` (Windows' display language, `GetUserDefaultUILanguage`: the
   entry with its LANGID, else one with its primary language, else English), `ShowLanguageDialog=no`,
   `UsePreviousLanguage=no` (Inno Setup would otherwise take the last install's language, in a silent run too); a

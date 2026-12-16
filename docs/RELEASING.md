@@ -95,14 +95,19 @@ having `update_check.py` verify the signature as well as the digest, would also 
       refuses to run if a real name is left in it) and check the Start with Windows entry for each updater and each
       starting state, and that an update with a file held open stops with the old install whole. Your own install is
       read before and after and must be unchanged. They need Inno Setup 6.7.1; the stand-in tests also need the
-      .NET Framework's `csc.exe`. The language runs (#103) build the review build (ISCC `/DAllLanguages`) and install it
+      .NET Framework's `csc.exe`. The language runs (#103) install
       with `/LANG=en`, `fr`, `es` and `tr`: the language recorded, the name in Apps, Setup's box and Preparing page for
-      a monitor that stays, the uninstaller's `--lang` and its status line, each in that language (English where its
-      draft lacks a message); an update with and without `/LANG` (never the last install's language); and the release
-      build passing over a language it lacks.
+      a monitor that stays, the uninstaller's `--lang` and its status line, each in that language; an update with and
+      without `/LANG` (never the last install's language); and the release build passing over a language it lacks.
+- [ ] Every language the app offers passes its checks: `python tests/budgets.py --lang <id>` for `fr`, `es` and `tr` exits 0
+      (pytest holds the same), and the headless dashboard run ends in `VERDICT: PASS` in all of them
+      (`node tests/browser/page_probe.js`, and once with `--steps odometer,sidebar,pin,cost`; its header names what it
+      needs; allow a few hours, or give each language a run of its own with `--langs` and `--port`).
 - [ ] Every frame `CHANGED` in `tests/test_frame_golden.py` lists is a change this release means to make. That test
       checks every widget frame against the last release's, pixel for pixel, and `CHANGED` names the ones that differ
       on purpose (#32). Compare any you doubt with `python main.py --dump-frames DIR` here and at the last tag.
+      The other languages' record (`tests/fixtures/frame_digests_l10n.json`, #108) was made again in each change that
+      worded their widgets otherwise; `--lang <id>` dumps a language's frames.
 - [ ] `CHANGELOG.md` has the user-facing notes under `## [X.Y.Z] — YYYY-MM-DD` (the heading must start with
       `## [X.Y.Z]` or the notes are not found), and `[Unreleased]` is empty above it. `README.md` agrees.
 - [ ] `build.bat` succeeds. It builds the exe and the installer from `VERSION`, checks that the frozen exe
@@ -135,23 +140,26 @@ having `update_check.py` verify the signature as well as the digest, would also 
     window closes with it, and the last page starts the monitor again;
   - uninstalling removes that Run value and Windows' startup record for it, takes the hooks and the MCP tool out of
     Claude Code, and asks before deleting `%APPDATA%\ClaudeUsageMonitor` (No keeps it).
-- [ ] **The installer in each language (#103), on the same spare user or VM, never on your own profile.** After
-      `build.bat`, build the review build from the same bundle (another folder if you set `USAGE_MONITOR_DISTPATH`;
-      ISCC is `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`). It is never published, and
-      nothing else builds it:
+- [ ] **The app and the installer in each language (#103, #107), on the same spare user or VM, never on your own
+      profile.** The Setup that `build.bat` makes has every language the app offers. A language not offered yet is only in
+      the review build, which is never published and which nothing else builds (another folder if you set
+      `USAGE_MONITOR_DISTPATH`; ISCC is `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`):
 
       ISCC /DAllLanguages /DAppVer=<VERSION> "/DDistDir=dist\ClaudeUsageMonitor" "/O<scratch folder>" installer.iss
 
-      ISCC warns once for each message a language's file lacks, and English stands in for it
-      (`python tests/installer_words.py --todo` lists them). Then, with that Setup:
+      There ISCC warns once for each message a language's file lacks, and English stands in for it
+      (`python tests/installer_words.py --todo` lists them). With the Setup you check:
   - set the user's Windows display language to French (Settings → Time & language → Language & region), sign out
     and in, and run it with no `/LANG`: no language dialog, Inno Setup's own pages in French, the tasks page's heading
     `Démarrage :` above the Start with Windows box. Run it once more over that install while a Claude Code session
     uses the monitor's tool, so the last page says what Setup closed. Uninstall: its confirmation and Inno Setup's
     own words in French. Our own texts (the boxes, the status lines, the last page's sentences, the delete question)
     are in French too (`installer-messages/fr.isl`, #104); nothing may be cut off. Apps lists `Claude Usage Monitor version
-    <VERSION>`, as in English;
-  - the same with a display language Setup does not have (German): everything in English;
+    <VERSION>`, as in English. The monitor it starts is in French too: the tray menu, a widget's hover card, a
+    notification, and the dashboard with **Langue** on Settings;
+  - the same with a display language the app does not have (German): everything in English, Setup and the app;
+  - with two display languages installed (French and English), each in turn first in Windows' list, signing out and in
+    after each change: the app and Setup both follow the first;
   - without a French display pack: the same Setup with `/LANG=fr`, then `/LANG=es` and `/LANG=tr`. Note the words on
     a box's buttons: a message that names a button must use the word the box shows (`installer-messages/en.isl`'s
     header);
@@ -209,9 +217,9 @@ own build; these run on that one.
 ## After you publish
 
 - [ ] `releases/latest` is the new release (`gh release view --json tagName`), with its one asset and `sha256:` digest.
-- [ ] The golden frames are this release's. On the next release's branch, record the new tag's frames (the three
-      commands at the top of `tests/frame_digests.py`: a worktree of the tag, the record, then remove the worktree),
-      empty `CHANGED` in `tests/test_frame_golden.py`, and commit both. Until then that branch is checked against this
+- [ ] The golden frames are this release's, in English and in the other languages. On the next release's branch, record the
+      new tag's frames (the commands at the top of `tests/frame_digests.py`: a worktree of the tag, the two records, then
+      remove the worktree), empty `CHANGED` and `L10N_CHANGED` in `tests/test_frame_golden.py`, and commit them. Until then that branch is checked against this
       release's predecessor.
 
 On a machine with the previous version, update through the app. What you look for depends on which version that is.

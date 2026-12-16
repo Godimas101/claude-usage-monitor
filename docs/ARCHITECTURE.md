@@ -10,7 +10,9 @@ usage_monitor/            the application package
   paths.py                every filesystem location (app data, Claude dirs, bundled resources)
   log.py                  rotating file log in %APPDATA%\ClaudeUsageMonitor\monitor.log
   settings.py             persisted settings: defaults, v1 migration, debounced atomic save
-  i18n.py                 the app's language and formats (#87): detection, catalogs, plural forms. No UI imports
+  i18n.py                 the app's language (#87): detection, the offered list, catalogs, plural forms. No UI imports
+  language_trial.py       the keep-or-revert trial of a language change (#115)
+  formats.py, casing.py, cldr.py   the locale's numbers, dates and money, and letter case (#91); cldr.py is generated
   data/                   ── data layer (Phase 1). No UI imports, ever.
     models.py             shared dataclasses — THE contract between modules
     pricing.py + pricing.json
@@ -96,6 +98,21 @@ made inside a listener is queued and delivered after the current one, so every l
 changes in apply order. An unreadable (as opposed to missing) settings file is never
 overwritten: the object runs on defaults, blocks saves and retries the read on each save,
 then merges the file's values under the changes made meanwhile.
+
+### `i18n.py`, `formats.py`, `casing.py`
+```python
+OFFERED: tuple[str, ...]                     # the languages Windows' language or the setting may pick
+class Locale:                                # frozen: setting, language, system, format (a tag), clock (12 | 24), offered
+class LocaleSource:                          # __call__() -> Locale: the setting, then Windows (an injected reader)
+app_catalog(language) -> Catalog             # Catalog.text(key, values), .lookup(key): the text and its own language
+formats.number / percent / money / clock / weekday / duration (..., locale)
+casing.upper / lower / capitalize (text, lang)
+```
+The catalogs are `webui/i18n/<lang>.json`; a key a language lacks shows English's text, and the lookup says so. Every
+text a person sees is a key, but names and data. Data-layer modules hold codes and values, never words for the screen: `data/alerts.py` takes
+a `locale_provider` and reads the catalog, and `data/details.py` keeps the one English wording the agent modes carry.
+The agent modes, `state.json` and the logs are English in every language and read no catalog. Nothing
+reads the process locale. The rules, the page's side and the tests: `UI_ARCHITECTURE.md`, "Languages".
 
 ### `data/pricing.py` + `pricing.json`
 ```python

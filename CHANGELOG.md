@@ -5,9 +5,24 @@ All notable changes to Claude Usage Monitor. Format follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Added
+- **The app speaks French, Spanish and Turkish**: the widgets, the tray, the notifications, the dashboard, Setup and the uninstaller. It follows the Windows display language, so **if your Windows is in one of these languages, the app will be too after this update**. Settings → Widgets & display → Language picks another, English included. The texts are first drafts: if something reads wrong, please report it ([#107](https://github.com/Godimas101/claude-usage-monitor/issues/107)).
+- In those languages, numbers, dates and money follow the Windows regional format when it is of the same language, and times follow Windows' 12- or 24-hour clock. English keeps its US formats ([#91](https://github.com/Godimas101/claude-usage-monitor/issues/91)).
+- Changing the language opens the dashboard again in the new one and asks whether to keep it. Without an answer within 15 seconds it goes back ([#115](https://github.com/Godimas101/claude-usage-monitor/issues/115)).
+- The update banner shows a running update on every page the way Settings does, whoever started it ([#114](https://github.com/Godimas101/claude-usage-monitor/issues/114)).
 - Settings → System shows an update as it goes, in your theme's own style: the download, the check and the restart as three steps, a bar that fills with how much has arrived ("4.2 of 21.0 MB") and a line that says what is happening. If the download stalls or stops, it says so, and why ([#58](https://github.com/Godimas101/claude-usage-monitor/issues/58)).
 
+### Changed
+- On Settings, the line that says a change was saved stays in view at the bottom of the window, and clears itself after a few seconds. It used to sit at the foot of the page, usually out of sight ([#123](https://github.com/Godimas101/claude-usage-monitor/issues/123)).
+
 ### Fixed
+- **Reduce motion** now also stops what still moved under the pointer: cards, tiles, sidebar links and buttons on Gates, and the sidebar links on Nostromo ([#120](https://github.com/Godimas101/claude-usage-monitor/issues/120)).
+- The dashboard no longer loses a font as its window opens. Now and then one got lost on the way, and Night City's labels showed in another font ([#125](https://github.com/Godimas101/claude-usage-monitor/issues/125)).
+- After **Refresh**, figures that could not be fetched again say how old they are. They said they were from 1970 ([#116](https://github.com/Godimas101/claude-usage-monitor/issues/116)).
+- On Overview, the line beside a card's title moves under it when there is no room, in place of being cut to a few letters ([#118](https://github.com/Godimas101/claude-usage-monitor/issues/118)).
+- On the Nostromo theme, the weekly limit cards no longer cut their reset time and countdown in a narrow window ([#117](https://github.com/Godimas101/claude-usage-monitor/issues/117)).
+- On History, the big token counter no longer runs over the comparison beside it in a narrow window ([#122](https://github.com/Godimas101/claude-usage-monitor/issues/122)).
+- On the Night City theme, the sidebar no longer shows a sideways scrollbar in a short window ([#124](https://github.com/Godimas101/claude-usage-monitor/issues/124)).
+- **Resume now** also releases a Claude session that started waiting just before you pressed it ([#113](https://github.com/Godimas101/claude-usage-monitor/issues/113)).
 - On the Gates theme, the Settings card Data and plan now has its icon, as the theme always meant it to. The icons follow the cards, not their titles ([#90](https://github.com/Godimas101/claude-usage-monitor/issues/90)).
 - The dashboard keeps its choices (the Cost and Efficiency windows, the folder grouping and the chart metrics) after its window closes and when the monitor restarts or updates. Before, they were lost each time: the dashboard window keeps nothing once it closes, and in the browser the storage was tied to a port that changes each run ([#54](https://github.com/Godimas101/claude-usage-monitor/issues/54)).
 - After Claude turns a sign-in down with HTTP 403, the dashboard's help and the widgets on every theme now say to run `/login` in Claude Code, not to send it a message, and the README's troubleshooting table has a row for it ([#55](https://github.com/Godimas101/claude-usage-monitor/issues/55)).

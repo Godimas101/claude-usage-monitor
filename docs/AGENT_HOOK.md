@@ -10,7 +10,7 @@ least every 15 minutes. None of them makes a model request of its own, and they 
 the small files under [Privacy](#privacy) and the usage guard's **Install** and **Remove**, which change
 Claude Code's settings file and its MCP tool list. What they
 return joins the conversation (about 100 tokens for the hook line, a few hundred for a tool call),
-and none of them shows the sign-in token.
+and none of them shows the sign-in token. They speak English, whatever language the app is set to.
 
 | Way in | What it does | Set up with |
 |---|---|---|

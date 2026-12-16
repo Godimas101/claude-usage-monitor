@@ -30,6 +30,7 @@ assignees: Godimas101
 ## Environment
 
 - **App version:** <!-- Settings → About, or the release tag -->
+- **App language:** <!-- English / French / Spanish / Turkish (Settings → Widgets & display → Language) -->
 - **Windows:** <!-- 10 / 11 -->
 - **Installed from:** <!-- installer / from source -->
 
