@@ -842,3 +842,5 @@ html[data-reduce-motion="1"][data-g-swatches] .nm-variants .nm-btn:active::befor
 /* #100, Settings: a colour button's word (each button 86 px wide in a row of seven) wraps to a second line inside its button,
    never cut, even where the pseudo-locale's fit: a real word can be longer */
 :root:not(:lang(en)) .nm-variants .nm-btn { white-space: normal; overflow-wrap: anywhere; text-align: center; }
+/* Turkish's output tokens are two characters longer ("216,2 Mn"): the line wraps before the report lands, not when (#108) */
+:root:lang(tr) .nm-card .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: 8ch; }

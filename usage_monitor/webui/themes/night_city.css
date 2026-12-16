@@ -901,6 +901,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    English, so English keeps its one-line layout, its own ellipses included. */
 /* a nav tab wraps to a second line and grows; it is never cut */
 :root:not(:lang(en)) .nm-menu a { white-space: normal; overflow-wrap: break-word; height: auto; min-height: 34px; padding-top: 6px; padding-bottom: 6px; line-height: 1.15; }
+/* one word longer than the tab cannot wrap: Spanish's "Configuración" ran 5 to 8 px into the tab's padding (#108), so its
+   tabs are tracked closer (.14em elsewhere), which leaves it about 2 px while the sidebar's scrollbar shows */
+:root:lang(es) .nm-menu a { letter-spacing: .09em; }
 @media (max-width: 800px) { :root:not(:lang(en)) #data-age { display: none; } }
 :root:not(:lang(en)) .nm-uplink { white-space: normal; }
 :root:not(:lang(en)) .nm-cur { margin-right: 4px; }          /* the slanted cursor stays inside the heading's box */
@@ -965,3 +968,5 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root:not(:lang(en)) :is(.nm-callout, .nm-error) { overflow-wrap: break-word; }
 /* #100: the sign-in help's heading wraps (a banner's heading keeps one line in English), even where the pseudo-locale's fits */
 :root:not(:lang(en)) .nm-help > b { white-space: normal; overflow-wrap: break-word; }
+/* Turkish's output tokens are two characters longer ("216,2 Mn"): the line wraps before the report lands, not when (#108) */
+:root:lang(tr) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: 7ch; }

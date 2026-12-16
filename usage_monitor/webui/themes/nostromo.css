@@ -739,3 +739,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* #100, the sign-in help: its column sizes a paragraph and the steps to their longest word, so a word wider than the box
    took the box's padding and border; they keep English's 90ch at most, never wider than the box, and that word breaks */
 :root:not(:lang(en)) .nm-help :is(p, ol) { max-width: min(90ch, 100%); overflow-wrap: break-word; }
+/* Turkish's output tokens are two characters longer ("216,2 Mn"), and its line is so full in a 720 px window that the
+   figures' letter-spacing (.02em a character) counts too: the line wraps before the report lands, not when (#108) */
+:root:lang(tr) .nm-odo-facts b[data-pending] { min-width: calc(6ch + .12em); }
+:root:lang(tr) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: calc(8ch + .16em); }
+:root:lang(tr) .nm-odo-facts > span:last-child b[data-pending] { min-width: calc(3ch + .06em); }

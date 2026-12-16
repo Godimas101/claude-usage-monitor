@@ -638,8 +638,8 @@ def test_only_edgerun_draws_the_time_left_bar() -> None:
 
 def test_the_longer_words_rules_hold_only_outside_english() -> None:
     """#98's owner question 1: outside English a line longer than its room wraps. Each theme sheet ends with its block of those
-    rules, and every rule in it (in a media query too) is held to a page whose language is not English, so English's layout
-    cannot change; no other rule of the sheet names a language."""
+    rules, and every rule in it (in a media query too) is held to a page whose language is not English, or to one language
+    of the app's that is not (#108), so English's layout cannot change; no other rule of the sheet names a language."""
 
     def top_level(prelude: str) -> list[str]:                 # a selector list split at its own commas, not :is()'s
         parts, depth, start = [], 0, 0
@@ -658,7 +658,8 @@ def test_the_longer_words_rules_hold_only_outside_english() -> None:
         selectors = [part for prelude in re.findall(r"([^{}]+)\{", block) if not prelude.strip().startswith("@media")
                      for part in top_level(prelude.strip())]
         assert selectors, theme_id
-        stray = [part for part in selectors if not part.startswith(":root:not(:lang(en)) ")]
+        outside = (":root:not(:lang(en)) ", *(f":root:lang({language}) " for language in i18n.LANGUAGES if language != i18n.DEFAULT))
+        stray = [part for part in selectors if not part.startswith(outside)]
         assert not stray, (theme_id, stray)
 
 
