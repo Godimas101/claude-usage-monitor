@@ -15,7 +15,7 @@
 //   --data <dir>        where the dev servers keep their settings (default: a new temp folder)
 //   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default ("none": no routed or live run)
 //   --states a,b        the states to show (default: all of STATES below; "none": none)
-//   --langs a,b         the languages shot at a narrow width as well (default fr,pseudo; "none" skips them)
+//   --langs a,b         the languages shot at a narrow width as well (default fr,es,tr,pseudo; "none" skips them)
 //   --narrow <px>       that width (default 640)
 //   --skip-live         leave out the live runs of the demo
 //   --skip-variants     leave out the pass over every variant (step 4)
@@ -80,7 +80,7 @@ const REPO = path.resolve(opt('repo', path.join(__dirname, '..', '..')));
 const OUT = path.resolve(opt('out', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-probe-')));
 const DATA = path.resolve(opt('data', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-data-')));
 const LOOKS = opt('looks', 'nostromo,night_city,edgerun,gates-dark,gates-light').split(',').filter((l) => l && l !== 'none');
-const LANGS = opt('langs', 'fr,pseudo').split(',').filter((l) => l && l !== 'none');
+const LANGS = opt('langs', 'fr,es,tr,pseudo').split(',').filter((l) => l && l !== 'none');
 const NARROW = +opt('narrow', '640');
 const SKIP_LIVE = args.includes('--skip-live');
 const SAID_ONLY = args.includes('--said-only');

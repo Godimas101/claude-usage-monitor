@@ -19,7 +19,8 @@
 //   --port <n>          the port each dev server takes, one at a time (default 0: any free port; one of your own where
 //                       other runs share the machine)
 //   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default
-//   --langs a,b         en,pseudo,fr by default: the languages the widths step runs in
+//   --langs a,b         en,pseudo,fr,es,tr by default: the languages the steps run in (the trial step has its own,
+//                       TRIAL_CASES)
 //   --sizes a,b         the windows, as WxH (default 1200x780,1060x640,720x480; the page is 16 x 39 px smaller, as in WebView2)
 //   --scenarios a,b     the dev server's scenarios the widths step shows (default normal,warning,critical,stale)
 //   --routed a,b        the states the probe makes by answering the page itself (default status-offline,link-lost,
@@ -349,10 +350,9 @@
 //           figure and, at 1060 x 640, the plan's rows (factsNormalLook, #117's review).
 //
 // #115 adds the language trial's prompt (its own step, run by default and with --steps trial; its own dev servers, one a
-// language, each with a demo trial: ui/devserver.py's make_server(language_trial=, trial_countdown_s=600, trial_catalogs=)):
-//   trial   Settings in every look, in English (the previous language French, with made-up words: TRIAL_WORDS, never
-//           fr.json's), the pseudo-locale and French (the previous language English; the page's French catalog answered with
-//           TRIAL_WORDS added), with motion and with reduced motion, at each size: the prompt inside the window, nothing in it
+// language, each with a demo trial: ui/devserver.py's make_server(language_trial=, trial_countdown_s=600)):
+//   trial   Settings in every look, in each of TRIAL_CASES (the page's language and the previous one, each in its catalog's own
+//           words since #108), with motion and with reduced motion, at each size: the prompt inside the window, nothing in it
 //           wider or taller than its box, no words over words, each button's lines inside it (trialChecks(), page_checks.js,
 //           which the real-web-view tests evaluate too), and so again with each button's first line written long
 //           (TRIAL_STRESS: the buttons wrap and grow inside the box); two halves, the previous one in its language, each
@@ -383,7 +383,7 @@ const REPO = path.resolve(opt('repo', path.join(__dirname, '..', '..')));
 const OUT = path.resolve(opt('out', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-page-probe-')));
 const DATA = path.resolve(opt('data', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-page-data-')));
 const LOOKS = list('looks', 'nostromo,night_city,edgerun,gates-dark,gates-light');
-const LANGS = list('langs', 'en,pseudo,fr');
+const LANGS = list('langs', 'en,pseudo,fr,es,tr');
 const SIZES = list('sizes', '1200x780,1060x640,720x480').map((s) => s.split('x').map(Number));
 const SCENARIOS = list('scenarios', 'normal,warning,critical,stale');
 const ROUTED = list('routed', 'status-offline,link-lost,reports-failed,reports-stale');
@@ -4310,31 +4310,18 @@ async function pinFoot(browser, server, lang, look) {
 
 // ── step trial: the language trial's prompt (#115) ─────────────────────────────────────────────────────────────────────
 
-// Made-up words of the prompt in French (never fr.json's): the previous language's in the English case (the trial's view, from
-// the dev server's trial_catalogs) and the page's own in the French case (its catalog script answered with them added).
-const TRIAL_WORDS = {
-  'language.trial.title': 'Garder cette langue ?',
-  'language.trial.body': { one: 'Retour au {language} dans {count} seconde.', other: 'Retour au {language} dans {count} secondes.' },
-  'language.trial.keep': 'Garder',
-  'language.trial.revert': 'Revenir',
-  'settings.language.system': 'Langue du système ({language})',
-};
-// Each case: the page's language, the trial's previous language, and whether the previous one takes TRIAL_WORDS.
-const TRIAL_CASES = [['en', 'fr', true], ['pseudo', 'en', false], ['fr', 'en', false]];
+// Each case: the page's language and the trial's previous language. Each language the app has words for is asked in, and is
+// the one to go back to (the same cases as tests/test_server.py's TRIAL_PREVIOUS).
+const TRIAL_CASES = [['en', 'fr'], ['pseudo', 'en'], ['fr', 'es'], ['es', 'tr'], ['tr', 'en']];
 const TRIAL_CAPS = ['nostromo', 'night_city', 'edgerun'];
 const TRIAL_SERVE = [
-  'import json, sys, threading',
+  'import sys, threading',
   'from datetime import datetime',
-  'from usage_monitor import i18n',
   'from usage_monitor.ui import devserver',
-  'lang, previous, words, moment, port = sys.argv[1:6]',
+  'lang, previous, moment, port = sys.argv[1:5]',
   'now = datetime.fromisoformat(moment.replace("Z", "+00:00"))',
-  'words = json.loads(words)',
-  'english = i18n.load_catalog(i18n.DEFAULT).english()',
-  'def catalogs(language):',
-  '    return i18n.Catalog(language, words, english) if words and language == previous else i18n.app_catalog(language)',
   'server, settings = devserver.make_server("normal", int(port), lang=lang, warm=True, clock=lambda: now, language_trial=previous,',
-  '                                         trial_countdown_s=600, trial_catalogs=catalogs)',
+  '                                         trial_countdown_s=600)',
   'server.start()',
   'print("devserver url=" + server.url, flush=True)',
   'try:',
@@ -4344,14 +4331,14 @@ const TRIAL_SERVE = [
   '    settings.close()',
 ].join(String.fromCharCode(10));
 
-/* A dev server for a trial case: the page in lang, a demo trial from previous (its words TRIAL_WORDS when asked). */
-function startTrialServer(lang, previous, words) {
+/* A dev server for a trial case: the page in lang, a demo trial from previous. */
+function startTrialServer(lang, previous) {
   return new Promise((resolve, reject) => {
     const data = path.join(DATA, 'trial-' + (++serial));
     fs.mkdirSync(data, { recursive: true });
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
     delete env.USAGE_MONITOR_OFFER;                      // #115: a shell's dev offer would add Settings' Language row
-    const child = spawn(process.env.PYTHON || 'python', ['-c', TRIAL_SERVE, lang, previous, JSON.stringify(words ? TRIAL_WORDS : {}), MOMENT, PORT],
+    const child = spawn(process.env.PYTHON || 'python', ['-c', TRIAL_SERVE, lang, previous, MOMENT, PORT],
       { cwd: REPO, env, windowsHide: true });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('trial dev server did not print its address: ' + buf)); }, 90000);
@@ -4366,9 +4353,8 @@ function startTrialServer(lang, previous, words) {
 }
 
 /* The page's routes for a trial view: keep and revert answered here and recorded (the trial stays for the next view), shown
- * and hidden passed to the server (#115's F5: its trial must see them); in the French case the page's catalog with
- * TRIAL_WORDS added. */
-function trialRoutes(lang, said) {
+ * and hidden passed to the server (#115's F5: its trial must see them). */
+function trialRoutes(said) {
   return async (page) => {
     await page.route('**/api/language/trial', async (route) => {
       let body = {};
@@ -4380,13 +4366,6 @@ function trialRoutes(lang, said) {
         await route.continue();
       }
     });
-    if (lang === 'fr') {
-      await page.route('**/static/i18n/fr.js', async (route) => {
-        const response = await route.fetch();
-        const add = 'window.MonitorI18n.strings = Object.assign({}, window.MonitorI18n.strings, ' + JSON.stringify(TRIAL_WORDS) + ');';
-        await route.fulfill({ response, body: (await response.text()) + String.fromCharCode(10) + add });
-      });
-    }
   };
 }
 
@@ -4420,7 +4399,7 @@ const TRIAL_KEYS = {
   ' ': { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32, text: ' ' },
   Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27, text: '' },
 };
-const TRIAL_SECOND_KEY = { en: 'Enter', pseudo: ' ', fr: 'Escape' };
+const TRIAL_SECOND_KEY = { en: 'Enter', pseudo: ' ', fr: 'Escape', es: 'Enter', tr: ' ' };
 const TRIAL_CHAR_GAP_MS = 10;                                  // the first key's char after its keydown
 
 /* One part of a key (rawKeyDown, char or keyUp) through the DevTools protocol. Esc has no char. */
@@ -4438,7 +4417,7 @@ async function trialKeyPart(cdp, name, part) {
 async function trialView(browser, server, look, lang, previous, reduced) {
   const at = `trial/${lang}/${look}/${reduced ? 'reduced' : 'motion'}`;
   const said = [];
-  const { context, page, errors } = await openPage(browser, server, look, 'settings', { size: SIZES[0], reduced, wait: false, routes: trialRoutes(lang, said) });
+  const { context, page, errors } = await openPage(browser, server, look, 'settings', { size: SIZES[0], reduced, wait: false, routes: trialRoutes(said) });
   const views = [];
   try {
     const t0 = Date.now();
@@ -4502,8 +4481,8 @@ async function trialView(browser, server, look, lang, previous, reduced) {
 
 /* The step: each case's dev server, each look, with motion and reduced. */
 async function trialStep(browser, t0) {
-  for (const [lang, previous, words] of TRIAL_CASES) {
-    const server = await startTrialServer(lang, previous, words);
+  for (const [lang, previous] of TRIAL_CASES) {
+    const server = await startTrialServer(lang, previous);
     try {
       for (const look of LOOKS) {
         for (const reduced of [false, true]) { await trialView(browser, server, look, lang, previous, reduced); }

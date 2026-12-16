@@ -751,18 +751,17 @@ def paced_trial_clock(countdown_s: float) -> tuple[Callable[[], float], Callable
             lambda delay, fn: trials.timer(delay * scale, fn))
 
 
-def demo_trial(settings: Settings, source: i18n.LocaleSource, previous: str, *, countdown_s: float | None = None,
-               catalogs: Callable[[str], i18n.Catalog] | None = None) -> trials.LanguageTrial:
+def demo_trial(settings: Settings, source: i18n.LocaleSource, previous: str, *,
+               countdown_s: float | None = None) -> trials.LanguageTrial:
     """The dev server's made-up language trial (--language-trial): from ``previous`` (a catalog language, in its own base
-    format and clock) to System default, which shows the dev server's language; waiting for its prompt. ``catalogs`` gives
-    the previous language's words (default: the shipped catalogs), ``countdown_s`` the countdown's real length.
-    ValueError for a language that is no catalog's."""
+    format and clock) to System default, which shows the dev server's language; waiting for its prompt. ``countdown_s`` is
+    the countdown's real length. ValueError for a language that is no catalog's."""
     if previous not in i18n.LANGUAGES:
         raise ValueError(f"no such language: {previous!r} (one of {', '.join(i18n.LANGUAGES)})")
     paced = {} if countdown_s is None else dict(zip(("clock", "schedule"), paced_trial_clock(countdown_s)))
     before = i18n.dev_locale(previous)
     trial = trials.LanguageTrial(settings, locale_for=lambda value: before if value == previous else source.for_setting(value),
-                                 catalogs=catalogs, **paced)
+                                 **paced)
     trial.demo(previous)
     return trial
 
@@ -771,8 +770,8 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
                 theme: str | None = None, lang: str | None = None, warm: bool = False,
                 clock: Callable[[], datetime] | None = None,
                 update_demo: UpdateDemo | str | None = None,
-                live_supporters: bool = False, language_trial: str | None = None, trial_countdown_s: float | None = None,
-                trial_catalogs: Callable[[str], i18n.Catalog] | None = None) -> tuple[ApiServer, Settings]:
+                live_supporters: bool = False, language_trial: str | None = None, trial_countdown_s: float | None = None
+                ) -> tuple[ApiServer, Settings]:
     """A configured ApiServer for ``scenario``. Not started; the caller runs start()/stop().
 
     ``db`` is the usage database the statistics read (a copy; see the module docstring); without it a
@@ -786,7 +785,7 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
     from its made-up run; without it there is no update and no update status.
     ``live_supporters`` fetches About's supporters list from GitHub, as the app does; without it About shows
     DEV_SUPPORTERS, so a server a test or a probe builds never leaves 127.0.0.1 (#121).
-    ``language_trial`` (#115) starts demo_trial from that language, with ``trial_countdown_s`` and ``trial_catalogs``;
+    ``language_trial`` (#115) starts demo_trial from that language, with ``trial_countdown_s``;
     ValueError for a language that is no catalog's. USAGE_MONITOR_OFFER counts here, as in a dev instance.
     """
     if lang is not None and lang not in i18n.DEV_LANGUAGES:
@@ -850,7 +849,7 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
         setup_cb=dev_setup(folder),
         locale_provider=source,
         trial=None if language_trial is None else demo_trial(settings, source, language_trial,
-                                                              countdown_s=trial_countdown_s, catalogs=trial_catalogs),
+                                                              countdown_s=trial_countdown_s),
     )
     try:
         if theme:

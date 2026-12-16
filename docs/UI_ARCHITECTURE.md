@@ -1042,7 +1042,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   the widgets draw something that depends on the language): `build_model(..., locale=)` fills `WidgetModel.locale`,
   English by default, and the app passes `MonitorApp.locale()`. A locale change redraws, since the frame caches key on
   the model. `dump.sample_model`, `dump.dump_frames` and `tests/frame_digests.digests` take the locale as an argument;
-  the golden frames are drawn in English. Nothing under `render/` (or `tests/frame_digests.py`) may reach
+  the golden frames are drawn in English, and in a record of their own (#108) each theme's first variant in French, Spanish
+  and Turkish. Nothing under `render/` (or `tests/frame_digests.py`) may reach
   `LocaleSource` or the Windows calls, and one eighth of the golden frames, drawn on a French Windows (fr-CA format,
   24-hour clock) with French offered and a dev instance asking for French, give the same digests as drawn plain
   (`tests/test_i18n.py` checks both). `main.py --dump-frames <dir> --lang <id>` builds its locale in `main.py`
@@ -1413,8 +1414,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   In a real browser, `tests/browser/page_probe.js` (Playwright for node with an installed Chromium, not part of pytest)
   is the headless stand-in for the real-web-view tests below. It runs dev servers of its own on 127.0.0.1 with throwaway
   settings and `make_server`'s made-up supporters list, their clock and the page's held at the record's moment, the page
-  in UTC. Its steps: widths (Overview and
-  Limits in English, the pseudo-locale and French, every look, the normal, warning, critical and stale scenarios and four
+  in UTC. Its steps run in English, the pseudo-locale and each language the app has (`--langs`; the window tests'
+  `PAGE_LANGS` are the same, #108), but the ones that hold a record of English: widths (Overview and
+  Limits, every look, the normal, warning, critical and stale scenarios and four
   states it answers itself, in 1200 x 780, 1060 x 640 and 720 x 480 windows), clip (the clip test's measure at its four
   sizes, in every language the run is given since #104's a0, the plan's price as the page's formats write it), header (every language and look, each link word, the lost link too, at page
   widths from 704 to 1184 px: the bar's one row never runs past the window, Refresh stays inside it, nothing in the bar is
@@ -1440,8 +1442,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   card's note written wider than its card (`metaStress()`: it moves under its title, wraps inside the card, is never cut and
   leaves the title's lines as they were). On the Overview, in every language, look, state and size, and in the normal
   scenario at every window width from 1000 to 1200 px 10 apart (`FACTS_WIDTHS`, 640 px tall: #117's critic, finding 1), it
-  reads each limit card at its widest (`factsStress()`: critical, 100 %, the week's widest reset time at 22:59, the "ahead
-  of pace" chip; `judgeFacts`): its facts and chip inside the card, at least 2 px off the figure's box (its critical
+  reads each limit card at its widest (`factsStress()`: critical, 100 %, the week's widest reset time at 22:59, a chip
+  with the widest of the language's six pace words, since #108; `judgeFacts`): its facts and chip inside the card, at least 2 px off the figure's box (its critical
   highlight), the chip's word on one line in its frame, the card not cutting its content. An element cut with
   an ellipsis counts as cut once its words run past its content box by more than Chromium's 1/64 px layout unit, which
   whole-px scroll widths do not show under about 1 px (`measure()` gives such a cut's `by` to 0.1 px). In English every
@@ -1458,7 +1460,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   Chromium at a device pixel ratio of 1 (WebView2 at 125 or 150 % display scaling rounds text widths otherwise), and the
   daily chart's axis may draw a date fewer than the small DOM's (a note, not a failure).
   #122's odometer step (`--steps odometer`, not a default step) reads History's odometer row (`odometer()`) in every
-  look, in English, the pseudo-locale and French, every 10 px from 720 to 1200 px wide (640 px tall) and in the default
+  look and language, every 10 px from 720 to 1200 px wide (640 px tall) and in the default
   and narrow windows once the report has landed, and from 1000 px up and in those two windows before it lands too, and
   fails: the comparison beside the odometer in a narrow window, or below it in a wider one but with a long total
   (`ODO_LONG`); the digits past their box or over the comparison's words, or the odometer's box into the comparison's,
@@ -1497,12 +1499,12 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   (.04 em) and Night City's decode can sit a figure the other way for the moment they draw, within about 2 px of a
   width where the tiles or the plan change place; English's own rare amounts (`$99,950` to `$999,949`) are wider in
   every language and stack too. `test_the_cost_figures_have_room_at_every_width_in_the_real_web_view` judges the same
-  readings in WebView2 in the pseudo-locale and French (#108 adds Spanish and Turkish there; the stand-in's `COST_LANGS` holds all five), and
+  readings in WebView2 in the pseudo-locale, French, Spanish and Turkish (the stand-in's `COST_LANGS` adds English), and
   the rest of the Overview by the overflow rules, less the one overflow it found that #112 did not make
   (`COST_OVERVIEW_KNOWN`: in Gates the pseudo-locale's "Where the week went" title, up to 5.7 px past its card at 1017
-  to 1030 x 640, the same with a0's theme sheets; noted on #108).
+  to 1030 x 640, the same with a0's theme sheets; no language the app has reaches it, so it stays as it is, #108).
   #124's sidebar step (`--steps sidebar`, not a default step) reads every look's sidebar on the Overview (`sidebar()`) in
-  English, the pseudo-locale and French, in the narrow window and in 1017, 1060 and 1200 px wide windows 480 to 780 px
+  every language, in the narrow window and in 1017, 1060 and 1200 px wide windows 480 to 780 px
   tall, in this browser and in one launched without `--hide-scrollbars`, whose scrollbars take room as WebView2's do
   (checked first to draw them). It fails: the sidebar wider inside than its inner width or a sideways scrollbar; a column
   sidebar taller than its box with no scrollbar; its end out of reach; a tab's words on two lines in English, three
@@ -1528,8 +1530,8 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   review `chips()` there too, each chip held by `chip_problems` to the stand-in's rules: its ink clear of a 1 px frame,
   its frame inside its card, and outside English its word on one line; since #117 on the Overview `factsStress()` too,
   held by `facts_problems` as the stand-in's `judgeFacts` holds it, in every language);
-  `test_the_overview_limit_facts_make_room_at_every_width_in_the_real_web_view` (#117: every look, English and the
-  pseudo-locale, `factsStress()` at `FACTS_SIZES`, 1000 to 1200 px 10 apart, 640 px tall: the critic's finding 1 in the
+  `test_the_overview_limit_facts_make_room_at_every_width_in_the_real_web_view` (#117: every look and
+  language, `factsStress()` at `FACTS_SIZES`, 1000 to 1200 px 10 apart, 640 px tall: the critic's finding 1 in the
   user's display scaling and scrollbar gutter);
   `test_css_capitals_read_as_todays_english_in_the_real_web_view` (the header, the sidebar and the headings against the
   page-words record, the CSS capitals, and #97's update texts, which #97 left to #98); and
@@ -1647,7 +1649,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   English scan's dashboard half also judges the words sheet and the boots in the pseudo-locale (`theme_words_english`).
   The stand-in's `words` step (`page_checks.js`: `catchBoot()` before the page's scripts keeps the boot at its record's
   frame, `bootCaught()`; `wordHosts()` measures each CSS word drawn; `readWords()` reads a record's words on their hosts,
-  or ones made for the reading) plays each look's boot at the three windows in English, the pseudo-locale and French
+  or ones made for the reading) plays each look's boot at the three windows in every language
   (every word element inside its room; in English the record's words), and shows the CSS words in the warning and
   critical scenarios (Overview and Limits), on Settings, a field's error (`forms:field-cap-high`), the charts held before
   their reports and the update banner (each word inside its room and box, a chip or a plate on one line, in English the
@@ -1655,7 +1657,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   writes the three themes' saved lines too (`STATUS_LINES`), and Gates' calendar legend is held to its catalog's words.
   The real-web-view tests gain `test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view` (every look: the
   boot against its record, caught by a script of the served copy, `held_webui(catch_boot=True)`; each CSS word as drawn),
-  `test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view` (every look in English, the pseudo-locale and French,
+  `test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view` (every look in every language,
   French's chips two made-up words each: the boot and the CSS words at the three windows, `words_problems`),
   `test_gates_chart_tooltips_read_as_today_in_the_real_web_view` (every chart item hovered: the tooltip shows the item's
   tip, a dated one its label in Gates' case) and `test_a_french_gates_page_reads_in_one_case_in_the_real_web_view` (no
@@ -1684,7 +1686,7 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   `test_no_pointer_state_raises_anything_over_the_status_line`) and, under node with a made-up clock (`webui_checks.js`'s
   `statusClear`), the clear, its restart, its waits, its silence for a screen reader, the end on leaving Settings and
   `--pin-h`. The real-web-view tests gain `test_settings_status_line_stays_in_view_in_the_real_web_view` (every look in
-  English, the pseudo-locale and French, at the machine's display scaling: the same readings, Tab done by `focus()`, which
+  every language, at the machine's display scaling: the same readings, Tab done by `focus()`, which
   scrolls as Tab does, then the held clock moved on until the line clears; `status_pin_problems`, which
   `test_the_status_pin_judge_finds_a_line_out_of_view` holds without a window). #123's review adds the stand-in's `pin-foot`
   step (run by `--steps pin`, or alone): in every look and language at 1200 x 780 and 720 x 480, a switch at `#main`'s
@@ -1719,8 +1721,9 @@ holds the rule; the localization tickets (#86 to #109) fill the catalogs and mov
   the reload rule; `test_webui.py`). The English scan's `language-trial` pass shows a trial from English on the Overview
   and Settings and reads the prompt apart; `english_left.trial_previous_problems` holds its previous half and each
   button's second line to en.json's words, which the scan skips (`lang="en"`). The stand-in's `trial` step (dev servers
-  with `make_server(language_trial=...)`, made-up French words `TRIAL_WORDS`) measures the prompt in every look, in
-  English, the pseudo-locale and French, with motion and without, at the three windows (`trialChecks()`, and
+  with `make_server(language_trial=...)`) measures the prompt in every look, in every language, each with another behind
+  it (`TRIAL_CASES`, the window tests' `TRIAL_PREVIOUS`: every language is asked in and gone back to, in its catalog's
+  words, #108), with motion and without, at the three windows (`trialChecks()`, and
   `trialChecks(TRIAL_STRESS)` with each button's first line written long), presses Enter during the opening (nothing is
   sent) and Esc or Enter after. In WebView2 (`_TRIAL_PROBE`): `test_the_language_prompt_overflows_nothing_in_the_real_web_view`
   (the same measures), `test_the_language_prompt_waits_for_the_opening_in_the_real_web_view` (no read finds the prompt
@@ -1994,7 +1997,7 @@ with its locale source's `for_setting` (none: no trial, so a fixed test locale b
   app opens the dashboard again the usual way), `window_closed` (back, no reopen). A second change during a trial keeps the first `previous`;
   choosing what `previous` showed ends it. Every reopen callback carries the trial's id; a stale one changes nothing.
 - **Dev:** `devserver --language-trial PREVIOUS [--trial-countdown S]` (`make_server(..., language_trial=,
-  trial_countdown_s=, trial_catalogs=)`): a demo trial from PREVIOUS to the page's language, `showing` at once, no show
+  trial_countdown_s=)`): a demo trial from PREVIOUS to the page's language, `showing` at once, no show
   limit, nothing reopened; S stretches the trial's own timer (the page counts real seconds between states and each
   state sets its number again, so a paced demo's number keeps falling back toward 15). `USAGE_MONITOR_OFFER` ("Languages").
 
@@ -2225,7 +2228,8 @@ default browser instead, and the exit code says so (below).
   sheet), and its column is never narrower than its digits (`minmax(min-content, 1.7fr)`), so the ten-digit placeholder
   and a total of up to twelve digits take the same column. A placeholder's figure in the facts under the odometer is
   as wide as a real one of about six characters (`.nm-odo-facts b[data-pending]`: 6ch in `nostromo` and `gates`, whose
-  figures are monospaced, 5ch in `night_city`; the active days' 3ch), so with the dev server's figures ("41,911",
+  figures are monospaced, 5ch in `night_city`; the active days' 3ch; two more for Turkish's output tokens, `216,2 Mn`,
+  #108), so with the dev server's figures ("41,911",
   "216.2M", "$8,842", "233") the facts take as many lines before the report lands as after, and nothing moves at landing
   in any look, language or window the odometer step reads (before #122, in English, the facts moved the odometer half a
   line, or grew a one-column card, from 1130 px and at 720 x 480 in `night_city` and `edgerun`, from 1080 px in `gates`,
@@ -2433,7 +2437,9 @@ default browser instead, and the exit code says so (below).
   stays below; the end label and the "Projected end" fact read the same value, so they cannot disagree. Scoped limits use the
   same function.
 - Fonts are bundled under `webui/fonts/` (OFL) — no network requests at runtime.
-- **Text is measured, not guessed.** `charts.js` asks the page how wide a run of text is (a probe `<text>`
+- **Text is measured, not guessed.** Once a web font of the look has loaded, every chart is built again and one that comes
+  out otherwise is replaced (`hydrateCharts(main, true)`, #108): one drawn before its font came had the stand-in font's
+  widths. `charts.js` asks the page how wide a run of text is (a probe `<text>`
   element; answers are cached and `MonitorCharts.refresh()` clears them when the font or size changes), so a bar
   chart's label column and the value text beside its bar fit the real font of any theme. A label that does not
   fit is cut in the middle with an ellipsis (`fitLabel`), so folders that differ at the end still differ. Since #99 the

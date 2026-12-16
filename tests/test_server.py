@@ -42,7 +42,7 @@ from typing import Any
 import pytest
 
 import net_guard
-from usage_monitor import i18n
+from usage_monitor import casing, i18n
 from usage_monitor.agent import guard as agent_guard
 from usage_monitor.agent import sessions as agent_sessions
 from usage_monitor.agent import setup as agent_setup
@@ -5792,13 +5792,20 @@ except Exception as exc:
 """
 
 
+# The languages the page is drawn in by the real-web-view tests: English, the pseudo-locale and each language of the app's
+# (#108; the headless stand-in's default --langs).
+PAGE_LANGS = ["en", "pseudo", *(language for language in i18n.LANGUAGES if language != i18n.DEFAULT)]
+
+
 def plan_lines(lang: str) -> list[str]:
     """The cost card's plan block in ``lang`` for the dev server's plan (Max 5x at $100 a month), as the clip test reads it
-    (upper-cased): the catalog's overview.cost.your_plan and overview.cost.plan_price, the name in the page's capitals and the
-    price in English's shape (the pseudo-locale writes English's, #91)."""
+    (in the language's capitals): the catalog's overview.cost.your_plan and overview.cost.plan_price, the name in the page's
+    capitals and the price as the language's own format writes it (fr-FR and es-ES: "100 $" with a no-break space; the
+    pseudo-locale writes English's, #91)."""
     catalog = i18n.load_catalog(lang)
-    return [str(catalog.text("overview.cost.your_plan")).upper(),
-            i18n.fill(str(catalog.text("overview.cost.plan_price")), {"plan": "MAX 5X", "price": "$100"}).upper()]
+    price = {"fr": "100\u00a0$", "es": "100\u00a0$"}.get(lang, "$100")
+    return [casing.upper(str(catalog.text("overview.cost.your_plan")), lang),
+            casing.upper(i18n.fill(str(catalog.text("overview.cost.plan_price")), {"plan": "MAX 5X", "price": price}), lang)]
 
 
 def test_the_clip_test_reads_the_plan_block_in_each_language() -> None:
@@ -5807,16 +5814,20 @@ def test_the_clip_test_reads_the_plan_block_in_each_language() -> None:
     pseudo = plan_lines("pseudo")
     assert pseudo[0] == i18n.pseudo_text("Your plan").upper()
     assert "MAX 5X" in pseudo[1] and "$100" in pseudo[1] and pseudo[1].startswith("[")
+    assert plan_lines("tr") == ["GEÇERLİ PLAN", "MAX 5X · $100 / AY"] and plan_lines("fr")[1] == "MAX 5X · 100\u00a0$ / MOIS"
+    assert PAGE_LANGS == ["en", "pseudo", "fr", "es", "tr"]
+    probe = (PAGE_CHECKS.parent / "page_probe.js").read_text(encoding="utf-8")
+    assert f"const LANGS = list('langs', '{','.join(PAGE_LANGS)}');" in probe          # the stand-in's default
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("theme", ["nostromo/amber", "night_city/edgerun", "gates/blue-light"])
 def test_overview_cards_never_clip_their_content_in_the_real_web_view(tmp_path: Path, theme: str, lang: str) -> None:
     """The cost card used to cut the numerals of its two tiles off in the default window (a 1200 x 780 outer
     size leaves a 1184 x 741 page): the plan block had a line more than the approved design, and the cost
     row had a fixed floor below its content. Measured in WebView2, the engine the dashboard really uses,
-    for each theme (the page opens in the theme's own look, see _themed_shell). In English and in the pseudo-locale (#98):
+    for each theme (the page opens in the theme's own look, see _themed_shell). In English and in every other language (#98, #108):
     outside English a line longer than its room wraps, and the Overview grid's rows grow with it, so no card cuts it off."""
     server, settings = devserver.make_server("normal", 0, settings_dir=tmp_path / "dev", theme=theme, lang=lang,
                                              clock=lambda: NOW)
@@ -5835,7 +5846,7 @@ def test_overview_cards_never_clip_their_content_in_the_real_web_view(tmp_path: 
     assert run.returncode == 0, run.stderr[-800:]
     measured = json.loads(run.stdout.strip().splitlines()[-1])
     assert len(measured) == len(sizes)
-    assert [line.upper() for line in measured[0]["plan"]] == plan_lines(lang)   # two lines
+    assert [casing.upper(line, lang) for line in measured[0]["plan"]] == plan_lines(lang)   # two lines
     for size, result in zip(sizes, measured):
         assert result["vw"] > 1000, f"{size}: the page is in the one column layout"
         clipped = {card["name"]: card["over"] for card in result["cards"] if card["over"] > 0}
@@ -6806,7 +6817,7 @@ def test_the_facts_judge_finds_what_it_should() -> None:
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_overview_and_limits_overflow_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                      look: str, lang: str) -> None:
@@ -6847,7 +6858,7 @@ FACTS_SIZES = [[width, 640] for width in range(1000, 1201, 10)]
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_the_overview_limit_facts_make_room_at_every_width_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                                  look: str, lang: str) -> None:
@@ -7179,7 +7190,7 @@ def test_the_cost_probe_reads_every_size() -> None:
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["pseudo", "fr"])
+@pytest.mark.parametrize("lang", [lang for lang in PAGE_LANGS if lang != "en"])
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_the_cost_figures_have_room_at_every_width_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                         look: str, lang: str) -> None:
@@ -7785,7 +7796,7 @@ def test_the_odometer_judge_finds_what_it_should() -> None:
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                            look: str, lang: str) -> None:
@@ -7797,9 +7808,8 @@ def test_cost_efficiency_and_history_overflow_nothing_in_the_real_web_view(tmp_p
     English has exactly its own known overflows there (OVERFLOW_RECORD: Night City's heading on each page, Nostromo's top
     sessions title at 720 x 480); outside
     English a longer line wraps (the tables' headers and the windows table's row labels), and only the designed cuts pass,
-    the data cut (#99's critic 17: a session's title or folder, whole in its cell's title) among them. French is a real
-    language: its pages show fr.json's words (#104's draft) and French's own formats (the calendar's weekdays, the line
-    chart's percents).
+    the data cut (#99's critic 17: a session's title or folder, whole in its cell's title) among them. A real language's
+    pages show its catalog's words and its own formats (the calendar's weekdays, the line chart's percents).
     #122: on History the odometer row too (odometer_problems: the comparison below the odometer exactly in a narrow window,
     the digits inside their box and off the comparison's words, with ODO_STRESS more digits too, and the comparison's figure
     on one line with the longest figure a total of 11, 12 and 13 digits gives, or two in the look's known edge,
@@ -8004,14 +8014,14 @@ def test_the_sidebar_judge_finds_what_it_should() -> None:
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_the_sidebar_scrolls_without_a_sideways_scrollbar_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                                  look: str, lang: str) -> None:
     """#124: in WebView2, whose scrollbars take room, the sidebar on the Overview at SIDEBAR_SIZES never runs wider inside
     than its inner width and shows no sideways scrollbar (night_city's was 196 px inside a 190 px inner width at 1060 x 640,
     its tabs 186 px in 180 px items once its 10 px scrollbar showed); it shows its scrollbar where it is taller than its box
-    and its end can be scrolled to; its tabs' words keep to one line in English, two in the pseudo-locale; measure() finds
+    and its end can be scrolled to; its tabs' words keep to one line in English, two elsewhere; measure() finds
     nothing in it; its seven tabs are read and their words never run into their padding; and each tab's hover (night_city's
     jitter steps it 3 px right; nostromo's and gates' hover move it), played
     as a pointer's entry plays it and read on every frame for 300 ms, moves the tab without the sidebar running wider or its
@@ -8350,7 +8360,7 @@ def test_the_english_forms_test_holds_the_dev_servers_version_at_the_records(tmp
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_settings_about_and_the_help_overflow_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                           look: str, lang: str) -> None:
@@ -8360,8 +8370,7 @@ def test_settings_about_and_the_help_overflow_nothing_in_the_real_web_view(tmp_p
     ACCENT_WIDTH wide, its words inside it, on two lines at most outside English). The dev server's views of FORM_VIEWS: Settings
     and About in the normal scenario, Settings with the guard holding, and the help with no sign-in, an expired one and a
     refused one. English has exactly its own known overflows there (OVERFLOW_RECORD: Night City's and Edgerun's heading on each
-    page); outside English a longer line wraps (#98's owner question 1, as decided), and nothing is cut. French is a real
-    language whose catalog has none of #100's words yet: its pages show English's words marked lang="en"."""
+    page); outside English a longer line wraps (#98's owner question 1, as decided), and nothing is cut."""
     results: list[dict[str, Any]] = []
     for scenario, pages in FORM_VIEWS:
         server, settings = held_server(tmp_path / scenario, monkeypatch, look, lang, scenario=scenario)
@@ -8783,7 +8792,7 @@ def test_the_status_pin_judge_finds_a_line_out_of_view() -> None:
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_settings_status_line_stays_in_view_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                  look: str, lang: str) -> None:
@@ -9085,7 +9094,7 @@ def test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view(tmp
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                         look: str, lang: str) -> None:
@@ -9211,17 +9220,11 @@ def test_webview2_follows_the_language_the_dashboard_passes_in_the_real_web_view
 
 # ── #115: the language trial in the real web view ──────────────────────────────────────────────────────────────────
 
-# Made-up French for the prompt (never fr.json's words, so the test does not follow the draft): the previous language's
-# in the English case (the trial's view, through make_server's trial_catalogs) and the page's own in the French case
-# (held_webui's words). The same words as tests/browser/page_probe.js' TRIAL_WORDS.
-TRIAL_TEST_WORDS: dict[str, Any] = {
-    "language.trial.title": "Garder cette langue ?",
-    "language.trial.body": {"one": "Retour au {language} dans {count} seconde.", "other": "Retour au {language} dans {count} secondes."},
-    "language.trial.keep": "Garder",
-    "language.trial.revert": "Revenir",
-    "settings.language.system": "Langue du système ({language})",
-}
-TRIAL_PREVIOUS = {"en": "fr", "pseudo": "en", "fr": "en"}       # each case's previous language; the page shows the case's
+# Each case's previous language; the page shows the case's. Each language the app has words for is asked in, and is the one
+# to go back to (since #108 in its catalog's own words; the same cases as tests/browser/page_probe.js' TRIAL_CASES).
+TRIAL_PREVIOUS = {"en": "fr", "pseudo": "en", "fr": "es", "es": "tr", "tr": "en"}
+TRIAL_PROMPT_KEYS = ("language.trial.title", "language.trial.body", "language.trial.keep", "language.trial.revert",
+                     "settings.language.system")
 TRIAL_OPENINGS = {"nostromo": "nostromo", "night_city": "night_city", "gates": "gates-dark"}   # theme id: the look it opens
 # The dashboard child as main.py --dashboard runs it from the source, its log the app data folder's dashboard.log (a child
 # run with -m logs nowhere), so a test reads the language its WebView2 started in.
@@ -9298,21 +9301,10 @@ except Exception as exc:
 """
 
 
-def trial_test_catalogs(language: str) -> i18n.Catalog:
-    """The previous half's words in the English case: French with TRIAL_TEST_WORDS (English behind them), else the app's."""
-    if language == "fr":
-        return i18n.Catalog("fr", TRIAL_TEST_WORDS, i18n.load_catalog(i18n.DEFAULT).english())
-    return i18n.app_catalog(language)
-
-
 def trial_server(folder: Path, monkeypatch: pytest.MonkeyPatch, look: str, lang: str, **options: Any) -> tuple[ApiServer, Settings]:
     """held_server with the dev server's demo trial from the case's previous language (TRIAL_PREVIOUS) to the page's: its
-    countdown paced to 600 s and no show limit (nothing ends it while a test reads it), the English case's previous half
-    in TRIAL_TEST_WORDS and the French page's own words TRIAL_TEST_WORDS too."""
-    previous = TRIAL_PREVIOUS[lang]
-    return held_server(folder, monkeypatch, look, lang, words={"fr": TRIAL_TEST_WORDS} if lang == "fr" else None,
-                       language_trial=previous, trial_countdown_s=600,
-                       trial_catalogs=trial_test_catalogs if previous == "fr" else None, **options)
+    countdown paced to 600 s and no show limit (nothing ends it while a test reads it)."""
+    return held_server(folder, monkeypatch, look, lang, language_trial=TRIAL_PREVIOUS[lang], trial_countdown_s=600, **options)
 
 
 def trial_answers(server: ApiServer) -> list[tuple[Any, Any]]:
@@ -9485,12 +9477,15 @@ def test_the_language_prompt_judges_find_what_they_must() -> None:
         assert len(trial_opening_problems(faulty, motion)[0]) == 1, name
 
 
-def test_the_language_prompt_tests_serve_a_demo_trial_with_test_words(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The prompt's real-web-view tests serve the shipped page with the dev server's demo trial (#115): in English its
-    previous half in TRIAL_TEST_WORDS (French), waiting for the prompt; on a French page the page's own catalog has
-    TRIAL_TEST_WORDS and the previous half is English's."""
-    english = i18n.load_catalog(i18n.DEFAULT)
-    for lang, previous, words in (("en", "fr", TRIAL_TEST_WORDS), ("fr", "en", None)):
+def test_the_language_prompt_tests_serve_a_demo_trial_in_each_language(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The prompt's real-web-view tests serve the shipped page with the dev server's demo trial (#115), waiting for the
+    prompt: the page in the case's language, the previous half in the previous one, each in its catalog's own words (none
+    English standing in). Every language of the app's is asked in and gone back to (#108), as the stand-in's cases are."""
+    assert set(TRIAL_PREVIOUS) == set(PAGE_LANGS) and set(TRIAL_PREVIOUS.values()) == set(i18n.LANGUAGES)
+    probe = (PAGE_CHECKS.parent / "page_probe.js").read_text(encoding="utf-8")
+    cases = ", ".join(f"['{lang}', '{previous}']" for lang, previous in TRIAL_PREVIOUS.items())
+    assert f"const TRIAL_CASES = [{cases}];" in probe
+    for lang, previous in TRIAL_PREVIOUS.items():
         server, settings = trial_server(tmp_path / lang, monkeypatch, "nostromo", lang)
         server.start()
         try:
@@ -9501,20 +9496,20 @@ def test_the_language_prompt_tests_serve_a_demo_trial_with_test_words(tmp_path: 
             settings.close()
         trial = state["language_trial"]
         assert trial["phase"] == "showing" and trial["previous"]["setting"] == previous and state["locale"]["language"] == lang
-        want = words or {key: english.lookup(key).value for key in TRIAL_TEST_WORDS}
+        want = {key: i18n.load_catalog(previous).lookup(key).value for key in TRIAL_PROMPT_KEYS}
         assert {key: word["text"] for key, word in trial["previous"]["words"].items()} == want
         assert {word["lang"] for word in trial["previous"]["words"].values()} == {previous}
-        assert ("Garder cette langue ?" in script) == (lang == "fr")
+        assert json.dumps(i18n.load_catalog(lang).lookup("language.trial.keep").value, ensure_ascii=False) in script
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo", "fr"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("look", list(LOOKS_98))
 def test_the_language_prompt_overflows_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                     look: str, lang: str) -> None:
     """#115: after a language change the reopened window asks to keep the new language, in it and in the previous one. In
-    WebView2, Reduce motion on (no opening), on Settings with the dev server's demo trial (English with French made-up words
-    behind it, the pseudo-locale and French with English behind them), at the three windows: the prompt inside the window,
+    WebView2, Reduce motion on (no opening), on Settings with the dev server's demo trial (each page language with
+    TRIAL_PREVIOUS's behind it), at the three windows: the prompt inside the window,
     nothing in it past its box, no words over words, each button's two languages on two lines inside it, and so with each
     button's first line written long (they wrap and grow); focus on Keep, the page behind inert, the halves in their
     languages, the titles in the look's case (trial_problems); and the page said it was shown, and nothing else."""
@@ -9851,7 +9846,7 @@ def _hold_reports(server: ApiServer, seconds: float) -> None:
 
 
 @ui_only
-@pytest.mark.parametrize("lang", ["en", "pseudo"])
+@pytest.mark.parametrize("lang", PAGE_LANGS)
 @pytest.mark.parametrize("theme", ["nostromo/amber", "night_city/edgerun", "gates/blue-light"])
 def test_no_cost_card_changes_height_when_its_report_lands_in_the_real_web_view(tmp_path: Path, theme: str, lang: str) -> None:
     """The Fast mode card was a one line note while the report was on its way and a boxed note of three lines when it landed,
@@ -9862,7 +9857,7 @@ def test_no_cost_card_changes_height_when_its_report_lands_in_the_real_web_view(
     narrower one, with the reports held back for 5 s so the placeholders are what is measured first. The clock is pinned to the
     middle of a month: the invented history and "this month" move with the date, and early in a month By model and By folder are
     shorter than their placeholders and Month by month has a row more, which says nothing about the page (#44). In English and
-    the pseudo-locale (#99): a placeholder's hidden sizing text is the catalog's words in the page's language, so a longer
+    every other language (#99, #108): a placeholder's hidden sizing text is the catalog's words in the page's language, so a longer
     language's card keeps its height too (the stand-in's shift step reads the same in headless Chromium)."""
     server, settings = devserver.make_server("normal", 0, settings_dir=tmp_path / "dev", theme=theme, warm=True, clock=lambda: NOW,
                                              lang=lang)

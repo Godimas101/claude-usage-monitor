@@ -1059,9 +1059,10 @@ var COST_EXTRA = 2;
  * With extra > 0, stress: the same reading with extra digits put before the total (and the group signs a total that long
  * has), then taken out. With [extra, true] each reading is taken with the comparison's figure written as the longest a total
  * of its digits gives (figure: the text; put back after): the britannica comparison's, the total over 58,700,000
- * (usage_monitor/data/analytics.py), rounded as compareFigure rounds it and grouped with the odometer's own sign (11 digits
- * "1,704", 12 "17,036", 13 "170,358"); its unit keeps the form the page gave it (the dev server's figure takes the same
- * plural form in English, French and the pseudo-locale). */
+ * (usage_monitor/data/analytics.py), rounded as compareFigure rounds it and written in the page's own number format (11 digits
+ * "1,704", 12 "17,036", 13 "170,358"; Spanish groups from five digits: "1704"), or where a page has none (a made-up row)
+ * grouped with the odometer's own sign; its unit keeps the form the page gave it (the dev server's figure takes the same
+ * plural form in every language the page is built for). */
 function odometer(extra) {
   var long = Array.isArray(extra) && extra[1] === true;
   extra = Array.isArray(extra) ? extra[0] : extra;
@@ -1138,7 +1139,8 @@ function odometer(extra) {
     if (!fig) { return read(); }
     var sign = odo.querySelector(".nm-od-sep");
     var most = String(Math.round((Math.pow(10, odo.querySelectorAll(".nm-od-d").length) - 1) / 58700000));
-    fig.textContent = sign ? most.replace(/\B(?=(\d{3})+(?!\d))/g, sign.textContent) : most;
+    var formats = window.MonitorFormats && window.MonitorFormats.active ? window.MonitorFormats.active() : null;
+    fig.textContent = formats ? formats.number(Number(most)) : sign ? most.replace(/\B(?=(\d{3})+(?!\d))/g, sign.textContent) : most;
     var r;
     try { r = read(); r.figure = fig.textContent; } finally { fig.textContent = kept; }
     return r;
@@ -2055,7 +2057,8 @@ function metaStress() {
 
 /* #117: each Overview limit card at its widest, read and put back: made critical, its figure 100 % as the page writes it, its
  * reset time the widest the page writes for a weekday at 22:59 (10:59 PM on a 12-hour clock: English's "SAT 10:59 PM"), its
- * chip the catalog's "ahead of pace" (limit.pace.ahead, solid). Then: how far its facts' words and the chip's frame run past
+ * chip the widest of the catalog's six pace words (PACE_WORDS, solid: English's is "Ahead of pace", limit.pace.ahead; since
+ * #108, as another language's may be another: Turkish's is "unused"). Then: how far its facts' words and the chip's frame run past
  * the card (its inner box, as measure() judges words that leave a card) at either side (past); the least gap between the
  * figure's box (its critical highlight included) and a fact's words or the chip's frame beside it, negative where they cross
  * (gap; null when every fact sits under the figure, under); how far the chip's words run out of its frame (out) and how many
@@ -2066,6 +2069,7 @@ function metaStress() {
  * each card as the page shows it, nothing changed (the probe's normal look at 1200 and 1060 px). [{card, figure, time,
  * chip, under, past, gap, out, lines, clip, h, timeLines, drop}] for each limit card shown. */
 function factsStress(asShown) {
+  var PACE_WORDS = ["limit.pace.ahead", "limit.pace.unused", "limit.pace.no_draw", "limit.pace.under", "limit.pace.on", "limit.pace.no_clock"];
   var out = [];
   var F = window.MonitorFormats && window.MonitorFormats.active ? window.MonitorFormats.active() : null;
   var words = window.USAGE_MONITOR_WORDS;
@@ -2101,11 +2105,21 @@ function factsStress(asShown) {
       time.textContent = widest;
     }
     if (chip && !asShown) {
-      var line = words ? words.line("limit.pace.ahead") : { text: "Ahead of pace", lang: "en" };
       chip.className = "nm-chip solid";
       chip.setAttribute("data-tone", "warn");
-      if (line.lang !== document.documentElement.lang) { chip.setAttribute("lang", line.lang); } else { chip.removeAttribute("lang"); }
-      chip.textContent = line.text;
+      var ruler = document.createRange();
+      var say = function (line) {
+        if (line.lang !== document.documentElement.lang) { chip.setAttribute("lang", line.lang); } else { chip.removeAttribute("lang"); }
+        chip.textContent = line.text;
+      };
+      var longest = null, span = -1;
+      (words ? PACE_WORDS.map(function (key) { return words.line(key); }) : [{ text: "Ahead of pace", lang: "en" }]).forEach(function (line) {
+        say(line);
+        ruler.selectNodeContents(chip);
+        var run = Array.prototype.reduce.call(ruler.getClientRects(), function (sum, q) { return sum + q.width; }, 0);
+        if (run > span) { span = run; longest = line; }
+      });
+      say(longest);
     }
     var room = inner.getBoundingClientRect();
     var fig = big.getBoundingClientRect();
