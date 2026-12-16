@@ -423,6 +423,49 @@ def test_save_now_writes_at_once_and_cancels_the_pending_save(tmp_path: Path, wr
     assert len(writes) == 1
 
 
+class _Gate:
+    """Settings' save lock, with the delayed save's thread held at the door until ``go`` is set."""
+
+    def __init__(self, lock: Any) -> None:
+        self.lock, self.waiting, self.go = lock, threading.Event(), threading.Event()
+        self.thread: threading.Thread | None = None
+
+    def __enter__(self) -> None:
+        if isinstance(threading.current_thread(), threading.Timer):
+            self.thread = threading.current_thread()
+            self.waiting.set()
+            assert self.go.wait(10)
+        self.lock.acquire()
+
+    def __exit__(self, *_exc: Any) -> None:
+        self.lock.release()
+
+
+def test_a_delayed_save_that_waited_for_close_writes_nothing_after_it(tmp_path: Path, writes: list[Path]) -> None:
+    """#108: a delayed save that came due as the app closed waited behind close()'s own save and then wrote the file once more,
+    after close() had returned: CI's round-trip test deleted its folder under it (WinError 145). It writes nothing now, and
+    close() with nothing unsaved waits for a write still under way."""
+    path = tmp_path / "settings.json"
+    s = Settings(path, save_delay_s=0.01)
+    gate = s._save_lock = _Gate(s._save_lock)                    # type: ignore[assignment]
+    s.set("theme_id", "gates")
+    assert gate.waiting.wait(10)                                 # the delayed save is due, and waits for the lock
+    s.close()
+    assert len(writes) == 1 and json.loads(path.read_text(encoding="utf-8"))["theme_id"] == "gates"
+    gate.go.set()
+    assert gate.thread is not None
+    gate.thread.join(10)
+    assert not gate.thread.is_alive() and len(writes) == 1
+    # with nothing unsaved, close() still waits for a write under way
+    s._save_lock = gate.lock                                     # type: ignore[assignment]
+    closed = threading.Event()
+    with gate.lock:
+        closer = threading.Thread(target=lambda: (s.close(), closed.set()), daemon=True)
+        closer.start()
+        assert not closed.wait(0.2)
+    assert closed.wait(10)
+
+
 def test_pending_save_runs_on_a_daemon_timer(tmp_path: Path) -> None:
     s = Settings(tmp_path / "settings.json", save_delay_s=60)
     try:

@@ -418,7 +418,8 @@ class Settings:
         self._write_to_disk()
 
     def close(self) -> None:
-        """Flush unsaved changes. Safe to call more than once; the object stays usable."""
+        """Flush unsaved changes. Safe to call more than once; the object stays usable. Nothing it had to save is written
+        after it returns (#108)."""
         with self._lock:
             pending = self._version != self._saved_version
         if pending:
@@ -426,6 +427,8 @@ class Settings:
         else:
             with self._lock:
                 self._cancel_timer_locked()
+            with self._save_lock:                # a write still under way ends first
+                pass
 
     # ── Internals ──
 
@@ -478,7 +481,7 @@ class Settings:
                 return
             self._timer = None
             self._timer_token = None
-        self._write_to_disk()
+        self._write_to_disk(unsaved_only=True)
 
     def _cancel_timer_locked(self) -> None:
         if self._timer is not None:
@@ -486,8 +489,14 @@ class Settings:
         self._timer = None
         self._timer_token = None
 
-    def _write_to_disk(self) -> None:
+    def _write_to_disk(self, unsaved_only: bool = False) -> None:
+        """Write the settings. ``unsaved_only`` (the delayed save): not when a save_now() that ran while it waited has
+        written them already, which at the app's end was a second write after close() had returned (#108)."""
         with self._save_lock:  # serialised, so an older snapshot can never land after a newer one
+            if unsaved_only:
+                with self._lock:
+                    if self._version == self._saved_version:
+                        return
             if self._blocked and not self._unblock():
                 return  # the file still cannot be read, so it is left as it is; the next save retries
             with self._lock:
