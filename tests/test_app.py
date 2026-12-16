@@ -588,9 +588,10 @@ def test_remove_setup_words_its_report_in_the_uninstallers_language(monkeypatch,
         assert report.read_bytes().startswith(b"\xef\xbb\xbf")
         return report.read_text(encoding="utf-8-sig").splitlines()
 
+    monkeypatch.setattr(i18n, "OFFERED", ("en",))
     for words in ((), ("--lang", "en"), ("--lang", "zz"), ("--lang", "fr"), ("--lang",), ("--lang", "--x")):
         assert run(*words) == english, words                       # fr is not offered: English
-    monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
+    monkeypatch.setattr(i18n, "OFFERED", i18n.LANGUAGES)
     assert run("--lang", "fr") == [f"FR Claude Code : claude-usage (code FR 1) — {command}", "FR --gate Claude Code",
                                    "A line of its own."]
     assert run("--lang", "zz") == english and run() == english
@@ -4164,9 +4165,13 @@ class _Windows:
 
 
 def test_the_app_resolves_its_language_from_the_setting_and_windows(settings, monkeypatch):
-    """English is the only language offered today, so a French Windows still gets English; a dev instance's
-    USAGE_MONITOR_LANG shows the French catalog anyway."""
+    """A French Windows gets French, in its own regional format (#107); with French not offered, as a new language is at
+    first, it gets English, and a dev instance's USAGE_MONITOR_LANG shows the French catalog anyway."""
     windows = _Windows(["fr-CA"], "fr-CA")
+    app = MonitorApp(settings=settings, language_reader=windows)
+    app.settings = settings
+    assert app.locale().language == "fr" and app.locale().format == "fr-CA"
+    monkeypatch.setattr(i18n, "OFFERED", ("en",))
     app = MonitorApp(settings=settings, language_reader=windows)
     app.settings = settings
     assert app.locale().language == "en" and app.locale().format == "en-US"
@@ -4174,7 +4179,7 @@ def test_the_app_resolves_its_language_from_the_setting_and_windows(settings, mo
     app = MonitorApp(settings=settings, language_reader=windows)
     app.settings = settings
     assert app.locale().language == "fr" and app.locale().format == "fr-CA"
-    assert windows.calls.count("display_languages") == 2                   # once per app, never per frame
+    assert windows.calls.count("display_languages") == 3                   # once per app, never per frame
 
 
 def test_a_language_change_reaches_the_widgets(settings):
@@ -4188,7 +4193,7 @@ def test_a_language_change_reaches_the_widgets(settings):
 
 
 def test_the_language_setting_flows_into_the_apps_locale(settings, monkeypatch):
-    """What #107 turns on: a language once offered is chosen by the setting, in Windows' format of that language."""
+    """A language once offered (#107) is chosen by the setting, in Windows' format of that language."""
     monkeypatch.setattr(i18n, "OFFERED", ("en", "es"))
     app = MonitorApp(settings=settings, language_reader=_Windows(["fr-FR"], "es-MX"))
     app.settings = settings

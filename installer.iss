@@ -98,14 +98,15 @@ RestartApplications=no
 [Languages]
 ; English first: the language for a Windows language Setup does not offer, and for a message a language's file lacks
 ; (ISCC takes it from the first language that defines it). The names are the app's language ids, so /LANG=fr and
-; ActiveLanguage (passed to --remove-setup) are the app's. A language moves above the #ifdef in the change that offers
-; it in the app (#107); tests/test_installer_words.py holds the release build's entries equal to i18n.OFFERED.
+; ActiveLanguage (passed to --remove-setup) are the app's. A new language waits under the #ifdef and moves above it in the
+; change that offers it in the app; tests/test_installer_words.py holds the release build's entries equal to i18n.OFFERED.
 Name: "en"; MessagesFile: "compiler:Default.isl,installer-messages\en.isl"
-#ifdef AllLanguages
-; The review build (ISCC /DAllLanguages), never published: every language, its file as far as it is translated.
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl,installer-messages\fr.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl,installer-messages\es.isl"
 Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl,installer-messages\tr.isl"
+#ifdef AllLanguages
+; The review build (ISCC /DAllLanguages), never published: also the languages not offered yet, each file as far as it is
+; translated. None today: every language the app has is offered (#107).
 #endif
 
 [Tasks]

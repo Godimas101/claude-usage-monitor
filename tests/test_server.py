@@ -606,7 +606,7 @@ def test_the_real_shell_fills_every_mark_in_another_language(make_server: Any, c
 
 def test_once_french_is_offered_the_setting_makes_the_page_french(make_server: Any, localized: Path,
                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
-    """From the setting to the page, through the server's own source: what #107 turns on."""
+    """From the setting to the page, through the server's own source (#107)."""
     monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
     server, _ = make_server()
     assert '<html lang="en"' in request(server, "GET", "/")[2].decode("utf-8")
@@ -714,9 +714,11 @@ def test_the_state_carries_the_locale(make_server: Any, localized: Path) -> None
     assert state["locale"] == french().as_json()
 
 
-def test_the_language_setting_follows_through_to_the_page(make_server: Any, localized: Path) -> None:
+def test_the_language_setting_follows_through_to_the_page(make_server: Any, localized: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
     """With the default source, the setting and a dev instance's USAGE_MONITOR_LANG decide. A language that is not
     offered yet reads as system."""
+    monkeypatch.setattr(i18n, "OFFERED", ("en",))
     server, _ = make_server()
     assert post_json(server, "/api/settings", {"language": "fr"})[0] == 200
     state = json.loads(request(server, "GET", "/api/state")[2])
@@ -735,9 +737,18 @@ def test_a_dev_instance_can_show_a_language_that_is_not_offered(make_server: Any
 
 @pytest.mark.parametrize("value", ["system", "en", "fr", "es", "tr"])
 def test_the_language_setting_takes_the_catalog_languages(make_server: Any, value: str) -> None:
+    """Each language is taken. One that changes what is shown opens the keep-or-revert trial (#115), and the setting is kept
+    once it is answered."""
     server, _ = make_server()
     status, reply = post_json(server, "/api/settings", {"language": value})
-    assert status == 200 and reply["settings"]["language"] == value
+    assert status == 200 and reply["applied"] == {"language": value}
+    trial = json.loads(request(server, "GET", "/api/state")[2])["language_trial"]
+    if value in ("system", "en"):                                        # English either way: nothing to try
+        assert trial is None and reply["settings"]["language"] == value
+        return
+    assert trial["phase"] == "showing" and reply["settings"]["language"] == "system"
+    assert post_json(server, "/api/language/trial", {"id": trial["id"], "action": "keep"})[0] == 200
+    assert json.loads(request(server, "GET", "/api/state")[2])["settings"]["language"] == value
 
 
 @pytest.mark.parametrize("value", ["de", "FR", "", None, 1, ["fr"]])

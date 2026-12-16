@@ -424,7 +424,8 @@ def dashboard_names() -> tuple[str, ...]:
     scenario's plan name (ratio.note), where the sign-in names a subscription ("Unknown plan" is English the page words
     itself), each scoped limit's model or surface (limit.name.scoped, limits.meta.scoped), and the surfaces of the week's
     split (the Limits page's bar names them in its tips, "Chats: 12%"). Then the statistics pages' own (#99,
-    dashboard_report_names), as given, and About's made-up supporters (#121, dashboard_supporter_names)."""
+    dashboard_report_names), as given, and About's made-up supporters (#121, dashboard_supporter_names). And the languages'
+    own names (i18n.NAMES), which Settings' Language row names System default's language with (#107)."""
     from usage_monitor.data.identity import scope_name
     from usage_monitor.ui import devserver
 
@@ -439,7 +440,7 @@ def dashboard_names() -> tuple[str, ...]:
                 found.append(name)
         found += [row.name for row in state.usage.breakdown if row.name] if state.usage is not None else []
     return tuple(dict.fromkeys([*found, *(name.upper() for name in found), *dashboard_report_names(),
-                                *dashboard_supporter_names()]))
+                                *dashboard_supporter_names(), *i18n.NAMES.values()]))
 
 
 def dashboard_supporter_names() -> tuple[str, ...]:

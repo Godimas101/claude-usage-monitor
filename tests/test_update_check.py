@@ -2328,9 +2328,8 @@ MISSING_MESSAGE = re.compile(r'Warning: Custom message "(\w+)" has not been defi
 def test_the_review_build_compiles_and_falls_back_to_english(tmp_path: Path) -> None:
     """The review build (ISCC /DAllLanguages, never published) declares every language of the app (#103). It compiles
     with Inno Setup 6.7.1, and ISCC's only warnings are one per message and language that the language's file lacks:
-    exactly the gaps tests/installer_words.py lists (installer_words.missing; 24 for each of fr, es and tr while their
-    drafts, #104 to #106, are empty), each filled with English, the first language that defines it. It only compiles:
-    Setup is never started."""
+    exactly the gaps tests/installer_words.py lists (installer_words.missing: none today; a new language's while its draft is
+    short), each filled with English, the first language that defines it. It only compiles: Setup is never started."""
     out = tmp_path / "out"
     done = compile_iss(ROOT / "installer.iss", out, make_dummy_dist(tmp_path), "9.9.9", defines=("AllLanguages",),
                        quiet=False)
@@ -3559,8 +3558,8 @@ def test_a_sandboxed_uninstall_ends_the_readers_and_removes_their_files(tmp_path
 
 # ── The languages (#103), on the sandbox: written for the owner's runs ────────────────────────────────────────────────
 #
-# The review build declares every language; its texts are installer_words.message's: the language's own, or English where
-# its draft (#104 to #106) lacks it, so these runs pass before the drafts land and check the drafts once they do.
+# The review build declares every language (since #107 the release build has the same four); its texts are
+# installer_words.message's: the language's own, or English where a new language's draft lacks it.
 # /LANG=<id> is what the app's update passes (update_check.SETUP_LANGUAGES); v1.1.5's updater passes none.
 
 REVIEW_LANGUAGES = [entry["Name"] for entry in installer_words.language_entries(ISS, review=True)]
@@ -3676,13 +3675,12 @@ def test_a_sandboxed_update_speaks_the_apps_language_or_windows_never_the_last_i
 @SANDBOX_RUNS
 @pytest.mark.usefixtures("keeps_real_readers")
 def test_the_sandboxed_release_build_passes_over_a_language_it_lacks(tmp_path: Path) -> None:
-    """The release build declares the languages the app offers (English alone until #107). A /LANG= naming another, as an
-    update from an app showing that language passes it, is passed over: Setup installs and updates in the language it
-    would take with none (Windows' display language when the build has it, else English), and the name in Apps stays."""
+    """The release build declares the languages the app offers (all four since #107). A /LANG= naming another, as an update
+    from a later app showing a language this build lacks would pass it, is passed over: Setup installs and updates in the
+    language it would take with none (Windows' display language when the build has it, else English), and the name in Apps
+    stays. German where the review build has no other."""
     release = [entry["Name"] for entry in installer_words.language_entries(ISS, review=False)]
-    lacked = [name for name in REVIEW_LANGUAGES if name not in release]
-    if not lacked:
-        pytest.skip("the release build declares every language")
+    lacked = [name for name in REVIEW_LANGUAGES if name not in release] or ["de"]
     box = Sandbox(tmp_path)
     before = real_install_state()
     try:

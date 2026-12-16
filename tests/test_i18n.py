@@ -64,10 +64,14 @@ def test_the_first_display_language_picks_when_it_is_offered(preferred: list[str
     assert i18n.resolve_system(preferred, ALL) == expected
 
 
-def test_today_only_english_is_offered_so_windows_can_never_pick_a_half_done_catalog() -> None:
-    assert i18n.OFFERED == ("en",)
-    assert i18n.resolve_system(["fr-CA"]) == "en"
-    assert i18n.resolve("fr", ["fr-CA"]) == "en"            # an explicit choice that is not offered reads as system
+def test_every_language_is_offered_and_one_that_is_not_can_never_be_picked() -> None:
+    """#107: the app offers English, French, Spanish and Turkish. A language added later is in no one's way until it is offered:
+    Windows cannot pick it, and an explicit choice of it reads as system."""
+    assert i18n.OFFERED == i18n.LANGUAGES == ("en", "fr", "es", "tr")
+    assert [i18n.resolve_system([tag]) for tag in ("en-CA", "fr-CA", "es-MX", "tr-TR", "de-DE")] == ["en", "fr", "es", "tr", "en"]
+    assert i18n.resolve("fr", ["es-ES"]) == "fr" and i18n.resolve("system", ["es-ES"]) == "es"
+    assert i18n.resolve_system(["fr-CA"], ("en",)) == "en"
+    assert i18n.resolve("fr", ["fr-CA"], ("en",)) == "en"
 
 
 def test_walking_the_list_is_one_flag_away(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -79,7 +83,7 @@ def test_walking_the_list_is_one_flag_away(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_the_offered_list_is_read_when_called(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The sign-off change (#107) edits OFFERED; nothing keeps the list from before."""
+    """The change that offers a language edits OFFERED; nothing keeps the list from before."""
     monkeypatch.setattr(i18n, "OFFERED", ("en", "fr"))
     assert i18n.resolve_system(["fr-CA"]) == "fr" and i18n.resolve("system", ["fr-CA"]) == "fr"
     locale = i18n.LocaleSource(lambda: "system", windows=FakeWindows(["fr-CA"], "fr-CA", "HH:mm"), env={})()
@@ -112,7 +116,7 @@ def test_a_dev_instance_can_show_a_language_that_is_not_offered() -> None:
     assert i18n.dev_override({"USAGE_MONITOR_LANG": "tr"}) is None          # not a dev instance: ignored
     assert i18n.resolve("system", ["en-US"], dev_override="tr") == "tr"
     assert i18n.resolve("system", ["en-US"], dev_override="xx") == "en"      # not a catalog language
-    locale = i18n.build_locale("system", FakeWindows(["en-US"]), env=dev)
+    locale = i18n.build_locale("system", FakeWindows(["en-US"]), env=dev, offered=("en",))
     assert locale.language == "tr" and locale.system == "en" and locale.offered == ("en",)
 
 
@@ -387,9 +391,9 @@ def test_the_check_finds_each_kind_of_fault(tmp_path: Path) -> None:
     assert es.errors == ("a.gone: holds a command (commands are placeholders)",)
     tr = i18n.check_catalog("tr", root)
     assert tr.errors == ("a.gone: not NFC (the skins draw one character at a time)",) and tr.missing == ("a.count",)
-    assert tr.failed()                                                    # an error fails it, offered or not
+    assert tr.failed(offered=("en",))                                     # an error fails it, offered or not
     clean = i18n.CatalogReport("tr", errors=(), missing=tr.missing)
-    assert not clean.failed() and clean.failed(offered=("en", "tr"))      # a missing key fails only an offered one
+    assert clean.failed() and not clean.failed(offered=("en",))           # a missing key fails only an offered one
 
 
 def test_a_catalog_the_check_cannot_read_fails_it(tmp_path: Path) -> None:
@@ -475,10 +479,13 @@ def test_the_filter_rule_is_pywebviews_own() -> None:
         assert bool(i18n.FILE_FILTER.match(label)) is takes, label
 
 
-def test_the_check_runs_from_the_command_line(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+def test_the_check_runs_from_the_command_line(capsys: pytest.CaptureFixture[str], tmp_path: Path,
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
     assert i18n.main([]) == 0
     out = capsys.readouterr().out
-    assert "en (offered): 0 errors, 0 keys missing" in out and "fr (not offered): 0 errors" in out
+    assert all(f"{language} (offered): 0 errors, 0 keys missing" in out for language in i18n.LANGUAGES)
+    monkeypatch.setattr(i18n, "OFFERED", ("en",))
+    assert i18n.main([]) == 0 and "fr (not offered): 0 errors" in capsys.readouterr().out
     root = write_catalogs(tmp_path / "i18n", en={"a.b": "Key"}, fr={"a.b": "Clé <b>"}, es={}, tr={})
     assert i18n.main(["--dir", str(root)]) == 1                           # an error in a language not offered fails
     assert "  error: a.b: holds a tag or an entity (strings are plain text)" in capsys.readouterr().out
@@ -547,6 +554,7 @@ def test_for_setting_and_the_dev_offer(monkeypatch: pytest.MonkeyPatch) -> None:
     the setting holds (the language trial asks it whether a change changes what is shown). USAGE_MONITOR_OFFER offers
     English plus the catalog languages it names, in that process, only in a dev instance that is not the installed build;
     a source told what is offered keeps that."""
+    monkeypatch.setattr(i18n, "OFFERED", ("en",))                          # a language not offered yet, as a new one is
     windows = FakeWindows(["fr-CA"], "fr-CA", "HH:mm")
     source = i18n.LocaleSource(lambda: "en", windows=windows, env={}, offered=ALL)
     assert source().language == "en"

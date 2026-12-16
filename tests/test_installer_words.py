@@ -114,8 +114,8 @@ def test_an_offered_language_has_every_message():
 
 def test_the_release_build_offers_the_apps_languages():
     """The release build declares exactly the languages the app offers (i18n.OFFERED, English first), so Setup never
-    speaks a language the app does not; the review build declares every catalog language (i18n.LANGUAGES). A language
-    moves above the #ifdef in the change that offers it (#107)."""
+    speaks a language the app does not; the review build declares every catalog language (i18n.LANGUAGES): the same four
+    since #107. A new language moves above the #ifdef in the change that offers it."""
     release = [entry["Name"] for entry in installer_words.language_entries(ISS, review=False)]
     review = [entry["Name"] for entry in installer_words.language_entries(ISS, review=True)]
     assert release == list(i18n.OFFERED) and release[0] == "en"
@@ -162,7 +162,8 @@ def test_setup_picks_its_language_as_the_app_does():
                 continue
             assert installer_words.inno_language(langid, entries) == i18n.resolve_system([tag], entries), (review, tag)
         assert installer_words.inno_language(0, entries) == "en"                    # the call failed: English
-        assert installer_words.inno_language(0x0407, entries, lang="FR") == ("fr" if review else "en")   # /LANG=
+        assert installer_words.inno_language(0x0407, entries, lang="FR") == "fr"     # /LANG=, whatever its case
+        assert installer_words.inno_language(0x0407, entries, lang="de") == "en"     # one the build lacks is passed over
     assert {tag for tag, langid in TAG_LANGIDS.items() if langid == 0x1000} == {"fr-DZ", "es-GQ", "es-PH", "tr-CY"}
 
 

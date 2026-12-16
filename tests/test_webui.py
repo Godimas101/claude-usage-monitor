@@ -9078,18 +9078,21 @@ def test_every_page_word_key_is_read_but_overseers_boot_keys_until_81() -> None:
     assert not set(OVERSEER_BOOT_KEYS) & read_keys
 
 
-def test_overseers_boot_words_follow_their_list_rules() -> None:
-    """#101 (owner, 2026-12-04; #81's boot): overseer's 10 boot keys are in en.json, each with its note, stored in capitals and
-    NFC. The word list is eleven words of one length, none twice, each of six letters at most (a slot's place plus the word's
+@pytest.mark.parametrize("language", i18n.LANGUAGES)
+def test_overseers_boot_words_follow_their_list_rules(language: str) -> None:
+    """#101 (owner, 2026-12-04; #81's boot): overseer's 10 boot keys are in en.json, each with its note, and in each
+    language's catalog (#107), stored in the language's capitals and NFC. The word list is eleven words of one length, none twice, each of six letters at most (a slot's place plus the word's
     length is at most 12, and the demo's slots start as late as 6), with one space between each; the code is one of them, and
     so are the three guesses, the last of which is the code and the first two not. The name keeps a {version}; the in-place
     count's figures are {n} and {len}, worked out by the page; no other key has a placeholder."""
-    raw = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    notes = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    raw = json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
     for key in OVERSEER_BOOT_KEYS:
         value = raw[key]
-        assert isinstance(value, str) and raw.get(f"_note.{key}"), key
-        assert value == casing.cased(value, "upper", "en") and unicodedata.normalize("NFC", value) == value, key
-        assert "#81" in raw[f"_note.{key}"] and "capitals" in raw[f"_note.{key}"], key
+        assert isinstance(value, str) and notes.get(f"_note.{key}"), key
+        shown = value.replace("{version}", "").replace("{n}", "").replace("{len}", "")
+        assert shown == casing.cased(shown, "upper", language) and unicodedata.normalize("NFC", value) == value, key
+        assert "#81" in notes[f"_note.{key}"] and "capitals" in notes[f"_note.{key}"], key
     words = raw["page.overseer.boot.words"].split(" ")
     assert len(words) == 11 and len(set(words)) == 11 and len({len(word) for word in words}) == 1
     assert all(word.isalpha() and len(word) <= 6 for word in words)
@@ -9097,6 +9100,8 @@ def test_overseers_boot_words_follow_their_list_rules() -> None:
     guesses = raw["page.overseer.boot.guesses"].split(" ")
     assert answer in words and len(guesses) == 3 and all(guess in words for guess in guesses)
     assert guesses[-1] == answer and answer not in guesses[:2]
+    places = [sum(a == b for a, b in zip(guess, answer)) for guess in guesses]
+    assert places == sorted(places) and 0 < places[0] < places[1] < len(answer), places          # each guess comes closer
     placeholders = {key: set(re.findall(r"\{(\w+)\}", raw[key])) for key in OVERSEER_BOOT_KEYS}
     assert placeholders.pop("page.overseer.boot.name") == {"version"}
     assert placeholders.pop("page.overseer.boot.in_place") == {"n", "len"}

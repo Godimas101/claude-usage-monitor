@@ -704,13 +704,14 @@ def test_the_dashboard_half_takes_out_the_pages_format_words_and_the_names_its_s
     "SAT 3:12 PM", "NOV 1 - DEC 1") and data names as plain text (a theme's entrance moves an element's own text): a
     plan's name in the ratio note, a limit's scope in its tag and meta, a surface beside its share. The dashboard half
     takes out the page's weekday and month names and AM/PM as whole words, and the dev server's plan, scope and surface
-    names, as given and in capitals. It keeps "Unknown plan", English the page words itself, and English beside a name."""
+    names, as given and in capitals, and the languages' own names. It keeps "Unknown plan", English the page words itself, and English beside a name."""
     days, months = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"), ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL",
                                                                        "AUG", "SEP", "OCT", "NOV", "DEC")
     assert set(english_left.dashboard_format_words()) == {*days, *months, *(w.title() for w in days + months), "AM", "PM", "and"}
     names = english_left.dashboard_names()
     assert set(names) == {"Max 5x", "MAX 5X", "Fable", "FABLE", "Claude Code", "CLAUDE CODE", "Chats", "CHATS", "Cowork", "COWORK",
-                          *english_left.dashboard_report_names(), *english_left.dashboard_supporter_names()}
+                          *english_left.dashboard_report_names(), *english_left.dashboard_supporter_names(),
+                          "English", "Français", "Español", "Türkçe"}
     words = english_left.dashboard_format_words()
     every = (PRODUCT, *DASHBOARD_MARKS, *names)
     tip = P("{day}: {cost} API-equivalent, {count} requests").replace("{day}", "FRI, NOV 3").replace("{cost}", "$1.20")

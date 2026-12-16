@@ -1,8 +1,9 @@
 """The app's languages: which one to show, its format tag and clock, and the catalogs of text (#87, epic #49).
 
 Chris's rule (2026-11-21): English by default, plus French, Spanish and Turkish. The app follows the Windows display
-language when it is one the app offers, and falls back to English. A language is offered only once its native check is
-signed off (#107): until then ``OFFERED`` holds English alone, so Windows' language can never pick a half-done catalog.
+language when it is one the app offers, and falls back to English. ``OFFERED`` holds the languages it offers: all four since
+#107. A language joins it once its draft is whole and its checks pass in every theme (#108), and is fixed from feedback
+after (Chris, 2026-11-21); until then Windows' language can never pick its half-done catalog.
 
 No UI imports. Windows is read through a small reader object, so everything here is pure under test: the resolver,
 the format tag and the clock take what Windows said as arguments, and ``LocaleSource`` takes the reader it uses. The
@@ -36,9 +37,9 @@ log = get_logger(__name__)
 
 DEFAULT = "en"
 LANGUAGES: tuple[str, ...] = ("en", "fr", "es", "tr")       # every catalog the app has
-# The languages Windows' language or the setting may pick. Changed only by a language's sign-off change (#107), which
-# also moves its [Languages] entry in installer.iss into the release build (#103; tests/test_installer_words.py).
-OFFERED: tuple[str, ...] = ("en",)
+# The languages Windows' language or the setting may pick (#107). The change that adds one also moves its [Languages] entry in
+# installer.iss into the release build (#103; tests/test_installer_words.py): CONTRIBUTING.md, "Add a language".
+OFFERED: tuple[str, ...] = ("en", "fr", "es", "tr")
 # Only Windows' first preferred language counts (#86's default). Setup reads Windows' display language, the same one
 # unless the first is not yet applied or has no display pack (#103, #108). True takes the first offered language
 # anywhere in Windows' list instead (#86's other choice).
