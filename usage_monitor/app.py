@@ -280,7 +280,7 @@ def _guard_tip(guard: GuardMark, locale: i18n.Locale, words: i18n.Catalog) -> tu
 
 def _tray_countdown(seconds: int, locale: i18n.Locale) -> str:
     """The guard's countdown in the tooltip: "2h 14m", "9m" or "<1m" in English and the pseudo-locale; CLDR's narrow
-    units in its own case otherwise ("2h 14min" in fr-FR, "2s 14d" in Turkish, "<1min" in fr-FR under a minute)."""
+    units in its own case otherwise ("2h 14min" in fr-FR, "2sa 14dk" in Turkish, "<1min" in fr-FR under a minute)."""
     units = countdown_units(seconds)
     if formats.english_shapes(locale):
         return " ".join(f"{count}{TRAY_UNITS[unit]}" for count, unit in units) or "<1m"

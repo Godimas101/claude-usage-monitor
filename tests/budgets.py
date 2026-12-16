@@ -2558,11 +2558,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--tooltips", action="store_true",
                         help="print each language's longest tray tooltip, as test_budgets.py pins them")
     args = parser.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]    # piped, a Windows console's code page lacks these
     if args.limits:
         print(limits_table())
         return 0
     if args.tooltips:
-        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
         print(tooltips_table())
         return 0
     rows = over(args.lang)

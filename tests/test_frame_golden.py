@@ -5,37 +5,52 @@ The guard tests compare guarded frames with unguarded ones drawn by the same cod
 that a widget with the guard off is what the release before drew. This pins every theme, variant and sample state
 (the guard's states too): the floating widget, the taskbar strip at each height, the hover card and the tray icon, at
 every scale and size. tests/frame_digests.py works the digests out, and says how to record them after a release.
+
+The other languages (#108) have a record of their own: each theme's first variant in every state, in each language the app
+has words for. It is recorded at a release like English's, and a language's part again in the change that words its widgets
+otherwise.
 """
 from __future__ import annotations
 
 import fnmatch
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from frame_digests import PINNED_TZ, collect
+from usage_monitor import i18n
 
 RECORD = Path(__file__).parent / "fixtures" / "frame_digests.json"
+L10N_RECORD = Path(__file__).parent / "fixtures" / "frame_digests_l10n.json"
 REPO = Path(__file__).resolve().parent.parent
 
 # The frames this release draws differently on purpose, and why: patterns over "theme/variant/state".
 CHANGED: dict[str, str] = {}
+# The same for the other languages' record, over "language/theme/variant/state": the frames a change draws otherwise on purpose
+# while the record stays (record the language again rather than list them: tests/frame_digests.py).
+L10N_CHANGED: dict[str, str] = {}
+L10N_LANGUAGES = [language for language in i18n.LANGUAGES if language != i18n.DEFAULT]
 
 
-@pytest.fixture(scope="module")
-def frames() -> tuple[dict[str, Any], dict[str, str]]:
-    return json.loads(RECORD.read_text(encoding="utf-8")), collect(REPO)
-
-
-def changed_why(key: str) -> str | None:
-    return next((why for pattern, why in CHANGED.items() if fnmatch.fnmatchcase(key, pattern)), None)
+@pytest.fixture(scope="module", params=["en", "l10n"])
+def frames(request: pytest.FixtureRequest) -> tuple[dict[str, Any], dict[str, str], dict[str, str]]:
+    """The record, the frames drawn now and the changes made on purpose: English's, then the other languages'."""
+    if request.param == "en":
+        return json.loads(RECORD.read_text(encoding="utf-8")), collect(REPO), CHANGED
+    record = json.loads(L10N_RECORD.read_text(encoding="utf-8"))
+    return {**record, "ref": json.dumps(record["refs"])}, collect(REPO, L10N_LANGUAGES), L10N_CHANGED
 
 
 def test_every_frame_the_last_release_drew_is_drawn_the_same(frames):
-    record, now = frames
+    record, now, changed = frames
     old = record["frames"]
+
+    def changed_why(key: str) -> str | None:
+        return next((why for pattern, why in changed.items() if fnmatch.fnmatchcase(key, pattern)), None)
+
     gone = sorted(set(old) - set(now))
     assert not gone, f"frames {record['ref']} drew are no longer drawn: {gone}"
     new = sorted(key for key in set(now) - set(old) if changed_why(key) is None)
@@ -47,8 +62,8 @@ def test_every_frame_the_last_release_drew_is_drawn_the_same(frames):
 
 def test_the_frames_this_release_changes_on_purpose_do_differ(frames):
     """So CHANGED stays true: a pattern that matches nothing, or a frame still drawn as before, is a stale entry."""
-    record, now = frames
-    for pattern, why in CHANGED.items():
+    record, now, changed = frames
+    for pattern, why in changed.items():
         keys = [key for key in now if fnmatch.fnmatchcase(key, pattern)]
         assert keys, f"{pattern} ({why}) matches no frame"
         same = [key for key in keys if record["frames"].get(key) == now[key]]
@@ -56,6 +71,16 @@ def test_the_frames_this_release_changes_on_purpose_do_differ(frames):
 
 
 def test_the_record_is_of_a_release_with_the_time_zone_pinned(frames):
-    record, now = frames
-    assert record["ref"].startswith("v") and record["tz"] == PINNED_TZ
-    assert len(now) == len(record["frames"]) > 300                     # every theme, variant and state, not a share
+    """English's record is of a release. Each other language's is of a release or, until one is recorded from a tag, of the
+    commit its words were signed off at."""
+    record, now, _changed = frames
+    assert record["tz"] == PINNED_TZ and len(now) == len(record["frames"])
+    if "refs" not in record:
+        assert record["ref"].startswith("v")
+        assert len(now) > 300                                          # every theme, variant and state, not a share
+        return
+    assert set(record["refs"]) == set(L10N_LANGUAGES)
+    assert all(re.fullmatch(r"v\d+\.\d+\.\d+|[0-9a-f]{7,40}", ref) for ref in record["refs"].values()), record["refs"]
+    themes = {key.split("/")[1] for key in now}
+    assert themes == {key.split("/")[0] for key in json.loads(RECORD.read_text(encoding="utf-8"))["frames"]}
+    assert len(now) > 15 * len(L10N_LANGUAGES) * len(themes)           # every language, theme and state, not a share
