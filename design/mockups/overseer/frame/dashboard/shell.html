@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- Overseer: frame.css on the app's real shell. The markup is usage_monitor/webui/index.html as app.js fills it, with invented
+     numbers. New in the header (see "Markup the header needs" in frame.css): .nm-tag, .nm-gap with its three .nm-gauge, two .nm-lbl,
+     and #data-age holds the value alone. Open it with #pip, #boy, #rocket, #hotrod or #tesla. -->
+<html lang="en" data-accent="boy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overseer: the frame on the app's shell</title>
+<link rel="stylesheet" href="demo.css">
+<link rel="stylesheet" href="frame.css">
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<div class="nm-screen" id="screen">
+  <div class="nm-content">
+    <header class="nm-bar">
+      <div class="nm-brand"><b class="nm-tag">USAGE</b>Claude Usage Monitor<em>// Onboard Computer</em></div>
+      <div class="nm-gap" aria-hidden="true"><span><b class="nm-gauge"></b><i>5H</i></span><span><b class="nm-gauge"></b><i>7D</i></span><span><b class="nm-gauge"></b><i>FABLE 7D</i></span></div>
+      <div class="nm-bar-r">
+        <span class="nm-lbl">LINK</span>
+        <span class="nm-uplink" id="uplink"><i class="nm-alive" id="uplink-dot"></i><span id="uplink-text">LIVE</span></span>
+        <span class="nm-lbl">DATA AGE</span>
+        <span id="data-age">12 S</span>
+        <button class="nm-refresh" id="refresh" type="button" title="Fetch the latest usage now">REFRESH</button>
+      </div>
+    </header>
+
+    <div class="nm-app">
+      <nav class="nm-nav" aria-label="Modules">
+        <div class="nm-kick">Modules</div>
+        <ol class="nm-menu" id="menu">
+          <li><a href="#boy" data-page="overview" class="on" aria-current="page"><i>01</i><span>OVERVIEW</span></a></li>
+          <li><a href="#boy" data-page="limits"><i>02</i><span>LIMITS</span></a></li>
+          <li><a href="#boy" data-page="cost"><i>03</i><span>COST &amp; VALUE</span></a></li>
+          <li><a href="#boy" data-page="efficiency"><i>04</i><span>EFFICIENCY</span></a></li>
+          <li><a href="#boy" data-page="history"><i>05</i><span>HISTORY</span></a></li>
+          <li><a href="#boy" data-page="settings"><i>06</i><span>SETTINGS</span></a></li>
+          <li><a href="#boy" data-page="about"><i>07</i><span>ABOUT</span></a></li>
+        </ol>
+        <div class="nm-health" id="health" aria-live="polite"><div class="nm-kick">DATA HEALTH</div>
+          <div class="nm-kv"><span>LINK</span><b class="ok"><i class="nm-alive"></i>LIVE</b></div>
+          <div class="nm-kv"><span>UPDATED</span><b data-updated="1">12 S AGO</b></div>
+          <div class="nm-kv"><span>SOURCES</span><b>4,210 OK</b></div>
+          <div class="nm-kv"><span>UNPRICED</span><b>0</b></div></div>
+        <div class="nm-phos">
+          <div class="nm-kick" id="phos-label">ACCENT</div>
+          <div class="nm-sw" id="variants"><button type="button" data-accent="pip">PIP</button><button type="button" data-accent="boy" class="on">BOY</button><button type="button" data-accent="rocket">ROCKET</button><button type="button" data-accent="hotrod">HOT ROD</button><button type="button" data-accent="tesla">TESLA</button></div>
+        </div>
+      </nav>
+
+      <main class="nm-main" id="main" tabindex="-1">
+        <h1 class="nm-h1">OVERVIEW</h1>
+        <div class="nm-grid"><div class="nm-card">SESSION<div class="nm-big">27%</div></div><div class="nm-card">WEEKLY<div class="nm-big">21%</div></div><div class="nm-card">FABLE WEEKLY<div class="nm-big">4%</div></div><div class="nm-card">COST<div class="nm-big">$526</div></div><div class="nm-card">CACHE<div class="nm-big">94.8%</div></div><div class="nm-card">THINKING<div class="nm-big">20%</div></div><div class="nm-card">MODEL MIX</div><div class="nm-card">WHERE THE WEEK WENT</div><div class="nm-card">BURN RATE<div class="nm-big">1,212</div></div><div class="nm-card">HISTORY</div><div class="nm-card">SESSIONS</div><div class="nm-card">NOTES</div></div>
+      </main>
+    </div>
+  </div>
+
+  <div class="nm-boot" id="boot" aria-live="polite"><span id="boot-text"></span></div>
+  <div class="nm-tip" id="tip" role="tooltip" hidden></div>
+  <div class="nm-scan" aria-hidden="true"></div>
+  <div class="nm-vig" aria-hidden="true"></div>
+</div>
+<script>
+/* The demo's colour switch; in the app, app.js does this. */
+(function () {
+  var keys = [].slice.call(document.querySelectorAll("#variants button"));
+  function show(id) { document.documentElement.dataset.accent = id; keys.forEach(function (k) { k.classList.toggle("on", k.dataset.accent === id); }); }
+  keys.forEach(function (k) { k.addEventListener("click", function () { show(k.dataset.accent); }); });
+  if (keys.some(function (k) { return "#" + k.dataset.accent === location.hash; })) { show(location.hash.slice(1)); }
+})();
+</script>
+</body>
+</html>

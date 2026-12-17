@@ -1,0 +1,597 @@
+/* Overseer: the frame of the dashboard, a weathered instrument case. CSS only: no script, no filter on the metal, no animation.
+
+   One grey frame for all five colours. The only colour in this file is var(--accent), on the face of the lit key.
+   The parts are ../parts/*.webp, drawn at 200%, with the light baked in from the top left: never mirror or turn one.
+
+   Every rule names two things: the hook class of the mock-up (.os-...) and the app's own element.
+
+     part                               mock-up        app (webui/index.html, app.js)
+     case: plate, edges, screws, seam   .os-case       .nm-screen            ::before, ::after
+     collar of the main screen          .os-main       .nm-app               ::before, ::after
+     mud on the header's seam           .os-bar        .nm-bar               ::before
+     marks on the bare header           .os-gap        .nm-gap   (new)       ::before
+     three round gauges                 .os-gauge      .nm-gauge (new)       ::after
+     LINK screen and its lamp           .os-link       .nm-uplink, .nm-alive ::before, ::after; ::before
+     DATA AGE screen                    .os-age        #data-age             ::before, ::after
+     REFRESH key                        .os-refresh    .nm-refresh           ::before, ::after
+     DATA HEALTH screens                .os-cell       .nm-health .nm-kv b   ::before, ::after
+     colour keys                        .os-keys       .nm-sw button         ::before, ::after
+     knob                               .os-knob       .nm-phos              ::before
+     printed words                      .os-print      .nm-brand, .nm-lbl (new), .nm-gap i, the .nm-kick and .nm-kv span of the footer
+
+   Markup the header needs. Today the app writes one line, "Data age 12 s", into #data-age, and it prints no word LINK. In the
+   approved header the label is printed on the metal and only the value lights up on the screen:
+     <div class="nm-brand"><b class="nm-tag">USAGE</b>Claude Usage Monitor</div>
+     <div class="nm-gap"><span><b class="nm-gauge"></b><i>5H</i></span> (three of them) </div>
+     <span class="nm-lbl">LINK</span>      <span class="nm-uplink"> (as it is) </span>
+     <span class="nm-lbl">DATA AGE</span>  <span id="data-age">12 S</span>
+   The words come from the string catalog; the age is one sentence there today, so it becomes two: the label and the value.
+
+   Files. The local server must send .webp as image/webp. The case is 115 pictures: load the plate, the corners and the edges of
+   the case before the page is shown, or the metal appears piece by piece.
+
+   No part of the frame: .nm-content, .nm-nav, .nm-menu, .nm-main (.os-scroll, only a line for its layer) and all that is in it, .nm-tip, .nm-boot, .nm-scan, .nm-vig.
+
+   :where() keeps a rule as weak as one class, so a later rule for one element wins over the rule for all of them.
+
+   Sizes the parts need: header 78 px high, main screen 19 px from the sides, 85 from the top and 79 from the bottom,
+   a gauge 66 x 54, LINK and DATA AGE 32 high, REFRESH and the colour keys 92 x 30, a health screen 28 high. */
+
+/* ---------- Lists written by build_css.py from ../parts.json: do not edit them here ---------- */
+:root {
+  /* BEGIN parts */
+  --os-plate: url("../parts/plate.webp");
+  --os-head-light: url("../parts/head-light.webp");
+  --os-case-tl: url("../parts/case-tl.webp");
+  --os-case-tr: url("../parts/case-tr.webp");
+  --os-case-bl: url("../parts/case-bl.webp");
+  --os-case-br: url("../parts/case-br.webp");
+  --os-case-top: url("../parts/case-top.webp");
+  --os-case-bottom: url("../parts/case-bottom.webp");
+  --os-case-left: url("../parts/case-left.webp");
+  --os-case-right: url("../parts/case-right.webp");
+  --os-loss-top-a: url("../parts/loss-top-a.webp");
+  --os-loss-top-b: url("../parts/loss-top-b.webp");
+  --os-loss-top-c: url("../parts/loss-top-c.webp");
+  --os-loss-top-d: url("../parts/loss-top-d.webp");
+  --os-loss-left-a: url("../parts/loss-left-a.webp");
+  --os-loss-left-b: url("../parts/loss-left-b.webp");
+  --os-loss-left-c: url("../parts/loss-left-c.webp");
+  --os-loss-right-a: url("../parts/loss-right-a.webp");
+  --os-loss-right-b: url("../parts/loss-right-b.webp");
+  --os-loss-right-c: url("../parts/loss-right-c.webp");
+  --os-loss-bottom-a: url("../parts/loss-bottom-a.webp");
+  --os-loss-bottom-b: url("../parts/loss-bottom-b.webp");
+  --os-loss-bottom-c: url("../parts/loss-bottom-c.webp");
+  --os-seam-head: url("../parts/seam-head.webp");
+  --os-ledge-a: url("../parts/ledge-a.webp");
+  --os-ledge-b: url("../parts/ledge-b.webp");
+  --os-ledge-c: url("../parts/ledge-c.webp");
+  --os-mud-foot-a: url("../parts/mud-foot-a.webp");
+  --os-mud-foot-b: url("../parts/mud-foot-b.webp");
+  --os-main-tl: url("../parts/main-tl.webp");
+  --os-main-tr: url("../parts/main-tr.webp");
+  --os-main-bl: url("../parts/main-bl.webp");
+  --os-main-br: url("../parts/main-br.webp");
+  --os-main-top: url("../parts/main-top.webp");
+  --os-main-bottom: url("../parts/main-bottom.webp");
+  --os-main-left: url("../parts/main-left.webp");
+  --os-main-right: url("../parts/main-right.webp");
+  --os-bite-top-a: url("../parts/bite-top-a.webp");
+  --os-bite-top-b: url("../parts/bite-top-b.webp");
+  --os-bite-top-c: url("../parts/bite-top-c.webp");
+  --os-bite-bottom-a: url("../parts/bite-bottom-a.webp");
+  --os-bite-bottom-b: url("../parts/bite-bottom-b.webp");
+  --os-bite-left-a: url("../parts/bite-left-a.webp");
+  --os-bite-right-a: url("../parts/bite-right-a.webp");
+  --os-bite-right-b: url("../parts/bite-right-b.webp");
+  --os-gauge-a: url("../parts/gauge-a.webp");
+  --os-gauge-b: url("../parts/gauge-b.webp");
+  --os-gauge-c: url("../parts/gauge-c.webp");
+  --os-link-left: url("../parts/link-left.webp");
+  --os-link-right: url("../parts/link-right.webp");
+  --os-age-left: url("../parts/age-left.webp");
+  --os-age-right: url("../parts/age-right.webp");
+  --os-readout-mid: url("../parts/readout-mid.webp");
+  --os-cell-a-left: url("../parts/cell-a-left.webp");
+  --os-cell-a-right: url("../parts/cell-a-right.webp");
+  --os-cell-b-left: url("../parts/cell-b-left.webp");
+  --os-cell-b-right: url("../parts/cell-b-right.webp");
+  --os-cell-c-left: url("../parts/cell-c-left.webp");
+  --os-cell-c-right: url("../parts/cell-c-right.webp");
+  --os-cell-mid: url("../parts/cell-mid.webp");
+  --os-key-refresh-ring: url("../parts/key-refresh-ring.webp");
+  --os-key-refresh: url("../parts/key-refresh.webp");
+  --os-key-refresh-pressed: url("../parts/key-refresh-pressed.webp");
+  --os-key-pip-ring: url("../parts/key-pip-ring.webp");
+  --os-key-pip: url("../parts/key-pip.webp");
+  --os-key-pip-pressed: url("../parts/key-pip-pressed.webp");
+  --os-key-boy-ring: url("../parts/key-boy-ring.webp");
+  --os-key-boy: url("../parts/key-boy.webp");
+  --os-key-boy-pressed: url("../parts/key-boy-pressed.webp");
+  --os-key-rocket-ring: url("../parts/key-rocket-ring.webp");
+  --os-key-rocket: url("../parts/key-rocket.webp");
+  --os-key-rocket-pressed: url("../parts/key-rocket-pressed.webp");
+  --os-key-hotrod-ring: url("../parts/key-hotrod-ring.webp");
+  --os-key-hotrod: url("../parts/key-hotrod.webp");
+  --os-key-hotrod-pressed: url("../parts/key-hotrod-pressed.webp");
+  --os-key-tesla-ring: url("../parts/key-tesla-ring.webp");
+  --os-key-tesla: url("../parts/key-tesla.webp");
+  --os-key-tesla-pressed: url("../parts/key-tesla-pressed.webp");
+  --os-key-lit: url("../parts/key-lit.webp");
+  --os-key-lit-pressed: url("../parts/key-lit-pressed.webp");
+  --os-knob: url("../parts/knob.webp");
+  --os-screw-tl: url("../parts/screw-tl.webp");
+  --os-screw-tr: url("../parts/screw-tr.webp");
+  --os-screw-bl: url("../parts/screw-bl.webp");
+  --os-screw-br: url("../parts/screw-br.webp");
+  --os-lamp: url("../parts/lamp.webp");
+  --os-gouge: url("../parts/gouge.webp");
+  --os-scuff: url("../parts/scuff.webp");
+  --os-flake-a: url("../parts/flake-a.webp");
+  --os-flake-b: url("../parts/flake-b.webp");
+  --os-flake-c: url("../parts/flake-c.webp");
+  --os-flake-d: url("../parts/flake-d.webp");
+  --os-crumbs-a: url("../parts/crumbs-a.webp");
+  --os-crumbs-b: url("../parts/crumbs-b.webp");
+  --os-rub-a: url("../parts/rub-a.webp");
+  --os-rub-b: url("../parts/rub-b.webp");
+  --os-rub-c: url("../parts/rub-c.webp");
+  --os-twin: url("../parts/twin.webp");
+  --os-smear: url("../parts/smear.webp");
+  --os-hair-a: url("../parts/hair-a.webp");
+  --os-hair-b: url("../parts/hair-b.webp");
+  --os-hair-c: url("../parts/hair-c.webp");
+  --os-hair-d: url("../parts/hair-d.webp");
+  --os-drag: url("../parts/drag.webp");
+  --os-run-a: url("../parts/run-a.webp");
+  --os-run-b: url("../parts/run-b.webp");
+  --os-run-c: url("../parts/run-c.webp");
+  --os-run-left: url("../parts/run-left.webp");
+  --os-run-right: url("../parts/run-right.webp");
+  --os-dark-left: url("../parts/dark-left.webp");
+  --os-dark-right: url("../parts/dark-right.webp");
+  --os-soot-link: url("../parts/soot-link.webp");
+  --os-soot-age: url("../parts/soot-age.webp");
+  --os-soot-refresh: url("../parts/soot-refresh.webp");
+  --os-soot-cell-a: url("../parts/soot-cell-a.webp");
+  --os-soot-cell-b: url("../parts/soot-cell-b.webp");
+  --os-print-wear: url("../parts/print-wear.webp");
+  /* END parts */
+  /* BEGIN losses */
+  --os-losses:
+    var(--os-run-a) calc(200px + clamp(0px, (414px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(256px + clamp(0px, (426px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(634px + clamp(0px, (850px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(1172px + clamp(0px, (1386px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(1228px + clamp(0px, (1398px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(1626px + clamp(0px, (1842px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(1888px + clamp(0px, (2102px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(1944px + clamp(0px, (2114px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(2286px + clamp(0px, (2502px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(2860px + clamp(0px, (3074px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(2916px + clamp(0px, (3086px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(3278px + clamp(0px, (3494px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(3544px + clamp(0px, (3758px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(3600px + clamp(0px, (3770px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(3974px + clamp(0px, (4190px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(4516px + clamp(0px, (4730px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(4572px + clamp(0px, (4742px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-loss-top-a) calc(184px + clamp(0px, (310px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-b) calc(452px + clamp(0px, (578px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(552px + clamp(0px, (678px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-d) calc(880px + clamp(0px, (1006px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-b) calc(1056px + clamp(0px, (1182px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-a) calc(1156px + clamp(0px, (1282px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-d) calc(1424px + clamp(0px, (1550px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(1544px + clamp(0px, (1670px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-a) calc(1872px + clamp(0px, (1998px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-b) calc(2104px + clamp(0px, (2230px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(2204px + clamp(0px, (2330px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-d) calc(2536px + clamp(0px, (2662px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-b) calc(2656px + clamp(0px, (2782px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-a) calc(2844px + clamp(0px, (2970px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-d) calc(3076px + clamp(0px, (3202px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(3196px + clamp(0px, (3322px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-a) calc(3528px + clamp(0px, (3654px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-b) calc(3704px + clamp(0px, (3830px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(3892px + clamp(0px, (4018px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-d) calc(4188px + clamp(0px, (4314px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-b) calc(4308px + clamp(0px, (4434px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-a) calc(4500px + clamp(0px, (4626px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-d) calc(4676px + clamp(0px, (4802px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-run-right) calc(100% - 2px) calc(218px + clamp(0px, (340px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-rub-b) calc(100% - 2px) calc(338px + clamp(0px, (440px - 100%) * 1e5, 9999px)) / 14px 28px no-repeat border-box,
+    var(--os-twin) calc(100% - 0px) calc(470px + clamp(0px, (592px - 100%) * 1e5, 9999px)) / 18px 32px no-repeat border-box,
+    var(--os-run-right) calc(100% - 2px) calc(1240px + clamp(0px, (1362px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-run-right) calc(100% - 2px) calc(1814px + clamp(0px, (1936px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-loss-right-a) 100% calc(136px + clamp(0px, (280px - 100%) * 1e5, 9999px)) / 20px 188px no-repeat border-box,
+    var(--os-loss-right-b) 100% calc(412px + clamp(0px, (556px - 100%) * 1e5, 9999px)) / 12px 68px no-repeat border-box,
+    var(--os-loss-right-c) 100% calc(532px + clamp(0px, (676px - 100%) * 1e5, 9999px)) / 16px 84px no-repeat border-box,
+    var(--os-loss-right-b) 100% calc(734px + clamp(0px, (878px - 100%) * 1e5, 9999px)) / 12px 68px no-repeat border-box,
+    var(--os-loss-right-c) 100% calc(846px + clamp(0px, (990px - 100%) * 1e5, 9999px)) / 16px 84px no-repeat border-box,
+    var(--os-loss-right-b) 100% calc(1020px + clamp(0px, (1164px - 100%) * 1e5, 9999px)) / 12px 68px no-repeat border-box,
+    var(--os-loss-right-a) 100% calc(1158px + clamp(0px, (1302px - 100%) * 1e5, 9999px)) / 20px 188px no-repeat border-box,
+    var(--os-loss-right-c) 100% calc(1476px + clamp(0px, (1620px - 100%) * 1e5, 9999px)) / 16px 84px no-repeat border-box,
+    var(--os-loss-right-b) 100% calc(1576px + clamp(0px, (1720px - 100%) * 1e5, 9999px)) / 12px 68px no-repeat border-box,
+    var(--os-loss-right-a) 100% calc(1732px + clamp(0px, (1876px - 100%) * 1e5, 9999px)) / 20px 188px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(356px + clamp(0px, (546px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(584px + clamp(0px, (774px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(632px + clamp(0px, (822px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(860px + clamp(0px, (1050px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(1090px + clamp(0px, (1280px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(1302px + clamp(0px, (1492px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(1530px + clamp(0px, (1720px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(1578px + clamp(0px, (1768px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(1850px + clamp(0px, (2040px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(2068px + clamp(0px, (2258px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(2212px + clamp(0px, (2402px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(2408px + clamp(0px, (2598px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(2568px + clamp(0px, (2758px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(2796px + clamp(0px, (2986px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(3014px + clamp(0px, (3204px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(3158px + clamp(0px, (3348px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(3398px + clamp(0px, (3588px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(3546px + clamp(0px, (3736px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(3706px + clamp(0px, (3896px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(3892px + clamp(0px, (4082px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(4148px + clamp(0px, (4338px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(4344px + clamp(0px, (4534px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(4492px + clamp(0px, (4682px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(4652px + clamp(0px, (4842px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-rub-a) 2px calc(182px + clamp(0px, (422px - 100%) * 1e5, 9999px)) / 14px 28px no-repeat border-box,
+    var(--os-run-left) 2px calc(288px + clamp(0px, (510px - 100%) * 1e5, 9999px)) / 16px 100px no-repeat border-box,
+    var(--os-flake-d) 0px calc(374px + clamp(0px, (590px - 100%) * 1e5, 9999px)) / 18px 20px no-repeat border-box,
+    var(--os-run-left) 2px calc(1080px + clamp(0px, (1302px - 100%) * 1e5, 9999px)) / 16px 100px no-repeat border-box,
+    var(--os-run-left) 2px calc(1744px + clamp(0px, (1966px - 100%) * 1e5, 9999px)) / 16px 100px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(152px + clamp(0px, (402px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-b) 0 calc(232px + clamp(0px, (482px - 100%) * 1e5, 9999px)) / 20px 128px no-repeat border-box,
+    var(--os-loss-left-c) 0 calc(424px + clamp(0px, (674px - 100%) * 1e5, 9999px)) / 12px 84px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(548px + clamp(0px, (798px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-c) 0 calc(692px + clamp(0px, (942px - 100%) * 1e5, 9999px)) / 12px 84px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(804px + clamp(0px, (1054px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-b) 0 calc(1024px + clamp(0px, (1274px - 100%) * 1e5, 9999px)) / 20px 128px no-repeat border-box,
+    var(--os-loss-left-c) 0 calc(1206px + clamp(0px, (1456px - 100%) * 1e5, 9999px)) / 12px 84px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(1400px + clamp(0px, (1650px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-c) 0 calc(1460px + clamp(0px, (1710px - 100%) * 1e5, 9999px)) / 12px 84px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(1576px + clamp(0px, (1826px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-b) 0 calc(1688px + clamp(0px, (1938px - 100%) * 1e5, 9999px)) / 20px 128px no-repeat border-box,
+    var(--os-ledge-c) calc(890px + clamp(0px, (1310px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 160px 20px no-repeat border-box,
+    var(--os-ledge-b) calc(1390px + clamp(0px, (1810px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 196px 20px no-repeat border-box,
+    var(--os-ledge-a) calc(1716px + clamp(0px, (2136px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 336px 22px no-repeat border-box,
+    var(--os-ledge-c) calc(2462px + clamp(0px, (2882px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 160px 20px no-repeat border-box,
+    var(--os-ledge-a) calc(2882px + clamp(0px, (3302px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 336px 22px no-repeat border-box,
+    var(--os-ledge-b) calc(3308px + clamp(0px, (3728px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 196px 20px no-repeat border-box,
+    var(--os-ledge-c) calc(3884px + clamp(0px, (4304px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 160px 20px no-repeat border-box,
+    var(--os-ledge-b) calc(4234px + clamp(0px, (4654px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 196px 20px no-repeat border-box;
+  /* END losses */
+  /* BEGIN gap marks */
+  --os-gap-marks:
+    var(--os-gouge) calc(33px + clamp(0px, (162px - 50%) * 1e5, 9999px)) 8px / 144px 56px no-repeat border-box,
+    var(--os-hair-d) calc(9px + clamp(0px, (122px - 50%) * 1e5, 9999px)) 22px / 32px 24px no-repeat border-box,
+    var(--os-ledge-b) calc(230px + clamp(0px, (445px - 50%) * 1e5, 9999px)) 62px / 196px 20px no-repeat border-box,
+    var(--os-hair-b) calc(352px + clamp(0px, (493px - 50%) * 1e5, 9999px)) 10px / 48px 36px no-repeat border-box,
+    var(--os-flake-b) calc(475px + clamp(0px, (604px - 50%) * 1e5, 9999px)) 26px / 24px 18px no-repeat border-box,
+    var(--os-ledge-a) calc(512px + clamp(0px, (797px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-smear) calc(565px + clamp(0px, (704px - 50%) * 1e5, 9999px)) 34px / 44px 28px no-repeat border-box,
+    var(--os-flake-d) calc(750px + clamp(0px, (876px - 50%) * 1e5, 9999px)) 20px / 18px 20px no-repeat border-box,
+    var(--os-hair-c) calc(802px + clamp(0px, (947px - 50%) * 1e5, 9999px)) 40px / 56px 14px no-repeat border-box,
+    var(--os-flake-c) calc(965px + clamp(0px, (1094px - 50%) * 1e5, 9999px)) 14px / 24px 18px no-repeat border-box,
+    var(--os-ledge-c) calc(965px + clamp(0px, (1162px - 50%) * 1e5, 9999px)) 62px / 160px 20px no-repeat border-box,
+    var(--os-crumbs-a) calc(1045px + clamp(0px, (1176px - 50%) * 1e5, 9999px)) 30px / 28px 28px no-repeat border-box,
+    var(--os-hair-a) calc(1190px + clamp(0px, (1335px - 50%) * 1e5, 9999px)) 20px / 56px 40px no-repeat border-box,
+    var(--os-ledge-a) calc(1240px + clamp(0px, (1525px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-rub-c) calc(1402px + clamp(0px, (1529px - 50%) * 1e5, 9999px)) 44px / 20px 12px no-repeat border-box,
+    var(--os-hair-b) calc(1670px + clamp(0px, (1811px - 50%) * 1e5, 9999px)) 30px / 48px 36px no-repeat border-box,
+    var(--os-ledge-b) calc(1720px + clamp(0px, (1935px - 50%) * 1e5, 9999px)) 62px / 196px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(1910px + clamp(0px, (2041px - 50%) * 1e5, 9999px)) 12px / 28px 20px no-repeat border-box,
+    var(--os-ledge-c) calc(2045px + clamp(0px, (2242px - 50%) * 1e5, 9999px)) 62px / 160px 20px no-repeat border-box,
+    var(--os-hair-c) calc(2140px + clamp(0px, (2285px - 50%) * 1e5, 9999px)) 24px / 56px 14px no-repeat border-box,
+    var(--os-flake-a) calc(50% - 131px + clamp(0px, (179px - 50%) * 1e5, 9999px)) 57px / 20px 16px no-repeat border-box,
+    var(--os-ledge-a) calc(50% - 93px + clamp(0px, (81px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-scuff) calc(50% + 169px + clamp(0px, (165px - 50%) * 1e5, 9999px)) 20px / 56px 48px no-repeat border-box,
+    var(--os-hair-a) calc(50% + 243px + clamp(0px, (233px - 50%) * 1e5, 9999px)) 24px / 56px 40px no-repeat border-box,
+    var(--os-ledge-c) calc(50% + 362px + clamp(0px, (370px - 50%) * 1e5, 9999px)) 62px / 160px 20px no-repeat border-box,
+    var(--os-hair-d) calc(50% + 438px + clamp(0px, (446px - 50%) * 1e5, 9999px)) 44px / 32px 24px no-repeat border-box,
+    var(--os-flake-a) calc(50% + 500px + clamp(0px, (508px - 50%) * 1e5, 9999px)) 34px / 20px 16px no-repeat border-box,
+    var(--os-ledge-a) calc(50% + 693px + clamp(0px, (701px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-twin) calc(50% + 625px + clamp(0px, (633px - 50%) * 1e5, 9999px)) 14px / 18px 32px no-repeat border-box,
+    var(--os-crumbs-a) calc(50% + 749px + clamp(0px, (757px - 50%) * 1e5, 9999px)) 14px / 28px 28px no-repeat border-box,
+    var(--os-hair-c) calc(50% + 849px + clamp(0px, (857px - 50%) * 1e5, 9999px)) 18px / 56px 14px no-repeat border-box,
+    var(--os-ledge-b) calc(50% + 1080px + clamp(0px, (1088px - 50%) * 1e5, 9999px)) 62px / 196px 20px no-repeat border-box,
+    var(--os-hair-b) calc(50% + 1086px + clamp(0px, (1094px - 50%) * 1e5, 9999px)) 38px / 48px 36px no-repeat border-box,
+    var(--os-crumbs-b) calc(50% + 1154px + clamp(0px, (1162px - 50%) * 1e5, 9999px)) 50px / 28px 20px no-repeat border-box,
+    var(--os-flake-d) calc(50% + 1243px + clamp(0px, (1251px - 50%) * 1e5, 9999px)) 36px / 18px 20px no-repeat border-box,
+    var(--os-ledge-c) calc(50% + 1390px + clamp(0px, (1398px - 50%) * 1e5, 9999px)) 62px / 160px 20px no-repeat border-box,
+    var(--os-smear) calc(50% + 1502px + clamp(0px, (1510px - 50%) * 1e5, 9999px)) 8px / 44px 28px no-repeat border-box,
+    var(--os-ledge-a) calc(50% + 1768px + clamp(0px, (1776px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-hair-a) calc(50% + 1713px + clamp(0px, (1721px - 50%) * 1e5, 9999px)) 30px / 56px 40px no-repeat border-box,
+    var(--os-hair-d) calc(50% + 1966px + clamp(0px, (1974px - 50%) * 1e5, 9999px)) 16px / 32px 24px no-repeat border-box,
+    var(--os-ledge-b) calc(50% + 2168px + clamp(0px, (2176px - 50%) * 1e5, 9999px)) 62px / 196px 20px no-repeat border-box,
+    var(--os-rub-c) calc(50% + 2170px + clamp(0px, (2178px - 50%) * 1e5, 9999px)) 40px / 20px 12px no-repeat border-box;
+  /* END gap marks */
+  /* BEGIN foot marks */
+  --os-foot-marks:
+    var(--os-flake-a) calc(1236px + clamp(0px, (1248px - 100%) * 1e5, 9999px)) 18px / 20px 16px no-repeat border-box,
+    var(--os-hair-c) calc(1318px + clamp(0px, (1330px - 100%) * 1e5, 9999px)) 33px / 56px 14px no-repeat border-box,
+    var(--os-ledge-c) calc(1352px + clamp(0px, (1364px - 100%) * 1e5, 9999px)) 43px / 160px 20px no-repeat border-box,
+    var(--os-crumbs-a) calc(1496px + clamp(0px, (1508px - 100%) * 1e5, 9999px)) 10px / 28px 28px no-repeat border-box,
+    var(--os-hair-b) calc(1640px + clamp(0px, (1652px - 100%) * 1e5, 9999px)) 12px / 48px 36px no-repeat border-box,
+    var(--os-ledge-a) calc(1684px + clamp(0px, (1696px - 100%) * 1e5, 9999px)) 41px / 336px 22px no-repeat border-box,
+    var(--os-rub-c) calc(1806px + clamp(0px, (1818px - 100%) * 1e5, 9999px)) 22px / 20px 12px no-repeat border-box,
+    var(--os-flake-c) calc(1985px + clamp(0px, (1997px - 100%) * 1e5, 9999px)) 26px / 24px 18px no-repeat border-box,
+    var(--os-hair-a) calc(2120px + clamp(0px, (2132px - 100%) * 1e5, 9999px)) 8px / 56px 40px no-repeat border-box,
+    var(--os-ledge-b) calc(2196px + clamp(0px, (2208px - 100%) * 1e5, 9999px)) 43px / 196px 20px no-repeat border-box,
+    var(--os-flake-d) calc(2318px + clamp(0px, (2330px - 100%) * 1e5, 9999px)) 14px / 18px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(2475px + clamp(0px, (2487px - 100%) * 1e5, 9999px)) 18px / 28px 20px no-repeat border-box,
+    var(--os-ledge-c) calc(2590px + clamp(0px, (2602px - 100%) * 1e5, 9999px)) 43px / 160px 20px no-repeat border-box,
+    var(--os-hair-d) calc(2745px + clamp(0px, (2757px - 100%) * 1e5, 9999px)) 20px / 32px 24px no-repeat border-box,
+    var(--os-flake-b) calc(2890px + clamp(0px, (2902px - 100%) * 1e5, 9999px)) 12px / 24px 18px no-repeat border-box,
+    var(--os-ledge-a) calc(2985px + clamp(0px, (2997px - 100%) * 1e5, 9999px)) 41px / 336px 22px no-repeat border-box,
+    var(--os-hair-c) calc(3130px + clamp(0px, (3142px - 100%) * 1e5, 9999px)) 18px / 56px 14px no-repeat border-box,
+    var(--os-flake-a) calc(3290px + clamp(0px, (3302px - 100%) * 1e5, 9999px)) 24px / 20px 16px no-repeat border-box;
+  /* END foot marks */
+  /* BEGIN bites */
+  --os-bites:
+    var(--os-bite-top-a) calc(153px + clamp(0px, (237px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(553px + clamp(0px, (637px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(977px + clamp(0px, (1061px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(1157px + clamp(0px, (1241px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(1354px + clamp(0px, (1438px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(1842px + clamp(0px, (1926px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(2110px + clamp(0px, (2194px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(2358px + clamp(0px, (2442px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(2643px + clamp(0px, (2727px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(2975px + clamp(0px, (3059px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(3311px + clamp(0px, (3395px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(3647px + clamp(0px, (3731px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(3776px + clamp(0px, (3860px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(4176px + clamp(0px, (4260px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(4600px + clamp(0px, (4684px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(4780px + clamp(0px, (4864px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-right-a) 100% calc(67px + clamp(0px, (169px - 100%) * 1e5, 9999px)) / 16px 92px no-repeat border-box,
+    var(--os-bite-right-b) 100% calc(327px + clamp(0px, (429px - 100%) * 1e5, 9999px)) / 16px 160px no-repeat border-box,
+    var(--os-bite-right-a) 100% calc(627px + clamp(0px, (729px - 100%) * 1e5, 9999px)) / 16px 92px no-repeat border-box,
+    var(--os-bite-right-b) 100% calc(702px + clamp(0px, (804px - 100%) * 1e5, 9999px)) / 16px 160px no-repeat border-box,
+    var(--os-bite-right-a) 100% calc(1030px + clamp(0px, (1132px - 100%) * 1e5, 9999px)) / 16px 92px no-repeat border-box,
+    var(--os-bite-right-b) 100% calc(1262px + clamp(0px, (1364px - 100%) * 1e5, 9999px)) / 16px 160px no-repeat border-box,
+    var(--os-bite-right-a) 100% calc(1405px + clamp(0px, (1507px - 100%) * 1e5, 9999px)) / 16px 92px no-repeat border-box,
+    var(--os-bite-right-b) 100% calc(1665px + clamp(0px, (1767px - 100%) * 1e5, 9999px)) / 16px 160px no-repeat border-box,
+    var(--os-bite-bottom-a) calc(421px + clamp(0px, (505px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 208px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(905px + clamp(0px, (989px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-bottom-a) calc(1139px + clamp(0px, (1223px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 208px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(1817px + clamp(0px, (1901px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(2281px + clamp(0px, (2365px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-bottom-a) calc(2975px + clamp(0px, (3059px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 208px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(3473px + clamp(0px, (3557px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-bottom-a) calc(4077px + clamp(0px, (4161px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 208px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(4622px + clamp(0px, (4706px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(171px + clamp(0px, (273px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(489px + clamp(0px, (591px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(704px + clamp(0px, (806px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(1022px + clamp(0px, (1124px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(1237px + clamp(0px, (1339px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(1555px + clamp(0px, (1657px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(1770px + clamp(0px, (1872px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box;
+  /* END bites */
+  --os-inside: #0a0908;            /* the hollow behind a screen: it shows at the corners of a rounder screen */
+  --os-ink: rgb(239 239 235 / .9);
+  --os-ink-dim: #cacac6;
+  --os-print-weight: 600;          /* of every printed word and key word */
+}
+/* at 100% a letter is drawn heavier than at 200%: a lighter face in brighter ink keeps the same weight and stays crisp */
+@media (max-resolution: 1.2dppx) { :root { --os-ink: rgb(239 239 235 / .95); --os-print-weight: 500; } }
+
+/* ---------- The case ----------
+   Two sheets under everything else. A repeating edge must stop under the corners, so each sheet's transparent border and
+   padding mark out two boxes, and the edge is clipped to one of them: lengths of border and padding = the corner's size - 10. */
+:is(.os-case, .nm-screen) { isolation: isolate; background: var(--os-inside); color: var(--os-ink); }
+:is(.os-case, .nm-screen)::before, :is(.os-case, .nm-screen)::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; box-sizing: border-box; border: 0 solid transparent;
+  border-radius: 26px; pointer-events: none; }
+/* below: the plate, the light on the header, the left and right edges */
+:is(.os-case, .nm-screen)::before {
+  border-width: 110px 0 190px; padding: 20px 0 40px;
+  background:
+    var(--os-case-right) 100% 0 / 20px 512px repeat-y padding-box,
+    var(--os-case-left) 0 0 / 20px 512px repeat-y content-box,
+    var(--os-head-light) 0 0 / 4px 78px repeat-x border-box,
+    var(--os-plate) 0 0 / 1024px 256px repeat border-box; }
+/* above: screws, dirt on the sides, the header's seam, the losses, a bed of mud next to each lower corner (a narrow window has
+   room for one), the corners, the top and bottom edges */
+:is(.os-case, .nm-screen)::after {
+  border-width: 0 126px; padding: 0 64px 0 104px;
+  background:
+    var(--os-screw-tl) 4.5px 3.5px / 20px 40px no-repeat border-box,
+    var(--os-screw-tr) calc(100% - 4.5px) 3.5px / 20px 40px no-repeat border-box,
+    var(--os-screw-bl) 0 calc(100% - 31px) / 20px 40px no-repeat border-box,
+    var(--os-screw-br) 100% calc(100% - 31px) / 20px 40px no-repeat border-box,
+    var(--os-dark-left) 0 92px / 12px 156px no-repeat border-box,
+    var(--os-dark-right) calc(100% - 2px) 106px / 12px 136px no-repeat border-box,
+    var(--os-seam-head) 0 62px / 800px 28px repeat-x border-box,
+    var(--os-losses),
+    var(--os-mud-foot-a) 232px 100% / 330px 36px no-repeat border-box,
+    var(--os-mud-foot-b) calc(100% - 190px + clamp(0px, (752px - 100%) * 1e5, 9999px)) 100% / 250px 36px no-repeat border-box,
+    var(--os-case-tl) 0 0 / 136px 140px no-repeat border-box,
+    var(--os-case-tr) 100% 0 / 136px 120px no-repeat border-box,
+    var(--os-case-bl) 0 100% / 240px 240px no-repeat border-box,
+    var(--os-case-br) 100% 100% / 200px 200px no-repeat border-box,
+    var(--os-case-top) 0 0 / 640px 24px repeat-x padding-box,
+    var(--os-case-bottom) 0 100% / 720px 48px repeat-x content-box; }
+
+/* ---------- Nothing here is drawn again while the page moves ----------
+   The page inside the main screen scrolls on a layer of its own, and so do the keys, which change when the pointer is on them.
+   Without these two lines a scroll at 100% draws the whole window again, metal included. */
+:is(.os-scroll, .nm-main) { will-change: scroll-position; }
+:is(.os-refresh, .nm-refresh, .os-keys, .nm-sw) { will-change: transform; }
+
+/* ---------- A screen's box ----------
+   The element is the rim's outer box. Its 3 px border is the rim: the collar's picture covers it, the screen fills the rest. */
+:is(.os-main, .os-gauge, .os-link, .os-age, .os-cell, .nm-app, .nm-gauge, .nm-uplink, [id="data-age"], :where(.nm-health .nm-kv) b) {
+  position: relative; isolation: isolate; box-sizing: border-box; border: 3px solid transparent; border-radius: 9px;
+  background-color: var(--os-inside); background-clip: padding-box; }
+:is(.os-main, .os-gauge, .os-link, .os-age, .os-cell, .nm-app, .nm-gauge, .nm-uplink, [id="data-age"], :where(.nm-health .nm-kv) b)::before,
+:is(.os-main, .os-gauge, .os-link, .os-age, .os-cell, .nm-app, .nm-gauge, .nm-uplink, [id="data-age"], :where(.nm-health .nm-kv) b)::after {
+  position: absolute; z-index: -1; box-sizing: border-box; border: 0 solid transparent; pointer-events: none; }
+
+/* the main screen: left and right edges below; bites, corners, top and bottom edges above. 12 px outside the box */
+:is(.os-main, .nm-app)::before {
+  content: ""; inset: -15px -15px -19px; border-width: 74px 0 78px;
+  background:
+    var(--os-main-left) 0 0 / 20px 448px repeat-y padding-box,
+    var(--os-main-right) 100% 0 / 20px 448px repeat-y padding-box; }
+:is(.os-main, .nm-app)::after {
+  content: ""; inset: -15px -15px -33px; border-width: 0 74px;
+  background:
+    var(--os-rub-c) 105px calc(100% - 15px) / 20px 12px no-repeat border-box,
+    var(--os-smear) calc(100% - 43px) calc(100% - 1px) / 44px 28px no-repeat border-box,
+    var(--os-bites),
+    var(--os-main-tl) 0 0 / 84px 84px no-repeat border-box,
+    var(--os-main-tr) 100% 0 / 84px 84px no-repeat border-box,
+    var(--os-main-bl) 0 calc(100% - 14px) / 84px 88px no-repeat border-box,
+    var(--os-main-br) 100% calc(100% - 14px) / 84px 88px no-repeat border-box,
+    var(--os-main-top) 0 0 / 560px 20px repeat-x padding-box,
+    var(--os-main-bottom) 0 calc(100% - 14px) / 560px 24px repeat-x padding-box; }
+/* ---------- The header ----------
+   Mud on the ledge of its seam, left and right. The header lies above the main screen, so the mud lies on the collar's rim.
+   --os-bar-x and --os-bar-y: how far the element lies from the window's left, right and top. */
+:is(.os-bar, .nm-bar) { position: relative; z-index: 1; }
+:is(.os-bar, .nm-bar)::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--os-bar-y, 13px)) calc(-1 * var(--os-bar-x, 19px)) auto; height: 82px; pointer-events: none;
+  background:
+    var(--os-ledge-b) 88px 62px / 196px 20px no-repeat,
+    var(--os-ledge-c) calc(100% - 132px) 62px / 160px 20px no-repeat; }
+
+/* ---------- The bare header ----------
+   The stretch of metal between the brand and the LINK screen, with the gauges in its middle. The marks hang on its ends and its
+   middle, so they follow the words in any language; each goes away as a whole when there is no room for it.
+   --os-gap-top: how far the element's top lies below the window's. */
+:is(.os-gap, .nm-gap) { position: relative; }
+:is(.os-gap, .nm-gap)::before {
+  content: ""; position: absolute; top: calc(-1 * var(--os-gap-top, 8px)); height: 82px; left: -60px; right: -20px; pointer-events: none;
+  background: var(--os-gap-marks); }
+
+/* ---------- The small screens ---------- */
+:is(.os-gauge, .nm-gauge)::after { content: ""; inset: -11px -15px -15px; background: var(--gauge) 0 0 / 90px 74px no-repeat; }
+:is(.os-gauge, .nm-gauge) { --gauge: var(--os-gauge-a); }
+:nth-child(3n + 2) > :is(.os-gauge, .nm-gauge) { --gauge: var(--os-gauge-b); }
+:nth-child(3n) > :is(.os-gauge, .nm-gauge) { --gauge: var(--os-gauge-c); }
+
+/* LINK and DATA AGE: marks on the plate below, the collar (right end, left end, middle) and the soot it has shed above */
+:is(.os-link, .nm-uplink)::before {
+  content: ""; inset: -29px -60px -23px -18px;
+  background:
+    var(--os-crumbs-a) 0 0 / 28px 28px no-repeat,
+    var(--os-hair-b) 100% 8px / 48px 36px no-repeat,
+    var(--os-flake-b) calc(100% - 8px) 58px / 24px 18px no-repeat,
+    var(--os-hair-c) 38px 64px / 56px 14px no-repeat; }
+:is(.os-link, .nm-uplink)::after {
+  content: ""; inset: -15px -13px -31px; border-width: 0 46px 0 54px;
+  background:
+    var(--os-soot-link) 9px 43px / 140px 28px no-repeat border-box,
+    var(--os-link-right) 100% 0 / 52px 56px no-repeat border-box,
+    var(--os-link-left) 0 0 / 60px 56px no-repeat border-box,
+    var(--os-readout-mid) 0 0 / 192px 56px repeat-x padding-box; }
+:is(.os-age, [id="data-age"])::before {
+  content: ""; inset: -29px -3px -3px; background: var(--os-flake-c) 41px 6px / 24px 18px no-repeat; }
+:is(.os-age, [id="data-age"])::after {
+  content: ""; inset: -15px -13px -31px; border-width: 0 46px 0 34px;
+  background:
+    var(--os-soot-age) 15px 43px / 56px 20px no-repeat border-box,
+    var(--os-age-right) 100% 0 / 52px 56px no-repeat border-box,
+    var(--os-age-left) 0 0 / 40px 56px no-repeat border-box,
+    var(--os-readout-mid) 0 0 / 192px 56px repeat-x padding-box; }
+
+/* the lamp: the element is the ring, its ::after is the lamp, 9 px across */
+:is(.os-lamp, .nm-uplink .nm-alive) { position: relative; z-index: 1; display: block; flex: none; width: 24px; height: 24px; margin: -7.5px; border: 0; border-radius: 0;
+  background: var(--os-lamp) 0 0 / 24px 24px no-repeat; }
+:is(.os-lamp, .nm-uplink .nm-alive)::after { content: ""; position: absolute; inset: 7.5px; border: 1px solid #090909; border-radius: 50%; background: var(--ok); }
+
+/* DATA HEALTH: three sets of ends, a, b, c, a, so neighbours differ. The first child is the printed heading.
+   Mud has piled up below the first three, from the collar down to the footer's seam: a strip of its own, so it never lies on
+   a screen. It starts softly, so it laps onto the collar.
+   A screen is at most 260 px long (the layout's max-width). In a wide window the metal behind the last one is bare, and the marks
+   of --os-foot-marks lie on it: a sheet from 71 px above the window's bottom, as long as the element, which must reach to the knob. */
+:is(.os-cells, .nm-health) { isolation: isolate; }
+:is(.os-cells, .nm-health)::before {
+  content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 71px; pointer-events: none; background: var(--os-foot-marks); }
+.os-cells { position: relative; }
+:is(.os-cell, :where(.nm-health .nm-kv) b)::before {
+  content: ""; inset: -15px -11px -16px; border-width: var(--ends);
+  background:
+    var(--soot),
+    var(--right) 100% 0 / auto 52px no-repeat border-box,
+    var(--left) 0 0 / auto 52px no-repeat border-box,
+    var(--os-cell-mid) 0 0 / 192px 52px repeat-x padding-box; }
+:is(.os-cell, :where(.nm-health .nm-kv) b)::after {
+  content: ""; inset: auto -11px -17px; height: 13px; background: var(--mud); mask-image: linear-gradient(#0000, #000 2px); }
+:is(.os-cells, .nm-health) > :nth-child(3n + 2) { --left: var(--os-cell-a-left); --right: var(--os-cell-a-right); --ends: 0 46px 0 38px; --soot: none; --mud: none; }
+:is(.os-cells, .nm-health) > :nth-child(3n) { --left: var(--os-cell-b-left); --right: var(--os-cell-b-right); --ends: 0 38px 0 50px; --soot: none; --mud: none; }
+:is(.os-cells, .nm-health) > :nth-child(3n + 1) { --left: var(--os-cell-c-left); --right: var(--os-cell-c-right); --ends: 0 38px 0 50px; --soot: none; --mud: none; }
+:is(.os-cells, .nm-health) > :nth-child(2) { --soot: var(--os-soot-cell-a) 25px 39px / 66px 14px no-repeat border-box;
+  --mud: var(--os-ledge-a) -40px -10.5px / 336px 22px no-repeat; }
+:is(.os-cells, .nm-health) > :nth-child(3) { --mud: var(--os-ledge-b) -34px -8.5px / 196px 20px no-repeat; }
+:is(.os-cells, .nm-health) > :nth-child(4) { --mud: var(--os-ledge-c) -44px -8.5px / 160px 20px no-repeat; }
+:is(.os-cells, .nm-health) > :nth-child(5) { --soot: var(--os-soot-cell-b) 35px 39px / 60px 14px no-repeat border-box; }
+
+/* ---------- The keys ----------
+   92 x 30, a word of up to 76 px. The rings lie under all the faces (a ring reaches under the next key), so ring and face
+   are two sheets below the word, in the order of the whole row. */
+:is(.os-refresh, .nm-refresh, .os-keys, .nm-sw) { isolation: isolate; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button) {
+  position: relative; box-sizing: border-box; width: 92px; height: 30px; padding: 0 8px; border: 0; border-radius: 5px; background: none;
+  color: rgb(239 239 235 / .95); font-weight: var(--os-print-weight); text-align: center; white-space: nowrap; cursor: pointer; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::before, :is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::after {
+  content: ""; position: absolute; pointer-events: none; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::before { z-index: -2; inset: -8px; background: var(--ring) 0 0 / 108px 46px no-repeat; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::after { z-index: -1; inset: 0; border-radius: 5px;
+  background: var(--face) 0 0 / 92px 30px no-repeat, var(--down) 0 0 / 0 0 no-repeat; }   /* --down at size 0: it is loaded before the first press */
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button):hover:not(:disabled)::after { filter: brightness(1.12); }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button):active:not(:disabled) { padding-top: 2px; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button):active:not(:disabled)::after { filter: none; background-image: var(--down), none; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button):disabled { color: rgb(239 239 235 / .5); cursor: default; }
+:is(.os-refresh, .nm-refresh)::before {
+  inset: -12px -12px -20px;
+  background:
+    var(--os-soot-refresh) 29px 40px / 68px 20px no-repeat,
+    var(--os-key-refresh-ring) 0 0 / 116px 54px no-repeat,
+    var(--os-drag) 39px 41px / 56px 20px no-repeat; }
+:is(.os-refresh, .nm-refresh) { --face: var(--os-key-refresh); --down: var(--os-key-refresh-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="pip"] { --ring: var(--os-key-pip-ring); --face: var(--os-key-pip); --down: var(--os-key-pip-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="boy"] { --ring: var(--os-key-boy-ring); --face: var(--os-key-boy); --down: var(--os-key-boy-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="rocket"] { --ring: var(--os-key-rocket-ring); --face: var(--os-key-rocket); --down: var(--os-key-rocket-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="hotrod"] { --ring: var(--os-key-hotrod-ring); --face: var(--os-key-hotrod); --down: var(--os-key-hotrod-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="tesla"] { --ring: var(--os-key-tesla-ring); --face: var(--os-key-tesla); --down: var(--os-key-tesla-pressed); }
+/* the lit key: a flat face in the accent colour; the light, the chips and the dirt on it hold no colour of their own */
+:is(.os-keys, .nm-sw) button.on { --face: var(--os-key-lit); --down: var(--os-key-lit-pressed); color: var(--bg); font-weight: 600; }   /* dark on light: the lighter face of 100% would look thin */
+:is(.os-keys, .nm-sw) button.on::after { background-color: var(--accent); }
+:is(.os-keys, .nm-sw) button.on:active::after { background-color: color-mix(in srgb, var(--accent) 88%, #000); }
+
+/* ---------- The knob: the dial, the disc and the mud below it. The ticks and the pointer are the app's ----------
+   --os-knob-x and --os-knob-y: the knob's centre inside the element. */
+:is(.os-knob, .nm-phos) { isolation: isolate; }
+:is(.os-knob, .nm-phos)::before {
+  content: ""; position: absolute; z-index: -1; left: calc(var(--os-knob-x, 22px) - 80px); top: calc(var(--os-knob-y, 22px) - 32px); width: 160px; height: 68px; pointer-events: none;
+  background:
+    var(--os-ledge-c) 10px 46px / 160px 20px no-repeat,
+    var(--os-knob) 48px 0 / 64px 68px no-repeat; }
+.os-knob { position: relative; }
+
+/* ---------- Print ----------
+   Ink with a little wear (89% to 98.5% of it is left), and one letter in a group a bit fainter: --fade is where that letter
+   starts, --fade-w how wide it is, --fade-ink how much of it is left. --wear moves the pattern, so no two words wear alike. */
+:is(.os-print, .nm-brand, .nm-lbl, :where(.nm-gap) i, :where(.nm-health, .nm-phos) .nm-kick, :where(.nm-health .nm-kv) span) {
+  position: relative; z-index: 1; color: var(--ink, var(--os-ink)); font-weight: var(--os-print-weight); font-style: normal;
+  mask-image: var(--os-print-wear), linear-gradient(90deg, #000 var(--fade, 100%), rgb(0 0 0 / var(--fade-ink, 1)) 0 calc(var(--fade, 100%) + var(--fade-w, 7px)), #000 0);
+  mask-size: 512px 64px, 100% 100%; mask-position: var(--wear, 0 0), 0 0; mask-composite: intersect; }
+.os-print-dim { --ink: var(--os-ink-dim); }
+
+/* ---------- Windows contrast themes: no metal, plain lines ---------- */
+@media (forced-colors: active) {
+  :is(.os-case, .nm-screen, .os-bar, .nm-bar, .os-gap, .nm-gap, .os-cells, .nm-health, .os-main, .nm-app, .os-gauge, .nm-gauge, .os-link, .nm-uplink, .os-age, [id="data-age"], .os-cell, :where(.nm-health .nm-kv) b, .os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button, .os-knob, .nm-phos)::before,
+  :is(.os-case, .nm-screen, .os-main, .nm-app, .os-gauge, .nm-gauge, .os-link, .nm-uplink, .os-age, [id="data-age"], .os-cell, :where(.nm-health .nm-kv) b, .os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::after { content: none; }
+  :is(.os-main, .os-gauge, .os-link, .os-age, .os-cell, .nm-app, .nm-gauge, .nm-uplink, [id="data-age"], :where(.nm-health .nm-kv) b) { border: 1px solid CanvasText; padding: 2px; }
+  :is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button) { border: 1px solid ButtonText; }
+  :is(.os-keys, .nm-sw) button.on { border: 3px solid Highlight; }
+  :is(.os-print, .nm-brand, .nm-lbl, :where(.nm-gap) i, :where(.nm-health, .nm-phos) .nm-kick, :where(.nm-health .nm-kv) span) { mask-image: none; }
+}

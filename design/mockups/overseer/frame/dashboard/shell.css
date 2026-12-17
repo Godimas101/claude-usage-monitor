@@ -1,0 +1,78 @@
+/* Overseer: frame.css on the app's own shell (shell.html). Only what is needed to put the shell's elements where the parts expect
+   them, and the screens' texture on them. A sketch for the theme's layout, not the theme.
+
+   Nothing in the shell moves: the footer is made of .nm-health and .nm-phos, which sit inside .nm-nav and are placed below
+   .nm-app. The header has new elements: they are listed in frame.css. */
+.nm-screen { position: fixed; inset: 0; overflow: hidden; font: 500 12px/1.25 var(--txt); }
+.nm-content { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 13px 19px 79px; }
+.nm-scan, .nm-vig, .nm-boot, .nm-tip, .nm-nav > .nm-kick, .nm-brand em, .nm-brand svg, .nm-health .nm-alive { display: none; }
+
+/* header: 13 to 77 px from the top; frame.css reads its place from --os-bar-x and --os-bar-y (19 and 13 px are the defaults) */
+.nm-bar { flex: none; display: flex; align-items: center; height: 64px; margin-bottom: 8px; padding: 0 4px 6px; }
+.nm-brand { min-width: 200px; margin-right: 20px; --ink: var(--os-ink-dim); font: var(--os-print-weight) 11px/1 var(--txt); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+.nm-tag { display: block; margin-bottom: 6px; color: var(--os-ink); font: var(--os-print-weight) 24px/1 var(--num); letter-spacing: .14em; }
+.nm-gap { flex: 1; display: flex; justify-content: center; gap: 18px; min-width: 0; height: 68px; --os-gap-top: 8px; }
+.nm-gap > span { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 66px; }
+.nm-gap i, .nm-lbl { font: var(--os-print-weight) 11px/1 var(--txt); letter-spacing: .08em; white-space: nowrap; }
+.nm-gauge { width: 66px; height: 54px; --h: 48; --p: 2; }
+.nm-bar-r { display: flex; align-items: center; margin-left: 20px; }
+.nm-lbl { margin-right: 7px; }
+* + .nm-lbl, .nm-refresh { margin-left: 14px; }
+.nm-uplink, #data-age { display: flex; align-items: center; height: 32px; padding: 0 8px; white-space: nowrap; font: 600 13px/1 var(--txt); letter-spacing: .08em; color: var(--text); --h: 26; --p: 2; }
+.nm-uplink { width: 134px; margin-left: 16px; }
+#data-age { min-width: 66px; justify-content: flex-end; font: 600 12px/1 var(--num); letter-spacing: 0; }
+.nm-uplink .nm-alive { position: absolute; left: -26.5px; top: 1px; margin: 0; }        /* the lamp sits on the metal, left of its screen */
+.nm-refresh, .nm-sw button { font: var(--os-print-weight) 11px/1 var(--txt); letter-spacing: .08em; }
+.nm-sw button.on { font-weight: 600; }
+
+/* the main screen: the tabs and the page */
+.nm-app { flex: 1; min-height: 0; display: flex; flex-direction: column; --h: 600; --p: 8; }
+.nm-menu { list-style: none; display: flex; justify-content: space-between; height: 37px; padding: 0 34px; border-bottom: 1px solid var(--border); }
+.nm-menu a { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; font: 600 12px/1 var(--txt); letter-spacing: .08em; color: var(--text); text-decoration: none; white-space: nowrap; }
+.nm-menu a i { font: 500 11px/1 var(--num); }
+.nm-menu a.on { color: var(--text-bright); border: solid var(--text-bright); border-width: 0 1px; }
+.nm-main { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; scrollbar-width: thin; scrollbar-color: var(--border-dim) transparent; }
+.nm-main:focus { outline: none; }
+.nm-h1 { font: 600 24px/1 var(--num); letter-spacing: .08em; color: var(--text-bright); margin-bottom: 12px; }
+.nm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.nm-card { min-height: 150px; padding: 8px 10px; border: 1px solid var(--border-dim); color: var(--text); }
+.nm-big { font: 600 40px/1.1 var(--num); }
+
+/* footer: 58 px, 8 px below the main screen. Its ends are the window's sides less 19 px, as above */
+.nm-health, .nm-phos { position: absolute; top: calc(100% + 11px); height: 58px; }
+.nm-health { left: -3px; right: 545px; display: flex; align-items: center; gap: 8px; }
+.nm-health .nm-kick { flex: none; width: 112px; font: var(--os-print-weight) 11px/1.1 var(--txt); letter-spacing: .12em; }
+.nm-kv { flex: 1; min-width: 0; max-width: 260px; display: flex; flex-direction: column; gap: 3px; }
+.nm-kv span, .nm-phos .nm-kick { font: var(--os-print-weight) 11px/1.1 var(--txt); letter-spacing: .08em; white-space: nowrap; }
+.nm-kv b { display: flex; align-items: center; height: 28px; padding: 0 8px; font: 600 13px/1 var(--num); color: var(--text); white-space: nowrap; --h: 22; --p: 2; }
+.nm-phos { right: -3px; width: 534px; padding: 5.5px 0 0 54px; --os-knob-x: 22px; --os-knob-y: 30px; }
+.nm-phos .nm-kick { margin-bottom: 5px; }
+.nm-sw { display: flex; gap: 5px; }
+/* the pointer turns to the lit key; the ticks round the dial are left to the theme's script (the mock-up draws them as SVG) */
+.nm-phos::after { content: ""; position: absolute; left: 12.1px; top: 28.6px; width: 9.9px; height: 2.8px; border-radius: 2px; background: #efefeb; transform-origin: 100% 50%; transform: rotate(var(--turn, -30deg)); }
+.nm-phos:has(button:nth-child(2).on) { --turn: 30deg; }
+.nm-phos:has(button:nth-child(3).on) { --turn: 90deg; }
+.nm-phos:has(button:nth-child(4).on) { --turn: 150deg; }
+.nm-phos:has(button:nth-child(5).on) { --turn: 210deg; }
+
+/* the screens: the mock-up's texture (demo.css, .scr) on the elements themselves. The 3 px rim is their transparent border */
+.nm-app, .nm-gauge, .nm-uplink, #data-age, .nm-kv b {
+  --hue: var(--screen-hue); --fade: calc(var(--h) * .11px);
+  background:
+    radial-gradient(circle at 56% 36%, color-mix(in srgb, var(--hue) 6%, transparent), transparent 55%),
+    linear-gradient(90deg, rgb(0 0 0 / .95), rgb(0 0 0 / .8) calc(var(--fade) * .25), rgb(0 0 0 / .475) calc(var(--fade) * .5), rgb(0 0 0 / .148) calc(var(--fade) * .75), transparent var(--fade) calc(100% - var(--fade)), rgb(0 0 0 / .148) calc(100% - var(--fade) * .75), rgb(0 0 0 / .475) calc(100% - var(--fade) * .5), rgb(0 0 0 / .8) calc(100% - var(--fade) * .25), rgb(0 0 0 / .95)),
+    linear-gradient(rgb(0 0 0 / .95), rgb(0 0 0 / .8) calc(var(--fade) * .25), rgb(0 0 0 / .475) calc(var(--fade) * .5), rgb(0 0 0 / .148) calc(var(--fade) * .75), transparent var(--fade) calc(100% - var(--fade)), rgb(0 0 0 / .148) calc(100% - var(--fade) * .75), rgb(0 0 0 / .475) calc(100% - var(--fade) * .5), rgb(0 0 0 / .8) calc(100% - var(--fade) * .25), rgb(0 0 0 / .95)),
+    url(noise-grain.png),
+    repeating-linear-gradient(rgb(0 0 0 / .18) 0 calc(var(--p) * .35px), transparent calc(var(--p) * .35px) calc(var(--p) * 1px)),
+    var(--scr-plateau);
+  background-clip: padding-box; }
+
+@media (max-width: 1119px) {
+  .nm-health .nm-kick { width: 52px; margin-top: -14px; }
+  .nm-menu a { padding: 0 8px; }
+}
+@media (max-width: 979px) {
+  .nm-health, .nm-gap > span, .nm-menu a i { display: none; }
+  .nm-menu { padding: 0 10px; }
+  .nm-grid { grid-template-columns: repeat(2, 1fr); }
+}

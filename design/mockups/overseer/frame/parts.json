@@ -1,0 +1,529 @@
+{
+ "about": "Overseer: the parts of the weathered instrument case and how they go together. One grey frame for all five colours: only the screens change, and the lit colour key (a flat accent face). build_parts.py draws the parts.",
+ "version": 1,
+ "finished_layouts": "dashboard/frame.css (its lists are written by dashboard/build_css.py) and desktop/frame.py. They add longer lists for wide and tall windows; where this file says something else, they are right.",
+ "unit": "CSS px at 100%",
+ "pixels_per_css_px": 2,
+ "rules": {
+  "composite": "Plain source-over in sRGB, in the order of each surface's 'layers', bottom first. No blend modes, no filters. The light is baked in (top left): never mirror or turn a part.",
+  "scaling": "The parts are drawn at 200%. Scale them down once per display scale (Lanczos, on premultiplied alpha) and keep the result. At 100% and 125% sharpen a little afterwards (radius 0.7, 35%).",
+  "snapping": "Round every place to whole device px. Scale a repeating tile to round(period x scale) device px and repeat that. All periods are multiples of 16, so they stay whole at 125, 150 and 175%.",
+  "corners_and_edges": "An edge runs between two corners and goes under each of them by 'overlap' px. Draw the edges first. A corner fades out over those px, so any length joins without a line.",
+  "chains": "The big losses on an edge are pieces of their own. A chain starts at 'from' (px from the left or top end of the surface): gap 0, piece 0, gap 1, piece 1 and so on. Both lists start again when they run out; they have different lengths, so the same pair does not come back soon. A piece is laid only if it ends before the surface's length minus 'until'; the first one that does not fit ends the chain. Nothing moves while a window is resized: pieces only appear or go at the far end.",
+  "riders": "A rider belongs to a chain piece: dx, dy from the top left corner of that piece. It is left out with its piece, or by the gap rule. The bright chips rub-a, rub-b, flake-d and twin are laid once per side, with the first piece that carries them: the eye finds a second one.",
+  "inside_a_screen": "The parts of a screen are its collar and its dark rim, with a hole in the middle. Fill the hole with 'inside' (a box 3 px inside the rim's outer box) before the screen goes on it: a screen with rounder corners would show the plate otherwise.",
+  "gap_rule": "'core' is the part of a mark that can be seen. A mark is left out when its core, with 3 px round it, touches a printed word; or when more than a quarter of its core would lie under a screen, a key, the knob or another mark; or when it would leave the surface. Marks with words_known keep clear of the words named there by themselves: only those words are ignored.",
+  "fillers": "A stretch of bare header longer than 'longer_than' px gets marks from the filler chain. The same gap rule holds."
+ },
+ "inside": "#0a0908",
+ "parts": {
+  "plate": {
+   "file": "parts/plate.webp",
+   "w": 1024,
+   "h": 256,
+   "kind": "plate",
+   "repeat": "xy",
+   "note": "Opaque. Anchored at the top left corner of the surface."
+  },
+  "head-light": {
+   "file": "parts/head-light.webp",
+   "w": 4,
+   "h": 78,
+   "kind": "light",
+   "repeat": "x",
+   "note": "Only over the header: 78 high, from the left end to the right end."
+  },
+  "case-tl": {"file": "parts/case-tl.webp", "w": 136, "h": 140, "kind": "case corner", "repeat": "none"},
+  "case-tr": {"file": "parts/case-tr.webp", "w": 136, "h": 120, "kind": "case corner", "repeat": "none"},
+  "case-bl": {"file": "parts/case-bl.webp", "w": 240, "h": 240, "kind": "case corner", "repeat": "none"},
+  "case-br": {"file": "parts/case-br.webp", "w": 200, "h": 200, "kind": "case corner", "repeat": "none"},
+  "case-top": {"file": "parts/case-top.webp", "w": 640, "h": 24, "kind": "case edge", "repeat": "x"},
+  "case-bottom": {"file": "parts/case-bottom.webp", "w": 720, "h": 48, "kind": "case edge", "repeat": "x"},
+  "case-left": {"file": "parts/case-left.webp", "w": 20, "h": 512, "kind": "case edge", "repeat": "y"},
+  "case-right": {"file": "parts/case-right.webp", "w": 20, "h": 512, "kind": "case edge", "repeat": "y"},
+  "loss-top-a": {"file": "parts/loss-top-a.webp", "w": 128, "h": 20, "kind": "edge loss", "repeat": "none", "core": [2, 0, 124, 15]},
+  "loss-top-b": {"file": "parts/loss-top-b.webp", "w": 52, "h": 12, "kind": "edge loss", "repeat": "none", "core": [5, 0, 43, 2]},
+  "loss-top-c": {"file": "parts/loss-top-c.webp", "w": 192, "h": 24, "kind": "edge loss", "repeat": "none", "core": [5, 0, 182, 20]},
+  "loss-top-d": {"file": "parts/loss-top-d.webp", "w": 72, "h": 12, "kind": "edge loss", "repeat": "none", "core": [4, 0, 65, 6]},
+  "loss-left-a": {"file": "parts/loss-left-a.webp", "w": 12, "h": 48, "kind": "edge loss", "repeat": "none", "core": [0, 5, 5, 39]},
+  "loss-left-b": {
+   "file": "parts/loss-left-b.webp",
+   "w": 20,
+   "h": 128,
+   "kind": "edge loss",
+   "repeat": "none",
+   "core": [0, 2, 14, 123]
+  },
+  "loss-left-c": {"file": "parts/loss-left-c.webp", "w": 12, "h": 84, "kind": "edge loss", "repeat": "none", "core": [0, 2, 7, 78]},
+  "loss-right-a": {
+   "file": "parts/loss-right-a.webp",
+   "w": 20,
+   "h": 188,
+   "kind": "edge loss",
+   "repeat": "none",
+   "core": [2, 3, 18, 181]
+  },
+  "loss-right-b": {"file": "parts/loss-right-b.webp", "w": 12, "h": 68, "kind": "edge loss", "repeat": "none", "core": [8, 4, 4, 59]},
+  "loss-right-c": {"file": "parts/loss-right-c.webp", "w": 16, "h": 84, "kind": "edge loss", "repeat": "none", "core": [9, 3, 7, 77]},
+  "loss-bottom-a": {
+   "file": "parts/loss-bottom-a.webp",
+   "w": 128,
+   "h": 20,
+   "kind": "edge loss",
+   "repeat": "none",
+   "core": [5, 4, 117, 16]
+  },
+  "loss-bottom-b": {"file": "parts/loss-bottom-b.webp", "w": 96, "h": 16, "kind": "edge loss", "repeat": "none", "core": [5, 7, 88, 9]},
+  "loss-bottom-c": {
+   "file": "parts/loss-bottom-c.webp",
+   "w": 140,
+   "h": 20,
+   "kind": "edge loss",
+   "repeat": "none",
+   "core": [5, 7, 132, 13]
+  },
+  "seam-head": {"file": "parts/seam-head.webp", "w": 800, "h": 28, "kind": "seam", "repeat": "x"},
+  "ledge-a": {"file": "parts/ledge-a.webp", "w": 336, "h": 22, "kind": "mud", "repeat": "none", "core": [12, 1, 322, 21]},
+  "ledge-b": {"file": "parts/ledge-b.webp", "w": 196, "h": 20, "kind": "mud", "repeat": "none", "core": [36, 1, 151, 19]},
+  "ledge-c": {"file": "parts/ledge-c.webp", "w": 160, "h": 20, "kind": "mud", "repeat": "none", "core": [18, 4, 139, 16]},
+  "mud-foot-a": {"file": "parts/mud-foot-a.webp", "w": 330, "h": 36, "kind": "mud", "repeat": "none", "core": [2, 7, 316, 29]},
+  "mud-foot-b": {"file": "parts/mud-foot-b.webp", "w": 250, "h": 36, "kind": "mud", "repeat": "none", "core": [10, 7, 238, 29]},
+  "main-tl": {"file": "parts/main-tl.webp", "w": 84, "h": 84, "kind": "main corner", "repeat": "none"},
+  "main-tr": {"file": "parts/main-tr.webp", "w": 84, "h": 84, "kind": "main corner", "repeat": "none"},
+  "main-bl": {"file": "parts/main-bl.webp", "w": 84, "h": 88, "kind": "main corner", "repeat": "none"},
+  "main-br": {"file": "parts/main-br.webp", "w": 84, "h": 88, "kind": "main corner", "repeat": "none"},
+  "main-top": {"file": "parts/main-top.webp", "w": 560, "h": 20, "kind": "main edge", "repeat": "x"},
+  "main-bottom": {"file": "parts/main-bottom.webp", "w": 560, "h": 24, "kind": "main edge", "repeat": "x"},
+  "main-left": {"file": "parts/main-left.webp", "w": 20, "h": 448, "kind": "main edge", "repeat": "y"},
+  "main-right": {"file": "parts/main-right.webp", "w": 20, "h": 448, "kind": "main edge", "repeat": "y"},
+  "bite-top-a": {
+   "file": "parts/bite-top-a.webp",
+   "w": 128,
+   "h": 16,
+   "kind": "collar bite",
+   "repeat": "none",
+   "core": [4, 4, 118, 8]
+  },
+  "bite-top-b": {
+   "file": "parts/bite-top-b.webp",
+   "w": 216,
+   "h": 16,
+   "kind": "collar bite",
+   "repeat": "none",
+   "core": [3, 1, 209, 11]
+  },
+  "bite-top-c": {"file": "parts/bite-top-c.webp", "w": 60, "h": 16, "kind": "collar bite", "repeat": "none", "core": [3, 7, 53, 5]},
+  "bite-bottom-a": {
+   "file": "parts/bite-bottom-a.webp",
+   "w": 208,
+   "h": 16,
+   "kind": "collar bite",
+   "repeat": "none",
+   "core": [5, 3, 200, 9]
+  },
+  "bite-bottom-b": {
+   "file": "parts/bite-bottom-b.webp",
+   "w": 84,
+   "h": 16,
+   "kind": "collar bite",
+   "repeat": "none",
+   "core": [3, 3, 76, 7]
+  },
+  "bite-left-a": {
+   "file": "parts/bite-left-a.webp",
+   "w": 16,
+   "h": 128,
+   "kind": "collar bite",
+   "repeat": "none",
+   "core": [3, 5, 9, 120]
+  },
+  "bite-right-a": {
+   "file": "parts/bite-right-a.webp",
+   "w": 16,
+   "h": 92,
+   "kind": "collar bite",
+   "repeat": "none",
+   "core": [3, 4, 10, 84]
+  },
+  "bite-right-b": {
+   "file": "parts/bite-right-b.webp",
+   "w": 16,
+   "h": 160,
+   "kind": "collar bite",
+   "repeat": "none",
+   "core": [3, 3, 11, 149]
+  },
+  "gauge-a": {"file": "parts/gauge-a.webp", "w": 90, "h": 74, "kind": "small screen", "repeat": "none"},
+  "gauge-b": {"file": "parts/gauge-b.webp", "w": 90, "h": 74, "kind": "small screen", "repeat": "none"},
+  "gauge-c": {"file": "parts/gauge-c.webp", "w": 90, "h": 74, "kind": "small screen", "repeat": "none"},
+  "link-left": {"file": "parts/link-left.webp", "w": 60, "h": 56, "kind": "small screen", "repeat": "none"},
+  "link-right": {"file": "parts/link-right.webp", "w": 52, "h": 56, "kind": "small screen", "repeat": "none"},
+  "age-left": {"file": "parts/age-left.webp", "w": 40, "h": 56, "kind": "small screen", "repeat": "none"},
+  "age-right": {"file": "parts/age-right.webp", "w": 52, "h": 56, "kind": "small screen", "repeat": "none"},
+  "readout-mid": {"file": "parts/readout-mid.webp", "w": 192, "h": 56, "kind": "small screen", "repeat": "x"},
+  "cell-a-left": {"file": "parts/cell-a-left.webp", "w": 44, "h": 52, "kind": "small screen", "repeat": "none"},
+  "cell-a-right": {"file": "parts/cell-a-right.webp", "w": 52, "h": 52, "kind": "small screen", "repeat": "none"},
+  "cell-b-left": {"file": "parts/cell-b-left.webp", "w": 56, "h": 52, "kind": "small screen", "repeat": "none"},
+  "cell-b-right": {"file": "parts/cell-b-right.webp", "w": 44, "h": 52, "kind": "small screen", "repeat": "none"},
+  "cell-c-left": {"file": "parts/cell-c-left.webp", "w": 56, "h": 52, "kind": "small screen", "repeat": "none"},
+  "cell-c-right": {"file": "parts/cell-c-right.webp", "w": 44, "h": 52, "kind": "small screen", "repeat": "none"},
+  "cell-mid": {"file": "parts/cell-mid.webp", "w": 192, "h": 52, "kind": "small screen", "repeat": "x"},
+  "key-refresh-ring": {"file": "parts/key-refresh-ring.webp", "w": 116, "h": 54, "kind": "key ring", "repeat": "none"},
+  "key-refresh": {"file": "parts/key-refresh.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-refresh-pressed": {"file": "parts/key-refresh-pressed.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-pip-ring": {"file": "parts/key-pip-ring.webp", "w": 108, "h": 46, "kind": "key ring", "repeat": "none"},
+  "key-pip": {"file": "parts/key-pip.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-pip-pressed": {"file": "parts/key-pip-pressed.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-boy-ring": {"file": "parts/key-boy-ring.webp", "w": 108, "h": 46, "kind": "key ring", "repeat": "none"},
+  "key-boy": {"file": "parts/key-boy.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-boy-pressed": {"file": "parts/key-boy-pressed.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-rocket-ring": {"file": "parts/key-rocket-ring.webp", "w": 108, "h": 46, "kind": "key ring", "repeat": "none"},
+  "key-rocket": {"file": "parts/key-rocket.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-rocket-pressed": {"file": "parts/key-rocket-pressed.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-hotrod-ring": {"file": "parts/key-hotrod-ring.webp", "w": 108, "h": 46, "kind": "key ring", "repeat": "none"},
+  "key-hotrod": {"file": "parts/key-hotrod.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-hotrod-pressed": {"file": "parts/key-hotrod-pressed.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-tesla-ring": {"file": "parts/key-tesla-ring.webp", "w": 108, "h": 46, "kind": "key ring", "repeat": "none"},
+  "key-tesla": {"file": "parts/key-tesla.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-tesla-pressed": {"file": "parts/key-tesla-pressed.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
+  "key-lit": {
+   "file": "parts/key-lit.webp",
+   "w": 92,
+   "h": 30,
+   "kind": "key light",
+   "repeat": "none",
+   "note": "Over the flat accent face, under the word. Holds no accent colour itself."
+  },
+  "key-lit-pressed": {"file": "parts/key-lit-pressed.webp", "w": 92, "h": 30, "kind": "key light", "repeat": "none"},
+  "knob": {"file": "parts/knob.webp", "w": 64, "h": 68, "kind": "knob", "repeat": "none"},
+  "screw-tl": {"file": "parts/screw-tl.webp", "w": 20, "h": 40, "kind": "screw", "repeat": "none"},
+  "screw-tr": {"file": "parts/screw-tr.webp", "w": 20, "h": 40, "kind": "screw", "repeat": "none"},
+  "screw-bl": {"file": "parts/screw-bl.webp", "w": 20, "h": 40, "kind": "screw", "repeat": "none"},
+  "screw-br": {"file": "parts/screw-br.webp", "w": 20, "h": 40, "kind": "screw", "repeat": "none"},
+  "lamp": {
+   "file": "parts/lamp.webp",
+   "w": 24,
+   "h": 24,
+   "kind": "lamp ring",
+   "repeat": "none",
+   "note": "Only the ring. The lamp is drawn by the app in the hole."
+  },
+  "gouge": {"file": "parts/gouge.webp", "w": 144, "h": 56, "kind": "mark", "repeat": "none", "core": [8, 6, 128, 44]},
+  "scuff": {"file": "parts/scuff.webp", "w": 56, "h": 48, "kind": "mark", "repeat": "none", "core": [6, 8, 43, 32]},
+  "flake-a": {"file": "parts/flake-a.webp", "w": 20, "h": 16, "kind": "mark", "repeat": "none", "core": [5, 4, 11, 9]},
+  "flake-b": {"file": "parts/flake-b.webp", "w": 24, "h": 18, "kind": "mark", "repeat": "none", "core": [5, 3, 13, 12]},
+  "flake-c": {"file": "parts/flake-c.webp", "w": 24, "h": 18, "kind": "mark", "repeat": "none", "core": [5, 4, 14, 11]},
+  "flake-d": {"file": "parts/flake-d.webp", "w": 18, "h": 20, "kind": "mark", "repeat": "none", "core": [5, 4, 9, 12]},
+  "crumbs-a": {"file": "parts/crumbs-a.webp", "w": 28, "h": 28, "kind": "mark", "repeat": "none", "core": [5, 5, 19, 14]},
+  "crumbs-b": {"file": "parts/crumbs-b.webp", "w": 28, "h": 20, "kind": "mark", "repeat": "none", "core": [5, 5, 17, 14]},
+  "rub-a": {"file": "parts/rub-a.webp", "w": 14, "h": 28, "kind": "mark", "repeat": "none", "core": [2, 3, 10, 21]},
+  "rub-b": {"file": "parts/rub-b.webp", "w": 14, "h": 28, "kind": "mark", "repeat": "none", "core": [2, 5, 10, 19]},
+  "rub-c": {"file": "parts/rub-c.webp", "w": 20, "h": 12, "kind": "mark", "repeat": "none", "core": [4, 2, 11, 8]},
+  "twin": {"file": "parts/twin.webp", "w": 18, "h": 32, "kind": "mark", "repeat": "none", "core": [2, 4, 13, 22]},
+  "smear": {"file": "parts/smear.webp", "w": 44, "h": 28, "kind": "mark", "repeat": "none", "core": [10, 6, 27, 16]},
+  "hair-a": {"file": "parts/hair-a.webp", "w": 56, "h": 40, "kind": "mark", "repeat": "none", "core": [23, 11, 20, 13]},
+  "hair-b": {"file": "parts/hair-b.webp", "w": 48, "h": 36, "kind": "mark", "repeat": "none", "core": [13, 16, 14, 6]},
+  "hair-c": {"file": "parts/hair-c.webp", "w": 56, "h": 14, "kind": "mark", "repeat": "none", "core": [24, 2, 20, 10]},
+  "hair-d": {"file": "parts/hair-d.webp", "w": 32, "h": 24, "kind": "mark", "repeat": "none", "core": [6, 8, 17, 8]},
+  "drag": {"file": "parts/drag.webp", "w": 56, "h": 20, "kind": "mark", "repeat": "none", "core": [11, 6, 33, 8]},
+  "run-a": {"file": "parts/run-a.webp", "w": 24, "h": 68, "kind": "mark", "repeat": "none", "core": [4, 2, 14, 48]},
+  "run-b": {"file": "parts/run-b.webp", "w": 20, "h": 46, "kind": "mark", "repeat": "none", "core": [5, 3, 9, 31]},
+  "run-c": {"file": "parts/run-c.webp", "w": 12, "h": 30, "kind": "mark", "repeat": "none", "core": [4, 3, 3, 17]},
+  "run-left": {"file": "parts/run-left.webp", "w": 16, "h": 100, "kind": "mark", "repeat": "none", "core": [4, 4, 8, 71]},
+  "run-right": {"file": "parts/run-right.webp", "w": 16, "h": 128, "kind": "mark", "repeat": "none", "core": [4, 4, 8, 96]},
+  "dark-left": {"file": "parts/dark-left.webp", "w": 12, "h": 156, "kind": "mark", "repeat": "none", "core": [4, 4, 3, 91]},
+  "dark-right": {"file": "parts/dark-right.webp", "w": 12, "h": 136, "kind": "mark", "repeat": "none", "core": [5, 8, 2, 85]},
+  "soot-link": {"file": "parts/soot-link.webp", "w": 140, "h": 28, "kind": "mark", "repeat": "none", "core": [7, 3, 123, 21]},
+  "soot-age": {"file": "parts/soot-age.webp", "w": 56, "h": 20, "kind": "mark", "repeat": "none", "core": [4, 3, 46, 14]},
+  "soot-refresh": {"file": "parts/soot-refresh.webp", "w": 68, "h": 20, "kind": "mark", "repeat": "none", "core": [5, 3, 58, 13]},
+  "soot-cell-a": {"file": "parts/soot-cell-a.webp", "w": 66, "h": 14, "kind": "mark", "repeat": "none", "core": [5, 3, 53, 9]},
+  "soot-cell-b": {"file": "parts/soot-cell-b.webp", "w": 60, "h": 14, "kind": "mark", "repeat": "none", "core": [5, 3, 47, 9]},
+  "widget-head": {"file": "parts/widget-head.webp", "w": 300, "h": 76, "kind": "widget", "repeat": "none"},
+  "widget-left": {"file": "parts/widget-left.webp", "w": 12, "h": 160, "kind": "widget", "repeat": "y"},
+  "widget-right": {"file": "parts/widget-right.webp", "w": 12, "h": 160, "kind": "widget", "repeat": "y"},
+  "widget-foot": {"file": "parts/widget-foot.webp", "w": 300, "h": 120, "kind": "widget", "repeat": "none"},
+  "widget-loss-left-a": {"file": "parts/widget-loss-left-a.webp", "w": 12, "h": 28, "kind": "widget", "repeat": "none"},
+  "widget-loss-left-b": {"file": "parts/widget-loss-left-b.webp", "w": 12, "h": 76, "kind": "widget", "repeat": "none"},
+  "widget-loss-right-a": {"file": "parts/widget-loss-right-a.webp", "w": 12, "h": 64, "kind": "widget", "repeat": "none"},
+  "strip-32-left": {"file": "parts/strip-32-left.webp", "w": 20, "h": 32, "kind": "strip", "repeat": "none"},
+  "strip-32-mid": {"file": "parts/strip-32-mid.webp", "w": 160, "h": 32, "kind": "strip", "repeat": "x"},
+  "strip-32-right": {"file": "parts/strip-32-right.webp", "w": 36, "h": 32, "kind": "strip", "repeat": "none"},
+  "strip-30-left": {"file": "parts/strip-30-left.webp", "w": 20, "h": 30, "kind": "strip", "repeat": "none"},
+  "strip-30-mid": {"file": "parts/strip-30-mid.webp", "w": 160, "h": 30, "kind": "strip", "repeat": "x"},
+  "strip-30-right": {"file": "parts/strip-30-right.webp", "w": 36, "h": 30, "kind": "strip", "repeat": "none"},
+  "strip-27-left": {"file": "parts/strip-27-left.webp", "w": 20, "h": 27, "kind": "strip", "repeat": "none"},
+  "strip-27-mid": {"file": "parts/strip-27-mid.webp", "w": 160, "h": 27, "kind": "strip", "repeat": "x"},
+  "strip-27-right": {"file": "parts/strip-27-right.webp", "w": 36, "h": 27, "kind": "strip", "repeat": "none"},
+  "strip-25-left": {"file": "parts/strip-25-left.webp", "w": 20, "h": 25, "kind": "strip", "repeat": "none"},
+  "strip-25-mid": {"file": "parts/strip-25-mid.webp", "w": 160, "h": 25, "kind": "strip", "repeat": "x"},
+  "strip-25-right": {"file": "parts/strip-25-right.webp", "w": 36, "h": 25, "kind": "strip", "repeat": "none"},
+  "print-wear": {
+   "file": "parts/print-wear.webp",
+   "w": 512,
+   "h": 64,
+   "kind": "mask",
+   "repeat": "xy",
+   "note": "The alpha is how much ink is left (0.89 to 0.985). Multiply it into the alpha of printed words; never into screen text."
+  }
+ },
+ "dashboard": {
+  "min": [700, 440],
+  "radius": 26,
+  "clip": "Clip the whole case to a rounded box with this radius.",
+  "fixed": {
+   "header": 78,
+   "footer_from_bottom": 79,
+   "side": 19,
+   "why": "Header, footer and sides keep their size. Only the big screen grows."
+  },
+  "layers": [
+   "plate",
+   "head-light",
+   "case edges",
+   "case corners",
+   "mud beds",
+   "case chains and riders",
+   "seam-head",
+   "mud ledges",
+   "main edges",
+   "main corners",
+   "main chains",
+   "marks",
+   "small screens",
+   "key rings",
+   "key faces",
+   "knob",
+   "screws",
+   "lamp",
+   "soot marks",
+   "print",
+   "screens"
+  ],
+  "case": {
+   "overlap": 10,
+   "corners": {"tl": "case-tl", "tr": "case-tr", "bl": "case-bl", "br": "case-br"},
+   "edges": {"top": "case-top", "bottom": "case-bottom", "left": "case-left", "right": "case-right"},
+   "note": "The bottom edge and the two lower corners hold the footer seam, 12 px above the bottom."
+  },
+  "chains": {
+   "top": {
+    "from": 136,
+    "until": 126,
+    "pieces": ["loss-top-a", "loss-top-b", "loss-top-c", "loss-top-d", "loss-top-b", "loss-top-a", "loss-top-d", "loss-top-c"],
+    "gaps": [48, 140, 48, 136, 104],
+    "riders": {"loss-top-a": [["run-a", 16, 0], ["run-c", 72, 4]], "loss-top-c": [["run-b", 82, 4]]}
+   },
+   "bottom": {
+    "from": 240,
+    "until": 190,
+    "pieces": [
+     "loss-bottom-a",
+     "crumbs-b",
+     "loss-bottom-b",
+     "loss-bottom-c",
+     "loss-bottom-b",
+     "loss-bottom-a",
+     "crumbs-b",
+     "loss-bottom-c"
+    ],
+    "gaps": [116, 100, 20, 132, 90]
+   },
+   "left": {
+    "from": 140,
+    "until": 250,
+    "pieces": ["loss-left-a", "loss-left-b", "loss-left-c"],
+    "gaps": [12, 32, 64, 40],
+    "riders": {"loss-left-a": [["rub-a", 2, 30]], "loss-left-b": [["run-left", 2, 56], ["flake-d", 0, 142]]}
+   },
+   "right": {
+    "from": 120,
+    "until": 144,
+    "pieces": ["loss-right-a", "loss-right-b", "loss-right-c"],
+    "gaps": [16, 88, 52, 60],
+    "riders": {"loss-right-a": [["run-right", 2, 82], ["rub-b", 4, 202]], "loss-right-b": [["twin", -6, 58]]}
+   }
+  },
+  "main": {
+   "box": {"left": 19, "top": 85, "right": 19, "bottom": 79},
+   "radius": 9,
+   "rim": 3,
+   "outset": 12,
+   "overlap": 10,
+   "min": [160, 160],
+   "corners": {"tl": "main-tl", "tr": "main-tr", "bl": "main-bl", "br": "main-br"},
+   "edges": {"top": "main-top", "bottom": "main-bottom", "left": "main-left", "right": "main-right"},
+   "note": "Places of these parts: 12 px outside the box (the bottom edge and the lower corners reach 16 px below it). The screen itself starts 3 px inside the box, radius 6 at its corners or more.",
+   "chains": {
+    "top": {"from": 91, "until": 91, "pieces": ["bite-top-a", "bite-top-b", "bite-top-c"], "gaps": [69, 272, 208, 120]},
+    "bottom": {"from": 91, "until": 91, "pieces": ["bite-bottom-a", "bite-bottom-b"], "gaps": [337, 276, 150]},
+    "left": {"from": 157, "until": 151, "pieces": ["bite-left-a"], "gaps": [87, 190]},
+    "right": {"from": 157, "until": 151, "pieces": ["bite-right-a", "bite-right-b"], "gaps": [-17, 168, 140]}
+   }
+  },
+  "seam": {
+   "part": "seam-head",
+   "y": 62,
+   "note": "The seam is at 77.9. It runs from the left end to the right end, over the case edges."
+  },
+  "mud_beds": [
+   {"part": "mud-foot-a", "to": "case.bl", "dx": 232, "dy": -36},
+   {"part": "mud-foot-b", "to": "case.br", "dx": -440, "dy": -36, "surface_at_least": 1002}
+  ],
+  "screws": [
+   {"part": "screw-tl", "to": "case.tl", "dx": 4.5, "dy": 3.5},
+   {"part": "screw-tr", "to": "case.tr", "dx": -24.5, "dy": 3.5},
+   {"part": "screw-bl", "to": "case.bl", "dx": 0, "dy": -71},
+   {"part": "screw-br", "to": "case.br", "dx": -20, "dy": -71}
+  ],
+  "marks": [
+   {"part": "dark-left", "to": "case.tl", "dx": 0, "dy": 92},
+   {"part": "dark-right", "to": "case.tr", "dx": -14, "dy": 106},
+   {"part": "ledge-b", "to": "case.tl", "dx": 88, "dy": 62, "words_known": ["brand"]},
+   {"part": "ledge-a", "to": "gauges.left", "dx": -164, "dy": 60, "words_known": ["gauges"]},
+   {"part": "ledge-c", "to": "case.tr", "dx": -292, "dy": 62},
+   {"part": "gouge", "to": "case.tl", "dx": 216, "dy": 8},
+   {"part": "hair-d", "to": "case.tl", "dx": 192, "dy": 22},
+   {"part": "flake-a", "to": "gauges.left", "dx": -44, "dy": 57},
+   {"part": "scuff", "to": "gauges.right", "dx": 4, "dy": 20},
+   {"part": "hair-a", "to": "gauges.right", "dx": 78, "dy": 24},
+   {"part": "crumbs-a", "to": "link.left", "dx": -15, "dy": 0},
+   {"part": "hair-c", "to": "link.left", "dx": 23, "dy": 64},
+   {"part": "hair-b", "to": "link.right", "dx": 9, "dy": 8},
+   {"part": "flake-b", "to": "link.right", "dx": 25, "dy": 58},
+   {"part": "flake-c", "to": "age.left", "dx": 41, "dy": 6},
+   {"part": "drag", "to": "refresh.left", "dx": 27, "dy": 56},
+   {"part": "rub-c", "to": "case.bl", "dx": 112, "dy": -76},
+   {"part": "smear", "to": "case.br", "dx": -94, "dy": -78}
+  ],
+  "soot": {
+   "note": "Dirt washed down from a ledge. dx, dy from the lower left corner of the thing's box.",
+   "marks": [
+    {"part": "soot-link", "to": "link", "dx": -1, "dy": -1},
+    {"part": "soot-age", "to": "age", "dx": 5, "dy": -1},
+    {"part": "soot-refresh", "to": "refresh", "dx": 17, "dy": -2},
+    {"part": "soot-cell-a", "to": "cell 1", "dx": 17, "dy": -1},
+    {"part": "soot-cell-b", "to": "cell 4", "dx": 27, "dy": -1}
+   ]
+  },
+  "fillers": {
+   "where": "between the brand and the gauges, and between the gauges and the LINK word",
+   "longer_than": 260,
+   "start": 150,
+   "pieces": ["hair-a", "scuff", "hair-b", "flake-c", "hair-a", "crumbs-a", "hair-b", "flake-a"],
+   "gaps": [0, 230, 160, 290, 210],
+   "y": {"hair-a": 24, "scuff": 20, "hair-b": 8, "flake-c": 6, "crumbs-a": 0, "flake-a": 57}
+  },
+  "small_screens": {
+   "note": "'box' = the dark rim's outer box on the mock-up, 'at' = where that box starts inside the part. A wide one is: middle first (repeats, from the left cap's width minus overlap), then the two caps.",
+   "overlap": 6,
+   "gauge": {"parts": ["gauge-a", "gauge-b", "gauge-c"], "box": [66, 54], "at": [12, 8], "resizes": false},
+   "link": {"left": "link-left", "mid": "readout-mid", "right": "link-right", "height": 32, "at": [10, 12], "min_width": 86},
+   "age": {"left": "age-left", "mid": "readout-mid", "right": "age-right", "height": 32, "at": [10, 12], "min_width": 66},
+   "cell": {
+    "sets": [["cell-a-left", "cell-a-right"], ["cell-b-left", "cell-b-right"], ["cell-c-left", "cell-c-right"]],
+    "mid": "cell-mid",
+    "height": 28,
+    "at": [8, 12],
+    "min_width": 78,
+    "order": "a, b, c, a: neighbours differ"
+   }
+  },
+  "keys": {
+   "box": [92, 30],
+   "radius": 5,
+   "names": ["refresh", "pip", "boy", "rocket", "hotrod", "tesla"],
+   "ring": "key-<name>-ring, 8 px outside the box (REFRESH 12). One ring for every state. Draw all rings before the faces.",
+   "normal": "key-<name>",
+   "pressed": "key-<name>-pressed",
+   "hover": "The normal face at 112% brightness (CSS filter: brightness(1.12)). The ring does not change.",
+   "lit": "The same ring, then a flat box in the accent colour (radius 5), then key-lit. Pressed: accent at 88% brightness, then key-lit-pressed.",
+   "word_shift_pressed": [0, 1],
+   "stretch": {
+    "x": [34, 58],
+    "note": "A longer word: stretch only these columns of ring, face and light (the ring's are 8 or 12 px further right). Up to 40 px more."
+   }
+  },
+  "knob": {
+   "part": "knob",
+   "centre": [32, 32],
+   "disc_radius": 13.5,
+   "dial_radius": 23.6,
+   "note": "The ticks and the pointer are drawn by the app."
+  },
+  "lamp": {"part": "lamp", "centre": [12, 12], "lamp_diameter": 9}
+ },
+ "widget": {
+  "width": 300,
+  "min_height": 188,
+  "radius": 14,
+  "layers": ["plate", "sides", "head", "foot", "side pieces", "print", "screens", "lamp"],
+  "overlap": 8,
+  "head": "widget-head",
+  "foot": "widget-foot",
+  "left": "widget-left",
+  "right": "widget-right",
+  "note": "The plate starts at the top left corner. The head holds the peak screen's collar (box 169, 6.5, 122 x 36) and the top of the main one (left 7, top 52, right 7, 24 above the bottom, radius 9). The foot holds two screws and the lamp's ring. Both sides run from 68 to the height minus 112.",
+  "lamp": {"from_bottom": 13, "x": 150, "diameter": 8},
+  "chains": {
+   "left": {"from": 58, "until": 73, "pieces": ["widget-loss-left-a", "widget-loss-left-b"], "gaps": [0, 26, 60]},
+   "right": {"from": 64, "until": 73, "pieces": ["widget-loss-right-a"], "gaps": [0, 90]}
+  }
+ },
+ "strip": {
+  "note": "Whole pictures: the plate is inside them. Left cap, middle (repeats), right cap, side by side. The middle starts new after the left cap.",
+  "plate_for_taskbar": {"48": 32, "40": 32, "36": 30, "32": 27, "30": 25},
+  "left_cap": 20,
+  "right_cap": 36,
+  "min_width": 60,
+  "plates": {
+   "32": {
+    "left": "strip-32-left",
+    "mid": "strip-32-mid",
+    "right": "strip-32-right",
+    "radius": 8,
+    "screen": {"left": 6, "right": 20, "top": 0, "bottom": 0, "radius": 9, "rim": 3},
+    "lamp": {"from_right": 10, "diameter": 8}
+   },
+   "30": {
+    "left": "strip-30-left",
+    "mid": "strip-30-mid",
+    "right": "strip-30-right",
+    "radius": 8,
+    "screen": {"left": 6, "right": 20, "top": 0, "bottom": 0, "radius": 9, "rim": 3},
+    "lamp": {"from_right": 10, "diameter": 8}
+   },
+   "27": {
+    "left": "strip-27-left",
+    "mid": "strip-27-mid",
+    "right": "strip-27-right",
+    "radius": 7,
+    "screen": {"left": 5, "right": 18, "top": 1, "bottom": 1, "radius": 7, "rim": 2},
+    "lamp": {"from_right": 9, "diameter": 8}
+   },
+   "25": {
+    "left": "strip-25-left",
+    "mid": "strip-25-mid",
+    "right": "strip-25-right",
+    "radius": 6,
+    "screen": {"left": 5, "right": 18, "top": 1, "bottom": 1, "radius": 6, "rim": 2},
+    "lamp": {"from_right": 9, "diameter": 8}
+   }
+  }
+ },
+ "print": {
+  "mask": "print-wear",
+  "ink": "#efefeb",
+  "ink_dim": "#cacac6",
+  "faded": {
+   "note": "One faded letter in a group, on top of the mask: word, letter (from 0), how much ink is left.",
+   "letters": [
+    ["USAGE", 3, 0.82],
+    ["FABLE 7D", 1, 0.8],
+    ["DATA AGE", 6, 0.82],
+    ["SOURCES", 4, 0.8],
+    ["DATA HEALTH", 8, 0.84],
+    ["[PLAN USAGE]", 8, 0.84]
+   ]
+  }
+ }
+}
