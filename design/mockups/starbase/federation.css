@@ -1,0 +1,377 @@
+/* Federation: the panel grammar of rounded elbows, half-pill end caps, number blocks and flat colour segments on black.
+   Chrome colours carry black text; readings sit on black. Severity is the number block's colour plus a word. */
+.v-federation { --peach: var(--chrome-4); --rose: var(--chrome-5); --tan: var(--chrome-6); }
+.v-federation .sev-normal { --sev: var(--ok); }
+.v-federation .sev-warning { --sev: var(--warn); }
+.v-federation .sev-critical { --sev: var(--alert); }
+.v-federation .is-stale { --sev: var(--stale); }
+.v-federation .is-stale .w-row { --sev: var(--stale); }
+
+/* ── Floating widget (1x: 300 px wide) ── */
+.v-federation .w { position: relative; width: 300px; padding: 22px 10px 22px 36px; background: var(--bg);
+  font-family: "Antonio"; color: var(--text); }
+.v-federation .w .fx { position: absolute; display: block; }
+.v-federation .w .fx1 { left: 0; top: 0; width: 92px; height: 40px; background: var(--accent-alt); border-top-left-radius: 24px; }
+.v-federation .w .fx1::after { content: ""; position: absolute; left: 26px; top: 14px; right: 0; bottom: 0; background: var(--bg);
+  border-top-left-radius: 11px; }
+.v-federation .w .fx2 { left: 0; top: 43px; bottom: 37px; width: 26px; background: var(--peach); }
+.v-federation .w .fx3 { left: 0; bottom: 0; width: 92px; height: 34px; background: var(--border); border-bottom-left-radius: 24px; }
+.v-federation .w .fx3::after { content: ""; position: absolute; left: 26px; bottom: 12px; right: 0; top: 0; background: var(--bg);
+  border-bottom-left-radius: 11px; }
+.v-federation .w .fx4 { left: 95px; right: 0; bottom: 0; height: 12px; background: var(--border); border-radius: 0 6px 6px 0; }
+.v-federation .w-head { position: absolute; left: 95px; right: 0; top: 0; height: 14px; display: flex; gap: 3px; }
+.v-federation .w-title { flex: 1; background: var(--accent); color: var(--ink); font: 600 11px/14px "Antonio";
+  text-align: right; padding-right: 6px; letter-spacing: .08em; }
+.v-federation .w-status { background: var(--accent-alt); color: var(--ink); font: 600 11px/14px "Antonio"; padding: 0 9px 0 7px;
+  border-radius: 0 7px 7px 0; letter-spacing: .06em; }
+.v-federation .is-stale .w-status { background: var(--stale); }
+.v-federation .w-age { position: absolute; right: 12px; top: auto; bottom: -84px; display: none; }
+.v-federation .w-foot { position: absolute; left: 95px; right: 0; bottom: 0; height: 12px; }
+.v-federation .w-foot span { display: none; }
+.v-federation .w-foot::after { content: attr(data-age); position: absolute; right: 10px; top: 0; font: 600 10px/12px "Antonio";
+  color: var(--ink); letter-spacing: .06em; }
+.v-federation .w-msg { background: var(--stale); color: var(--ink); font: 600 11px/16px "Antonio"; letter-spacing: .05em;
+  padding: 0 10px; border-radius: 8px; margin-bottom: 6px; }
+.v-federation .w-row { display: grid; grid-template-columns: auto auto 1fr 52px; grid-template-rows: 15px 8px;
+  column-gap: 6px; row-gap: 3px; margin-bottom: 6px; align-items: end; }
+.v-federation .w-label { font: 600 12px/15px "Antonio"; letter-spacing: .07em; color: var(--text); }
+.v-federation .w-chip { background: var(--sev); color: var(--ink); font: 700 10px/13px "Antonio"; padding: 0 7px;
+  border-radius: 7px; letter-spacing: .06em; align-self: center; }
+.v-federation .w-chip:empty { display: none; }
+.v-federation .w-reset { font: 500 10px/15px "Antonio"; color: var(--text-dim); letter-spacing: .06em; text-align: right; }
+.v-federation .w-pct { grid-column: 4; grid-row: 1 / span 2; background: var(--sev); color: var(--ink); text-align: right;
+  font: 700 21px/26px "Antonio"; padding: 0 5px; }
+.v-federation .w-pct b { font-weight: 700; }
+.v-federation .sev-critical .w-pct { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--alert); }
+.v-federation .w-bar { grid-column: 1 / span 3; grid-row: 2; position: relative; display: flex; gap: 2px; height: 8px; }
+.v-federation .w-bar i { flex: 1; background: var(--track); }
+.v-federation .w-bar i.on { background: var(--sev); }
+.v-federation .w-pace { position: absolute; left: var(--pace); top: -3px; bottom: -3px; width: 2px; background: var(--text-bright); }
+.v-federation .is-stale .w-label, .v-federation .is-stale .w-reset { color: var(--stale); }
+
+/* ── Taskbar strip ── */
+.v-federation .s { display: flex; align-items: center; gap: 3px; height: 32px; padding: 0 4px; background: var(--bg);
+  border-radius: 16px; font-family: "Antonio"; }
+.v-federation .s .fx { display: none; }
+.v-federation .s-item { display: flex; height: 24px; gap: 2px; }
+.v-federation .s-k { background: var(--accent-alt); color: var(--ink); font: 600 12px/24px "Antonio"; padding: 0 6px 0 10px;
+  border-radius: 12px 0 0 12px; letter-spacing: .05em; }
+.v-federation .s-v { background: var(--ok); color: var(--ink); font: 700 16px/24px "Antonio"; min-width: 40px; padding: 0 5px;
+  text-align: right; }
+.v-federation .s-bar { display: none; }
+.v-federation .s-lamp { width: 22px; height: 24px; background: var(--accent); border-radius: 0 12px 12px 0; }
+.v-federation .tb.h30 .s { transform: scale(.78); transform-origin: left center; }
+
+/* ── Dashboard ── */
+.v-federation .dash { font-family: "Antonio"; }
+.v-federation .dash .fx { position: absolute; display: block; }
+.v-federation .dfx1 { left: 0; top: 0; width: 250px; height: 86px; background: var(--accent-alt); border-top-left-radius: 56px; }
+.v-federation .dfx1::after { content: ""; position: absolute; left: 150px; top: 26px; right: 0; bottom: 0; background: var(--bg);
+  border-top-left-radius: 26px; }
+.v-federation .dfx2 { left: 254px; top: 0; height: 26px; width: 430px; background: var(--accent); }
+.v-federation .dfx3 { left: 0; bottom: 0; width: 250px; height: 70px; background: var(--border); border-bottom-left-radius: 48px; }
+.v-federation .dfx3::after { content: ""; position: absolute; left: 150px; bottom: 16px; right: 0; top: 0; background: var(--bg);
+  border-bottom-left-radius: 22px; }
+.v-federation .dfx4 { left: 254px; right: 0; bottom: 0; height: 16px; background: var(--border); border-radius: 0 8px 8px 0; }
+.v-federation .dfx5 { left: 688px; top: 0; height: 26px; width: 60px; background: var(--peach); }
+.v-federation .dfx6 { left: 752px; top: 0; height: 26px; width: 24px; background: var(--rose); }
+.v-federation .d-bar { position: absolute; top: 0; left: 780px; right: 0; height: 26px; display: flex; gap: 3px; align-items: stretch; }
+.v-federation .d-brand { display: none; }
+.v-federation .d-name { position: absolute; top: 32px; right: 0; color: var(--accent); font: 600 22px/1 "Antonio"; letter-spacing: .08em; }
+.v-federation .d-link { background: var(--ok); color: var(--ink); font: 600 13px/26px "Antonio"; padding: 0 10px; letter-spacing: .06em; }
+.v-federation .d-link .lamp { display: none; }
+.v-federation .d-age { background: var(--accent-alt); color: var(--ink); font: 600 13px/26px "Antonio"; padding: 0 10px;
+  flex: 1; text-align: right; letter-spacing: .06em; }
+.v-federation .d-btn { border: 0; background: var(--accent); color: var(--ink); font: 600 13px/26px "Antonio"; padding: 0 14px;
+  border-radius: 0 13px 13px 0; letter-spacing: .06em; }
+.v-federation .d-nav { position: absolute; left: 0; top: 90px; width: 150px; bottom: 74px; display: flex; flex-direction: column; gap: 4px; }
+.v-federation .d-nav a { height: 38px; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 10px 3px;
+  color: var(--ink); font: 600 15px/1 "Antonio"; letter-spacing: .05em; background: var(--peach); }
+.v-federation .d-nav a:nth-child(2) { background: var(--accent-alt); }
+.v-federation .d-nav a:nth-child(3) { background: var(--border); }
+.v-federation .d-nav a:nth-child(4) { background: var(--rose); }
+.v-federation .d-nav a:nth-child(5) { background: var(--accent-alt); }
+.v-federation .d-nav a:nth-child(6) { background: var(--peach); }
+.v-federation .d-nav a:nth-child(7) { background: var(--border); }
+.v-federation .d-nav a.on { background: var(--accent); width: 162px; border-radius: 0 19px 19px 0; }
+.v-federation .d-nav a b { font: 500 11px/1 "Antonio"; }
+.v-federation .d-health { margin-top: 6px; padding: 8px 10px; border-left: 8px solid var(--border); font: 500 11px/1.5 "Antonio";
+  letter-spacing: .06em; }
+.v-federation .d-health .h, .v-federation .d-accent .h { color: var(--accent); font: 600 11px/1.4 "Antonio"; letter-spacing: .08em; }
+.v-federation .d-health div { display: flex; justify-content: space-between; color: var(--text-dim); }
+.v-federation .d-health b { color: var(--text); font-weight: 600; }
+.v-federation .d-health b.live { color: var(--ok); }
+.v-federation .d-accent { padding: 0 10px 0 18px; }
+.v-federation .d-accent .sw { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.v-federation .d-accent button { border: 0; border-radius: 10px; background: var(--border-dim); color: var(--text);
+  font: 600 11px/18px "Antonio"; letter-spacing: .06em; }
+.v-federation .d-accent button.on { background: var(--tan); color: var(--ink); }
+.v-federation .d-main { position: absolute; left: 172px; top: 62px; right: 18px; bottom: 26px; }
+.v-federation .d-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 10px; }
+.v-federation .d-head h1 { color: var(--tan); font: 600 30px/1 "Antonio"; letter-spacing: .1em; }
+.v-federation .d-head p { color: var(--text-dim); font: 400 12px/1 "Antonio"; letter-spacing: .04em; }
+.v-federation .d-grid { gap: 12px 18px; }
+.v-federation .c { position: relative; }
+.v-federation .c .fx { display: none; }
+.v-federation .c-head { display: flex; gap: 3px; height: 18px; margin-bottom: 6px; }
+.v-federation .c-head::after { content: ""; order: 2; flex: 1; background: var(--border-dim); }
+.v-federation .c-title { order: 1; background: var(--accent-alt); color: var(--ink); font: 600 12px/18px "Antonio"; padding: 0 10px 0 12px;
+  border-radius: 9px 0 0 9px; letter-spacing: .07em; }
+.v-federation .c-meta, .v-federation .c-head .tag { order: 3; background: var(--border); color: var(--ink); font: 600 11px/18px "Antonio";
+  padding: 0 10px 0 8px; border-radius: 0 9px 9px 0; letter-spacing: .06em; }
+.v-federation .c-head .tag { background: var(--ok); }
+.v-federation .c-head.sub::after { background: var(--track); }
+.v-federation .c-big { color: var(--text); font: 600 46px/1 "Antonio"; display: flex; align-items: baseline; gap: 4px; }
+.v-federation .c-big small { font-size: 20px; color: var(--text-dim); }
+.v-federation .c-big em { font: 500 12px/1 "Antonio"; font-style: normal; color: var(--text-dim); margin-left: 6px; letter-spacing: .06em; }
+.v-federation .c-big.mid { font-size: 30px; }
+.v-federation .c-big.money { font-size: 56px; color: var(--tan); }
+.v-federation .c-chips { display: flex; gap: 4px; margin: 6px 0 8px; }
+.v-federation .chip { background: var(--peach); color: var(--ink); font: 600 11px/16px "Antonio"; padding: 0 9px; border-radius: 8px;
+  letter-spacing: .05em; }
+.v-federation .chip + .chip { background: var(--tan); }
+.v-federation .c-bar { position: relative; display: flex; gap: 2px; height: 10px; margin-bottom: 6px; }
+.v-federation .c-bar i { flex: 1; background: var(--track); }
+.v-federation .c-bar i.on { background: var(--sev, var(--ok)); }
+.v-federation .c-pace { position: absolute; left: var(--pace); top: -4px; bottom: -4px; width: 2px; background: var(--text-bright); }
+.v-federation .c-line { display: flex; justify-content: space-between; color: var(--text-dim); font: 500 11px/18px "Antonio";
+  letter-spacing: .05em; }
+.v-federation .c-line .tag { background: var(--border); color: var(--ink); padding: 0 6px; font-weight: 600; }
+.v-federation .c-line.end { margin-top: 8px; color: var(--text); font-size: 12px; }
+.v-federation .c-line.end b { color: var(--tan); font: 600 20px/1 "Antonio"; }
+.v-federation .cost-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.v-federation .plan { display: flex; gap: 8px; align-items: center; color: var(--text); font: 600 12px/1.2 "Antonio"; letter-spacing: .06em;
+  margin: 4px 0 8px; }
+.v-federation .plan small { color: var(--text-dim); font-weight: 500; }
+.v-federation .mult { background: var(--accent); color: var(--ink); font: 700 22px/28px "Antonio"; padding: 0 8px; }
+.v-federation .months i.on { background: var(--accent); }
+.v-federation .note { color: var(--text-dim); font: 500 11px/1.4 "Antonio"; letter-spacing: .05em; }
+.v-federation .fine { color: var(--text-dim); font: 400 11px/1.4 "Antonio"; margin-bottom: 8px; }
+.v-federation .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.v-federation .duo div { border-left: 6px solid var(--peach); padding-left: 8px; }
+.v-federation .duo .k { display: block; color: var(--text-dim); font: 600 11px/1.3 "Antonio"; letter-spacing: .07em; }
+.v-federation .duo b { color: var(--text); font: 600 26px/1 "Antonio"; }
+.v-federation .bars30 { height: 130px; }
+.v-federation .bars30 i { background: var(--border); }
+.v-federation .bars30 i.today { background: var(--accent); }
+.v-federation .axis { display: flex; justify-content: space-between; color: var(--text-dim); font: 500 10px/1.8 "Antonio"; letter-spacing: .06em; }
+.v-federation .k { color: var(--text-dim); font: 600 11px/1.6 "Antonio"; letter-spacing: .07em; }
+.v-federation .m { display: grid; grid-template-columns: 82px 1fr 40px; align-items: center; gap: 8px; margin: 7px 0; }
+.v-federation .c-cache .m { grid-template-columns: 0 1fr 0; gap: 0; margin: 4px 0 10px; }
+.v-federation .m-k { color: var(--text); font: 600 12px/1 "Antonio"; letter-spacing: .05em; }
+.v-federation .m-bar { display: flex; gap: 2px; height: 10px; }
+.v-federation .m-bar i { flex: 1; background: var(--track); }
+.v-federation .m-bar i.on { background: var(--accent-alt); }
+.v-federation .m-v { color: var(--text); font: 600 12px/1 "Antonio"; text-align: right; }
+.v-federation .burn { display: flex; justify-content: space-between; align-items: flex-end; margin: 4px 0 6px; }
+.v-federation .rate { color: var(--text-dim); font: 600 11px/1.4 "Antonio"; text-align: right; letter-spacing: .06em; }
+.v-federation .spark polyline { fill: none; stroke: var(--ok); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.v-federation .spark circle { fill: var(--text-bright); }
+
+/* Equal-width digits: Antonio's digits change width from 500 to 700, so a changing number would shift. Each digit sits
+   centred in a cell as wide as the widest digit (the 0) at its weight: .493em at 700, .449em at 600. */
+.v-federation .dg { display: inline-block; width: .493em; text-align: center; letter-spacing: 0; }
+.v-federation .duo .dg, .v-federation .c-line.end .dg, .v-federation .m-v .dg, .v-federation .d-health .dg,
+.v-federation .d-age .dg { width: .449em; }
+/* the number block widens from 52 to 62 px, so 100% fits with the cells (it did not fit before either) */
+.v-federation .w-row { grid-template-columns: auto auto 1fr 62px; }
+.v-federation .w-pct { white-space: nowrap; padding: 0 4px; }
+.v-federation .s-v { white-space: nowrap; }
+
+/* fixes after the first look: content above the elbow's cut-out; the sidebar runs down to the bottom elbow; fuller rows */
+.v-federation .w { padding-left: 40px; padding-top: 24px; }
+.v-federation .w-rows, .v-federation .w-msg { position: relative; z-index: 2; }
+.v-federation .d-nav::after { content: ""; flex: 1; background: var(--rose); margin-top: 6px; }
+.v-federation .d-accent { margin-bottom: 0; }
+.v-federation .bars30 { height: 196px; }
+.v-federation .m { margin: 11px 0; }
+.v-federation .spark { height: 92px; margin-top: 8px; }
+.v-federation .c-mix .c-head, .v-federation .c-week .c-head { margin-bottom: 12px; }
+
+/* ── Not in the approved figures ─────────────────────────────────────────────────────────────────────────────────────
+   One idea carries every state: a block is lit, unlit, hollow or cut. The numbers are in DESIGN_NOTES.md, section 3.
+   Severity grows round the number block. With a word beside it (widget, cards): a word, then a word and a closed outline.
+   Without one (strip, tray): a rail over and under the block, then the closed outline.
+   The link is the end cap: whole, two bars (paused), cut through (stale; whole where the word STALE stands in it), hollow
+   (offline), bitten (rate limited). */
+.v-federation { --face: "Antonio"; --fx: normal; --fw: 500; --fwb: 600; --focus: var(--tan); --gap: 12px 18px; --page-h: 836px;
+  --lit: 70%; --low: 82%; }                                    /* hover mixes white in, pressed mixes black in */
+
+/* The widget's and the hover card's plate: its corners are cut to the frame's curves, so no black shows outside them. Its own
+   radii are 2 and 1 px more than the frame's 24, 7 and 6, to keep its smoothed edge under the frame's. */
+.v-federation .w { border-radius: 26px 8px 7px 26px; } .v-federation .w.st-rate_limited { border-top-right-radius: 0; }
+
+/* Link states of the widget's end cap */
+.v-federation .st-loading { --stale: var(--text-dim); }
+.v-federation :is(.st-offline, .st-paused, .st-rate_limited) .w-status { position: relative; }
+.v-federation .st-offline .w-status { background: var(--bg); color: var(--stale); }
+.v-federation .st-offline .w-status::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--stale); border-radius: 0 7px 7px 0; }
+.v-federation .st-paused .w-status { padding-right: 18px; }
+.v-federation .st-paused .w-status::after { content: ""; position: absolute; right: 7px; top: 3px; width: 6px; height: 8px;
+  background: linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px, var(--ink) 4px); }
+.v-federation .st-rate_limited .w-status { padding-right: 12px; border-radius: 0; background: none; }
+.v-federation .st-rate_limited .w-status::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(circle at 100% 50%, transparent 5.6px, var(--stale) 6.1px); }
+.v-federation .st-rate_limited .w-head { z-index: 0; }
+/* no reading yet: the number block is unlit */
+.v-federation .w-row.is-empty .w-pct { background: var(--track); color: var(--stale); }
+/* a stale row keeps its word and its outline, in the stale grey */
+.v-federation .is-stale .sev-critical .w-pct { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--stale); }
+/* The guard: a half-pill before the title while it is armed; the title block turns red while it holds */
+.v-federation .w-guard { order: -1; background: var(--tan); color: var(--ink); font: 600 11px/14px "Antonio"; padding: 0 6px 0 9px;
+  border-radius: 7px 0 0 7px; letter-spacing: .06em; }
+.v-federation .is-holding .w-title { background: var(--alert); }
+
+/* Hover card: the widget, taller. Its number block is 8 px wider, for a tenth (99.4%) */
+.v-federation .h-item .w-row { grid-template-columns: auto auto 1fr 70px; margin-bottom: 4px; }
+.v-federation .h-item + .h-item { margin-top: 7px; }
+/* a scoped limit's share keeps the first line. Beside CAUTION or a cap the chip gives up its tracking and 2 px of each pad (ALERT has the room) */
+.v-federation .h-item .w-reset { white-space: nowrap; }
+.v-federation .h-item .w-row:is(.sev-warning, .is-over):has(.w-reset:not(:empty)) .w-chip { padding: 0 5px; letter-spacing: 0; margin-right: -2px; }
+.v-federation .h-info { font: 500 11px/14px "Antonio"; letter-spacing: .05em; color: var(--text-dim); }
+.v-federation .h-pace.is-ahead { color: var(--text); }
+.v-federation .is-stale .h-info, .v-federation .is-stale .h-pace { color: var(--stale); }
+.v-federation .h-guard { margin: 10px 0 3px; font: 500 11px/16px "Antonio"; letter-spacing: .05em; color: var(--text); }
+.v-federation .h-guard b { display: inline-block; margin-right: 4px; padding: 0 8px; border-radius: 8px; background: var(--tan); color: var(--ink);
+  font: 600 11px/16px "Antonio"; letter-spacing: .06em; }
+.v-federation .h-guard.is-holding b { background: var(--alert); }
+
+/* Strip. Drawn on whole pixels at each taskbar height: --ph the plate, --bh the blocks, then the type and the marks.
+   No state changes its width: a critical block gives up --sl and --sr of its own for the outline. */
+.v-federation .s { --ph: 32px; --in: 4px; --bh: 24px; --kf: 12px; --kl: 10px; --kr: 6px; --vf: 16px; --vw: 40px; --vp: 5px; --gp: 3px; --lw: 22px;
+  --rl: 2px; --sl: 2px; --sr: 1px; --cut: 2px; --b1: 7px; --b2: 10px; --bite: 8px; --stop: 8px; }
+.v-federation .tb.is-short.h32 .s { --ph: 27px; --in: 3px; --bh: 21px; --kf: 11px; --kl: 8px; --kr: 5px; --vf: 14px; --vw: 35px; --vp: 4px; --lw: 19px;
+  --rl: 1px; --sl: 1px; --sr: 0px; --cut: 3px; --b1: 6px; --b2: 9px; --bite: 7px; --stop: 7px; }
+.v-federation .tb.is-short.h30 .s { --ph: 25px; --in: 3px; --bh: 19px; --kf: 11px; --kl: 7px; --kr: 4px; --vf: 13px; --vw: 32px; --vp: 3px; --gp: 2px; --lw: 17px;
+  --rl: 1px; --sl: 1px; --sr: 1px; --cut: 3px; --b1: 5px; --b2: 8px; --bite: 7px; --stop: 7px; }
+.v-federation .tb.is-short:is(.h32, .h30) .s { position: relative; top: -.5px; transform: none; gap: var(--gp); height: var(--ph); padding: 0 var(--in); border-radius: 16px; }
+.v-federation .tb.is-short:is(.h32, .h30) .s-item { height: var(--bh); }
+.v-federation .tb.is-short:is(.h32, .h30) .s-k { padding: 0 var(--kr) 0 var(--kl); font-size: var(--kf); line-height: var(--bh); }
+.v-federation .tb.is-short:is(.h32, .h30) .s-v { min-width: var(--vw); padding: 0 calc(var(--vp) - var(--xr, 0px)) 0 calc(var(--vp) - var(--xl, 0px));
+  font-size: var(--vf); line-height: var(--bh); }
+.v-federation .tb.is-short:is(.h32, .h30) .s-lamp { width: var(--lw); height: var(--bh); }
+.v-federation .s-item:is(.sev-warning, .sev-critical) .s-v { position: relative; background: var(--sev); }
+.v-federation .s-item:is(.sev-warning, .sev-critical) .s-v::before { content: ""; position: absolute; }
+.v-federation .s-item.sev-warning .s-v::before { inset: calc(-1px - var(--rl)) 0; border: solid var(--sev); border-width: var(--rl) 0; }
+.v-federation .s-item.sev-critical .s-v { --xl: var(--sl); --xr: var(--sr); border: solid var(--bg);
+  border-width: 0 var(--sr) 0 var(--sl); padding: 0 calc(var(--vp) - var(--sr)) 0 calc(var(--vp) - var(--sl)); }
+.v-federation .s-item.sev-critical .s-v::before { inset: 0; box-shadow: 0 0 0 1px var(--bg), 0 0 0 calc(1px + var(--rl)) var(--sev); }
+.v-federation .s:is(.s-stale, .s-offline, .s-limited, .s-loading) { --ok: var(--stale); --sev: var(--stale); --accent: var(--stale); }
+.v-federation .s:is(.s-stale, .s-offline, .s-limited, .s-loading) .s-item { --sev: var(--stale); }
+.v-federation .s.s-loading { --stale: var(--text-dim); }
+.v-federation .s-item.is-empty .s-v { background: var(--track); color: var(--stale); }
+/* the end cap with no word: split in two (stale, and loading in the dim text tone), hollow, two bars, bitten */
+.v-federation .s:is(.s-stale, .s-loading) .s-lamp {
+  background: linear-gradient(var(--accent) 0 calc((var(--bh) - var(--cut)) / 2), transparent 0 calc((var(--bh) + var(--cut)) / 2), var(--accent) 0); }
+.v-federation .s.s-offline .s-lamp { background: var(--bg); border: 2px solid var(--stale); }
+.v-federation .s.s-paused .s-lamp { background: linear-gradient(90deg, var(--accent-alt) 0 var(--b1), transparent 0 var(--b2), var(--accent-alt) 0); }
+.v-federation .s.s-limited .s-lamp { border-radius: 0 8px 8px 0; background: radial-gradient(circle at 100% 50%, transparent calc(var(--bite) - .3px), var(--stale) calc(var(--bite) + .2px)); }
+/* holding: the cap turns red and carries a stop mark, whatever the link says; the strip keeps its size */
+.v-federation .s.is-holding .s-lamp { background: var(--alert); border: 0; border-radius: 0 12px 12px 0; position: relative; }
+.v-federation .s.is-holding .s-lamp::after { content: ""; position: absolute; left: calc((var(--lw) - var(--stop)) / 2 - 1px); top: calc((var(--bh) - var(--stop)) / 2);
+  width: var(--stop); height: var(--stop); background: var(--ink); }
+.v-federation .s-hold { display: none; }
+
+/* Dashboard: a limit card's word follows its title; a severity puts its number on a block, and critical adds the outline */
+.v-federation .c-sev { order: 2; background: var(--sev); color: var(--ink); font: 700 11px/18px "Antonio"; padding: 0 8px; letter-spacing: .06em; }
+.v-federation .c-limit:is(.sev-warning, .sev-critical) .c-big { width: max-content; padding: 0 9px 0 7px; background: var(--sev); }
+.v-federation .c-limit:is(.sev-warning, .sev-critical) .c-big :is(b, small, em) { position: relative; top: -3px; color: var(--ink); }
+/* critical: the fill is 1 px shorter at its top and its foot, so the outline stands 3 px from the header and the chips */
+.v-federation .c-limit.sev-critical .c-big { height: 44px; margin: 7px 0 7px 4px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sev); }
+.v-federation .c-limit.sev-critical .c-big :is(b, small, em) { top: -4px; }
+/* stale: only the limits are old, so only their cards lose their light, and they lose all of it: head, number, chips, cells and
+   words in the one stale grey, the unlit cells in a mix of it with black. Two shapes say it too: a closed grey border, which no
+   other card has, and the head's filler is cut through, as the strip's stale cap is. All else on the page keeps its colours. */
+.v-federation .dash.is-old { --msg-h: 30px; } .v-federation .is-old .d-link { --ok: var(--stale); }
+.v-federation .is-old .c-limit { color: var(--stale); --sev: var(--stale); --ok: var(--stale); --accent-alt: var(--stale); --border: var(--stale); --peach: var(--stale); --tan: var(--stale);
+  --text: var(--stale); --text-dim: var(--stale); --text-bright: var(--stale); --track: color-mix(in srgb, var(--stale) 24%, var(--bg)); padding: 0 10px; }
+.v-federation .is-old .c-limit::before { content: ""; position: absolute; inset: 18px 0 -4px; border: 2px solid var(--stale); border-top: 0; border-radius: 0 0 9px 9px; }
+.v-federation .is-old .c-limit .c-head { margin: 0 -10px 6px; } .v-federation .is-old .c-limit .c-title { border-radius: 9px 0 0 0; } .v-federation .is-old .c-limit .c-meta { border-radius: 0 9px 0 0; }
+.v-federation .is-old .c-limit .c-head::after { background: linear-gradient(var(--stale) 0 8px, transparent 0 10px, var(--stale) 0); }
+/* the pace mark is as grey as the lit cells, so it stands in a gap of its own */
+.v-federation .is-old .c-limit .c-pace { box-shadow: 0 0 0 2px var(--bg); }
+.v-federation .d-msg { height: 20px; background: var(--stale); color: var(--ink); font: 600 12px/20px "Antonio"; letter-spacing: .06em; padding: 0 12px; border-radius: 10px; }
+
+/* ── Controls: keys are filled, never outlined. Black words on a lit key, tan words on an unlit one ── */
+.v-federation :is(.nm-btn, .nm-seg button) { border: 0; }
+.v-federation .nm-btn { --key: var(--border); border-radius: 13px; padding: 0 14px; background: var(--key); color: var(--ink); }
+.v-federation .nm-btn.solid, .v-federation .d-btn { --key: var(--accent); }
+.v-federation :is(.nm-btn, .nm-btn.solid, .d-btn) { background: var(--key); color: var(--ink); }
+.v-federation :is(.nm-btn, .nm-btn.solid, .d-btn):is(:hover, .is-hover) { background: color-mix(in srgb, var(--key) var(--lit), var(--text-bright)); color: var(--ink); filter: none; }
+.v-federation :is(.nm-btn, .nm-btn.solid, .d-btn):is(:active, .is-down) { background: color-mix(in srgb, var(--key) var(--low), var(--bg)); color: var(--ink); filter: none; }
+.v-federation :is(.nm-btn, .nm-btn.solid, .d-btn, .nm-seg button):disabled { border: 0; background: var(--track); color: var(--text-dim); }
+/* a set of keys is one pill, cut by black gaps; the lit one is the choice */
+.v-federation .nm-seg { gap: 3px; }
+.v-federation :is(.nm-seg, .d-accent) button { background: var(--border-dim); color: var(--text); filter: none; }
+.v-federation .nm-seg button:first-child { border-radius: 13px 0 0 13px; } .v-federation .nm-seg button:last-child { border-radius: 0 13px 13px 0; }
+.v-federation .c-head .nm-seg button { border-radius: 0; font-size: 11px; } .v-federation .c-head .nm-seg button:last-child { border-radius: 0 9px 9px 0; padding-right: 10px; }
+.v-federation :is(.nm-seg, .d-accent) button:is(:hover, .is-hover) { background: color-mix(in srgb, var(--border-dim) 78%, var(--border)); color: var(--text-bright); }
+.v-federation :is(.nm-seg, .d-accent) button:is(:active, .is-down) { background: var(--border); color: var(--ink); }
+.v-federation .nm-seg button.on { background: var(--accent); color: var(--ink); } .v-federation .d-accent button.on { background: var(--tan); color: var(--ink); }
+.v-federation :is(.nm-seg, .d-accent) button:is(:focus-visible, .is-focus) { position: relative; z-index: 1; outline-offset: 1px; }
+
+/* fields: an unlit block with a lit edge. The edge turns orange in focus and red on a bad value */
+.v-federation :is(.nm-input, .nm-select) { --edge: var(--border); border: 0; border-left: 6px solid var(--edge); background: var(--track); color: var(--text-bright); }
+.v-federation :is(.nm-input, .nm-select):is(:focus-visible, .is-focus) { --edge: var(--accent); }
+.v-federation :is(.nm-input, .nm-select)[aria-invalid] { --edge: var(--alert); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--alert); }
+.v-federation :is(.nm-input, .nm-select):disabled { --edge: var(--border-dim); color: var(--text-dim); } .v-federation .nm-input:disabled { background: var(--surface-alt); }
+.v-federation .nm-select { --field: var(--track); appearance: none; padding-right: 30px; border-radius: 0 14px 14px 0;
+  background: linear-gradient(45deg, transparent 50%, var(--ink) 0) right 12px top 12px / 4px 4px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--ink) 0) right 8px top 12px / 4px 4px no-repeat,
+    linear-gradient(90deg, var(--field) 0 calc(100% - 25px), var(--bg) 0 calc(100% - 22px), var(--edge) 0); }
+.v-federation .nm-select:disabled { --field: var(--surface-alt); }
+/* a toggle is a pill in two halves: the lit half is its state, and the word says it again */
+.v-federation .nm-toggle .box { border: 0; width: 41px; border-radius: 9px; background: linear-gradient(90deg, var(--border) 0 19px, transparent 0 22px, var(--track) 0); }
+.v-federation .nm-toggle .box::after { display: none; }
+.v-federation .nm-toggle input:checked + .box { background: linear-gradient(90deg, var(--track) 0 19px, transparent 0 22px, var(--accent) 0); }
+.v-federation .nm-toggle input:disabled + .box { background: linear-gradient(90deg, var(--border-dim) 0 19px, transparent 0 22px, var(--track) 0); }
+.v-federation .nm-toggle input:checked:disabled + .box { background: linear-gradient(90deg, var(--track) 0 19px, transparent 0 22px, var(--border-dim) 0); }
+
+/* chips are filled pills, as the cards' */
+.v-federation .nm-chip { border: 0; border-radius: 8px; padding: 0 9px; background: var(--border); color: var(--ink); }
+.v-federation .nm-chip.is-ok { background: var(--ok); color: var(--ink); } .v-federation .nm-chip.solid, .v-federation .nm-chip[data-step="now"] { background: var(--accent); color: var(--ink); }
+.v-federation .nm-chip.is-warn { background: var(--warn); } .v-federation .nm-chip.is-crit { background: var(--alert); color: var(--ink); }
+.v-federation .nm-chip[data-step="next"] { background: var(--track); color: var(--text-dim); }
+.v-federation .nm-tchip { gap: 3px; border: 0; } .v-federation .nm-tchip b { padding: 0 10px 0 12px; background: var(--track); border-radius: 12px 0 0 12px; }
+.v-federation .nm-tchip button { position: relative; font-size: 0; border: 0; border-radius: 0 12px 12px 0; background: var(--border); color: var(--ink); }
+/* its cross is two bars, as Antonio's sits low */
+.v-federation .nm-tchip button::before, .v-federation .nm-tchip button::after { content: ""; position: absolute; inset: 0; margin: auto; width: 10px; height: 2px; background: var(--ink); transform: rotate(45deg); }
+.v-federation .nm-tchip button::after { transform: rotate(-45deg); }
+.v-federation .nm-tchip button:is(:hover, .is-hover) { background: color-mix(in srgb, var(--border) var(--lit), var(--text-bright)); }
+
+/* tables: today is a plate with a lit half-pill edge */
+.v-federation .nm-table th { border-bottom: 2px solid var(--border-dim); } .v-federation .nm-table td { border-bottom-color: var(--track); }
+.v-federation .nm-table .is-today td { background: var(--track); color: var(--text-bright); border-bottom-color: var(--bg); }
+.v-federation .nm-table .is-today .lead { padding-left: 20px; border-radius: 12px 0 0 12px; box-shadow: none;
+  background: linear-gradient(90deg, var(--accent) 0 10px, var(--bg) 0 13px, var(--track) 0); }
+.v-federation .nm-table td.v { color: var(--text); } .v-federation .nm-table .is-today td.v { color: var(--text-bright); } .v-federation .nm-table :is(th, td):last-child { padding-right: 6px; }
+.v-federation .nm-table .dg { width: .433em; } .v-federation :is(.nm-table .v, .nm-stat-v, .nm-kv) .dg { width: .449em; }
+.v-federation .nm-stat-v { color: var(--text); }
+
+/* messages: a lit half-pill edge in the colour of their kind; an error's carries a mark */
+.v-federation :is(.nm-callout, .nm-update, .nm-error, .nm-err, .nm-help) { --edge: var(--border); --w: 10px; border: 0; border-radius: 10px 0 0 10px;
+  background: linear-gradient(90deg, var(--edge) 0 var(--w), var(--bg) 0 calc(var(--w) + 3px), var(--surface-alt) 0); padding-left: calc(var(--w) + 14px); }
+.v-federation .nm-callout.is-warn { --edge: var(--warn); } .v-federation .nm-update { --edge: var(--accent); --w: 16px; border-radius: 16px 0 0 16px; }
+.v-federation :is(.nm-error, .nm-err) { --edge: var(--alert); --w: 22px; position: relative; border-radius: 12px 0 0 12px; }
+.v-federation :is(.nm-error, .nm-err)::before { content: "!"; position: absolute; left: 1px; top: 0; bottom: 0; width: 22px; display: grid; place-items: center;
+  color: var(--ink); font: 700 15px/1 "Antonio"; }
+.v-federation .nm-err { --w: 18px; background: linear-gradient(90deg, var(--edge) 0 var(--w), transparent 0); padding-block: 4px; } .v-federation .nm-err::before { width: 18px; font-size: 13px; }
+.v-federation .nm-help { --edge: var(--stale); } .v-federation .nm-help code { background: var(--track); }
+
+/* charts: the year and the week in lilac, as the share meters; the daily bars as on the Overview, today in orange */
+.v-federation .mon-calendar, .v-federation .mon-matrix { --chart-mark: var(--accent-alt); --chart-hot: var(--accent); }
+.v-federation .mon-l1 { fill-opacity: .34; } .v-federation .mon-l2 { fill-opacity: .55; } .v-federation .mon-l3 { fill-opacity: .78; }
+.v-federation .mon-columns { --chart-mark: var(--border); --chart-hot: var(--accent); } .v-federation .mon-columns .mon-now { stroke: var(--text-bright); }
+
+/* Transparent: the black plate goes. Chrome, blocks and cells stay; each row of free text keeps a black block of its own,
+   set off from the frame and from the next row by the frame's own 3 px gap. What was black ink's ground stays black. */
+.v-federation :is(.w, .s).is-clear { background: transparent; }
+.v-federation .w.is-clear :is(.fx1, .fx3)::after { display: none; }
+.v-federation .w.is-clear .fx1 { --cut: linear-gradient(#000, #000) 0 0 / 26px 100% no-repeat, linear-gradient(#000, #000) 0 0 / 100% 14px no-repeat,
+  radial-gradient(circle at 11px 11px, transparent 10.6px, #000 11.2px) 26px 14px / 11px 11px no-repeat; -webkit-mask: var(--cut); mask: var(--cut); }
+.v-federation .w.is-clear .fx3 { --cut: linear-gradient(#000, #000) 0 0 / 26px 100% no-repeat, linear-gradient(#000, #000) 0 100% / 100% 12px no-repeat,
+  radial-gradient(circle at 11px 0, transparent 10.6px, #000 11.2px) 26px 11px / 11px 11px no-repeat; -webkit-mask: var(--cut); mask: var(--cut); }
+.v-federation .w.is-clear .w-row { position: relative; }
+.v-federation .w.is-clear .w-row::before { content: ""; position: absolute; z-index: -1; left: -11px; right: -2px; top: -1px; bottom: -2px; background: var(--bg); }
+.v-federation .w.is-clear .w-pace { bottom: -2px; }
+.v-federation .s.is-clear .s-item.sev-warning .s-v { box-shadow: 0 calc(-2px - var(--rl)) 0 var(--bg), 0 calc(2px + var(--rl)) 0 var(--bg); }

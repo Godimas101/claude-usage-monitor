@@ -1,0 +1,679 @@
+/* Dominion: spine and wings.
+   Every surface is a stack of separate black screens set in a violet-charcoal wall, each built on its vertical axis, each
+   with the one silhouette: 45-degree cuts at the top corners, concave quarter-circle bites at the bottom ones (a shield's
+   45-degree lower cuts on the widget head and the page heading; there the rails stop above, or turn along, the cut).
+   Down the axis runs the spine: five flat parallel bars on a deep green base, the mint in the middle, darker greens toward
+   the edges. The reading it carries is the same mint (one mint serves readings and chrome); its size and its black
+   window set it apart. A reading sits
+   on the spine in a black window, big and centred: mint digits, a greenish-white unit. Gauges grow out of the spine in
+   both directions at once (one half drawn, the other its mirror image, 3 px clear of the spine), and a 2 px blue-violet
+   line crosses every gauge: low under the bar inside the elapsed time, a step up across the bar at the pace, high outside
+   it, so the step is the pace mark. A spine only runs where something is mirrored about it, and never behind plain text:
+   on a dashboard screen it ends on the last gauge; a card with two unrelated halves (cost) is two screens with wall
+   between them instead.
+   Labels stand on magenta ledges (the wings: a spar with a square at its root and two blades sweeping down toward the
+   axis at 45 degrees), mirrored left and right; a blade's tip always ends at least 4 px above whatever is under it.
+   Every screen has a pink and a mint edge rail down both sides. Every plate (info chips and keys in indigo, severity
+   words, the stale message) has 45-degree cut corners; the page heading is the one shield.
+   Severity: normal is mint with pink wings. Warning: the word on the axis, amber wings, a notched amber outline round the
+   reading. Critical: the word, red wings, the reading knocked out of a solid notched red plate.
+   Stale: the spine steps down to greys and the wall colour, the rails and wings to two greys, the readings drop to the
+   stale grey, tracks break into dashes, the lamp empties, and the instruction is a lit grey plate across the wall.
+   Pillow: flat fills, polygons (45-degree cuts, parallelograms), 1 to 2 px lines on whole pixels, discs and concave
+   quarter-circle bites; mirrored halves are drawn twice; no blur, no shadow, no gradient except the dashboard's one tint. */
+.v-dominion {
+  --wall: var(--bg); --screen: var(--surface); --plate: var(--surface-alt);
+  --mag: var(--accent-alt); --mint: var(--accent); --vio: var(--border); --vio-dim: var(--border-dim); --white: var(--text);
+  --tint: var(--wall-tint);
+  /* spine bars: core, mid and low on a deep green base (they resolve where the spine is drawn, so stale can dim them).
+     The core is the accent mint, which is the same mint as the readings in this variant. */
+  --sp-core: var(--accent); --sp-mid: var(--spine-mid); --sp-low: var(--spine-low); --sp-base: var(--spine-base);
+  /* the dim inner rail of the dashboard's screens */
+  --rail-in: var(--spine-mid);
+  /* powered down (stale): the spine steps down to three greys and the wall (core mid grey, mid low grey, outer bars the
+     wall colour, base the darkest grey); the wings and rails take the mid and low greys (--off-mid, --off-low, --off-base) */
+  --cut4: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+  /* the wing glyph, drawn for the left side: a spar along the top with a square at its root, and two parallel blades that
+     sweep down from it toward the axis at 45 degrees, the inner one long; --wing-hi is its white inner detail (a line in
+     the spar and a slash along the long blade). The right wing is the same glyph mirrored. */
+  /* drawn on its own 70 x 21 pixel grid, so at 1x every edge is a whole pixel: the 5 px root square, a 5 px spar (7 to 44),
+     the long blade (top 31 to 44, dropping 19 px at 45 degrees), the short blade under the spar (21 to 29, dropping 9 px);
+     the white line in the spar is exactly 1 px (y 2 to 3) and the slash along the long blade 3 px wide */
+  --wing: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 21'%3E%3Cpath d='M0 0H5V5H0Z M7 0H44V5H7Z M31 0H44L63 19H50Z M21 5H29L38 14H30Z'/%3E%3C/svg%3E");
+  --wing-hi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 21'%3E%3Cpath d='M10 2H40V3H10Z M39 5H42L54 17H51Z'/%3E%3C/svg%3E");
+  /* the small wing beside a title: a spar with one swept blade at its inner end */
+  --wing-s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 8'%3E%3Cpath d='M0 0H25V3H0Z M18 0H25L32 7H25Z'/%3E%3C/svg%3E");
+  /* the same small wing on the widget head's 22 x 6 pixel grid: a 2 px spar and a blade that drops 6 px at 45 degrees */
+  --wing-t: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 6'%3E%3Cpath d='M0 0H16V2H0Z M11 0H16L22 6H17Z'/%3E%3C/svg%3E");
+  /* the two blades alone, for the dashboard ledges (whose spars are plain bars of any length), on a 39 x 13 pixel grid:
+     the long blade continues the ledge's last 14 px and drops 13 px at 45 degrees, the short one drops 6 px under the
+     ledge; the box is exactly the drawn shape, so its bottom edge is the blade's tip */
+  --blades: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 39 13'%3E%3Cpath d='M12 0H26L39 13H25Z M0 4H9L15 10H6Z'/%3E%3C/svg%3E");
+  --blades-hi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 39 13'%3E%3Cpath d='M18 2H21L31 12H28Z'/%3E%3C/svg%3E");
+}
+.v-dominion .sev-normal { --sev: var(--ok); --wing-c: var(--mag); }
+.v-dominion .sev-warning { --sev: var(--warn); --wing-c: var(--warn); }
+.v-dominion .sev-critical { --sev: var(--alert); --wing-c: var(--alert); }
+.v-dominion .is-stale, .v-dominion .is-stale .w-row { --sev: var(--stale); --wing-c: var(--off-low); --wing-w: var(--off-mid);
+  --sp-core: var(--off-mid); --sp-mid: var(--off-low); --sp-low: var(--wall); --sp-base: var(--off-base); --mag: var(--off-mid); --mint: var(--off-low); }
+
+/* ── Shared parts ── */
+/* widget and strip screens: black, with a pink and a mint edge rail down both sides */
+.v-dominion :is(.w-head, .w-row, .s .fx1) {
+  background: linear-gradient(var(--mag), var(--mag)) 3px 0 / 2px 100% no-repeat,
+    linear-gradient(var(--mint), var(--mint)) 8px 0 / 1px 100% no-repeat,
+    linear-gradient(var(--mag), var(--mag)) right 3px top 0 / 2px 100% no-repeat,
+    linear-gradient(var(--mint), var(--mint)) right 8px top 0 / 1px 100% no-repeat, var(--screen); }
+/* the dashboard's limit spine, 30 px: low, mid, core, mid, low on the deep base */
+.v-dominion .c-limit::before { content: ""; position: absolute; left: calc(50% - 15px); width: 30px; top: 0; bottom: 0;
+  background: linear-gradient(90deg, var(--sp-low) 0 3px, var(--sp-base) 3px 5px, var(--sp-mid) 5px 10px, var(--sp-base) 10px 12px,
+    var(--sp-core) 12px 18px, var(--sp-base) 18px 20px, var(--sp-mid) 20px 25px, var(--sp-base) 25px 27px, var(--sp-low) 27px 30px); }
+/* the slim spine, 20 px, for the dashboard's secondary screens, so the limit readings keep the strongest axis */
+.v-dominion :is(.c-mix, .c-week, .c-cache)::before { content: ""; position: absolute; left: calc(50% - 10px); width: 20px; top: 0; bottom: 0;
+  background: linear-gradient(90deg, var(--sp-low) 0 2px, var(--sp-base) 2px 4px, var(--sp-mid) 4px 7px, var(--sp-base) 7px 8px,
+    var(--sp-core) 8px 12px, var(--sp-base) 12px 13px, var(--sp-mid) 13px 16px, var(--sp-base) 16px 18px, var(--sp-low) 18px 20px); }
+
+/* ── Floating widget (1x: 300 px wide): a wall plate with four screens stacked on one axis ── */
+.v-dominion .w { position: relative; width: 300px; padding: 6px; background: var(--wall); color: var(--text);
+  font: 600 condensed 11px/1 "Martian Mono"; display: flex; flex-direction: column; gap: 5px;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px); }
+.v-dominion .w .fx { display: none; }
+/* the wall's bevel: a lighter 1 px rim inside the plate's edge */
+.v-dominion .w .fx1 { display: block; position: absolute; inset: 2px; background: var(--bevel);
+  clip-path: polygon(evenodd, 6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px, 6px 0,
+    6.4px 1px, 1px 6.4px, 1px calc(100% - 6.4px), 6.4px calc(100% - 1px), calc(100% - 6.4px) calc(100% - 1px), calc(100% - 1px) calc(100% - 6.4px), calc(100% - 1px) 6.4px, calc(100% - 6.4px) 1px, 6.4px 1px); }
+/* head screen (bottom corners cut): lamp and status | the title between two small wings | age. Each side column is about
+   68 px: the lamp and a status word of up to 8 characters (NO LOGIN) still leave a gap before the wing. */
+.v-dominion .w-head { position: relative; height: 20px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 11px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px)); }
+/* the head's rails stop 2 px above its 45-degree lower cuts (the cut starts 6 px from the bottom) */
+.v-dominion .w .w-head { background: linear-gradient(var(--mag), var(--mag)) 3px 0 / 2px calc(100% - 8px) no-repeat,
+    linear-gradient(var(--mint), var(--mint)) 8px 0 / 1px calc(100% - 8px) no-repeat,
+    linear-gradient(var(--mag), var(--mag)) right 3px top 0 / 2px calc(100% - 8px) no-repeat,
+    linear-gradient(var(--mint), var(--mint)) right 8px top 0 / 1px calc(100% - 8px) no-repeat, var(--screen); }
+.v-dominion .w-title { grid-column: 2; grid-row: 1; position: relative; padding: 0 27px 0 calc(27px + .08em); color: var(--text-bright);
+  font: 700 condensed 11px/1 "Martian Mono"; letter-spacing: .08em; white-space: nowrap; }
+.v-dominion .w-title::before, .v-dominion .w-title::after { content: ""; position: absolute; top: 50%; width: 22px; height: 6px; margin-top: -4px;
+  background: var(--mag); -webkit-mask: var(--wing-t) center / 100% 100% no-repeat; mask: var(--wing-t) center / 100% 100% no-repeat; }
+.v-dominion .w-title::before { left: 2px; }
+.v-dominion .w-title::after { right: 2px; transform: scaleX(-1); }
+.v-dominion .w-status { grid-column: 1; grid-row: 1; justify-self: start; display: flex; align-items: center; gap: 4px; color: var(--ok);
+  font: 600 condensed 11px/1 "Martian Mono"; letter-spacing: 0; white-space: nowrap; }
+/* the live lamp: a round lamp with a narrow dark wedge cut out (stale: an empty ring) */
+.v-dominion .w-status::before { content: ""; width: 9px; height: 9px; border-radius: 50%;
+  background: conic-gradient(from 205deg, var(--screen) 0 40deg, var(--ok) 40deg); }
+.v-dominion .w-age { grid-column: 3; grid-row: 1; justify-self: end; color: var(--text-dim); font: 500 condensed 10px/1 "Martian Mono"; white-space: nowrap; }
+.v-dominion .is-stale .w-status, .v-dominion .is-stale .w-age { color: var(--stale); }
+.v-dominion .is-stale .w-status::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--stale); }
+/* stale: the instruction is a lit grey plate across the wall */
+.v-dominion .w-msg { height: 18px; background: var(--stale); color: var(--ink); text-align: center; font: 700 condensed 10px/18px "Martian Mono";
+  letter-spacing: .03em; clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px); }
+.v-dominion .w-rows { display: flex; flex-direction: column; gap: 5px; }
+/* a limit screen (top corners cut, concave bites at the bottom): label | the chip on the axis | reset; the reading on the
+   spine between the wings; the mirrored gauge with its pace line */
+.v-dominion .w-row { position: relative; height: 56px;
+  clip-path: path("M5 0H283L288 5V47A9 9 0 0 0 279 56H9A9 9 0 0 0 0 47V5Z"); }
+/* the widget spine, 26 px: low, mid, core, mid, low; it lines up through the stack */
+.v-dominion .w-row::before { content: ""; position: absolute; left: calc(50% - 13px); width: 26px; top: 0; bottom: 0;
+  background: linear-gradient(90deg, var(--sp-low) 0 3px, var(--sp-base) 3px 5px, var(--sp-mid) 5px 9px, var(--sp-base) 9px 11px,
+    var(--sp-core) 11px 15px, var(--sp-base) 15px 17px, var(--sp-mid) 17px 21px, var(--sp-base) 21px 23px, var(--sp-low) 23px 26px); }
+.v-dominion .w-label { position: absolute; left: 14px; top: 5px; color: var(--text); font: 600 condensed 11px/11px "Martian Mono"; letter-spacing: .04em; white-space: nowrap; }
+.v-dominion .w-reset { position: absolute; right: 14px; top: 5px; color: var(--text-dim); font: 500 condensed 10px/11px "Martian Mono"; white-space: nowrap; }
+.v-dominion .is-stale .w-label, .v-dominion .is-stale .w-reset { color: var(--stale); }
+/* the wings hang off the label (left) and the reset (right), so they sit at fixed places either side of the axis; the spar
+   is the ledge the words stand on. Each wing is two layers: the glyph in the wing colour and its white inner detail. */
+.v-dominion :is(.w-label, .w-reset)::before, .v-dominion :is(.w-label, .w-reset)::after { content: ""; position: absolute; top: 12px; width: 70px; height: 21px; }
+.v-dominion :is(.w-label, .w-reset)::before { background: var(--wing-c); -webkit-mask: var(--wing) center / 100% 100% no-repeat; mask: var(--wing) center / 100% 100% no-repeat; }
+.v-dominion :is(.w-label, .w-reset)::after { background: var(--wing-w, var(--white)); -webkit-mask: var(--wing-hi) center / 100% 100% no-repeat; mask: var(--wing-hi) center / 100% 100% no-repeat; }
+.v-dominion .w-label::before, .v-dominion .w-label::after { left: -3px; }
+.v-dominion .w-reset::before, .v-dominion .w-reset::after { right: -3px; transform: scaleX(-1); }
+/* the chip word sits on the spine above the reading, in a notched plate of the severity colour */
+.v-dominion .w-chip { position: absolute; left: 50%; top: 1px; transform: translateX(-50%); z-index: 2; height: 13px; padding: 0 5px 0 calc(5px + .03em); background: var(--sev);
+  color: var(--ink); font: 700 condensed 10px/13px "Martian Mono"; letter-spacing: .03em;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px); }
+.v-dominion .w-chip:empty { display: none; }
+/* the reading: a black window cut into the spine */
+.v-dominion .w-pct { position: absolute; left: 50%; top: 16px; width: 72px; margin-left: -36px; height: 25px; z-index: 1; display: flex; justify-content: center;
+  align-items: baseline; gap: 1px; background: var(--screen); color: var(--sev); font: 700 condensed 14px/25px "Martian Mono"; }
+.v-dominion .w-pct b { position: relative; font: 800 condensed 27px/25px "Martian Mono"; }
+.v-dominion .sev-normal .w-pct { color: var(--text-bright); }
+.v-dominion .sev-normal .w-pct b { color: var(--sev); }
+.v-dominion .is-stale .sev-normal .w-pct { color: var(--stale); }
+.v-dominion .w-pct::before { content: ""; position: absolute; z-index: -1; inset: 0; }
+/* warning: a notched outline frames the reading; critical: the reading is knocked out of a solid notched plate */
+.v-dominion .sev-warning .w-pct::before { background: var(--sev);
+  clip-path: polygon(evenodd, 6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px, 6px 0,
+    6.8px 2px, 2px 6.8px, 2px calc(100% - 6.8px), 6.8px calc(100% - 2px), calc(100% - 6.8px) calc(100% - 2px), calc(100% - 2px) calc(100% - 6.8px), calc(100% - 2px) 6.8px, calc(100% - 6.8px) 2px, 6.8px 2px); }
+.v-dominion .sev-critical .w-pct { color: var(--ink); }
+.v-dominion .sev-critical .w-pct::before { background: var(--sev);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
+/* the gauge: the right half is drawn, the left half is its mirror image across the spine; a 3 px black gap keeps the fill
+   off the spine, so a small reading still shows as its own mark */
+.v-dominion .w-bar { position: absolute; left: calc(50% + 16px); right: 13px; top: 44px; height: 6px; background: var(--track);
+  -webkit-box-reflect: left 32px; }
+.v-dominion .w-bar i.fill { position: absolute; left: 0; top: 0; bottom: 0; display: block; background: var(--sev); }
+/* the pace line, 2 px on whole pixels (bar at 44 to 50): low (51 to 53, under the bar) inside the elapsed time, a 2 px step
+   up across the bar at the pace, high (40 to 42, over the bar) outside */
+.v-dominion .w-bar::after { content: ""; position: absolute; left: var(--pace); right: -4px; top: -4px; height: 2px; background: var(--vio); }
+.v-dominion .w-pace { position: absolute; left: 0; width: var(--pace); top: 7px; height: 2px; background: var(--vio); }
+.v-dominion .w-pace::after { content: ""; position: absolute; right: -3px; bottom: 0; width: 6px; height: 13px; background: var(--vio);
+  clip-path: polygon(0 100%, 2px 100%, 100% 2px, 100% 0, calc(100% - 2px) 0, 0 calc(100% - 2px)); }
+.v-dominion .is-stale .w-bar { background: repeating-linear-gradient(90deg, var(--stale) 0 3px, transparent 3px 6px) left center / 100% 2px no-repeat; }
+.v-dominion .is-stale .w-bar::after, .v-dominion .is-stale .w-pace, .v-dominion .is-stale .w-pace::after { background: var(--vio-dim); }
+.v-dominion .w-foot { display: none; }
+
+/* ── Taskbar strip: one black screen on a wall plate; two readings either side of a short spine (the live lamp) ── */
+.v-dominion .s { position: relative; display: flex; align-items: stretch; height: 32px; padding: 3px; background: var(--wall);
+  font: 600 condensed 11px/1 "Martian Mono";
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px); }
+.v-dominion .s .fx { position: absolute; display: block; }
+/* the screen keeps the one silhouette at taskbar size: 3 px top cuts and 3 px concave bites at the bottom */
+.v-dominion .s .fx1 { inset: 3px; clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% 100%, 0 100%, 0 3px);
+  -webkit-mask: radial-gradient(circle at 0 100%, transparent 3px, #000 3.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent 3px, #000 3.5px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 100%, transparent 3px, #000 3.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent 3px, #000 3.5px) right / 51% 100% no-repeat; }
+/* the plate's bevel: a 1 px lighter rim inside its edge, as on the widget */
+.v-dominion .s .fx2 { inset: 1px; background: var(--bevel);
+  clip-path: polygon(evenodd, 3.4px 0, calc(100% - 3.4px) 0, 100% 3.4px, 100% calc(100% - 3.4px), calc(100% - 3.4px) 100%, 3.4px 100%, 0 calc(100% - 3.4px), 0 3.4px, 3.4px 0,
+    3.8px 1px, 1px 3.8px, 1px calc(100% - 3.8px), 3.8px calc(100% - 1px), calc(100% - 3.8px) calc(100% - 1px), calc(100% - 1px) calc(100% - 3.8px), calc(100% - 1px) 3.8px, calc(100% - 3.8px) 1px, 3.8px 1px); }
+.v-dominion .s-item { position: relative; z-index: 1; display: grid; grid-template-columns: auto auto; column-gap: 6px; row-gap: 3px; align-items: baseline;
+  align-content: center; padding: 0 7px 0 15px; }
+.v-dominion .s-item:nth-child(3) { order: 1; } .v-dominion .s-lamp { order: 2; } .v-dominion .s-item:nth-child(4) { order: 3; padding: 0 15px 0 7px; }
+.v-dominion .s-k { grid-column: 1; grid-row: 1; color: var(--text-dim); font: 600 condensed 11px/1 "Martian Mono"; }
+/* both halves are one fixed width, sized for the widest reading (100%), so the spine sits on the plate's axis, both gauges
+   have the same length and the strip never changes width; the digits sit against the spine on both sides */
+.v-dominion .s-v { grid-column: 2; grid-row: 1; min-width: 4ch; text-align: right; color: var(--ok); font: 800 condensed 16px/1 "Martian Mono"; }
+.v-dominion .s-bar { grid-column: 1 / -1; grid-row: 2; position: relative; display: block; height: 4px; background: var(--track); }
+.v-dominion .s-bar i.fill { position: absolute; left: 0; top: 0; bottom: 0; display: block; background: var(--ok); }
+/* mirrored: the right item reads value then key, and both gauges grow out of the spine */
+.v-dominion .s-item:nth-child(4) .s-k { grid-column: 2; } .v-dominion .s-item:nth-child(4) .s-v { grid-column: 1; text-align: left; }
+/* each bar runs from 3 px off the spine to the outer end of its key (4 px past the text on the spine side) */
+.v-dominion .s-item:nth-child(3) .s-bar { transform: scaleX(-1); margin-right: -4px; }
+.v-dominion .s-item:nth-child(4) .s-bar { margin-left: -4px; }
+.v-dominion .s-lamp { position: relative; z-index: 1; width: 18px; margin: -3px 0; background:
+  linear-gradient(90deg, var(--sp-low) 0 2px, var(--sp-base) 2px 4px, var(--sp-mid) 4px 7px, var(--sp-base) 7px 8px, var(--sp-core) 8px 10px,
+  var(--sp-base) 10px 11px, var(--sp-mid) 11px 14px, var(--sp-base) 14px 16px, var(--sp-low) 16px 18px); }
+.v-dominion .tb.h30 .s { transform: scale(.78); transform-origin: left center; }
+/* stale strip (not among the mock's four strips): readings grey, the spine and rails powered down */
+.v-dominion .s-stale { --sp-core: var(--off-mid); --sp-mid: var(--off-low); --sp-low: var(--wall); --sp-base: var(--off-base); --mag: var(--off-mid); --mint: var(--off-low); }
+.v-dominion .s-stale :is(.s-k, .s-v) { color: var(--stale); }
+.v-dominion .s-stale .s-bar { background: repeating-linear-gradient(90deg, var(--stale) 0 2px, transparent 2px 4px) left center / 100% 1px no-repeat; }
+.v-dominion .s-stale .s-bar i.fill { background: var(--stale); }
+
+/* ── Dashboard: the wall, with one soft violet tint of light from above ── */
+.v-dominion .dash { font: 600 condensed 11px/1 "Martian Mono"; background: radial-gradient(ellipse 70% 55% at 58% 0%, var(--tint), var(--wall) 100%); }
+.v-dominion .dash .fx { display: none; }
+/* dashboard screens: black, 45 degree cuts at the top corners, concave bites at the bottom ones, pink and mint rails */
+.v-dominion :is(.d-brand, .d-nav a, .d-health, .d-accent, .d-head, .c), .v-dominion .d-bar::before {
+  --bite: 8px;
+  background: linear-gradient(var(--mag), var(--mag)) 4px 0 / 2px 100% no-repeat,
+    linear-gradient(var(--rail-in), var(--rail-in)) 9px 0 / 1px 100% no-repeat,
+    linear-gradient(var(--mag), var(--mag)) right 4px top 0 / 2px 100% no-repeat,
+    linear-gradient(var(--rail-in), var(--rail-in)) right 9px top 0 / 1px 100% no-repeat, var(--screen);
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%, 0 7px);
+  -webkit-mask: radial-gradient(circle at 0 100%, transparent var(--bite), #000 calc(var(--bite) + .5px)) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--bite), #000 calc(var(--bite) + .5px)) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 100%, transparent var(--bite), #000 calc(var(--bite) + .5px)) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--bite), #000 calc(var(--bite) + .5px)) right / 51% 100% no-repeat; }
+.v-dominion :is(.d-brand, .d-nav a), .v-dominion .d-bar::before { --bite: 5px; }
+/* header: brand screen over the nav | link and age | the name on the main axis between wings | refresh */
+.v-dominion .d-bar { position: absolute; left: 10px; right: 10px; top: 10px; height: 36px; display: flex; align-items: center; }
+.v-dominion .d-bar > * { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; }
+/* the link and the age run in the flow, a fixed gap apart, so a longer status word pushes the age along instead of into it */
+.v-dominion .d-bar > :is(.d-link, .d-age) { position: relative; top: auto; bottom: auto; flex: none; }
+.v-dominion .d-bar::before { content: ""; position: absolute; left: 216px; right: 0; top: 0; bottom: 0; }
+.v-dominion .d-brand { left: 0; width: 206px; justify-content: center; gap: 12px; color: var(--text-bright); font: 800 condensed 16px/1 "Martian Mono"; letter-spacing: .34em; }
+.v-dominion .d-brand::before, .v-dominion .d-brand::after { content: ""; width: 34px; height: 9px; margin-top: -4px; background: var(--mag);
+  -webkit-mask: var(--wing-s) center / 100% 100% no-repeat; mask: var(--wing-s) center / 100% 100% no-repeat; }
+.v-dominion .d-brand::before { margin-right: .1em; } .v-dominion .d-brand::after { margin-left: -.24em; transform: scaleX(-1); }
+.v-dominion .d-link { margin-left: 236px; gap: 8px; color: var(--ok); font: 600 condensed 12px/1 "Martian Mono"; letter-spacing: .06em; white-space: nowrap; }
+.v-dominion .d-link .lamp { width: 12px; height: 12px; border-radius: 50%; background: conic-gradient(from 205deg, var(--screen) 0 40deg, var(--ok) 40deg); }
+.v-dominion .d-age { margin-left: 26px; color: var(--text-dim); font: 500 condensed 11px/1 "Martian Mono"; white-space: nowrap; }
+.v-dominion .d-name { left: calc(216px + (100% - 216px) / 2); transform: translateX(-50%); padding: 0 56px 0 calc(56px + .26em); color: var(--text-bright);
+  font: 700 condensed 14px/1 "Martian Mono"; letter-spacing: .26em; white-space: nowrap; }
+.v-dominion .d-name::before, .v-dominion .d-name::after { content: ""; position: absolute; top: 50%; width: 46px; height: 11px; margin-top: -7px; background: var(--mag);
+  -webkit-mask: var(--wing-s) center / 100% 100% no-repeat; mask: var(--wing-s) center / 100% 100% no-repeat; }
+.v-dominion .d-name::before { left: 0; } .v-dominion .d-name::after { right: 0; transform: scaleX(-1); }
+/* the act control is a mint triangle (Refresh, and the chosen accent) */
+.v-dominion .d-btn { right: 18px; top: 6px; bottom: 6px; gap: 9px; padding: 0 14px; border: 0; background: var(--plate); color: var(--text-bright);
+  font: 700 condensed 12px/1 "Martian Mono"; letter-spacing: .12em; clip-path: var(--cut4); }
+.v-dominion .d-btn::before { content: ""; width: 12px; height: 11px; background: var(--mint); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+/* nav: a stack of small screens; the open page is lit, its name between two wings */
+.v-dominion .d-nav { position: absolute; left: 10px; top: 54px; bottom: 10px; width: 206px; display: flex; flex-direction: column; gap: 4px; }
+.v-dominion .d-nav a { position: relative; display: flex; align-items: center; justify-content: center; height: 34px; flex: none;
+  color: var(--text-dim); font: 600 condensed 12px/1 "Martian Mono"; letter-spacing: .08em; }
+.v-dominion .d-nav a b { position: absolute; left: 18px; color: var(--text-dim); font: 500 condensed 10px/1 "Martian Mono"; }
+.v-dominion .d-nav a.on { color: var(--text-bright); }
+.v-dominion .d-nav a.on b { color: var(--mint); }
+.v-dominion .d-nav a.on span { position: relative; padding: 0 30px; }
+.v-dominion .d-nav a.on span::before, .v-dominion .d-nav a.on span::after { content: ""; position: absolute; top: 50%; width: 24px; height: 7px; margin-top: -5px; background: var(--mag);
+  -webkit-mask: var(--wing-s) center / 100% 100% no-repeat; mask: var(--wing-s) center / 100% 100% no-repeat; }
+.v-dominion .d-nav a.on span::before { left: 0; } .v-dominion .d-nav a.on span::after { right: 0; transform: scaleX(-1); }
+/* data health: rows divided by violet lines, tied by a circuit trace (a pink trunk with a branch to each row, ending in a lit square) */
+.v-dominion .d-health { position: relative; margin-top: 6px; padding: 12px 20px 8px; font: 500 condensed 11px/1 "Martian Mono"; }
+.v-dominion .d-health .h, .v-dominion .d-accent .h { color: var(--text); font: 700 condensed 11px/1 "Martian Mono"; letter-spacing: .14em; text-align: center; margin-bottom: 6px; }
+.v-dominion .d-health::before { content: ""; position: absolute; left: 15px; top: 46px; bottom: 23px; width: 2px; background: var(--mag); }
+.v-dominion .d-health div { position: relative; display: flex; justify-content: space-between; align-items: center; height: 32px; padding-left: 16px; color: var(--text-dim);
+  background: linear-gradient(var(--vio), var(--vio)) 16px bottom / calc(100% - 16px) 1px no-repeat; }
+.v-dominion .d-health div:last-child { background: none; }
+.v-dominion .d-health div::before { content: ""; position: absolute; left: -5px; top: calc(50% - 1px); width: 10px; height: 2px; background: var(--mag); }
+.v-dominion .d-health div::after { content: ""; position: absolute; left: 5px; top: calc(50% - 3px); width: 6px; height: 6px; background: var(--mint); }
+.v-dominion .d-health b { color: var(--text-bright); font: 700 condensed 12px/1 "Martian Mono"; }
+.v-dominion .d-health b.live { color: var(--ok); }
+/* between the health and accent screens a ribbed conduit runs down the wall, flanged at both ends */
+.v-dominion .d-nav::after { content: ""; order: 1; flex: 1; align-self: center; width: 36px; margin: 4px 0;
+  background: linear-gradient(var(--flange), var(--flange)) top / 100% 6px no-repeat, linear-gradient(var(--flange), var(--flange)) bottom / 100% 6px no-repeat,
+    linear-gradient(90deg, transparent 0 5px, var(--recess) 5px 6px, transparent 6px 30px, var(--recess) 30px 31px, transparent 31px),
+    repeating-linear-gradient(180deg, var(--rib) 0 2px, var(--wall) 2px 5px) center / 26px 100% no-repeat; }
+.v-dominion .d-accent { order: 2; padding: 12px 20px 14px; }
+.v-dominion .d-accent .sw { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.v-dominion .d-accent button { height: 28px; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; background: var(--plate);
+  color: var(--text-dim); font: 600 condensed 11px/1 "Martian Mono"; letter-spacing: .1em; clip-path: var(--cut4); }
+.v-dominion .d-accent button::before { content: ""; width: 8px; height: 7px; background: var(--bevel); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.v-dominion .d-accent button.on { color: var(--text-bright); }
+.v-dominion .d-accent button.on::before { background: var(--mint); }
+/* main */
+.v-dominion .d-main { position: absolute; left: 226px; top: 54px; right: 10px; bottom: 10px; }
+/* the page heading is the crown screen: a shield (the lower corners cut away at 45 degrees) */
+.v-dominion .d-main .d-head { position: relative; width: 600px; height: 50px; margin: 0 auto 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  padding-bottom: 4px; background: var(--screen);
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 24px), calc(100% - 24px) 100%, 24px 100%, 0 calc(100% - 24px), 0 7px);
+  -webkit-mask: none; mask: none; }
+/* its rails turn along the lower cuts: the pink (4 to 6 px in) and the mint (9 to 10 px in) run down the sides, then turn
+   45 degrees and run parallel to the cut, at the same distance from it, to the bottom edge */
+.v-dominion .d-main .d-head::before, .v-dominion .d-main .d-head::after { content: ""; position: absolute; inset: 0; }
+.v-dominion .d-main .d-head::before { background: var(--mag);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M4 0H6V23.515L32.485 50H29.657L4 24.343Z'/%3E%3C/svg%3E") left top / 40px 50px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M36 0H34V23.515L7.515 50H10.343L36 24.343Z'/%3E%3C/svg%3E") right top / 40px 50px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M4 0H6V23.515L32.485 50H29.657L4 24.343Z'/%3E%3C/svg%3E") left top / 40px 50px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M36 0H34V23.515L7.515 50H10.343L36 24.343Z'/%3E%3C/svg%3E") right top / 40px 50px no-repeat; }
+.v-dominion .d-main .d-head::after { background: var(--rail-in);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M9 0H10V21.858L38.142 50H36.728L9 22.272Z'/%3E%3C/svg%3E") left top / 40px 50px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M31 0H30V21.858L1.858 50H3.272L31 22.272Z'/%3E%3C/svg%3E") right top / 40px 50px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M9 0H10V21.858L38.142 50H36.728L9 22.272Z'/%3E%3C/svg%3E") left top / 40px 50px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M31 0H30V21.858L1.858 50H3.272L31 22.272Z'/%3E%3C/svg%3E") right top / 40px 50px no-repeat; }
+.v-dominion .d-head h1 { position: relative; padding: 0 64px 0 calc(64px + .3em); color: var(--text-bright); font: 800 condensed 22px/1 "Martian Mono"; letter-spacing: .3em; }
+.v-dominion .d-head h1::before, .v-dominion .d-head h1::after { content: ""; position: absolute; top: 50%; width: 52px; height: 13px; margin-top: -8px; background: var(--mag);
+  -webkit-mask: var(--wing-s) center / 100% 100% no-repeat; mask: var(--wing-s) center / 100% 100% no-repeat; }
+.v-dominion .d-head h1::before { left: 0; } .v-dominion .d-head h1::after { right: 0; transform: scaleX(-1); }
+.v-dominion .d-head p { color: var(--text-dim); font: 500 condensed 11px/1 "Martian Mono"; }
+.v-dominion .d-grid { gap: 8px; grid-template-rows: 202px 262px 1fr; height: 642px; }
+/* cards: the title stands on a ledge at the left, the meta on the mirrored ledge at the right; the ledges sweep down to the axis */
+.v-dominion .c { position: relative; padding: 9px 16px 8px; --wing-c: var(--mag); }
+.v-dominion .c-limit.sev-warning { --wing-c: var(--warn); } .v-dominion .c-limit.sev-critical { --wing-c: var(--alert); }
+.v-dominion .c > .fx1, .v-dominion .c > .fx2 { display: block; position: absolute; top: 25px; width: calc(50% - 45px); height: 4px;
+  background: linear-gradient(var(--white), var(--white)) 10px 1.5px / calc(100% - 22px) 1px no-repeat,
+    linear-gradient(var(--wing-c), var(--wing-c)) 8px 0 / calc(100% - 8px) 100% no-repeat, linear-gradient(var(--wing-c), var(--wing-c)) 0 0 / 5px 100% no-repeat; }
+.v-dominion .c > .fx1 { left: 12px; } .v-dominion .c > .fx2 { right: 12px; transform: scaleX(-1); }
+/* the swept blades at the inner end of each ledge (the same blades as the widget's wing). The long blade ends 13 px below
+   the ledge's top and 20 px from the axis; whatever sits under a blade starts at least 4 px below its tip. */
+.v-dominion .c > .fx1::before, .v-dominion .c > .fx2::before, .v-dominion .c > .fx1::after, .v-dominion .c > .fx2::after { content: ""; position: absolute;
+  left: calc(100% - 26px); top: 0; width: 39px; height: 13px; }
+.v-dominion .c > .fx1::before, .v-dominion .c > .fx2::before { background: var(--wing-c); -webkit-mask: var(--blades) center / 100% 100% no-repeat; mask: var(--blades) center / 100% 100% no-repeat; }
+.v-dominion .c > .fx1::after, .v-dominion .c > .fx2::after { background: var(--white); -webkit-mask: var(--blades-hi) center / 100% 100% no-repeat; mask: var(--blades-hi) center / 100% 100% no-repeat; }
+.v-dominion .c-head { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: baseline; height: 14px; margin-bottom: 16px; }
+.v-dominion .c-title { color: var(--text); font: 700 condensed 11px/1 "Martian Mono"; letter-spacing: .1em; white-space: nowrap; background: var(--screen); padding: 0 4px; margin: 0 -4px; }
+.v-dominion .c-meta { color: var(--text-dim); font: 500 condensed 11px/1 "Martian Mono"; white-space: nowrap; background: var(--screen); padding: 0 4px; margin: 0 -4px; }
+.v-dominion .c-head .tag { color: var(--text); background: var(--plate); font: 600 condensed 11px/16px "Martian Mono"; padding: 0 8px; margin-top: -3px; clip-path: var(--cut4); }
+/* readings: mint digits, a greenish-white unit */
+.v-dominion .c-big { position: relative; z-index: 1; color: var(--sev, var(--ok)); font: 800 condensed 44px/1 "Martian Mono"; display: flex; align-items: baseline; justify-content: center; gap: 2px; }
+.v-dominion .c-big small { font-size: 18px; color: inherit; }
+.v-dominion .sev-normal .c-big small, .v-dominion .c-cache .c-big small { color: var(--text-bright); }
+.v-dominion .c-big em { font: 500 condensed 11px/1 "Martian Mono"; font-style: normal; color: var(--text-dim); }
+.v-dominion .c-big.mid { font-size: 28px; }
+.v-dominion .c-big.money { font-size: 48px; color: var(--text-bright); }
+/* limit screens: the reading sits on the spine in a black window; extra words hang to its right, so the number stays on the axis */
+.v-dominion .c-limit .c-big { display: grid; grid-template-columns: 1fr auto auto 1fr; column-gap: 0; align-items: last baseline; margin-top: 3px; }
+.v-dominion .c-limit .c-big b { grid-column: 2; grid-row: 1; z-index: 2; padding: 0 2px 0 8px; }
+.v-dominion .c-limit .c-big small { grid-column: 3; grid-row: 1; z-index: 2; padding: 0 8px 5px 2px; align-self: stretch; display: flex; align-items: flex-end; }
+.v-dominion .c-limit .c-big em { grid-column: 4; grid-row: 1; justify-self: start; margin-left: 6px; background: var(--screen); padding: 0 3px; }
+.v-dominion .c-limit .c-big::before, .v-dominion .c-limit .c-big::after { content: ""; grid-column: 2 / 4; grid-row: 1; align-self: stretch; margin: 1px -2px -3px; }
+.v-dominion .c-limit .c-big::before { z-index: 0; background: var(--screen); }
+/* warning: a notched amber outline round the reading; critical: a solid notched red plate with the reading knocked out */
+.v-dominion .c-limit.sev-warning .c-big::after { z-index: 1; background: var(--warn);
+  clip-path: polygon(evenodd, 8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px, 8px 0,
+    9px 2.5px, 2.5px 9px, 2.5px calc(100% - 9px), 9px calc(100% - 2.5px), calc(100% - 9px) calc(100% - 2.5px), calc(100% - 2.5px) calc(100% - 9px), calc(100% - 2.5px) 9px, calc(100% - 9px) 2.5px, 9px 2.5px); }
+.v-dominion .c-limit.sev-critical .c-big::after { z-index: 1; background: var(--alert);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+.v-dominion .c-limit.sev-critical .c-big { color: var(--ink); }
+/* chips: notched indigo plates, mirrored about the axis, meeting at the spine */
+.v-dominion .c-chips { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; margin: 5px 0 10px; }
+.v-dominion .c-chips .chip:first-child { justify-self: end; } .v-dominion .c-chips .chip + .chip { justify-self: start; }
+.v-dominion .c-chips .chip:only-child { grid-column: 1 / -1; justify-self: center; }
+/* a lone chip sits on the spine itself: it meets the reading's window, so no sliver of spine shows between them */
+.v-dominion .c-limit .c-chips:has(.chip:only-child) { margin-top: 2px; }
+.v-dominion .chip { background: var(--plate); color: var(--text); font: 600 condensed 10px/17px "Martian Mono"; padding: 0 7px; white-space: nowrap; clip-path: var(--cut4); }
+/* the mirrored gauge and its stepped violet pace line, as in the widget; the spine ends on the gauge (an inverted T) */
+.v-dominion .c-limit .c-bar { position: relative; z-index: 2; height: 10px; margin: 0 0 0 calc(50% + 18px); background: var(--track); -webkit-box-reflect: left 36px; }
+.v-dominion .c-bar i.fill { position: absolute; left: 0; top: 0; bottom: 0; display: block; background: var(--sev, var(--ok)); }
+.v-dominion .c-limit .c-bar::after { content: ""; position: absolute; left: var(--pace); right: -8px; top: -5px; height: 2px; background: var(--vio); }
+.v-dominion .c-pace { position: absolute; left: 0; width: var(--pace); top: 13px; height: 2px; background: var(--vio); }
+.v-dominion .c-pace::after { content: ""; position: absolute; right: -4px; bottom: 0; width: 8px; height: 20px; background: var(--vio);
+  clip-path: polygon(0 100%, 2.5px 100%, 100% 2px, 100% 0, calc(100% - 2.5px) 0, 0 calc(100% - 2px)); }
+/* the lines under the gauge stack on the axis, on plain black: the spine stops at the gauge */
+.v-dominion .c-line { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; color: var(--text-dim);
+  font: 500 condensed 11px/16px "Martian Mono"; background: var(--screen); }
+.v-dominion .c-limit .c-line { padding-top: 3px; }
+.v-dominion .c-limit .c-bar + .c-line { margin-top: 0; padding-top: 11px; }
+.v-dominion .c-limit .c-line:last-child { margin-bottom: -8px; padding-bottom: 8px; flex: 1; }
+.v-dominion .c-line > span + .tag { margin-top: 3px; }
+.v-dominion .c-line .tag { color: var(--text); background: var(--plate); padding: 0 8px; line-height: 17px; clip-path: var(--cut4); }
+.v-dominion .c-line.end { flex-direction: row; justify-content: space-between; margin-top: auto; color: var(--text); }
+.v-dominion .c-line.end b { color: var(--text-bright); font: 800 condensed 20px/1 "Martian Mono"; }
+.v-dominion .c-limit { display: flex; flex-direction: column; }
+/* nothing in a limit screen shrinks: the head keeps its 14 px, so the ledges and blades sit at the same place on every card */
+.v-dominion .c-limit > * { flex-shrink: 0; }
+/* cost: two screens set into the wall side by side, a 10 px gap of wall between them (nothing is mirrored here, so no
+   spine). The card's outline cuts the gap and its 45-degree top corners; the inner bottom corners get the same concave
+   bites, painted in the wall colour, and each screen has its own pink and mint rails along the gap. */
+.v-dominion .d-grid .c-cost { clip-path: polygon(7px 0, calc(50% - 12px) 0, calc(50% - 5px) 7px, calc(50% - 5px) 100%, calc(50% + 5px) 100%,
+  calc(50% + 5px) 7px, calc(50% + 12px) 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%, 0 7px); }
+.v-dominion .c-cost::before { content: ""; position: absolute; left: calc(50% - 15px); width: 30px; top: 0; bottom: 0;
+  background: radial-gradient(circle at 10px 100%, var(--wall) 8px, transparent 8.5px), radial-gradient(circle at 20px 100%, var(--wall) 8px, transparent 8.5px),
+    linear-gradient(var(--mag), var(--mag)) 4px 0 / 2px 100% no-repeat, linear-gradient(var(--rail-in), var(--rail-in)) 0 0 / 1px 100% no-repeat,
+    linear-gradient(var(--mag), var(--mag)) 24px 0 / 2px 100% no-repeat, linear-gradient(var(--rail-in), var(--rail-in)) 29px 0 / 1px 100% no-repeat; }
+.v-dominion .cost-cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+.v-dominion .cost-l .c-big { justify-content: center; }
+.v-dominion .plan { display: flex; gap: 10px; align-items: center; justify-content: center; color: var(--text); font: 600 condensed 11px/1.35 "Martian Mono"; margin: 6px 0 10px; }
+.v-dominion .plan small { color: var(--text-dim); font-size: 10px; }
+.v-dominion .mult { background: var(--mag); color: var(--ink); font: 800 condensed 20px/28px "Martian Mono"; padding: 0 9px; clip-path: var(--cut4); }
+/* six month cells, mint when lit */
+.v-dominion .c-bar.months { position: relative; width: 252px; height: 10px; margin: 0 auto 8px; background: repeating-linear-gradient(90deg, var(--track) 0 39px, var(--screen) 39px 42.6px); }
+.v-dominion .months i.fill { background: repeating-linear-gradient(90deg, var(--mint) 0 39px, transparent 39px 42.6px); }
+.v-dominion .note { color: var(--text-dim); font: 500 condensed 10px/1.6 "Martian Mono"; text-align: center; }
+.v-dominion .fine { color: var(--text-dim); font: 500 condensed 10px/1.4 "Martian Mono"; margin: 2px 0 8px; text-align: center; }
+.v-dominion .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; }
+.v-dominion .duo div { padding-top: 6px; background: linear-gradient(var(--vio), var(--vio)) top / 100% 1px no-repeat; }
+.v-dominion .duo .k { display: block; color: var(--text-dim); font: 600 condensed 11px/1.5 "Martian Mono"; letter-spacing: .1em; }
+.v-dominion .duo b { color: var(--text-bright); font: 800 condensed 24px/1 "Martian Mono"; }
+.v-dominion .c-head.sub { height: auto; margin: 5px 0 8px; }
+/* the daily chart: pink days, today in mint; a violet line marks the top value and two dim violet lines cross at thirds */
+.v-dominion .bars30 { position: relative; height: 142px; gap: 3px; margin: 0 0 4px;
+  background: linear-gradient(var(--vio), var(--vio)) left top / 100% 1px no-repeat,
+    linear-gradient(var(--vio-dim), var(--vio-dim)) left 33.3% / 100% 1px no-repeat, linear-gradient(var(--vio-dim), var(--vio-dim)) left 66.7% / 100% 1px no-repeat; }
+.v-dominion .bars30 i { background: var(--mag); }
+.v-dominion .bars30 i.today { background: var(--ok); }
+.v-dominion .axis { display: flex; justify-content: space-between; color: var(--text-dim); font: 500 condensed 10px/1.8 "Martian Mono"; }
+.v-dominion .k { position: relative; z-index: 1; color: var(--text-dim); font: 600 condensed 11px/1.6 "Martian Mono"; letter-spacing: .06em; text-align: center; }
+/* share meters: label and value on one line, then a mirrored gauge that grows out of the slim spine */
+.v-dominion .m { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 13px 6px; row-gap: 3px; column-gap: 26px; margin: 0 0 5px; }
+.v-dominion .m-k { grid-column: 1; grid-row: 1; color: var(--text); font: 600 condensed 11px/13px "Martian Mono"; white-space: nowrap; }
+.v-dominion .m-v { grid-column: 2; grid-row: 1; justify-self: end; color: var(--text-bright); font: 700 condensed 12px/13px "Martian Mono"; }
+.v-dominion .m-bar { grid-column: 2; grid-row: 2; position: relative; background: var(--track); -webkit-box-reflect: left 26px; }
+.v-dominion .m-bar i.fill { position: absolute; left: 0; top: 0; bottom: 0; display: block; background: var(--ok); }
+/* a browser without box-reflect (the app's web view is Chromium, a Firefox visit is not) gets plain bars from the left edge */
+@supports not (-webkit-box-reflect: left 1px) {
+  .v-dominion .c-limit .c-bar { margin-left: 0; }
+  .v-dominion .m-bar { grid-column: 1 / -1; }
+}
+/* model mix and the week: the slim spine runs only through the stack of meters, from under the head (where the ledges'
+   blades point) to the last gauge; each meter carries its own segment, so the spine always ends on a gauge */
+.v-dominion :is(.c-mix, .c-week)::before { display: none; }
+.v-dominion :is(.c-mix, .c-week) .m::before { content: ""; position: absolute; left: calc(50% - 10px); width: 20px; top: -5px; bottom: 0;
+  background: linear-gradient(90deg, var(--sp-low) 0 2px, var(--sp-base) 2px 4px, var(--sp-mid) 4px 7px, var(--sp-base) 7px 8px,
+    var(--sp-core) 8px 12px, var(--sp-base) 12px 13px, var(--sp-mid) 13px 16px, var(--sp-base) 16px 18px, var(--sp-low) 18px 20px); }
+.v-dominion :is(.c-mix, .c-week) .c-head + .m::before { top: -10px; }
+/* cache: two readings on the axis, each over its mirrored gauge; label and reading share one window, so no spine shows between them */
+.v-dominion .c-cache { display: flex; flex-direction: column; }
+.v-dominion .c-cache .m { grid-template-rows: 8px; margin: 6px 0 4px; }
+.v-dominion .c-cache .m-bar { grid-row: 1; }
+.v-dominion .c-cache .c-big { width: max-content; margin: 0 auto; padding: 0 8px 2px; background: var(--screen); }
+.v-dominion .c-cache .k { width: max-content; margin: 8px auto 0; padding: 0 6px; background: var(--screen); }
+.v-dominion .c-cache .c-head + .k { margin-top: 5px; }
+/* the spine ends on the second gauge: the saved line below sits on plain black down to the screen's edge */
+.v-dominion .c-cache .c-line.end { flex: 1; align-items: flex-end; margin: 0 0 -8px; padding: 0 0 8px; background: var(--screen); }
+/* burn: the reading on the card's axis between shorter ledges, the rate under it, the trace on a violet floor */
+.v-dominion .c-burn { display: flex; flex-direction: column; }
+.v-dominion .c-burn > .fx1, .v-dominion .c-burn > .fx2 { width: calc(50% - 85px); }
+.v-dominion .burn { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: -8px 0 0; }
+.v-dominion .rate { color: var(--text-dim); font: 600 condensed 10px/1.3 "Martian Mono"; text-align: center; }
+.v-dominion .spark { height: 40px; margin: auto 0 4px; overflow: visible; }
+.v-dominion .c-burn::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 7px; height: 1px; background: var(--vio); }
+.v-dominion .spark polyline { fill: none; stroke: var(--ok); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.v-dominion .spark circle { fill: var(--mag); }
+.v-dominion .spark circle:last-of-type { fill: var(--ok); }
+
+
+/* ── Not in the approved figures ─────────────────────────────────────────────────────────────────────────────────────
+   The other states and surfaces, from the same parts: the notched plate, the spine, the wing, the rail, the violet line,
+   the lamp, the square and the triangle. DESIGN_NOTES.md, section 6, has the numbers. */
+.v-dominion { --face: "Martian Mono"; --fx: condensed; --fw: 500; --fwb: 700; --focus: var(--mint); --gap: 8px; --page-h: 880px;
+  /* the widget head's small wing, mirrored: both wings of a title that is a plate are drawn in one piece */
+  --wing-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 6'%3E%3Cpath d='M22 0H6V2H22Z M11 0H6L0 6H5Z'/%3E%3C/svg%3E"); }
+
+/* ── Widget: link states ── the lamp is an empty ring (stale, no sign-in, loading), a ring broken open at the top (no link),
+   a ring with its lower half filled (the service asked to wait), or a disc split down its axis (paused) */
+.v-dominion :is(.st-loading, .s-loading) { --stale: var(--text-dim); }
+.v-dominion .st-offline .w-status::before { --cut: conic-gradient(transparent 0 38deg, #000 38deg 322deg, transparent 322deg); -webkit-mask: var(--cut); mask: var(--cut); }
+.v-dominion .w.st-rate_limited .w-status::before { background: linear-gradient(transparent 50%, var(--stale) 50%); }
+.v-dominion .st-paused .w-status::before { background: linear-gradient(90deg, var(--ok) 0 3.5px, transparent 3.5px 5.5px, var(--ok) 5.5px); }
+/* no reading yet: two dashes in the window, no pace line */
+.v-dominion .is-empty .w-pct { color: var(--stale); } .v-dominion .is-empty .w-bar::after { display: none; }
+.v-dominion .is-empty .w-pct b { font-size: 22px; letter-spacing: 5px; margin-right: -5px; }
+
+/* ── Widget: the guard ── it stands on a plate in the title's place: armed, GUARD on an unlit one between the pink wings;
+   holding, HOLD on a red one between red wings. Nothing changes size. On the hover card a pair of white posts stands on each
+   watched gauge at its cap, from the high line to the low one. */
+.v-dominion .w-cap { display: block; position: absolute; left: var(--cap); top: -2px; width: 3px; height: 9px; margin-left: -1.5px; background: var(--white); box-shadow: -1px 0 var(--screen), 1px 0 var(--screen); }
+.v-dominion .w.is-armed { --t-plate: var(--plate); --t-ink: var(--text-bright); --t-wing: var(--mag); }
+.v-dominion .w.is-holding { --t-plate: var(--alert); --t-ink: var(--ink); --t-wing: var(--alert); } .v-dominion .w.is-armed.is-stale { --t-ink: var(--stale); }
+.v-dominion .w:is(.is-armed, .is-holding) .w-title { isolation: isolate; padding: 0 33px 0 calc(33px + .04em); color: var(--t-ink); font: 700 condensed 10px/13px "Martian Mono"; letter-spacing: .04em; }
+.v-dominion .w:is(.is-armed, .is-holding) .w-title::before { left: 2px; right: 2px; width: auto; background: var(--t-wing);
+  -webkit-mask: var(--wing-t) left / 22px 6px no-repeat, var(--wing-tr) right / 22px 6px no-repeat; mask: var(--wing-t) left / 22px 6px no-repeat, var(--wing-tr) right / 22px 6px no-repeat; }
+.v-dominion .w:is(.is-armed, .is-holding) .w-title::after { z-index: -1; inset: 0 27px; width: auto; height: auto; margin: 0; transform: none; background: var(--t-plate); -webkit-mask: none; mask: none; clip-path: var(--cut4); }
+.v-dominion .w:is(.is-armed, .is-holding).is-stale .w-title::before { display: none; }
+
+/* ── Widget: a raised reading ── its outline or plate is 1 px taller than the window, above and below. The outline's inside is
+   23 px, and 24 px digits are the largest that leave a clear pixel over and under them at 100 %; on the plate 27 px ones do */
+.v-dominion :is(.sev-warning, .sev-critical) .w-pct::before { inset: -1px 0; } .v-dominion .sev-warning .w-pct b { font-size: 24px; }
+
+/* ── Hover card ── the widget's rows, each screen 22 px taller: the spine ends on the gauge (as on the dashboard), and under
+   it the pace sits on an indigo plate on the axis; a scoped limit's share stands at its left */
+.v-dominion .w.is-hover .w-row { height: 78px; clip-path: path("M5 0H283L288 5V69A9 9 0 0 0 279 78H9A9 9 0 0 0 0 69V5Z"); }
+.v-dominion .w.is-hover .w-row::before { bottom: 28px; }
+.v-dominion .h-item { position: relative; } .v-dominion .h-item + .h-item { margin-top: 0; }
+.v-dominion .h-info { position: absolute; left: 14px; right: 14px; bottom: 6px; height: 15px; justify-content: center; color: var(--text-dim); font: 500 condensed 10px/15px "Martian Mono"; }
+.v-dominion .h-share { position: absolute; left: 0; }
+.v-dominion .h-pace { padding: 0 8px; background: var(--plate); color: var(--text); font-weight: 600; clip-path: var(--cut4); }
+.v-dominion .h-pace.is-ahead { color: var(--text-bright); }
+/* a long pace beside a share gives up 2 px of air at each end first (variants/dominion.py measures it) */
+.v-dominion .h-pace.is-tight { padding: 0 6px; }
+.v-dominion .is-stale .h-info, .v-dominion .is-stale .h-pace { color: var(--stale); }
+/* a tenth is set at the unit's size, so 99.9% keeps to the window */
+.v-dominion .w-pct b small { font: 700 condensed 14px/25px "Martian Mono"; }
+/* the guard's line is a screen of its own: its word on a plate, then one line each for the caps and the time */
+.v-dominion .h-guard { padding: 7px 14px 8px; text-align: center; color: var(--text); font: 500 condensed 10px/14px "Martian Mono";
+  background: linear-gradient(var(--mag), var(--mag)) 3px 0 / 2px 100% no-repeat, linear-gradient(var(--mint), var(--mint)) 8px 0 / 1px 100% no-repeat,
+    linear-gradient(var(--mag), var(--mag)) right 3px top 0 / 2px 100% no-repeat, linear-gradient(var(--mint), var(--mint)) right 8px top 0 / 1px 100% no-repeat, var(--screen);
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%, 0 5px);
+  -webkit-mask: radial-gradient(circle at 0 100%, transparent 9px, #000 9.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, transparent 9px, #000 9.5px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 100%, transparent 9px, #000 9.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, transparent 9px, #000 9.5px) right / 51% 100% no-repeat; }
+.v-dominion .h-guard b { display: block; width: max-content; margin: 0 auto 5px; padding: 0 8px; background: var(--plate); color: var(--text-bright); font: 700 condensed 10px/15px "Martian Mono"; letter-spacing: .04em; clip-path: var(--cut4); }
+.v-dominion .h-guard.is-holding b { background: var(--alert); color: var(--ink); }
+.v-dominion .h-guard span { display: block; }
+
+/* ── Strip ── the value's plate ends where the gauge does, 3 px off the spine, on whole pixels of the plate (y 3 to 22): a
+   notched amber outline (warning), a solid red plate (critical); the digits never move */
+.v-dominion .s { --o: 1.5px; } @media (max-resolution: 1.24dppx) { .v-dominion .s { --o: 1px; } }
+.v-dominion .s-item:is(.sev-warning, .sev-critical) .s-v { position: relative; z-index: 0; color: var(--sev); }
+.v-dominion .s-item:is(.sev-warning, .sev-critical) .s-bar i.fill { background: var(--sev); }
+.v-dominion .s-item:is(.sev-warning, .sev-critical) .s-v::before { content: ""; position: absolute; z-index: -1; top: -1.5px; height: 19px; right: -4.4px; width: 37px; background: var(--sev); }
+.v-dominion .s-item:is(.sev-warning, .sev-critical):nth-child(4) .s-v::before { right: auto; left: -3.6px; }
+.v-dominion .s-item.is-full:is(.sev-warning, .sev-critical) .s-v::before { width: 45px; }
+.v-dominion .s-item.sev-warning .s-v::before { --i: calc(3px + .41 * var(--o));
+  clip-path: polygon(evenodd, 3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px, 3px 0,
+    var(--i) var(--o), var(--o) var(--i), var(--o) calc(100% - var(--i)), var(--i) calc(100% - var(--o)), calc(100% - var(--i)) calc(100% - var(--o)), calc(100% - var(--o)) calc(100% - var(--i)), calc(100% - var(--o)) var(--i), calc(100% - var(--i)) var(--o), var(--i) var(--o)); }
+.v-dominion .s-item.sev-critical .s-v { color: var(--ink); }
+.v-dominion .s-item.sev-critical .s-v::before { clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px); }
+/* the spine is the strip's lamp. Not live: it powers down with the rails, and the tracks break into dashes, as in stale;
+   its core alone stays lit, in the stale grey, so what is gone or filled below reads at real size */
+.v-dominion .s:is(.s-offline, .s-limited, .s-loading) { --sp-core: var(--off-mid); --sp-mid: var(--off-low); --sp-low: var(--wall); --sp-base: var(--off-base);
+  --mag: var(--off-mid); --mint: var(--off-low); --ok: var(--stale); }
+.v-dominion .s:is(.s-offline, .s-limited, .s-loading) .s-k { color: var(--stale); }
+.v-dominion .s:is(.s-stale, .s-offline, .s-limited, .s-loading) .s-item { --sev: var(--stale); }
+.v-dominion .s:is(.s-offline, .s-limited, .s-loading) .s-bar { background: repeating-linear-gradient(90deg, var(--stale) 0 2px, transparent 2px 4px) left center / 100% 1px no-repeat; }
+.v-dominion .s:is(.s-stale, .s-offline, .s-limited, .s-loading) { --sp-core: var(--stale); }
+/* no link: broken open at the top; wait: the lower half lit in the stale grey; paused: lit, split across the middle */
+.v-dominion .s.s-offline .s-lamp { clip-path: inset(var(--g0, 12px) 0 0); }
+.v-dominion .s.s-limited .s-lamp::before { content: ""; position: absolute; left: var(--g2, 4px); right: var(--g2, 4px); top: var(--g3, 16px); bottom: 0; background: var(--stale); }
+.v-dominion .s.s-paused .s-lamp { clip-path: polygon(0 0, 100% 0, 100% var(--g0, 12px), 0 var(--g0, 12px), 0 var(--g1, 20px), 100% var(--g1, 20px), 100% 100%, 0 100%); }
+/* no reading yet: two dashes, as on the widget */
+.v-dominion .s-item.is-empty .s-v { position: relative; letter-spacing: 3px; } .v-dominion .s-item.is-empty:nth-child(3) .s-v { left: 3px; }
+/* any usage shows: 2 px at least (the approved strip drew its 2% as 1.2 px) */
+.v-dominion :is(.w-bar, .tb.is-short .s-bar) i.fill:not([style="width:0%"]) { min-width: 2px; }
+/* the guard holds: the spine goes dark round a solid red plate with a black bar across it, no word */
+.v-dominion .s.is-holding .s-lamp::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; bottom: 5px; background: var(--screen); }
+.v-dominion .s-hold { position: absolute; left: 50%; top: 7px; width: 16px; height: 18px; margin-left: -8px;
+  background: linear-gradient(var(--ink), var(--ink)) center / 10px 4px no-repeat, var(--alert); clip-path: var(--cut4); }
+/* the 32 and 30 px taskbars: the same strip with sizes of its own, every edge on a whole pixel and both halves alike (the
+   approved sheet's 30 px strip is the large one, scaled). Left half; an item ends at the spine. DESIGN_NOTES.md, 6.4 */
+.v-dominion .tb.is-short.h32 .s { --w: 156px; --h: 27px; --in: 3px; --half: 8px; --x: 16px; --bar: 52px; --y: 20px; --vf: 13.5px; --vh: 17px; --kf: 9.3px; --ky: 7px; --py: 1px; --pw: 31px; --pf: 38px; --hw: 14px; --hy: 6px;
+  --g0: 10px; --g1: 17px; --g2: 3px; --g3: 14px; --low: 2px; }
+.v-dominion .tb.is-short.h30 .s { --w: 144px; --h: 25px; --in: 2px; --half: 7px; --x: 14px; --bar: 49px; --y: 19px; --vf: 12.5px; --vh: 16px; --kf: 9px; --ky: 6px; --py: 0px; --pw: 29px; --pf: 35px; --hw: 12px; --hy: 5px;
+  --g0: 9px; --g1: 16px; --g2: 2px; --g3: 13px; --low: 1px; }
+.v-dominion .tb.is-short:is(.h32, .h30) .s { --o: 1px; top: -.5px; transform: none; width: var(--w); height: var(--h); padding: 0;
+  clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px); }
+.v-dominion .tb.is-short:is(.h32, .h30) .fx1 { inset: var(--in); background-position: 2px 0, 6px 0, right 2px top 0, right 6px top 0, 0 0;
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% 100%, 0 100%, 0 2px);
+  --bite: radial-gradient(circle at 0 100%, transparent 2px, #000 2.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, transparent 2px, #000 2.5px) right / 51% 100% no-repeat;
+  -webkit-mask: var(--bite); mask: var(--bite); }
+.v-dominion .tb.is-short:is(.h32, .h30) .fx2 { clip-path: polygon(evenodd, 2.4px 0, calc(100% - 2.4px) 0, 100% 2.4px, 100% calc(100% - 2.4px), calc(100% - 2.4px) 100%, 2.4px 100%, 0 calc(100% - 2.4px), 0 2.4px, 2.4px 0,
+    2.8px 1px, 1px 2.8px, 1px calc(100% - 2.8px), 2.8px calc(100% - 1px), calc(100% - 2.8px) calc(100% - 1px), calc(100% - 1px) calc(100% - 2.8px), calc(100% - 1px) 2.8px, calc(100% - 2.8px) 1px, 2.8px 1px); }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-lamp { width: calc(2 * var(--half)); margin: 0; --a: var(--low); --b: calc(var(--low) + 1px); --c: calc(var(--low) + 4px); --d: calc(var(--low) + 5px); --e: calc(var(--low) + 7px);
+  background: linear-gradient(90deg, var(--sp-low) var(--a), var(--sp-base) 0 var(--b), var(--sp-mid) 0 var(--c), var(--sp-base) 0 var(--d), var(--sp-core) 0 var(--e),
+    var(--sp-base) 0 calc(var(--e) + 1px), var(--sp-mid) 0 calc(var(--e) + 4px), var(--sp-base) 0 calc(var(--e) + 5px), var(--sp-low) 0); }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-item { display: block; flex: none; width: calc(var(--w) / 2 - var(--half)); padding: 0; }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-item > * { position: absolute; margin: 0; }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-k { left: var(--x); top: var(--ky); font-size: var(--kf); line-height: 11px; }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-v { right: 5px; top: 2px; min-width: 0; font-size: var(--vf); line-height: var(--vh); }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-bar { left: var(--x); top: var(--y); width: var(--bar); height: 3px; }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-item:nth-child(4) .s-k { left: auto; right: var(--x); } .v-dominion .tb.is-short:is(.h32, .h30) .s-item:nth-child(4) .s-v { left: 5px; right: auto; } .v-dominion .tb.is-short:is(.h32, .h30) .s-item:nth-child(4) .s-bar { left: 2px; }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-item.is-empty:nth-child(3) .s-v { left: auto; right: 2px; }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-item .s-v::before { top: var(--py); height: 15px; right: -3px; width: var(--pw); } .v-dominion .tb.is-short:is(.h32, .h30) .s-item:nth-child(4) .s-v::before { right: auto; left: -3px; }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-item.is-full .s-v::before { width: var(--pf); }
+.v-dominion .tb.is-short:is(.h32, .h30) .s.is-holding .s-lamp::before { top: 4px; bottom: 4px; }
+.v-dominion .tb.is-short:is(.h32, .h30) .s-hold { top: var(--hy); width: var(--hw); height: 15px; margin-left: calc(var(--hw) / -2); background: linear-gradient(var(--ink), var(--ink)) center / 8px 3px no-repeat, var(--alert);
+  clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px); }
+
+/* ── Transparent ── the wall and its rim go, the black screens stay; on the strip the spine keeps to the screen */
+.v-dominion :is(.w, .s).is-clear { background: none; } .v-dominion .w.is-clear .fx1, .v-dominion .s.is-clear .fx2 { display: none; }
+.v-dominion .s.is-clear .s-lamp { --to: linear-gradient(#000, #000) 0 var(--in, 3px) / 100% calc(100% - 2 * var(--in, 3px)) no-repeat; -webkit-mask: var(--to); mask: var(--to); }
+
+/* ── Dashboard: states ── a limit card's word on a notched plate on the spine, over its reading */
+.v-dominion .c-sev { position: absolute; left: 50%; top: -3px; transform: translateX(-50%); z-index: 2; background: var(--sev); color: var(--ink);
+  font: 700 condensed 11px/16px "Martian Mono"; letter-spacing: .04em; padding: 0 8px; clip-path: var(--cut4); }
+/* its reading stands in the middle of its outline or plate (at rest it has neither, and stays where it was approved) */
+.v-dominion .c-limit:is(.sev-warning, .sev-critical) .c-big :is(b, small) { position: relative; top: 3px; }
+/* a chip has half the card less the spine, 124 px: a longer one (RESETS SAT 10:12 PM) gives up the air at its ends first */
+.v-dominion .c-limit .c-chips .chip { display: flex; min-width: 0; max-width: 100%; padding: 0; } .v-dominion .c-limit .c-chips .chip::before, .v-dominion .c-limit .c-chips .chip::after { content: ""; width: 7px; }
+/* stale: only the limits are old, so only their screens lose their light, and they lose all of it: rails, ledges, words, number,
+   gauge and pace line in the one stale grey, the spine powered down as on the widget. What was a lit part is empty: the chips
+   are hollow plates, the track is dashes. In the head and in data health the link and the age go grey with them. All else on
+   the page keeps its light. */
+.v-dominion .dash.is-old { --msg-h: 24px; }
+.v-dominion .is-old :is(.d-link, .d-age, .d-health div:nth-of-type(-n+2), .d-health div:nth-of-type(-n+2) b) { color: var(--stale); }
+.v-dominion .is-old .d-link .lamp { background: transparent; box-shadow: inset 0 0 0 1.5px var(--stale); }
+.v-dominion .is-old .d-health div:nth-of-type(-n+2)::after { background: var(--screen); box-shadow: inset 0 0 0 1px var(--stale); }
+.v-dominion .is-old .c-limit { color: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale); --sev: var(--stale); --text: var(--stale); --text-bright: var(--stale); --text-dim: var(--stale);
+  --mag: var(--stale); --rail-in: var(--stale); --wing-c: var(--stale); --white: var(--off-low); --vio: var(--stale); --plate: var(--screen);
+  --sp-core: var(--off-mid); --sp-mid: var(--off-low); --sp-low: var(--wall); --sp-base: var(--off-base); }
+.v-dominion .is-old .c-limit .c-bar { background: repeating-linear-gradient(90deg, var(--stale) 0 3px, transparent 3px 6px) left center / 100% 2px no-repeat; }
+/* the pace line is as grey as the fill it crosses, so its step stands in a gap of its own, 2 px to each side */
+.v-dominion .is-old .c-pace::before { content: ""; position: absolute; right: -6px; bottom: 5px; width: 12px; height: 10px; background: var(--screen); clip-path: polygon(4px 0, 11px 0, 8px 100%, 1px 100%); }
+.v-dominion .d-msg { height: 20px; margin: 0 0 4px; background: var(--stale); color: var(--ink); text-align: center; font: 700 condensed 11px/20px "Martian Mono"; letter-spacing: .03em; clip-path: var(--cut4); }
+
+/* ── Dashboard: the notched plate ── every control, field and box is one shape: 45 degree corners of 4 px, a fill and an
+   edge. A control's state is its edge: none at rest, violet under the pointer, 2 px of mint for the keyboard, 2 px of red
+   when the value is refused, dim round nothing when it is off. */
+.v-dominion :is(.nm-btn, .nm-chip, .nm-tchip, .nm-input, .nm-select, .nm-callout, .nm-error, .nm-update, .nm-help), .v-dominion .nm-seg button, .v-dominion .nm-toggle .box, .v-dominion .nm-help code,
+.v-dominion .is-old .c-limit :is(.chip, .c-line .tag),
+.v-dominion :is(.d-btn, .d-accent button):is(:hover, .is-hover, :focus-visible, .is-focus, :active, .is-down, :disabled) {
+  --fill: var(--plate); --edge: var(--fill); --e: 1px; --k: calc(2.83px + var(--e));
+  border: 0; border-radius: 0; outline-color: transparent; box-shadow: none; filter: none; clip-path: var(--cut4);
+  --notch: linear-gradient(135deg, var(--edge) var(--k), transparent var(--k)) 0 0 / 8px 8px no-repeat, linear-gradient(225deg, var(--edge) var(--k), transparent var(--k)) 100% 0 / 8px 8px no-repeat,
+    linear-gradient(315deg, var(--edge) var(--k), transparent var(--k)) 100% 100% / 8px 8px no-repeat, linear-gradient(45deg, var(--edge) var(--k), transparent var(--k)) 0 100% / 8px 8px no-repeat,
+    linear-gradient(var(--fill), var(--fill)) center / calc(100% - 2 * var(--e)) calc(100% - 2 * var(--e)) no-repeat, var(--edge);
+  background: var(--notch); }
+.v-dominion :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:hover, .is-hover) { --edge: var(--vio); color: var(--text-bright); }
+.v-dominion :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:active, .is-down) { --fill: var(--vio-dim); color: var(--text-bright); }
+.v-dominion :is(.nm-btn, .nm-btn.solid, .nm-seg button, .d-btn, .d-accent button):disabled { --fill: var(--screen); --edge: var(--vio-dim); border: 0; background: var(--notch); color: var(--text-dim); }
+.v-dominion :is(.nm-btn, .nm-seg button, .nm-input, .nm-select, .d-btn, .d-accent button):is(:focus-visible, .is-focus), .v-dominion .nm-toggle.is-focus .box { --edge: var(--focus); --e: 2px; }
+.v-dominion .is-old .c-limit :is(.chip, .c-line .tag) { --edge: var(--stale); }
+/* the main action is a lit mint plate with the act triangle in ink; a segment carries the triangle of the accent switch */
+.v-dominion .nm-btn { letter-spacing: .1em; } .v-dominion .nm-btn.solid { --fill: var(--mint); color: var(--ink); }
+.v-dominion .nm-btn.solid::before, .v-dominion .nm-seg button::before { content: ""; display: inline-block; width: 8px; height: 7px; margin-right: 7px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.v-dominion .nm-btn.solid:is(:hover, .is-hover, :active, .is-down) { --edge: var(--fill); background: var(--notch); color: var(--ink); }
+.v-dominion .nm-btn.solid:is(:hover, .is-hover) { --fill: var(--text-bright); } .v-dominion .nm-btn.solid:is(:active, .is-down) { --fill: var(--sp-mid); }
+.v-dominion .nm-btn.solid:is(:focus-visible, .is-focus) { position: relative; } .v-dominion .nm-btn.solid:is(:focus-visible, .is-focus)::after { content: ""; position: absolute; inset: 2px; background: var(--ink);
+  clip-path: polygon(evenodd, 3.2px 0, calc(100% - 3.2px) 0, 100% 3.2px, 100% calc(100% - 3.2px), calc(100% - 3.2px) 100%, 3.2px 100%, 0 calc(100% - 3.2px), 0 3.2px, 3.2px 0,
+    3.6px 1px, 1px 3.6px, 1px calc(100% - 3.6px), 3.6px calc(100% - 1px), calc(100% - 3.6px) calc(100% - 1px), calc(100% - 1px) calc(100% - 3.6px), calc(100% - 1px) 3.6px, calc(100% - 3.6px) 1px, 3.6px 1px); }
+.v-dominion .nm-seg button { color: var(--text-dim); } .v-dominion .nm-seg button::before { background: var(--bevel); }
+.v-dominion .nm-seg button.on { color: var(--text-bright); } .v-dominion .nm-seg button.on::before { background: var(--mint); }
+.v-dominion :is(.d-btn, .nm-btn.solid):disabled::before { background: var(--bevel); }
+.v-dominion .c-head .nm-seg { margin-top: -4px; } .v-dominion .c-head .nm-seg button { height: 17px; padding: 0 8px; letter-spacing: .06em; } .v-dominion .c-head .nm-seg button::before { width: 6px; height: 5px; margin-right: 5px; }
+/* the board's Refresh is in the flow */
+.v-dominion .pg-states .d-btn { height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 8px; letter-spacing: .04em; } .v-dominion .pg-states .nm-btn { padding: 0 11px; }
+
+/* fields: a black screen in a violet edge. A toggle is a small lamp on a track: an empty ring at rest, a lit disc when on */
+.v-dominion :is(.nm-input, .nm-select) { --fill: var(--screen); --edge: var(--vio); }
+.v-dominion :is(.nm-input, .nm-select)[aria-invalid] { --edge: var(--alert); --e: 2px; }
+.v-dominion :is(.nm-input, .nm-select):disabled { --edge: var(--vio-dim); }
+/* a list opens downward: the act triangle, turned over, in place of the browser's arrow */
+.v-dominion .nm-select { --tri: var(--mint); appearance: none; padding-right: 26px;
+  background: linear-gradient(to top right, transparent 50%, var(--tri) 50%) right 14px center / 4px 7px no-repeat, linear-gradient(to top left, transparent 50%, var(--tri) 50%) right 10px center / 4px 7px no-repeat, var(--notch); }
+.v-dominion .nm-select[aria-invalid] { --tri: var(--alert); } .v-dominion .nm-select:disabled { --tri: var(--bevel); }
+.v-dominion .nm-toggle .box { --fill: var(--screen); --edge: var(--vio); }
+.v-dominion .nm-toggle .box::after { top: 4px; left: 5px; width: 10px; height: 10px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-dim); }
+.v-dominion .nm-toggle .box::before { content: ""; position: absolute; left: 7px; right: 17px; top: 8px; height: 2px; background: transparent; }
+.v-dominion .nm-toggle input:checked + .box::after { left: 25px; background: var(--mint); box-shadow: none; } .v-dominion .nm-toggle input:checked + .box::before { background: var(--sp-mid); }
+.v-dominion .nm-toggle input:disabled + .box { --edge: var(--vio-dim); } .v-dominion .nm-toggle input:disabled:checked + .box::after { background: var(--off-mid); } .v-dominion .nm-toggle input:disabled:checked + .box::before { background: var(--off-low); }
+
+/* chips: indigo plates; money is pink, as the plan's multiplier; a step carries a triangle (now), a lit square (done) or an
+   empty one (next) */
+.v-dominion .nm-chip { line-height: 17px; letter-spacing: .04em; } .v-dominion .nm-chip.is-ok { color: var(--ok); }
+.v-dominion .nm-chip.solid { --fill: var(--mag); color: var(--ink); } .v-dominion .nm-chip.is-warn { --fill: var(--warn); color: var(--ink); } .v-dominion .nm-chip.is-crit { --fill: var(--alert); color: var(--ink); }
+.v-dominion .nm-chip[data-step="now"] { color: var(--text-bright); } .v-dominion .nm-chip[data-step="next"] { --fill: var(--screen); --edge: var(--vio-dim); }
+.v-dominion .nm-chip[data-step]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; background: currentColor; }
+.v-dominion .nm-chip[data-step="now"]::before { width: 8px; height: 7px; background: var(--mint); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.v-dominion .nm-chip[data-step="next"]::before { background: none; box-shadow: inset 0 0 0 1px var(--text-dim); }
+.v-dominion .nm-chip[data-step="failed"]::before { height: 2px; vertical-align: 3px; width: 8px; }
+.v-dominion .nm-tchip button { border-left-color: var(--screen); border-left-width: 2px; color: var(--text-dim); } .v-dominion .nm-tchip button:is(:hover, .is-hover) { background: var(--vio-dim); color: var(--text-bright); }
+
+/* tables and rows are ruled with the violet lines, as data health; today is an indigo plate behind a lit square */
+.v-dominion .nm-table th { border-bottom-color: var(--vio); } .v-dominion :is(.nm-table td, .nm-row-set, .nm-kv) { border-bottom-color: var(--vio-dim); }
+.v-dominion .nm-table :is(.lead, th:first-child) { padding-left: 14px; }
+.v-dominion .nm-table .is-today .lead { padding-left: 14px; box-shadow: none; background: linear-gradient(var(--mint), var(--mint)) 4px center / 6px 6px no-repeat, var(--plate); }
+.v-dominion .nm-table tr:last-child td { border-bottom: 0; } .v-dominion .nm-table .r:last-child { padding-right: 6px; }
+.v-dominion .nm-uprog + .nm-uprog { border-top-color: var(--vio-dim); }
+.v-dominion :is(.nm-row-set, .nm-kv):last-child { border-bottom: 0; }
+.v-dominion .nm-stat { padding-top: 6px; background: linear-gradient(var(--vio), var(--vio)) top / 100% 1px no-repeat; }
+.v-dominion .nm-stat-v.is-text { font-size: 14px; line-height: 1.5; } .v-dominion .nm-stat-v.is-big { font-size: 20px; line-height: 1.3; }
+
+/* messages: a note behind a violet rail, a warning behind an amber one; a failure in a red edge, with a barred red plate */
+.v-dominion .nm-callout { padding: 8px 12px 8px 18px; --rail: var(--vio); } .v-dominion .nm-callout.is-warn { --rail: var(--warn); }
+.v-dominion .nm-callout { position: relative; } .v-dominion .nm-callout::before { content: ""; position: absolute; left: 7px; top: 5px; bottom: 5px; width: 3px; background: var(--rail); }
+.v-dominion :is(.nm-error, .nm-err) { position: relative; padding: 7px 10px 7px 34px; } .v-dominion .nm-error { --fill: var(--screen); --edge: var(--alert); }
+.v-dominion .nm-err { border: 0; padding: 1px 0 1px 24px; }
+.v-dominion :is(.nm-error, .nm-err)::before { content: "!"; position: absolute; left: 10px; top: 50%; width: 16px; height: 16px; margin-top: -8px; background: var(--alert); color: var(--ink); text-align: center; font: 800 condensed 12px/16px "Martian Mono"; clip-path: var(--cut4); }
+.v-dominion .nm-err::before { left: 0; }
+.v-dominion .nm-update { --fill: var(--screen); --edge: var(--vio); padding: 12px 14px 12px 16px; } .v-dominion .nm-update::before { content: ""; width: 16px; height: 14px; margin-right: -2px; background: var(--mint); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.v-dominion .nm-help { --fill: var(--screen); --edge: var(--stale); padding: 14px 16px; } .v-dominion .nm-help > b { align-self: flex-start; padding: 0 9px; background: var(--stale); color: var(--ink); line-height: 18px; clip-path: var(--cut4); }
+.v-dominion .nm-help code { padding: 2px 7px; }
+
+/* progress is the mirrored gauge: one solid fill that grows out of a short spine both ways */
+.v-dominion .nm-uprog { position: relative; }
+.v-dominion .nm-cells { position: relative; gap: 0; height: 8px; margin: 14px 0 10px calc(50% + 13px); -webkit-box-reflect: left 26px; }
+.v-dominion .nm-cells::before, .v-dominion .c:is(.span-6, .span-8, .span-12)::before { content: ""; position: absolute; width: 20px;
+  background: linear-gradient(90deg, var(--sp-low) 0 2px, var(--sp-base) 2px 4px, var(--sp-mid) 4px 7px, var(--sp-base) 7px 8px, var(--sp-core) 8px 12px, var(--sp-base) 12px 13px, var(--sp-mid) 13px 16px, var(--sp-base) 16px 18px, var(--sp-low) 18px 20px); }
+.v-dominion .nm-cells::before { left: -23px; top: -6px; bottom: 0; }
+.v-dominion .nm-cells ~ :is(.nm-story, .nm-status) { text-align: center; }
+@supports not (-webkit-box-reflect: left 1px) { .v-dominion .nm-cells { margin-left: 0; } .v-dominion .nm-cells::before { display: none; } }
+
+/* pages: on a wide card a stub of the slim spine hangs between the two blades, so the ledges have their axis */
+.v-dominion .c:is(.span-6, .span-8, .span-12)::before { left: calc(50% - 10px); top: 0; height: 38px; }
+/* a head's words cut their own window in the stub */
+.v-dominion .c:is(.span-6, .span-8, .span-12) :is(.c-title, .c-meta) { box-shadow: 0 -9px 0 var(--screen), 0 4px 0 var(--screen); } .v-dominion .nm-pgrid .c-head { margin-bottom: 20px; } .v-dominion .c .nm-stats { margin-top: 18px; }
+/* charts: the days are pink and today is mint, as on the Overview; the average is a violet line; the heat maps are mint */
+.v-dominion .nm-daily { --chart-mark: var(--mag); --chart-hot: var(--ok); } .v-dominion .mon-now { stroke: var(--vio); stroke-dasharray: none; }
+.v-dominion .mon-cell.mon-l0 { fill-opacity: .6; }

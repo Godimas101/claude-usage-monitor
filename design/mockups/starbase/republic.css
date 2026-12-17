@@ -1,0 +1,541 @@
+/* Republic: keystone frames and slanted keys.
+   Cyan draws the structure: panels that narrow downward, each with a second outline inside the first and a working band
+   of small boxes and tiny labels between them. The black field is drawn with lines; solid fills are kept for small parts.
+   Content is green and slanted: every gauge that can change state is a row of keys (a key's colour is its state),
+   and chips, the status, the nav index and the buttons are keys too. Every key leans 35 degrees from vertical
+   (shear 0.7 x height), the same way as the italic but harder. Share meters are wing bars: an outlined slanted slot
+   holding a lit band with darker ends. Pink marks what is live or active; white marks pace.
+   Every shape is a straight-edged polygon or a flat band, so the Pillow skin can draw it. */
+.v-republic {
+  --cy: var(--border); --cy-dim: var(--border-dim);
+  --k-pale: var(--accent-alt); --k-mid: var(--key-mid); --k-deep: var(--key-deep);
+  --pink: var(--accent);
+  --lean: -35deg;
+}
+.v-republic .sev-normal { --sev: var(--ok); }
+.v-republic .sev-warning { --sev: var(--warn); }
+.v-republic .sev-critical { --sev: var(--alert); }
+.v-republic .is-stale, .v-republic .is-stale .w-row { --sev: var(--stale); --pink: var(--stale); --k-pale: var(--stale); --k-mid: var(--stale); --k-deep: var(--stale); }
+
+/* ── Floating widget (1x: 300 px wide). The plate is a keystone: 300 px across the top, 18 px in at each bottom corner. ── */
+.v-republic .w { --d: 18px; position: relative; width: 300px; padding: 37px 30px 22px 28px; background: var(--surface);
+  font-family: "Titillium Web"; font-style: italic; color: var(--text);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--d)) 100%, var(--d) 100%); }
+.v-republic .w .fx { position: absolute; display: block; }
+/* outer outline, 2 px */
+.v-republic .w .fx1 { inset: 0; background: var(--cy);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - var(--d)) 100%, var(--d) 100%, 0 0,
+    2px 2px, calc(100% - 2px) 2px, calc(100% - var(--d) - 2px) calc(100% - 2px), calc(var(--d) + 2px) calc(100% - 2px), 2px 2px); }
+/* inner outline, 1 px: the display. The band above it is the working band; a slimmer band runs along the bottom. */
+.v-republic .w .fx2 { left: 6px; right: 6px; top: 31px; bottom: 15px; background: var(--cy);
+  clip-path: polygon(evenodd, 3px 0, calc(100% - 3px) 0, calc(100% - 15px) 100%, 15px 100%, 3px 0,
+    4px 1px, calc(100% - 4px) 1px, calc(100% - 16px) calc(100% - 1px), 16px calc(100% - 1px), 4px 1px); }
+/* working band: a stepped cluster of three small boxes after the title (outlined, pink, pale green) */
+.v-republic .w .fx3 { left: 96px; top: 10px; width: 9px; height: 6px; border: 1px solid var(--cy-dim); }
+.v-republic .w .fx3::before, .v-republic .w .fx3::after { content: ""; position: absolute; width: 9px; height: 6px; }
+.v-republic .w .fx3::before { left: 6px; top: 3px; background: var(--pink); }
+.v-republic .w .fx3::after { left: 13px; top: 7px; background: var(--k-pale); }
+/* bottom band: four small slanted keys, scattered colours (decoration; they grey out with the rest when stale) */
+.v-republic .w .fx4 { left: 30px; bottom: 5px; width: 11px; height: 6px; background: var(--k-pale);
+  clip-path: polygon(4.2px 0, 100% 0, calc(100% - 4.2px) 100%, 0 100%); }
+.v-republic .w-foot { position: absolute; left: 39px; bottom: 5px; width: 40px; height: 6px; z-index: 1; }
+.v-republic .w-foot::before, .v-republic .w-foot::after, .v-republic .w-foot span { content: ""; position: absolute; top: 0; display: block;
+  width: 11px; height: 6px; clip-path: polygon(4.2px 0, 100% 0, calc(100% - 4.2px) 100%, 0 100%); }
+.v-republic .w-foot::before { left: 0; background: var(--k-deep); }
+.v-republic .w-foot::after { left: 9px; background: var(--pink); }
+.v-republic .w-foot span { left: 18px; background: var(--k-mid); }
+
+.v-republic .w-head { position: absolute; inset: 0; z-index: 2; }
+.v-republic .w-title { position: absolute; left: 14px; top: 8px; color: var(--cy); font: italic 700 11px/14px "Titillium Web"; letter-spacing: .14em; }
+/* the status is a key: pink with a black lamp while linked, pale when suspended; stale turns it into a hollow grey key with no lamp */
+.v-republic .w-status { position: absolute; right: 18px; top: 8px; z-index: 0; height: 14px; padding: 0 9px 0 25px; color: var(--ink);
+  font: italic 700 11px/14px "Titillium Web"; letter-spacing: .12em; }
+.v-republic .w-status::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--pink); transform: skewX(var(--lean)); }
+.v-republic .w-status::after { content: ""; position: absolute; left: 10px; top: 3.5px; width: 7px; height: 7px; background: var(--ink); transform: skewX(var(--lean)); }
+.v-republic .is-stale .w-status { padding-left: 10px; color: var(--stale); }
+.v-republic .is-stale .w-status::before { background: transparent; border: 1.5px solid var(--stale); }
+.v-republic .is-stale .w-status::after { display: none; }
+.v-republic .w-age { position: absolute; right: 34px; bottom: 2px; color: var(--text-dim); font: italic 600 11px/12px "Titillium Web"; letter-spacing: .1em; }
+.v-republic .w-msg { position: relative; z-index: 2; margin: -2px 0 9px; padding: 0 8px; color: var(--stale);
+  font: italic 700 11px/16px "Titillium Web"; letter-spacing: .05em; border: 1px solid var(--stale); }
+.v-republic .w-rows { position: relative; z-index: 2; }
+/* a row: the label (and chip) / a row of twelve keys / the reset line; the reading spans all three on the right */
+.v-republic .w-row { display: grid; grid-template-columns: auto auto 1fr 66px; grid-template-rows: 15px 16px 12px;
+  column-gap: 8px; margin-bottom: 6px; align-items: center; }
+.v-republic .w-row:last-child { margin-bottom: 0; }
+.v-republic .w-row + .w-row { position: relative; }
+.v-republic .w-row + .w-row::before { content: ""; position: absolute; left: 0; right: 74px; top: -4px; height: 1px; background: var(--track); }
+.v-republic .w-label { grid-row: 1; font: italic 700 12px/15px "Titillium Web"; letter-spacing: .1em; color: var(--text); }
+/* severity chips are keys in the severity colour with black ink */
+.v-republic .w-chip { grid-row: 1; justify-self: start; position: relative; z-index: 0; height: 13px; margin-left: 4px; padding: 0 9px 0 8px; color: var(--ink);
+  font: italic 700 11px/13px "Titillium Web"; letter-spacing: .1em; }
+.v-republic .w-chip::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--sev); transform: skewX(var(--lean)); }
+.v-republic .w-chip:empty { display: none; }
+.v-republic .w-reset { grid-row: 3; grid-column: 1 / span 3; font: italic 600 11px/12px "Titillium Web"; color: var(--text-dim); letter-spacing: .08em; }
+.v-republic .w-pct { grid-column: 4; grid-row: 1 / span 3; position: relative; align-self: stretch; display: flex; align-items: center; justify-content: flex-end;
+  padding-right: 4px; color: var(--sev); font: italic 700 16px/1 "Titillium Web"; }
+.v-republic .w-pct b { font-size: 29px; font-weight: 700; margin-right: 1px; }
+/* warning: one slanted rule under the reading; critical: the reading boxed in its own keystone */
+.v-republic .sev-warning .w-pct::after { content: ""; position: absolute; right: 3px; bottom: 4px; width: 46px; height: 3px; background: var(--warn);
+  transform: skewX(var(--lean)); }
+.v-republic .sev-critical .w-pct::before { content: ""; position: absolute; left: 0; right: -4px; top: 3px; bottom: 3px; background: var(--alert);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 5px) 100%, 5px 100%, 0 0,
+    2px 2px, calc(100% - 2px) 2px, calc(100% - 7px) calc(100% - 2px), 7px calc(100% - 2px), 2px 2px); }
+/* the gauge: twelve keys, lit in the severity colour, unlit in track; pace is a white sliver on the key slant, edged in black */
+.v-republic .w-bar { grid-row: 2; grid-column: 1 / span 3; position: relative; display: flex; gap: 3px; height: 11px; margin: 0 8px 0 4px;
+  transform: skewX(var(--lean)); }
+.v-republic .w-bar i { flex: 1; background: var(--track); }
+.v-republic .w-bar i.on { background: var(--sev); }
+.v-republic .w-pace { position: absolute; left: calc(var(--pace) - 2px); top: -2px; bottom: -2px; width: 4px; background: var(--text-bright);
+  border: 1px solid var(--surface); }
+.v-republic .is-stale .w-label { color: var(--text-dim); }
+.v-republic .is-stale .w-age { color: var(--stale); }
+.v-republic .is-stale .w-pace { background: var(--stale); }
+
+/* ── Taskbar strip: a keystone plate with a double outline; slanted pale keys name the limits; the lamp is a pink key ── */
+.v-republic .s { --d: 7px; position: relative; display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 17px 0 15px;
+  background: var(--surface); font-family: "Titillium Web"; font-style: italic;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--d)) 100%, var(--d) 100%); }
+.v-republic .s .fx { position: absolute; display: block; }
+.v-republic .s .fx1 { inset: 0; background: var(--cy);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - var(--d)) 100%, var(--d) 100%, 0 0,
+    1.5px 1.5px, calc(100% - 1.5px) 1.5px, calc(100% - var(--d) - 1.5px) calc(100% - 1.5px), calc(var(--d) + 1.5px) calc(100% - 1.5px), 1.5px 1.5px); }
+.v-republic .s .fx2 { inset: 4px; background: var(--cy-dim);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 6px) 100%, 6px 100%, 0 0,
+    1px 1px, calc(100% - 1px) 1px, calc(100% - 7px) calc(100% - 1px), 7px calc(100% - 1px), 1px 1px); }
+.v-republic .s-item, .v-republic .s-lamp { position: relative; z-index: 2; }
+.v-republic .s-item { display: grid; grid-template-columns: auto auto; column-gap: 8px; row-gap: 2px; align-items: center; }
+.v-republic .s-k { grid-row: 1 / span 2; position: relative; z-index: 0; height: 16px; padding: 0 7px 0 8px; margin-left: 2px; color: var(--ink);
+  font: italic 700 12px/16px "Titillium Web"; letter-spacing: .06em; }
+.v-republic .s-k::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--k-pale); transform: skewX(var(--lean)); }
+.v-republic .s-v { width: 44px; color: var(--ok); font: italic 700 17px/17px "Titillium Web"; padding-right: 3px; }
+/* eight cells as one segmented band under the reading */
+.v-republic .s-bar { grid-column: 2; display: flex; gap: 1px; width: 40px; height: 3px; }
+.v-republic .s-bar i { flex: 1; background: var(--track); }
+.v-republic .s-bar i.on { background: var(--ok); }
+.v-republic .s-lamp { width: 9px; height: 12px; margin: 0 2px 0 1px; background: var(--pink); transform: skewX(var(--lean)); }
+.v-republic .tb.h30 .s { transform: scale(.78); transform-origin: left center; }
+/* stale strip (not in the mock's four strips): readings grey, keys grey, the lamp goes hollow */
+.v-republic .s-stale .s-v { color: var(--stale); }
+.v-republic .s-stale .s-k::before, .v-republic .s-stale .s-bar i.on { background: var(--stale); }
+.v-republic .s-stale .s-lamp { background: transparent; border: 1.5px solid var(--stale); }
+
+/* ── Dashboard ── */
+.v-republic .dash { font-family: "Titillium Web"; font-style: italic; background: var(--bg); }
+.v-republic .dash .fx { position: absolute; display: block; }
+/* header band: a long keystone with a double outline */
+.v-republic .dfx1 { left: 8px; right: 8px; top: 6px; height: 44px; background: var(--cy);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 20px) 100%, 20px 100%, 0 0,
+    2px 2px, calc(100% - 2px) 2px, calc(100% - 21.5px) calc(100% - 2px), 21.5px calc(100% - 2px), 2px 2px); }
+.v-republic .dfx2 { left: 14px; right: 14px; top: 11px; height: 34px; background: var(--cy-dim);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 15px) 100%, 15px 100%, 0 0,
+    1px 1px, calc(100% - 1px) 1px, calc(100% - 16px) calc(100% - 1px), 16px calc(100% - 1px), 1px 1px); }
+/* nav and main divided by a double hairline: one bright, one dim */
+.v-republic .dfx3 { left: 214px; top: 66px; bottom: 14px; width: 1px; background: var(--cy); }
+.v-republic .dfx4 { left: 218px; top: 74px; bottom: 22px; width: 1px; background: var(--cy-dim); }
+/* two-bar header over the nav key field: a thick pale bar over a thinner, longer sea-green bar */
+.v-republic .dfx5 { left: 22px; top: 72px; width: 150px; height: 6px; background: var(--k-pale);
+  clip-path: polygon(4.2px 0, 100% 0, calc(100% - 4.2px) 100%, 0 100%); }
+.v-republic .dfx6 { left: 18px; top: 81px; width: 172px; height: 3px; background: var(--k-mid);
+  clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%); }
+
+.v-republic .d-bar { position: absolute; left: 0; right: 0; top: 6px; height: 44px; display: flex; align-items: center; gap: 16px; padding: 0 48px; z-index: 2; }
+.v-republic .d-brand { color: var(--cy); font: italic 700 15px/1 "Titillium Web"; letter-spacing: .32em; }
+.v-republic .d-name { color: var(--text-dim); font: italic 600 13px/1 "Titillium Web"; letter-spacing: .24em; display: flex; align-items: center; }
+.v-republic .d-name::after { content: ""; width: 34px; height: 15px; margin-left: 22px; background:
+  linear-gradient(var(--pink), var(--pink)) 8px 5px / 11px 6px no-repeat,
+  linear-gradient(var(--bg), var(--bg)) 1px 1px / 9px 5px no-repeat,
+  linear-gradient(var(--cy-dim), var(--cy-dim)) 0 0 / 11px 7px no-repeat,
+  linear-gradient(var(--k-pale), var(--k-pale)) 17px 9px / 11px 6px no-repeat,
+  linear-gradient(var(--cy), var(--cy)) 27px 2px / 7px 4px no-repeat; }
+/* keys with text: the plate is a skewed ::before behind the label, so the text box stays upright */
+.v-republic .d-link, .v-republic .d-btn, .v-republic .d-nav a b, .v-republic .d-accent button, .v-republic .chip,
+.v-republic .c-head .tag, .v-republic .mult { position: relative; z-index: 0; }
+.v-republic .d-link::before, .v-republic .d-btn::before, .v-republic .d-nav a b::before, .v-republic .d-accent button::before,
+.v-republic .chip::before, .v-republic .c-head .tag::before, .v-republic .mult::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; transform: skewX(var(--lean)); }
+.v-republic .d-link { margin-left: auto; display: flex; align-items: center; gap: 8px; height: 20px; padding: 0 12px 0 13px; color: var(--ink);
+  font: italic 700 12px/20px "Titillium Web"; letter-spacing: .14em; }
+.v-republic .d-link::before { background: var(--pink); }
+.v-republic .d-link .lamp { width: 8px; height: 9px; background: var(--ink); transform: skewX(var(--lean)); }
+.v-republic .d-age { color: var(--text-dim); font: italic 600 12px/1 "Titillium Web"; letter-spacing: .14em; }
+.v-republic .d-btn { height: 20px; border: 0; padding: 0 16px; background: transparent; color: var(--text);
+  font: italic 700 11px/20px "Titillium Web"; letter-spacing: .2em; }
+.v-republic .d-btn::before { background: var(--k-deep); }
+
+.v-republic .d-nav { position: absolute; left: 0; top: 96px; bottom: 0; width: 210px; padding: 0 14px 0 18px; display: flex; flex-direction: column; gap: 3px; }
+.v-republic .d-nav a { display: flex; align-items: center; gap: 13px; height: 30px; color: var(--text); font: italic 700 13px/1 "Titillium Web"; letter-spacing: .14em; }
+.v-republic .d-nav a b { width: 30px; height: 20px; margin-left: 6px; color: var(--ink); font: italic 700 11px/20px "Titillium Web"; letter-spacing: .06em; text-align: center; }
+.v-republic .d-nav a b::before { background: var(--k-pale); }
+.v-republic .d-nav a.on b::before { background: var(--pink); }
+.v-republic .d-nav a.on { color: var(--text-bright); }
+.v-republic .d-health { position: relative; margin-top: 18px; padding: 8px 22px 12px 16px; font: italic 600 12px/1.75 "Titillium Web"; letter-spacing: .08em; }
+.v-republic .d-health::before { content: ""; position: absolute; inset: 0; background: var(--cy-dim);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%, 0 0,
+    1px 1px, calc(100% - 1px) 1px, calc(100% - 10px) calc(100% - 1px), 10px calc(100% - 1px), 1px 1px); }
+.v-republic .d-health > * { position: relative; }
+.v-republic .d-health .h, .v-republic .d-accent .h { color: var(--cy); font: italic 700 11px/1.9 "Titillium Web"; letter-spacing: .22em; }
+.v-republic .d-health div { display: flex; justify-content: space-between; color: var(--text-dim); }
+.v-republic .d-health b { color: var(--text); font-weight: 700; padding-right: 2px; }
+.v-republic .d-health b.live { color: var(--ok); }
+.v-republic .d-accent { padding: 12px 12px 0; }
+.v-republic .d-accent .sw { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; padding: 0 8px; }
+.v-republic .d-accent button { height: 21px; border: 0; background: transparent; color: var(--text); font: italic 700 11px/21px "Titillium Web"; letter-spacing: .18em; }
+.v-republic .d-accent button::before { background: var(--k-deep); }
+.v-republic .d-accent button.on { color: var(--ink); }
+.v-republic .d-accent button.on::before { background: var(--pink); }
+
+.v-republic .d-main { position: absolute; left: 236px; top: 62px; right: 18px; bottom: 12px; }
+.v-republic .d-head { display: flex; align-items: baseline; gap: 18px; margin: 0 0 12px 6px; }
+.v-republic .d-head h1 { color: var(--text); font: italic 700 30px/1 "Titillium Web"; letter-spacing: .22em; }
+.v-republic .d-head p { margin-left: auto; color: var(--text-dim); font: italic 600 13px/1 "Titillium Web"; letter-spacing: .03em; padding-right: 2px; }
+
+/* Cards: keystones that alternate, wide-top then wide-bottom, so neighbours meet along parallel slanted gaps.
+   --tl/--tr/--bl/--br are the corner insets; the outer outline is 1.5 px cyan, the inner one 1 px dim cyan,
+   and the band between them (30 px) holds the card's head. */
+.v-republic .d-grid { column-gap: 2px; row-gap: 12px; }
+.v-republic .c { --d: 13px; --tl: 0px; --tr: 0px; --bl: var(--d); --br: var(--d); --tl2: 2px; --tr2: 2px; --bl2: var(--d); --br2: var(--d);
+  position: relative; padding: 7px 26px 14px; background: var(--surface);
+  clip-path: polygon(var(--tl) 0, calc(100% - var(--tr)) 0, calc(100% - var(--br)) 100%, var(--bl) 100%); }
+.v-republic .c-limit:nth-child(2), .v-republic .c-cost, .v-republic .c-week {
+  --tl: var(--d); --tr: var(--d); --bl: 0px; --br: 0px; --tl2: calc(var(--d) - 2px); --tr2: calc(var(--d) - 2px); --bl2: 0px; --br2: 0px; }
+.v-republic .c > * { position: relative; z-index: 2; }
+.v-republic .c > .fx1 { position: absolute; z-index: 0; inset: 0; background: var(--cy);
+  clip-path: polygon(evenodd, var(--tl) 0, calc(100% - var(--tr)) 0, calc(100% - var(--br)) 100%, var(--bl) 100%, var(--tl) 0,
+    calc(var(--tl) + 1.5px) 1.5px, calc(100% - var(--tr) - 1.5px) 1.5px, calc(100% - var(--br) - 1.5px) calc(100% - 1.5px), calc(var(--bl) + 1.5px) calc(100% - 1.5px), calc(var(--tl) + 1.5px) 1.5px); }
+.v-republic .c > .fx2 { position: absolute; z-index: 1; left: 5px; right: 5px; top: 30px; bottom: 5px; background: var(--cy-dim);
+  clip-path: polygon(evenodd, var(--tl2) 0, calc(100% - var(--tr2)) 0, calc(100% - var(--br2)) 100%, var(--bl2) 100%, var(--tl2) 0,
+    calc(var(--tl2) + 1px) 1px, calc(100% - var(--tr2) - 1px) 1px, calc(100% - var(--br2) - 1px) calc(100% - 1px), calc(var(--bl2) + 1px) calc(100% - 1px), calc(var(--tl2) + 1px) 1px); }
+.v-republic .c-head { display: flex; justify-content: space-between; align-items: center; height: 18px; margin: 0 -8px 13px; }
+.v-republic .c-title { color: var(--cy); font: italic 700 12px/1 "Titillium Web"; letter-spacing: .18em; }
+.v-republic .c-cost > .c-head .c-title::after, .v-republic .c-burn .c-title::after { content: ""; display: inline-block; vertical-align: middle;
+  width: 30px; height: 12px; margin-left: 16px; background:
+  linear-gradient(var(--k-pale), var(--k-pale)) 7px 5px / 10px 6px no-repeat,
+  linear-gradient(var(--surface), var(--surface)) 1px 1px / 8px 5px no-repeat,
+  linear-gradient(var(--cy-dim), var(--cy-dim)) 0 0 / 10px 7px no-repeat,
+  linear-gradient(var(--cy), var(--cy)) 19px 1px / 7px 4px no-repeat; }
+.v-republic .c-burn .c-title::after { background:
+  linear-gradient(var(--pink), var(--pink)) 7px 5px / 10px 6px no-repeat,
+  linear-gradient(var(--surface), var(--surface)) 1px 1px / 8px 5px no-repeat,
+  linear-gradient(var(--cy-dim), var(--cy-dim)) 0 0 / 10px 7px no-repeat; }
+.v-republic .c-meta { color: var(--text-dim); font: italic 600 11px/16px "Titillium Web"; letter-spacing: .1em; padding: 0 8px; border: 1px solid var(--cy-dim); }
+.v-republic .c-head .tag { color: var(--ink); font: italic 700 11px/16px "Titillium Web"; padding: 0 10px; margin-right: 4px; letter-spacing: .16em; }
+.v-republic .c-head .tag::before { background: var(--k-pale); }
+.v-republic .c-big { color: var(--text); font: italic 700 46px/1 "Titillium Web"; display: flex; align-items: baseline; gap: 3px; }
+.v-republic .c-big small { font-size: 20px; color: var(--text-dim); }
+.v-republic .c-big em { font: italic 600 12px/1 "Titillium Web"; color: var(--text-dim); margin-left: 8px; letter-spacing: .1em; }
+.v-republic .c-big.mid { font-size: 30px; }
+.v-republic .c-big.money { font-size: 54px; }
+.v-republic .c-chips { display: flex; gap: 14px; margin: 8px 0 12px 6px; }
+.v-republic .chip { height: 17px; padding: 0 10px; color: var(--ink); font: italic 700 11px/17px "Titillium Web"; letter-spacing: .08em; }
+.v-republic .chip::before { background: var(--k-pale); }
+.v-republic .chip + .chip { color: var(--text); }
+.v-republic .chip + .chip::before { background: var(--k-deep); }
+/* limit gauges: the 32 cells pair into 16 keys (a half-lit pair is one key split along its slant); pace is the white sliver */
+.v-republic .c-bar { position: relative; display: flex; height: 11px; margin: 4px 8px 12px 4px; transform: skewX(var(--lean)); }
+.v-republic .c-bar i { flex: 1; background: var(--track); }
+.v-republic .c-bar i.on { background: var(--sev, var(--ok)); }
+.v-republic .c-bar:not(.months) i:nth-of-type(odd) { margin-right: -1px; }
+.v-republic .c-bar:not(.months) i:nth-of-type(even) { margin-right: 3px; }
+.v-republic .c-bar:not(.months) i:last-of-type { margin-right: 0; }
+.v-republic .c-pace { position: absolute; left: calc(var(--pace) - 2px); top: -3px; bottom: -3px; width: 4px; background: var(--text-bright);
+  border: 1px solid var(--surface); }
+.v-republic .c-line { display: flex; justify-content: space-between; align-items: center; color: var(--text-dim); font: italic 600 11px/19px "Titillium Web"; letter-spacing: .06em; }
+.v-republic .c-line .tag { color: var(--text); padding: 0 9px 0 10px; line-height: 15px; border: 1px solid var(--k-mid); }
+.v-republic .c-line.end { margin-top: 10px; color: var(--text); }
+.v-republic .c-line.end b { color: var(--text); font: italic 700 22px/1 "Titillium Web"; padding-right: 2px; }
+.v-republic .cost-cols { display: grid; grid-template-columns: 1fr 1.08fr; gap: 22px; }
+.v-republic .plan { display: flex; gap: 14px; align-items: center; color: var(--text); font: italic 700 12px/1.3 "Titillium Web"; letter-spacing: .12em; margin: 6px 0 10px 6px; }
+.v-republic .plan small { color: var(--text-dim); font-size: 11px; }
+.v-republic .mult { height: 28px; padding: 0 12px 0 13px; color: var(--ink); font: italic 700 20px/28px "Titillium Web"; }
+.v-republic .mult::before { background: var(--pink); }
+/* the cost card's month gauge: six keys, one per month of the plan */
+.v-republic .c-bar.months { gap: 4px; height: 10px; margin: 2px 8px 8px 4px; }
+.v-republic .months i.on { background: var(--k-pale); }
+.v-republic .note { color: var(--text-dim); font: italic 600 11px/1.6 "Titillium Web"; letter-spacing: .1em; }
+.v-republic .fine { color: var(--text-dim); font: italic 600 11px/1.4 "Titillium Web"; letter-spacing: 0; margin-bottom: 10px; white-space: nowrap; }
+.v-republic .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.v-republic .duo div { border-left: 2px solid var(--cy); padding-left: 10px; }
+.v-republic .duo .k { display: block; color: var(--text-dim); font: italic 700 11px/1.5 "Titillium Web"; letter-spacing: .16em; }
+.v-republic .duo b { color: var(--text); font: italic 700 27px/1 "Titillium Web"; }
+.v-republic .c-head.sub { margin: 0 0 8px; }
+.v-republic .c-head.sub .c-title { color: var(--text); font-size: 11px; }
+.v-republic .c-head.sub .c-meta { border: 0; padding: 0 2px 0 0; }
+.v-republic .bars30 { height: 150px; gap: 3px; border-bottom: 1px solid var(--cy-dim);
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--track) calc(25% - 1px) 25%); }
+.v-republic .bars30 i { background: var(--k-mid); clip-path: polygon(0 3px, 100% 0, 100% 100%, 0 100%); }
+.v-republic .bars30 i.today { background: var(--pink); }
+.v-republic .axis { display: flex; justify-content: space-between; color: var(--text-dim); font: italic 600 11px/1.9 "Titillium Web"; letter-spacing: .1em; padding-right: 2px; }
+.v-republic .k { color: var(--text-dim); font: italic 700 11px/1.8 "Titillium Web"; letter-spacing: .16em; }
+/* share meters are wing bars: an outlined slanted slot holding a lit band with darker ends; a stack is staggered 4 px per row.
+   The 20 cells merge into one band (no gaps); the first and last lit cells carry the dark ends. */
+.v-republic .m { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 10px; margin: 8px 0; }
+.v-republic .m-k { color: var(--text); font: italic 700 12px/1 "Titillium Web"; letter-spacing: .1em; }
+.v-republic .m-bar { --x: 0px; position: relative; display: flex; height: 11px; padding: 3px 5px 3px 4px; margin-right: 12px;
+  transform: translateX(var(--x)) skewX(var(--lean)); }
+.v-republic .m-bar::before { content: ""; position: absolute; inset: 0; border: 1px solid var(--k-deep); }
+.v-republic .m-bar i { flex: 1; margin-right: -1px; }   /* lit cells overlap by 1 px so the band has no seams */
+.v-republic .m-bar i:last-of-type { margin-right: 0; }
+.v-republic .m-bar i.on { background: var(--k-pale); }
+.v-republic .m-bar i.on:first-child { background: linear-gradient(90deg, var(--k-mid) 0 3px, var(--k-pale) 3px); }
+.v-republic .m-bar i.on:has(+ i:not(.on)), .v-republic .m-bar i.on:last-child { background: linear-gradient(90deg, var(--k-pale) calc(100% - 3px), var(--k-mid) 0); }
+.v-republic .m + .m .m-bar { --x: 4px; }
+.v-republic .m + .m + .m .m-bar { --x: 8px; }
+.v-republic .m + .m + .m + .m .m-bar { --x: 12px; }
+/* the mix and week stacks share out the card's height, so the bottom of the card is not left empty */
+.v-republic .c-mix, .v-republic .c-week { display: flex; flex-direction: column; }
+.v-republic .c-mix .m, .v-republic .c-week .m { flex: 1; margin: 0; max-height: 34px; }
+.v-republic .c-mix .c-head, .v-republic .c-week .c-head { margin-bottom: 9px; }
+.v-republic .c-week .m-bar { height: 13px; }
+.v-republic .c-cache .m { grid-template-columns: 0 1fr 0; gap: 0; margin: 6px 0 12px; }
+.v-republic .c-cache .m .m-bar { --x: 0px; margin: 0 6px 0 4px; }
+.v-republic .m-v { color: var(--text); font: italic 700 13px/1 "Titillium Web"; text-align: right; padding-right: 3px; }
+.v-republic .burn { display: flex; justify-content: space-between; align-items: flex-end; margin: 2px 0 4px; }
+.v-republic .rate { color: var(--text-dim); font: italic 700 11px/1.6 "Titillium Web"; text-align: right; letter-spacing: .12em; padding-right: 2px; }
+.v-republic .spark { height: 60px; margin-top: 4px; overflow: visible; }
+.v-republic .spark polyline { fill: none; stroke: var(--ok); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.v-republic .spark circle { fill: var(--surface); stroke: var(--ok); stroke-width: 1.2; }
+.v-republic .spark circle:last-of-type { fill: var(--pink); stroke: var(--pink); }
+
+/* ── Not in the approved figures ─────────────────────────────────────────────────────────────────────────────────────
+   One rule for all of it: what can be pressed or tells a state is a slanted key, what only holds a value is an upright
+   box or a keystone outline. Keystones alternate: wide at the top, then wide at the foot. */
+.v-republic { --face: "Titillium Web"; --fx: italic; --fw: 600; --fwb: 700; --focus: var(--cy); --gap: 12px 2px; --page-h: 894px; }
+
+/* Link states: the key is hollow when the link is down. Its lamp is gone (stale, no identity), broken in two (no link) or
+   half filled (rate limit); suspended is the lit key in pale, with two slanted bars; awaiting is the stale key in the dim tone */
+.v-republic :is(.st-loading, .s-loading) { --stale: var(--text-dim); }
+.v-republic .w:is(.st-offline, .st-rate_limited) .w-status { padding-left: 25px; }
+.v-republic .w:is(.st-offline, .st-rate_limited) .w-status::after { display: block; top: 3px; width: 8px; height: 8px;
+  background: linear-gradient(var(--stale) 0 3px, transparent 3px 5px, var(--stale) 5px); }
+.v-republic .w.st-rate_limited .w-status::after { background: linear-gradient(to top, var(--stale) 50%, transparent 50%); border: 1px solid var(--stale); }
+.v-republic .st-paused .w-status::before, .v-republic .dst-paused .d-link::before { background: var(--k-pale); }
+.v-republic .st-paused .w-status::after { background: linear-gradient(90deg, var(--ink) 0 2.5px, transparent 2.5px 4.5px, var(--ink) 4.5px); }
+.v-republic .dst-paused .d-link .lamp { background: linear-gradient(90deg, var(--ink) 0 3px, transparent 3px 5px, var(--ink) 5px); }
+
+/* The guard: a hollow cyan key to the left of the status key while it is armed; while it holds, a red-orange key in the
+   status key's place, or beside it when the status is not live. .w-keys stands them 10 px apart from the right */
+.v-republic .w-keys { position: absolute; right: 18px; top: 8px; display: flex; gap: 10px; }
+.v-republic .w-keys .w-status { position: relative; right: auto; top: auto; }
+.v-republic .w-guard { position: relative; z-index: 0; height: 14px; padding: 0 9px; color: var(--cy);
+  font: italic 700 11px/14px "Titillium Web"; letter-spacing: .1em; white-space: nowrap; }
+.v-republic .w-guard::before { content: ""; position: absolute; z-index: -1; inset: 0; border: 1px solid var(--cy); transform: skewX(var(--lean)); }
+.v-republic .is-holding .w-guard { color: var(--ink); } .v-republic .is-holding .w-guard::before { border: 0; background: var(--alert); }
+.v-republic .is-tight .fx3 { display: none; }              /* the box cluster gives way to long words first */
+
+/* Room on a row's first line: the label draws its letters closer beside a key, then gets smaller (DESIGN_NOTES.md, 5.9) */
+.v-republic :is(.w-label, .w-chip) { white-space: nowrap; }
+.v-republic .is-close .w-label { letter-spacing: .01em; }
+.v-republic .is-squeezed .w-label { font-size: 10px; letter-spacing: 0; } .v-republic .is-squeezed .w-chip { margin-left: 1px; letter-spacing: .02em; padding: 0 7px 0 6px; }
+.v-republic .w-msg.is-two { padding: 1px 8px; } .v-republic .w-msg.is-two span { display: block; line-height: 14px; }
+/* critical keystones alternate down the rows: the even ones are wide at the foot */
+.v-republic .w-rows > .sev-critical:nth-child(even) .w-pct::before { left: -2px; right: -5px;
+  clip-path: polygon(evenodd, 5px 0, calc(100% - 5px) 0, 100% 100%, 0 100%, 5px 0,
+    7px 2px, calc(100% - 7px) 2px, calc(100% - 2px) calc(100% - 2px), 2px calc(100% - 2px), 7px 2px); }
+
+/* a stale row keeps its cues, in the stale tone */
+.v-republic .is-stale .sev-critical .w-pct::before, .v-republic .is-stale .sev-warning .w-pct::after { background: var(--stale); }
+
+/* Hover card: each limit has four lines, and its exact reading stands in a keystone of its own; those alternate too */
+.v-republic .h-item { position: relative; display: grid; grid-template: 15px 16px 13px 13px / auto auto 1fr 66px; column-gap: 8px; align-items: center; }
+.v-republic .h-item + .h-item { margin-top: 9px; }
+.v-republic .h-item :is(.w-row, .h-info) { display: contents; } .v-republic .h-item .w-reset { display: none; }
+.v-republic .h-item + .h-item::before { content: ""; position: absolute; left: 0; right: 74px; top: -5px; height: 1px; background: var(--track); }
+.v-republic :is(.h-reset, .h-pace) { grid-column: 1 / span 3; font: italic 600 11px/13px "Titillium Web"; letter-spacing: .08em; color: var(--text-dim); }
+.v-republic .h-reset { grid-row: 3; } .v-republic .h-pace { grid-row: 4; letter-spacing: .05em; }
+.v-republic .h-pace.is-ahead { color: var(--text); } .v-republic .is-stale .h-pace { color: var(--text-dim); }
+.v-republic .h-item .w-pct { grid-row: 1 / span 4; --line: var(--cy-dim); --on: 1px; }
+.v-republic .h-item .w-pct { padding: 0 6px 3px 0; } .v-republic .h-item .w-pct b { font-size: 27px; } .v-republic .h-item .w-pct:has(b.is-tenth) { font-size: 13px; } .v-republic .h-item b.is-tenth { font-size: 22px; }
+.v-republic .h-item .sev-critical .w-pct { --line: var(--sev); --on: 2px; }
+.v-republic .h-item .w-row .w-pct::before { content: ""; position: absolute; left: -3px; right: -3px; top: 0; bottom: 0; background: var(--line);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 6px) 100%, 6px 100%, 0 0, var(--on) var(--on), calc(100% - var(--on)) var(--on),
+    calc(100% - 6px - var(--on)) calc(100% - var(--on)), calc(6px + var(--on)) calc(100% - var(--on)), var(--on) var(--on)); }
+.v-republic .h-item:nth-child(even) .w-row .w-pct::before { clip-path: polygon(evenodd, 6px 0, calc(100% - 6px) 0, 100% 100%, 0 100%, 6px 0,
+    calc(6px + var(--on)) var(--on), calc(100% - 6px - var(--on)) var(--on), calc(100% - var(--on)) calc(100% - var(--on)), var(--on) calc(100% - var(--on)), calc(6px + var(--on)) var(--on)); }
+.v-republic .h-item .sev-warning .w-pct::after { right: 6px; bottom: 11px; }   /* clear of the cell's slanted side */
+/* the guard's panel: a last keystone inside the display, cyan while armed, red-orange while it holds */
+.v-republic .h-guard { --line: var(--cy-dim); margin: 9px -4px 3px -4px; white-space: pre-line; padding: 5px 16px 7px 15px; font: italic 600 11px/15px "Titillium Web"; letter-spacing: .05em; color: var(--text); }
+.v-republic .h-guard.is-holding { --line: var(--alert); }
+.v-republic .h-guard::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--line);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 5px) 100%, 5px 100%, 0 0, 1px 1px, calc(100% - 1px) 1px, calc(100% - 6px) calc(100% - 1px), 6px calc(100% - 1px), 1px 1px); }
+.v-republic .h-guard b { display: block; font-weight: 700; letter-spacing: .14em; color: var(--cy); } .v-republic .h-guard.is-holding b { color: var(--alert); }
+
+/* Strip. Warning: a slanted rule under the gauge, on the inner outline. Critical: a keystone, wide at the foot, round the
+   reading and its gauge; it stands over the inner outline. Both keep every part in its place */
+.v-republic .s-item:is(.sev-warning, .sev-critical) .s-v { position: relative; color: var(--sev); }
+.v-republic .s-item:is(.sev-warning, .sev-critical) .s-bar { position: relative; } .v-republic .s-item:is(.sev-warning, .sev-critical) .s-bar i.on { background: var(--sev); }
+.v-republic .s-item:is(.sev-warning, .sev-critical) .s-v::before { content: ""; position: absolute; z-index: -1; background: var(--sev); }
+.v-republic .s-item.sev-warning .s-v::before { left: -2px; width: 45px; bottom: -7.5px; height: 1.5px; box-shadow: 0 -1px 0 var(--surface); transform: skewX(var(--lean)); }
+.v-republic .s-item.sev-critical:not(.is-full) .s-v { text-indent: 1.5px; }   /* the first digit clears the keystone's line; the 1 of 100% does by itself */
+.v-republic .s-item.sev-critical .s-v::before { inset: -1.5px -2px -7.5px -3.5px; background: var(--surface); clip-path: polygon(3.5px 0, calc(100% - 3.5px) 0, 100% 100%, 0 100%); }
+.v-republic .s-item.sev-critical .s-v::after { content: ""; position: absolute; z-index: -1; inset: -1.5px -2px -7.5px -3.5px; background: var(--sev);
+  clip-path: polygon(evenodd, 3.5px 0, calc(100% - 3.5px) 0, 100% 100%, 0 100%, 3.5px 0,
+    5px 1.5px, calc(100% - 5px) 1.5px, calc(100% - 1.5px) calc(100% - 1.5px), 1.5px calc(100% - 1.5px), 5px 1.5px); }
+/* the lamp, when the link is down: hollow (stale), broken in two (no link), half filled (rate limit); two bars (suspended) */
+.v-republic .s:is(.s-stale, .s-offline, .s-limited, .s-loading) { --k-pale: var(--stale); --ok: var(--stale); }
+.v-republic .s:is(.s-stale, .s-offline, .s-limited, .s-loading) .s-item { --sev: var(--stale); }   /* an old 93% is no alarm: its keystone stays, in grey */
+.v-republic .s:is(.s-stale, .s-limited, .s-loading) .s-lamp { background: transparent; border: 2px solid var(--stale); }
+.v-republic .s.s-limited .s-lamp { background: linear-gradient(to top, var(--stale) 50%, transparent 50%); }
+.v-republic .s.s-offline .s-lamp { background: linear-gradient(var(--stale) 0 4px, transparent 4px 8px, var(--stale) 8px); }
+.v-republic .s.s-paused .s-lamp { background: linear-gradient(90deg, var(--pink) 0 3px, transparent 3px 6px, var(--pink) 6px); }
+/* while the guard holds, a red-orange key barred in black takes the lamp's place: the strip keeps its width */
+.v-republic .is-holding .s-lamp { visibility: hidden; }
+.v-republic .s-hold { position: absolute; left: 203.5px; top: 8px; width: 20px; height: 16px; font-size: 0; background: linear-gradient(var(--ink), var(--ink)) center / 11px 3px no-repeat var(--alert); transform: skewX(var(--lean)); }
+
+/* ── Dashboard: the limit cards' states ── */
+/* the word is a key after the title; the widget's cues stand on the number, and the critical keystone leans as its card does */
+.v-republic .c-sev { position: relative; z-index: 0; order: 1; margin: 0 auto 0 16px; height: 16px; padding: 0 10px; color: var(--ink);
+  font: italic 700 11px/16px "Titillium Web"; letter-spacing: .12em; }
+.v-republic .c-sev::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--sev); transform: skewX(var(--lean)); }
+.v-republic .c-head:has(.c-sev) .c-meta { order: 2; }
+.v-republic .c-limit:is(.sev-warning, .sev-critical) .c-big { width: max-content; color: var(--sev); }
+.v-republic .c-limit:is(.sev-warning, .sev-critical) .c-big small { color: inherit; }
+.v-republic .c-limit.sev-warning .c-big::after { content: ""; position: absolute; left: 2px; right: -2px; bottom: -3px; height: 3px; background: var(--sev); transform: skewX(var(--lean)); }
+.v-republic .c-limit.sev-critical .c-big::after { content: ""; position: absolute; inset: 0 -13px -3px -11px; background: var(--sev);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 6px) 100%, 6px 100%, 0 0,
+    2px 2px, calc(100% - 2px) 2px, calc(100% - 8px) calc(100% - 2px), 8px calc(100% - 2px), 2px 2px); }
+.v-republic .c-limit.sev-critical:nth-child(2) .c-big::after { inset: 0 -14px -3px -7px;
+  clip-path: polygon(evenodd, 6px 0, calc(100% - 6px) 0, 100% 100%, 0 100%, 6px 0,
+    8px 2px, calc(100% - 8px) 2px, calc(100% - 2px) calc(100% - 2px), 2px calc(100% - 2px), 8px 2px); }
+/* a verdict longer than the approved ones draws its line closer */
+.v-republic .c-limit:is(.sev-warning, .sev-critical) .c-line { letter-spacing: .03em; white-space: nowrap; } .v-republic .c-limit:is(.sev-warning, .sev-critical) .c-line .tag { padding: 0 6px; letter-spacing: 0; }
+
+/* Stale: only what is old goes grey, the limits, and there the whole card does. Its black field becomes a dull grey plate (--old);
+   both outlines, every word, key, lit cell and the pace take the stale tone, and an unlit key is black. The status and the data
+   age say the rest; the header, the nav and the other cards keep their colours */
+.v-republic { --old: color-mix(in srgb, var(--stale) 25%, var(--surface)); }
+.v-republic .dash.is-old { --msg-h: 32px; }
+.v-republic .is-old .d-link { color: var(--stale); } .v-republic .is-old .d-link::before { background: transparent; border: 1.5px solid var(--stale); }
+.v-republic .is-old .d-link .lamp { display: none; } .v-republic .is-old .d-age, .v-republic .is-old .d-health b.stale, .v-republic .is-old .d-health div:nth-of-type(2) b { color: var(--stale); }
+.v-republic .is-old .c-limit { --surface: var(--old); --track: var(--bg); --cy: var(--stale); --cy-dim: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
+  --k-pale: var(--stale); --k-mid: var(--stale); --k-deep: var(--stale); --pink: var(--stale); --text: var(--stale); --text-dim: var(--stale); --text-bright: var(--stale); }
+.v-republic .is-old .c-limit .chip + .chip::before { background: transparent; border: 1px solid var(--stale); } .v-republic .is-old .c-limit .c-pace { border-color: var(--bg); }
+.v-republic .d-msg { position: relative; height: 22px; margin: 0 0 10px; padding: 0 20px; color: var(--stale); font: italic 700 12px/22px "Titillium Web"; letter-spacing: .12em; }
+.v-republic .d-msg::before { content: ""; position: absolute; inset: 0; background: var(--stale);
+  clip-path: polygon(evenodd, 8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%, 8px 0, 9px 1.5px, calc(100% - 9px) 1.5px, calc(100% - 2px) calc(100% - 1.5px), 2px calc(100% - 1.5px), 9px 1.5px); }
+
+/* ── Dashboard: the pages' cards and the controls (the app's nm-* markup) ── */
+/* room under the last line, so nothing that leans meets the inner outline */
+.v-republic .nm-pgrid > .c { padding-bottom: 18px; }
+/* the mosaic on the pages: cards side by side, and one above the other, alternate */
+.v-republic .nm-pgrid > .c:is([data-card="switches"], [data-card="inputs"], [data-card="table"], [data-card="messages"], [data-card="help"], [data-card="daily"], [data-card="streaks"], [data-card="words"]) {
+  --tl: var(--d); --tr: var(--d); --bl: 0px; --br: 0px; --tl2: calc(var(--d) - 2px); --tr2: calc(var(--d) - 2px); --bl2: 0px; --br2: 0px; }
+
+/* keys: the plate is a slanted ::before, so the words stay upright. Hover outlines the key, a press lights it pale, focus
+   draws a cyan ring on the slant, disabled leaves a dashed outline */
+.v-republic :is(.nm-btn, .nm-seg button, .nm-tchip, .nm-tchip button, .nm-chip[data-step], .nm-chip.solid, .nm-chip.is-warn, .nm-chip.is-crit, .nm-callout > b:first-child, .nm-help > b) { position: relative; z-index: 0; border: 0; background: transparent; }
+.v-republic :is(.nm-btn, .nm-seg button, .nm-tchip, .nm-tchip button, .nm-chip[data-step], .nm-chip.solid, .nm-chip.is-warn, .nm-chip.is-crit, .nm-callout > b:first-child, .nm-help > b)::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; background: var(--plate, transparent); transform: skewX(var(--lean)); }
+.v-republic :is(.nm-btn, .nm-seg button) { --plate: var(--k-deep); height: 22px; margin: 0 6px; padding: 0 15px; color: var(--text); font: italic 700 11px/22px "Titillium Web"; letter-spacing: .14em; }
+.v-republic .nm-btn.solid, .v-republic .nm-seg button.on { --plate: var(--pink); color: var(--ink); }
+.v-republic :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:hover, .is-hover, :active, .is-down) { filter: none; }
+.v-republic :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:hover, .is-hover) { color: var(--text-bright); }
+.v-republic :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:hover, .is-hover)::before { box-shadow: inset 0 0 0 1.5px var(--k-pale); }
+.v-republic :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:active, .is-down) { color: var(--ink); }
+.v-republic :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:active, .is-down)::before { background: var(--k-pale); box-shadow: none; }
+.v-republic :is(.nm-btn.solid, .nm-seg button.on, .d-accent button.on):is(:hover, .is-hover) { color: var(--ink); } .v-republic :is(.nm-btn.solid, .nm-seg button.on, .d-accent button.on):is(:hover, .is-hover)::before { box-shadow: inset 0 0 0 2px var(--text-bright); }
+.v-republic .nm-btn.solid:is(:active, .is-down)::before { background: var(--text-bright); }
+.v-republic :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:focus-visible, .is-focus) { outline: none; }
+.v-republic :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:focus-visible, .is-focus)::before { outline: 2px solid var(--focus); outline-offset: 2px; }
+.v-republic :is(.nm-btn, .nm-btn.solid, .nm-seg button, .d-btn):disabled { border: 0; color: var(--text-dim); } .v-republic :is(.nm-btn, .nm-btn.solid, .nm-seg button, .d-btn):disabled::before { background: transparent; border: 1px dashed var(--cy-dim); box-shadow: none; }
+.v-republic .nm-seg { gap: 4px; } .v-republic .nm-toolbar .nm-seg { gap: 8px; } .v-republic .pg-states { gap: 14px 10px; } .v-republic .nm-seg button { margin: 0; padding: 0 13px; letter-spacing: .1em; }
+.v-republic .c-head .nm-seg { margin-right: 4px; } .v-republic .c-head .nm-seg button { height: 16px; font: italic 700 11px/16px "Titillium Web"; }
+.v-republic .nm-actions { gap: 8px 4px; } .v-republic .nm-toolbar { margin-top: 18px; gap: 10px 18px; }
+.v-republic .pg-states { justify-items: start; } .v-republic .pg-states > span { font: italic 600 11px/1.4 "Titillium Web"; letter-spacing: .1em; }
+
+/* toggles: a slanted slot and a key that slides in it: hollow at the left when off, pink at the right when on */
+.v-republic .nm-toggle { gap: 14px; } .v-republic .nm-toggle .box { width: 42px; height: 16px; border-color: var(--k-mid); background: transparent; transform: skewX(var(--lean)); }
+.v-republic .nm-toggle .box::after { top: 2px; left: 2px; width: 16px; height: 10px; background: transparent; border: 1.5px solid var(--text-dim); }
+.v-republic .nm-toggle input:checked + .box { border-color: var(--cy); } .v-republic .nm-toggle input:checked + .box::after { left: 22px; border: 0; background: var(--pink); }
+.v-republic .nm-toggle input:disabled + .box { border: 1px dashed var(--cy-dim); } .v-republic .nm-toggle input:disabled + .box::after { border: 0; background: var(--cy-dim); }
+.v-republic .nm-toggle .lbl { min-width: 26px; letter-spacing: .1em; }
+.v-republic .nm-row-set .t { letter-spacing: .1em; } .v-republic .nm-row-set .d { letter-spacing: .02em; }
+
+/* fields hold a value, so they are upright boxes. Focus is the cyan ring; a refused value has a second outline in the alert colour */
+.v-republic :is(.nm-input, .nm-select) { height: 26px; border: 1px solid var(--cy-dim); letter-spacing: .04em; }
+.v-republic :is(.nm-input, .nm-select):is(:hover, .is-hover) { border-color: var(--cy); }
+.v-republic :is(.nm-input, .nm-select)[aria-invalid] { border-color: var(--alert); box-shadow: none; outline: 1px solid var(--alert); outline-offset: 2px; }
+.v-republic .nm-select { appearance: none; padding-right: 28px; background:
+  linear-gradient(125deg, transparent 2.87px, var(--k-pale) 2.87px 11.5px, transparent 11.5px) right 8px top 7px / 14px 5px no-repeat,
+  linear-gradient(125deg, transparent 1.72px, var(--k-mid) 1.72px 11.5px, transparent 11.5px) right 11px top 14px / 14px 3px no-repeat, var(--surface); }
+.v-republic .nm-input::-webkit-calendar-picker-indicator { width: 14px; height: 9px; padding: 0; margin-left: 4px; background: linear-gradient(125deg, transparent 5.17px, var(--k-pale) 5.17px 11.5px, transparent 11.5px); opacity: 1; }
+.v-republic :is(.nm-input, .nm-select):disabled { border-style: dashed; background-color: transparent; } .v-republic .nm-input:disabled::-webkit-calendar-picker-indicator { opacity: .4; }
+
+/* chips: a plain one is a boxed tag, as the limit cards' pace; severity, main and step chips are keys */
+.v-republic .nm-chip { padding: 0 10px; border-color: var(--k-mid); line-height: 15px; letter-spacing: .08em; }
+.v-republic .nm-chip.is-ok:not([data-step]) { border-color: var(--ok); }
+.v-republic :is(.nm-chip[data-step], .nm-chip.solid, .nm-chip.is-warn, .nm-chip.is-crit) { margin: 0 5px; padding: 0 11px; line-height: 17px; letter-spacing: .1em; color: var(--ink); }
+.v-republic .nm-chip.solid { --plate: var(--pink); } .v-republic .nm-chip.is-warn { --plate: var(--warn); } .v-republic .nm-chip.is-crit { --plate: var(--alert); }
+/* the guard armed is the widget's hollow key, not a tag: it tells a state */
+.v-republic .nm-chip.is-armed { position: relative; z-index: 0; margin: 0 5px; padding: 0 11px; border: 0; color: var(--cy); line-height: 17px; letter-spacing: .1em; }
+.v-republic .nm-chip.is-armed::before { content: ""; position: absolute; z-index: -1; inset: 0; border: 1.5px solid var(--cy); transform: skewX(var(--lean)); }
+.v-republic .nm-chip[data-step="done"] { --plate: var(--k-pale); } .v-republic .nm-chip[data-step="now"] { --plate: var(--pink); }
+.v-republic .nm-chip[data-step="next"] { color: var(--text-dim); } .v-republic .nm-chip[data-step="next"]::before { border: 1px solid var(--cy-dim); }
+.v-republic .nm-verdict { gap: 8px 2px; margin: 10px 0 12px; }
+.v-republic .nm-chips { gap: 10px 18px; margin: 12px 0 2px 6px; } .v-republic .nm-actions + .nm-actions { margin-top: 12px; }
+.v-republic .nm-tchip::before { border: 1px solid var(--k-mid); } .v-republic .nm-tchip b { padding: 0 8px 0 12px; font: italic 700 13px/20px "Titillium Web"; }
+.v-republic .nm-tchip button { --plate: var(--k-deep); width: 22px; color: var(--text); font: 700 13px/20px "Titillium Web"; } .v-republic .nm-tchip button:is(:hover, .is-hover) { --plate: var(--k-pale); color: var(--ink); background: transparent; }
+
+/* tables, key and value rows, figures */
+.v-republic .nm-table { letter-spacing: .04em; } .v-republic .nm-table th { padding-bottom: 5px; font: italic 600 11px/1.2 "Titillium Web"; letter-spacing: .1em; }
+.v-republic .nm-table td.v { color: var(--text); } .v-republic .nm-table .r { padding-right: 3px; }
+.v-republic .nm-table .is-today .lead { position: relative; padding-left: 20px; box-shadow: none; }
+.v-republic .nm-table .is-today .lead::before { content: ""; position: absolute; left: 6px; top: 50%; width: 6px; height: 11px; margin-top: -5.5px; background: var(--pink); transform: skewX(var(--lean)); }
+.v-republic .nm-kv { letter-spacing: .1em; text-transform: uppercase; } .v-republic .nm-kv b { letter-spacing: .04em; color: var(--text); }
+.v-republic .nm-stats { gap: 16px 14px; padding-top: 4px; } .v-republic .nm-stat { padding-left: 10px; border-left: 2px solid var(--cy); }
+.v-republic .nm-stat-k { font: italic 700 11px/1.3 "Titillium Web"; letter-spacing: .12em; } .v-republic .nm-stat-v { color: var(--text); } .v-republic .nm-stat-s { font-size: 11px; letter-spacing: .06em; }
+.v-republic :is(.nm-note, .nm-story) { letter-spacing: .02em; }
+
+/* messages: the first word of a callout is a key on a ruled block; an error stands in the critical keystone */
+.v-republic .nm-callout { padding: 6px 12px 7px 14px; border: 0; border-left: 2px solid var(--cy); letter-spacing: .02em; }
+.v-republic .nm-callout > b:first-child { --plate: var(--k-pale); display: inline-block; margin: 0 8px 0 2px; padding: 0 10px; color: var(--ink); font: italic 700 11px/16px "Titillium Web"; letter-spacing: .08em; text-transform: uppercase; }
+.v-republic .nm-callout.is-warn { border-left-color: var(--warn); } .v-republic .nm-callout.is-warn > b:first-child { --plate: var(--warn); color: var(--ink); }
+.v-republic .nm-error { position: relative; z-index: 0; margin: 10px 0; padding: 8px 18px; border: 0; letter-spacing: .02em; }
+.v-republic .nm-error::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--alert);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 6px) 100%, 6px 100%, 0 0, 2px 2px, calc(100% - 2px) 2px, calc(100% - 8px) calc(100% - 2px), 8px calc(100% - 2px), 2px 2px); }
+.v-republic .nm-err { margin: 12px 0 8px; padding: 0 0 0 6px; border: 0; letter-spacing: .02em; }
+.v-republic .nm-err::before { content: "!"; display: inline-block; width: 22px; margin-right: 10px; color: var(--ink); font: 700 12px/16px "Titillium Web"; text-align: center;
+  background: var(--alert); clip-path: polygon(11.2px 0, 100% 0, calc(100% - 11.2px) 100%, 0 100%); }
+.v-republic .nm-status { letter-spacing: .1em; }
+/* the banner: a long keystone, wide at the foot, in pink */
+.v-republic .nm-update { position: relative; z-index: 0; padding: 12px 26px 12px 28px; border: 0; background: transparent; }
+.v-republic .nm-update::before, .v-republic .nm-update::after { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--surface-alt); clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 100%, 0 100%); }
+.v-republic .nm-update::after { background: var(--pink); clip-path: polygon(evenodd, 16px 0, calc(100% - 16px) 0, 100% 100%, 0 100%, 16px 0, 17.5px 1.5px, calc(100% - 17.5px) 1.5px, calc(100% - 2px) calc(100% - 1.5px), 2px calc(100% - 1.5px), 17.5px 1.5px); }
+.v-republic .nm-update-t b { letter-spacing: .1em; }
+/* the update's progress: the limit cards' gauge, 32 cells in 16 keys */
+.v-republic .nm-cells { gap: 0; height: 11px; margin: 4px 8px 10px 4px; transform: skewX(var(--lean)); }
+.v-republic .nm-cells i:nth-of-type(odd) { margin-right: -1px; } .v-republic .nm-cells i:nth-of-type(even) { margin-right: 3px; } .v-republic .nm-cells i:last-of-type { margin-right: 0; }
+/* the sign-in help: a keystone in the stale tone, its title on a hollow key as the status key is */
+.v-republic .nm-help { position: relative; z-index: 0; align-items: flex-start; padding: 16px 24px 18px 22px; border: 0; letter-spacing: .02em; }
+.v-republic .nm-help::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--stale);
+  clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 12px) 100%, 12px 100%, 0 0, 1.5px 1.5px, calc(100% - 1.5px) 1.5px, calc(100% - 13.5px) calc(100% - 1.5px), 13.5px calc(100% - 1.5px), 1.5px 1.5px); }
+.v-republic .nm-help > b { margin-left: 6px; padding: 0 12px; color: var(--stale); font: italic 700 11px/18px "Titillium Web"; letter-spacing: .12em; } .v-republic .nm-help > b::before { border: 1.5px solid var(--stale); }
+
+/* charts: the daily bars as approved (sea green, a slanted top, today in pink); the heat maps climb the key greens, and
+   their cells are keys too */
+.v-republic :is(.board, .dash.is-page) { --chart-mark: var(--k-mid); --chart-hot: var(--pink); --chart-track: var(--track); }
+.v-republic .mon-t { letter-spacing: .08em; } .v-republic .mon-now { stroke: var(--text); stroke-dasharray: 4 3; }
+.v-republic .mon-columns :is(.mon-mark, .mon-hot) { clip-path: polygon(0 3px, 100% 0, 100% 100%, 0 100%); }
+.v-republic .mon-cell { transform-box: fill-box; transform-origin: center; transform: skewX(-20deg); fill-opacity: 1; }
+.v-republic .mon-l1 { fill: var(--k-deep); } .v-republic .mon-l2 { fill: var(--k-mid); } .v-republic .mon-l3 { fill: var(--k-pale); } .v-republic .mon-l4 { fill: var(--text); }
+.v-republic .mon-cell.is-today { stroke: var(--pink); stroke-width: 2; }
+
+/* ── Transparent: the black field goes; both outlines and the keys stay. Every free word and reading stands on a black
+   plate of its own (words on a plate with a slanted end, readings in the critical keystone's shape), so the desktop shows
+   between them and nothing is read against it ── */
+.v-republic :is(.w, .s).is-clear { background: transparent; }
+.v-republic .is-clear .w-row { position: relative; z-index: 0; } .v-republic .is-clear .w-row + .w-row::before { display: none; }
+.v-republic .is-clear :is(.w-title, .w-age, .w-label, .w-reset) { z-index: 0; justify-self: start; } .v-republic .is-clear :is(.w-label, .w-reset) { position: relative; }
+.v-republic .is-clear :is(.w-title, .w-age, .w-label, .w-reset)::before { content: ""; position: absolute; z-index: -1; inset: 0 -9px 0 -4px; background: var(--surface);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9.8px) 100%, 0 100%); }
+.v-republic .is-clear .w-age::before { inset: 0 -4px 0 -12px; clip-path: polygon(8.4px 0, 100% 0, 100% 100%, 0 100%); }
+.v-republic .is-clear .w-bar::before { content: ""; position: absolute; inset: -2px -2px -2px -3px; background: var(--surface); } .v-republic .is-clear .w-bar > i { position: relative; }
+.v-republic .is-clear .w-msg { background: var(--surface); } .v-republic .is-clear.is-stale .w-status::before, .v-republic .is-clear.is-armed .w-guard::before { background: var(--surface); }
+.v-republic .is-clear .w-pct { z-index: 0; } .v-republic .is-clear .w-pct b::before { content: ""; position: absolute; z-index: -1; inset: 3px -4px 3px 0; background: var(--surface); clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 5px 100%); }
+.v-republic .is-clear .w-rows > :nth-child(even) .w-pct b::before { inset: 3px -5px 3px -2px; clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 100%, 0 100%); }
+.v-republic .is-clear .s-v { position: relative; } .v-republic .is-clear .s-v::before { content: ""; position: absolute; z-index: -1; inset: -1.5px -2px -7.5px -3.5px; background: var(--surface); clip-path: polygon(3.5px 0, calc(100% - 3.5px) 0, 100% 100%, 0 100%); }
+/* a warning draws both: the plate first, then its rule */
+.v-republic .is-clear .s-item.sev-warning .s-v::before { width: auto; height: auto; box-shadow: none; transform: none; inset: -1.5px -2px -7.5px -3.5px; background: var(--surface); }
+.v-republic .is-clear .s-item.sev-warning .s-v::after { content: ""; position: absolute; z-index: -1; left: -2px; width: 45px; bottom: -7.5px; height: 1.5px; background: var(--sev); transform: skewX(var(--lean)); }
+/* the lamp's black key lies under it in every state, so the gaps of a broken lamp are black too */
+.v-republic .is-clear .s-lamp { box-shadow: 0 0 0 2px var(--surface); } .v-republic .s.is-clear:not(.s-live) .s-lamp { background-color: var(--surface); }

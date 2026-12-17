@@ -1,0 +1,66 @@
+<!-- The controls board, the same in every variant: the app's own markup (the nm-* classes of webui/app.js) with the words of its
+     English catalog, as the dev server draws it. kit.py turns each x-card into an approved card and fills the {{places}}.
+     A state a still picture cannot have is a class: is-hover, is-focus, is-down. Write a rule for both, as in
+     .nm-btn:is(:hover, .is-hover). -->
+<x-card names="span-6" title="BUTTONS" meta="DEFAULT, THEN MAIN ACTION" data="buttons">
+  <div class="pg-states"><span>REST</span><span>HOVER</span><span>FOCUS</span><span>PRESSED</span><span>DISABLED</span>
+    <button class="nm-btn">Export</button><button class="nm-btn is-hover">Export</button><button class="nm-btn is-focus">Export</button><button class="nm-btn is-down">Export</button><button class="nm-btn" disabled>Export</button>
+    <button class="nm-btn solid">Install</button><button class="nm-btn solid is-hover">Install</button><button class="nm-btn solid is-focus">Install</button><button class="nm-btn solid is-down">Install</button><button class="nm-btn solid" disabled>Install</button>
+    <button class="d-btn">REFRESH</button><button class="d-btn is-hover">REFRESH</button><button class="d-btn is-focus">REFRESH</button><button class="d-btn is-down">REFRESH</button><button class="d-btn" disabled>REFRESH</button></div>
+</x-card>
+<x-card names="span-6" title="SWITCHES" meta="ACCENT: REST; EMP HOVER, REP FOCUS, DOM PRESSED" data="switches">
+  <div class="pg-pair">{{accent}}{{accent_states}}</div>
+  <div class="nm-toolbar"><span class="nm-toolbar-k">Breakdowns for</span><span class="nm-seg"><button>Session</button><button class="is-hover">Today</button><button class="is-focus">7 days</button><button class="on">Cycle</button><button disabled>All</button></span></div>
+</x-card>
+<x-card names="span-6" title="INPUTS" meta="REST, FOCUS, INVALID, DISABLED" data="inputs">
+  <div class="pg-states is-four"><span>REST</span><span>FOCUS</span><span>INVALID</span><span>DISABLED</span>
+    <input class="nm-input is-text" type="text" value="atlas-web"><input class="nm-input is-text is-focus" type="text" value="atlas-web"><input class="nm-input is-text" type="text" value="atlas/web" aria-invalid="true"><input class="nm-input is-text" type="text" value="atlas-web" disabled>
+    <input class="nm-input" type="number" value="95"><input class="nm-input is-focus" type="number" value="95"><input class="nm-input" type="number" value="140" aria-invalid="true"><input class="nm-input" type="number" value="95" disabled>
+    <input class="nm-input is-time" type="time" value="22:00"><input class="nm-input is-time is-focus" type="time" value="22:00"><input class="nm-input is-time" type="time" value="07:00" aria-invalid="true"><input class="nm-input is-time" type="time" value="07:00" disabled>
+    <select class="nm-select"><option>AUTO</option></select><select class="nm-select is-focus"><option>AUTO</option></select><select class="nm-select" aria-invalid="true"><option>DAY 31</option></select><select class="nm-select" disabled><option>AUTO</option></select></div>
+  <p class="nm-err">Enter a whole number from 1 to 100.</p>
+</x-card>
+<x-card names="span-6" title="TOGGLES" meta="ON, OFF, FOCUS, DISABLED" data="toggles">
+  <div class="nm-set">
+    <label class="nm-row-set"><span><span class="t">Floating widget</span><span class="d">A small always-on-top window with your limits.</span></span><span class="nm-toggle"><input type="checkbox" checked><span class="box"></span><span class="lbl">On</span></span></label>
+    <label class="nm-row-set"><span><span class="t">Reduce motion</span><span class="d">No entrances, no hover effects.</span></span><span class="nm-toggle"><input type="checkbox"><span class="box"></span><span class="lbl">Off</span></span></label>
+    <label class="nm-row-set"><span><span class="t">Quiet hours</span><span class="d">No notices between these times.</span></span><span class="nm-toggle is-focus"><input type="checkbox" checked><span class="box"></span><span class="lbl">On</span></span></label>
+    <label class="nm-row-set"><span><span class="t">Limit reset</span><span class="d">Notify when a limit window starts over.</span></span><span class="nm-toggle"><input type="checkbox" checked disabled><span class="box"></span><span class="lbl">On</span></span></label>
+  </div>
+</x-card>
+<x-card names="span-6" title="CHIPS" meta="INFO, PACE, SEVERITY, LEVELS" data="chips">
+  <div class="nm-actions"><span class="chip">RESETS 7:39 PM</span><span class="chip">IN 3 H 27 M</span></div>
+  <div class="nm-actions"><span class="nm-chip is-ok">On pace</span><span class="nm-chip">Under pace</span><span class="nm-chip solid">Real money</span></div>
+  <div class="nm-actions"><span class="nm-chip is-warn">{{warning}}</span><span class="nm-chip is-crit">{{critical}}</span><span class="nm-chip">{{guard}}</span><span class="nm-chip is-crit">{{hold}}</span></div>
+  <div class="nm-chips"><span class="nm-tchip"><b>80%</b><button>×</button></span><span class="nm-tchip"><b>90%</b><button class="is-hover">×</button></span><span class="nm-tchip"><b>100%</b><button>×</button></span></div>
+</x-card>
+<x-card names="span-6" title="TABLE" meta="TODAY HIGHLIGHTED" data="table">{{table}}</x-card>
+<x-card names="span-12" title="BANNER" meta="AN UPDATE IS AVAILABLE" data="banner">
+  <div class="nm-update"><div class="nm-update-t"><b>Claude Usage Monitor v9.9.9 is available</b><span>Update now installs it and restarts the monitor.</span></div><div class="nm-actions"><button class="nm-btn solid">Update now</button><button class="nm-btn">Release notes</button><button class="nm-btn">Skip this version</button></div></div>
+</x-card>
+<x-card names="span-6" title="MESSAGES" meta="CALLOUT, WARNING, ERROR, REFUSAL" data="messages">
+  <div class="nm-callout"><b>Note.</b> Costs are API-equivalent at list prices, not amounts billed to your plan.</div>
+  <div class="nm-callout is-warn"><b>Heads up.</b> Fast mode on Pro and Max plans is billed to your usage credits, not to your plan’s limits.</div>
+  <p class="nm-error">This report could not be read. Press Refresh to try again.</p>
+  <p class="nm-err">End the quiet hours at a different time than they start.</p>
+  <p class="nm-status">Saved.</p>
+</x-card>
+<x-card names="span-6" title="UPDATE PROGRESS" meta="SETTINGS, SYSTEM" data="progress">
+  <div class="nm-uprog"><div class="nm-verdict"><span class="nm-chip" data-step="now">Download</span><span class="nm-chip" data-step="next">Check</span><span class="nm-chip" data-step="next">Restart</span></div>
+    <div class="nm-cells">{{progress}}</div><p class="nm-story">8.4 of 21.0 MB</p><p class="nm-status">Downloading version 9.9.9.</p></div>
+  <div class="nm-uprog"><div class="nm-verdict"><span class="nm-chip is-ok" data-step="done">Download</span><span class="nm-chip solid is-crit" data-step="failed">Check failed</span><span class="nm-chip" data-step="next">Restart</span></div></div>
+</x-card>
+<x-card names="span-6" title="USAGE GUARD" meta="TELLS WORKING SESSIONS TO WRAP UP" data="guard">
+  <div class="nm-set">
+    <label class="nm-row-set"><span><span class="t">Arm the guard</span><span class="d">When plan usage reaches a cap, working Claude sessions are told to wrap up. Nothing is blocked.</span></span><span class="nm-toggle"><input type="checkbox" checked><span class="box"></span><span class="lbl">On</span></span></label>
+    <label class="nm-row-set"><span><span class="t">Session cap</span><span class="d">Percent of the 5-hour session limit, 1 to 100.</span></span><input class="nm-input" type="number" value="95"></label>
+    <label class="nm-row-set"><span><span class="t">Weekly cap</span><span class="d">Percent of the weekly limit, 1 to 100.</span></span><input class="nm-input" type="number" value="90"></label>
+  </div>
+  <div class="nm-verdict"><span class="nm-chip solid is-crit">Holding</span></div>
+  <p class="nm-story">A cap was reached. Sessions that wait wake when every watched limit is under its cap again.</p>
+  <div class="nm-kv-grid is-one"><div class="nm-kv"><span>Session</span><b>96% of a 95% cap</b></div><div class="nm-kv"><span>Resumes</span><b>6:26 PM · in 2 h 14 m</b></div><div class="nm-kv"><span>Waiting</span><b>1 session</b></div></div>
+  <div class="nm-actions"><button class="nm-btn">Resume now</button></div>
+</x-card>
+<x-card names="span-6" title="SIGN-IN HELP" meta="THE SIGN-IN EXPIRED" data="help">
+  <div class="nm-msg nm-help"><b>Auth lost</b><p>Claude Code renews the sign-in when you use it. Send it a message, or run <code>claude</code> in PowerShell, then press Check again.</p><p>If PowerShell says <code>claude</code> is not recognized, or the Claude app opens instead, run this:</p><div class="nm-cmd"><code>&amp; "$env:USERPROFILE\.local\bin\claude.exe"</code><button class="nm-btn">Copy</button></div><div class="nm-actions"><button class="nm-btn solid">Check again</button></div></div>
+</x-card>

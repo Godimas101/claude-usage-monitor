@@ -1,0 +1,523 @@
+/* Empire: a black field lit by warm signals inside red structure, with a quiet copper triangle lattice on every
+   screen. One job per colour:
+     red        structure: heavy bands, thin rails, outlines, and each surface's own name knocked out of a tab in black.
+     deep red   unlit cells and buttons, info plates (copper text on them), the powered-down frame when stale.
+     copper     labels and secondary text; a dim copper draws the lattice.
+     orange     the lit fill: values, normal readings, the live lamp, an active control.
+     yellow     warning. Outside a reading it appears only as heading text (page heading, nav section heads).
+     hot red    critical only.   silver   stale only.
+   A filled hexagon plate with black text is always a state: orange NORMAL, yellow RISING, hot red DANGER, silver STALE.
+   Every diagonal is 60 degrees. Gauges are rows of alternating triangle cells with black gaps. */
+/* Kufam's capital V reads as U at text sizes (LIVE as LIUE), so Oxanium lends only V and v: the face
+   "Kufam V" (unicode-range U+56, U+76) is declared in fonts.py with the other faces. The rest of every word stays Kufam. */
+.v-empire {
+  --red: var(--border);
+  --deep: var(--border-dim);
+  --lat: var(--accent-alt);                                   /* lattice on a screen: the widget field, the two charts */
+  --lat-far: color-mix(in srgb, var(--accent-alt) 72%, #000); /* the dashboard's background lattice, one step quieter */
+  /* triangle cells: a 1.6 px black gap between neighbours (sides move in 0.577 g, the apex moves g) */
+  --gx: .9px; --gy: 1.6px;
+  --tri-up: polygon(50% var(--gy), calc(100% - var(--gx)) 100%, var(--gx) 100%);
+  --tri-dn: polygon(var(--gx) 0, calc(100% - var(--gx)) 0, 50% calc(100% - var(--gy)));
+  /* the lattice: 1 px lines, one family horizontal, two at +-60 degrees. Sparse tile: side 28; dense tile: side 14 */
+  --lat28: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M0 .5H28M0 24.5H28M-0.88 -1.00L28.88 50.00M28.88 -1.00L-0.88 50.00' stroke='black' stroke-width='1' fill='none'/%3E%3C/svg%3E");
+  /* the widget's tile is pitched to its rows (44.66 px = two lattice rows), so the lines fall under labels and between rows */
+  --latw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25.79' height='44.66' viewBox='0 0 25.79 44.66'%3E%3Cpath d='M0 .5H25.79M0 22.83H25.79M-0.8 -0.885L26.59 46.545M26.59 -0.885L-0.8 46.545' stroke='black' stroke-width='1' fill='none'/%3E%3C/svg%3E");
+  --lat14: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='24' viewBox='0 0 14 24'%3E%3Cpath d='M0 .5H14M0 12.5H14M-0.44 -0.25L14.44 25.25M14.44 -0.25L-0.44 25.25' stroke='black' stroke-width='1' fill='none'/%3E%3C/svg%3E");
+  /* the live lamp: six triangles round a shared vertex with thin black gaps, all lit in one colour (a hexagon "flower") */
+  --flower: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16.00 13.86'%3E%3Cpath d='M8.00 5.73L5.04 0.60L10.96 0.60Z'/%3E%3Cpath d='M9.04 6.33L12.00 1.20L14.96 6.33Z'/%3E%3Cpath d='M9.04 7.53L14.96 7.53L12.00 12.66Z'/%3E%3Cpath d='M8.00 8.13L10.96 13.26L5.04 13.26Z'/%3E%3Cpath d='M6.96 7.53L4.00 12.66L1.04 7.53Z'/%3E%3Cpath d='M6.96 6.33L1.04 6.33L4.00 1.20Z'/%3E%3C/svg%3E");
+  /* the stale lamp, 14 x 12.12: the same hexagon cut hollow, a 1.5 px wall */
+  --hex-hollow: polygon(evenodd, 3.5px 0, 10.5px 0, 14px 6.06px, 10.5px 12.12px, 3.5px 12.12px, 0 6.06px, 3.5px 0,
+    4.37px 1.5px, 1.73px 6.06px, 4.37px 10.62px, 9.63px 10.62px, 12.27px 6.06px, 9.63px 1.5px, 4.37px 1.5px);
+}
+.v-empire .sev-normal { --sev: var(--ok); }
+.v-empire .sev-warning { --sev: var(--warn); }
+.v-empire .sev-critical { --sev: var(--alert); }
+.v-empire .is-stale, .v-empire .is-stale .w-row { --sev: var(--stale); }
+/* the live lamp, wherever it sits */
+.v-empire .w-status::before, .v-empire .s-lamp, .v-empire .d-link .lamp { background: var(--accent);
+  -webkit-mask: var(--flower) center / 100% 100% no-repeat; mask: var(--flower) center / 100% 100% no-repeat; }
+
+/* ── Triangle gauges (shared). N cells overlap by half a cell: margin -100%/(N+1); aspect (N+1)/sqrt(3) keeps them equilateral.
+   A black backing keeps the gaps black where a gauge crosses the lattice ── */
+.v-empire :is(.w-bar, .s-bar, .c-bar, .m-bar) { position: relative; display: flex; background: var(--bg); }
+.v-empire :is(.w-bar, .s-bar, .c-bar, .m-bar) i { flex: 1 1 0; display: block; background: var(--track); }
+.v-empire :is(.w-bar, .s-bar, .c-bar, .m-bar) i:nth-of-type(odd) { clip-path: var(--tri-up); }
+.v-empire :is(.w-bar, .s-bar, .c-bar, .m-bar) i:nth-of-type(even) { clip-path: var(--tri-dn); }
+.v-empire .w-bar { aspect-ratio: 23.67; } .v-empire .w-bar i { margin-right: calc(-100% / 41); }   /* 40 cells */
+.v-empire .s-bar { aspect-ratio: 5.2; }   .v-empire .s-bar i { margin-right: calc(-100% / 9); }    /* 8 cells */
+.v-empire .c-bar { aspect-ratio: 19.05; } .v-empire .c-bar i { margin-right: calc(-100% / 33); }   /* 32 cells */
+.v-empire .m-bar { aspect-ratio: 12.12; } .v-empire .m-bar i { margin-right: calc(-100% / 21); }   /* 20 cells */
+.v-empire :is(.w-bar, .s-bar, .c-bar, .m-bar) i:last-of-type { margin-right: 0; }
+
+/* ── Floating widget (1x: 300 px wide) ── */
+.v-empire .w { position: relative; width: 300px; padding: 39px 12px 24px; background: var(--red); font-family: "Kufam V", "Kufam"; color: var(--text);
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 15.6px, 100% calc(100% - 15.6px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 15.6px), 0 15.6px); }
+.v-empire .w .fx { position: absolute; display: block; }
+/* the black field: a 7 px heavy band on top, a 9 px heavy base band, a 2 px outline at the sides, 60 degree joints */
+.v-empire .w .fx1 { left: 2px; right: 2px; top: 7px; bottom: 9px; background: var(--bg);
+  clip-path: polygon(5.3px 0, calc(100% - 5.3px) 0, 100% 9.1px, 100% calc(100% - 9.1px), calc(100% - 5.3px) 100%, 5.3px 100%, 0 calc(100% - 9.1px), 0 9.1px); }
+/* the screen: a sparse copper lattice between the two rails, centred on the widget, a line under each label and between rows */
+.v-empire .w .fx1::before { content: ""; position: absolute; left: 0; right: 0; top: 24px; bottom: 4px; background: var(--lat);
+  -webkit-mask: var(--latw) 19.05px 4.97px / 25.79px 44.66px repeat; mask: var(--latw) 19.05px 4.97px / 25.79px 44.66px repeat; }
+.v-empire .w .fx2 { left: 2px; right: 2px; top: 29px; height: 2px; background: var(--red); }      /* head rail */
+.v-empire .w .fx3 { left: 2px; right: 2px; bottom: 11px; height: 2px; background: var(--red); }   /* foot rail */
+.v-empire .w .fx4 { display: none; }
+.v-empire .w-head { position: absolute; left: 0; right: 12px; top: 0; height: 27px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+/* the widget's name is knocked out of a tab that hangs from the top band (its slant continues the 60 degree line) */
+.v-empire .w-title { align-self: stretch; padding: 7px 22px 0 12px; background: var(--red); color: var(--ink);
+  font: 800 12px/20px "Kufam V", "Kufam"; letter-spacing: .12em; white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 15.59px) 100%, 0 100%); }
+.v-empire .w-status { margin: 7px 0 0 auto; display: flex; align-items: center; gap: 6px; color: var(--accent); font: 800 11px/1 "Kufam V", "Kufam"; letter-spacing: .12em; white-space: nowrap; }
+.v-empire .w-status::before { content: ""; flex: none; width: 14px; height: 12.12px; }
+.v-empire .w-age { margin-top: 7px; color: var(--text-dim); font: 600 10px/1 "Kufam V", "Kufam"; letter-spacing: .06em; white-space: nowrap; }
+.v-empire .w-foot { display: none; }
+.v-empire .w-rows { position: relative; z-index: 2; }
+.v-empire .w-row { display: grid; grid-template-columns: auto auto 1fr auto; grid-template-rows: 18px auto; column-gap: 6px; row-gap: 6px;
+  align-items: center; margin-bottom: 9px; }
+.v-empire .w-row:last-child { margin-bottom: 0; }
+.v-empire .w-label { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 6px; color: var(--text); font: 700 12px/1 "Kufam V", "Kufam";
+  letter-spacing: .06em; white-space: nowrap; }
+/* the row lamp is a triangle button: unlit and pointing down when calm, a lit rising triangle for warning, a forward one for critical */
+.v-empire .w-label::before { content: ""; flex: none; width: 10px; height: 9px; background: var(--track); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.v-empire .sev-warning .w-label::before { width: 11px; height: 10px; background: var(--warn); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.v-empire .sev-critical .w-label::before { width: 10px; height: 12px; background: var(--alert); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.v-empire .w-chip { grid-column: 2; grid-row: 1; justify-self: start; background: var(--sev); color: var(--ink); font: 800 10px/14px "Kufam V", "Kufam";
+  letter-spacing: .08em; padding: 0 9px; clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%); }
+.v-empire .w-chip:empty { display: none; }
+.v-empire .w-reset { grid-column: 3; grid-row: 1; color: var(--text-dim); font: 600 10px/1 "Kufam V", "Kufam"; letter-spacing: .04em; text-align: right; white-space: nowrap; }
+.v-empire .w-pct { grid-column: 4; grid-row: 1; color: var(--sev); font: 800 14px/18px "Kufam V", "Kufam"; text-align: right; min-width: 48px; white-space: nowrap; }
+.v-empire .w-pct b { font-size: 21px; font-weight: 800; }
+.v-empire .sev-critical .w-pct { background: var(--alert); color: var(--ink); padding: 0 8px 0 9px; line-height: 22px;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%, 0 50%); }
+.v-empire .w-bar { grid-column: 1 / -1; grid-row: 2; }
+.v-empire .w-bar i.on { background: var(--sev); }
+.v-empire .w-pace { position: absolute; left: var(--pace); top: -6px; width: 7px; height: 6px; margin-left: -3.5px; background: var(--text);
+  clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* stale: the frame powers down to deep red (its name goes silver), the lattice dims, readings and markers drop to silver,
+   the lamp is cut hollow, and the message is a silver state plate */
+.v-empire .w.is-stale { background: var(--deep); }
+.v-empire .is-stale .fx2, .v-empire .is-stale .fx3 { background: var(--deep); }
+.v-empire .is-stale .fx1::before { opacity: .55; -webkit-mask-position: 19.05px 7.64px; mask-position: 19.05px 7.64px; }  /* rows sit 25 px lower */
+.v-empire .is-stale .w-title { background: var(--deep); color: var(--stale); }
+.v-empire .is-stale .w-status { color: var(--stale); }
+.v-empire .is-stale .w-status::before { background: var(--stale); -webkit-mask: none; mask: none; clip-path: var(--hex-hollow); }
+.v-empire .is-stale :is(.w-age, .w-label, .w-reset, .w-pct) { color: var(--stale); }
+.v-empire .is-stale .w-pace { background: var(--stale); }
+.v-empire .w-msg { position: relative; z-index: 2; margin: -1px 0 10px; background: var(--stale); color: var(--ink); font: 800 10px/16px "Kufam V", "Kufam";
+  letter-spacing: .08em; padding: 0 12px; text-align: center; white-space: nowrap;
+  clip-path: polygon(4.6px 0, calc(100% - 4.6px) 0, 100% 50%, calc(100% - 4.6px) 100%, 4.6px 100%, 0 50%); }
+
+/* ── Taskbar strip (plate 32 px tall at the 48 px taskbar) ── */
+.v-empire .s { position: relative; display: flex; align-items: center; gap: 11px; height: 32px; padding: 0 15px 0 17px; background: var(--red);
+  font-family: "Kufam V", "Kufam"; clip-path: polygon(9.2px 0, calc(100% - 9.2px) 0, 100% 50%, calc(100% - 9.2px) 100%, 9.2px 100%, 0 50%); }
+.v-empire .s .fx { position: absolute; display: block; }
+/* the black field is a rectangle, so both pointed ends stay solid red: a blade with red tips and 1.5 px rails */
+.v-empire .s .fx1 { left: 10px; right: 10px; top: 1.5px; bottom: 1.5px; background: var(--bg); }
+.v-empire .s .fx2 { display: none; }
+.v-empire .s-item, .v-empire .s-lamp { position: relative; z-index: 2; }
+.v-empire .s-item { display: grid; grid-template-columns: auto auto; column-gap: 4px; align-items: baseline; }
+.v-empire .s-k { color: var(--text); font: 700 11px/1 "Kufam V", "Kufam"; letter-spacing: .06em; }
+.v-empire .s-v { color: var(--ok); font: 800 16px/14px "Kufam V", "Kufam"; }
+.v-empire .s-bar { grid-column: 1 / -1; width: 42px; height: 8px; aspect-ratio: auto; margin-top: 3px; }
+.v-empire .s-bar i.on { background: var(--ok); }
+.v-empire .s-lamp { width: 14px; height: 12.12px; }
+.v-empire .tb.h30 .s { transform: scale(.78); transform-origin: left center; }
+
+/* ── Dashboard ── */
+.v-empire .dash { font-family: "Kufam V", "Kufam"; background: var(--bg); }
+/* the lattice field behind everything: it shows round the heading, in the gutters and below the nav */
+.v-empire .dash::before { content: ""; position: absolute; inset: 0; background: var(--lat-far);
+  -webkit-mask: var(--lat28) 0 4px / 28px 48px repeat; mask: var(--lat28) 0 4px / 28px 48px repeat; }   /* phased clear of the heading */
+.v-empire .dash .fx { position: absolute; display: block; }
+.v-empire .dfx1 { left: 0; right: 0; top: 0; height: 7px; background: var(--red); }                 /* heavy top band */
+.v-empire .dfx2 { left: 0; right: 0; bottom: 0; height: 9px; background: var(--red); }              /* heavy base band */
+.v-empire .dfx3 { left: 214px; right: 14px; bottom: 13px; height: 2px; background: var(--red); }     /* base rail */
+.v-empire .dfx4 { left: 199px; top: 41px; bottom: 13px; width: 2px; background: var(--red); }       /* nav rail */
+.v-empire .dfx5, .v-empire .dfx6 { display: none; }
+/* the header: black between the top band and its rail; the brand is knocked out of a tab that hangs from the band */
+.v-empire .d-bar { position: absolute; left: 0; right: 0; top: 7px; height: 32px; padding: 0 18px 2px 0; background: var(--bg);
+  display: flex; align-items: center; gap: 16px; }
+.v-empire .d-bar::after { content: ""; position: absolute; left: 0; right: 0; top: 32px; height: 2px; background: var(--red); }
+.v-empire .d-brand { align-self: flex-start; height: 37px; margin-top: -7px; padding: 7px 40px 0 20px; background: var(--red); color: var(--ink);
+  font: 800 16px/30px "Kufam V", "Kufam"; letter-spacing: .26em; clip-path: polygon(0 0, 100% 0, calc(100% - 21.36px) 100%, 0 100%); }
+.v-empire .d-name { color: var(--text); font: 700 13px/1 "Kufam V", "Kufam"; letter-spacing: .18em; }
+.v-empire .d-link { margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--accent); font: 800 12px/1 "Kufam V", "Kufam"; letter-spacing: .14em; }
+.v-empire .d-link .lamp { width: 15px; height: 13px; }
+.v-empire .d-age { color: var(--text-dim); font: 600 11px/1 "Kufam V", "Kufam"; letter-spacing: .08em; }
+.v-empire .d-btn { border: 0; background: var(--track); color: var(--text); font: 800 11px/24px "Kufam V", "Kufam"; letter-spacing: .12em; padding: 0 16px;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); }
+/* the nav panel is black down to the accent buttons; below them the lattice field shows through */
+.v-empire .d-nav { position: absolute; left: 0; top: 41px; bottom: 15px; width: 199px; padding: 14px 0 0;
+  background: linear-gradient(var(--bg), var(--bg)) top / 100% 488px no-repeat;   /* a flat block, 12 px past the accent buttons */
+  display: flex; flex-direction: column; gap: 3px; }
+.v-empire .d-nav a { display: flex; align-items: center; gap: 9px; height: 32px; margin: 0 10px 0 8px; padding: 0 10px 0 12px; color: var(--text);
+  font: 700 13px/1 "Kufam V", "Kufam"; letter-spacing: .09em; white-space: nowrap; }
+.v-empire .d-nav a::before { content: ""; order: -1; flex: none; width: 12px; height: 14px; background: var(--track); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.v-empire .d-nav a b { color: var(--text-dim); font: 700 10px/1 "Kufam V", "Kufam"; letter-spacing: .06em; }
+.v-empire .d-nav a.on { background: var(--track); color: var(--accent);
+  clip-path: polygon(9.2px 0, calc(100% - 9.2px) 0, 100% 50%, calc(100% - 9.2px) 100%, 9.2px 100%, 0 50%); }
+.v-empire .d-nav a.on::before { background: var(--accent); }
+.v-empire .d-nav a.on b { color: var(--accent); }
+/* section heads: a heavy red rule, then the heading in yellow (only headings are yellow at rest, never a reading) */
+.v-empire .d-health .h, .v-empire .d-accent .h { color: var(--warn); font: 800 11px/1 "Kufam V", "Kufam"; letter-spacing: .18em; padding: 8px 0 7px;
+  border-top: 3px solid var(--red); }
+/* data health: a small table whose rows step right along a 60 degree rail (10.39 px per 18 px row) */
+.v-empire .d-health { position: relative; margin: 16px 14px 0 12px; font: 600 11px/18px "Kufam V", "Kufam"; letter-spacing: .06em; }
+.v-empire .d-health::before { content: ""; position: absolute; left: 0; top: 29px; width: 43.88px; height: 72px; background: var(--red);
+  clip-path: polygon(0 0, 2.31px 0, 100% 100%, calc(100% - 2.31px) 100%); }
+.v-empire .d-health div { display: flex; justify-content: space-between; padding-left: 14px; color: var(--text-dim); }
+.v-empire .d-health div:nth-of-type(2) { margin-left: 10.39px; }
+.v-empire .d-health div:nth-of-type(3) { margin-left: 20.78px; }
+.v-empire .d-health div:nth-of-type(4) { margin-left: 31.18px; }
+.v-empire .d-health b { color: var(--text); font-weight: 700; }
+.v-empire .d-health b.live { color: var(--accent); letter-spacing: .14em; }
+.v-empire .d-accent { margin: 16px 14px 0 12px; }
+.v-empire .d-accent .sw { display: flex; margin-top: 4px; }
+.v-empire .d-accent button { flex: none; width: 56px; height: 48px; margin-right: -28px; border: 0; background: var(--track); color: var(--text);
+  font: 800 11px/1 "Kufam V", "Kufam"; letter-spacing: .06em; }
+.v-empire .d-accent button:last-child { margin-right: 0; }
+.v-empire .d-accent button:nth-child(odd) { clip-path: polygon(50% 1.6px, calc(100% - .9px) 100%, .9px 100%); padding-top: 22px; }
+.v-empire .d-accent button:nth-child(even) { clip-path: polygon(.9px 0, calc(100% - .9px) 0, 50% calc(100% - 1.6px)); padding-bottom: 20px; }
+.v-empire .d-accent button.on { background: var(--accent); color: var(--ink); }
+.v-empire .d-main { position: absolute; left: 214px; top: 50px; right: 14px; bottom: 21px; }
+.v-empire .d-head { display: flex; align-items: center; gap: 16px; height: 34px; margin-bottom: 10px; padding: 0 2px; }
+/* the page heading is yellow too; it never sits beside a reading */
+.v-empire .d-head h1 { color: var(--warn); font: 800 28px/1 "Kufam V", "Kufam"; letter-spacing: .14em; }
+.v-empire .d-head p { margin-left: auto; color: var(--text-dim); font: 600 12px/1 "Kufam V", "Kufam"; letter-spacing: .02em; }
+.v-empire .d-grid { gap: 12px; }
+.v-empire .c { position: relative; padding: 34px 14px 12px; background: var(--surface); }
+.v-empire .c .fx1 { left: 0; right: 0; top: 0; height: 5px; background: var(--red); clip-path: polygon(0 0, 100% 0, calc(100% - 2.9px) 100%, 2.9px 100%); }
+.v-empire .c .fx2 { left: 0; right: 0; top: 5px; bottom: 0; border: 1px solid var(--deep); border-top: 0; }
+.v-empire .c-head { position: absolute; left: 14px; right: 14px; top: 5px; height: 22px; display: flex; justify-content: space-between; align-items: center; }
+.v-empire .c-head::after { content: ""; position: absolute; left: -6px; right: -6px; bottom: -3px; height: 1.5px; background: var(--red); }
+.v-empire .c-title { display: flex; align-items: center; gap: 7px; color: var(--text); font: 800 12px/1 "Kufam V", "Kufam"; letter-spacing: .16em; }
+/* a limit card in warning or critical carries the widget's lamp before its title (the Overview mock shows only normal) */
+.v-empire .c-limit.sev-warning .c-title::before { content: ""; width: 12px; height: 10px; background: var(--warn); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.v-empire .c-limit.sev-critical .c-title::before { content: ""; width: 10px; height: 12px; background: var(--alert); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.v-empire .c-meta { color: var(--text-dim); font: 600 10px/1 "Kufam V", "Kufam"; letter-spacing: .08em; }
+.v-empire .c-head .tag { background: var(--ok); color: var(--ink); font: 800 10px/16px "Kufam V", "Kufam"; letter-spacing: .1em; padding: 0 10px;
+  clip-path: polygon(4.6px 0, calc(100% - 4.6px) 0, 100% 50%, calc(100% - 4.6px) 100%, 4.6px 100%, 0 50%); }
+.v-empire .c-head.sub { position: relative; left: auto; right: auto; top: auto; height: auto; margin: 0 0 10px; }
+.v-empire .c-head.sub::after { display: none; }
+.v-empire .c-big { display: flex; align-items: baseline; gap: 4px; color: var(--text-bright); font: 800 44px/1 "Kufam V", "Kufam"; }
+.v-empire .c-big b { font-weight: 800; }
+.v-empire .c-limit .c-big { color: var(--sev); }
+.v-empire .c-big small { font-size: 20px; color: var(--text-dim); }
+.v-empire .c-big em { margin-left: 8px; color: var(--text-dim); font: 700 11px/1 "Kufam V", "Kufam"; font-style: normal; letter-spacing: .08em; }
+.v-empire .c-big.mid { font-size: 28px; }
+.v-empire .c-big.money { font-size: 52px; }
+.v-empire .c-chips { display: flex; gap: 6px; margin: 8px 0 12px; }
+.v-empire .chip { background: var(--track); color: var(--text); font: 700 10px/18px "Kufam V", "Kufam"; letter-spacing: .08em; padding: 0 11px;
+  clip-path: polygon(5.2px 0, calc(100% - 5.2px) 0, 100% 50%, calc(100% - 5.2px) 100%, 5.2px 100%, 0 50%); }
+.v-empire .c-bar { margin-bottom: 8px; }
+.v-empire .c-bar i.on { background: var(--sev, var(--ok)); }
+.v-empire .c-pace { position: absolute; left: var(--pace); top: -9px; width: 9px; height: 8px; margin-left: -4.5px; background: var(--text);
+  clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.v-empire .c-line { display: flex; justify-content: space-between; align-items: center; color: var(--text-dim); font: 600 10.5px/20px "Kufam V", "Kufam"; letter-spacing: .05em; }
+.v-empire .c-line .tag { background: var(--track); color: var(--text); padding: 0 10px; line-height: 17px;
+  clip-path: polygon(4.9px 0, calc(100% - 4.9px) 0, 100% 50%, calc(100% - 4.9px) 100%, 4.9px 100%, 0 50%); }
+.v-empire .c-line.end { margin-top: 10px; color: var(--text); }
+.v-empire .c-line.end b { color: var(--text-bright); font: 800 20px/1 "Kufam V", "Kufam"; }
+.v-empire .cost-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.v-empire .plan { display: flex; gap: 10px; align-items: center; margin: 6px 0 12px; color: var(--text); font: 700 11px/1.35 "Kufam V", "Kufam"; letter-spacing: .1em; }
+.v-empire .plan small { color: var(--text-dim); font-size: 10px; }
+.v-empire .mult { border-left: 3px solid var(--red); padding-left: 9px; color: var(--text-bright); font: 800 24px/1 "Kufam V", "Kufam"; }
+/* months: six tessellated triangle cells, one per month of the plan (5 lit) */
+.v-empire .c-bar.months { width: 104px; aspect-ratio: 4.041; margin-bottom: 7px; }
+.v-empire .c-bar.months i:not(:last-of-type) { margin-right: calc(-100% / 7); }
+.v-empire .months i.on { background: var(--accent); }
+.v-empire .note { color: var(--text-dim); font: 600 10px/1.6 "Kufam V", "Kufam"; letter-spacing: .06em; }
+.v-empire .fine { color: var(--text-dim); font: 600 12px/1.45 "Kufam V", "Kufam";  /* at 11 px Kufam's i merges with its dot */ margin-bottom: 10px; }
+.v-empire .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.v-empire .duo div { border-left: 3px solid var(--red); padding-left: 10px; }
+.v-empire .duo .k { display: block; color: var(--text-dim); font: 700 10px/1.5 "Kufam V", "Kufam"; letter-spacing: .12em; }
+.v-empire .duo b { color: var(--text-bright); font: 800 26px/1 "Kufam V", "Kufam"; }
+/* the daily chart is a screen: its bars stand on the lattice, a vertex row on the baseline */
+.v-empire .bars30 { position: relative; height: 189px; gap: 3px; }   /* tall enough that the axis ends with the left column */
+.v-empire .bars30::before { content: ""; position: absolute; inset: 0; background: var(--lat);
+  -webkit-mask: var(--lat28) 0 100% / 28px 48px repeat; mask: var(--lat28) 0 100% / 28px 48px repeat; }
+.v-empire .bars30 i { position: relative; background: var(--text-dim); }
+.v-empire .bars30 i.today { background: var(--accent); }
+.v-empire .axis { display: flex; justify-content: space-between; color: var(--text-dim); font: 600 10px/1.9 "Kufam V", "Kufam"; letter-spacing: .08em; }
+.v-empire .k { color: var(--text-dim); font: 700 10px/1.9 "Kufam V", "Kufam"; letter-spacing: .1em; }
+.v-empire .m { display: grid; grid-template-columns: 92px 1fr 42px; align-items: center; gap: 8px; margin: 10px 0; }
+.v-empire .c-cache .m { grid-template-columns: 0 1fr 0; gap: 0; margin: 4px 0 10px; }
+.v-empire .m-k { color: var(--text); font: 700 11px/1 "Kufam V", "Kufam"; letter-spacing: .06em; }
+.v-empire .m-bar i.on { background: var(--accent); }
+.v-empire .m-v { color: var(--text-bright); font: 800 12px/1 "Kufam V", "Kufam"; text-align: right; }
+/* burn rate: the trace is plotted on the dense lattice; the card is a column so the plot always sits on its floor */
+.v-empire .c-burn { display: flex; flex-direction: column; }
+.v-empire .burn { display: flex; justify-content: space-between; align-items: flex-end; margin: 2px 0 8px; }
+.v-empire .rate { color: var(--text-dim); font: 700 10px/1.5 "Kufam V", "Kufam"; text-align: right; letter-spacing: .08em; }
+.v-empire .c-burn::before { content: ""; position: absolute; left: 14px; right: 14px; bottom: 12px; height: 66px; background: var(--lat);
+  -webkit-mask: var(--lat14) 0 100% / 14px 24px repeat; mask: var(--lat14) 0 100% / 14px 24px repeat; }
+.v-empire .spark { position: relative; z-index: 1; flex: none; height: 66px; margin-top: auto; }
+.v-empire .spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.v-empire .spark circle { fill: var(--accent); }
+
+
+/* ── Not in the approved figures ─────────────────────────────────────────────────────────────────────────────────────
+   The same grammar for everything else. Two plates and one ring do the work, each an elongated hexagon with 60 degree
+   ends; its corner (--c) is .2887 of its height.
+     filled   deep red with copper words: a button, an info chip. Orange, yellow, hot red or silver with black words: a state.
+     hollow   a thin line: not lit. A field to fill in, a disabled button, a step still to come.
+     ring     a 2 px orange hexagon, 2 px clear of the plate: focus.
+   Triangles: forward is "go" or critical, rising is warning, pointing down is calm. */
+.v-empire { --face: "Kufam V", "Kufam"; --fx: normal; --fw: 600; --fwb: 800; --focus: var(--accent); --gap: 12px; --page-h: 852px;
+  --hold: var(--alert);                                       /* the guard's plates: a hold stays red when the readings go silver */
+  --lift: color-mix(in srgb, var(--accent) 68%, #fff);        /* a lit plate under the pointer */
+  --fwd: polygon(0 0, 100% 50%, 0 100%); --rise: polygon(50% 0, 100% 100%, 0 100%);
+  /* a cell past the guard's cap: the same triangle, hollow, a 1.2 px wall */
+  --cap-up: polygon(evenodd, 50% 1.6px, calc(100% - .9px) 100%, .9px 100%, 50% 1.6px, 50% 4px, calc(100% - 2.98px) calc(100% - 1.2px), 2.98px calc(100% - 1.2px), 50% 4px);
+  --cap-dn: polygon(evenodd, .9px 0, calc(100% - .9px) 0, 50% calc(100% - 1.6px), .9px 0, 2.98px 1.2px, calc(100% - 2.98px) 1.2px, 50% calc(100% - 4px), 2.98px 1.2px);
+  /* the offline lamp, 14 x 12.12: the hollow hexagon with its upper right side gone */
+  --hex-open: polygon(3.5px 0, 10.5px 0, 9.63px 1.5px, 4.37px 1.5px, 1.73px 6.06px, 4.37px 10.62px, 9.63px 10.62px, 12.27px 6.06px, 14px 6.06px, 10.5px 12.12px, 3.5px 12.12px, 0 6.06px); }
+/* the plate (--c is its corner) and its hollow form (--t is the line) */
+.v-empire :is(.w-guard, .h-guard b, .s-hold, .c-sev, .d-msg, .nm-chip:not([data-step="next"]), .nm-help > b),
+.v-empire :is(.nm-btn, .nm-seg button, .nm-update)::before {
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% 50%, calc(100% - var(--c)) 100%, var(--c) 100%, 0 50%); }
+.v-empire :is(.nm-btn, .nm-seg button, .d-btn):disabled::before, .v-empire .nm-chip[data-step="next"]::before, .v-empire .nm-toggle .box::before {
+  clip-path: polygon(evenodd, var(--c) 0, calc(100% - var(--c)) 0, 100% 50%, calc(100% - var(--c)) 100%, var(--c) 100%, 0 50%, var(--c) 0,
+    calc(var(--c) + .577 * var(--t)) var(--t), calc(1.155 * var(--t)) 50%, calc(var(--c) + .577 * var(--t)) calc(100% - var(--t)),
+    calc(100% - var(--c) - .577 * var(--t)) calc(100% - var(--t)), calc(100% - 1.155 * var(--t)) 50%, calc(100% - var(--c) - .577 * var(--t)) var(--t), calc(var(--c) + .577 * var(--t)) var(--t)); }
+
+/* ── Status lamps: which of the six triangles are lit tells the state (sectors clockwise from the top) ── */
+.v-empire :is(.st-loading, .s-loading) { --stale: var(--text-dim); }
+.v-empire .st-paused .w-status::before { background: conic-gradient(from -30deg, var(--track) 0 60deg, var(--accent) 0 180deg, var(--track) 0 240deg, var(--accent) 0); }
+.v-empire .w:is(.st-rate_limited, .st-loading) .w-status::before, .v-empire .s:is(.s-limited, .s-loading) .s-lamp { clip-path: none;
+  -webkit-mask: var(--flower) center / 100% 100% no-repeat; mask: var(--flower) center / 100% 100% no-repeat; }
+.v-empire .w.st-rate_limited .w-status::before, .v-empire .s.s-limited .s-lamp { background: conic-gradient(from -30deg, var(--track) 0 120deg, var(--stale) 0 300deg, var(--track) 0); }
+.v-empire .w.st-loading .w-status::before, .v-empire .s.s-loading .s-lamp { background: conic-gradient(from -30deg, var(--stale) 0 60deg, var(--track) 0); }
+.v-empire .w.st-offline .w-status::before, .v-empire .s.s-offline .s-lamp { clip-path: var(--hex-open); }
+
+/* ── Floating widget ── */
+.v-empire .w-age:empty { display: none; }
+/* not live: a warning or critical row keeps its word, lamp and plate, all in silver, its number black on the plate */
+.v-empire .w.is-stale { --warn: var(--stale); --alert: var(--stale); } .v-empire .w.is-stale .sev-critical .w-pct { color: var(--ink); }
+/* at 1x the digits would cover the plate's top line: the plate starts higher, so a whole pixel of it shows above them */
+@media (max-resolution: 1.2dppx) { .v-empire .sev-critical .w-pct { margin-top: -1.5px; padding-top: 1.5px; } }
+.v-empire .w-msg.is-long { letter-spacing: .02em; padding: 0 8px; }
+/* a message too long for one line breaks at its dot: the plate and the widget are 14 px taller, and the lattice moves with the rows */
+.v-empire .w-msg.is-two { padding: 3px 8px; line-height: 12px; letter-spacing: 0; clip-path: polygon(4.6px 0, calc(100% - 4.6px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 4.6px) 100%, 4.6px 100%, 0 calc(100% - 8px), 0 8px); }
+.v-empire .w.is-stale:has(.w-msg.is-two) .fx1::before { -webkit-mask-position: 19.05px 21.64px; mask-position: 19.05px 21.64px; }
+.v-empire .w-chip { white-space: nowrap; }
+/* a row whose word leaves little room is set tight (empire.py, fit) */
+.v-empire .w-row.is-tight { column-gap: 4px; }
+.v-empire .is-tight .w-chip { padding: 0 6px; letter-spacing: .04em; }
+.v-empire .is-tight .w-reset { letter-spacing: 0; }
+.v-empire .is-tight .w-pct { min-width: 0; } .v-empire .sev-critical.is-tight .w-pct { padding-inline: 6px 5px; }
+/* loading: the frame is not powered yet, its name is lit first */
+.v-empire .st-loading .w-title { color: var(--text-bright); }
+/* not live but with no message (rate limited, loading): the rows have not moved, so the lattice has not either */
+.v-empire .w.is-stale:not(.is-hover, :has(.w-msg)) .fx1::before { -webkit-mask-position: 19.05px 4.97px; mask-position: 19.05px 4.97px; }
+/* the guard: its plate takes the age's place. While it holds on a live link, the lamp stands without its word; on one that is not
+   live the word stays and HOLD gives up its time (empire.py, guard_word) */
+.v-empire .w-guard { --c: 4.33px; height: 15px; margin-top: 4px; background: var(--track); color: var(--text); font: 800 10px/17px "Kufam V", "Kufam"; letter-spacing: .06em;
+  padding: 0 8px; white-space: nowrap; }
+.v-empire .is-armed:not(.is-stale) .w-age, .v-empire .is-holding .w-age, .v-empire .is-armed.is-stale .w-guard { display: none; }
+.v-empire .w.is-holding .w-guard { background: var(--hold); color: var(--ink); } .v-empire .w.is-holding.st-live:not(.is-hover) .w-status { gap: 0; font-size: 0; }
+
+/* ── Hover card: 62 px a row, the lattice pitched to a third of that: a line under the label, under the gauge and between rows ── */
+.v-empire .w.is-hover .fx1::before { -webkit-mask: var(--latw) 4.78px 5.04px / 23.87px 41.33px repeat; mask: var(--latw) 4.78px 5.04px / 23.87px 41.33px repeat; }
+.v-empire .w.is-hover.is-stale .fx1::before { -webkit-mask-position: 4.78px 30.04px; mask-position: 4.78px 30.04px; }
+.v-empire .h-item { height: 54px; }
+.v-empire .h-item .w-row { margin-bottom: 0; }
+.v-empire .h-info { padding-top: 5px; font: 600 10px/13px "Kufam V", "Kufam"; letter-spacing: .04em; color: var(--text-dim); }
+.v-empire .h-info span { padding: 0 3px; margin: 0 -3px; background: var(--bg); }
+.v-empire .h-pace.is-ahead { color: var(--text); } .v-empire .is-stale :is(.h-info, .h-pace) { color: var(--stale); }
+/* the gauges the guard watches end in hollow cells, from the cap on: here only, and only on a live link (empire.py) */
+.v-empire .w-bar i.cap { background: var(--red); } .v-empire .w-bar i.cap:nth-of-type(odd) { clip-path: var(--cap-up); } .v-empire .w-bar i.cap:nth-of-type(even) { clip-path: var(--cap-dn); }
+/* the card says the guard in full at its foot, on a black bar under a rail as the head is; so its head keeps status and age */
+.v-empire .w.is-hover .w-guard { display: none; } .v-empire .w.is-hover .w-age:not(:empty) { display: block; }
+.v-empire .h-guard { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; margin: 13px -10px -11px; padding: 8px 10px 8px; border-top: 2px solid var(--red); background: var(--bg);
+  font: 600 10px/14px "Kufam V", "Kufam"; letter-spacing: .04em; color: var(--text); }
+.v-empire .h-guard b { --c: 4.33px; height: 15px; margin-right: auto; padding: 0 9px; background: var(--track); font: 800 10px/17px "Kufam V", "Kufam"; letter-spacing: .08em; }
+.v-empire .h-guard span { position: relative; top: 2px; }
+.v-empire .h-guard.is-holding b { background: var(--hold); color: var(--ink); }
+.v-empire .is-stale .h-guard { border-top-color: var(--deep); color: var(--stale); }
+
+/* ── Strip: every part keeps its place and the marks take free room, so no state and no guard changes its width. The row's lamp
+   stands right of its gauge; a critical value is knocked out of a hot-red plate drawn in the gaps round it ── */
+.v-empire .s-item:is(.sev-warning, .sev-critical) .s-v { color: var(--sev); } .v-empire .s-item:is(.sev-warning, .sev-critical) .s-bar i.on { background: var(--sev); }
+.v-empire .s-item:is(.sev-warning, .sev-critical)::after { content: ""; position: absolute; left: 45px; bottom: 0; width: 9px; height: 8px; background: var(--warn); clip-path: var(--rise); }
+.v-empire .s-item.sev-critical::after { left: 46px; width: 7px; background: var(--alert); clip-path: var(--fwd); }
+.v-empire .s-item.sev-critical .s-v { position: relative; top: 1px; color: var(--ink); isolation: isolate; }
+.v-empire .s-item.sev-critical .s-v::before { content: ""; position: absolute; z-index: -1; left: -3.5px; right: -4px; top: -2px; height: 14.5px; background: var(--alert);
+  clip-path: polygon(4.2px 0, calc(100% - 4.2px) 0, 100% 50%, calc(100% - 4.2px) 100%, 4.2px 100%, 0 50%); }
+/* paused: with no word beside it, the lamp leaves its top and bottom triangles out, so two pairs stand apart */
+.v-empire .s-paused .s-lamp { background: conic-gradient(from -30deg, transparent 0 60deg, var(--accent) 0 180deg, transparent 0 240deg, var(--accent) 0); }
+/* not live: the blade powers down to deep red, the readings and the lamp go silver */
+.v-empire .s:is(.s-stale, .s-offline, .s-limited, .s-loading) { background: var(--deep); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale); }
+.v-empire .s:is(.s-stale, .s-offline, .s-limited, .s-loading) .s-k { color: var(--stale); }
+.v-empire .s:is(.s-stale, .s-offline) .s-lamp { background: var(--stale); -webkit-mask: none; mask: none; } .v-empire .s.s-stale .s-lamp { clip-path: var(--hex-hollow); }
+/* the guard's hold takes the lamp's place and its size: a solid red hexagon with a black bar, and no word */
+.v-empire .s.is-holding .s-lamp { display: none; }
+.v-empire .s-hold { --c: 3.5px; flex: none; width: 14px; height: 12.12px; background: var(--hold); font-size: 0; }
+.v-empire .s-hold::before { content: ""; position: absolute; left: 3px; top: 5.06px; width: 8px; height: 2px; background: var(--ink); }
+
+/* ── Dashboard: a limit card's word on a plate after its title; a critical number knocked out of a plate ── */
+.v-empire .c-sev { --c: 4.33px; order: 1; margin: -2px auto 0 9px; height: 15px; background: var(--sev); color: var(--ink); font: 800 10px/17px "Kufam V", "Kufam"; letter-spacing: .08em; padding: 0 9px; }
+.v-empire .c-head:has(.c-sev) .c-meta { order: 2; }
+.v-empire .c-limit.sev-critical .c-big { position: relative; isolation: isolate; width: max-content; padding: 0 15px; }
+.v-empire .c-limit.sev-critical .c-big::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: -1.5px; height: 38px; background: var(--sev);
+  clip-path: polygon(10.97px 0, calc(100% - 10.97px) 0, 100% 50%, calc(100% - 10.97px) 100%, 10.97px 100%, 0 50%); }
+.v-empire .c-limit.sev-critical .c-big, .v-empire .c-limit.sev-critical .c-big :is(small, em) { color: var(--ink); }
+/* a verdict longer than the approved ones draws its line closer; the forecast of a limit that will run out is lit */
+.v-empire .c-limit:is(.sev-warning, .sev-critical) .c-line { letter-spacing: 0; white-space: nowrap; } .v-empire .c-limit:is(.sev-warning, .sev-critical) .c-line .tag { padding: 0 7px; }
+.v-empire .c-limit:is(.sev-warning, .sev-critical) .c-line:last-child { color: var(--text); }
+.v-empire .board .fx { position: absolute; display: block; }
+/* stale: only what is old goes grey, the limits, and there the whole card does. Its black screen becomes a dull grey plate
+   (--old), every line, word, lit cell and mark on it turns silver, an unlit cell is the plate seen through the gauge's black,
+   and an info plate goes black. The window, the nav and the other cards stay lit */
+.v-empire { --old: color-mix(in srgb, var(--stale) 25%, var(--surface)); }
+.v-empire .dash.is-old { --msg-h: 30px; }
+.v-empire .is-old :is(.d-link, .d-age, .d-health b.stale, .d-health b.offline, .d-health div:nth-of-type(2) b) { color: var(--stale); }
+.v-empire .is-old .d-link .lamp { -webkit-mask: none; mask: none; clip-path: var(--hex-hollow); width: 14px; height: 12.12px; background: var(--stale); }
+.v-empire .is-old .c-limit { --surface: var(--old); --track: var(--old); --red: var(--stale); --deep: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
+  --accent: var(--stale); --text: var(--stale); --text-dim: var(--stale); --text-bright: var(--stale); }
+.v-empire .is-old .c-limit :is(.chip, .c-line .tag) { background: var(--bg); }
+.v-empire .d-msg { --c: 5.77px; height: 20px; background: var(--stale); color: var(--ink); font: 800 11px/22px "Kufam V", "Kufam"; letter-spacing: .1em; text-align: center; }
+
+/* ── Controls (nm-*): the plate is ::before and the focus ring ::after, so the ring is never cut by the plate's own clip ── */
+.v-empire :is(.nm-btn, .nm-seg button) { --c: 7.5px; --t: 1.2px; --plate: var(--track); position: relative; isolation: isolate; height: 26px; padding: 1px 17px 0; border: 0; background: none;
+  color: var(--text); font: 800 11px/1 var(--face); letter-spacing: .12em; }
+.v-empire :is(.nm-btn, .nm-seg button)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--plate); }
+.v-empire :is(.nm-btn, .nm-seg button):is(:hover, .is-hover) { --plate: var(--deep); color: var(--text-bright); }
+.v-empire :is(.nm-btn.solid, .nm-seg button.on) { --plate: var(--accent); background: none; color: var(--ink); }
+.v-empire .nm-btn.solid:is(:hover, .is-hover) { --plate: var(--lift); background: none; color: var(--ink); }
+.v-empire :is(.nm-btn, .nm-btn.solid, .nm-seg button):is(:active, .is-down) { --plate: var(--text-dim); background: none; color: var(--ink); }
+/* disabled: the plate is not lit, only its line stays; the words keep their tone */
+.v-empire :is(.nm-btn, .nm-btn.solid, .nm-seg button, .d-btn):disabled { --plate: var(--deep); border: 0; background: none; color: var(--text-dim); }
+.v-empire .d-btn { --t: 1.2px; } .v-empire .d-btn:is(:focus-visible, .is-focus, :disabled) { --c: 7px; position: relative; isolation: isolate; clip-path: none; background: none; }
+.v-empire .d-btn:is(:focus-visible, .is-focus, :disabled)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--track); }
+.v-empire .d-btn:is(:focus-visible, .is-focus)::before { clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); } .v-empire .d-btn:disabled::before { background: var(--deep); }
+.v-empire .d-btn:is(:hover, .is-hover):enabled { filter: none; background: var(--deep); color: var(--text-bright); } .v-empire .d-btn:is(:active, .is-down):enabled { filter: none; background: var(--text-dim); color: var(--ink); }
+/* focus: the ring follows the plate, 2 px wide, 2 px clear of it */
+.v-empire :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button, .nm-input, .nm-select):is(:focus-visible, .is-focus), .v-empire .nm-toggle.is-focus .box { outline: 0; }
+.v-empire :is(.nm-btn, .nm-seg button, .d-btn):is(:focus-visible, .is-focus)::after { content: ""; position: absolute; inset: -4px -4.62px; background: var(--focus); pointer-events: none;
+  --r: calc(var(--c) + 2.31px); clip-path: polygon(evenodd, var(--r) 0, calc(100% - var(--r)) 0, 100% 50%, calc(100% - var(--r)) 100%, var(--r) 100%, 0 50%, var(--r) 0,
+    calc(var(--r) + 1.155px) 2px, 2.31px 50%, calc(var(--r) + 1.155px) calc(100% - 2px), calc(100% - var(--r) - 1.155px) calc(100% - 2px), calc(100% - 2.31px) 50%, calc(100% - var(--r) - 1.155px) 2px, calc(var(--r) + 1.155px) 2px); }
+.v-empire .nm-seg button:is(:focus-visible, .is-focus) { z-index: 1; }
+/* the accent triangles tile, so their ring runs inside, along their own sides */
+.v-empire .d-accent button { position: relative; }
+.v-empire .d-accent button:is(:hover, .is-hover) { filter: none; background: var(--deep); color: var(--text-bright); } .v-empire .d-accent button:is(:active, .is-down) { filter: none; background: var(--text-dim); color: var(--ink); }
+.v-empire .d-accent button.on { background: var(--accent); color: var(--ink); } .v-empire .d-accent button.on:is(:hover, .is-hover) { background: var(--lift); }
+.v-empire .d-accent button:is(:focus-visible, .is-focus)::after { content: ""; position: absolute; inset: 0; background: var(--focus); } .v-empire .d-accent button.on:is(:focus-visible, .is-focus)::after { background: var(--ink); }
+.v-empire .d-accent button:nth-child(odd)::after { clip-path: polygon(evenodd, 50% 1.6px, calc(100% - .9px) 100%, .9px 100%, 50% 1.6px, 50% 5.6px, calc(100% - 4.36px) calc(100% - 2px), 4.36px calc(100% - 2px), 50% 5.6px); }
+.v-empire .d-accent button:nth-child(even)::after { clip-path: polygon(evenodd, .9px 0, calc(100% - .9px) 0, 50% calc(100% - 1.6px), .9px 0, 4.36px 2px, calc(100% - 4.36px) 2px, 50% calc(100% - 5.6px), 4.36px 2px); }
+.v-empire .nm-seg { gap: 3px; } .v-empire .c-head .nm-seg button { --c: 5.2px; height: 18px; padding: 1px 12px 0; font-size: 10px; letter-spacing: .08em; }
+.v-empire .nm-actions { gap: 8px 6px; } .v-empire .nm-toolbar-k { color: var(--text-dim); }
+
+/* fields: a hollow plate, drawn with four corner gradients so an input needs no extra element. --line is its colour, --t its width */
+.v-empire :is(.nm-input, .nm-select) { --c: 8.08px; --line: var(--border); --t: 1.2px; --d: calc(7px + var(--t)); height: 28px; padding: 1px 14px 0; border: 0; box-shadow: none; appearance: none;
+  color: var(--text-bright); font: 800 13px/1 var(--face); letter-spacing: .02em;
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% 50%, calc(100% - var(--c)) 100%, var(--c) 100%, 0 50%);
+  background: var(--mark, linear-gradient(transparent, transparent)) right 13px center / 9px 8px no-repeat,
+    linear-gradient(120deg, var(--line) var(--d), transparent calc(var(--d) + .4px)) 0 0 / 50% 50% no-repeat, linear-gradient(60deg, var(--line) var(--d), transparent calc(var(--d) + .4px)) 0 100% / 50% 50% no-repeat,
+    linear-gradient(240deg, var(--line) var(--d), transparent calc(var(--d) + .4px)) 100% 0 / 50% 50% no-repeat, linear-gradient(300deg, var(--line) var(--d), transparent calc(var(--d) + .4px)) 100% 100% / 50% 50% no-repeat,
+    linear-gradient(var(--line) var(--t), transparent 0, transparent calc(100% - var(--t)), var(--line) 0), var(--bg); }
+.v-empire .nm-select { --mark: conic-gradient(from -30deg at 50% 100%, var(--text) 60deg, transparent 0); }
+.v-empire .nm-input::-webkit-calendar-picker-indicator { width: 9px; height: 8px; margin: 0 -1px 0 4px; padding: 0; background: var(--text); clip-path: polygon(0 0, 100% 0, 50% 100%); cursor: pointer; }
+.v-empire :is(.nm-input, .nm-select):hover { --line: var(--text); }
+.v-empire :is(.nm-input, .nm-select)[aria-invalid] { --line: var(--alert); --t: 2.4px; border: 0; box-shadow: none; }
+.v-empire :is(.nm-input, .nm-select):is(:focus-visible, .is-focus) { --line: var(--focus); --t: 2.4px; }
+.v-empire :is(.nm-input, .nm-select):disabled { --line: var(--deep); --mark: none; color: var(--text-dim); }
+.v-empire .nm-input { text-align: right; } .v-empire .nm-input::-webkit-inner-spin-button { appearance: none; margin: 0; } .v-empire .nm-input:is(.is-text, .is-time) { text-align: left; }
+
+/* toggles: a triangle on a plate. On: the plate is lit, the triangle black, forward, at the right. Off: the plate is hollow, the
+   triangle copper, backward, at the left. Disabled: hollow both ways, so the triangle's side and the word tell */
+.v-empire .nm-row-set { padding: 9px 0; } .v-empire .nm-row-set .t { letter-spacing: .1em; }
+.v-empire .nm-toggle .box { --c: 5.2px; --t: 1.4px; --line: var(--border-dim); width: 42px; height: 18px; border: 0; background: none; }
+.v-empire .nm-toggle { position: relative; } .v-empire .nm-toggle .box::before { content: ""; position: absolute; inset: 0; background: var(--line); }
+.v-empire .nm-toggle .box::after { top: 4px; left: 8px; width: 9px; height: 10px; background: var(--text-dim); clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+.v-empire .nm-toggle input:checked:enabled + .box { --line: var(--accent); } .v-empire .nm-toggle input:checked + .box::after { left: 25px; background: var(--ink); clip-path: var(--fwd); }
+.v-empire .nm-toggle input:checked:enabled + .box::before { clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% 50%, calc(100% - var(--c)) 100%, var(--c) 100%, 0 50%); }
+.v-empire .nm-toggle input:disabled + .box { --line: var(--border-dim); } .v-empire .nm-toggle input:disabled + .box::after { background: var(--border-dim); }
+.v-empire .nm-toggle .lbl { min-width: 28px; letter-spacing: .1em; } .v-empire .nm-toggle input:checked ~ .lbl { color: var(--accent); } .v-empire .nm-toggle input:disabled ~ .lbl { color: var(--text-dim); }
+/* a focused toggle: the plate's ring, 2 px wide and 2 px clear of it. The box is full (its plate and its triangle), so the label draws it */
+.v-empire .nm-toggle:is(.is-focus, :has(input:focus-visible))::before { content: ""; position: absolute; left: -4.62px; top: calc(50% - 13px); width: 51.24px; height: 26px; background: var(--focus); pointer-events: none;
+  clip-path: polygon(evenodd, 7.51px 0, 43.73px 0, 51.24px 13px, 43.73px 26px, 7.51px 26px, 0 13px, 7.51px 0, 8.66px 2px, 2.31px 13px, 8.66px 24px, 42.58px 24px, 48.93px 13px, 42.58px 2px, 8.66px 2px); }
+
+/* chips */
+.v-empire .nm-chip { --c: 5.2px; height: 18px; padding: 0 11px; border: 0; background: var(--track); color: var(--text); font: 800 10px/20px var(--face); letter-spacing: .08em; }
+.v-empire .nm-chip.is-ok { color: var(--accent); }
+.v-empire :is(.nm-chip.solid, .nm-chip[data-step="now"]) { background: var(--accent); color: var(--ink); } .v-empire .nm-chip.is-warn { background: var(--warn); color: var(--ink); } .v-empire .nm-chip.is-crit { background: var(--alert); color: var(--ink); }
+.v-empire .nm-chip[data-step="next"] { --t: 1.2px; position: relative; isolation: isolate; background: none; color: var(--text-dim); }
+.v-empire .nm-chip[data-step="next"]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--deep); }
+.v-empire .nm-chips { gap: 6px; }
+/* a warning level and its x: two plates that meet along a 60 degree gap */
+.v-empire .nm-tchip { border: 0; height: 26px; } .v-empire .nm-tchip b { padding: 1px 15px 0 14px; background: var(--track); color: var(--text-bright); font: 800 14px/26px var(--face); clip-path: polygon(7.5px 0, 100% 0, calc(100% - 7.5px) 50%, 100% 100%, 7.5px 100%, 0 50%); }
+.v-empire .nm-tchip button { width: 30px; margin-left: -5.2px; border: 0; padding: 0; background: var(--track); color: var(--text); font: 800 14px/1 var(--face); clip-path: polygon(7.5px 0, calc(100% - 7.5px) 0, 100% 50%, calc(100% - 7.5px) 100%, 7.5px 100%, 0 50%); }
+.v-empire .nm-tchip button:is(:hover, .is-hover) { background: var(--deep); color: var(--text-bright); }
+
+/* table: today is the selected plate of the nav, across the row */
+.v-empire .nm-table { border-collapse: separate; border-spacing: 0; font: 600 12px/1.2 var(--face); }
+.v-empire .nm-table th { padding: 1px 12px 6px 0; border-bottom: 1.5px solid var(--red); font: 700 10px/1.2 var(--face); letter-spacing: .08em; color: var(--text-dim); }
+.v-empire .nm-table td { padding: 6px 12px 4px 0; border-bottom: 1px solid var(--track); } .v-empire .nm-table :is(th, td):first-child { padding-left: 12px; }
+.v-empire .nm-table .r { padding-right: 12px; } .v-empire .nm-table .lead { letter-spacing: .04em; } .v-empire .nm-table td.v { font-size: 14px; color: var(--text-bright); }
+.v-empire .nm-table .is-today td { background: var(--track); color: var(--text); border-bottom-color: transparent; background-clip: padding-box; } .v-empire .nm-table .is-today :is(.lead, .v) { color: var(--accent); }
+.v-empire .nm-table .is-today .lead { padding-left: 12px; box-shadow: none; clip-path: polygon(7px 0, 101% 0, 101% 100%, 7px 100%, 0 50%); } .v-empire .nm-table .is-today td:last-child { clip-path: polygon(-1px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, -1px 100%); }
+.v-empire .nm-kv { padding: 7px 0 5px; font: 600 11px/1.2 var(--face); letter-spacing: .06em; } .v-empire .nm-kv b { color: var(--text-bright); font: 800 12px/1.2 var(--face); letter-spacing: 0; }
+
+/* words, numbers, messages */
+.v-empire .nm-note { margin-top: 10px; } .v-empire .nm-status { letter-spacing: .08em; }
+.v-empire .nm-stats { gap: 12px 10px; } .v-empire .nm-stat { padding-left: 10px; border-left: 3px solid var(--red); } .v-empire .nm-stat-k { font: 700 10px/1.3 var(--face); letter-spacing: .1em; }
+.v-empire .nm-stat-s { font-size: 11px; letter-spacing: .04em; }
+.v-empire .nm-callout { position: relative; padding: 9px 12px 7px 13px; border: 0; border-left: 3px solid var(--red); background: var(--surface-alt); color: var(--text); }
+.v-empire .nm-callout.is-warn { padding-left: 34px; border-left-color: var(--warn); }
+.v-empire .nm-callout.is-warn::before { content: ""; position: absolute; left: 11px; top: 12px; width: 13px; height: 11px; background: var(--warn); clip-path: var(--rise); }
+.v-empire :is(.nm-error, .nm-err) { position: relative; padding: 9px 12px 7px 34px; border: 0; color: var(--text-bright); font: 800 12px/1.4 var(--face); }
+.v-empire .nm-error { background: var(--surface-alt); border-left: 3px solid var(--alert); } .v-empire .nm-err { padding: 5px 0 2px 18px; }
+.v-empire :is(.nm-error, .nm-err)::before { content: ""; position: absolute; left: 12px; top: 11px; width: 10px; height: 12px; background: var(--alert); clip-path: var(--fwd); } .v-empire .nm-err::before { left: 2px; top: 7px; }
+/* the banner: the strip's blade, lit orange: solid points, 1.5 px rails, a black field */
+.v-empire .nm-update { --c: 15px; position: relative; isolation: isolate; padding: 11px 30px 10px; border: 0; background: none; }
+.v-empire .nm-update::before { content: ""; position: absolute; z-index: -2; inset: 0; background: var(--accent); }
+.v-empire .nm-update::after { content: ""; position: absolute; z-index: -1; inset: 1.5px 16px; background: var(--bg); }
+.v-empire .nm-update-t b { font-weight: 800; letter-spacing: .1em; color: var(--text-bright); }
+/* the download: the limit card's gauge, at most 23 px tall */
+.v-empire .nm-cells { height: auto; max-width: 430px; aspect-ratio: 19.05; gap: 0; background: var(--bg); } .v-empire .nm-cells i { margin-right: calc(-100% / 33); }
+.v-empire .nm-cells i:last-child { margin-right: 0; } .v-empire .nm-cells i:nth-child(odd) { clip-path: var(--tri-up); } .v-empire .nm-cells i:nth-child(even) { clip-path: var(--tri-dn); }
+.v-empire .nm-verdict { gap: 6px; margin: 10px 0; } .v-empire .nm-story { margin: 7px 0 4px; }
+/* the sign-in help: the widget's silver message plate over its steps */
+.v-empire .nm-help { gap: 9px; padding: 0 0 0 13px; border: 0; border-left: 3px solid var(--stale); }
+.v-empire .nm-help > b { --c: 5.2px; align-self: flex-start; height: 18px; padding: 0 12px; background: var(--stale); color: var(--ink); font: 800 10px/20px var(--face); letter-spacing: .1em; }
+.v-empire .nm-help code { background: var(--track); color: var(--text-bright); }
+
+/* ── Charts: hexagon cells on a ramp from an unlit one to full orange; bars in copper on the lattice, today in orange ── */
+.v-empire :is(.board, .dash.is-page) { --chart-mark: var(--accent); --chart-hot: var(--accent); --chart-text: var(--text-dim); }
+.v-empire .mon-cell { --hx: 28.9%; clip-path: polygon(var(--hx) 0, calc(100% - var(--hx)) 0, 100% 50%, calc(100% - var(--hx)) 100%, var(--hx) 100%, 0 50%); } .v-empire .mon-matrix .mon-cell { --hx: 22%; }
+.v-empire .mon-cell.mon-l0 { fill: color-mix(in srgb, var(--track) 45%, var(--bg)); }
+.v-empire .mon-l1 { fill-opacity: .36; } .v-empire .mon-l2 { fill-opacity: .56; } .v-empire .mon-l3 { fill-opacity: .78; }
+.v-empire .mon-cell.is-today { clip-path: none; stroke: var(--text-bright); stroke-width: 1.5; }
+.v-empire .mon-columns .mon-mark { fill: var(--text-dim); } .v-empire .mon-track { fill: none; }
+.v-empire .nm-daily { position: relative; } .v-empire .nm-daily::before { content: ""; position: absolute; left: 0; right: 68px; top: 4px; bottom: 18px; background: var(--lat);
+  -webkit-mask: var(--lat28) 0 100% / 28px 48px repeat; mask: var(--lat28) 0 100% / 28px 48px repeat; }
+.v-empire .nm-daily .mon-chart { position: relative; }
+.v-empire .mon-now { stroke: var(--text-bright); stroke-width: 1.5; stroke-dasharray: 7 3; filter: drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000); }
+.v-empire .mon-t { font: 600 11px/1 var(--face); } .v-empire .mon-t.is-strong { font-weight: 800; fill: var(--text-bright); }
+
+/* ── No plate (Transparent): the lattice and the screen go. The head stays a solid bar, each row sits on a black screen of its
+   own with cut corners, and the desktop shows between them ── */
+.v-empire .w.is-clear { background: none; clip-path: none; }
+.v-empire .w.is-clear .fx1 { bottom: auto; height: 22px; clip-path: polygon(5.3px 0, calc(100% - 5.3px) 0, 100% 9.1px, 100% 100%, 0 100%, 0 9.1px); }
+.v-empire .w.is-clear .fx1::before { display: none; }
+.v-empire .w.is-clear .fx4 { display: block; inset: 0; background: var(--red); clip-path: polygon(evenodd, 9px 0, calc(100% - 9px) 0, 100% 15.6px,
+    100% calc(100% - 15.6px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 15.6px), 0 15.6px, 9px 0,
+    7.3px 7px, 2px 16.1px, 2px calc(100% - 18.1px), 7.3px calc(100% - 9px), calc(100% - 7.3px) calc(100% - 9px), calc(100% - 2px) calc(100% - 18.1px),
+    calc(100% - 2px) 16.1px, calc(100% - 7.3px) 7px, 7.3px 7px); }
+.v-empire .w.is-clear.is-stale .fx4 { background: var(--deep); }
+.v-empire .w.is-clear .w-row { position: relative; isolation: isolate; }
+.v-empire .w.is-clear .w-row::before { content: ""; position: absolute; z-index: -1; inset: -4.5px -6px -2px; background: var(--bg);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 6.93px, 100% calc(100% - 6.93px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 6.93px), 0 6.93px); }
+.v-empire .s.is-clear { background: none; clip-path: none; } .v-empire .s.is-clear .fx1 { display: none; }
+.v-empire .s.is-clear .fx2 { display: block; inset: 0; background: var(--red); clip-path: polygon(evenodd, 9.2px 0, calc(100% - 9.2px) 0, 100% 50%,
+    calc(100% - 9.2px) 100%, 9.2px 100%, 0 50%, 9.2px 0, 10px 1.5px, 10px calc(100% - 1.5px), calc(100% - 10px) calc(100% - 1.5px), calc(100% - 10px) 1.5px, 10px 1.5px); }
+.v-empire .s.is-clear:is(.s-stale, .s-offline, .s-limited, .s-loading) .fx2 { background: var(--deep); }
+.v-empire .s.is-clear .s-item { isolation: isolate; }
+.v-empire .s.is-clear .s-item::before { content: ""; position: absolute; z-index: -2; inset: -2px -4px; background: var(--bg); clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 5.2px, 100% calc(100% - 5.2px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 5.2px), 0 5.2px); }
+.v-empire .s.is-clear .s-item:is(.sev-warning, .sev-critical)::before { min-width: 60px; }   /* one digit: the screen reaches past the row's lamp */
+.v-empire .s.is-clear::after { content: ""; position: absolute; right: 11px; top: 6.5px; width: 22px; height: 19px; background: var(--bg); clip-path: polygon(5.5px 0, calc(100% - 5.5px) 0, 100% 50%, calc(100% - 5.5px) 100%, 5.5px 100%, 0 50%); }
+
+/* the board's last lines: what no sample state shows (empire.py) */
+.v-empire .fit { display: grid; grid-template-columns: repeat(3, 300px); justify-content: space-between; gap: 22px 0; padding: 10px 14px; } .v-empire .fit .tb { width: 300px; } .v-empire .fit .tb + p { margin-top: 18px; } .v-empire .fit p { margin-bottom: 8px; font: 700 10px/1 var(--face); letter-spacing: .08em; color: var(--text-dim); }

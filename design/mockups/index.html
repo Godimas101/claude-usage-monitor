@@ -17,7 +17,7 @@
     --rule-2: #c3c9d2;
     --chip: #e3e7ed;
     --link: #2b4f8c;
-    --wrap: 1480px;
+    --wrap: 1680px;
     --gutter: 40px;
     --radius: 10px;
     --sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
@@ -56,7 +56,7 @@
   table.matrix thead th { border-top: 0; padding-top: 0; font-size: 17px; font-weight: 600; }
   table.matrix thead small { display: block; margin-top: 2px; font: 400 12px var(--mono); color: var(--ink-3); }
   table.matrix tbody th { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); padding-top: 12px; }
-  table.matrix img { display: block; height: auto; border: 1px solid var(--rule-2); border-radius: 6px; }
+  table.matrix img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule-2); border-radius: 6px; }
 
   /* decisions */
   .decisions { font-size: 15px; color: var(--ink-2); padding-left: 22px; }
@@ -79,6 +79,10 @@
   .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 20px; }
   figure { margin: 0; width: fit-content; max-width: 100%; }
   figure img { display: block; height: auto; max-width: 100%; border-radius: 8px; border: 1px solid var(--rule-2); }
+  iframe { display: block; box-sizing: content-box; max-width: calc(100% - 2px); border: 1px solid var(--rule-2); border-radius: 8px; background: #0d0d0f; }
+  /* a live frame keeps its width, so its figures stay where they are: in a narrow window its box scrolls sideways */
+  .frame { overflow-x: auto; border: 1px solid var(--rule-2); border-radius: 8px; background: #0d0d0f; }
+  .frame iframe { max-width: none; border: 0; border-radius: 0; }
   figcaption { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--ink-3); max-width: 76ch; }
 
   /* colophon */
@@ -96,14 +100,15 @@
 <header class="masthead">
   <div class="wrap">
     <p class="kicker">Claude Usage Monitor · design board</p>
-    <h1>Three themes for the floating widget, taskbar strip, tray icon and dashboard</h1>
-    <p class="lede">Each theme opens with its concept and notes, then shows real-size captures (1x) followed by zooms. Sample values follow the brief: session 13% (resets 7:39 PM, 31% of the 5 h window gone), weekly 2%, and $1,659 API-equivalent against a $100 Max 5x plan, 16.6x. Money figures are labelled API-equivalent at list prices.</p>
+    <h1>Four themes for the floating widget, taskbar strip, tray icon and dashboard</h1>
+    <p class="lede">Each theme opens with its concept and notes, then shows real-size captures (1x) followed by zooms. Sample values follow the brief: session 13% (resets 7:39 PM, 31% of the 5 h window gone), weekly 2%, and $1,659 API-equivalent against a $100 Max 5x plan, 16.6x. Money figures are labelled API-equivalent at list prices. Starbase came later: its figures are live, not captures, and its dashboard has invented numbers of its own.</p>
     <nav class="toc" aria-label="Sections">
       <a href="#compare">Side by side</a>
       <a href="#decisions">Decisions</a>
       <a href="#nostromo">Nostromo</a>
       <a href="#night_city">Night City</a>
       <a href="#gates">Gates</a>
+      <a href="#starbase">Starbase</a>
     </nav>
   </div>
 </header>
@@ -115,13 +120,14 @@
     <p class="h-sec">Side by side</p>
     <div class="panel">
       <table class="matrix">
-        <colgroup><col style="width:132px"><col><col><col></colgroup>
+        <colgroup><col style="width:120px"><col><col><col><col></colgroup>
         <thead>
           <tr>
             <th scope="col"></th>
             <th scope="col">Nostromo<small>nostromo</small></th>
             <th scope="col">Night City<small>night_city</small></th>
             <th scope="col">Gates<small>gates</small></th>
+            <th scope="col">Starbase<small>starbase</small></th>
           </tr>
         </thead>
         <tbody>
@@ -130,66 +136,77 @@
             <td>The shipped amber-on-CRT identity, sharpened.</td>
             <td>A chamfered in-game HUD in salmon, cyan and signal yellow.</td>
             <td>A Windows Quick Settings card in the accent you pick.</td>
+            <td>Four consoles from science-fiction control panels, one reading.</td>
           </tr>
           <tr>
             <th scope="row">Widget, 1x</th>
             <td><img src="shots/nostromo-normal-1x.png" width="288" height="136" alt="Nostromo normal widget at 1x"></td>
             <td><img src="shots/night-city-normal-1x.png" width="284" height="156" alt="Night City normal widget at 1x"></td>
             <td><img src="shots/gates-normal-1x.png" width="336" height="176" alt="Gates normal card at 1x"></td>
+            <td><div class="frame"><iframe src="starbase/final.html?fig=fed-widget-normal3" width="320" height="162" loading="lazy" title="Starbase, Federation's normal widget at 1x"></iframe></div></td>
           </tr>
           <tr>
             <th scope="row">Widget size</th>
             <td>280 × 126 with the Fable row, 280 × 94 without.</td>
             <td>264 × 126 with the Fable row, 264 × 96 without.</td>
             <td>288 × 128 card on a 336 × 176 canvas, the same in every state.</td>
+            <td>300 wide. With three limits: 142 (Federation), 188 (Empire), 200 (Republic) or 215 (Dominion); a message adds 22 to 25.</td>
           </tr>
           <tr>
             <th scope="row">Surface</th>
             <td>Chamfered CRT panel, 16-cell pip bars, 30% scanlines in the widget, glow on lit pips.</td>
             <td>Chamfered HUD frame with corner brackets, solid salmon bar with a slanted leading edge, 15% scanlines.</td>
             <td>Rounded card with a time rail above a 4 px usage bar and a tinted status pill.</td>
+            <td>Flat shapes, one set a variant: rounded colour blocks, red frames and triangles, cyan keystones and slanted keys, notched black screens. No glow, no scanlines.</td>
           </tr>
           <tr>
             <th scope="row">Type</th>
             <td>Michroma, IBM Plex Mono and VT323, all SIL OFL 1.1.</td>
             <td>Chakra Petch, Rajdhani and Share Tech Mono, all SIL OFL 1.1.</td>
             <td>Segoe UI Variable and Segoe Fluent Icons (Windows, not bundled), Cascadia Mono (SIL OFL 1.1).</td>
+            <td>A face a variant: Antonio, Kufam with Oxanium's V, Titillium Web italic, Martian Mono. All SIL OFL 1.1.</td>
           </tr>
           <tr>
             <th scope="row">Modes and variants</th>
             <td>Dark only. Eight variants, amber is the default.</td>
             <td>Dark only, no light pair. Four variants, Blackwall is the default.</td>
             <td>Dark and light. Seven accents each, 14 variants. System accent is the default.</td>
+            <td>Dark only. Four variants, Federation is the default.</td>
           </tr>
           <tr>
             <th scope="row">Tray icon</th>
             <td>16, 24 and 32 px. Ring on a dark plate, so it reads on light taskbars.</td>
             <td>16, 20, 24 and 32 px. Octagon ring with integer edges.</td>
             <td>16, 24 and 32 px. Arc ring; stale is a dashed ring.</td>
+            <td>16, 20, 24 and 32 px, pixel by pixel. It fills with the session percent; each link state has a shape of its own.</td>
           </tr>
           <tr>
             <th scope="row">Stale</th>
             <td>Dashed box: AUTH LINK LOST. OPEN CLAUDE CODE TO RESTORE.</td>
             <td>Band: RELINK // OPEN CLAUDE CODE, with 2 px hazard strips.</td>
             <td>Grey STALE pill with its age, and the footer “Hmm, we lost touch.”</td>
+            <td>The last reading stays, in grey. Federation's end cap goes grey, the others' lamp goes hollow, and a message says to use Claude Code. On the dashboard each limit card goes wholly grey; the rest keeps its colours.</td>
           </tr>
           <tr>
             <th scope="row">Critical</th>
             <td>Static inverted chip and a hazard stripe on the top edge. No blink.</td>
             <td>Hazard-filled bar, red value with glow, CRIT chip with a hazard cap.</td>
             <td>Red bar and value with the footer “Nearly out.” No hazard stripes.</td>
+            <td>The variant's word (ALERT, DANGER or CRITICAL) and a shape: an outline, a plate or a keystone. No blink.</td>
           </tr>
           <tr>
             <th scope="row">Dashboard</th>
             <td>1200 × 760 CRT console: bloom, 22% scanlines, typed boot once per session.</td>
             <td>1200 × 760 HUD: 31-cell segmented bars, daily cost chart, RGB-split refresh.</td>
             <td>1200 × 760 Settings-style shell with pace lanes, in dark and light.</td>
+            <td>1200 × 760 console in each variant, with a History page and a board of every control.</td>
           </tr>
           <tr>
             <th scope="row">Open risk</th>
             <td>Not checked on a real 100% taskbar. Pillow baselines still need a check.</td>
             <td>No notification-area test yet at 100, 125 or 150% DPI.</td>
             <td>The dashed 16 px stale ring can read as dotted. WebView2 font names unverified.</td>
+            <td>Not seen in a real notification area yet. One question is open, about an old week card.</td>
           </tr>
         </tbody>
       </table>
@@ -206,6 +223,7 @@
         <li><strong>Check the names.</strong> The ids nostromo and night_city, and the display name Night City, borrow film and game titles. The brief allowed homage through style, colour, type and copy only, so confirm these or rename them before the theme files are used.</li>
         <li><strong>Choose the reference theme</strong> for the Pillow widgets. The other two specs stay in usage_monitor/themes/ as alternates.</li>
         <li><strong>Verify on hardware before shipping:</strong> a real 100% taskbar, the notification area at 100, 125 and 150% DPI, and the WebView2 font names for gates. The 70% and 90% severity thresholds are placeholders in the nostromo spec.</li>
+        <li><strong>Starbase</strong> has had its choices made (2026-12-17). One question is left, about other old numbers when the sign-in has expired: section 7 of its <a href="starbase/DESIGN_NOTES.md">design notes</a>.</li>
       </ol>
     </div>
   </div>
@@ -530,12 +548,91 @@
   </div>
 </section>
 
+<section class="theme" id="starbase">
+  <div class="wrap">
+    <header class="theme-head">
+      <div>
+        <span class="chip-id">starbase · dark only · 4 variants</span>
+        <h2>Starbase</h2>
+        <p class="tagline">Four consoles from science-fiction control panels, one reading.</p>
+      </div>
+      <div class="theme-links">
+        <a href="starbase/final.html">Open live mock</a>
+        <a href="starbase/DESIGN_NOTES.md">Design notes</a>
+        <a href="../../usage_monitor/themes/starbase.json">Theme spec (JSON)</a>
+      </div>
+    </header>
+    <p class="concept">Each variant is a console with shapes, letters and words of its own; the data never changes between them. Federation is rounded colour blocks with black words, where a block is lit, unlit, hollow or cut. Empire is red 60-degree frames over a copper lattice, with gauges and lamps made of triangles. Republic is cyan keystones and slanted keys, with pink for what is live. Dominion is notched black screens on a violet wall, with gauges that grow out of a mint spine. A state is always a word and a shape as well as a colour, and nothing blinks.</p>
+    <div class="notes">
+      <div>
+        <h4>Fonts and licences</h4>
+        <ul>
+          <li>Antonio: Federation, SIL OFL 1.1</li>
+          <li>Kufam: Empire, SIL OFL 1.1. Oxanium lends it V and v, SIL OFL 1.1</li>
+          <li>Titillium Web SemiBold Italic and Bold Italic: Republic, SIL OFL 1.1</li>
+          <li>Martian Mono at width 75: Dominion, SIL OFL 1.1</li>
+          <li>IBM Plex Mono: code on the dashboard, SIL OFL 1.1</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Open items</h4>
+        <ul>
+          <li>When the sign-in has expired, should the week's split (Overview, Limits) and the credits (Limits, Cost) go grey with the limits? And a limit's percent in the guard's status (Settings)? These numbers come from the same service.</li>
+          <li>No real notification-area test yet. Seen on drawn taskbars only.</li>
+          <li>The French, Spanish and Turkish words in the figures are drafts, to see where each room ends.</li>
+          <li>The limit cards need a place for the severity word in the app's markup.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 class="sub">Floating widget</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="starbase/final.html?fig=fed-widget-normal3,fed-widget-warning,fed-widget-critical,fed-widget-stale3,emp-widget-normal3,emp-widget-warning,emp-widget-critical,emp-widget-stale3,rep-widget-normal3,rep-widget-warning,rep-widget-critical,rep-widget-stale3,dom-widget-normal3,dom-widget-warning,dom-widget-critical,dom-widget-stale3" width="1296" height="920" loading="lazy" title="Starbase widgets at 1x"></iframe></div>
+        <figcaption>1x, real size. From the top: Federation, Empire, Republic and Dominion. From the left: normal, warning 78%, critical 93% and an expired sign-in. The live mock has every state.</figcaption>
+      </figure>
+    </div>
+
+    <h3 class="sub">Taskbar strip</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="starbase/final.html?fig=fed-strip-normal,fed-strip-critical,emp-strip-normal,emp-strip-critical,rep-strip-normal,rep-strip-critical,dom-strip-normal,dom-strip-critical" width="1416" height="952" loading="lazy" title="Starbase strips at 1x"></iframe></div>
+        <figcaption>1x on a dark and a light taskbar of 48, 40, 36, 32 and 30 px: normal at the left, critical at the right.</figcaption>
+      </figure>
+    </div>
+
+    <h3 class="sub">Hover card</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="starbase/final.html?fig=fed-hover-tenths,emp-hover-tenths,rep-hover-tenths,dom-hover-tenths" width="1296" height="301" loading="lazy" title="Starbase hover cards at 1x"></iframe></div>
+        <figcaption>1x. Exact percent, reset time and pace for each limit; with the usage guard on, a line for its caps too.</figcaption>
+      </figure>
+    </div>
+
+    <h3 class="sub">Tray icon</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="starbase/final.html?fig=fed-tray,emp-tray,rep-tray,dom-tray" width="892" height="847" loading="lazy" title="Starbase tray icons at 1x"></iframe></div>
+        <figcaption>16, 20, 24 and 32 px at 1x on both taskbars: the five link states, then warning and critical. The live mock has them at 8x.</figcaption>
+      </figure>
+    </div>
+
+    <h3 class="sub">Dashboard, 1200 × 760</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="starbase/final.html?fig=fed-overview,emp-overview,rep-overview,dom-overview" width="1224" height="3120" loading="lazy" title="Starbase dashboards at 1x"></iframe></div>
+        <figcaption>1x Overview in the four variants. The live mock has a warning and a critical limit, an expired sign-in, the History page and every control.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
 </main>
 
 <footer class="colophon">
   <div class="wrap">
-    <p>Board styling uses Segoe UI Variable, a Windows 11 system font that is not bundled. The nostromo and night_city mocks load Google Fonts for preview, and the gates mock uses installed Windows fonts. The app bundles the OFL fonts listed above.</p>
-    <p>shots/ holds copies of the designers' final captures under short names. The three normal-widget crops in the side-by-side table are cut from their 1x captures.</p>
+    <p>Board styling uses Segoe UI Variable, a Windows 11 system font that is not bundled. The nostromo and night_city mocks load Google Fonts for preview, and the gates mock uses installed Windows fonts. The app bundles the OFL fonts listed above, and the Starbase mock reads them from there.</p>
+    <p>shots/ holds copies of the designers' final captures under short names. The three normal-widget crops in the side-by-side table are cut from their 1x captures. Starbase has no captures: its frames show parts of starbase/final.html.</p>
     <p>Checked: every 1x capture was viewed at real size. Widget and dashboard text is readable at 1x, and the strip labels are the smallest text. The weakest elements are the stale tray ring at 16 px and the night_city stale band text at 1x.</p>
   </div>
 </footer>
