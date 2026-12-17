@@ -216,14 +216,16 @@ plate of an old limit card (2.13), `stale` is 5.95 in Empire and 5.40 in Republi
 
 - The variant's sheet is the recipe: `federation.css`, `empire.css`, `republic.css`, `dominion.css`. The rules above "Not in the approved figures" draw the
   approved Overview. The rest is written on the app's own `nm-*` and `mon-*` classes, so it can move to `webui/themes/starbase.css` as it is.
-- **An expired sign-in: only what is old goes grey, the limits, and there the whole card does.** Border, header, title, label, percent,
+- **An expired sign-in: only what is old goes grey, and there the whole card does.** Old is what the usage service said: the limits,
+  the week's split and the credits. What is counted on the PC keeps its colours. Border, header, title, label, percent,
   cells, pace mark, chips and reset words are the variant's `stale`, and no live colour is left in the card. In Empire and Republic its field also turns
   to a dull grey plate, `stale` at 25 % over `surface` (#2f2c2d, #292f2e): no role is that grey, and grey lines alone were easy to
   miss with the page at half size. A warning or critical card keeps its word and its shape, in grey. The window, the nav and the other cards keep
   their colours. The link's status, the data age and the message say the rest.
-- The hook for this in the app is `.nm-screen.is-stale [data-limit]`: every limit's card, on the Overview and on the Limits page, with its
-  pacing chart there. History shows no limit. The Limits page is not drawn here. The service's other numbers, the week's split and the
-  credits, keep their colours for now: section 7 lists the places.
+- The hooks for this in the app are `.nm-screen.is-stale [data-limit]` (every limit's card, on the Overview and on the Limits page, with its
+  pacing chart there), `[data-card="surfaces"]` (the week's split, on both pages) and `[data-card="credits"]` (Limits and Cost). The same rule
+  holds for a limit's percent in the usage guard's status in Settings, while it holds ("96% of a 95% cap"). History shows none of them. The
+  Limits and Cost pages are not drawn here.
 - Every sheet takes its colours from the CSS variables the app will hand it, by the names in the theme file.
 - A limit card's severity word (`.c-sev`) needs a place in the app's markup.
 - Seen in headless Chromium only: clipped SVG rects (Empire's heat maps), 1.5 px borders at a high scale, and the browser's own clock mark in a time field.
@@ -718,7 +720,7 @@ R#tttttttttttt#R    R#YYY######YYY#R    R##############R    r#SSS##########r
 | Sign-in help | A `stale` bar and a `stale` plate for its title |
 | Limit card, warning | Lamp, title, the word on a 15 px plate; number and cells `warn`; the forecast in `text` |
 | Limit card, critical | The same in `alert`, and the number in `ink` on a plate 38 px tall, corner 11, 15 px each side |
-| Not live | Only the limit cards. The field becomes a grey plate, `stale` at 25% over `surface` (#2f2c2d). The 5 px top bar, the 1.5 px rule, the 1 px outline, every word, the number, the lit cells and the pace mark are `stale`; unlit cells are the plate's grey on the gauge's black; info plates are `bg` with `stale` words. A card that was RISING or DANGER keeps its lamp, its word and its plate: `stale`, with `ink` on them. The window's frame, the brand, the nav and the other cards stay lit. In the header and in data health STALE, the data age and UPDATED are `stale`, and the lamp is hollow. A message plate, 20 px tall, sits over the cards. `stale` is 5.95:1 on the plate, 9.03:1 on black |
+| Not live | Only the limit cards and the week's split. The field becomes a grey plate, `stale` at 25% over `surface` (#2f2c2d). The 5 px top bar, the 1.5 px rule, the 1 px outline, every word, the number, the lit cells and the pace mark are `stale`; unlit cells are the plate's grey on the gauge's black; info plates are `bg` with `stale` words. A card that was RISING or DANGER keeps its lamp, its word and its plate: `stale`, with `ink` on them. The window's frame, the brand, the nav and the other cards stay lit. In the header and in data health STALE, the data age and UPDATED are `stale`, and the lamp is hollow. A message plate, 20 px tall, sits over the cards. `stale` is 5.95:1 on the plate, 9.03:1 on black |
 
 Words 40% longer: a button, a chip and a plate grow with their word, and a row of them wraps. A card's head has one line: its meta gives way first (ellipsis), never the
 title or the severity word. The accent triangles hold three letters. The nav has 116 px for a name: 13 px, then 12 and 11 px.
@@ -932,7 +934,7 @@ Capitals with marks (É, İ, Ş) keep clear of the plates: the line boxes above 
   the key's left. Suspended: pale, the lamp cut into two bars of 3 px.
 - **Limit card, warning and critical:** the word on a 16 px key, 16 after the title. The number takes the colour. Warning: a 3 px
   slanted rule under it. Critical: a 2 px keystone round it that leans as its card does (d 6, x −11 to +13 on a wide-top card, −7 to +14 on a wide-foot one).
-- **Stale:** only the limit cards go grey, and they go wholly. The field becomes a grey plate, `stale` at 25% over `surface` (#292f2e).
+- **Stale:** only the limit cards and the week's split go grey, and they go wholly. The field becomes a grey plate, `stale` at 25% over `surface` (#292f2e).
   Both outlines, the title, the meta's box, every word, the first chip (ink on it), the lit keys, the verdict's box and the pace sliver are
   `stale`; the second chip is a hollow key; unlit keys are `bg`, and the sliver has black edges. A card that was elevated or critical keeps its
   key, rule or keystone, in `stale`. The header, its box cluster, the nav and the other cards keep their colours. The status key is hollow with no lamp,
@@ -1243,7 +1245,7 @@ Any two of the five link states differ by at least 12, 16, 20 and 48 px at 16, 2
 11/700, .04. The ledges, blades, gauge and reading take the colour as on the widget. The reading of a warning or critical card stands 3 px lower than at rest, so that it is in the middle of its
 outline or plate: 3 px of air above the digits and 3 px below.
 
-**Stale.** Only the limit cards power down, and the whole of each does:
+**Stale.** Only the limit cards and the week's split power down, and the whole of each does:
 
 - `stale`: both rails, the ledges and blades (their inner line `off_low`), every word, the number, the fill, the pace line, and the word's plate.
 - The spine as on the widget: core `off_mid`, then `off_low`, with `bg` outside and `off_base` under it.
@@ -1322,17 +1324,7 @@ weekday stands before a time of four digits (RESETS SAT 10:12 PM).
 ## 7. Left open
 
 Chris made his choices on 2026-12-17: RISING, the pink LINKED key, one tray drawing per variant, Federation's cut corners, Dominion's
-taller outline, the grey limit cards, and Kufam with Oxanium's V. The smaller points he left as they are drawn.
-
-**For Chris**
-
-- The limits are not all that is old when the sign-in has expired. These numbers come from the usage service in the same call, and they keep
-  their full colours here:
-  - the week's split: "Where the week went" on the Overview, "Seven-day surface breakdown" on the Limits page (`data-card="surfaces"`);
-  - the card "Usage credits", on the Limits page and on the Cost page (`data-card="credits"`);
-  - a limit's percent in the usage guard's status in Settings, while it holds ("96% of a 95% cap").
-
-  By the rule "old goes grey" both cards would go grey with the limits, on every page, and so would that line in Settings.
+taller outline, the grey cards of what is old (the limits, the week's split and the credits), and Kufam with Oxanium's V. The smaller points he left as they are drawn.
 
 **For the skin** (#62 to #65)
 

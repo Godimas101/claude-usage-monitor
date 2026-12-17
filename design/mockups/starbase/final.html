@@ -461,17 +461,17 @@ html { scroll-padding-top: 84px; }
 /* critical: the fill is 1 px shorter at its top and its foot, so the outline stands 3 px from the header and the chips */
 .v-federation .c-limit.sev-critical .c-big { height: 44px; margin: 7px 0 7px 4px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sev); }
 .v-federation .c-limit.sev-critical .c-big :is(b, small, em) { top: -4px; }
-/* stale: only the limits are old, so only their cards lose their light, and they lose all of it: head, number, chips, cells and
+/* stale: only the service's numbers are old, the limits and the week's split, so only their cards lose their light, and they lose all of it: head, number, chips, cells and
    words in the one stale grey, the unlit cells in a mix of it with black. Two shapes say it too: a closed grey border, which no
    other card has, and the head's filler is cut through, as the strip's stale cap is. All else on the page keeps its colours. */
 .v-federation .dash.is-old { --msg-h: 30px; } .v-federation .is-old .d-link { --ok: var(--stale); }
-.v-federation .is-old .c-limit { color: var(--stale); --sev: var(--stale); --ok: var(--stale); --accent-alt: var(--stale); --border: var(--stale); --peach: var(--stale); --tan: var(--stale);
+.v-federation .is-old :is(.c-limit, .c-week) { color: var(--stale); --sev: var(--stale); --ok: var(--stale); --accent-alt: var(--stale); --border: var(--stale); --peach: var(--stale); --tan: var(--stale);
   --text: var(--stale); --text-dim: var(--stale); --text-bright: var(--stale); --track: color-mix(in srgb, var(--stale) 24%, var(--bg)); padding: 0 10px; }
-.v-federation .is-old .c-limit::before { content: ""; position: absolute; inset: 18px 0 -4px; border: 2px solid var(--stale); border-top: 0; border-radius: 0 0 9px 9px; }
-.v-federation .is-old .c-limit .c-head { margin: 0 -10px 6px; } .v-federation .is-old .c-limit .c-title { border-radius: 9px 0 0 0; } .v-federation .is-old .c-limit .c-meta { border-radius: 0 9px 0 0; }
-.v-federation .is-old .c-limit .c-head::after { background: linear-gradient(var(--stale) 0 8px, transparent 0 10px, var(--stale) 0); }
+.v-federation .is-old :is(.c-limit, .c-week)::before { content: ""; position: absolute; inset: 18px 0 -4px; border: 2px solid var(--stale); border-top: 0; border-radius: 0 0 9px 9px; }
+.v-federation .is-old :is(.c-limit, .c-week) .c-head { margin: 0 -10px 6px; } .v-federation .is-old :is(.c-limit, .c-week) .c-title { border-radius: 9px 0 0 0; } .v-federation .is-old :is(.c-limit, .c-week) .c-meta { border-radius: 0 9px 0 0; }
+.v-federation .is-old :is(.c-limit, .c-week) .c-head::after { background: linear-gradient(var(--stale) 0 8px, transparent 0 10px, var(--stale) 0); }
 /* the pace mark is as grey as the lit cells, so it stands in a gap of its own */
-.v-federation .is-old .c-limit .c-pace { box-shadow: 0 0 0 2px var(--bg); }
+.v-federation .is-old :is(.c-limit, .c-week) .c-pace { box-shadow: 0 0 0 2px var(--bg); }
 .v-federation .d-msg { height: 20px; background: var(--stale); color: var(--ink); font: 600 12px/20px "Antonio"; letter-spacing: .06em; padding: 0 12px; border-radius: 10px; }
 
 /* ── Controls: keys are filled, never outlined. Black words on a lit key, tan words on an unlit one ── */
@@ -926,16 +926,16 @@ html { scroll-padding-top: 84px; }
 .v-empire .c-limit:is(.sev-warning, .sev-critical) .c-line { letter-spacing: 0; white-space: nowrap; } .v-empire .c-limit:is(.sev-warning, .sev-critical) .c-line .tag { padding: 0 7px; }
 .v-empire .c-limit:is(.sev-warning, .sev-critical) .c-line:last-child { color: var(--text); }
 .v-empire .board .fx { position: absolute; display: block; }
-/* stale: only what is old goes grey, the limits, and there the whole card does. Its black screen becomes a dull grey plate
+/* stale: only what is old goes grey, the limits and the week's split, and there the whole card does. Its black screen becomes a dull grey plate
    (--old), every line, word, lit cell and mark on it turns silver, an unlit cell is the plate seen through the gauge's black,
    and an info plate goes black. The window, the nav and the other cards stay lit */
 .v-empire { --old: color-mix(in srgb, var(--stale) 25%, var(--surface)); }
 .v-empire .dash.is-old { --msg-h: 30px; }
 .v-empire .is-old :is(.d-link, .d-age, .d-health b.stale, .d-health b.offline, .d-health div:nth-of-type(2) b) { color: var(--stale); }
 .v-empire .is-old .d-link .lamp { -webkit-mask: none; mask: none; clip-path: var(--hex-hollow); width: 14px; height: 12.12px; background: var(--stale); }
-.v-empire .is-old .c-limit { --surface: var(--old); --track: var(--old); --red: var(--stale); --deep: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
+.v-empire .is-old :is(.c-limit, .c-week) { --surface: var(--old); --track: var(--old); --red: var(--stale); --deep: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
   --accent: var(--stale); --text: var(--stale); --text-dim: var(--stale); --text-bright: var(--stale); }
-.v-empire .is-old .c-limit :is(.chip, .c-line .tag) { background: var(--bg); }
+.v-empire .is-old :is(.c-limit, .c-week) :is(.chip, .c-line .tag) { background: var(--bg); }
 .v-empire .d-msg { --c: 5.77px; height: 20px; background: var(--stale); color: var(--ink); font: 800 11px/22px "Kufam V", "Kufam"; letter-spacing: .1em; text-align: center; }
 
 /* ── Controls (nm-*): the plate is ::before and the focus ring ::after, so the ring is never cut by the plate's own clip ── */
@@ -1482,16 +1482,16 @@ html { scroll-padding-top: 84px; }
 /* a verdict longer than the approved ones draws its line closer */
 .v-republic .c-limit:is(.sev-warning, .sev-critical) .c-line { letter-spacing: .03em; white-space: nowrap; } .v-republic .c-limit:is(.sev-warning, .sev-critical) .c-line .tag { padding: 0 6px; letter-spacing: 0; }
 
-/* Stale: only what is old goes grey, the limits, and there the whole card does. Its black field becomes a dull grey plate (--old);
+/* Stale: only what is old goes grey, the limits and the week's split, and there the whole card does. Its black field becomes a dull grey plate (--old);
    both outlines, every word, key, lit cell and the pace take the stale tone, and an unlit key is black. The status and the data
    age say the rest; the header, the nav and the other cards keep their colours */
 .v-republic { --old: color-mix(in srgb, var(--stale) 25%, var(--surface)); }
 .v-republic .dash.is-old { --msg-h: 32px; }
 .v-republic .is-old .d-link { color: var(--stale); } .v-republic .is-old .d-link::before { background: transparent; border: 1.5px solid var(--stale); }
 .v-republic .is-old .d-link .lamp { display: none; } .v-republic .is-old .d-age, .v-republic .is-old .d-health b.stale, .v-republic .is-old .d-health div:nth-of-type(2) b { color: var(--stale); }
-.v-republic .is-old .c-limit { --surface: var(--old); --track: var(--bg); --cy: var(--stale); --cy-dim: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
+.v-republic .is-old :is(.c-limit, .c-week) { --surface: var(--old); --track: var(--bg); --cy: var(--stale); --cy-dim: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
   --k-pale: var(--stale); --k-mid: var(--stale); --k-deep: var(--stale); --pink: var(--stale); --text: var(--stale); --text-dim: var(--stale); --text-bright: var(--stale); }
-.v-republic .is-old .c-limit .chip + .chip::before { background: transparent; border: 1px solid var(--stale); } .v-republic .is-old .c-limit .c-pace { border-color: var(--bg); }
+.v-republic .is-old :is(.c-limit, .c-week) .chip + .chip::before { background: transparent; border: 1px solid var(--stale); } .v-republic .is-old :is(.c-limit, .c-week) .c-pace { border-color: var(--bg); }
 .v-republic .d-msg { position: relative; height: 22px; margin: 0 0 10px; padding: 0 20px; color: var(--stale); font: italic 700 12px/22px "Titillium Web"; letter-spacing: .12em; }
 .v-republic .d-msg::before { content: ""; position: absolute; inset: 0; background: var(--stale);
   clip-path: polygon(evenodd, 8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%, 8px 0, 9px 1.5px, calc(100% - 9px) 1.5px, calc(100% - 2px) calc(100% - 1.5px), 2px calc(100% - 1.5px), 9px 1.5px); }
@@ -2190,7 +2190,7 @@ html { scroll-padding-top: 84px; }
 .v-dominion .c-limit:is(.sev-warning, .sev-critical) .c-big :is(b, small) { position: relative; top: 3px; }
 /* a chip has half the card less the spine, 124 px: a longer one (RESETS SAT 10:12 PM) gives up the air at its ends first */
 .v-dominion .c-limit .c-chips .chip { display: flex; min-width: 0; max-width: 100%; padding: 0; } .v-dominion .c-limit .c-chips .chip::before, .v-dominion .c-limit .c-chips .chip::after { content: ""; width: 7px; }
-/* stale: only the limits are old, so only their screens lose their light, and they lose all of it: rails, ledges, words, number,
+/* stale: only the service's numbers are old, the limits and the week's split, so only their screens lose their light, and they lose all of it: rails, ledges, words, number,
    gauge and pace line in the one stale grey, the spine powered down as on the widget. What was a lit part is empty: the chips
    are hollow plates, the track is dashes. In the head and in data health the link and the age go grey with them. All else on
    the page keeps its light. */
@@ -2198,10 +2198,10 @@ html { scroll-padding-top: 84px; }
 .v-dominion .is-old :is(.d-link, .d-age, .d-health div:nth-of-type(-n+2), .d-health div:nth-of-type(-n+2) b) { color: var(--stale); }
 .v-dominion .is-old .d-link .lamp { background: transparent; box-shadow: inset 0 0 0 1.5px var(--stale); }
 .v-dominion .is-old .d-health div:nth-of-type(-n+2)::after { background: var(--screen); box-shadow: inset 0 0 0 1px var(--stale); }
-.v-dominion .is-old .c-limit { color: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale); --sev: var(--stale); --text: var(--stale); --text-bright: var(--stale); --text-dim: var(--stale);
+.v-dominion .is-old :is(.c-limit, .c-week) { color: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale); --sev: var(--stale); --text: var(--stale); --text-bright: var(--stale); --text-dim: var(--stale);
   --mag: var(--stale); --rail-in: var(--stale); --wing-c: var(--stale); --white: var(--off-low); --vio: var(--stale); --plate: var(--screen);
   --sp-core: var(--off-mid); --sp-mid: var(--off-low); --sp-low: var(--wall); --sp-base: var(--off-base); }
-.v-dominion .is-old .c-limit .c-bar { background: repeating-linear-gradient(90deg, var(--stale) 0 3px, transparent 3px 6px) left center / 100% 2px no-repeat; }
+.v-dominion .is-old :is(.c-limit .c-bar, .c-week .m-bar) { background: repeating-linear-gradient(90deg, var(--stale) 0 3px, transparent 3px 6px) left center / 100% 2px no-repeat; }
 /* the pace line is as grey as the fill it crosses, so its step stands in a gap of its own, 2 px to each side */
 .v-dominion .is-old .c-pace::before { content: ""; position: absolute; right: -6px; bottom: 5px; width: 12px; height: 10px; background: var(--screen); clip-path: polygon(4px 0, 11px 0, 8px 100%, 1px 100%); }
 .v-dominion .d-msg { height: 20px; margin: 0 0 4px; background: var(--stale); color: var(--ink); text-align: center; font: 700 condensed 11px/20px "Martian Mono"; letter-spacing: .03em; clip-path: var(--cut4); }
@@ -2210,7 +2210,7 @@ html { scroll-padding-top: 84px; }
    edge. A control's state is its edge: none at rest, violet under the pointer, 2 px of mint for the keyboard, 2 px of red
    when the value is refused, dim round nothing when it is off. */
 .v-dominion :is(.nm-btn, .nm-chip, .nm-tchip, .nm-input, .nm-select, .nm-callout, .nm-error, .nm-update, .nm-help), .v-dominion .nm-seg button, .v-dominion .nm-toggle .box, .v-dominion .nm-help code,
-.v-dominion .is-old .c-limit :is(.chip, .c-line .tag),
+.v-dominion .is-old :is(.c-limit, .c-week) :is(.chip, .c-line .tag),
 .v-dominion :is(.d-btn, .d-accent button):is(:hover, .is-hover, :focus-visible, .is-focus, :active, .is-down, :disabled) {
   --fill: var(--plate); --edge: var(--fill); --e: 1px; --k: calc(2.83px + var(--e));
   border: 0; border-radius: 0; outline-color: transparent; box-shadow: none; filter: none; clip-path: var(--cut4);
@@ -2222,7 +2222,7 @@ html { scroll-padding-top: 84px; }
 .v-dominion :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:active, .is-down) { --fill: var(--vio-dim); color: var(--text-bright); }
 .v-dominion :is(.nm-btn, .nm-btn.solid, .nm-seg button, .d-btn, .d-accent button):disabled { --fill: var(--screen); --edge: var(--vio-dim); border: 0; background: var(--notch); color: var(--text-dim); }
 .v-dominion :is(.nm-btn, .nm-seg button, .nm-input, .nm-select, .d-btn, .d-accent button):is(:focus-visible, .is-focus), .v-dominion .nm-toggle.is-focus .box { --edge: var(--focus); --e: 2px; }
-.v-dominion .is-old .c-limit :is(.chip, .c-line .tag) { --edge: var(--stale); }
+.v-dominion .is-old :is(.c-limit, .c-week) :is(.chip, .c-line .tag) { --edge: var(--stale); }
 /* the main action is a lit mint plate with the act triangle in ink; a segment carries the triangle of the accent switch */
 .v-dominion .nm-btn { letter-spacing: .1em; } .v-dominion .nm-btn.solid { --fill: var(--mint); color: var(--ink); }
 .v-dominion .nm-btn.solid::before, .v-dominion .nm-seg button::before { content: ""; display: inline-block; width: 8px; height: 7px; margin-right: 7px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }

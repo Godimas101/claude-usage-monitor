@@ -400,16 +400,16 @@
 /* a verdict longer than the approved ones draws its line closer */
 .v-republic .c-limit:is(.sev-warning, .sev-critical) .c-line { letter-spacing: .03em; white-space: nowrap; } .v-republic .c-limit:is(.sev-warning, .sev-critical) .c-line .tag { padding: 0 6px; letter-spacing: 0; }
 
-/* Stale: only what is old goes grey, the limits, and there the whole card does. Its black field becomes a dull grey plate (--old);
+/* Stale: only what is old goes grey, the limits and the week's split, and there the whole card does. Its black field becomes a dull grey plate (--old);
    both outlines, every word, key, lit cell and the pace take the stale tone, and an unlit key is black. The status and the data
    age say the rest; the header, the nav and the other cards keep their colours */
 .v-republic { --old: color-mix(in srgb, var(--stale) 25%, var(--surface)); }
 .v-republic .dash.is-old { --msg-h: 32px; }
 .v-republic .is-old .d-link { color: var(--stale); } .v-republic .is-old .d-link::before { background: transparent; border: 1.5px solid var(--stale); }
 .v-republic .is-old .d-link .lamp { display: none; } .v-republic .is-old .d-age, .v-republic .is-old .d-health b.stale, .v-republic .is-old .d-health div:nth-of-type(2) b { color: var(--stale); }
-.v-republic .is-old .c-limit { --surface: var(--old); --track: var(--bg); --cy: var(--stale); --cy-dim: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
+.v-republic .is-old :is(.c-limit, .c-week) { --surface: var(--old); --track: var(--bg); --cy: var(--stale); --cy-dim: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
   --k-pale: var(--stale); --k-mid: var(--stale); --k-deep: var(--stale); --pink: var(--stale); --text: var(--stale); --text-dim: var(--stale); --text-bright: var(--stale); }
-.v-republic .is-old .c-limit .chip + .chip::before { background: transparent; border: 1px solid var(--stale); } .v-republic .is-old .c-limit .c-pace { border-color: var(--bg); }
+.v-republic .is-old :is(.c-limit, .c-week) .chip + .chip::before { background: transparent; border: 1px solid var(--stale); } .v-republic .is-old :is(.c-limit, .c-week) .c-pace { border-color: var(--bg); }
 .v-republic .d-msg { position: relative; height: 22px; margin: 0 0 10px; padding: 0 20px; color: var(--stale); font: italic 700 12px/22px "Titillium Web"; letter-spacing: .12em; }
 .v-republic .d-msg::before { content: ""; position: absolute; inset: 0; background: var(--stale);
   clip-path: polygon(evenodd, 8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%, 8px 0, 9px 1.5px, calc(100% - 9px) 1.5px, calc(100% - 2px) calc(100% - 1.5px), 2px calc(100% - 1.5px), 9px 1.5px); }

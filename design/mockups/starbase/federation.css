@@ -279,17 +279,17 @@
 /* critical: the fill is 1 px shorter at its top and its foot, so the outline stands 3 px from the header and the chips */
 .v-federation .c-limit.sev-critical .c-big { height: 44px; margin: 7px 0 7px 4px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sev); }
 .v-federation .c-limit.sev-critical .c-big :is(b, small, em) { top: -4px; }
-/* stale: only the limits are old, so only their cards lose their light, and they lose all of it: head, number, chips, cells and
+/* stale: only the service's numbers are old, the limits and the week's split, so only their cards lose their light, and they lose all of it: head, number, chips, cells and
    words in the one stale grey, the unlit cells in a mix of it with black. Two shapes say it too: a closed grey border, which no
    other card has, and the head's filler is cut through, as the strip's stale cap is. All else on the page keeps its colours. */
 .v-federation .dash.is-old { --msg-h: 30px; } .v-federation .is-old .d-link { --ok: var(--stale); }
-.v-federation .is-old .c-limit { color: var(--stale); --sev: var(--stale); --ok: var(--stale); --accent-alt: var(--stale); --border: var(--stale); --peach: var(--stale); --tan: var(--stale);
+.v-federation .is-old :is(.c-limit, .c-week) { color: var(--stale); --sev: var(--stale); --ok: var(--stale); --accent-alt: var(--stale); --border: var(--stale); --peach: var(--stale); --tan: var(--stale);
   --text: var(--stale); --text-dim: var(--stale); --text-bright: var(--stale); --track: color-mix(in srgb, var(--stale) 24%, var(--bg)); padding: 0 10px; }
-.v-federation .is-old .c-limit::before { content: ""; position: absolute; inset: 18px 0 -4px; border: 2px solid var(--stale); border-top: 0; border-radius: 0 0 9px 9px; }
-.v-federation .is-old .c-limit .c-head { margin: 0 -10px 6px; } .v-federation .is-old .c-limit .c-title { border-radius: 9px 0 0 0; } .v-federation .is-old .c-limit .c-meta { border-radius: 0 9px 0 0; }
-.v-federation .is-old .c-limit .c-head::after { background: linear-gradient(var(--stale) 0 8px, transparent 0 10px, var(--stale) 0); }
+.v-federation .is-old :is(.c-limit, .c-week)::before { content: ""; position: absolute; inset: 18px 0 -4px; border: 2px solid var(--stale); border-top: 0; border-radius: 0 0 9px 9px; }
+.v-federation .is-old :is(.c-limit, .c-week) .c-head { margin: 0 -10px 6px; } .v-federation .is-old :is(.c-limit, .c-week) .c-title { border-radius: 9px 0 0 0; } .v-federation .is-old :is(.c-limit, .c-week) .c-meta { border-radius: 0 9px 0 0; }
+.v-federation .is-old :is(.c-limit, .c-week) .c-head::after { background: linear-gradient(var(--stale) 0 8px, transparent 0 10px, var(--stale) 0); }
 /* the pace mark is as grey as the lit cells, so it stands in a gap of its own */
-.v-federation .is-old .c-limit .c-pace { box-shadow: 0 0 0 2px var(--bg); }
+.v-federation .is-old :is(.c-limit, .c-week) .c-pace { box-shadow: 0 0 0 2px var(--bg); }
 .v-federation .d-msg { height: 20px; background: var(--stale); color: var(--ink); font: 600 12px/20px "Antonio"; letter-spacing: .06em; padding: 0 12px; border-radius: 10px; }
 
 /* ── Controls: keys are filled, never outlined. Black words on a lit key, tan words on an unlit one ── */

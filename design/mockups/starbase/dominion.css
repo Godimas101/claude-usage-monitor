@@ -567,7 +567,7 @@
 .v-dominion .c-limit:is(.sev-warning, .sev-critical) .c-big :is(b, small) { position: relative; top: 3px; }
 /* a chip has half the card less the spine, 124 px: a longer one (RESETS SAT 10:12 PM) gives up the air at its ends first */
 .v-dominion .c-limit .c-chips .chip { display: flex; min-width: 0; max-width: 100%; padding: 0; } .v-dominion .c-limit .c-chips .chip::before, .v-dominion .c-limit .c-chips .chip::after { content: ""; width: 7px; }
-/* stale: only the limits are old, so only their screens lose their light, and they lose all of it: rails, ledges, words, number,
+/* stale: only the service's numbers are old, the limits and the week's split, so only their screens lose their light, and they lose all of it: rails, ledges, words, number,
    gauge and pace line in the one stale grey, the spine powered down as on the widget. What was a lit part is empty: the chips
    are hollow plates, the track is dashes. In the head and in data health the link and the age go grey with them. All else on
    the page keeps its light. */
@@ -575,10 +575,10 @@
 .v-dominion .is-old :is(.d-link, .d-age, .d-health div:nth-of-type(-n+2), .d-health div:nth-of-type(-n+2) b) { color: var(--stale); }
 .v-dominion .is-old .d-link .lamp { background: transparent; box-shadow: inset 0 0 0 1.5px var(--stale); }
 .v-dominion .is-old .d-health div:nth-of-type(-n+2)::after { background: var(--screen); box-shadow: inset 0 0 0 1px var(--stale); }
-.v-dominion .is-old .c-limit { color: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale); --sev: var(--stale); --text: var(--stale); --text-bright: var(--stale); --text-dim: var(--stale);
+.v-dominion .is-old :is(.c-limit, .c-week) { color: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale); --sev: var(--stale); --text: var(--stale); --text-bright: var(--stale); --text-dim: var(--stale);
   --mag: var(--stale); --rail-in: var(--stale); --wing-c: var(--stale); --white: var(--off-low); --vio: var(--stale); --plate: var(--screen);
   --sp-core: var(--off-mid); --sp-mid: var(--off-low); --sp-low: var(--wall); --sp-base: var(--off-base); }
-.v-dominion .is-old .c-limit .c-bar { background: repeating-linear-gradient(90deg, var(--stale) 0 3px, transparent 3px 6px) left center / 100% 2px no-repeat; }
+.v-dominion .is-old :is(.c-limit .c-bar, .c-week .m-bar) { background: repeating-linear-gradient(90deg, var(--stale) 0 3px, transparent 3px 6px) left center / 100% 2px no-repeat; }
 /* the pace line is as grey as the fill it crosses, so its step stands in a gap of its own, 2 px to each side */
 .v-dominion .is-old .c-pace::before { content: ""; position: absolute; right: -6px; bottom: 5px; width: 12px; height: 10px; background: var(--screen); clip-path: polygon(4px 0, 11px 0, 8px 100%, 1px 100%); }
 .v-dominion .d-msg { height: 20px; margin: 0 0 4px; background: var(--stale); color: var(--ink); text-align: center; font: 700 condensed 11px/20px "Martian Mono"; letter-spacing: .03em; clip-path: var(--cut4); }
@@ -587,7 +587,7 @@
    edge. A control's state is its edge: none at rest, violet under the pointer, 2 px of mint for the keyboard, 2 px of red
    when the value is refused, dim round nothing when it is off. */
 .v-dominion :is(.nm-btn, .nm-chip, .nm-tchip, .nm-input, .nm-select, .nm-callout, .nm-error, .nm-update, .nm-help), .v-dominion .nm-seg button, .v-dominion .nm-toggle .box, .v-dominion .nm-help code,
-.v-dominion .is-old .c-limit :is(.chip, .c-line .tag),
+.v-dominion .is-old :is(.c-limit, .c-week) :is(.chip, .c-line .tag),
 .v-dominion :is(.d-btn, .d-accent button):is(:hover, .is-hover, :focus-visible, .is-focus, :active, .is-down, :disabled) {
   --fill: var(--plate); --edge: var(--fill); --e: 1px; --k: calc(2.83px + var(--e));
   border: 0; border-radius: 0; outline-color: transparent; box-shadow: none; filter: none; clip-path: var(--cut4);
@@ -599,7 +599,7 @@
 .v-dominion :is(.nm-btn, .nm-seg button, .d-btn, .d-accent button):is(:active, .is-down) { --fill: var(--vio-dim); color: var(--text-bright); }
 .v-dominion :is(.nm-btn, .nm-btn.solid, .nm-seg button, .d-btn, .d-accent button):disabled { --fill: var(--screen); --edge: var(--vio-dim); border: 0; background: var(--notch); color: var(--text-dim); }
 .v-dominion :is(.nm-btn, .nm-seg button, .nm-input, .nm-select, .d-btn, .d-accent button):is(:focus-visible, .is-focus), .v-dominion .nm-toggle.is-focus .box { --edge: var(--focus); --e: 2px; }
-.v-dominion .is-old .c-limit :is(.chip, .c-line .tag) { --edge: var(--stale); }
+.v-dominion .is-old :is(.c-limit, .c-week) :is(.chip, .c-line .tag) { --edge: var(--stale); }
 /* the main action is a lit mint plate with the act triangle in ink; a segment carries the triangle of the accent switch */
 .v-dominion .nm-btn { letter-spacing: .1em; } .v-dominion .nm-btn.solid { --fill: var(--mint); color: var(--ink); }
 .v-dominion .nm-btn.solid::before, .v-dominion .nm-seg button::before { content: ""; display: inline-block; width: 8px; height: 7px; margin-right: 7px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }

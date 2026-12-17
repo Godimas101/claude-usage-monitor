@@ -367,16 +367,16 @@
 .v-empire .c-limit:is(.sev-warning, .sev-critical) .c-line { letter-spacing: 0; white-space: nowrap; } .v-empire .c-limit:is(.sev-warning, .sev-critical) .c-line .tag { padding: 0 7px; }
 .v-empire .c-limit:is(.sev-warning, .sev-critical) .c-line:last-child { color: var(--text); }
 .v-empire .board .fx { position: absolute; display: block; }
-/* stale: only what is old goes grey, the limits, and there the whole card does. Its black screen becomes a dull grey plate
+/* stale: only what is old goes grey, the limits and the week's split, and there the whole card does. Its black screen becomes a dull grey plate
    (--old), every line, word, lit cell and mark on it turns silver, an unlit cell is the plate seen through the gauge's black,
    and an info plate goes black. The window, the nav and the other cards stay lit */
 .v-empire { --old: color-mix(in srgb, var(--stale) 25%, var(--surface)); }
 .v-empire .dash.is-old { --msg-h: 30px; }
 .v-empire .is-old :is(.d-link, .d-age, .d-health b.stale, .d-health b.offline, .d-health div:nth-of-type(2) b) { color: var(--stale); }
 .v-empire .is-old .d-link .lamp { -webkit-mask: none; mask: none; clip-path: var(--hex-hollow); width: 14px; height: 12.12px; background: var(--stale); }
-.v-empire .is-old .c-limit { --surface: var(--old); --track: var(--old); --red: var(--stale); --deep: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
+.v-empire .is-old :is(.c-limit, .c-week) { --surface: var(--old); --track: var(--old); --red: var(--stale); --deep: var(--stale); --sev: var(--stale); --ok: var(--stale); --warn: var(--stale); --alert: var(--stale);
   --accent: var(--stale); --text: var(--stale); --text-dim: var(--stale); --text-bright: var(--stale); }
-.v-empire .is-old .c-limit :is(.chip, .c-line .tag) { background: var(--bg); }
+.v-empire .is-old :is(.c-limit, .c-week) :is(.chip, .c-line .tag) { background: var(--bg); }
 .v-empire .d-msg { --c: 5.77px; height: 20px; background: var(--stale); color: var(--ink); font: 800 11px/22px "Kufam V", "Kufam"; letter-spacing: .1em; text-align: center; }
 
 /* ── Controls (nm-*): the plate is ::before and the focus ring ::after, so the ring is never cut by the plate's own clip ── */
