@@ -652,7 +652,7 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   the next one for that locale, and a server that kept serving another locale cannot loop the page. The Language
   setting shows once a second language is offered, or when a dev instance shows one that is not: "System default (…)"
   naming what it resolves to, then each language named in itself. Its Apply button saves the choice, and the state
-  that follows brings the reload; until then the list keeps the pick. During a language trial (#115) a page whose
+  that follows brings the reload; until then the list keeps the pick. The list and the button sit under the row's words. During a language trial (#115) a page whose
   window the monitor is closing (phase `reopening` or `reverting`) does not reload; with no window to reopen (a
   browser, the dev server: phase `showing`) it calls `FX.boot.forget()` first, so the opening plays again.
 - **The language trial (#115).** A change that shows another language, format or clock (`language_trial.same_display`)
@@ -1015,9 +1015,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   own overflows too: Night City's heading on each (3 or 4 px, the same decision) and Nostromo's top sessions title at
   720 x 480 (why `data`, by 54 px).
   #100, Settings, About and the sign-in help: a row's help, About's ledes and its notes break a word longer than their line
-  (`overflow-wrap: break-word`; the pseudo-locale's pad is one long word: Nostromo `.nm-row-set .d`, `.nm-lede`, `.nm-disc`;
-  Night City `.nm-disc`; Gates `.nm-lede`, `.nm-disc`, where the stand-in found them leaving their card at 1200 x 780 or
-  1060 x 640). Nostromo's sign-in help (`.nm-help p`, `ol`: a column that sized them to their longest word) keeps English's
+  (`overflow-wrap: break-word`; the pseudo-locale's pad is one long word: Nostromo and Gates `.nm-row-set .d`, `.nm-lede`,
+  `.nm-disc`; Night City `.nm-row-set .d`, `.nm-disc`, where the stand-in found them leaving their card or, since #108, their
+  column at 1200 x 780 or 1060 x 640). Nostromo's sign-in help (`.nm-help p`, `ol`: a column that sized them to their longest word) keeps English's
   90ch at most and never wider than its box, `max-width: min(90ch, 100%)`, and breaks the word too (#100's review: at
   720 x 480 the paragraph ran 2 px past the box's border). Two rules hold where the pseudo-locale's words fit, since a real word can be
   longer: Gates' colour buttons (86 px each, one line in English) let a longer word wrap to a second line inside the button,
@@ -1026,7 +1026,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   switch's word 26 px, 3 capitals (Nostromo, its least width). The guard card's row labels have no room to give: each row
   spans the card, 373 px or more beside its value at 720 x 480, and a longer label wraps there. Each list on Settings stays
   inside its card at every size in every language (a `<select>` is as wide as its widest choice; the pseudo-locale's at
-  720 x 480 too). English's record names the form pages' own overflow: Night City's heading on Settings and About (3 px, the
+  720 x 480 too). The Language row is a stack (`.nm-row-set.is-stack`, its list and Apply under its words, at the left): beside
+  them, in two columns, they left the sentence 64 px in English and 11 px in French at 1060 x 640 (#108). Every other row
+  leaves its words 96 px or more (`ROW_WORDS_MIN`). English's record names the form pages' own overflow: Night City's heading on Settings and About (3 px, the
   same decision); nothing else on them, nor on Limits with the sign-in help.
   #102, Settings: a theme's tagline, now in the page's language, wraps inside its theme card (`.nm-theme small`), and the
   guard card's boxes, where Python's setup lines show, break a word longer than their line (`:is(.nm-callout, .nm-error)`),
@@ -1595,7 +1597,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   scenario (Settings) and no_login and refused (the help; stale is the step's own scenario), and in each of
   `FORM_WIDTH_CASES`, the forms record's cases answered in the browser as `page_words.js` answers them (`formsRoutes`,
   `formsSteps`), each also judged by `formChecks()` (each list inside its card; each of Gates' colour buttons 86 px wide,
-  `ACCENT_WIDTH`, its words inside it, on two lines at most outside English); caps (Settings' and About's `CSS_CAPS`, the
+  `ACCENT_WIDTH`, its words inside it, on two lines at most outside English; each row of settings leaves its words
+  `ROW_WORDS_MIN` beside its control, and they stay in their own column, #108: `measure()` reads words against words, not
+  against a list or a button); caps (Settings' and About's `CSS_CAPS`, the
   status lines `STATUS_LINES` written into Settings' line, and every region of `FORM_CAPS_CASES` against the forms
   record's view of the case); record (Settings and About against the record's live view); rooms (Gates' colour buttons
   and the switches' words); motion (Settings with the guard holding, About, the help: Settings and About take the card
@@ -1604,7 +1608,7 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   `--port` gives the dev servers a port of their own. `measure()` compares words with other words line by line (#100: a
   name or a path in a sentence that wraps across two lines read as one box over both lines before), and holds the words of
   a banner (`.nm-msg`, the sign-in help among them) inside it as it holds a card's (#100's review: the help's paragraph ran
-  past Nostromo's box in the pseudo-locale, unmeasured). A reading of Settings that judged nothing fails: no list, or in
+  past Nostromo's box in the pseudo-locale, unmeasured). A reading of Settings that judged nothing fails: no list, no row, or in
   Gates not its 7 colour buttons (`GATES_ACCENTS`; `formChecks()`'s `swatches` says whether `gates.js` had drawn them, and
   the step and the real-web-view probe wait for them, but where a case holds `/api/themes` back). The caps step also
   lets Settings and About show no tag (`CAPS_STATE_BOUND_FORMS`). The English scan's actions pass presses the theme
