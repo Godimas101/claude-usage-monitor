@@ -27,6 +27,8 @@ from usage_monitor.themes import colour
 
 SHIPPED = paths.resource_dir() / "usage_monitor" / "themes"
 FONTS = paths.resource_dir() / "usage_monitor" / "webui" / "fonts"
+DESIGN_ORDER = ("nostromo", "night_city", "gates", "starbase")       # the one list here: a new theme adds its id to it
+THEME_IDS = tuple(themes.load_themes(SHIPPED))
 ROLES = (
     "bg", "surface", "surface_alt", "border", "border_dim", "text", "text_bright", "text_dim",
     "accent", "accent_alt", "ok", "warn", "alert", "track", "glow", "stale",
@@ -37,6 +39,7 @@ NOSTROMO_IDS = ("amber", "green", "white", "red", "blue", "purple")
 NOSTROMO_NAMES = ("RAY TUBE", "TERMINAL", "STATIC", "ALERT", "CRYO", "PLASMA")
 NOSTROMO_RETIRED = {"cyan": "blue", "orange": "amber"}       # 2.2: too close to Blue and Amber
 NIGHT_CITY_IDS = ("blackwall", "relic", "edgerun", "mox")
+STARBASE_IDS = ("federation", "empire", "republic", "dominion")
 V1_NAMES = {
     "Default": "amber", "Red": "red", "Blue": "blue", "Green": "green",
     "Purple": "purple", "Cyan": "blue", "Orange": "amber", "White": "white",
@@ -84,10 +87,12 @@ def _gates_system(
 
 # ── Shipped files ─────────────────────────────────────────────────────────────
 
-def test_the_three_shipped_files_load_in_design_order(shipped: dict[str, themes.Theme]) -> None:
-    assert list(shipped) == ["nostromo", "night_city", "gates"]
+def test_the_shipped_files_load_in_design_order(shipped: dict[str, themes.Theme]) -> None:
+    assert tuple(shipped) == DESIGN_ORDER == themes._THEME_ORDER
+    assert {path.stem for path in SHIPPED.glob("*.json")} == set(DESIGN_ORDER)
     assert tuple(v.id for v in shipped["nostromo"].variants) == NOSTROMO_IDS
     assert tuple(v.id for v in shipped["night_city"].variants) == NIGHT_CITY_IDS
+    assert tuple(v.id for v in shipped["starbase"].variants) == STARBASE_IDS
     gate_ids = {v.id for v in shipped["gates"].variants}
     assert gate_ids == {f"{a}-{m}" for a in ACCENTS for m in ("dark", "light")}
 
@@ -103,19 +108,16 @@ def test_retired_nostromo_ids_are_gone_from_every_per_variant_table(shipped: dic
         assert set(extras[table]) == set(NOSTROMO_IDS), table
 
 
-def test_default_variants_are_amber_blackwall_and_system_dark(
-    shipped: dict[str, themes.Theme],
-) -> None:
-    assert shipped["nostromo"].default_variant.id == "amber"
-    assert shipped["night_city"].default_variant.id == "blackwall"
-    assert shipped["gates"].default_variant.id == "system-dark"
+def test_the_default_variant_of_each_theme(shipped: dict[str, themes.Theme]) -> None:
+    assert {theme_id: theme.default_variant.id for theme_id, theme in shipped.items()} == {
+        "nostromo": "amber", "night_city": "blackwall", "gates": "system-dark", "starbase": "federation"}
 
 
 def test_all_themes_matches_the_shipped_folder(shipped: dict[str, themes.Theme]) -> None:
     assert list(themes.all_themes()) == list(shipped)
 
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city", "gates"])
+@pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_every_shipped_variant_has_every_role_as_lowercase_hex(
     theme_id: str, shipped: dict[str, themes.Theme]
 ) -> None:
@@ -240,6 +242,16 @@ BREAKAGES: list[tuple[str, Callable[[dict[str, Any]], None], str]] = [
      "retired variant 'cyan' points to ['blue'], which is not a variant"),
     ("retired ids not an object", lambda d: d["extras"].update(retired_variants=["cyan"]),
      "extras.retired_variants must be an object"),
+    ("faces not an object", lambda d: d["extras"].update(faces=["VT323"]), "extras.faces must be an object"),
+    ("a face not an object", lambda d: d["extras"].update(faces={"VT323": 75}), "extras.faces.VT323 must be an object"),
+    ("a face with a key nobody reads", lambda d: d["extras"].update(faces={"VT323": {"widht": 75}}),
+     "extras.faces.VT323: unknown keys widht"),
+    ("a face width that is no width", lambda d: d["extras"].update(faces={"VT323": {"width": "75"}}),
+     "extras.faces.VT323.width must be a number above 0"),
+    ("a face whose digit cells are a number", lambda d: d["extras"].update(faces={"VT323": {"digit_cells": 1}}),
+     "extras.faces.VT323.digit_cells must be true or false"),
+    ("a face that borrows no letters", lambda d: d["extras"].update(faces={"VT323": {"letters_from": {"Michroma": ""}}}),
+     "extras.faces.VT323.letters_from must map a family to the letters it lends"),
 ]
 
 
@@ -304,9 +316,9 @@ def test_get_theme_returns_the_cached_object() -> None:
 
 def test_all_themes_returns_a_copy_in_design_order() -> None:
     everything = themes.all_themes()
-    assert list(everything) == ["nostromo", "night_city", "gates"]
+    assert tuple(everything) == DESIGN_ORDER
     everything.clear()
-    assert list(themes.all_themes()) == ["nostromo", "night_city", "gates"]
+    assert tuple(themes.all_themes()) == DESIGN_ORDER
 
 
 # ── resolve ───────────────────────────────────────────────────────────────────
@@ -323,20 +335,23 @@ def test_resolve_every_nostromo_variant_ignores_the_mode(
 
 
 @pytest.mark.parametrize("mode", ["dark", "light", "system", None])
-@pytest.mark.parametrize("variant_id", NIGHT_CITY_IDS)
-def test_resolve_every_night_city_variant_ignores_the_mode(
-    variant_id: str, mode: str | None, shipped: dict[str, themes.Theme]
+@pytest.mark.parametrize(("theme_id", "variant_id"), [("night_city", variant_id) for variant_id in NIGHT_CITY_IDS]
+                         + [("starbase", variant_id) for variant_id in STARBASE_IDS])
+def test_resolve_every_variant_of_a_dark_only_theme_ignores_the_mode(
+    theme_id: str, variant_id: str, mode: str | None, shipped: dict[str, themes.Theme]
 ) -> None:
-    settings = {"theme_id": "night_city", "theme_variant": variant_id, "theme_mode": mode}
+    settings = {"theme_id": theme_id, "theme_variant": variant_id, "theme_mode": mode}
     theme, variant = themes.resolve(settings)
-    assert theme.id == "night_city"
-    assert variant == shipped["night_city"].variant(variant_id)
+    assert theme.id == theme_id
+    assert variant == shipped[theme_id].variant(variant_id)
+    assert variant.mode == "dark"
 
 
 def test_unknown_or_missing_variants_use_the_theme_default() -> None:
     assert themes.resolve({"theme_id": "nostromo"})[1].id == "amber"
     assert themes.resolve({"theme_id": "nostromo", "theme_variant": "pink"})[1].id == "amber"
     assert themes.resolve({"theme_id": "night_city", "theme_variant": "nope"})[1].id == "blackwall"
+    assert themes.resolve({"theme_id": "starbase", "theme_variant": "blackwall"})[1].id == "federation"
     theme, variant = themes.resolve({"theme_id": "no-such-theme", "theme_variant": "red"})
     assert (theme.id, variant.id) == ("nostromo", "red")
 
@@ -584,7 +599,7 @@ def test_a_v1_settings_file_is_migrated_and_saved(tmp_path: Path) -> None:
 
 # ── CSS variables ─────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city", "gates"])
+@pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_css_variables_mirror_every_colour_role(
     theme_id: str, shipped: dict[str, themes.Theme]
 ) -> None:
@@ -635,7 +650,7 @@ def test_css_variables_follow_the_system_accent() -> None:
 
 # ── Stale ─────────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city"])
+@pytest.mark.parametrize("theme_id", [theme_id for theme_id in THEME_IDS if theme_id != "gates"])
 def test_the_stale_colour_is_readable_on_every_surface_it_is_drawn_on(
     theme_id: str, shipped: dict[str, themes.Theme]
 ) -> None:
@@ -759,6 +774,133 @@ def test_the_night_city_contrast_notes_describe_the_shipped_palettes(shipped: di
         assert notes["stale_de_min"] >= 25 and notes["stale_min_on_any_surface"] >= 4.5
 
 
+# ── Starbase: the colour rules, in every variant (#60) ────────────────────────
+
+# The themes held to every rule below in every variant. A new theme with a palette of its own adds its id.
+RULED_THEMES = ("starbase",)
+RULED = [pytest.param(theme_id, variant.id, id=f"{theme_id}-{variant.id}")
+         for theme_id in RULED_THEMES for variant in themes.get_theme(theme_id).variants]
+# Text a theme sets on a plate of its own, beside the plates every variant has: (variant, the text, the plate). The closest is
+# 4.58:1, Empire's name on its frame.
+PLATES = {"starbase": (("federation", "text", "border_dim"), ("empire", "ink", "border"), ("empire", "stale", "border_dim"),
+                       ("dominion", "ink", "accent_alt"))}
+SURFACES = ("bg", "surface", "surface_alt")
+TEXT_ROLES = ("text", "text_bright", "text_dim")
+SEVERITY_ROLES = ("ok", "warn", "alert")
+
+
+def _ruled(theme_id: str, variant_id: str) -> tuple[dict[str, str], dict[str, str]]:
+    """A variant's colour roles and its extra tokens, the alpha bytes cut off the roles."""
+    variant = themes.get_theme(theme_id).variant(variant_id)
+    return {role: value[:7] for role, value in variant.colors.items()}, variant.extras
+
+
+@pytest.mark.parametrize(("theme_id", "variant_id"), RULED)
+def test_text_and_stale_read_on_every_dashboard_surface(theme_id: str, variant_id: str) -> None:
+    colors, _ = _ruled(theme_id, variant_id)
+    for role in (*TEXT_ROLES, "stale"):
+        for surface in SURFACES:
+            assert colour.contrast_ratio(colors[role], colors[surface]) >= 4.5, (role, surface)
+
+
+@pytest.mark.parametrize(("theme_id", "variant_id"), RULED)
+def test_text_on_a_plate_reads(theme_id: str, variant_id: str) -> None:
+    """Ink sits on a plate in a severity colour, the stale one or the accent; an info chip and a button name the text on
+    their own plate; PLATES names what one variant alone does: the keys Federation has not selected, the name on Empire's
+    frame and on the same frame powered down, and the multiplier in Dominion's Cost card."""
+    colors, tokens = _ruled(theme_id, variant_id)
+    for role in (*SEVERITY_ROLES, "stale", "accent"):
+        assert colour.contrast_ratio(tokens["ink"], colors[role]) >= 4.5, role
+    for plate in ("chip", "button"):
+        assert colour.contrast_ratio(tokens[f"{plate}_text"], tokens[plate]) >= 4.5, plate
+    for own, text, plate in PLATES[theme_id]:
+        if own == variant_id:
+            assert colour.contrast_ratio({**tokens, **colors}[text], colors[plate]) >= 4.5, (text, plate)
+
+
+@pytest.mark.parametrize(("theme_id", "variant_id"), RULED)
+def test_ok_warn_and_alert_are_distinct_and_show_on_the_card_and_the_track(theme_id: str, variant_id: str) -> None:
+    colors, _ = _ruled(theme_id, variant_id)
+    for first, second in (("ok", "warn"), ("ok", "alert"), ("warn", "alert")):
+        assert colour.delta_e76(colors[first], colors[second]) >= 25, (first, second)
+    for role in SEVERITY_ROLES:
+        for backdrop in ("surface", "track"):
+            assert colour.contrast_ratio(colors[role], colors[backdrop]) >= 3.0, (role, backdrop)
+    assert colour.contrast_ratio(colors["border"], colors["bg"]) >= 3.0
+
+
+@pytest.mark.parametrize(("theme_id", "variant_id"), RULED)
+def test_stale_is_clear_of_every_live_colour_and_the_second_accent_of_a_warning(theme_id: str, variant_id: str) -> None:
+    colors, _ = _ruled(theme_id, variant_id)
+    for role in (*TEXT_ROLES, *SEVERITY_ROLES, "accent", "accent_alt"):
+        assert colour.delta_e76(colors["stale"], colors[role]) >= 25, role
+    for role in ("warn", "alert"):
+        assert colour.delta_e76(colors["accent_alt"], colors[role]) >= 20, role
+
+
+def test_federations_chrome_takes_black_ink_and_stays_clear_of_its_states(shipped: dict[str, themes.Theme]) -> None:
+    """Federation alone prints on coloured chrome. Its border draws the daily bars too, so stale keeps clear of it; and its
+    warning keeps clear of the orange chrome."""
+    variant = shipped["starbase"].variant("federation")
+    colors, tokens = variant.colors, variant.extras
+    chrome = [tokens[f"chrome_{n}"] for n in range(1, 7)]
+    assert {colors["accent"], colors["accent_alt"], colors["border"], colors["text"]} <= set(chrome)
+    assert tokens["ink"] == "#000000"
+    for value in chrome:
+        assert colour.contrast_ratio(tokens["ink"], value) >= 4.5, value
+    assert colour.delta_e76(colors["warn"], colors["accent"]) >= 25
+    assert colour.delta_e76(colors["stale"], colors["border"]) >= 25
+
+
+# The colours of the approved look: each variant's roles in ROLES' order, then its own tokens by name.
+APPROVED_STARBASE = {
+    "federation": (
+        "#000000 #08080e #12121c #9999cc #4c4c66 #ffcc99 #ffffff #c6a07a "
+        "#ff9900 #cc99cc #99ccff #ffdd33 #ff3300 #262638 #ff990040 #a0a0a4",
+        "ink #000000 chip #ff9966 chip_text #000000 button #ff9900 button_text #000000 "
+        "chrome_1 #ff9900 chrome_2 #cc99cc chrome_3 #9999cc chrome_4 #ff9966 chrome_5 #cc6666 chrome_6 #ffcc99"),
+    "empire": (
+        "#000000 #060202 #140504 #e6200f #7c0b06 #e37a3f #ff9524 #c26a3e "
+        "#ff8c1a #5a2b12 #ff8c1a #ffdd1f #ff4040 #58100a #ff8c1a40 #a9aaac",
+        "ink #000000 chip #58100a chip_text #e37a3f button #58100a button_text #e37a3f"),
+    "republic": (
+        "#000000 #020807 #081a16 #14c8d4 #0c6670 #a9e4c6 #effff7 #6aae90 "
+        "#f05a92 #7bc6a6 #43cc88 #f3b13d #ff5b3b #0c2c24 #14c8d440 #9ca5a2",
+        "ink #000000 chip #7bc6a6 chip_text #000000 button #0b5c37 button_text #a9e4c6 key_mid #409274 key_deep #0b5c37"),
+    "dominion": (
+        "#2a2630 #000000 #1c1836 #7d72ea #463f7e #dcf2e0 #f3fdf5 #a9c4b0 "
+        "#9cfcb2 #f872dc #9cfcb2 #ffcc33 #ff4d3d #123325 #9cfcb240 #ab9db8",
+        "ink #000000 chip #1c1836 chip_text #dcf2e0 button #1c1836 button_text #f3fdf5 wall_tint #353041 bevel #3b3644 "
+        "spine_mid #2f9064 spine_low #1d5a3f spine_base #0a2619 rib #47414f flange #4a4453 recess #1a171f "
+        "off_mid #5a5464 off_low #3e3946 off_base #141217"),
+}
+
+
+@pytest.mark.parametrize("variant_id", STARBASE_IDS)
+def test_starbase_keeps_the_colours_that_were_approved(variant_id: str, shipped: dict[str, themes.Theme]) -> None:
+    """The rules above let a colour drift within them. The owner approved these values, so a change here is a decision, not a
+    repair. (The mascot's three are the test's below.)"""
+    variant = shipped["starbase"].variant(variant_id)
+    roles, tokens = APPROVED_STARBASE[variant_id]
+    assert [variant.colors[role] for role in ROLES] == roles.split()
+    names, values = tokens.split()[::2], tokens.split()[1::2]
+    assert {name: value for name, value in variant.extras.items() if not name.startswith(("face_", "mascot"))} \
+        == dict(zip(names, values, strict=True))
+
+
+def test_starbase_tokens_are_whole_in_every_variant(shipped: dict[str, themes.Theme]) -> None:
+    """Every variant has the shared tokens, the opening's mascot is the same in all four (#68), every token is a colour
+    but the two faces, and no token hides behind a colour role of its name."""
+    shared = {"face_display", "face_body", "ink", "chip", "chip_text", "button", "button_text",
+              "mascot", "mascot_eye", "mascot_glow"}
+    for variant in shipped["starbase"].variants:
+        assert shared <= set(variant.extras), variant.id
+        assert not set(variant.extras) & set(variant.colors), variant.id
+        assert [variant.extras[f"mascot{part}"] for part in ("", "_eye", "_glow")] == ["#da7757", "#000000", "#da775799"]
+        for name, value in variant.extras.items():
+            assert name.startswith("face_") or HEX.fullmatch(value), (variant.id, name)
+
+
 # ── The usable system accent ──────────────────────────────────────────────────
 
 # The 48 swatches of Windows Settings > Personalization > Colors.
@@ -861,7 +1003,7 @@ def _is_bundled(family: str) -> bool:
     return (FONTS / re.sub(r"[^0-9a-z]", "", family.lower())).is_dir()
 
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city", "gates"])
+@pytest.mark.parametrize("theme_id", THEME_IDS)
 @pytest.mark.parametrize("role", FONT_ROLES)
 def test_font_path_finds_a_file_for_every_role_of_every_theme(
     theme_id: str, role: str, shipped: dict[str, themes.Theme]
@@ -874,7 +1016,7 @@ def test_font_path_finds_a_file_for_every_role_of_every_theme(
     assert path is not None and path.is_file(), f"{theme_id}/{role}"
 
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city", "gates"])
+@pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_resolved_font_files_load_as_truetype(
     theme_id: str, shipped: dict[str, themes.Theme]
 ) -> None:
@@ -939,7 +1081,7 @@ def test_fallback_paths_follow_the_json_order_and_skip_a_family_found_nowhere(
     assert list(themes.fallback_paths(night_city, "mono")) == expected
     assert themes.fallback_paths(night_city, "body") == ()
     assert all(themes.fallback_paths(shipped[theme_id], role) == ()
-               for theme_id in ("nostromo", "gates") for role in FONT_ROLES)
+               for theme_id in THEME_IDS if theme_id != "night_city" for role in FONT_ROLES)
     monkeypatch.setattr(themes, "_windows_fonts_dir", lambda: tmp_path)
     with caplog.at_level(logging.WARNING, logger="usage_monitor.themes"):
         for _ in range(2):
@@ -959,6 +1101,105 @@ def test_night_citys_page_and_widgets_take_missing_letters_from_the_same_face(sh
     css = (SHIPPED.parent / "webui" / "themes" / "night_city.css").read_text(encoding="utf-8")
     data = re.search(r"--f-data:\s*var\(--font-mono,[^)]*\),\s*([^,;]+)", css)
     assert data is not None and data.group(1).strip().strip('"') == first
+
+
+@pytest.mark.parametrize(("stem", "weight"), [
+    ("TitilliumWeb-SemiBoldItalic", 600), ("TitilliumWeb-BoldItalic", 700), ("TitilliumWeb-Italic", 400),
+    ("ChakraPetch-SemiBold", 600), ("IBMPlexMono-Regular", 400), ("Antonio-Variable", 400)])
+def test_a_files_weight_is_read_from_its_name_italic_or_not(stem: str, weight: int) -> None:
+    assert themes._face_weight(stem) == weight
+
+
+# ── A face per variant (#61) ──────────────────────────────────────────────────
+
+# Every variant that is set in a face of its own, with the roles it names one for.
+FACED = [pytest.param(theme_id, variant.id, role, id=f"{theme_id}-{variant.id}-{role}")
+         for theme_id, theme in themes.all_themes().items() for variant in theme.variants
+         for role in FONT_ROLES if f"face_{role}" in variant.extras]
+
+
+@pytest.mark.parametrize("weight", [400, 500, 600, 700, 800])
+@pytest.mark.parametrize(("theme_id", "variant_id", "role"), FACED)
+def test_every_variants_own_face_resolves_to_a_bundled_file_and_loads(
+    theme_id: str, variant_id: str, role: str, weight: int, shipped: dict[str, themes.Theme]
+) -> None:
+    theme = shipped[theme_id]
+    variant = theme.variant(variant_id)
+    face = themes.variant_face(theme, variant, role, weight)
+    assert face is not None and face.path.parent == FONTS / themes._family_key(variant.extras[f"face_{role}"])
+    assert dict(face.axes)["wght"] == weight
+    wanted = theme.extras.get("faces", {}).get(variant.extras[f"face_{role}"], {}).get("letters_from", {})
+    assert {letters: lender.path.parent.name for letters, lender in face.lenders} \
+        == {letters: themes._family_key(family) for family, letters in wanted.items()}
+    for found in (face, *(lender for _letters, lender in face.lenders)):
+        assert ImageFont.truetype(str(found.path), 12) is not None
+        assert (found.path.parent / "OFL.txt").is_file()
+
+
+def test_each_starbase_variant_is_set_in_the_face_its_design_gives_it(shipped: dict[str, themes.Theme]) -> None:
+    theme = shipped["starbase"]
+    found = {variant.id: themes.variant_face(theme, variant, "display", "bold") for variant in theme.variants}
+    assert {variant_id: face.path.name for variant_id, face in found.items()} == {
+        "federation": "Antonio-Variable.ttf", "empire": "Kufam-Variable.ttf",
+        "republic": "TitilliumWeb-BoldItalic.ttf", "dominion": "MartianMono-Variable.ttf"}
+    assert [variant_id for variant_id, face in found.items() if face.digit_cells] == ["federation"]
+    assert dict(found["dominion"].axes) == {"wght": 700.0, "wdth": 75.0}
+    (letters, oxanium), = found["empire"].lenders
+    assert (letters, oxanium.path.name, oxanium.axes) == ("Vv", "Oxanium-Variable.ttf", (("wght", 700.0),))
+    assert themes.variant_face(theme, theme.variant("republic"), "body", 600).path.name == "TitilliumWeb-SemiBoldItalic.ttf"
+    assert {themes.variant_face(theme, variant, "mono", 600).path.name for variant in theme.variants} \
+        == {"IBMPlexMono-SemiBold.ttf"}
+
+
+def test_a_variant_without_a_face_of_its_own_takes_the_themes(shipped: dict[str, themes.Theme]) -> None:
+    nostromo = shipped["nostromo"]
+    for role in FONT_ROLES:
+        face = themes.variant_face(nostromo, nostromo.variant("red"), role, "semibold")
+        assert face is not None and face.path == themes.font_path(nostromo, role, "semibold")
+        assert (face.lenders, face.digit_cells) == ((), False)
+
+
+def test_a_variant_face_found_nowhere_is_none_a_missing_lender_is_left_out_and_each_is_logged_once(
+    shipped: dict[str, themes.Theme], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A damaged install draws Empire's V as U: the log says why."""
+    theme = shipped["starbase"]
+    empire = theme.variant("empire")
+    found = themes.family_font_path
+    with caplog.at_level(logging.WARNING, logger="usage_monitor.themes"):
+        assert themes.variant_face(theme, empire, "display").lenders and not caplog.records
+        monkeypatch.setattr(themes, "family_font_path", lambda name, weight: None if name == "Oxanium" else found(name, weight))
+        for role in ("display", "body", "display"):
+            face = themes.variant_face(theme, empire, role)
+            assert face is not None and face.path.name == "Kufam-Variable.ttf" and face.lenders == ()
+        monkeypatch.setattr(themes, "family_font_path", lambda name, weight: None)
+        assert themes.variant_face(theme, empire, "display") is None and themes.variant_face(theme, empire, "body") is None
+    assert [record.getMessage() for record in caplog.records] == [
+        "theme starbase: font 'Oxanium' is not installed", "theme starbase: font 'Kufam' is not installed"]
+
+
+def test_the_page_gets_each_variants_face_in_the_font_variables(shipped: dict[str, themes.Theme]) -> None:
+    theme = shipped["starbase"]
+    for variant_id, family in (("federation", "Antonio"), ("empire", "Kufam"), ("republic", "Titillium Web"),
+                               ("dominion", "Martian Mono")):
+        css = themes.css_variables(theme, theme.variant(variant_id))
+        assert css["--font-display"] == css["--font-body"] == f'"{family}", system-ui, sans-serif'
+        assert css["--font-mono"] == '"IBM Plex Mono", Consolas, monospace'
+        assert not {"--radius", "--radius-control", "--chamfer", "--stroke"} & set(css), "a size here reaches all four"
+
+
+def test_starbase_under_the_fallback_sheet_keeps_that_sheets_own_names(shipped: dict[str, themes.Theme]) -> None:
+    """A theme whose stylesheet is missing or fails to load is shown with Nostromo's (app.js, FALLBACK_CSS), under its own
+    variables. A token named as one of that sheet's own aliases would repaint it (a "plate" in Federation's peach would
+    be the whole page), so Starbase has none but ink, black on both."""
+    css = (SHIPPED.parent / "webui" / "themes" / "nostromo.css").read_text(encoding="utf-8")
+    root = re.search(r"^:root \{(.*?)^\}", css, re.S | re.M)
+    assert root is not None
+    aliases = set(re.findall(r"^\s*(--[a-z0-9-]+):", root.group(1), re.M))
+    assert {"--plate", "--main", "--ghost"} <= aliases
+    roles = {"--" + role.replace("_", "-") for role in ROLES}
+    for variant in shipped["starbase"].variants:
+        assert set(themes.css_variables(shipped["starbase"], variant)) & aliases - roles == {"--ink"}, variant.id
 
 
 def test_unknown_families_and_roles_give_none(shipped: dict[str, themes.Theme]) -> None:

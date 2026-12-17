@@ -76,14 +76,41 @@ def bundled_font_root() -> Path:
     return Path(__file__).resolve().parents[1] / FONT_RELATIVE_ROOT
 
 
+# A variable font's axis values, as (tag, value) pairs. Pillow gives an axis by its name, not its tag.
+Axes = tuple[tuple[str, float], ...]
+_AXIS_NAMES = {"wght": "weight", "wdth": "width"}
+
+
 @functools.lru_cache(maxsize=128)
-def load_font(path: str, size: float) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """A TrueType face at ``size`` device pixels. Missing files fall back to Pillow's default."""
+def load_font(path: str, size: float, axes: Axes = ()) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """A TrueType face at ``size`` device pixels, a variable one set on ``axes``. Missing files fall back to
+    Pillow's default."""
+    return _open_font(path, size, axes)
+
+
+def _open_font(path: str, size: float, axes: Axes) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     try:
-        return ImageFont.truetype(path, size)
+        font = ImageFont.truetype(path, size)
     except OSError:
         log.warning("font file missing or unreadable: %s (using Pillow's default)", path)
         return ImageFont.load_default(size=size)
+    if axes:
+        _set_axes(font, axes)
+    return font
+
+
+def _set_axes(font: ImageFont.FreeTypeFont, axes: Axes) -> None:
+    """Each axis the file has at the value ``axes`` gives it, held to the axis's range; the others at their default. Pillow
+    cuts that default to a whole number (Martian Mono's width, 112.5, is 112 here), so a theme names the width it wants. A
+    static file has no axes and stays as it is."""
+    try:
+        own = font.get_variation_axes()
+    except OSError:
+        return
+    wanted = {_AXIS_NAMES.get(tag, tag): value for tag, value in axes}
+    font.set_variation_by_axes([
+        min(max(wanted.get(axis["name"].decode("ascii", "replace").lower(), axis["default"]), axis["minimum"]), axis["maximum"])
+        for axis in own])
 
 
 def font_file(relative: str) -> Path:
@@ -109,12 +136,31 @@ class Donor:
     """A fallback face for one face of a theme (fonts.<role>.fallback), tried per character as CSS font matching does.
 
     chars None: the donor draws what the faces before it lack, in the order given. A set (a CSS unicode-range): the
-    donor draws those characters even where the run's own face has them, as S3 (#61) needs for two letters.
-    variable: the file is a variable font (Gates sets its axes).
+    donor draws those characters even where the run's own face has them, as Starbase's Empire takes V and v (#61).
+    variable: the file is a variable font (Gates sets its axes). axes: what the engine's own runs set it on.
     """
     path: str
     chars: frozenset[str] | None = None
     variable: bool = False
+    axes: Axes = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Face:
+    """A face file as a variant sets it (skins.variant_faces, #61), for Canvas.faces: the axes of a variable file, its
+    donors, and digit_cells, where each digit sits centred in a cell as wide as the face's widest digit."""
+    path: str
+    axes: Axes = ()
+    donors: tuple[Donor, ...] = ()
+    digit_cells: bool = False
+
+
+@functools.lru_cache(maxsize=128)
+def load_face(face: Face, size: float) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """``face`` at ``size`` device pixels. The font carries its Face, which every run drawn with it reads."""
+    font = _open_font(face.path, size, face.axes)       # a font of its own: load_font's are shared
+    font.face = face
+    return font
 
 
 def _maps(path: str, ch: str) -> bool:
@@ -146,29 +192,41 @@ def _faces_for(font, text: str, donors: Sequence[Donor]) -> list:
     if not donors or not isinstance(path, str):
         return [font] * len(text)
     picked = [face_index(path, donors, ch) for ch in text]
-    return [font if index == 0 else load_font(donors[index - 1].path, font.size) for index in picked]
+    return [font if index == 0 else load_font(donors[index - 1].path, font.size, donors[index - 1].axes)
+            for index in picked]
 
 
-def _build_run(font, text: str, tracking_px: float, donors: Sequence[Donor] = ()) -> tuple[Image.Image, int, int, float]:
+_DIGITS = "0123456789"
+
+
+def _build_run(font, text: str, tracking_px: float, donors: Sequence[Donor] = (),
+               digit_cells: bool = False) -> tuple[Image.Image, int, int, float]:
     """One run of glyphs with its baseline at a fixed row: (mask, pad, ascent, width_px).
 
     Advances are the font's own plus tracking after every glyph, the CSS letter-spacing model.
     The mask is drawn from an integer origin, so the run can be pasted at any integer position
     without being rendered again. A character ``font`` lacks is drawn from the first of ``donors``
     that has it (face_index), at the same pixel size and with its own advance; the run keeps
-    ``font``'s metrics and pad, which leave room for the donor glyphs.
+    ``font``'s metrics and pad, which leave room for the donor glyphs. With ``digit_cells`` a digit
+    advances by ``font``'s widest digit and is drawn in the middle of that cell.
     """
     text = drawn(text)
     ascent, descent = font.getmetrics()
     faces = _faces_for(font, text, donors)
     advances = [face.getlength(ch) + tracking_px for face, ch in zip(faces, text)]
+    leads = [0.0] * len(text)
+    if digit_cells:
+        cell = max(font.getlength(digit) for digit in _DIGITS) + tracking_px
+        for index, ch in enumerate(text):
+            if ch in _DIGITS and faces[index] is font:
+                leads[index], advances[index] = (cell - advances[index]) / 2, cell
     width_px = sum(advances)
     pad = int(font.size) // 2 + 2
     mask = Image.new("L", (math.ceil(width_px) + 2 * pad, ascent + descent + 2 * pad), 0)
     draw = ImageDraw.Draw(mask)
     pen = float(pad)
-    for ch, face, advance in zip(text, faces, advances):
-        draw.text((pen, pad + ascent), ch, font=face, fill=255, anchor="ls")
+    for ch, face, advance, lead in zip(text, faces, advances, leads):
+        draw.text((pen + lead, pad + ascent), ch, font=face, fill=255, anchor="ls")
         pen += advance
     return mask.point(_GLYPH_COVERAGE), pad, ascent, width_px
 
@@ -184,8 +242,17 @@ def _cached_run(path: str, size: float, text: str, tracking_px: float,
     return _build_run(load_font(path, size), text, tracking_px, donors)
 
 
+@functools.lru_cache(maxsize=2048)
+def _cached_face_run(face: Face, size: float, text: str, tracking_px: float) -> tuple[Image.Image, int, int, float]:
+    return _build_run(load_face(face, size), text, tracking_px, face.donors, face.digit_cells)
+
+
 def _run(font, text: str, tracking_px: float, donors: tuple[Donor, ...] = ()) -> tuple[Image.Image, int, int, float]:
-    """The cached glyph run for a font, or a fresh one for a font without a file path (which takes no donors)."""
+    """The cached glyph run for a font, or a fresh one for a font without a file path (which takes no donors). A font
+    of load_face is drawn as its Face says, with the Face's own donors."""
+    face = getattr(font, "face", None)
+    if isinstance(face, Face):
+        return _cached_face_run(face, float(font.size), text, tracking_px)
     path = getattr(font, "path", None)
     size = getattr(font, "size", None)
     if isinstance(path, str) and isinstance(size, (int, float)):
@@ -258,8 +325,8 @@ class Canvas:
         self.k = self.kx                    # font and blur scale (kx and ky differ by under 0.5 %)
         self.image = Image.new("RGBA", (self.buf_w, self.buf_h), TRANSPARENT)
         self.draw = ImageDraw.Draw(self.image)
-        # Optional map from a font key to the face file a theme chose for it (see skins).
-        self.faces: dict[str, Path] | None = None
+        # Optional map from a font key to the face a theme chose for it: its file, or a Face (see skins).
+        self.faces: dict[str, Path | Face] | None = None
         # Optional map from a face file (as a string) to its fallback faces (skins.face_donors).
         self.donors: dict[str, tuple[Donor, ...]] | None = None
 
@@ -295,11 +362,17 @@ class Canvas:
         ``key`` is looked up in ``faces`` first, so a theme can supply its own files. Otherwise it
         is a path under usage_monitor/webui/fonts, e.g. "vt323/VT323-Regular.ttf".
         """
-        path = self.faces[key] if self.faces and key in self.faces else font_file(key)
-        return load_font(str(path), round(size * self.k, 3))
+        chosen = self.faces[key] if self.faces and key in self.faces else font_file(key)
+        if isinstance(chosen, Face):
+            return load_face(chosen, round(size * self.k, 3))
+        return load_font(str(chosen), round(size * self.k, 3))
 
     def font_donors(self, font) -> tuple[Donor, ...]:
-        """The fallback faces of ``font``'s file, from ``donors``; none for a font without a file path."""
+        """The fallback faces of ``font``: its Face's, else its file's, from ``donors``; none for a font without a file
+        path."""
+        face = getattr(font, "face", None)
+        if isinstance(face, Face):
+            return face.donors
         path = getattr(font, "path", None)
         if not self.donors or not isinstance(path, str):
             return ()

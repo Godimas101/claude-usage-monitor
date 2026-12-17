@@ -3868,12 +3868,14 @@ def test_the_bundle_holds_the_dashboard_the_fonts_the_themes_and_the_prices(spec
         "usage_monitor/webui/index.html", "usage_monitor/webui/app.js", "usage_monitor/webui/charts.js",
         "usage_monitor/webui/formats.js", "usage_monitor/webui/motion.js",
         "usage_monitor/data/pricing.json",
-        *(f"usage_monitor/themes/{theme}.json" for theme in ("nostromo", "night_city", "gates")),
+        *(f"usage_monitor/themes/{theme}.json" for theme in sorted(path.stem for path in (ROOT / "usage_monitor" / "themes").glob("*.json"))),
         *(f"usage_monitor/webui/themes/{theme}.{ext}" for theme in ("nostromo", "night_city", "gates") for ext in ("css", "js")),
     }
     assert expected <= bundled
-    assert any(name.startswith("usage_monitor/webui/fonts/") and name.endswith(".ttf") for name in bundled)
-    assert any(name.endswith("OFL.txt") for name in bundled)    # the font licences travel with the fonts
+    fonts = ROOT / "usage_monitor" / "webui" / "fonts"
+    faces = {path.relative_to(ROOT).as_posix() for path in fonts.glob("*/*.ttf")}
+    assert len(faces) > 10 and faces <= bundled
+    assert {f"{face.rsplit('/', 1)[0]}/OFL.txt" for face in faces} <= bundled    # each font's licence travels with it
 
 
 def test_nothing_dev_only_is_bundled(spec: types.SimpleNamespace) -> None:

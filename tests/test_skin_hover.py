@@ -44,7 +44,7 @@ from usage_monitor.render.model import (
     SURFACE_TOOLTIP,
     HoverPlay,
 )
-from usage_monitor.render.skins import RenderOptions, get_skin
+from usage_monitor.render.skins import SKIN_CLASSES, RenderOptions, get_skin
 from usage_monitor.ui import platform as plat
 from usage_monitor.ui import widgets
 from usage_monitor.ui.layered import premultiplied_bgra
@@ -65,7 +65,7 @@ from usage_monitor.ui.widgets import (
 UI = pytest.mark.skipif(
     os.environ.get("USAGE_MONITOR_UI_TESTS") != "1", reason="needs an interactive desktop: set USAGE_MONITOR_UI_TESTS=1",
 )
-THEME_IDS = ("nostromo", "night_city", "gates")
+THEME_IDS = tuple(SKIN_CLASSES)            # every theme with a skin of its own (Starbase's joins with #62)
 SCALES = (1.0, 1.5, 2.0)
 SURFACES = (SURFACE_FLOATING, SURFACE_TASKBAR)
 
@@ -446,7 +446,7 @@ def test_the_strip_is_the_taskbar_band_and_says_it_has_no_margin(theme_id, scale
 
 
 def test_only_gates_draws_a_shadow_margin_and_it_scales_with_the_screen():
-    nostromo, night, gates = (get_skin(t) for t in THEME_IDS)
+    nostromo, night, gates = (get_skin(t) for t in ("nostromo", "night_city", "gates"))
     for scale in SCALES:
         for surface in (SURFACE_FLOATING, SURFACE_TOOLTIP):
             assert nostromo.content_insets(surface, theme_of("nostromo"), model_of(), scale) == NO_INSETS

@@ -974,6 +974,7 @@
   "settings.theme.tagline.nostromo": "Fósforo P3 ámbar sobre negro CRT: barras segmentadas, paneles biselados y un registro de arranque que se teclea.",
   "settings.theme.tagline.night_city": "Placas amarillas para {edgerun} con verde lima Breach, líneas rojas y celdas de RAM cian para {blackwall} (predeterminado), marcos biselados y una división RGB única al recargar. Solo oscuro.",
   "settings.theme.tagline.gates": "Lecturas sobre superficies Fluent nativas: un riel para el tiempo, una barra para el uso, un indicador luminoso para la conexión.",
+  "settings.theme.tagline.starbase": "Bloques de color redondeados para {federation} (predeterminado), marcos rojos angulosos para {empire}, marcos cian en forma de clave de arco para {republic} y pantallas negras con muescas para {dominion}. Solo oscuro.",
   "settings.theme.accent.system": "Sistema",
   "settings.theme.accent.blue": "Azul",
   "settings.theme.accent.teal": "Verde azulado",

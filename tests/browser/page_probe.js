@@ -168,7 +168,8 @@
 //           outside it; each row of settings leaves its words ROW_WORDS_MIN, and they keep to their column, #108).
 //   caps    Settings' and About's CSS_CAPS, the status lines (STATUS_LINES, as the catalog words them) written into
 //           Settings' line, and every region of each of FORM_CAPS_CASES against the forms record's view of the case.
-//   record  Settings and About, every card, against the forms record's live view.
+//   record  Settings and About, every card, against the forms record's live view. A theme added since the records were made has
+//           its card in the Theme card and its fonts in About taken out first, and each must be there once (withoutAddedThemes).
 //   rooms   Gates' colour buttons (accent) and the switches' words (switch).
 //   motion  Settings with the guard holding, About, and the help with no sign-in and an expired one. Settings and About take
 //           the card entrance only (motion.js: nothing types on a control): there the step holds that none of their words is
@@ -3468,13 +3469,41 @@ async function formsWidthsLook(browser, server, lang, look, scenario) {
   }
 }
 
-/* A forms region as the browser draws it against the forms record's (or #102's record's): text and attributes equal. */
+let ADDED_THEMES = null;
+/* What the themes added since the records were made show in the regions that list the themes (Settings' Theme card, About's
+ * fonts), by region: tests/added_themes.py's report(), from the theme files, so this and the pytest side take out the same words. */
+function addedThemes() {
+  if (!ADDED_THEMES) {
+    const made = spawnSync(process.env.PYTHON || 'python', [path.join(REPO, 'tests', 'net_guard.py'), '-m', 'tests.added_themes'],
+      { cwd: REPO, env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8' }), encoding: 'utf8', windowsHide: true });
+    if (made.status !== 0) { throw new Error('tests/added_themes.py: ' + made.stderr.slice(-2000)); }
+    ADDED_THEMES = JSON.parse(made.stdout);
+  }
+  return ADDED_THEMES;
+}
+
+/* A region's text without the added themes' words, to hold to the record's text. Where the record's region lists the themes,
+ * each added one must be there, once. */
+function withoutAddedThemes(where, region, text, recorded) {
+  const said = addedThemes()[region];
+  if (!said || !said.recorded.some((piece) => recorded.includes(piece))) { return text; }
+  for (const pieces of said.added) {
+    const held = pieces.filter((piece) => text.includes(piece));
+    if (held.length !== 1 || text.split(held[0]).length !== 2) { fail(`${where}: ${region} does not show once ${JSON.stringify(pieces[0])}`); continue; }
+    text = text.replace(held[0], '');
+  }
+  return text;
+}
+
+/* A forms region as the browser draws it against the forms record's (or #102's record's): text and attributes equal, but for
+ * the themes the records do not know. */
 function judgeRecordRegions(where, got, want, record, approved) {
   for (const name of Object.keys(want)) {
     const text = approved ? approved(name, record.strings[want[name][0]]) : record.strings[want[name][0]];
     const attrs = record.strings[want[name][1]];
     if (!got[name]) { fail(`${where}: no region ${name}`); continue; }
-    if (got[name].text !== text) { fail(`${where}: ${name} shows ${JSON.stringify(got[name].text).slice(0, 400)}, the record ${JSON.stringify(text).slice(0, 400)}`); }
+    const shown = withoutAddedThemes(where, name, got[name].text, text);
+    if (shown !== text) { fail(`${where}: ${name} shows ${JSON.stringify(shown).slice(0, 400)}, the record ${JSON.stringify(text).slice(0, 400)}`); }
     if (JSON.stringify(got[name].attrs) !== attrs) { fail(`${where}: ${name}'s attributes ${JSON.stringify(got[name].attrs).slice(0, 300)}, the record ${attrs.slice(0, 300)}`); }
   }
   const extra = Object.keys(got).filter((n) => !want[n]);

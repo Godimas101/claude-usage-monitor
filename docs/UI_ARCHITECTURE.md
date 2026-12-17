@@ -60,7 +60,7 @@ usage_monitor/
   themes/
     __init__.py           load + validate theme JSON, variants, v1 migration, system accent
     colour.py             OKLCH, WCAG contrast and CIE76 distance in pure Python (the accent's lift)
-    nostromo.json  night_city.json  gates.json
+    nostromo.json  night_city.json  gates.json  starbase.json
   webui/                  index.html, app.js, charts.js, formats.js (numbers and money in the locale, #91),
                           motion.js + motion.css (the shared half of the motion layer),
                           themes/<theme>.css, <theme>.motion.css and <theme>.js (the theme's look,
@@ -151,6 +151,8 @@ migrate_v1(settings) -> bool                                       # v1 "theme" 
 css_variables(theme, variant) -> dict[str, str]                    # {"--bg": "#090909", ...} for the webui
 font_path(theme, role: "display" | "body" | "mono", weight: str = "regular") -> Path | None   # bundled or system TTF
 fallback_paths(theme, role, weight: str = "regular") -> tuple[Path, ...]   # fonts.<role>.fallback in order; a missing one left out
+variant_face(theme, variant, role, weight = "regular") -> Face | None      # the variant's own family, set as extras.faces says (#61)
+@dataclass(frozen=True) class Face: path, axes: tuple[(tag, value), ...], lenders: tuple[(letters, Face), ...], digit_cells: bool
 ```
 Gates "system" variants take the live Windows accent and light/dark mode through injected
 callables (defaults read the registry via `ui/platform.py`). v1 map: Default→amber, Red, Blue,
@@ -210,6 +212,8 @@ Insets = (left, top, right, bottom); NO_INSETS = (0, 0, 0, 0)  # transparent mar
 @dataclass(frozen) class HoverPlay: frames, delays_ms, hold=False, leave=(), leave_ms=40   # plain data, see below
 # skins/__init__.py
 get_skin(theme_id) -> Skin       # Skin has the five functions below
+face_donors(theme, face_roles, faces) -> {file: (engine.Donor, ...)}          # for Canvas.donors (#92)
+variant_faces(theme, variant, face_roles) -> {font key: engine.Face}           # for Canvas.faces, a face per variant (#61)
 skin.floating_size(theme, model, scale) -> tuple[int, int]
 skin.render_floating(model, theme, variant, scale, opts) -> PIL.Image (RGBA)   # opts: transparent_bg, text_fx, reduce_motion, phase
 skin.render_taskbar(model, theme, variant, height_px, scale, opts) -> PIL.Image
@@ -875,8 +879,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   Claude Code's and the operating system's own words as data (`translate="no"`); codes, versions and statuses as written
   (`String()`, never `FMT`). Theme and variant names stay names in the theme files (the owner, 2026-11-21 and 2026-11-27):
   `nostromo`'s sidebar names and `night_city`'s cuts are marked `translate="no"` off English. A tagline comes from the
-  catalog (`TAGLINES`, `night_city`'s two variant names in it as placeholders) only when the catalog's English, filled
-  with the theme's variants' names, is the tagline the monitor sent; else it shows as it came. Python's English stays in
+  catalog (`TAGLINES`, with `night_city`'s two and `starbase`'s four variant names in it as placeholders) only when the
+  catalog's English, filled with the theme's variants' names, is the tagline the monitor sent; else it shows as it came.
+  Python's English stays in
   `status_detail` (for `state.json` and the agent modes), in `error`, in the logs, in LAST ERROR and in Claude Code's own
   output inside a setup line. `tests/fixtures/python_words_english.json` and `tests/fixtures/page_words_english_python.json`
   hold the English from before the change ("Test tools").
@@ -1779,10 +1784,31 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   `engine.Donor` with `chars` (a CSS `unicode-range`) is tried before the run's own face, for S3 (#61). The dashboard
   falls to Consolas through its own stacks (`--font-mono`, `--f-data`), so with Consolas both draw the same letters.
   Without it the page takes them from the browser's `monospace` and the widgets from Plex: accepted.
-  `tests/test_font_coverage.py` is the gate for every face: each character of the catalogs, the pseudo-locale, the
-  CLDR formats and a floor of French, Spanish and Turkish letters must be mapped, with an outline, in the face that
-  draws it. It reads every shipped theme through the skin `get_skin` gives it, so a new theme, skin or face (S3, O3)
-  joins through its theme JSON and its skin's `_FACE_ROLES` with no edit to the test.
+- **A face per variant (#61).** A theme's `fonts` block gives it one family a role. A variant whose tokens
+  (`extras.variant_tokens`) hold `face_display` or `face_body` is set in that family instead: `css_variables` writes it
+  into `--font-display` and `--font-body`, and `themes.variant_face` finds its file for the skins. `extras.faces`, by
+  family, holds what the file alone does not say, and the loader checks it: `width` (a variable file's width axis),
+  `letters_from` (another family and the letters it lends) and `digit_cells`. `skins.variant_faces` turns a skin's
+  `_FACE_ROLES` into an `engine.Face` a font key, and `Canvas.faces` takes those beside plain files: `Canvas.font` then
+  gives a font that carries its axes, its donors (the lent letters, then the role's fallbacks) and its digit cells, so
+  every `advance` and `text` call is as before. In digit cells a digit advances by the face's widest digit and is drawn
+  in the middle, so a number does not move as it changes. Starbase's file uses all of it: Federation is Antonio, whose digits
+  change width from weight 500 up; Empire is Kufam with V and v from Oxanium, since Kufam's V reads as U at text sizes;
+  Republic is Titillium Web, its italic files only (the loader reads `SemiBoldItalic` as 600, and an upright file in
+  the folder would win); Dominion is Martian Mono at width 75. A family or a lender found nowhere is logged once.
+  No surface uses it yet. The widgets will with Starbase's own skin (#62), and the page with its sheet (#66), whose
+  `@font-face` rules are still to be written: each variant's files, Oxanium for `U+56, U+76`, and "Antonio Digits" for
+  `U+30-39` in Federation (`webui/fonts/antoniodigits`: Antonio's ten digits at 600 and 700, each centred in the width of
+  the widest, cut by `tests/antonio_digits.py` on a dev PC with fontTools; its `--check` needs Pillow alone). Until those
+  rules are there, `--font-display` and `--font-body` name faces the page has not loaded.
+- **The coverage gate.** `tests/test_font_coverage.py` is the gate for every face: each character of the catalogs, the
+  pseudo-locale, the CLDR formats and a floor of French, Spanish and Turkish letters must be mapped, with an outline, in
+  the face that draws it. It reads every shipped theme through the skin `get_skin` gives it, and every variant's own
+  face (#61), so a new theme, skin or face joins through its theme JSON and its skin's `_FACE_ROLES` with no edit to the
+  test.
+  Every bundled file is also held to each offered language's letters, a letter it lacks to a bundled fallback a theme
+  declares (Share Tech Mono's five Turkish letters, in IBM Plex Mono); and a face a sheet loads for a `unicode-range` to
+  the characters of that range.
 - **Stays English:** the agent modes and `state.json`, the logs (Setup's and the uninstaller's `Log` lines too), the
   export's columns, and the dashboard window title "Claude Usage Monitor" (the installer and the app find the window
   by it).
@@ -1796,6 +1822,29 @@ glow, stale; plus extras). The same tokens feed the Pillow skins and the dashboa
 properties `--bg`, `--text`, …). v1 theme names migrate to Nostromo variants.
 Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / system),
 `reduce_motion`.
+
+**Starbase (#60)** has four variants, each a look of its own: `federation` (the default), `empire`, `republic` and
+`dominion`, all dark. Its `shape` and `bar` are empty, because a size there would reach all four; what a variant has of
+its own is in `extras.variant_tokens` (its faces, its ink, the plates of its chips and buttons, its own structure
+colours, and the opening's mascot), explained in the file's `extras.token_meaning`. `tests/test_themes.py` holds every
+variant of the themes in `RULED_THEMES` to the colour rules, measured with `themes/colour.py`: text and stale 4.5:1 on
+the three surfaces, ok, warn and alert 25 ΔE apart, stale 25 from every live colour, the second accent 20 from warn and
+alert, and the text on each plate 4.5:1. `APPROVED_STARBASE` there holds every colour to the value the owner approved.
+
+**A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
+colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight: until
+#62 all four of Starbase's variants are drawn in Federation's Antonio, at weight 400, and IBM Plex Mono. Without a stylesheet
+the state and the picker say so (`assets.css` false), the served shell keeps Nostromo's link, and the page shows Nostromo's
+sheet, in that sheet's own faces and the theme's colours, and asks for no missing file (`loadThemeCss` in `app.js`); no
+entrance plays. The same sheet stands in when a theme's own fails to load, so a theme's
+tokens must not take the names of that sheet's aliases (`--plate`, `--main`; a test holds Starbase's). The records of the
+last release's frames and of the pages' English do not know the new theme: its frames are named in `CHANGED`
+(`tests/test_frame_golden.py`) until they are recorded, and `tests/added_themes.py` takes its card in the picker and its
+fonts in About out of a view before the view is held to its record, for pytest and for `tests/browser/page_probe.js` alike.
+The tests take their themes from the skins registered (`SKIN_CLASSES`) and from the files there are
+(`added_themes.with_file`), so a skin, a sheet or a script is held from the day it lands; the lists that stay by hand
+(`frame_layout.THEMES`, `skin_words.SKINS`, `budgets.WORDED`) fail a test until the new skin is on them. The browser probes'
+`--looks` and `--themes` name their looks by hand.
 
 ## Local API
 

@@ -41,8 +41,9 @@ from typing import Any
 
 import pytest
 
+import added_themes
 import net_guard
-from usage_monitor import casing, i18n
+from usage_monitor import casing, i18n, themes
 from usage_monitor.agent import guard as agent_guard
 from usage_monitor.agent import sessions as agent_sessions
 from usage_monitor.agent import setup as agent_setup
@@ -877,13 +878,13 @@ def test_index_keeps_the_nostromo_shell_for_nostromo(
     ({"theme_id": "nostromo", "theme_variant": "green"}, "nostromo"),
     ({"theme_id": "night_city", "theme_variant": "edgerun"}, "night_city"),
     ({"theme_id": "gates", "theme_variant": "blue", "theme_mode": "light"}, "gates"),
+    ({"theme_id": "starbase", "theme_variant": "republic"}, "starbase"),
 ])
 def test_the_shell_tokens_are_the_ones_the_page_applies_when_its_state_arrives(
         webui: Path, make_server: Any, settings: Settings, settings_change: dict[str, str], theme_id: str) -> None:
     """The shipped themes, not fakes: what the first paint has equals what applyTheme sets a moment later
     (so the swap changes nothing), and no shipped value is dropped by the shell's safety filter."""
-    for name in ("nostromo", "night_city", "gates"):
-        (webui / "themes" / f"{name}.css").write_text("body{}", encoding="utf-8")
+    (webui / "themes" / f"{theme_id}.css").write_text("body{}", encoding="utf-8")
     (webui / "index.html").write_text(SHELL, encoding="utf-8")
     settings.update(settings_change)
     server, _ = make_server(webui_dir=webui)
@@ -904,6 +905,28 @@ def test_index_leaves_the_link_alone_when_the_theme_ships_no_stylesheet(
     page = request(server, "GET", "/")[2].decode("utf-8")
     assert 'data-theme="night_city" data-variant="cyan"' in page
     assert 'href="/static/themes/nostromo.css">' in page             # the page swaps in its fallback itself
+
+
+def test_a_shipped_theme_without_a_stylesheet_is_listed_shown_and_chosen_on_the_fallback(
+        webui: Path, make_server: Any, settings: Settings) -> None:
+    """Every shipped theme, with Nostromo's sheet alone in the folder: a theme's file may land before its sheet (#60 before
+    #66). The picker lists it and can choose it, the state says there is no sheet, and the page keeps the fallback's link
+    under the theme's own id and colours (webui_checks.js: loadThemeCss never asks for the missing file)."""
+    (webui / "index.html").write_text(SHELL, encoding="utf-8")
+    server, _ = make_server(webui_dir=webui)
+    listed = json.loads(request(server, "GET", "/api/themes")[2])["themes"]
+    assert tuple(theme["id"] for theme in listed) == server_mod.THEME_ORDER == tuple(themes.all_themes())
+    for theme in listed:
+        if theme["id"] == "nostromo":
+            continue
+        assert theme["assets"] == {"css": False, "js": False}, theme["id"]
+        accent = next(variant["accent"] for variant in theme["variants"] if variant["default"])
+        assert post_json(server, "/api/settings", {"theme_id": theme["id"], "theme_variant": accent})[0] == 200, theme["id"]
+        state = json.loads(request(server, "GET", "/api/state")[2])["theme"]
+        assert (state["id"], state["assets"]["css"]) == (theme["id"], False)
+        page = request(server, "GET", "/")[2].decode("utf-8")
+        assert f'data-theme="{theme["id"]}"' in page and shell_tokens(page) == state["css_vars"], theme["id"]
+        assert 'href="/static/themes/nostromo.css">' in page, theme["id"]
 
 
 def test_index_is_served_as_it_is_when_the_theme_cannot_be_resolved(
@@ -8244,8 +8267,9 @@ def forms_caps_problems(look: str, results: list[dict[str, Any]]) -> list[str]:
                 continue
             attrs = json.dumps([[key, FORMS_DEV_DATA.get(value, value)] for key, value in got["attrs"]], ensure_ascii=False,
                                separators=(",", ":"))
-            if got["text"] != strings[refs[0]]:
-                problems.append(f"{page}: {name} shows {got['text'][:300]!r}, the record {strings[refs[0]][:300]!r}")
+            text = added_themes.without(name, got["text"], all_shown=False)      # the themes the record does not know
+            if text != strings[refs[0]]:
+                problems.append(f"{page}: {name} shows {text[:300]!r}, the record {strings[refs[0]][:300]!r}")
             if attrs != strings[refs[1]]:
                 problems.append(f"{page}: {name}'s attributes {attrs[:300]}, the record {strings[refs[1]][:300]}")
         problems += [f"{page}: a region the record does not have: {name}" for name in sorted(set(regions) - set(want))]
@@ -8316,6 +8340,14 @@ def test_the_forms_capitals_judge_holds_the_record_the_css_and_the_status_lines(
 
     for look in LOOKS_98:
         assert forms_caps_problems(look, results(look)) == [], look
+        # with the card and the fonts of each theme the record does not know, as the page shows them now
+        later = results(look)
+        for page, name, before in ((later[0], added_themes.PICKER, themes.get_theme("gates").tagline),
+                                   (later[1], added_themes.FONTS, "Share Tech Mono")):
+            region = page["regions"][name]
+            assert region["text"].count(before) == 1, (look, name)
+            region["text"] = region["text"].replace(before, before + "".join(added_themes.words(theme, name) for theme in added_themes.ADDED))
+        assert forms_caps_problems(look, later) == [], look
     # the dev server's claude path, as the dev server shows it, is the record's
     guard = results("nostromo")
     attrs = guard[0]["regions"]["card:guard"]["attrs"]
@@ -8493,7 +8525,7 @@ def test_the_guard_stress_judge_finds_a_word_past_its_box() -> None:
     word = json.loads(re.search(r'^var GUARD_WORD = ("[^"]*");$', checks, re.M).group(1))
     assert len(word) == GUARD_WORD_LETTERS and word.isalpha()
     assert '"stress": steady(window, "guardStress(GUARD_WORD)")' in _PAGE_PROBE
-    for theme_id in ("nostromo", "night_city", "gates"):
+    for theme_id in added_themes.with_file(".css"):
         sheet = (Path(__file__).resolve().parents[1] / "usage_monitor" / "webui" / "themes" / f"{theme_id}.css").read_text(encoding="utf-8")
         assert re.search(r"^:root:not\(:lang\(en\)\) :is\(\.nm-callout, \.nm-error\) \{ overflow-wrap: break-word; \}", sheet, re.M), theme_id
 

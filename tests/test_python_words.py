@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+import added_themes
 import python_words
 from usage_monitor.agent import setup
 from usage_monitor.data import analytics, details
@@ -32,6 +33,8 @@ REPO = Path(__file__).resolve().parent.parent
 PYTHON_RECORD_SHA = "962f0aff8fcbadcce33c1ab30464d2359e4a87bd1db852a1a5c4b007aa35302e"
 RECORD: dict[str, Any] = json.loads(python_words.RECORD.read_text(encoding="utf-8"))
 HOLE = "\x00"                          # in a template: what the code fills in
+# The themes the record knows: one added since has its words held to its file (below), not to the record.
+RECORDED_THEMES = set(added_themes.RECORDED)
 
 
 @pytest.fixture(scope="module")
@@ -75,6 +78,9 @@ def test_python_says_what_the_record_holds(now: list[dict]) -> None:
     """Every case, run now, names the same branch (a route and status, an action, a format, a detail's code and values, a
     report's ids) and says the same English, line for line, as the record: the cases in the record's order."""
     said = [python_words.record_case(case) for case in now]
+    for case in said:
+        if case["kind"] == "themes":
+            case["english"] = [line for line in case["english"] if line[0].split(".")[0] in RECORDED_THEMES]
     assert [case["name"] for case in said] == [case["name"] for case in RECORD["cases"]]
     differences = [f"{was['name']}:\n  then {json.dumps(was, ensure_ascii=False)[:500]}\n  now  {json.dumps(is_, ensure_ascii=False)[:500]}"
                    for was, is_ in zip(RECORD["cases"], said) if was != is_]
@@ -264,11 +270,13 @@ def test_the_python_record_is_whole(source: str, now: list[dict]) -> None:
     assert {"other", analytics.UNKNOWN_FOLDER, analytics.TEMP_FOLDER} <= set(ids["by_folder"]) and "other" in ids["by_project"]
     assert "default" in ids["effort"] and "'default'" in Path(analytics.__file__).read_text(encoding="utf-8")
     assert ids["comparisons"] == re.findall(r'\{"key": "([a-z_]+)", ', Path(analytics.__file__).read_text(encoding="utf-8"))
-    # each theme file's name, tagline and variant names
+    # each theme file's name, tagline and variant names (the record's: the themes it knows)
     themes = [case for case in cases if case["kind"] == "themes"]
     assert len(themes) == 1
     said = {tuple(line) for line in themes[0]["english"]}
     for path in sorted((REPO / "usage_monitor" / "themes").glob("*.json")):
+        if source == "record" and path.stem not in RECORDED_THEMES:
+            continue
         theme = json.loads(path.read_text(encoding="utf-8"))
         assert {(f"{theme['id']}.name", theme["name"]), (f"{theme['id']}.tagline", theme["tagline"])} <= said, path.name
         assert {(f"{theme['id']}.{v['id']}", v["name"]) for v in theme["variants"]} <= said, path.name

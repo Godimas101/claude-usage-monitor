@@ -145,7 +145,7 @@ Each row is one app term. "Short form" appears only where a box needs one: a sta
 ## Kept as written
 
 - Claude, Claude Code (`{product}`), Anthropic and Claude Usage Monitor (`{app}`); plan names (Pro, Max, Max 5x); model names; tool names, effort levels and hook events (all placeholders); the commands `claude`, `claude update`, `/login`, `/mcp` and `/compact` (placeholders, never typed in a string; `/mcp` is written as is in `tr.isl`).
-- Look and variant names, by id (`nostromo`, `night_city`, `gates` and their variants), arrive in placeholders and are never re-cased.
+- Look and variant names, by id (`nostromo`, `night_city`, `gates`, `starbase` and their variants), arrive in placeholders and are never re-cased.
 - The brand marks, copied: `shell.brand.mark`, `page.nostromo.boot.mark`, `page.night_city.brand`, `page.night_city.nav.top`, `page.night_city.nav.bottom`, `tray.tip.lead`.
 - GitHub, Patreon, PowerShell, JavaScript, VS Code (`{editor}`), Windows, Microsoft, Microsoft Edge WebView2, WebView2, microsoft.com, README, MIT; the fonts Segoe UI, Segoe UI Variable, Segoe Fluent Icons, Cascadia Mono and Consolas; API, MCP, CSV, JSON, HTTP, HTTPS, SHA-256, UTF-8, P3, CRT, RAM, RGB, Fluent, PATH, npm, Git; the book title Encyclopaedia Britannica, as published.
 - **Words Turkish shares with English** (kept on purpose, not a leftover): plan, limit, model, normal, PR, commit, push, pull request, MB.
@@ -416,6 +416,10 @@ Each question gives the key, the English, the Turkish now in the catalog and the
 
 80. **Durations.** They are not catalog words: the app writes them with its formats. **Settled by the Turkish reader (2026-12-11) and the owner:** CLDR's narrow minute `d` (`41d`, `41D` in capitals) read like an o or a 0, so Turkish writes the reader's units instead of CLDR's: hours `sa`, minutes `dk`, seconds `sn`, days `g`, every count alike (`3sa 27dk`, `41dk`, `12sn`, `2g 3sa`, `1sa`; `formats.READER_UNITS`). Where there is room the short units stay CLDR's (`3 sa. 27 dk.`).
 81. **The clock.** Times follow the Windows clock setting, as in every language (the owner's decision, 2026-12-11): a Turkish Windows uses the 24-hour clock by default, so the page writes `14:00`; `ÖS 2:00` shows only on a Windows set to a 12-hour clock.
+
+### The Starbase theme
+
+82. `settings.theme.tagline.starbase`: "Rounded colour blocks for {federation} (default), red angled frames for {empire}, cyan keystone frames for {republic} and notched black screens for {dominion}. Dark only." → "{federation} için yuvarlatılmış renk blokları (varsayılan), {empire} için köşeli kırmızı çerçeveler, {republic} için kilit taşı biçiminde camgöbeği çerçeveler ve {dominion} için çentikli siyah ekranlar. Yalnızca koyu." The four names stay in English, as every variant's name does. Is `kilit taşı biçiminde` clear for a frame wide at the top and narrow at the foot, or is `yamuk biçimli` better?
 
 ## Every key stored in capitals, both forms
 

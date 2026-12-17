@@ -5978,7 +5978,10 @@
   var TAGLINES = {
     nostromo: function () { return tHtmlLine("settings.theme.tagline.nostromo"); },
     night_city: function (v) { return tHtmlLine("settings.theme.tagline.night_city", { edgerun: v.edgerun, blackwall: v.blackwall }); },
-    gates: function () { return tHtmlLine("settings.theme.tagline.gates"); }
+    gates: function () { return tHtmlLine("settings.theme.tagline.gates"); },
+    starbase: function (v) {
+      return tHtmlLine("settings.theme.tagline.starbase", { federation: v.federation, empire: v.empire, republic: v.republic, dominion: v.dominion });
+    }
   };
 
   /* A theme's tagline as { html, lang }: the catalog's, its variants' names filled in as names (nameInLine), when the theme is
@@ -6349,7 +6352,8 @@
    * text ships beside its files. Gates reads the fonts Windows already has and bundles none. */
   var BUNDLED_FONTS = [
     { theme: "Nostromo", families: ["Michroma", "IBM Plex Mono", "VT323"] },
-    { theme: "Night City", families: ["Chakra Petch", "Rajdhani", "Share Tech Mono"] }
+    { theme: "Night City", families: ["Chakra Petch", "Rajdhani", "Share Tech Mono"] },
+    { theme: "Starbase", families: ["Antonio", "Kufam", "Oxanium", "Titillium Web", "Martian Mono", "IBM Plex Mono"] }
   ];
   var FONT_LICENCE = "SIL Open Font License 1.1";  // the fonts' licence: a name, as written
   var AUTHOR = "Chris Carpenter";                  // the credits' names, as written
@@ -8431,6 +8435,7 @@
       signInHelp: signInHelp, copyButton: copyButton, renderSupporters: renderSupporters, fontsCardBody: fontsCardBody,
       englishData: englishData, inLine: inLine, tPluralLine: tPluralLine, writeHtmlLine: writeHtmlLine, planHintLine: planHintLine,
       startupHintLine: startupHintLine, quietRangeHtml: quietRangeHtml, alertsCard: alertsCard, applyThemeChoice: applyThemeChoice,
+      applyTheme: applyTheme,
       // Settings' status line clears itself, and #main keeps its bar's height (#123)
       STATUS_CLEAR_MS: STATUS_CLEAR_MS, STATUS_STEP_MS: STATUS_STEP_MS, countStatus: countStatus, stopStatusClear: stopStatusClear,
       // Python's words (#102)

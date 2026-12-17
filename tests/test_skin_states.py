@@ -23,11 +23,11 @@ from PIL import Image, ImageChops
 
 from usage_monitor import themes
 from usage_monitor.render import dump
-from usage_monitor.render.skins import get_skin
+from usage_monitor.render.skins import SKIN_CLASSES, get_skin
 from usage_monitor.render.skins import night_city, nostromo
 from usage_monitor.themes import colour
 
-THEME_IDS = ("nostromo", "night_city", "gates")
+THEME_IDS = tuple(SKIN_CLASSES)            # every theme with a skin of its own (Starbase's joins with #62)
 TRAY_SIZES = (16, 20, 24, 32)
 SCALES = (1.0, 1.5, 2.0)
 TASKBARS = {"dark": "#202020", "light": "#f3f3f3"}

@@ -22,7 +22,7 @@ import pytest
 import budgets
 from usage_monitor import cldr, formats, i18n
 from usage_monitor.render import dump, engine
-from usage_monitor.render.skins import RenderOptions
+from usage_monitor.render.skins import SKIN_CLASSES, RenderOptions
 from usage_monitor.render.skins import gates as g
 from usage_monitor.render.skins import night_city as nc
 from usage_monitor.render.skins import nostromo as nos
@@ -532,7 +532,8 @@ def test_every_run_the_skins_draw_stands_in_a_box(drawn: list[tuple[str, str, st
     digits aside, or a part of Night City's value (the figure and the sign are two runs); and one of those boxes
     measures the run, digits and all, to the width the skin drew it at, within that box's budget. So a run drawn in
     another face or size than its box's, a value wider than its box's budget, and a wrapped line wider than its room all
-    fail. Gates' icons are glyphs, not text."""
+    fail. Gates' icons are glyphs, not text. A theme with no skin of its own yet (#60 before #62) is drawn by Nostromo's
+    in other faces, so it has no boxes to stand in; it is held here from the day its skin is registered."""
     claims: dict[tuple[str, str, str], list[budgets.Box]] = defaultdict(list)
     for box in budgets.BOXES:
         if box.unit == "chars":
@@ -545,8 +546,9 @@ def test_every_run_the_skins_draw_stands_in_a_box(drawn: list[tuple[str, str, st
             for shape in shapes:
                 claims[skin, where, shape].append(box)
     stray, unmeasured = set(), []
+    assert set(SKIN_CLASSES) <= {theme for theme, *_run in drawn}
     for theme, surface, text, scale, width in drawn:
-        if all(0xE000 <= ord(ch) <= 0xF8FF for ch in text):
+        if theme not in SKIN_CLASSES or all(0xE000 <= ord(ch) <= 0xF8FF for ch in text):
             continue
         boxes = claims.get((theme, surface, _shape(text)), [])
         if not boxes:

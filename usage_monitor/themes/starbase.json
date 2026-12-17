@@ -1,0 +1,237 @@
+{
+  "id": "starbase",
+  "name": "Starbase",
+  "tagline": "Rounded colour blocks for Federation (default), red angled frames for Empire, cyan keystone frames for Republic and notched black screens for Dominion. Dark only.",
+  "fonts": {
+    "display": {
+      "family": "Antonio",
+      "file_hint": "Antonio-Variable.ttf (weight 100 to 700). Federation's face: every variant names its own in extras.variant_tokens (face_display, face_body)",
+      "licence": "SIL Open Font License 1.1"
+    },
+    "body": {
+      "family": "Antonio",
+      "file_hint": "Antonio-Variable.ttf, as display",
+      "licence": "SIL Open Font License 1.1"
+    },
+    "mono": {
+      "family": "IBM Plex Mono",
+      "file_hint": "IBMPlexMono-SemiBold.ttf (600) and IBMPlexMono-Regular.ttf (400), shared by the four variants",
+      "licence": "SIL Open Font License 1.1"
+    }
+  },
+  "shape": {},
+  "effects": {
+    "glow_radius": 0,
+    "glow_strength": 0,
+    "scanlines": 0,
+    "scanline_spacing": 0,
+    "flicker": false,
+    "vignette": 0,
+    "glitch": false,
+    "curvature": 0
+  },
+  "bar": {},
+  "widget": {
+    "floating": {
+      "width": 300
+    }
+  },
+  "variants": [
+    {
+      "id": "federation",
+      "name": "Federation",
+      "default": true,
+      "mode": "dark",
+      "colors": {
+        "bg": "#000000",
+        "surface": "#08080e",
+        "surface_alt": "#12121c",
+        "border": "#9999cc",
+        "border_dim": "#4c4c66",
+        "text": "#ffcc99",
+        "text_bright": "#ffffff",
+        "text_dim": "#c6a07a",
+        "accent": "#ff9900",
+        "accent_alt": "#cc99cc",
+        "ok": "#99ccff",
+        "warn": "#ffdd33",
+        "alert": "#ff3300",
+        "track": "#262638",
+        "glow": "#ff990040",
+        "stale": "#a0a0a4"
+      }
+    },
+    {
+      "id": "empire",
+      "name": "Empire",
+      "default": false,
+      "mode": "dark",
+      "colors": {
+        "bg": "#000000",
+        "surface": "#060202",
+        "surface_alt": "#140504",
+        "border": "#e6200f",
+        "border_dim": "#7c0b06",
+        "text": "#e37a3f",
+        "text_bright": "#ff9524",
+        "text_dim": "#c26a3e",
+        "accent": "#ff8c1a",
+        "accent_alt": "#5a2b12",
+        "ok": "#ff8c1a",
+        "warn": "#ffdd1f",
+        "alert": "#ff4040",
+        "track": "#58100a",
+        "glow": "#ff8c1a40",
+        "stale": "#a9aaac"
+      }
+    },
+    {
+      "id": "republic",
+      "name": "Republic",
+      "default": false,
+      "mode": "dark",
+      "colors": {
+        "bg": "#000000",
+        "surface": "#020807",
+        "surface_alt": "#081a16",
+        "border": "#14c8d4",
+        "border_dim": "#0c6670",
+        "text": "#a9e4c6",
+        "text_bright": "#effff7",
+        "text_dim": "#6aae90",
+        "accent": "#f05a92",
+        "accent_alt": "#7bc6a6",
+        "ok": "#43cc88",
+        "warn": "#f3b13d",
+        "alert": "#ff5b3b",
+        "track": "#0c2c24",
+        "glow": "#14c8d440",
+        "stale": "#9ca5a2"
+      }
+    },
+    {
+      "id": "dominion",
+      "name": "Dominion",
+      "default": false,
+      "mode": "dark",
+      "colors": {
+        "bg": "#2a2630",
+        "surface": "#000000",
+        "surface_alt": "#1c1836",
+        "border": "#7d72ea",
+        "border_dim": "#463f7e",
+        "text": "#dcf2e0",
+        "text_bright": "#f3fdf5",
+        "text_dim": "#a9c4b0",
+        "accent": "#9cfcb2",
+        "accent_alt": "#f872dc",
+        "ok": "#9cfcb2",
+        "warn": "#ffcc33",
+        "alert": "#ff4d3d",
+        "track": "#123325",
+        "glow": "#9cfcb240",
+        "stale": "#ab9db8"
+      }
+    }
+  ],
+  "extras": {
+    "light_mode": "None. Starbase is dark only: every variant is mode dark. On a light Windows taskbar the strip and the tray icon draw their own dark plate.",
+    "shape_note": "Each variant has frames, bars and sizes of its own, so shape and bar are empty: a size there would reach all four. The sizes are the skin's and the stylesheet's.",
+    "faces_note": "How the theme sets a family where its file alone does not say it. Antonio's digits change width from weight 500 up, so each sits in a cell as wide as the widest. Kufam's V and v read as U and u at text sizes, so Oxanium lends them. Martian Mono is set at width 75, its narrowest. Titillium Web ships its italic files only: Republic sets no upright text.",
+    "faces": {
+      "Antonio": {
+        "digit_cells": true
+      },
+      "Kufam": {
+        "letters_from": {
+          "Oxanium": "Vv"
+        }
+      },
+      "Martian Mono": {
+        "width": 75
+      }
+    },
+    "variant_tokens": {
+      "federation": {
+        "face_display": "Antonio",
+        "face_body": "Antonio",
+        "ink": "#000000",
+        "chip": "#ff9966",
+        "chip_text": "#000000",
+        "button": "#ff9900",
+        "button_text": "#000000",
+        "chrome_1": "#ff9900",
+        "chrome_2": "#cc99cc",
+        "chrome_3": "#9999cc",
+        "chrome_4": "#ff9966",
+        "chrome_5": "#cc6666",
+        "chrome_6": "#ffcc99",
+        "mascot": "#da7757",
+        "mascot_eye": "#000000",
+        "mascot_glow": "#da775799"
+      },
+      "empire": {
+        "face_display": "Kufam",
+        "face_body": "Kufam",
+        "ink": "#000000",
+        "chip": "#58100a",
+        "chip_text": "#e37a3f",
+        "button": "#58100a",
+        "button_text": "#e37a3f",
+        "mascot": "#da7757",
+        "mascot_eye": "#000000",
+        "mascot_glow": "#da775799"
+      },
+      "republic": {
+        "face_display": "Titillium Web",
+        "face_body": "Titillium Web",
+        "ink": "#000000",
+        "chip": "#7bc6a6",
+        "chip_text": "#000000",
+        "button": "#0b5c37",
+        "button_text": "#a9e4c6",
+        "key_mid": "#409274",
+        "key_deep": "#0b5c37",
+        "mascot": "#da7757",
+        "mascot_eye": "#000000",
+        "mascot_glow": "#da775799"
+      },
+      "dominion": {
+        "face_display": "Martian Mono",
+        "face_body": "Martian Mono",
+        "ink": "#000000",
+        "chip": "#1c1836",
+        "chip_text": "#dcf2e0",
+        "button": "#1c1836",
+        "button_text": "#f3fdf5",
+        "wall_tint": "#353041",
+        "bevel": "#3b3644",
+        "spine_mid": "#2f9064",
+        "spine_low": "#1d5a3f",
+        "spine_base": "#0a2619",
+        "rib": "#47414f",
+        "flange": "#4a4453",
+        "recess": "#1a171f",
+        "off_mid": "#5a5464",
+        "off_low": "#3e3946",
+        "off_base": "#141217",
+        "mascot": "#da7757",
+        "mascot_eye": "#000000",
+        "mascot_glow": "#da775799"
+      }
+    },
+    "token_meaning": {
+      "face_display, face_body": "the variant's own typeface, in place of the fonts block's",
+      "ink": "text on a lit plate, a severity plate or one of Federation's chrome colours",
+      "chip, chip_text": "an info chip's plate (a reset time, a pace) and the text on it",
+      "button, button_text": "a button's plate and the text on it",
+      "chrome_1 to chrome_6": "Federation's frame and blocks: orange, lilac, blue-bell, peach, rose and tan, all with ink on them",
+      "key_mid, key_deep": "Republic's two key greens that are no role: a key's outline, and a button",
+      "wall_tint, bevel": "Dominion's wall: its light from above, and the 1 px rim inside a plate's edge",
+      "spine_mid, spine_low, spine_base": "Dominion's spine beside its core (accent): the bars outward, and the base under them. spine_mid is the inner rail too",
+      "rib, flange, recess": "the conduit on Dominion's wall",
+      "off_mid, off_low, off_base": "Dominion's spine, wings and rails when stale, powered down to greys",
+      "mascot, mascot_eye, mascot_glow": "the opening's little Claude, the same in every variant"
+    }
+  }
+}

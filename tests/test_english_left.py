@@ -28,7 +28,7 @@ import net_guard
 from conftest import OFF_LOOPBACK
 from english_left import (DASHBOARD_MARKS, PRODUCT, WIDGET_MARKS, english, entry, html_blocks, html_english, html_texts,
                           scan_english)
-from usage_monitor import casing, i18n
+from usage_monitor import casing, i18n, themes
 
 UI_TESTS = os.environ.get("USAGE_MONITOR_UI_TESTS") == "1"
 ui_only = pytest.mark.skipif(not UI_TESTS, reason="needs USAGE_MONITOR_UI_TESTS=1 (starts node and the dev server)")
@@ -279,7 +279,7 @@ def test_the_theme_picker_and_gates_settings_are_scanned(tmp_path: Path) -> None
         return found.group(1) if found else ""
 
     actions = {step for (name, step) in steps if name == "actions" and step.startswith("settings:data-")}
-    assert {f"settings:data-theme-id={theme}" for theme in ("nostromo", "night_city", "gates")} <= actions, sorted(actions)
+    assert {f"settings:data-theme-id={theme}" for theme in themes.all_themes()} <= actions, sorted(actions)
     assert len([step for step in actions if step.startswith("settings:data-accent=")]) == 6, sorted(actions)
     for step in actions:
         line = status(steps[("actions", step)])

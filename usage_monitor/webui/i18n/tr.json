@@ -929,6 +929,7 @@
   "settings.theme.tagline.nostromo": "CRT siyahı üzerinde kehribar P3 fosforu: bölümlü gösterge çubukları, pahlı paneller ve yazılarak görünen bir önyükleme günlüğü.",
   "settings.theme.tagline.night_city": "{edgerun} için sarı plakalar ve Breach limon yeşili, kırmızı çizgi çizimleri ve {blackwall} için camgöbeği RAM hücreleri (varsayılan), pahlı çerçeveler ve yenilemede tek seferlik RGB ayrışması. Yalnızca koyu.",
   "settings.theme.tagline.gates": "Yerel Fluent yüzeylerinde okumalar: zaman için bir ray, kullanım için bir çubuk, bağlantı için tek bir lamba.",
+  "settings.theme.tagline.starbase": "{federation} için yuvarlatılmış renk blokları (varsayılan), {empire} için köşeli kırmızı çerçeveler, {republic} için kilit taşı biçiminde camgöbeği çerçeveler ve {dominion} için çentikli siyah ekranlar. Yalnızca koyu.",
   "settings.theme.accent.system": "Sistem",
   "settings.theme.accent.blue": "Mavi",
   "settings.theme.accent.teal": "Petrol mavisi",

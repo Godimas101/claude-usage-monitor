@@ -22,6 +22,7 @@ import budgets
 import frame_layout
 import skin_words
 from usage_monitor.render import dump, engine
+from usage_monitor.render.skins import SKIN_CLASSES
 
 CASES = [job[1:] + ("",) * (4 - len(job)) for job in frame_layout.jobs() if job[0] == "findings"]
 VARIANTS_IN = "pseudo"          # the language whose words give way the most
@@ -44,6 +45,12 @@ def found() -> dict[tuple[str, str, str], Any]:
         assert process.returncode == 0, (job, err[-3000:])
         results[job] = json.loads(out)
     return results
+
+
+def test_every_skin_is_on_the_lists_kept_by_hand() -> None:
+    """frame_layout.THEMES (its jobs), skin_words.SKINS (its states) and budgets.WORDED (its words) name each skin by hand,
+    because each has parts of its own there. A skin registered without a place in all three fails here, not silently."""
+    assert frame_layout.THEMES == tuple(skin_words.SKINS) == budgets.WORDED == tuple(SKIN_CLASSES)
 
 
 @pytest.mark.parametrize(("theme", "language", "variant"), CASES)
