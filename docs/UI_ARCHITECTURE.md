@@ -472,7 +472,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   gate). Until then it is not in the list, so a half-done catalog is never shown. A dev instance can show any catalog language with `USAGE_MONITOR_LANG=<id>`
   (honoured only with `USAGE_MONITOR_DEV_INSTANCE=1`). `USAGE_MONITOR_OFFER=fr,es,tr`, on the same condition and never in
   the installed build (the dev server takes it too), offers English and those catalog languages in that process, so a
-  language not offered yet can be tried with its keep-or-revert trial (#115); it shows nothing by itself, and
+  language not offered yet can be tried with its keep-or-revert trial (#115); `en` alone offers English only, as the records
+  of English Settings were made (no Language row); it shows nothing by itself, and
   `USAGE_MONITOR_LANG` still wins over the setting. The resolver, the locale source and the server read `OFFERED`
   and `WALK_DISPLAY_LANGUAGES` when they use them, so the change (or a test) that sets them reaches all three; only the
   `i18n.ENGLISH` constant takes the list at import.

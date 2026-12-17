@@ -1082,8 +1082,8 @@ def test_the_dev_server_takes_the_dev_offer_and_tries_a_language_for_real(starte
 
 
 def test_the_probes_dev_servers_take_no_dev_offer() -> None:
-    """A probe run by hand from a shell that set USAGE_MONITOR_OFFER (the trial's hand checks do) must not offer that language:
-    its English Settings would gain the Language row and its measures would move. So every dev server a node probe in
+    """A probe run by hand from a shell that set USAGE_MONITOR_OFFER (the trial's hand checks do) must not offer those languages
+    alone: its Settings' Language row would not be the app's. So every dev server a node probe in
     tests/browser/ starts drops the variable from the environment it copies (conftest drops it for pytest). A reading of
     the source; the run-time half is the stand-in run from such a shell (#115's review)."""
     tests = Path(__file__).resolve().parent

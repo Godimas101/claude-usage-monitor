@@ -467,12 +467,15 @@ const SERVE = [
 let serial = 0;
 /* A dev server (ui/devserver.py's make_server, on 127.0.0.1) for a scenario and a language, with or without its update
  * demo, its clock held at MOMENT. */
-function startServer(scenario, lang, demo) {
+// offer (#107): the languages it offers in place of the app's (USAGE_MONITOR_OFFER); 'en' for the English steps held to records
+// made while English was the only one, whose Settings has no Language row.
+function startServer(scenario, lang, demo, offer) {
   return new Promise((resolve, reject) => {
     const data = path.join(DATA, 'server-' + (++serial));
     fs.mkdirSync(data, { recursive: true });
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
-    delete env.USAGE_MONITOR_OFFER;                      // #115: a shell's dev offer would add Settings' Language row
+    delete env.USAGE_MONITOR_OFFER;                      // #115: a shell's dev offer would change Settings' Language row
+    if (offer) { env.USAGE_MONITOR_OFFER = offer; }
     const child = spawn(process.env.PYTHON || 'python', ['-c', SERVE, scenario, lang, demo || '', MOMENT, PORT], { cwd: REPO, env, windowsHide: true });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('dev server did not print its address: ' + buf)); }, 90000);
@@ -4540,7 +4543,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         (lang === 'en' && (STEPS.includes('record') || STEPS.includes('caps'))) || STEPS.includes('header') || STEPS.includes('charts') ||
         STEPS.includes('shift');
       if (needs) {
-        const server = await startServer('normal', lang);
+        const server = await startServer('normal', lang, '', lang === 'en' ? 'en' : '');          // record and caps read English's records
         try {
           for (const look of LOOKS) {
             if (STEPS.includes('header') && PAGES.includes('overview')) { await headerLook(browser, server, lang, look); }
@@ -4608,7 +4611,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         }
       }
       if (STEPS.includes('caps') && lang === 'en') {
-        const server = await startServer('normal', 'en', 'ok');           // with a release on offer, as the capitals test has
+        const server = await startServer('normal', 'en', 'ok', 'en');     // with a release on offer, as the capitals test has
         try {
           for (const look of LOOKS) {
             await capsLook(browser, server, look);
@@ -4621,7 +4624,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
       }
       if (STEPS.includes('pin')) {                                       // #123
         result.pin = result.pin || {};
-        const server = await startServer('normal', lang);
+        const server = await startServer('normal', lang, '', lang === 'en' ? 'en' : '');          // English's against its record
         try {
           for (const look of LOOKS) {
             for (const scale of PIN_SCALES) { await pinLook(browser, server, lang, look, scale, false); }

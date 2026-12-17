@@ -8411,8 +8411,10 @@ def test_settings_and_about_read_as_todays_english_in_the_real_web_view(tmp_path
     capitals; each of STATUS_LINES, written into Settings' line, is stored as the record's natural English and shown in
     capitals where the look sets them (forms_caps_problems). The live page only: the states it does not draw (the guard holding,
     each setup answer, every status line, About's supporters' answers, the help's buttons) are read in a browser by the
-    headless stand-in's caps step (tests/browser/page_probe.js). The dev server's version is the record's (pin_record_version)."""
+    headless stand-in's caps step (tests/browser/page_probe.js). The dev server's version is the record's (pin_record_version),
+    and it offers English alone, as the app did when the record was made (no Language row, #107)."""
     pin_record_version(monkeypatch)
+    monkeypatch.setenv(i18n.DEV_OFFER_ENV, "en")
     server, settings = held_server(tmp_path, monkeypatch, look, "en")
     server.apply_settings(devserver.GUARD_SETTINGS)
     server.start()
@@ -8813,7 +8815,10 @@ def test_settings_status_line_stays_in_view_in_the_real_web_view(tmp_path: Path,
     under it and focused as Tab does stays clear of it, with one line and with a 4-line line; it clears once the page's held
     clock has moved on 6 s, leaving the empty page (status_pin_problems); then a switch at #main's visible foot, changed with
     the focus on it, stays clear of the bar its line raises (#123's review). English's empty line is the record's
-    (status_line_english.json). The page's clock is held (held_server), so the line stays while it is read."""
+    (status_line_english.json), made while English was the only language offered: no Language row there (#107). The page's
+    clock is held (held_server), so the line stays while it is read."""
+    if lang == "en":
+        monkeypatch.setenv(i18n.DEV_OFFER_ENV, "en")
     server, settings = held_server(tmp_path, monkeypatch, look, lang)
     server.start()
     try:

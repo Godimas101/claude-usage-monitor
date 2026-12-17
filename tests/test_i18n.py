@@ -567,6 +567,7 @@ def test_for_setting_and_the_dev_offer(monkeypatch: pytest.MonkeyPatch) -> None:
     assert i18n.dev_offered({i18n.DEV_OFFER_ENV: "fr"}, frozen=False) is None                  # not a dev instance
     assert i18n.dev_offered({**dev, i18n.DEV_OFFER_ENV: "fr"}, frozen=True) is None            # the installed build
     assert i18n.dev_offered({**dev, i18n.DEV_OFFER_ENV: "de"}, frozen=False) is None           # no catalog: OFFERED stands
+    assert i18n.dev_offered({**dev, i18n.DEV_OFFER_ENV: "en"}, frozen=False) == ("en",)         # English alone
     assert i18n.dev_offered(dev, frozen=False) is None
     env = {**dev, i18n.DEV_OFFER_ENV: "es"}
     offered = i18n.LocaleSource(lambda: "es", windows=FakeWindows(), env=env)()

@@ -370,7 +370,8 @@ def dev_override(env: Mapping[str, str]) -> str | None:
 
 def dev_offered(env: Mapping[str, str], *, frozen: bool | None = None) -> tuple[str, ...] | None:
     """``USAGE_MONITOR_OFFER=fr,es,tr`` (#115): English and those catalog languages are offered, in that process, so a
-    language change and its trial can be tried before #107 offers them. Honoured only in a dev instance
+    language change and its trial can be tried before a language is offered; ``en`` offers English alone, as before #107
+    (Settings then has no Language row, as the records of English hold it). Honoured only in a dev instance
     (``USAGE_MONITOR_DEV_INSTANCE=1``) that is not the installed build (frozen); an id that is no catalog language is left
     out. None where it does not apply: OFFERED stands. Unlike USAGE_MONITOR_LANG it shows nothing by itself: the setting
     still decides, and USAGE_MONITOR_LANG would win over it, so the two are not set together."""
@@ -378,7 +379,7 @@ def dev_offered(env: Mapping[str, str], *, frozen: bool | None = None) -> tuple[
         return None
     asked = {part.strip().lower() for part in (env.get(DEV_OFFER_ENV) or "").split(",")}
     extra = tuple(language for language in LANGUAGES if language != DEFAULT and language in asked)
-    return (DEFAULT, *extra) if extra else None
+    return (DEFAULT, *extra) if extra or DEFAULT in asked else None
 
 
 def build_locale(setting: Any, windows: WindowsLanguage, *, regional: str | None = None,
