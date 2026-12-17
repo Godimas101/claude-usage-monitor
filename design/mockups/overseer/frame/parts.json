@@ -1,5 +1,5 @@
 {
- "about": "Overseer: the parts of the weathered instrument case and how they go together. One grey frame for all five colours: only the screens change, and the lit colour key (a flat accent face). build_parts.py draws the parts.",
+ "about": "Overseer: the parts of the weathered instrument case and how they go together. One grey frame for all five colours: only the screens change, with their lamps and the knob's tick. The chosen colour key stays pushed in. build_parts.py draws the parts.",
  "version": 1,
  "finished_layouts": "dashboard/frame.css (its lists are written by dashboard/build_css.py) and desktop/frame.py. They add longer lists for wide and tall windows; where this file says something else, they are right.",
  "unit": "CSS px at 100%",
@@ -186,15 +186,6 @@
   "key-tesla-ring": {"file": "parts/key-tesla-ring.webp", "w": 108, "h": 46, "kind": "key ring", "repeat": "none"},
   "key-tesla": {"file": "parts/key-tesla.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
   "key-tesla-pressed": {"file": "parts/key-tesla-pressed.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
-  "key-lit": {
-   "file": "parts/key-lit.webp",
-   "w": 92,
-   "h": 30,
-   "kind": "key light",
-   "repeat": "none",
-   "note": "Over the flat accent face, under the word. Holds no accent colour itself."
-  },
-  "key-lit-pressed": {"file": "parts/key-lit-pressed.webp", "w": 92, "h": 30, "kind": "key light", "repeat": "none"},
   "knob": {"file": "parts/knob.webp", "w": 64, "h": 68, "kind": "knob", "repeat": "none"},
   "screw-tl": {"file": "parts/screw-tl.webp", "w": 20, "h": 40, "kind": "screw", "repeat": "none"},
   "screw-tr": {"file": "parts/screw-tr.webp", "w": 20, "h": 40, "kind": "screw", "repeat": "none"},
@@ -436,11 +427,11 @@
    "normal": "key-<name>",
    "pressed": "key-<name>-pressed",
    "hover": "The normal face at 112% brightness (CSS filter: brightness(1.12)). The ring does not change.",
-   "lit": "The same ring, then a flat box in the accent colour (radius 5), then key-lit. Pressed: accent at 88% brightness, then key-lit-pressed.",
+   "chosen": "Stays pushed in: key-<name>-pressed at 86% brightness, drawn in the box less 2 px at the top and 1.5 px at each side, with a black gap above it and a deep shadow inside along its top and left. The word sits 1.5 px lower, in the normal ink. No colour and no light: painted metal does not glow.",
    "word_shift_pressed": [0, 1],
    "stretch": {
     "x": [34, 58],
-    "note": "A longer word: stretch only these columns of ring, face and light (the ring's are 8 or 12 px further right). Up to 40 px more."
+    "note": "A longer word: stretch only these columns of ring and face (the ring's are 8 or 12 px further right). Up to 40 px more."
    }
   },
   "knob": {

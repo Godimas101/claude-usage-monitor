@@ -2,7 +2,7 @@
 
 The frame of the Overseer theme: a weathered instrument case of grey metal with screens set into it. Chris approved it as one
 painted picture. Here it is cut into parts, so the app can draw it at any size. There are five colours (Pip, Boy, Rocket, Hot Rod,
-Tesla) and **one grey for all five**: only the screens, the lamps, the knob and the face of the lit colour key change. The full wear
+Tesla) and **one grey for all five**: only the screens, the lamps and the knob's tick change. The full wear
 and the visible screws are part of the approved look.
 
 This is a mock-up. Nothing in the app uses it yet.
@@ -11,7 +11,7 @@ This is a mock-up. Nothing in the app uses it yet.
 
 | Path | What it is |
 |---|---|
-| `parts/` | 136 pictures (lossless WebP with alpha, drawn at 200%), used by every surface |
+| `parts/` | 134 pictures (lossless WebP with alpha, drawn at 200%), used by every surface |
 | `parts.json` | size and kind of each part, the rules, and where each part goes |
 | `build_parts.py` | draws the parts from ten free photo sets (a design tool: the app never runs it) |
 | `SOURCES.json`, `LICENSE-TEXTURES.md` | the photo sets, all CC0, with the sha256 of every file used |
@@ -34,8 +34,10 @@ a part.
 3. The main screen's collar: edges, corners, bites. Then the small screens, the keys, the knob, the lamp's ring.
 4. Printed words, with a wear mask. The screens are the app's own.
 
-A key is a ring (the same in every state) and a face (normal, pressed, lit). The lit face is a flat box in the accent colour under a
-picture that holds only light, chips and dirt. The table at the top of `frame.css` says which element of the app carries which part,
+A key is a ring (the same in every state) and a face (normal, pressed). The chosen colour key **stays pushed in**: the pressed face,
+a little smaller and darker, with a black gap above it. It takes no colour, because painted metal does not glow (Chris, 2026-12-17).
+The knob turns to the chosen key, and the tick it points at takes that key's colour: Chris asked to keep that, so the app needs the
+five ticks (`demo.html` has them, `shell.html` does not yet). The table at the top of `frame.css` says which element of the app carries which part,
 and which markup the header still needs.
 
 **Widget** (300 px wide, 188 px high or more): head, sides that repeat, foot, side losses. It is put together at 200% and scaled once.
@@ -66,7 +68,7 @@ and the label (`print_label`). `Frame.image` is shared: never draw on it.
 - The wear mask leaves 89% to 98.5% of the ink. One letter in a group is fainter (80 to 88%). Never put the mask on screen text.
 - No bright metal under a word: the parts keep clear of the approved words, and a longer widget label gets bare plate behind it
   (`label_width`).
-- At 100% the dashboard's print is weight 500 in brighter ink; from 125% it is weight 600. The word on the lit key is always 600.
+- At 100% the dashboard's print is weight 500 in brighter ink; from 125% it is weight 600.
 - Every label has at least 4.5:1 against the metal under it, in the worst 5% of its pixels.
 - Words come from the string catalog. The fainter letters are measured for the English words: another word gets its own, or none.
 
@@ -74,9 +76,9 @@ and the label (`print_label`). `Frame.image` is shared: never draw on it.
 
 | | |
 |---|---|
-| `parts/` | 136 files, 1,225,820 bytes |
+| `parts/` | 134 files, 1,223,586 bytes |
 | `desktop/parts/` + `dashboard/noise-grain.png` | 123,402 + 77,050 bytes |
-| Together | 1.43 MB (budget 1.5 MB) |
+| Together | 1.42 MB (budget 1.5 MB) |
 | `frame.css` | 50 KB; the demo page loads 115 pictures |
 | First draw in a new process | widget 45 to 56 ms, hover card 36 to 39 ms, strip 23 to 36 ms |
 | Cached draw, with a copy | 0.4 ms or less |

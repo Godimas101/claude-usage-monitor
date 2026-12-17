@@ -48,7 +48,7 @@
 .nm-phos { right: -3px; width: 534px; padding: 5.5px 0 0 54px; --os-knob-x: 22px; --os-knob-y: 30px; }
 .nm-phos .nm-kick { margin-bottom: 5px; }
 .nm-sw { display: flex; gap: 5px; }
-/* the pointer turns to the lit key; the ticks round the dial are left to the theme's script (the mock-up draws them as SVG) */
+/* the pointer turns to the chosen key; the ticks round the dial are left to the theme's script (the mock-up draws them as SVG) */
 .nm-phos::after { content: ""; position: absolute; left: 12.1px; top: 28.6px; width: 9.9px; height: 2.8px; border-radius: 2px; background: #efefeb; transform-origin: 100% 50%; transform: rotate(var(--turn, -30deg)); }
 .nm-phos:has(button:nth-child(2).on) { --turn: 30deg; }
 .nm-phos:has(button:nth-child(3).on) { --turn: 90deg; }

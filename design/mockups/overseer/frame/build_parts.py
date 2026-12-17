@@ -398,7 +398,6 @@ KEYWEAR = {   # each key is worn in another place: (bites into its rim, fine nic
     "rocket": ([("TL", 4, 17, 7, WIDE, 0), ("B", 52, 18, 3.6, MID, 0)], .26, .8),
     "hotrod": ([("T", 44, 24, 4.4, BIG, 0), ("BL", 0, 11, 5.5, TOOTH, 0)], .30, 1.0),
     "tesla": ([("TR", -2, 18, 7, BIG, 1), ("B", 24, 15, 3.6, PAIR, 0)], .24, .75)}
-LITCHIPS = [("B", 22, 7, 3.2, MID, 0), ("BR", 0, 8, 4.6, BIG, 0), ("T", 66, 6, 2.8, WIDE, 0)]
 
 
 def own_bites(kind, n, w):
@@ -475,7 +474,7 @@ def render(sh, sc):
     wob = .22 * sh.noise(14, 61) + .10 * rag
     rag = .6 * rag + .8 * dirt_photo(sh)
 
-    # 1. the object: height in CSS px. mat: 0 case, 1 rim, 2 key, 3 lit key, 4 knob, 5 screw, 6 screen
+    # 1. the object: height in CSS px. mat: 0 case, 1 rim, 2 key, 4 knob, 5 screw, 6 screen
     H, mat, R = zero(), np.zeros(sh.shape, np.uint8), sc["roll"]
     if sc["frame"]:
         dfr, sfr, lfr = sc["frame"].field(sh)
@@ -505,7 +504,7 @@ def render(sh, sc):
             mat[ins] = 1
             mat[d < -lw - .3] = 6
         elif kind == "key":
-            c, lit, down = 1.9, p.get("lit"), p.get("pressed")
+            c, down = 1.9, p.get("pressed")
             dw = d + wob * .4
             H[out] -= (1.9 * (1 - step(dw, .7, 1.9)) + .35 * (1 - step(dw, 1.5, 4.5)))[out]
             u = np.clip(-d / 2.6, 0, 1)
@@ -513,8 +512,8 @@ def render(sh, sc):
             dome = np.sqrt(np.clip(1 - (1 - u) ** 2, 0, 1))
             dip = np.clip(1 - px * px, 0, 1) * np.clip(1 - py * py, 0, 1)
             face = -2.5 + 1.1 * dome - .75 * dip if down else -.9 + 2.2 * dome - .55 * dip  # pressed: below the plate
-            H[ins] = (face + wob * .25 * (not lit))[ins]
-            mat[ins] = 3 if lit else 2
+            H[ins] = (face + wob * .25)[ins]
+            mat[ins] = 2
         elif kind == "knob":
             r, rd = o.r, 23.6
             cx, cy, c = o.x + r, o.y + r, rd - r
@@ -538,7 +537,7 @@ def render(sh, sc):
             H[out] += (1.1 * step(dw, .2, 1.1) * (1 - step(dw, 1.6, 3.0)) - 1.0 * (1 - step(dw, 0, .8)))[out]
             H[ins] = -1
         parts.append((p, d, s, ln, c))
-    case, key = mat == 0, (mat == 2) | (mat == 3)
+    case, key = mat == 0, mat == 2
     for x, y, rx, ry, dep in sc["dents"]:
         u, v = (X - x) / rx, (Y - y) / ry
         q = np.maximum(0, np.hypot(u, v + .22 * u * u) + .06 * sh.noise(7, 72))
@@ -592,12 +591,10 @@ def render(sh, sc):
             nick = np.maximum(nick, step(w * (1 + .3 * rag) - np.abs(d + .9) * 1.3, -.1, .35) * (w > .05) * (d < 0))
         elif kind == "key":
             bites, share, _ = KEYWEAR[p["name"]]
-            bites = LITCHIPS if p.get("lit") else bites
             ki = lost_paint(sh, s, -d, ln, bites, 520 + n * 11, area, 1.5, clean=.6) * (d < 0)
-            if not p.get("lit"):
-                share = np.array([.30, .40, .22, .50, .40, .75, .50, .55]) * share * 1.6
-                w = sample(nicks(ln, share, [1.4, 2.2, 1.3, 2.4, 1.5, 2.6, 1.5, 2.2], 9400 + n, .8), s)
-                ki = np.maximum(ki, step(w * (1 + .3 * rag) - np.abs(-d - .9) * 1.35, -.15, .4) * (w > .05) * (d < 0))
+            share = np.array([.30, .40, .22, .50, .40, .75, .50, .55]) * share * 1.6
+            w = sample(nicks(ln, share, [1.4, 2.2, 1.3, 2.4, 1.5, 2.6, 1.5, 2.2], 9400 + n, .8), s)
+            ki = np.maximum(ki, step(w * (1 + .3 * rag) - np.abs(-d - .9) * 1.35, -.15, .4) * (w > .05) * (d < 0))
             kmask = np.maximum(kmask, ki)
             d2, s2, ln2 = o.field(sh, 2.0)
             ring = RING if p["name"] == "refresh" else own_bites("key", n, o.w)
@@ -643,9 +640,8 @@ def render(sh, sc):
     proud = np.clip(H0 - blur(H0, 1.3 * W), -1, 1)
     rubbed = (rub + .22 * flake + .12 * patch + .7 * np.clip(proud, 0, .6)) * (1 - .85 * near3)
     dry, polish = step(rubbed, 1.10, 1.50), step(rubbed, .35, 1.15)
-    bare = np.maximum(np.maximum(loss, kmask), dry * .9) * (mat != 6) * (mat != 1) * (mat != 3)
+    bare = np.maximum(np.maximum(loss, kmask), dry * .9) * (mat != 6) * (mat != 1)
     bare = np.maximum(bare, np.clip(.95 * gou + .5 * burr * gou, 0, .9))
-    bare = np.maximum(bare, kmask * (mat == 3))
     hair = zero()
     for pts, width, amp in sc["strokes"]:
         stroke(sh, hair, pts, width, amp, .7)
@@ -668,7 +664,7 @@ def render(sh, sc):
         contact = np.maximum(contact, out * np.exp(-((d - c - .5) / .8) ** 2) * (.35 + .5 * below) * step(rag + .8 * mid, -1.3, .2))
         lam = (1.1 + (1.9 if main else 2.9) * below) * (1 + .35 * np.clip(mid, -1, 1))
         sk = out * np.exp(-np.maximum(0, d - c) / lam) * (.45 + .6 * below)
-        if kind == "key" and not p.get("lit"):                        # on a key: 3 px from the rim, 6 px in the lower corners
+        if kind == "key":                        # on a key: 3 px from the rim, 6 px in the lower corners
             cnr = np.exp(-np.minimum(X - o.x, o.x + o.w - X) / 7) * below
             sk = np.maximum(sk, (d < 0) * .95 * np.exp(-np.maximum(0, -d - 1.2) / (1.0 + 2.1 * cnr))
                             * step(mid + .9 * below + 1.2 * cnr, -.1, 1.3))
@@ -766,7 +762,6 @@ def render(sh, sc):
             q = np.hypot((X - o.x - o.w * (.5 + .06 * ((n * 7) % 5 - 2))) / (o.w * .36), (Y - o.y - o.h * .55) / (o.h * .46))
             tone = tone * (1 + .10 * KEYWEAR[p["name"]][2] * np.exp(-q ** 2) * (mat == 2))
             tone = np.where((mat == 2) & bool(p.get("pressed")), tone * .86, tone)
-    on = mat == 3
     tone = np.where((mat == 1) | (mat == 6), 1, tone)
     col = mix(col, hexc("#55534f"), .50 * polish * ((mat == 0) | (mat == 2) | (mat == 4)) * (1 - near3 * .8))
     col *= tone[..., None]
@@ -778,7 +773,7 @@ def render(sh, sc):
     steel = mix(steel, hexc("#96948e"), .85 * step(.8 * sh.noise(6, 204) + .9 * proud - .4 * core, .45, 1.4))
     steel = mix(steel, hexc("#544b42"), .72 * old)
     steel = mix(steel, hexc("#5f5c57"), .9 * (dry > loss) * (1 - step(loss, .2, .6)))
-    col = mix(col, steel, bare * np.where(on, 0, 1))
+    col = mix(col, steel, bare)
     col = mix(col, hexc("#73706b"), .62 * hair * (1 - bare))
     rim = np.clip(blur(flakes, 1.0 * W) * 2.0 - flakes, 0, 1) * case
     col = mix(col, hexc("#241f1b"), .28 * rim * (1 - bare))
@@ -789,7 +784,7 @@ def render(sh, sc):
     rp = np.clip(rp * np.minimum(1, .36 / np.maximum(rp[..., :1], 1e-3)), .04, 1)
     col = mix(col, rp, np.clip(rust, 0, 1) * .92)
     gcol = mix(solid("#1b1713"), hexc("#2e271f"), step(rag + .6 * mid, -.4, 1.4) * (1 - contact))
-    col = mix(col, gcol, grime * np.where(on, contact, 1) * (mat != 6) * (mat != 1))
+    col = mix(col, gcol, grime * (mat != 6) * (mat != 1))
     col = mix(col, hexc("#1c1814"), np.clip(soot * .86, 0, 1))
     col = mix(col, hexc("#1d1814"), run * .9)
     col = mix(col, hexc("#56321f"), .80 * rr)
@@ -803,7 +798,7 @@ def render(sh, sc):
     for p, d, *_ in parts:
         if p["kind"] == "led":                                        # a lamp sits in a dark hole
             col = mix(col, hexc("#12100e"), 1 - step(d, -.6, .2))
-    metal = np.clip(bare * (1 - grime) * (1 - mud), 0, 1) * (mat != 3) * (1 - .9 * np.clip(rust, 0, 1))
+    metal = np.clip(bare * (1 - grime) * (1 - mud), 0, 1) * (1 - .9 * np.clip(rust, 0, 1))
     gloss = np.select([mat == 1, mat == 2, mat == 4, mat == 5], [.10, .030, .035, .10], .016).astype(F)
     gloss = gloss * (1 - .8 * grime) * (1 - mud) * (1 - dust * .5)
     spec = (gloss * ndh ** 18 + .15 * metal * ndh ** 22) * shadow - (gloss * (hz / hq) ** 18) * (mat != 1)
@@ -812,7 +807,7 @@ def render(sh, sc):
     img = np.where(lipm[..., None], img * (1 - nk) + lin(hexc("#716f6a")) * nk * np.clip(light, .5, 1.3)[..., None], img)
     img = srgb(mix(img, lin(hexc("#2a231b")), .55 * step(rag + .7 * mid, .9, 1.9) * lipm))
     over = np.clip(img.max(-1) - .365, 0, 1)                          # beside a printed letter the metal stays dark
-    img *= np.where(on, 1, 1 - near3 * over * .85 / np.maximum(img.max(-1), .01))[..., None]
+    img *= (1 - near3 * over * .85 / np.maximum(img.max(-1), .01))[..., None]
     cover = 1 - (1 - np.clip(bare, 0, 1)) * (1 - mud) * (1 - np.clip(np.maximum(rust, rr), 0, 1) * case)
     return dict(img=img, cover=cover, mat=mat, din=din, parts=parts, light=light, bare=bare, contact=contact)
 
@@ -1097,7 +1092,7 @@ def key_scene(name, **state):
     o = Box(x, y, 92, 30, 5)
     zones = [(x + 17, y + 9.5, 58, 11)] + ([(701, 694.5, 37, 12)] if name == "pip" else [])
     return o, scene(parts=[dict(kind="key", o=o, n=n, name=name, **state)], low=.1 if name == "refresh" else .93, zones=zones,
-                    strokes=[] if state.get("lit") else key_strokes(n, x, y),
+                    strokes=key_strokes(n, x, y),
                     rust_runs=[(1105, 63, 12, 1.0, 910), (1162, 62, 13, 1.1, 911)] if name == "refresh" else ())
 
 
@@ -1118,26 +1113,6 @@ def key_face(name, pressed):
         box = (o.x, o.y, o.w, o.h)
         return cut(Sheet(*around(box, 14), 2), sc, box, lambda r: np.ones(r["din"].shape, F),
                    lambda r: np.clip(.5 - r["parts"][0][1] * 2, 0, 1))
-    return draw
-
-
-def key_lit(pressed):
-    """What lies over the flat accent face of the lit key: light on its rounded rim, three chips, the dark line round it."""
-    def draw():
-        o, sc = key_scene("boy", lit=True, pressed=pressed)
-        sh = Sheet(*around((o.x, o.y, o.w, o.h), 14), 2)
-        r = render(sh, sc)
-        d, light = r["parts"][0][1], r["light"]
-        e = 1 - step(-d, .9, 3.6 if pressed else 2.4)
-        f = (1 + e * (np.clip(light, .45, 1.12) - 1)) ** (1 / 2.2)
-        c, a = np.zeros(sh.shape + (3,), F) + (f > 1)[..., None], np.where(f > 1, (f - 1) * .8, 1 - f)
-        gray = srgb(lin(hexc("#5e5a54")) * np.clip(light, .5, 1.3)[..., None])
-        for col, k in ((gray, np.clip(r["bare"], 0, 1)), (hexc("#241c12"), r["contact"] * (d > -.45) * .9)):
-            na = k + a * (1 - k)
-            c = (col * k[..., None] + c * (a * (1 - k))[..., None]) / np.maximum(na, 1e-4)[..., None]
-            a = na
-        out = np.dstack([c, a * np.clip(.5 - d * 2, 0, 1)]).astype(F)
-        return out[28:-28, 28:-28]
     return draw
 
 
@@ -1372,8 +1347,6 @@ def catalogue():
         add(f"key-{name}-ring", key_ring(name, o), kind="key ring")
         add(f"key-{name}", key_face(name, False), kind="key face")
         add(f"key-{name}-pressed", key_face(name, True), kind="key face")
-    add("key-lit", key_lit(False), kind="key light")
-    add("key-lit-pressed", key_lit(True), kind="key light")
     add("knob", round_part(R(637, 687, 64, 68), dict(kind="knob", o=disc(669, 719, 13.5)), .93, [(668, 743, 34, 13, .8)]), kind="knob")
     for which, draw in screws:
         add("screw-" + which, draw, kind="screw")

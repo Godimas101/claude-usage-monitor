@@ -1,6 +1,6 @@
 /* Overseer: the frame of the dashboard, a weathered instrument case. CSS only: no script, no filter on the metal, no animation.
 
-   One grey frame for all five colours. The only colour in this file is var(--accent), on the face of the lit key.
+   One grey frame for all five colours. The only colour in this file is var(--ok), on the lamps.
    The parts are ../parts/*.webp, drawn at 200%, with the light baked in from the top left: never mirror or turn one.
 
    Every rule names two things: the hook class of the mock-up (.os-...) and the app's own element.
@@ -118,8 +118,6 @@
   --os-key-tesla-ring: url("../parts/key-tesla-ring.webp");
   --os-key-tesla: url("../parts/key-tesla.webp");
   --os-key-tesla-pressed: url("../parts/key-tesla-pressed.webp");
-  --os-key-lit: url("../parts/key-lit.webp");
-  --os-key-lit-pressed: url("../parts/key-lit-pressed.webp");
   --os-knob: url("../parts/knob.webp");
   --os-screw-tl: url("../parts/screw-tl.webp");
   --os-screw-tr: url("../parts/screw-tr.webp");
@@ -562,10 +560,11 @@
 :is(.os-keys, .nm-sw) [data-accent="rocket"] { --ring: var(--os-key-rocket-ring); --face: var(--os-key-rocket); --down: var(--os-key-rocket-pressed); }
 :is(.os-keys, .nm-sw) [data-accent="hotrod"] { --ring: var(--os-key-hotrod-ring); --face: var(--os-key-hotrod); --down: var(--os-key-hotrod-pressed); }
 :is(.os-keys, .nm-sw) [data-accent="tesla"] { --ring: var(--os-key-tesla-ring); --face: var(--os-key-tesla); --down: var(--os-key-tesla-pressed); }
-/* the lit key: a flat face in the accent colour; the light, the chips and the dirt on it hold no colour of their own */
-:is(.os-keys, .nm-sw) button.on { --face: var(--os-key-lit); --down: var(--os-key-lit-pressed); color: var(--bg); font-weight: 600; }   /* dark on light: the lighter face of 100% would look thin */
-:is(.os-keys, .nm-sw) button.on::after { background-color: var(--accent); }
-:is(.os-keys, .nm-sw) button.on:active::after { background-color: color-mix(in srgb, var(--accent) 88%, #000); }
+/* the chosen key stays pushed in, deeper than a press: painted metal does not glow. The black gap above it is the slot it sank into. */
+:is(.os-keys, .nm-sw) button.on, :is(.os-keys, .nm-sw) button.on:active:not(:disabled) { padding-top: 3px; }
+:is(.os-keys, .nm-sw) button.on::after, :is(.os-keys, .nm-sw) button.on:is(:hover, :active):not(:disabled)::after {
+  inset: 2px 1.5px 0; filter: brightness(.86); background-image: var(--down), none; background-size: 100% 100%, 0 0;
+  box-shadow: 0 -2px 0 1px #060605, inset 0 5px 5px -2px rgb(0 0 0 / .85), inset 4px 0 4px -2px rgb(0 0 0 / .6), inset 0 -1px 0 rgb(255 255 255 / .1); }
 
 /* ---------- The knob: the dial, the disc and the mud below it. The ticks and the pointer are the app's ----------
    --os-knob-x and --os-knob-y: the knob's centre inside the element. */
