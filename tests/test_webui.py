@@ -2476,6 +2476,20 @@ def test_the_language_row_is_wired_into_the_settings_page() -> None:
     assert re.match(r"\{\s*if \(localeReload\(\)\) \{", function_body(APP_CODE, "onState"))
 
 
+def test_the_language_rows_list_sits_under_its_words_in_every_look() -> None:
+    """#108: the row stacks (.is-stack). Beside its words, where Settings has two columns, the list and its button left the
+    sentence 64 px in English in a 1060 px window and 11 px in French, where it ran under the list. The quiet hours' row,
+    with the same .nm-quiet, keeps its boxes at the right. Outside English a word longer than its line breaks in a row's
+    help in every look. The stand-in's widths step and the real web view measure it (formChecks, ROW_WORDS_MIN)."""
+    assert '<div class="nm-row-set is-stack"><span><span class="t" id="language-t">' in function_body(APP_CODE, "languageRow")
+    for theme_id in ("nostromo", "night_city", "gates"):
+        css = THEME_CSS[theme_id]
+        assert re.search(r"^\.nm-row-set\.is-stack \{ grid-template-columns: minmax\(0, 1fr\);", css, re.M), theme_id
+        assert re.search(r"^\.nm-row-set\.is-stack > \.nm-quiet \{ justify-content: flex-start; \}", css, re.M), theme_id
+        assert re.search(r"^\.nm-quiet \{[^}]*justify-content: flex-end; \}", css, re.M), theme_id
+        assert any(".nm-row-set .d" in sel and "overflow-wrap: break-word" in body for sel, body in outside_english_rules(theme_id)), theme_id
+
+
 @ui_only
 def test_the_language_row_shows_once_a_second_language_is_offered(checks: dict[str, Any]) -> None:
     row = checks["i18n"]["row"]

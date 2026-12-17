@@ -312,6 +312,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-row-set .t { font: 600 12px/1.2 var(--f-body); letter-spacing: .08em; color: var(--main); text-transform: uppercase; }
 .nm-row-set .d { display: block; font: 400 11px/1.4 var(--f-body); letter-spacing: .03em; color: var(--label); margin-top: 3px; }
 .nm-row-set.is-stack { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nm-row-set.is-stack > .nm-quiet { justify-content: flex-start; }      /* the Language list and its button, under their words */
 .nm-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .nm-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .nm-toggle .box { position: relative; width: 44px; height: 20px; border: 1px solid var(--edge); background: var(--crt); flex: none; }

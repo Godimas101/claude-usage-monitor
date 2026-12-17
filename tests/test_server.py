@@ -8106,6 +8106,7 @@ FORM_VIEWS = [("normal", ["settings", "about"]), ("guard", ["settings"]), ("no_l
               ("refused", ["limits"])]
 ACCENT_WIDTH = 86                                                    # each of Gates' colour buttons, px (page_checks.js's)
 GATES_ACCENTS = 7                                                    # how many Gates' Settings shows (page_checks.js's)
+ROW_WORDS_MIN = 96                                                   # the room a Settings row leaves its words, px (page_checks.js's)
 CAPS_STATE_BOUND_FORMS = r"nm-tag"                                   # the CSS_CAPS selectors Settings and About never draw
 # The dev server's own data where the forms record holds the record's: its claude lives at another path (the title of the
 # one-click setup's Claude Code row). The English test reads the dev server's page as the record's dev-instance case (the
@@ -8127,8 +8128,9 @@ def forms_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[
     as wide as its widest choice) past its card's content box at either side; one of Gates' colour buttons other than
     ACCENT_WIDTH wide (#100's critic 2: a squeezed button fails whatever its words), its words past it, or on more than one
     line in English or two outside it (a longer word wraps inside its button, never cut). A result that did not read them is
-    one too, and so is a reading of Settings that judged nothing (#100's review): no list, or in ``look`` Gates not its
-    GATES_ACCENTS colour buttons with gates.js's swatches drawn (the dev server always answers /api/themes)."""
+    one too, and so is a reading of Settings that judged nothing (#100's review): no list, no row, or in ``look`` Gates not
+    its GATES_ACCENTS colour buttons with gates.js's swatches drawn (the dev server always answers /api/themes). A row of
+    settings (#108) leaves its words ROW_WORDS_MIN beside its control, and they keep to their own column."""
     problems = []
     for result in results:
         where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
@@ -8139,12 +8141,19 @@ def forms_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[
         if result["page"] == "settings":
             if not found["selects"]:
                 problems.append(f"{where}: no list of Settings was read")
+            if not found["rows"]:
+                problems.append(f"{where}: no row of Settings was read")
             if look.startswith("gates") and (not found.get("swatches") or len(found["accents"]) != GATES_ACCENTS):
                 problems.append(f"{where}: {len(found['accents'])} of Gates' {GATES_ACCENTS} colour buttons read "
                                 f"(swatches {'drawn' if found.get('swatches') else 'not drawn'})")
         for s in found["selects"]:
             if s["left"] > 0.5 or s["right"] > 0.5:
                 problems.append(f"{where}: the {s['key']} list runs {max(s['left'], s['right'])} px past its card ({s['w']} px wide)")
+        for r in found["rows"]:
+            if r["width"] < ROW_WORDS_MIN:
+                problems.append(f"{where}: the {r['name']!r} row leaves its words {r['width']} px, under {ROW_WORDS_MIN}")
+            if r["out"] > 0.5:
+                problems.append(f"{where}: the words of the {r['name']!r} row run {r['out']} px past their column ({r['width']} px wide)")
         for a in found["accents"]:
             if abs(a["width"] - ACCENT_WIDTH) > 0.5:
                 problems.append(f"{where}: Gates' {a['accent']} button is {a['width']} px wide, not {ACCENT_WIDTH}")
@@ -8159,16 +8168,19 @@ def test_the_forms_judge_holds_each_list_and_each_of_gates_colour_buttons() -> N
     """forms_problems, without a window (#100): lists inside their card and Gates' colour buttons ACCENT_WIDTH wide with their
     words inside, on one line in English and at most two outside it, pass; a list past its card, a squeezed button, words
     past their button and a third line each fail once; a result that did not read the controls fails, and so does a reading
-    of Settings that judged nothing (#100's review): no list, or in Gates not GATES_ACCENTS buttons or no swatches drawn.
-    About reads no list, and a look other than Gates no colour button."""
+    of Settings that judged nothing (#100's review): no list, no row, or in Gates not GATES_ACCENTS buttons or no swatches
+    drawn. About reads no list and no row, and a look other than Gates no colour button. A row of settings that leaves its
+    words under ROW_WORDS_MIN, or whose words leave their column, fails once each (#108: the Language row as it was)."""
     accent = {"accent": "teal", "text": "Teal", "width": 86.0, "out": 0, "lines": 1}
     select = {"key": "billing_day", "left": -10.0, "right": -4.5, "w": 150.0}
+    row = {"name": "Language", "width": 340.0, "out": 0, "stack": True}
 
     def judge(lang: str = "pseudo", selects: list[dict[str, Any]] | None = None, accents: list[dict[str, Any]] | None = None,
-              look: str = "gates-dark", swatches: bool = True, page: str = "settings") -> list[str]:
+              look: str = "gates-dark", swatches: bool = True, page: str = "settings", rows: list[dict[str, Any]] | None = None) -> list[str]:
         accents = [accent] + [dict(accent, accent=f"colour{i}") for i in range(GATES_ACCENTS - 1)] if accents is None else accents
         return forms_problems(look, lang, [{"page": page, "size": [720, 480], "forms": {
-            "selects": [select] if selects is None else selects, "accents": accents, "swatches": swatches}}])
+            "selects": [select] if selects is None else selects, "accents": accents, "swatches": swatches,
+            "rows": [row] if rows is None else rows}}])
 
     assert judge() == [] and judge("en") == [] and judge(accents=[dict(accent, lines=2)] * GATES_ACCENTS) == []
     assert len(judge(selects=[dict(select, right=3.2)])) == 1 and "past its card" in judge(selects=[dict(select, left=1)])[0]
@@ -8182,10 +8194,15 @@ def test_the_forms_judge_holds_each_list_and_each_of_gates_colour_buttons() -> N
     assert judge(accents=[], swatches=False) == ["settings 720x480: 0 of Gates' 7 colour buttons read (swatches not drawn)"]
     assert len(judge("en", accents=[accent] * (GATES_ACCENTS - 1), look="gates-light")) == 1 and len(judge(swatches=False)) == 1
     assert judge(selects=[]) == ["settings 720x480: no list of Settings was read"]
-    assert judge(accents=[], swatches=False, look="nostromo") == [] and judge(selects=[], accents=[], page="about") == []
+    assert judge(accents=[], swatches=False, look="nostromo") == [] and judge(selects=[], accents=[], rows=[], page="about") == []
+    assert judge(rows=[]) == ["settings 720x480: no row of Settings was read"]
+    assert judge("en", rows=[dict(row, width=64.1, stack=False)]) == ["settings 720x480: the 'Language' row leaves its words 64.1 px, under 96"]
+    assert judge("fr", rows=[row, dict(row, out=9.4)]) == ["settings 720x480: the words of the 'Language' row run 9.4 px past their column (340.0 px wide)"]
+    assert judge(rows=[dict(row, width=96.0, out=0.5, stack=False)]) == []
     checks = PAGE_CHECKS.read_text(encoding="utf-8")
     assert re.search(r"^var ACCENT_WIDTH = (\d+);$", checks, re.M).group(1) == str(ACCENT_WIDTH)
     assert re.search(r"^var GATES_ACCENTS = (\d+);$", checks, re.M).group(1) == str(GATES_ACCENTS)
+    assert re.search(r"^var ROW_WORDS_MIN = (\d+);$", checks, re.M).group(1) == str(ROW_WORDS_MIN)
     variants = json.loads((Path(__file__).resolve().parents[1] / "usage_monitor" / "themes" / "gates.json").read_text(encoding="utf-8"))["variants"]
     assert len({variant["id"].rsplit("-", 1)[0] for variant in variants}) == GATES_ACCENTS
     assert "document.documentElement.hasAttribute('data-g-swatches')" in _PAGE_PROBE

@@ -165,7 +165,7 @@
 //   widths  Settings and About in the normal scenario, Settings in the guard one, the help in no_login and refused (stale is
 //           the step's own scenario), and each of FORM_WIDTH_CASES; every view also judged by formChecks() (each list inside
 //           its card; each of Gates' colour buttons ACCENT_WIDTH wide, its words inside it, one line in English, two at most
-//           outside it).
+//           outside it; each row of settings leaves its words ROW_WORDS_MIN, and they keep to their column, #108).
 //   caps    Settings' and About's CSS_CAPS, the status lines (STATUS_LINES, as the catalog words them) written into
 //           Settings' line, and every region of each of FORM_CAPS_CASES against the forms record's view of the case.
 //   record  Settings and About, every card, against the forms record's live view.
@@ -3384,12 +3384,17 @@ async function formsSettle(page) {
 function judgeForms(where, lang, look, hash, w, f) {
   if (hash === 'settings') {
     if (!f.selects.length) { fail(`${where}: no list of Settings was read`); }
+    if (!f.rows.length) { fail(`${where}: no row of Settings was read`); }
     if (look.startsWith('gates') && !(w && w.themesAnswer) && (!f.swatches || f.accents.length !== CHECKS.GATES_ACCENTS)) {
       fail(`${where}: ${f.accents.length} of Gates' ${CHECKS.GATES_ACCENTS} colour buttons read (swatches ${f.swatches ? 'drawn' : 'not drawn'})`);
     }
   }
   for (const s of f.selects) {
     if (s.left > 0.5 || s.right > 0.5) { fail(`${where}: the ${s.key} list runs ${Math.max(s.left, s.right)} px past its card (${s.w} px wide)`); }
+  }
+  for (const r of f.rows) {
+    if (r.width < CHECKS.ROW_WORDS_MIN) { fail(`${where}: the "${r.name}" row leaves its words ${r.width} px, under ${CHECKS.ROW_WORDS_MIN}`); }
+    if (r.out > 0.5) { fail(`${where}: the words of the "${r.name}" row run ${r.out} px past their column (${r.width} px wide)`); }
   }
   for (const a of f.accents) {
     if (Math.abs(a.width - CHECKS.ACCENT_WIDTH) > 0.5) { fail(`${where}: Gates' ${a.accent} button is ${a.width} px wide, not ${CHECKS.ACCENT_WIDTH}`); }

@@ -515,6 +515,7 @@ html[data-g-icons] .nm-refresh::before { content: "\E72C"; font: 400 12px/1 var(
 .nm-row-set .t { font: 400 14px/20px var(--g-font); letter-spacing: 0; text-transform: none; color: var(--text); }
 .nm-row-set .d { display: block; margin-top: 2px; font: 400 12px/16px var(--g-font); letter-spacing: 0; color: var(--g-text-3); }
 .nm-row-set.is-stack { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nm-row-set.is-stack > .nm-quiet { justify-content: flex-start; }      /* the Language list and its button, under their words */
 /* A group that is switched off (Alerts) dims its controls, which are disabled (above); its titles and descriptions keep their colour. */
 .nm-set > .nm-err { margin: 4px 0 8px; }
 .nm-levels { display: flex; flex-direction: column; gap: 10px; }
@@ -831,8 +832,9 @@ html[data-reduce-motion="1"][data-g-swatches] .nm-variants .nm-btn:active::befor
 /* #122: a word longer than the comparison's line under the odometer breaks, in its sentence and its unit (the column
    gives up room where the odometer's digits need it) */
 :root:not(:lang(en)) :is(.nm-cmp-t, .nm-cmp-u) { overflow-wrap: break-word; }
-/* #100, About: a word longer than its line breaks in the lede and the cost note, with no hyphen and no "…" */
-:root:not(:lang(en)) :is(.nm-lede, .nm-disc) { overflow-wrap: break-word; }
+/* #100, Settings and About: a word longer than its line breaks in a row's help (#108), in the lede and the cost note, with no
+   hyphen and no "…" */
+:root:not(:lang(en)) :is(.nm-row-set .d, .nm-lede, .nm-disc) { overflow-wrap: break-word; }
 /* #102, Settings: a theme's tagline (now in the page's language) wraps inside its card, and a word longer than its line
    breaks, with no hyphen and no "…" */
 :root:not(:lang(en)) .nm-theme small { overflow-wrap: break-word; }

@@ -71,7 +71,8 @@
  *   formChecks()       #100, the form pages' controls measure() cannot judge: each list (a select, as wide as its widest
  *                      choice) against its card's content box, and Gates' colour buttons (ACCENT_WIDTH each): each one's width
  *                      and its words' box against the button: {selects: [{key, left, right, w}], accents: [{accent, text,
- *                      width, out, lines}], swatches} (GATES_ACCENTS: how many Gates shows)
+ *                      width, out, lines}], swatches, rows} (GATES_ACCENTS: how many Gates shows); rows (#108): each row of
+ *                      settings, its words' column and how far its words run past it: [{name, width, out, stack}]
  *
  *   readWords(entries) #101: each CSS word of the record's entries ([host, pseudo]) read as drawn on its host (the page's
  *                      own, else one made for the reading): computed content through the pseudo-element's text-transform
@@ -712,12 +713,19 @@ var ACCENT_WIDTH = 86;
 /* How many colour buttons Gates' Settings shows: System and its six colours (themes/gates.json's accents). A reading of Gates'
  * Settings with fewer, or none (gates.js draws them once its own /api/themes has come: data-g-swatches), judged nothing. */
 var GATES_ACCENTS = 7;
+/* The room a Settings row (.nm-row-set) leaves its words beside its control, at least, in px (#108). measure() reads words
+ * against other words and their card, not against a list or a button: the Language row's list and button left its sentence
+ * 64 px in English in a 1060 px window, and 11 px in French, where the words ran under the list. The narrowest of the other
+ * rows is the quiet hours', 100 px in Spanish and in the pseudo-locale in a 720 px window. A row whose control is under its
+ * words (.is-stack) has the card's width. */
+var ROW_WORDS_MIN = 96;
 
 /* #100: the form pages' controls that measure() cannot judge. Each list (a select), whose box is as wide as its widest choice
  * (the choices themselves are not laid out): how far it runs past its card's content box at the left and the right. In Gates
  * with its swatches, each colour button: its width, and how far its words' box (a range over its text, its swatch being a
  * ::before) runs past the button's, and on how many lines. swatches: whether gates.js had drawn them (data-g-swatches), so a
- * judge can tell a reading of no buttons from a page that has none (#100's review). */
+ * judge can tell a reading of no buttons from a page that has none (#100's review). Each row of settings (#108): the width of
+ * its words' column (its first part), and how far the words (a range over their text) run past that column at a side. */
 function formChecks() {
   var shown = function (el) {
     for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
@@ -726,7 +734,20 @@ function formChecks() {
     }
     return el.getClientRects().length > 0;
   };
-  var out = { selects: [], accents: [], swatches: document.documentElement.hasAttribute("data-g-swatches") };
+  var out = { selects: [], accents: [], swatches: document.documentElement.hasAttribute("data-g-swatches"), rows: [] };
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-row-set"), function (row) {
+    var words = row.firstElementChild;
+    if (!words || !shown(row)) { return; }
+    var box = words.getBoundingClientRect();
+    var range = document.createRange();
+    range.selectNodeContents(words);
+    var past = 0;
+    Array.prototype.forEach.call(range.getClientRects(), function (q) {
+      if (q.width > 0) { past = Math.max(past, q.right - box.right, box.left - q.left); }
+    });
+    out.rows.push({ name: (words.querySelector(".t") || words).textContent.slice(0, 40), width: +box.width.toFixed(1),
+      out: +past.toFixed(1), stack: row.classList.contains("is-stack") });
+  });
   Array.prototype.forEach.call(document.querySelectorAll("#main select"), function (select) {
     var card = select.closest(".nm-card-in");
     if (!card || !shown(select)) { return; }
@@ -2359,7 +2380,8 @@ if (typeof module !== "undefined") {
     CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, CAPS_STATE_BOUND_FORMS: CAPS_STATE_BOUND_FORMS, writeLines: writeLines,
     readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress,
     sentenceStress: sentenceStress, GUARD_WORD: GUARD_WORD, guardStress: guardStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
-    EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS, formChecks: formChecks,
+    EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS,
+    ROW_WORDS_MIN: ROW_WORDS_MIN, formChecks: formChecks,
     readWords: readWords, WORD_HOSTS: WORD_HOSTS, wordHosts: wordHosts, metaRows: metaRows, catchBoot: catchBoot, bootCaught: bootCaught, gatesTips: gatesTips,
     oneCase: oneCase };
 }

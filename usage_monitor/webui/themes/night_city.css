@@ -507,6 +507,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-row-set .t { font: 700 13px/1.2 var(--f-label); letter-spacing: .12em; color: var(--nc-fg-hi); text-transform: uppercase; }
 .nm-row-set .d { display: block; margin-top: 3px; font: 500 13px/1.35 var(--f-label); color: var(--nc-ink-2); }
 .nm-row-set.is-stack { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nm-row-set.is-stack > .nm-quiet { justify-content: flex-start; }      /* the Language list and its button, under their words */
 .nm-toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
 .nm-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .nm-toggle .box { position: relative; flex: none; width: 44px; height: 20px; background: var(--nc-line-a); clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
@@ -958,8 +959,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    mode card's does (on the Overview too since #118, whose rows grow with their cards) */
 :root:not(:lang(en)) :is(.nm-card.is-warn, .nm-card.is-crit) > .nm-card-in > .nm-card-t::after { white-space: nowrap; }
 :root:not(:lang(en)) :is(.nm-card.is-warn, .nm-card.is-crit) > .nm-card-in > .nm-card-t > .nm-meta-t { flex-basis: 100%; }
-/* #100, About: a word longer than its line breaks in the cost note, with no hyphen and no "…" */
-:root:not(:lang(en)) .nm-disc { overflow-wrap: break-word; }
+/* #100, Settings and About: a word longer than its line breaks in a row's help (#108) and in the cost note, with no hyphen
+   and no "…" */
+:root:not(:lang(en)) :is(.nm-row-set .d, .nm-disc) { overflow-wrap: break-word; }
 /* #102, Settings: a theme's tagline (now in the page's language) wraps inside its card, and a word longer than its line
    breaks, with no hyphen and no "…" */
 :root:not(:lang(en)) .nm-theme small { overflow-wrap: break-word; }

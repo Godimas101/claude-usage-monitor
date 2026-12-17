@@ -95,7 +95,7 @@
  *             row's label that is data (the guard's session ids and folders), and .nm-supp li.nm-none the word in place of a
  *             list's names: a theme that sets its neighbours in capitals decides their case too.
  * Controls    .nm-seg > button[.on][aria-pressed] (segmented), .nm-btn (.solid), .nm-toggle > input + .box +
- *             .lbl, .nm-select, .nm-input (.is-time; aria-invalid), .nm-set > .nm-row-set (.is-stack; .t title,
+ *             .lbl, .nm-select, .nm-input (.is-time; aria-invalid), .nm-set > .nm-row-set (.is-stack: its control under its words; .t title,
  *             .d description), .nm-actions, .nm-status (.is-err), .nm-path (a command or a path: lang="en" translate="no", never changed case),
  *             .nm-err (inline validation, role=alert), .nm-levels, .nm-chips > .nm-tchip > b + button,
  *             .nm-addlevel, .nm-quiet, .nm-quiet-to, .nm-themes > .nm-theme (+ .nm-swatches), .nm-variants,
@@ -4674,7 +4674,9 @@
   /* The Language setting (#87). Shown once a second language is offered: with English alone there is nothing to choose
    * (a dev instance that shows a language not offered yet lists that one too). "System default" names what it resolves
    * to; each language is named in itself, with its own lang. The list is applied with its button, not when it changes:
-   * the dashboard reloads in the new language, which would get in the way of someone moving through the list. */
+   * the dashboard reloads in the new language, which would get in the way of someone moving through the list. The list and
+   * its button sit under the row's words (.is-stack): beside them, where Settings has two columns, they left the words a few
+   * px, under the list in a longer language (#108). */
   function languageRow() {
     var languages = (LOCALE.offered || []).filter(function (language) {
       return Object.prototype.hasOwnProperty.call(LANGUAGE_NAMES, language);
@@ -4691,7 +4693,7 @@
       return '<option value="' + esc(value) + '" lang="' + esc(lang) + '"' + (value === chosen ? " selected" : "") + ">" +
         esc(label) + "</option>";
     }
-    return '<div class="nm-row-set"><span><span class="t" id="language-t">' + tHtml("settings.language.label") +
+    return '<div class="nm-row-set is-stack"><span><span class="t" id="language-t">' + tHtml("settings.language.label") +
       '</span><span class="d" id="language-d">' + tHtml("settings.language.help") + "</span></span>" +
       '<span class="nm-quiet"><select class="nm-select" id="set-language" aria-labelledby="language-t" aria-describedby="language-d"' +
       ' data-synced="' + esc(chosen) + '">' +
