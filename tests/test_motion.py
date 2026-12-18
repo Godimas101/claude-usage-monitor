@@ -27,6 +27,7 @@ from typing import Any
 
 import pytest
 
+import added_themes
 from usage_monitor import paths
 
 WEBUI = paths.resource_dir() / "usage_monitor" / "webui"
@@ -35,9 +36,10 @@ ui_only = pytest.mark.skipif(not UI_TESTS, reason="needs USAGE_MONITOR_UI_TESTS=
 # A child process of a test must not open a console window on the desktop of whoever runs the tests.
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
-THEME_IDS = ("nostromo", "night_city", "gates")
+THEME_IDS = added_themes.with_file(".motion.css")          # the themes with a motion sheet, and those with a script: a new theme's
+SCRIPT_IDS = added_themes.with_file(".js")                 # files are held from the day they land
 MOTION_CSS = ["motion.css"] + [f"themes/{theme_id}.motion.css" for theme_id in THEME_IDS]
-SCRIPTS = ["motion.js"] + [f"themes/{theme_id}.js" for theme_id in THEME_IDS]
+SCRIPTS = ["motion.js"] + [f"themes/{theme_id}.js" for theme_id in SCRIPT_IDS]
 
 
 def read(name: str) -> str:
@@ -122,7 +124,7 @@ def test_the_motion_files_exist(name: str) -> None:
     assert (WEBUI / name).is_file() and (WEBUI / name).stat().st_size > 500
 
 
-@pytest.mark.parametrize("name", ["themes/nostromo.js", "themes/night_city.js", "themes/gates.js"])
+@pytest.mark.parametrize("name", SCRIPTS[1:])
 def test_a_theme_script_takes_the_engine_as_optional(name: str) -> None:
     """The source half: every theme script reads the engine as `window.USAGE_MONITOR_FX || null` and makes its director only when there is
     one. That a script then really works without it is test_a_theme_script_runs_without_the_engine, which runs it."""
@@ -131,7 +133,7 @@ def test_a_theme_script_takes_the_engine_as_optional(name: str) -> None:
     assert "FX ? FX.director(" in code
 
 
-@pytest.mark.parametrize("theme_id", THEME_IDS)
+@pytest.mark.parametrize("theme_id", SCRIPT_IDS)
 def test_a_theme_script_gives_the_page_its_three_hooks(theme_id: str) -> None:
     code = read(f"themes/{theme_id}.js")
     assert f"USAGE_MONITOR_THEME_FX.{theme_id} = {{ start: start }}" in code
@@ -144,7 +146,7 @@ def test_the_engine_exports_what_the_theme_scripts_use() -> None:
     for name in ("FX.director", "FX.boot", "FX.watch", "FX.arrive", "FX.arriveIn", "FX.onReduced", "FX.noticeCard", "FX.jobs",
                  "FX.roller", "FX.typer", "FX.decoder", "FX.prepare", "FX.text", "FX.ghost", "FX.ease", "FX.easeInv"):
         assert re.search(rf"{re.escape(name)}\s*=", code), name
-    used = set(re.findall(r"\bFX\.([A-Za-z]+)", "".join(read(f"themes/{t}.js") for t in THEME_IDS)))
+    used = set(re.findall(r"\bFX\.([A-Za-z]+)", "".join(read(f"themes/{t}.js") for t in SCRIPT_IDS)))
     assert used <= set(re.findall(r"\bFX\.([A-Za-z]+)\s*=", code)) | {"boot", "text"}, sorted(used)
 
 
@@ -731,7 +733,7 @@ def test_the_hover_marks_come_from_pointerenter_of_the_target_and_never_from_a_b
     assert 'document.addEventListener("pointerenter", onPointerEnter, true)' in script
     assert 'document.addEventListener("pointerleave", onPointerLeave, true)' in script
     assert "mouseover" not in script and "mouseenter" not in script and "pointerover" not in script
-    for theme_id in THEME_IDS:
+    for theme_id in SCRIPT_IDS:
         assert "mouseover" not in strip_js_comments(read(f"themes/{theme_id}.js"))
 
 
@@ -851,7 +853,7 @@ def test_the_update_block_adds_no_animation_or_transition() -> None:
                 assert " ".join(rule.body.split()) == "animation: none; display: none;", (name, rule.header)
                 held.add(name)
     assert held == {"themes/gates.motion.css", "themes/night_city.motion.css"}    # Nostromo's pending bar is a still pattern
-    for theme_id in THEME_IDS:
+    for theme_id in added_themes.with_file(".css"):
         named = [rule for rule in css_rules(read(f"themes/{theme_id}.css")) if "nm-uprog" in rule.header]
         assert named, theme_id
         for rule in named:
@@ -1609,7 +1611,7 @@ def theme_scripts() -> dict[str, Any]:
 
 
 @ui_only
-@pytest.mark.parametrize("theme_id", THEME_IDS)
+@pytest.mark.parametrize("theme_id", SCRIPT_IDS)
 def test_a_theme_script_runs_without_the_engine(theme_scripts: dict[str, Any], theme_id: str) -> None:
     """The page is complete and still without motion.js, so a theme script may use the engine only behind `if (FX)`. Run with
     no window.USAGE_MONITOR_FX it has to load, register its start hook and nothing else (the motion hooks exist only with an engine), and

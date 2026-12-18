@@ -140,7 +140,7 @@ Each row is one app term. "Short form" appears only where a box needs one: a sta
 ## Kept as written
 
 - Claude, Claude Code (`{product}`), Anthropic and Claude Usage Monitor (`{app}`); plan names (Pro, Max, Max 5x); model names (Haiku, Sonnet, Opus, Fable); tool names, effort levels and hook events (all placeholders); the commands `claude`, `claude update`, `/login`, `/mcp` and `/compact` (placeholders, never typed in a string; `/mcp` is written as is in the installer's messages).
-- Look and variant names, by id (`nostromo`, `night_city`, `gates`) and their variants (RAY TUBE, TERMINAL, STATIC, ALERT, CRYO, PLASMA, Blackwall, Relic, Edgerun, Mox), arrive in placeholders.
+- Look and variant names, by id (`nostromo`, `night_city`, `gates`, `overseer`) and their variants (RAY TUBE, TERMINAL, STATIC, ALERT, CRYO, PLASMA, Blackwall, Relic, Edgerun, Mox), arrive in placeholders.
 - The brand marks, copied: `shell.brand.mark`, `page.nostromo.boot.mark`, `page.night_city.brand`, `page.night_city.nav.top`, `page.night_city.nav.bottom`, `tray.tip.lead`.
 - GitHub, Patreon, PowerShell, JavaScript, VS Code (`{editor}`), Windows, Microsoft, Microsoft Edge WebView2, WebView2, microsoft.com, README, MIT; the fonts Segoe UI, Segoe UI Variable, Segoe Fluent Icons, Cascadia Mono and Consolas; API, MCP, CSV, JSON, HTTP, HTTPS, SHA-256, UTF-8, P3, CRT, RAM, RGB, Fluent, PATH, npm, Git; the book title Encyclopaedia Britannica, as published.
 - **Words Spanish shares with English** (kept on purpose, not a leftover): token(s), widget(s), hook(s), prompt(s), plan, panel, normal, nominal, PC, PR, commit, push, pull request, MB.
@@ -331,3 +331,7 @@ Each item gives the word chosen first, then the other region's.
 81. `widget.night_city.age.old`: "{age} OLD" → "HACE {age}". The longer units of es-CO, es-419 and es-AR (for example `HACE 100DD.` and `HACE 59SEG.`, 67.8 px of 62.4) make the band leave the age out. Is there a shorter usual word than `HACE`?
 82. The give-ways caused by the natural words (see "Widget boxes that give way"): night_city's hold chip `ESPERA` beside es-ES's and es-CO's countdown units, night_city's row reset `HASTA` beside a Spanish 12-hour clock, the guard footer's `Hasta` plus a 12-hour clock, and gates' cap badge `Tope` beside `{name} semanal`. Is there a shorter usual word for any of them that you would prefer to the give-way?
 83. `format.now`: "now" → "un momento", a time left of less than a minute. `limit.fact.in` then reads `En un momento` (`ahora` would read `En ahora`), and where the time stands on its own the page sets it in capitals (`UN MOMENTO`). Is `un momento` natural in both places, or is another word better?
+
+### The Overseer theme
+
+84. `settings.theme.tagline.overseer`: "A worn grey instrument case worn on the wrist: textured screens, a needle gauge and a link lamp, in five colours." → "Una caja de instrumento gris y gastada que se lleva en la muñeca: pantallas con textura, un medidor de aguja y un indicador luminoso de conexión, en cinco colores." `indicador luminoso` is the word Gates' tagline uses for the same lamp. Is `medidor de aguja` the usual name for a dial with a pointer?

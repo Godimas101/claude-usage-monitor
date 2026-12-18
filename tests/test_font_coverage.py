@@ -439,3 +439,127 @@ def test_every_face_key_a_skin_draws_with_is_in_its_face_table():
     for module in modules:
         keys = {value for name, value in vars(module).items() if name.startswith("FONT_")}
         assert keys and keys <= set(module._FACE_ROLES), module.__name__
+
+
+# ── c8: every bundled file, and the faces a theme sets at weights (#76) ───────
+#
+# The chains above hold the files a skin draws with today. A theme whose skin is still to come (Overseer until #77) has files
+# no chain reaches yet, such as IBM Plex Sans Condensed Bold, so every bundled file is held here as well: to every character the
+# app prints, with the bundled fallbacks the themes declare for its family. And a number must not move as its digits change, so
+# each theme that names the weights it sets (fonts.<role>.weights) has digits of one width at each of them.
+
+TURKISH = "ğĞşŞıİ"
+
+
+def declared_helpers(folder: str) -> tuple[Path, ...]:
+    """The bundled files the themes declare for the characters the family in fonts/<folder> lacks: its fallback families
+    in any theme's fonts block."""
+    found: list[Path] = []
+    for theme in themes.all_themes().values():
+        for spec in theme.fonts.values():
+            if themes._family_key(spec["family"]) == folder:
+                for family in spec.get("fallback", []):
+                    found += (FONTS / themes._family_key(family)).glob("*.ttf")
+    return tuple(found)
+
+
+@pytest.mark.parametrize("path", BUNDLED, ids=lambda path: path.stem)
+def test_every_bundled_face_has_every_character_the_app_prints(path):
+    """By character map, as drawn (U+202F as U+00A0). A character the file lacks must be in a bundled fallback a theme declares
+    for its family: Share Tech Mono's five Turkish letters are in IBM Plex Mono, where Windows has no Consolas. Which
+    characters those are is pinned."""
+    assert set(TURKISH) <= set(CORPUS)
+    missing = [ch for ch in CORPUS if not maps(str(path), drawn(ch))]
+    helpers = declared_helpers(path.parent.name)
+    lost = [_label(ch) for ch in missing if not any(maps(str(helper), drawn(ch)) for helper in helpers)]
+    assert not lost, f"{path.name} has no {', '.join(lost)} and no bundled fallback draws it"
+    gaps = {"ShareTechMono-Regular.ttf": set("ğĞşŞİ")}
+    assert set(missing) == gaps.get(path.name, set())
+
+
+def test_every_bundled_family_carries_its_licence():
+    for folder in sorted({path.parent for path in BUNDLED}):
+        assert "SIL OPEN FONT LICENSE Version 1.1" in (folder / "OFL.txt").read_text(encoding="utf-8"), folder.name
+
+
+def weighted_faces() -> list[tuple[str, str, int, Path]]:
+    """(theme, role, weight, file) for every weight a theme's fonts block names, as themes.font_path finds the file."""
+    return [(theme_id, role, weight, themes.font_path(theme, role, weight))
+            for theme_id, theme in themes.all_themes().items() for role, spec in theme.fonts.items()
+            for weight in spec.get("weights", [])]
+
+
+def set_at(path: Path, weight: int, size: float) -> Any:
+    """The face as a skin sets it at a weight: a variable file on its weight axis (engine.load_font), a static one as it is."""
+    variable = len(themes._bundled_faces(str(path.parent))) == 1 and gates._is_variable(str(path))
+    return engine.load_font(str(path), size, (("wght", float(weight)),) if variable else ())
+
+
+def test_overseer_names_the_weights_its_design_sets():
+    """DESIGN_NOTES.md 3.3: Azeret Mono at 500 and 600 for the numbers, Plex at 500, 600 and 700 for the words."""
+    found = {(role, weight): path.name for theme_id, role, weight, path in weighted_faces() if theme_id == "overseer"}
+    assert found == {("display", 500): "AzeretMono-wght.ttf", ("display", 600): "AzeretMono-wght.ttf",
+                     ("mono", 500): "AzeretMono-wght.ttf", ("mono", 600): "AzeretMono-wght.ttf",
+                     ("body", 500): "IBMPlexSansCondensed-Medium.ttf", ("body", 600): "IBMPlexSansCondensed-SemiBold.ttf",
+                     ("body", 700): "IBMPlexSansCondensed-Bold.ttf"}
+
+
+@pytest.mark.parametrize(("theme_id", "role", "weight", "path"), weighted_faces(),
+                         ids=lambda value: value.stem if isinstance(value, Path) else str(value))
+def test_digits_are_one_width_at_every_weight_a_theme_sets(theme_id, role, weight, path):
+    """At a large size, where hinting rounds nothing, and at the sizes the widgets draw numbers at."""
+    for size in (1000.0, 11.0, 13.0, 16.0, 20.0, 22.0):
+        font = set_at(path, weight, size)
+        widths = {digit: font.getlength(digit) for digit in "0123456789"}
+        assert len(set(widths.values())) == 1, (path.name, weight, size, widths)
+
+
+def _ink(font: Any) -> int:
+    image = Image.new("L", (900, 300), 0)
+    ImageDraw.Draw(image).text((20, 220), "0123456789", font=font, fill=255, anchor="ls")
+    return sum(image.getdata())
+
+
+def test_azeret_monos_weight_is_set_on_its_axis_as_the_gates_skin_sets_one():
+    """Azeret Mono is one variable file whose default is its thinnest weight (100): unset, the numbers would be hairlines.
+    engine.load_font sets the axis to the value a skin asks for, drawing what Gates' own _font draws at that weight; a static
+    file it leaves as it is. This is what Overseer's skin (#77) calls."""
+    path = str(FONTS / "azeretmono" / "AzeretMono-wght.ttf")
+    axis, = ImageFont.truetype(path, 12).get_variation_axes()
+    assert (axis["name"], axis["minimum"], axis["default"], axis["maximum"]) == (b"Weight", 100, 100, 900)
+    inks = [_ink(engine.load_font(path, 120.0, (("wght", float(weight)),))) for weight in (500, 600)]
+    assert _ink(engine.load_font(path, 120.0)) < inks[0] < inks[1]
+    for weight, ink in zip((500, 600), inks):
+        assert ink == _ink(gates._font(path, 120.0, weight, None, True)), weight
+    plex = str(FONTS / "ibmplexsanscondensed" / "IBMPlexSansCondensed-SemiBold.ttf")      # a static file has no axis to set
+    assert _ink(engine.load_font(plex, 120.0, (("wght", 700.0),))) == _ink(engine.load_font(plex, 120.0))
+
+
+def test_the_engines_runs_draw_a_face_at_the_weight_load_font_set():
+    """Canvas.text and the widths it measures draw through the engine's run cache, which opens a face again by its file: a
+    face load_font set on its weight axis is drawn there at that weight, not at the file's default (100)."""
+    path = str(FONTS / "azeretmono" / "AzeretMono-wght.ttf")
+    canvas = engine.Canvas(200, 60)
+
+    def run_ink(font: Any) -> int:
+        layer, _ = canvas.text_layer("0123456789", 0, 40, font)
+        return sum(layer.mask.getdata())
+
+    thin = run_ink(engine.load_font(path, 120.0))
+    heavy_font = engine.load_font(path, 120.0, (("wght", 600.0),))
+    heavy = run_ink(heavy_font)
+    assert thin < heavy
+    assert heavy == sum(engine._build_run(heavy_font, "0123456789", 0.0)[0].getdata())
+
+
+def test_overseers_plex_files_are_the_unmodified_release():
+    """Plex carries the Reserved Font Name "Plex": its files ship as they came, never cut, subset or renamed. These are the
+    bytes of the files the mockups were drawn with (design/mockups/overseer/fonts)."""
+    import hashlib
+
+    digests = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+               for path in sorted((FONTS / "ibmplexsanscondensed").glob("*.ttf"))}
+    assert digests == {
+        "IBMPlexSansCondensed-Bold.ttf": "b65492d86cdd5cd9d43d2671b55d5d36fec36859fc8b08bc6aba78e441d6c849",
+        "IBMPlexSansCondensed-Medium.ttf": "426350c298277f7f9d1a93956572799ca3d16e2d43e7f60eec8382bcd795ec30",
+        "IBMPlexSansCondensed-SemiBold.ttf": "a081ca60548aea14100757a2d6fe71ca60fd90ebce779c9a8ae5a0c8fb4526d4"}

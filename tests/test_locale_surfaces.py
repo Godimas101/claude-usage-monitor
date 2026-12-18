@@ -27,7 +27,7 @@ from usage_monitor.data.models import ApiStatus, Limit, Spend
 from usage_monitor.render import dump, engine
 from usage_monitor.render import model as view
 from usage_monitor.render.model import build_model
-from usage_monitor.render.skins import gates, get_skin
+from usage_monitor.render.skins import SKIN_CLASSES, gates, get_skin
 from usage_monitor.settings import Settings
 from usage_monitor.ui import tray
 from usage_monitor.ui.widgets import FrameCache, steady
@@ -401,7 +401,7 @@ def test_the_skins_numbers_follow_the_locale_where_they_are_drawn(runs, english_
     fr = loc("fr-FR")
     for name in dump.DUMP_STATE_NAMES:
         model = dump.sample_model(name, locale=fr)
-        for theme_id in ("nostromo", "night_city", "gates"):
+        for theme_id in SKIN_CLASSES:
             for surface in ("floating", "tooltip", "taskbar"):
                 for run in drawn(runs, theme_id, surface, model):
                     english = re.search(r"\d%", run["text"])

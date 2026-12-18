@@ -132,7 +132,7 @@ Each row is one app term. "Short form" appears only where a box needs one: a sta
 ## Kept as written
 
 - Claude, Claude Code (`{product}`), Anthropic and Claude Usage Monitor (`{app}`); plan names (Pro, Max, Max 5x); model names; tool names, effort levels and hook events (all placeholders); the commands `claude`, `claude update`, `/login`, `/mcp` and `/compact` (placeholders, never typed in a string).
-- Look and variant names, by id (`nostromo`, `night_city`, `edgerun`, `gates`), arrive in placeholders.
+- Look and variant names, by id (`nostromo`, `night_city`, `edgerun`, `gates`, `overseer`), arrive in placeholders.
 - The brand marks, copied: `shell.brand.mark`, `page.nostromo.boot.mark`, `page.night_city.brand`, `page.night_city.nav.top`, `page.night_city.nav.bottom`, `tray.tip.lead`.
 - GitHub, Patreon, PowerShell, JavaScript, VS Code (`{editor}`), Windows, Microsoft Edge WebView2, WebView2, microsoft.com, README, MIT; the fonts Segoe UI, Segoe UI Variable, Segoe Fluent Icons, Cascadia Mono and Consolas; API, MCP, CSV, JSON, HTTP, HTTPS, SHA-256, UTF-8, P3, CRT, RAM, RGB, Fluent, PATH, npm, Git; the book title Encyclopaedia Britannica, as published.
 - **Words French shares with English** (kept on purpose, not a leftover): session, cache, widget, hook(s), version, configuration, installation, notification(s), message, page, minute, multiple, record(s), normal(e), orange, rose, pause, direct, PC, commit, push, pull request, PR.
@@ -289,3 +289,7 @@ Each question gives the key, the English, the French now in the catalog and the 
 ### Room in the widgets
 
 66. **The gates widget's status pill with French's narrow minute.** `widget.status.offline`: "OFFLINE" → "HORS LIGNE", `widget.status.stale`: "STALE" → "OBSOLÈTE", `widget.status.no_login`: "NO LOGIN" → "DÉCONNECTÉ". Beside French's narrow minute (`59min`, where English writes `59m`) the pill has no room for the age, so it leaves the age out and keeps the word: `HORS LIGNE` and `OBSOLÈTE` in the floating widget, `DÉCONNECTÉ` in the hover card. These are the usual words; no shorter usual form was found. Is there one, or is the pill without its age acceptable?
+
+### The Overseer theme
+
+67. `settings.theme.tagline.overseer`: "A worn grey instrument case worn on the wrist: textured screens, a needle gauge and a link lamp, in five colours." → "Un boîtier d’instrument gris et usé, porté au poignet : écrans texturés, une jauge à aiguille et un voyant de liaison, en cinq couleurs." `voyant de liaison` is the word Gates' tagline uses for the same lamp. Is `jauge à aiguille` the usual name for a dial with a pointer?

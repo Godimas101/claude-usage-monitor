@@ -206,7 +206,10 @@ function run(theme, opts, scenario) {
 
 const out = {};
 
-for (const theme of ["nostromo", "night_city", "gates"]) {
+// every theme with a script, so a new theme's is run from the day it lands
+const THEMES = fs.readdirSync(path.join(webui, "themes")).filter((name) => name.endsWith(".js")).map((name) => name.slice(0, -3));
+
+for (const theme of THEMES) {
   const plain = run(theme, {});
   out[theme] = plain.result;
 
@@ -218,7 +221,7 @@ for (const theme of ["nostromo", "night_city", "gates"]) {
     const w = plain.w;
     const watching = w.observers.filter((o) => o.watching === w.root);
     w.thrown.length = 0;
-    for (const to of ["nostromo", "night_city", "gates"].filter((id) => id !== theme).concat([theme])) {
+    for (const to of THEMES.filter((id) => id !== theme).concat([theme])) {
       w.root.setAttribute("data-theme", to);
       watching.forEach((o) => attempt(w, o.cb, []));
       w.settle();

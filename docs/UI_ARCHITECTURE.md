@@ -60,7 +60,7 @@ usage_monitor/
   themes/
     __init__.py           load + validate theme JSON, variants, v1 migration, system accent
     colour.py             OKLCH, WCAG contrast and CIE76 distance in pure Python (the accent's lift)
-    nostromo.json  night_city.json  gates.json
+    nostromo.json  night_city.json  gates.json  overseer.json
   webui/                  index.html, app.js, charts.js, formats.js (numbers and money in the locale, #91),
                           motion.js + motion.css (the shared half of the motion layer),
                           themes/<theme>.css, <theme>.motion.css and <theme>.js (the theme's look,
@@ -1783,6 +1783,12 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   CLDR formats and a floor of French, Spanish and Turkish letters must be mapped, with an outline, in the face that
   draws it. It reads every shipped theme through the skin `get_skin` gives it, so a new theme, skin or face (S3, O3)
   joins through its theme JSON and its skin's `_FACE_ROLES` with no edit to the test.
+  Every bundled file is also held to every character the app prints, a character it lacks to a bundled fallback a
+  theme declares (Share Tech Mono's five Turkish letters, in IBM Plex Mono), so a file no skin draws with yet is checked
+  too (Overseer's Plex Bold, #76). A theme may name the weights it sets a role in (`fonts.<role>.weights`, Overseer's):
+  at each of them the role's digits are one width. A variable file is set on its weight axis with
+  `engine.load_font(path, size, (("wght", weight),))`, which draws what Gates' own `_font` draws at that weight. The font
+  keeps those axes, so the engine's runs (`Canvas.text` and the widths it measures) draw it at that weight too.
 - **Stays English:** the agent modes and `state.json`, the logs (Setup's and the uninstaller's `Log` lines too), the
   export's columns, and the dashboard window title "Claude Usage Monitor" (the installer and the app find the window
   by it).
@@ -1796,6 +1802,31 @@ glow, stale; plus extras). The same tokens feed the Pillow skins and the dashboa
 properties `--bg`, `--text`, …). v1 theme names migrate to Nostromo variants.
 Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / system),
 `reduce_motion`.
+
+**Overseer (#75)** has five variants, one grey instrument case with screens in five colours: `pip` (the default), `boy`,
+`rocket`, `hotrod` and `tesla`, all dark. The case's greys are one set for all five (`extras.chrome`); each variant adds the
+ink on a lit plate and its screen's three tones (`extras.variant_tokens`: `plate_ink`, `screen_plateau`, `screen_edge`,
+`screen_hi`, explained in `extras.token_meaning`). Its faces are Azeret Mono for numbers and IBM Plex Sans Condensed for
+words (#76), both bundled; Plex's files ship as they came (Reserved Font Name "Plex"), and Azeret Mono is one variable file
+whose default weight is 100, so a skin sets its weight axis (`fonts.<role>.weights`: 500 and 600). `tests/test_themes.py`
+holds every variant to the rules the mockups were checked with (`design/mockups/overseer/check_palette.py`, 239 in all):
+words 4.5:1 on the screen's brightest point and on every surface, graphics 3:1 (on the screen, the card, the track, the
+lamp's hole and the metal), ok, warn and alert 25 ΔE apart with one critical yellow in every variant, stale 25 ΔE from
+every live colour, the second accent 20 ΔE from warn and alert, the ink 4.5:1 on every plate, and the case's printing 4.5:1
+and its edge 3:1 on both taskbars. One rule is accepted, not held: Boy's text is 8.7 ΔE from Nostromo's amber
+(`extras.accepted`). `APPROVED_OVERSEER` there holds every colour to the value Chris approved.
+
+**A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
+colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight: until
+#77 Overseer's readouts are Azeret Mono at weight 100 and its words IBM Plex Sans Condensed. Without a stylesheet the state
+and the picker say so (`assets.css` false), the served shell keeps Nostromo's link, and the page shows Nostromo's sheet, in
+that sheet's own faces and the theme's colours, and asks for no missing file (`loadThemeCss` in `app.js`). The same sheet
+stands in when a theme's own fails to load, so a theme's tokens must not take the names of that sheet's aliases (`--plate`,
+`--ink`; a test holds Overseer's). The records of the last release's frames and of the pages' English do not know the new
+theme: its frames are named in `CHANGED` (`tests/test_frame_golden.py`) until they are recorded, and `tests/added_themes.py`
+takes its card in the picker and its fonts in About out of a view before the view is held to its record, for pytest and for
+`tests/browser/page_probe.js` alike. The tests take their themes from the skins registered (`SKIN_CLASSES`) and from the
+files there are (`added_themes.with_file`), so a skin, a sheet or a script is held from the day it lands.
 
 ## Local API
 

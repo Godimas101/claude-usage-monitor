@@ -974,6 +974,7 @@
   "settings.theme.tagline.nostromo": "Luminophore P3 ambre sur noir CRT\u00a0: barres à segments, panneaux chanfreinés et journal de démarrage tapé à l’écran.",
   "settings.theme.tagline.night_city": "Plaques jaunes avec vert lime Breach pour {edgerun}, tracés rouges et cellules RAM cyan pour {blackwall} (par défaut), cadres chanfreinés et un décalage RGB ponctuel à chaque actualisation. Sombre uniquement.",
   "settings.theme.tagline.gates": "Indicateurs sur surfaces Fluent natives\u00a0: un rail pour le temps, une barre pour l’utilisation, un voyant pour la liaison.",
+  "settings.theme.tagline.overseer": "Un boîtier d’instrument gris et usé, porté au poignet\u00a0: écrans texturés, une jauge à aiguille et un voyant de liaison, en cinq couleurs.",
   "settings.theme.accent.system": "Système",
   "settings.theme.accent.blue": "Bleu",
   "settings.theme.accent.teal": "Sarcelle",

@@ -27,6 +27,8 @@ from usage_monitor.themes import colour
 
 SHIPPED = paths.resource_dir() / "usage_monitor" / "themes"
 FONTS = paths.resource_dir() / "usage_monitor" / "webui" / "fonts"
+DESIGN_ORDER = ("nostromo", "night_city", "gates", "overseer")       # the one list here: a new theme adds its id to it
+THEME_IDS = tuple(themes.load_themes(SHIPPED))
 ROLES = (
     "bg", "surface", "surface_alt", "border", "border_dim", "text", "text_bright", "text_dim",
     "accent", "accent_alt", "ok", "warn", "alert", "track", "glow", "stale",
@@ -37,6 +39,7 @@ NOSTROMO_IDS = ("amber", "green", "white", "red", "blue", "purple")
 NOSTROMO_NAMES = ("RAY TUBE", "TERMINAL", "STATIC", "ALERT", "CRYO", "PLASMA")
 NOSTROMO_RETIRED = {"cyan": "blue", "orange": "amber"}       # 2.2: too close to Blue and Amber
 NIGHT_CITY_IDS = ("blackwall", "relic", "edgerun", "mox")
+OVERSEER_IDS = ("pip", "boy", "rocket", "hotrod", "tesla")
 V1_NAMES = {
     "Default": "amber", "Red": "red", "Blue": "blue", "Green": "green",
     "Purple": "purple", "Cyan": "blue", "Orange": "amber", "White": "white",
@@ -84,10 +87,12 @@ def _gates_system(
 
 # ── Shipped files ─────────────────────────────────────────────────────────────
 
-def test_the_three_shipped_files_load_in_design_order(shipped: dict[str, themes.Theme]) -> None:
-    assert list(shipped) == ["nostromo", "night_city", "gates"]
+def test_the_shipped_files_load_in_design_order(shipped: dict[str, themes.Theme]) -> None:
+    assert tuple(shipped) == DESIGN_ORDER == themes._THEME_ORDER
+    assert {path.stem for path in SHIPPED.glob("*.json")} == set(DESIGN_ORDER)
     assert tuple(v.id for v in shipped["nostromo"].variants) == NOSTROMO_IDS
     assert tuple(v.id for v in shipped["night_city"].variants) == NIGHT_CITY_IDS
+    assert tuple(v.id for v in shipped["overseer"].variants) == OVERSEER_IDS
     gate_ids = {v.id for v in shipped["gates"].variants}
     assert gate_ids == {f"{a}-{m}" for a in ACCENTS for m in ("dark", "light")}
 
@@ -103,19 +108,16 @@ def test_retired_nostromo_ids_are_gone_from_every_per_variant_table(shipped: dic
         assert set(extras[table]) == set(NOSTROMO_IDS), table
 
 
-def test_default_variants_are_amber_blackwall_and_system_dark(
-    shipped: dict[str, themes.Theme],
-) -> None:
-    assert shipped["nostromo"].default_variant.id == "amber"
-    assert shipped["night_city"].default_variant.id == "blackwall"
-    assert shipped["gates"].default_variant.id == "system-dark"
+def test_the_default_variant_of_each_theme(shipped: dict[str, themes.Theme]) -> None:
+    assert {theme_id: theme.default_variant.id for theme_id, theme in shipped.items()} == {
+        "nostromo": "amber", "night_city": "blackwall", "gates": "system-dark", "overseer": "pip"}
 
 
 def test_all_themes_matches_the_shipped_folder(shipped: dict[str, themes.Theme]) -> None:
     assert list(themes.all_themes()) == list(shipped)
 
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city", "gates"])
+@pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_every_shipped_variant_has_every_role_as_lowercase_hex(
     theme_id: str, shipped: dict[str, themes.Theme]
 ) -> None:
@@ -304,9 +306,9 @@ def test_get_theme_returns_the_cached_object() -> None:
 
 def test_all_themes_returns_a_copy_in_design_order() -> None:
     everything = themes.all_themes()
-    assert list(everything) == ["nostromo", "night_city", "gates"]
+    assert tuple(everything) == DESIGN_ORDER
     everything.clear()
-    assert list(themes.all_themes()) == ["nostromo", "night_city", "gates"]
+    assert tuple(themes.all_themes()) == DESIGN_ORDER
 
 
 # ── resolve ───────────────────────────────────────────────────────────────────
@@ -323,20 +325,23 @@ def test_resolve_every_nostromo_variant_ignores_the_mode(
 
 
 @pytest.mark.parametrize("mode", ["dark", "light", "system", None])
-@pytest.mark.parametrize("variant_id", NIGHT_CITY_IDS)
-def test_resolve_every_night_city_variant_ignores_the_mode(
-    variant_id: str, mode: str | None, shipped: dict[str, themes.Theme]
+@pytest.mark.parametrize(("theme_id", "variant_id"), [("night_city", variant_id) for variant_id in NIGHT_CITY_IDS]
+                         + [("overseer", variant_id) for variant_id in OVERSEER_IDS])
+def test_resolve_every_variant_of_a_dark_only_theme_ignores_the_mode(
+    theme_id: str, variant_id: str, mode: str | None, shipped: dict[str, themes.Theme]
 ) -> None:
-    settings = {"theme_id": "night_city", "theme_variant": variant_id, "theme_mode": mode}
+    settings = {"theme_id": theme_id, "theme_variant": variant_id, "theme_mode": mode}
     theme, variant = themes.resolve(settings)
-    assert theme.id == "night_city"
-    assert variant == shipped["night_city"].variant(variant_id)
+    assert theme.id == theme_id
+    assert variant == shipped[theme_id].variant(variant_id)
+    assert variant.mode == "dark"
 
 
 def test_unknown_or_missing_variants_use_the_theme_default() -> None:
     assert themes.resolve({"theme_id": "nostromo"})[1].id == "amber"
     assert themes.resolve({"theme_id": "nostromo", "theme_variant": "pink"})[1].id == "amber"
     assert themes.resolve({"theme_id": "night_city", "theme_variant": "nope"})[1].id == "blackwall"
+    assert themes.resolve({"theme_id": "overseer", "theme_variant": "blackwall"})[1].id == "pip"
     theme, variant = themes.resolve({"theme_id": "no-such-theme", "theme_variant": "red"})
     assert (theme.id, variant.id) == ("nostromo", "red")
 
@@ -584,7 +589,7 @@ def test_a_v1_settings_file_is_migrated_and_saved(tmp_path: Path) -> None:
 
 # ── CSS variables ─────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city", "gates"])
+@pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_css_variables_mirror_every_colour_role(
     theme_id: str, shipped: dict[str, themes.Theme]
 ) -> None:
@@ -635,7 +640,7 @@ def test_css_variables_follow_the_system_accent() -> None:
 
 # ── Stale ─────────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city"])
+@pytest.mark.parametrize("theme_id", [theme_id for theme_id in THEME_IDS if theme_id != "gates"])
 def test_the_stale_colour_is_readable_on_every_surface_it_is_drawn_on(
     theme_id: str, shipped: dict[str, themes.Theme]
 ) -> None:
@@ -759,6 +764,171 @@ def test_the_night_city_contrast_notes_describe_the_shipped_palettes(shipped: di
         assert notes["stale_de_min"] >= 25 and notes["stale_min_on_any_surface"] >= 4.5
 
 
+# ── Overseer: the colour rules, in every variant (#75) ────────────────────────
+
+# The rules design/mockups/overseer/check_palette.py printed for the approved mockups, 239 in all: 14 for the grey case, 45 for
+# each variant. Its numbers are kept: words 4.5:1, graphics 3:1, states 25 dE apart, decoration 20 dE from a warning.
+WORDS, GRAPHIC, APART, DECORATION, NOSTROMO_FLOOR = 4.5, 3.0, 25.0, 20.0, 12.0
+OVERSEER_VARIANTS = [pytest.param(variant.id, id=variant.id) for variant in themes.all_themes()["overseer"].variants]
+SURFACES = ("bg", "surface", "surface_alt")
+TEXT_ROLES = ("text", "text_bright", "text_dim")
+SEVERITY_ROLES = ("ok", "warn", "alert")
+LIVE_ROLES = (*SEVERITY_ROLES, "accent", *TEXT_ROLES)
+TASKBARS = {"dark": "#202020", "light": "#f3f3f3"}            # Windows 11's taskbar, dark and light
+# The grey case, one set for all five (round 4, Chris, 2026-12-17: 25% darker); the ink on it is unchanged.
+OVERSEER_CHROME = {"frame": "#3a3a3a", "frame_hi": "#9f9f9f", "frame_lo": "#1c1c1c", "seam": "#222222", "bezel": "#090909",
+                   "inside": "#0a0908", "print": "#efefeb", "print_dim": "#cacac6", "led_off": "#2c2c2c", "key": "#454545"}
+
+
+def _overseer(variant_id: str) -> dict[str, str]:
+    """A variant's sixteen roles, the alpha bytes cut off, and its own tokens (plate_ink and the screen's three)."""
+    variant = themes.all_themes()["overseer"].variant(variant_id)
+    return {**variant.extras, **{role: value[:7] for role, value in variant.colors.items()}}
+
+
+def _chrome() -> dict[str, str]:
+    return {name: value for name, value in themes.all_themes()["overseer"].extras["chrome"].items() if name != "note"}
+
+
+def _spread(value: str) -> int:
+    channels = bytes.fromhex(value[1:7])
+    return max(channels) - min(channels)
+
+
+def test_overseers_grey_case_is_the_darker_set_and_its_print_reads() -> None:
+    """The case is the same in every variant. Its printing reads on the metal, and the metal's edge shows on both taskbars."""
+    chrome = _chrome()
+    assert chrome == OVERSEER_CHROME
+    for ink in ("print", "print_dim"):
+        assert colour.contrast_ratio(chrome[ink], chrome["frame"]) >= WORDS, ink
+        assert _spread(chrome[ink]) <= 8, ink                  # neutral or off-white
+    assert colour.contrast_ratio(chrome["frame_hi"], TASKBARS["dark"]) >= GRAPHIC
+    for edge in ("frame", "frame_lo"):
+        assert colour.contrast_ratio(chrome[edge], TASKBARS["light"]) >= GRAPHIC, edge
+    for grey in ("frame", "frame_hi", "frame_lo", "seam", "bezel", "led_off", "key"):
+        assert _spread(chrome[grey]) == 0, grey                 # a neutral grey
+
+
+@pytest.mark.parametrize("variant_id", OVERSEER_VARIANTS)
+def test_overseers_words_read_on_the_screens_brightest_point_and_on_every_surface(variant_id: str) -> None:
+    """screen_hi is the brightest point of the textured screen, under its light: words sit on it as well as on the flat
+    colours. ok carries the word LIVE, and alert the hover card's small words, so both are held to the words' floor."""
+    c = _overseer(variant_id)
+    for role in (*TEXT_ROLES, "ok", "alert", "stale"):
+        assert colour.contrast_ratio(c[role], c["screen_hi"]) >= WORDS, role
+    for role in (*TEXT_ROLES, "stale"):
+        for surface in SURFACES:
+            assert colour.contrast_ratio(c[role], c[surface]) >= WORDS, (role, surface)
+
+
+@pytest.mark.parametrize("variant_id", OVERSEER_VARIANTS)
+def test_overseers_graphics_show_on_the_screen_the_card_the_track_and_the_metal(variant_id: str) -> None:
+    c, chrome = _overseer(variant_id), _chrome()
+    for role in ("warn", "alert", "accent", "border"):
+        assert colour.contrast_ratio(c[role], c["screen_hi"]) >= GRAPHIC, role
+    assert colour.contrast_ratio(c["border"], c["bg"]) >= GRAPHIC
+    for role in SEVERITY_ROLES:
+        for backdrop in ("surface", "track"):
+            assert colour.contrast_ratio(c[role], c[backdrop]) >= GRAPHIC, (role, backdrop)
+    for lamp in (*SEVERITY_ROLES, "stale"):
+        assert colour.contrast_ratio(c[lamp], chrome["bezel"]) >= GRAPHIC, lamp     # the link lamp in its hole
+    assert colour.contrast_ratio(c["ok"], chrome["frame"]) >= GRAPHIC                 # the knob's lit tick
+
+
+@pytest.mark.parametrize("variant_id", OVERSEER_VARIANTS)
+def test_overseers_screen_has_a_light_and_a_rim(variant_id: str) -> None:
+    c = _overseer(variant_id)
+    assert colour.contrast_ratio(c["screen_hi"], c["screen_plateau"]) >= 1.05
+    assert colour.relative_luminance(c["screen_plateau"]) / max(colour.relative_luminance(c["screen_edge"]), 1e-6) >= 3.0
+
+
+@pytest.mark.parametrize("variant_id", OVERSEER_VARIANTS)
+def test_overseers_states_stay_apart_and_decoration_is_no_warning(variant_id: str) -> None:
+    c = _overseer(variant_id)
+    for first, second in (("ok", "warn"), ("ok", "alert"), ("warn", "alert")):
+        assert colour.delta_e76(c[first], c[second]) >= APART, (first, second)
+    for role in LIVE_ROLES:
+        assert colour.delta_e76(c["stale"], c[role]) >= APART, role
+    for role in ("warn", "alert"):
+        assert colour.delta_e76(c["accent_alt"], c[role]) >= DECORATION, role
+
+
+@pytest.mark.parametrize("variant_id", OVERSEER_VARIANTS)
+def test_overseers_ink_reads_on_every_plate(variant_id: str) -> None:
+    c = _overseer(variant_id)
+    plates = themes.all_themes()["overseer"].extras["plates"]
+    assert plates == ["accent", "warn", "alert", "stale"]
+    for plate in plates:
+        assert colour.contrast_ratio(c["plate_ink"], c[plate]) >= WORDS, plate
+
+
+def test_overseer_has_one_critical_yellow_and_one_stale_grey() -> None:
+    """Critical reads the same in every colour; a warning may take the variant's own orange (Boy's is redder, clear of its
+    amber)."""
+    variants = themes.all_themes()["overseer"].variants
+    assert {variant.colors["alert"] for variant in variants} == {"#ffe600"}
+    assert {variant.colors["stale"] for variant in variants} == {"#cfd1d3"}
+    assert {variant.id: variant.colors["warn"] for variant in variants if variant.colors["warn"] != "#ffa41c"} \
+        == {"boy": "#ff7b40"}
+
+
+def test_only_the_accepted_variant_sits_close_to_a_nostromo_text(shipped: dict[str, themes.Theme]) -> None:
+    """A variant's text stays 12 dE from every Nostromo phosphor, so the two themes do not pass for each other. Boy's amber is
+    8.7 dE from Nostromo's, which Chris accepted (extras.accepted): the case and the screen carry the difference."""
+    overseer = shipped["overseer"]
+    nostromo = [variant.colors["text"] for variant in shipped["nostromo"].variants]
+    near = {variant.id: min(colour.delta_e76(variant.colors["text"], text) for text in nostromo)
+            for variant in overseer.variants}
+    assert {variant_id for variant_id, value in near.items() if value < NOSTROMO_FLOOR} == set(overseer.extras["accepted"])
+    assert set(overseer.extras["accepted"]) == {"boy"} and near["boy"] == pytest.approx(8.7, abs=0.05)
+
+
+# The colours of the approved look: each variant's roles in ROLES' order, then its own tokens by name.
+APPROVED_OVERSEER = {
+    "pip": ("#040b03 #184416 #205a1d #00c400 #009a00 #14ff17 #d0ffcb #00e900 "
+            "#14ff17 #009c03 #14ff17 #ffa41c #ffe600 #001f00 #14ff1733 #cfd1d3",
+            "plate_ink #040b03 screen_plateau #184416 screen_edge #010301 screen_hi #2c5f2b"),
+    "boy": ("#0d0800 #513000 #6c4000 #db9403 #b16f00 #ffb642 #ffeabb #ffb642 "
+            "#ffb642 #a5762d #ffb642 #ff7b40 #ffe600 #261000 #ffb64233 #cfd1d3",
+            "plate_ink #0d0800 screen_plateau #241d0b screen_edge #070502 screen_hi #413722"),
+    "rocket": ("#0f0504 #3a1210 #4a1915 #e5847c #b55d53 #f97872 #ffb3a9 #f97872 "
+               "#e24953 #b8202a #f97872 #ffa41c #ffe600 #2f0503 #f9787233 #cfd1d3",
+               "plate_ink #0f0504 screen_plateau #3a1210 screen_edge #050201 screen_hi #542a29"),
+    "hotrod": ("#0e050b #582243 #752d59 #dc80bc #b45c96 #ffa0dd #ffcaf3 #ffa0dd "
+               "#ffa0dd #a76990 #ffa0dd #ffa41c #ffe600 #2c0220 #ffa0dd33 #cfd1d3",
+               "plate_ink #0e050b screen_plateau #582243 screen_edge #040203 screen_hi #6f3b5b"),
+    "tesla": ("#02050c #0f1d4b #142764 #6785ce #4864a9 #83a3ee #aecbff #83a3ee "
+              "#7695df #697fb1 #83a3ee #ffa41c #ffe600 #071335 #83a3ee33 #cfd1d3",
+              "plate_ink #02050c screen_plateau #0f1d4b screen_edge #010104 screen_hi #293762"),
+}
+
+
+@pytest.mark.parametrize("variant_id", OVERSEER_VARIANTS)
+def test_overseer_keeps_the_colours_that_were_approved(variant_id: str, shipped: dict[str, themes.Theme]) -> None:
+    """The rules above let a colour drift within them. Chris approved these values with the mockups (#74, rounds 1 and 2),
+    so a change here is a decision, not a repair."""
+    variant = shipped["overseer"].variant(variant_id)
+    roles, tokens = APPROVED_OVERSEER[variant_id]
+    assert [variant.colors[role] for role in ROLES] == roles.split()
+    assert set(variant.colors) == set(ROLES)
+    names, values = tokens.split()[::2], tokens.split()[1::2]
+    assert variant.extras == dict(zip(names, values, strict=True))
+    assert (variant.mode, variant.default) == ("dark", variant_id == "pip")
+
+
+def test_overseer_under_the_fallback_sheet_keeps_that_sheets_own_names(shipped: dict[str, themes.Theme]) -> None:
+    """Until Overseer has a stylesheet of its own, the page shows it with Nostromo's (app.js, FALLBACK_CSS) under its
+    variables. A token named as one of that sheet's own aliases would repaint it, so Overseer has none."""
+    css = (SHIPPED.parent / "webui" / "themes" / "nostromo.css").read_text(encoding="utf-8")
+    root = re.search(r"^:root \{(.*?)^\}", css, re.S | re.M)
+    assert root is not None
+    aliases = set(re.findall(r"^\s*(--[a-z0-9-]+):", root.group(1), re.M))
+    assert {"--plate", "--main", "--ghost", "--ink"} <= aliases
+    roles = {"--" + role.replace("_", "-") for role in ROLES}
+    for variant in shipped["overseer"].variants:
+        assert not set(themes.css_variables(shipped["overseer"], variant)) & aliases - roles, variant.id
+
+
 # ── The usable system accent ──────────────────────────────────────────────────
 
 # The 48 swatches of Windows Settings > Personalization > Colors.
@@ -861,7 +1031,7 @@ def _is_bundled(family: str) -> bool:
     return (FONTS / re.sub(r"[^0-9a-z]", "", family.lower())).is_dir()
 
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city", "gates"])
+@pytest.mark.parametrize("theme_id", THEME_IDS)
 @pytest.mark.parametrize("role", FONT_ROLES)
 def test_font_path_finds_a_file_for_every_role_of_every_theme(
     theme_id: str, role: str, shipped: dict[str, themes.Theme]
@@ -874,7 +1044,7 @@ def test_font_path_finds_a_file_for_every_role_of_every_theme(
     assert path is not None and path.is_file(), f"{theme_id}/{role}"
 
 
-@pytest.mark.parametrize("theme_id", ["nostromo", "night_city", "gates"])
+@pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_resolved_font_files_load_as_truetype(
     theme_id: str, shipped: dict[str, themes.Theme]
 ) -> None:
@@ -899,6 +1069,12 @@ def test_resolved_font_files_load_as_truetype(
         ("night_city", "body", "regular", "Rajdhani-Medium.ttf"),
         ("night_city", "body", "bold", "Rajdhani-Bold.ttf"),
         ("night_city", "mono", "bold", "ShareTechMono-Regular.ttf"),
+        ("overseer", "display", "semibold", "AzeretMono-wght.ttf"),  # one variable face: the skin sets its weight
+        ("overseer", "mono", "regular", "AzeretMono-wght.ttf"),
+        ("overseer", "body", "regular", "IBMPlexSansCondensed-Medium.ttf"),  # no 400: CSS looks at 500 first
+        ("overseer", "body", "medium", "IBMPlexSansCondensed-Medium.ttf"),
+        ("overseer", "body", "semibold", "IBMPlexSansCondensed-SemiBold.ttf"),
+        ("overseer", "body", "bold", "IBMPlexSansCondensed-Bold.ttf"),
     ],
 )
 def test_font_weights_pick_the_css_matching_bundled_face(
@@ -939,7 +1115,7 @@ def test_fallback_paths_follow_the_json_order_and_skip_a_family_found_nowhere(
     assert list(themes.fallback_paths(night_city, "mono")) == expected
     assert themes.fallback_paths(night_city, "body") == ()
     assert all(themes.fallback_paths(shipped[theme_id], role) == ()
-               for theme_id in ("nostromo", "gates") for role in FONT_ROLES)
+               for theme_id in THEME_IDS if theme_id != "night_city" for role in FONT_ROLES)
     monkeypatch.setattr(themes, "_windows_fonts_dir", lambda: tmp_path)
     with caplog.at_level(logging.WARNING, logger="usage_monitor.themes"):
         for _ in range(2):

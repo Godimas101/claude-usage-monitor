@@ -1848,6 +1848,7 @@ class SmokeTest:
             for label, change in (
                 ("night_city", {"theme_id": "night_city", "theme_variant": "blackwall"}),
                 ("gates", {"theme_id": "gates", "theme_variant": "blue", "theme_mode": "dark"}),
+                ("overseer", {"theme_id": "overseer", "theme_variant": "pip"}),
                 ("nostromo", {"theme_id": "nostromo", "theme_variant": "amber"}),
                 ("taskbar_off", {"show_taskbar": False}),
                 ("taskbar_on", {"show_taskbar": True}),
@@ -1859,9 +1860,8 @@ class SmokeTest:
                 seen[label] = self._ui()
         finally:
             self._post("/api/settings", wanted)  # leave the dev settings as they were
-        expect = {"night_city": "night_city", "gates": "gates", "nostromo": "nostromo"}
-        for label, theme_id in expect.items():
-            if (seen[label]["theme"] or [None])[0] != theme_id:
+        for theme_id in ("night_city", "gates", "overseer", "nostromo"):
+            if (seen[theme_id]["theme"] or [None])[0] != theme_id:
                 raise RuntimeError(f"the UI did not switch to {theme_id}")
         if seen["taskbar_off"]["taskbar"] is not None or seen["taskbar_on"]["taskbar"] is None:
             raise RuntimeError("the taskbar widget did not follow show_taskbar")

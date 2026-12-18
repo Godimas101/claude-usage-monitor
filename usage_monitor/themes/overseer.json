@@ -1,0 +1,179 @@
+{
+  "id": "overseer",
+  "name": "Overseer",
+  "tagline": "A worn grey instrument case worn on the wrist: textured screens, a needle gauge and a link lamp, in five colours.",
+  "fonts": {
+    "display": {
+      "family": "Azeret Mono",
+      "file_hint": "AzeretMono-wght.ttf (variable, weight 100 to 900; its default is 100, so the skin sets the axis: 500 and 600)",
+      "weights": [500, 600],
+      "licence": "SIL Open Font License 1.1"
+    },
+    "body": {
+      "family": "IBM Plex Sans Condensed",
+      "file_hint": "IBMPlexSansCondensed-Medium.ttf (500), -SemiBold.ttf (600) and -Bold.ttf (700), unmodified (Reserved Font Name Plex)",
+      "weights": [500, 600, 700],
+      "licence": "SIL Open Font License 1.1"
+    },
+    "mono": {
+      "family": "Azeret Mono",
+      "file_hint": "AzeretMono-wght.ttf, as display",
+      "weights": [500, 600],
+      "licence": "SIL Open Font License 1.1"
+    }
+  },
+  "shape": {
+    "radius": 14,
+    "control_radius": 5,
+    "chamfer": 0,
+    "stroke": 1
+  },
+  "effects": {
+    "glow_radius": 0,
+    "glow_strength": 0,
+    "scanlines": 0,
+    "scanline_spacing": 3,
+    "flicker": false,
+    "vignette": 0,
+    "glitch": false,
+    "curvature": 0
+  },
+  "bar": {
+    "style": "solid",
+    "segments": 0,
+    "gap": 0,
+    "height": 10
+  },
+  "widget": {
+    "floating": {
+      "width": 300,
+      "height": 216,
+      "height_with_scoped": 261
+    },
+    "taskbar": {
+      "width": 308,
+      "width_by_height": { "48": 308, "40": 308, "36": 308, "32": 268, "30": 268 },
+      "by_language": "The widths above are English. A language whose widest slot word still does not fit after its steps (tracking to 0, then 10 px) widens the plate by what it lacks, in every state: with the draft words, 325 and 286 in French, 318 and 278 in Spanish, 319 and 279 in Turkish. design/mockups/overseer/DESIGN_NOTES.md, 3.11."
+    },
+    "sizes": "widget 126 + 45 per row, a message 20 more (36 on two lines, broken after its dot); hover card 100 + 59 per row; the strip one width per taskbar height and language, in every state. design/mockups/overseer/DESIGN_NOTES.md, section 2."
+  },
+  "variants": [
+    {
+      "id": "pip",
+      "name": "Pip",
+      "default": true,
+      "mode": "dark",
+      "colors": {
+        "bg": "#040b03", "surface": "#184416", "surface_alt": "#205a1d", "border": "#00c400", "border_dim": "#009a00",
+        "text": "#14ff17", "text_bright": "#d0ffcb", "text_dim": "#00e900", "accent": "#14ff17", "accent_alt": "#009c03",
+        "ok": "#14ff17", "warn": "#ffa41c", "alert": "#ffe600", "track": "#001f00", "glow": "#14ff1733", "stale": "#cfd1d3"
+      }
+    },
+    {
+      "id": "boy",
+      "name": "Boy",
+      "default": false,
+      "mode": "dark",
+      "colors": {
+        "bg": "#0d0800", "surface": "#513000", "surface_alt": "#6c4000", "border": "#db9403", "border_dim": "#b16f00",
+        "text": "#ffb642", "text_bright": "#ffeabb", "text_dim": "#ffb642", "accent": "#ffb642", "accent_alt": "#a5762d",
+        "ok": "#ffb642", "warn": "#ff7b40", "alert": "#ffe600", "track": "#261000", "glow": "#ffb64233", "stale": "#cfd1d3"
+      }
+    },
+    {
+      "id": "rocket",
+      "name": "Rocket",
+      "default": false,
+      "mode": "dark",
+      "colors": {
+        "bg": "#0f0504", "surface": "#3a1210", "surface_alt": "#4a1915", "border": "#e5847c", "border_dim": "#b55d53",
+        "text": "#f97872", "text_bright": "#ffb3a9", "text_dim": "#f97872", "accent": "#e24953", "accent_alt": "#b8202a",
+        "ok": "#f97872", "warn": "#ffa41c", "alert": "#ffe600", "track": "#2f0503", "glow": "#f9787233", "stale": "#cfd1d3"
+      }
+    },
+    {
+      "id": "hotrod",
+      "name": "Hot Rod",
+      "default": false,
+      "mode": "dark",
+      "colors": {
+        "bg": "#0e050b", "surface": "#582243", "surface_alt": "#752d59", "border": "#dc80bc", "border_dim": "#b45c96",
+        "text": "#ffa0dd", "text_bright": "#ffcaf3", "text_dim": "#ffa0dd", "accent": "#ffa0dd", "accent_alt": "#a76990",
+        "ok": "#ffa0dd", "warn": "#ffa41c", "alert": "#ffe600", "track": "#2c0220", "glow": "#ffa0dd33", "stale": "#cfd1d3"
+      }
+    },
+    {
+      "id": "tesla",
+      "name": "Tesla",
+      "default": false,
+      "mode": "dark",
+      "colors": {
+        "bg": "#02050c", "surface": "#0f1d4b", "surface_alt": "#142764", "border": "#6785ce", "border_dim": "#4864a9",
+        "text": "#83a3ee", "text_bright": "#aecbff", "text_dim": "#83a3ee", "accent": "#7695df", "accent_alt": "#697fb1",
+        "ok": "#83a3ee", "warn": "#ffa41c", "alert": "#ffe600", "track": "#071335", "glow": "#83a3ee33", "stale": "#cfd1d3"
+      }
+    }
+  ],
+  "extras": {
+    "codename": "overseer",
+    "codename_visible": false,
+    "checked": "The colours Chris approved with the mockups (#74, 2026-12-18). tests/test_themes.py holds every colour rule in all five variants and pins the values; each contrast and dE number is computed with themes/colour.py.",
+    "accent_map": {
+      "pip": "Pip",
+      "boy": "Boy",
+      "rocket": "Rocket",
+      "hotrod": "Hot Rod",
+      "tesla": "Tesla"
+    },
+    "light_mode": "none. Every variant is a dark screen in the same grey case. A light taskbar is met by the strip's own metal plate and the tray icon's dark plate.",
+    "chrome": {
+      "note": "One set for all five variants: only the screens change colour. The metal itself is photographs (design/mockups/overseer/frame); these are its nominal greys, for the parts that are drawn (the strip at 100 and 125%, the knob's ticks, the lamp's hole) and for the checks. 25% darker than the guide's round 3 (Chris, 2026-12-17).",
+      "frame": "#3a3a3a",
+      "frame_hi": "#9f9f9f",
+      "frame_lo": "#1c1c1c",
+      "seam": "#222222",
+      "bezel": "#090909",
+      "inside": "#0a0908",
+      "print": "#efefeb",
+      "print_dim": "#cacac6",
+      "led_off": "#2c2c2c",
+      "key": "#454545"
+    },
+    "plates": ["accent", "warn", "alert", "stale"],
+    "token_meaning": {
+      "plate_ink": "text on a lit plate: the accent, a severity or the stale grey (extras.plates)",
+      "screen_plateau": "the flat middle of a screen's texture, where most text sits",
+      "screen_edge": "the dark rim the texture fades to",
+      "screen_hi": "the screen's brightest point, under the light: every word on a screen reads on it"
+    },
+    "variant_tokens": {
+      "pip": { "plate_ink": "#040b03", "screen_plateau": "#184416", "screen_edge": "#010301", "screen_hi": "#2c5f2b" },
+      "boy": { "plate_ink": "#0d0800", "screen_plateau": "#241d0b", "screen_edge": "#070502", "screen_hi": "#413722" },
+      "rocket": { "plate_ink": "#0f0504", "screen_plateau": "#3a1210", "screen_edge": "#050201", "screen_hi": "#542a29" },
+      "hotrod": { "plate_ink": "#0e050b", "screen_plateau": "#582243", "screen_edge": "#040203", "screen_hi": "#6f3b5b" },
+      "tesla": { "plate_ink": "#02050c", "screen_plateau": "#0f1d4b", "screen_edge": "#010104", "screen_hi": "#293762" }
+    },
+    "screen_texture": {
+      "recipe": "T3",
+      "level": 0.75,
+      "seed": 20261120,
+      "fade": 0.11,
+      "edge_floor": 0.05,
+      "light": [0.56, 0.36],
+      "light_lift": 0.06,
+      "mottle_sd": 0.04,
+      "mottle_cell_at_1040": 16,
+      "grain_sd": 0.05,
+      "grain_blur": 0.5,
+      "scan_dark": 0.35,
+      "scan_depth": 0.18,
+      "scan_pitch": { "widget": 3, "hover": 3, "small": 2, "strip": 2, "dashboard": 8 },
+      "stale_plateau": "the stale grey mixed 18% into black: #252626"
+    },
+    "accepted": {
+      "boy": {
+        "nostromo": "Boy's text is the amber Chris chose so that a Boy screen reads as Boy. It sits 8.7 dE from Nostromo's amber text #e8a020, under the 12 dE floor. The grey case, the textured screen and the printed labels carry the difference."
+      }
+    }
+  }
+}
