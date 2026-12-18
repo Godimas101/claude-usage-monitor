@@ -31,6 +31,7 @@ from usage_monitor import i18n
 from usage_monitor.agent import guard as agent_guard
 from usage_monitor.agent import setup
 from usage_monitor.data import details
+from usage_monitor.themes import all_themes
 from usage_monitor.ui import server
 
 REPO = Path(__file__).resolve().parent.parent
@@ -280,7 +281,7 @@ def test_each_tagline_is_its_theme_files_english() -> None:
     """A theme's tagline comes from the catalog (settings.theme.tagline.<id>), its variants' names as placeholders filled by
     the page: filled with them, the English key is the theme file's tagline, for every theme."""
     themes = sorted((REPO / "usage_monitor" / "themes").glob("*.json"))
-    assert len(themes) == 3
+    assert {path.stem for path in themes} == set(all_themes())
     for path in themes:
         theme = json.loads(path.read_text(encoding="utf-8"))
         key = "settings.theme.tagline." + theme["id"]

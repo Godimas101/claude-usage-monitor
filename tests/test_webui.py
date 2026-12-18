@@ -34,6 +34,7 @@ from typing import Any
 
 import pytest
 
+import added_themes
 from usage_monitor import casing, cldr, formats, i18n, paths, themes
 from usage_monitor.data import analytics, windows
 from usage_monitor.render import model as widget_model
@@ -62,11 +63,14 @@ CHARTS = read("charts.js")
 INDEX = read("index.html")
 CSS = read("themes/nostromo.css")
 FX = read("themes/nostromo.js")
-THEME_IDS = ("nostromo", "night_city", "gates")
+THEME_IDS = added_themes.with_file(".css")                 # the themes with a sheet: a new one is held from the day it lands
 THEME_CSS = {theme_id: read(f"themes/{theme_id}.css") for theme_id in THEME_IDS}
-THEME_JS = {theme_id: read(f"themes/{theme_id}.js") for theme_id in THEME_IDS}
+THEME_JS = {theme_id: read(f"themes/{theme_id}.js") for theme_id in added_themes.with_file(".js")}
+# Each theme's sheet, then its motion sheet where it has one.
+THEME_SHEETS = [f"themes/{theme_id}{suffix}" for theme_id in THEME_IDS for suffix in (".css", ".motion.css")
+                if theme_id in added_themes.with_file(suffix)]
 ALL_SCRIPTS = {"app.js": APP, "charts.js": CHARTS, "formats.js": read("formats.js"),
-               **{f"themes/{theme_id}.js": THEME_JS[theme_id] for theme_id in THEME_IDS}}
+               **{f"themes/{theme_id}.js": source for theme_id, source in THEME_JS.items()}}
 
 
 def strip_comments(text: str) -> str:
@@ -422,6 +426,12 @@ def test_every_theme_stops_its_motion_for_reduced_motion(theme_id: str) -> None:
     assert 'html[data-reduce-motion="1"]' in css and "prefers-reduced-motion" in css
 
 
+def test_the_tests_lists_hold_every_theme_that_has_the_files() -> None:
+    """The lists here and in test_motion.py are read from the files, so a look that lost one would leave them unseen."""
+    for suffix in (".css", ".js", ".motion.css"):
+        assert set(added_themes.RECORDED) <= set(added_themes.with_file(suffix)) <= set(THEME_IDS), suffix
+
+
 @pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_every_theme_ships_the_files_the_server_offers_for_it(theme_id: str) -> None:
     """/api/state lists a theme's css and js only when the file exists; the script registers its start hook."""
@@ -650,7 +660,7 @@ def test_the_longer_words_rules_hold_only_outside_english() -> None:
                 start = i + 1
         return parts + [prelude[start:].strip()]
 
-    for theme_id in ("nostromo", "night_city", "gates"):
+    for theme_id in THEME_IDS:
         css = THEME_CSS[theme_id]
         mark = css.index("/* Outside English (#98, owner question 1)")
         assert ":lang(" not in re.sub(r"/\*.*?\*/", "", css[:mark], flags=re.S), theme_id
@@ -733,7 +743,7 @@ def test_outside_english_long_text_follows_the_owners_rules() -> None:
     and the meter's bar keeps tests/browser/page_checks.js's BAR_FLOOR."""
     checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
     floor = re.search(r"^var BAR_FLOOR = (\d+);$", checks_js, re.M).group(1)
-    for theme_id in ("nostromo", "night_city", "gates"):
+    for theme_id in THEME_IDS:
         rules = outside_english_rules(theme_id)
         bodies = {sel: body for sel, body in rules}
         for sel, body in rules:
@@ -787,7 +797,7 @@ def test_gates_colour_buttons_and_night_citys_help_heading_wrap_outside_english(
     night = dict(outside_english_rules("night_city"))
     assert "white-space: normal" in night[":root:not(:lang(en)) .nm-help > b"]
     assert re.search(r"^\.nm-msg b \{[^}]*white-space: nowrap; \}", THEME_CSS["night_city"], re.M)
-    for theme_id in ("nostromo", "night_city", "gates"):
+    for theme_id in THEME_IDS:
         assert not any(re.search(r"ellipsis|nowrap", body) for sel, body in outside_english_rules(theme_id)
                        if ".nm-variants" in sel or ".nm-help" in sel or ".nm-row-set" in sel or ".nm-lede" in sel), theme_id
 
@@ -2482,7 +2492,7 @@ def test_the_language_rows_list_sits_under_its_words_in_every_look() -> None:
     with the same .nm-quiet, keeps its boxes at the right. Outside English a word longer than its line breaks in a row's
     help in every look. The stand-in's widths step and the real web view measure it (formChecks, ROW_WORDS_MIN)."""
     assert '<div class="nm-row-set is-stack"><span><span class="t" id="language-t">' in function_body(APP_CODE, "languageRow")
-    for theme_id in ("nostromo", "night_city", "gates"):
+    for theme_id in THEME_IDS:
         css = THEME_CSS[theme_id]
         assert re.search(r"^\.nm-row-set\.is-stack \{ grid-template-columns: minmax\(0, 1fr\);", css, re.M), theme_id
         assert re.search(r"^\.nm-row-set\.is-stack > \.nm-quiet \{ justify-content: flex-start; \}", css, re.M), theme_id
@@ -5312,6 +5322,23 @@ def page_views(record: dict[str, Any]) -> dict[str, dict[str, dict[str, Any]]]:
     return views
 
 
+def without_added_themes(name: str, region: dict[str, Any]) -> dict[str, Any]:
+    """A view's region now, without what the themes added since the records put in it (added_themes.py)."""
+    return {field: added_themes.without(name, value) if field in ("text", "gates") and value is not None else value
+            for field, value in region.items()}
+
+
+def test_about_lists_the_fonts_each_theme_bundles() -> None:
+    """Read from the themes, so a theme or a face added to one cannot be missed (Gates bundles none)."""
+    table = re.search(r"var BUNDLED_FONTS = \[(.*?)\n  \];", APP_CODE, re.S).group(1)
+    listed = [(name, re.findall(r'"([^"]+)"', families)) for name, families in re.findall(r'theme: "([^"]+)", families: \[(.*?)\]', table)]
+    bundled = [(theme.name, added_themes.bundled_families(theme)) for theme in added_themes.SHIPPED.values()]
+    assert listed == [(name, families) for name, families in bundled if families]
+    readme = (WEBUI.parents[1] / "README.md").read_text(encoding="utf-8")
+    fonts = next(line for line in readme.splitlines() if line.startswith("Fonts, all under the SIL Open Font License 1.1:"))
+    assert all(family in fonts for _name, families in listed for family in families)
+
+
 THEN = page_views(PAGE_WORDS_RECORD)
 # The answers the first record lacked (#98's review: the statistics routes' own texts the page does not word), recorded later
 # from the same code at c05f45d by page_words.js's --record-more, so the first record stays as it was made.
@@ -6185,7 +6212,7 @@ def test_the_odometer_record_is_whole() -> None:
 # ── History's odometer row: its rules (#122) ──────────────────────────────────────────────────────────────────────────
 
 # The sheets whose @media blocks the dead-rule check reads: each look's sheet and its motion sheet.
-MEDIA_SHEETS = [f"themes/{theme_id}.css" for theme_id in THEME_IDS] + [f"themes/{theme_id}.motion.css" for theme_id in THEME_IDS]
+MEDIA_SHEETS = THEME_SHEETS
 _SIDES = ("top", "right", "bottom", "left")
 _BORDER = ("width", "style", "color")
 # The longhands a shorthand sets, so a narrow rule's padding-left is seen undone by a later padding (and the other way round).
@@ -6939,6 +6966,8 @@ def test_settings_about_and_the_help_show_todays_english_in_every_look(forms_wor
         for name in sorted(set(then) | set(now[key])):
             was, shown = then.get(name), now[key].get(name)
             was = approved_101(key, name, was, FORMS_APPROVED_101) if was else was
+            if name == added_themes.FONTS and shown:
+                shown = without_added_themes(name, shown)
             if gates_first_frame(key) and was and shown and shown["text"] != shown["gates"]:
                 same = False
             elif gates_first_frame(key) and was and shown and was != shown:
@@ -7249,7 +7278,7 @@ def test_the_status_line_record_is_whole() -> None:
 # sticky bar at the foot of #main (tests/test_motion.py's reading of the sheets; @starting-style read here, critic 12).
 import test_motion  # noqa: E402  (its CSS reader: every block, @media entered)
 
-PIN_SHEETS = ["motion.css"] + [f"themes/{theme_id}{kind}.css" for theme_id in THEME_IDS for kind in ("", ".motion")]
+PIN_SHEETS = ["motion.css"] + THEME_SHEETS
 PIN_MOVES = ("animation", "transition", "transform", "translate", "rotate", "scale", "opacity", "offset")
 POINTER_STATES = re.compile(r":hover|:active|:focus|\[data-fx-(?:hot|play)\]")
 
@@ -7969,7 +7998,7 @@ def test_the_new_capitals_come_from_css_on_the_statistics_pages(checks: dict[str
         assert found["sessionTitle"] == ["none", "Fix the login loop"], look
         error = "none" if look in ("nostromo", "gates-dark", "gates-light") else "uppercase"
         assert found["pipelineError"] == [error, "database is locked"], look
-    rules = [line for theme in ("nostromo", "night_city", "gates") for line in THEME_CSS[theme].splitlines()
+    rules = [line for theme in THEME_IDS for line in THEME_CSS[theme].splitlines()
              if re.search(r"nm-closed|nm-none|nm-data|data-card=\"(?:windows|pipeline)\"\] \.nm-(?:table|kv)", line) and "text-transform" in line
              and 'data-card="guard"' not in line]                # #100's guard rule names nm-data too: its own test holds it
     assert len(rules) == 7, rules                       # Nostromo's three, Night City's three, Gates' one
@@ -8326,6 +8355,9 @@ def test_the_page_shows_pythons_words_as_recorded(python_page_words: dict[str, A
     assert python_page_words["problems"] == []
     now = page_views(python_page_words)
     assert list(now) == list(PYTHON_PAGE_THEN)
+    for key, regions in now.items():
+        if key.startswith("themes|") and added_themes.PICKER in regions:
+            regions[added_themes.PICKER] = without_added_themes(added_themes.PICKER, regions[added_themes.PICKER])
     expected = {key: {name: approved_101(key, name, dict(region, text=approved(key, name, region["text"], False)), PYTHON_APPROVED_101)
                       for name, region in regions.items()} for key, regions in PYTHON_PAGE_THEN.items()}
     differences = [f"{key} {name}:\n  then {json.dumps(then.get(name), ensure_ascii=False)[:600]}\n"
@@ -8342,6 +8374,12 @@ def test_pythons_words_keep_todays_english_markup(python_page_words: dict[str, A
     and #101's in Gates' looks (approved_markup_101: the status line's text, two attributes nobody reads, letter case only)."""
     then, now = python_page_html(PYTHON_PAGE_RECORD), python_page_html(python_page_words)
     assert list(now) == list(then)
+    for key, regions in now.items():               # an added theme's card in the picker, and the card in the list's signature
+        for theme in added_themes.ADDED if key.startswith("themes|") and added_themes.PICKER in regions else ():
+            for start, end in (('<button type="button" class="nm-theme" data-theme-id="{}"', "</button>"),
+                               ("&lt;button type=&quot;button&quot; class=&quot;nm-theme&quot; data-theme-id=&quot;{}&quot;", "&lt;/button&gt;")):
+                card = re.findall(re.escape(start.format(theme.id)) + ".*?" + re.escape(end), regions[added_themes.PICKER], re.S)
+                regions[added_themes.PICKER] = added_themes.cut_once(regions[added_themes.PICKER], card)
     then = {key: {name: approved_markup_101(key, name, approved(key, name, markup, True)) for name, markup in regions.items()}
             for key, regions in then.items()}
     # A chart's host holds a digest of the report it drew (data-d, which the page compares to redraw only what changed): the
@@ -8466,7 +8504,8 @@ def test_the_page_words_pythons_codes_as_python_says_them(python_words_checks: d
         assert text_of_html(d["html"]) == said, d
     over = fr["over"][0]
     assert over["withModel"][2] == {"text": over["items"][2]["label"], "lang": "fr"}        # Python's "Fable weekly", from its model
-    for theme in fr["themes"][:3]:
+    assert [theme["id"] for theme in fr["themes"]] == [*added_themes.SHIPPED, "made-up", "gates-other"]
+    for theme in fr["themes"][:-2]:
         assert text_of_html(theme["html"]) == theme["text"] and theme["lang"] == "fr", theme
 
 
@@ -8512,7 +8551,7 @@ def test_pythons_words_are_pseudo_in_the_pseudo_locale(python_words_checks: dict
         for item in found:
             shown = item["worded"] if kind == "http" else item["html"]
             assert text_of_html(shown).lstrip().startswith("[") and '<span lang="en">' not in bare(shown), (kind, item)
-    assert all(text_of_html(theme["html"]).startswith("[") for theme in pseudo["themes"][:3])
+    assert all(text_of_html(theme["html"]).startswith("[") for theme in pseudo["themes"][:-2])
 
 
 @ui_only
@@ -8626,6 +8665,18 @@ def test_a_scoped_over_label_is_worded_off_english(python_words_checks: dict[str
 
 
 @ui_only
+def test_a_theme_without_a_stylesheet_is_shown_with_nostromos_and_asks_for_no_missing_file(checks: dict[str, Any]) -> None:
+    """#75: a theme's file may land before its sheet. The page then keeps the theme's id and colours and loads Nostromo's
+    sheet, once; a theme whose sheet does not load takes it too, and does not ask again."""
+    found, fallback = checks["themeSheets"], "/static/themes/nostromo.css"
+    assert found["without"] == {"asked": [fallback], "theme": "overseer", "vars": {"--accent": "#14ff17", "--screen-hi": "#2c5f2b"}}
+    assert found["variant"] == {"asked": [], "theme": "overseer", "vars": {"--accent": "#83a3ee"}}
+    assert found["own"] == {"asked": ["/static/themes/gates.css"], "theme": "gates", "vars": {"--accent": "#60cdff"}}
+    assert found["failed"] == {"asked": [fallback], "again": None}
+    assert found["scripts"] == []
+
+
+@ui_only
 def test_the_tagline_comes_from_the_catalog_only_for_the_shipped_theme(python_words_checks: dict[str, Any]) -> None:
     """#102 (check finding 1): a tagline is the catalog's only when the monitor's is the shipped one (the catalog's English
     filled with the theme's variants' names); a theme the catalog does not know, or one whose tagline is another, shows the
@@ -8636,8 +8687,7 @@ def test_the_tagline_comes_from_the_catalog_only_for_the_shipped_theme(python_wo
         assert themes["made-up"] == {"id": "made-up", "html": "A made-up look.", "lang": "en"}
         assert themes["gates-other"] == {"id": "gates-other", "html": "Fluent surfaces.", "lang": "en"}
     english = {theme["id"]: theme for theme in python_words_checks["en"]["themes"]}
-    assert all(english[tid]["html"] == page_esc(english[tid]["text"])
-               for tid in ("nostromo", "night_city", "gates"))
+    assert all(english[tid]["html"] == page_esc(english[tid]["text"]) for tid in added_themes.SHIPPED)
     french = {theme["id"]: theme for theme in python_words_checks["fr"]["themes"]}
     assert '<span translate="no">Edgerun</span>' in french["night_city"]["html"] and '<span translate="no">Blackwall</span>' in french["night_city"]["html"]
 
@@ -8663,9 +8713,9 @@ def test_the_pages_python_tables_are_the_codes_python_sends() -> None:
 
 def test_a_tagline_wraps_in_its_theme_card_outside_english() -> None:
     """#102: a theme's tagline is in the page's language, so outside English it wraps inside its theme card and a word longer than
-    its line breaks (#98's rule: wrap first, never shrink), in all three sheets; and tests/browser/page_checks.js measures a theme
+    its line breaks (#98's rule: wrap first, never shrink), in every theme's sheet; and tests/browser/page_checks.js measures a theme
     card's words against that card, not only against the Theme card around it (the real-web-view tests run it)."""
-    for theme_id in ("nostromo", "night_city", "gates"):
+    for theme_id in THEME_IDS:
         rules = dict(outside_english_rules(theme_id))
         assert "overflow-wrap: break-word" in rules.get(":root:not(:lang(en)) .nm-theme small", ""), theme_id
     checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
@@ -8761,8 +8811,8 @@ def test_the_page_words_python_where_it_shows_it(python_words_checks: dict[str, 
             assert line["error"] and reasons[line["case"]]["html"] in line["line"], (language, line)
             assert f'translate="no">{page_esc(line["text"])}</span>' not in line["line"], (language, line)
         cards = {card["id"]: card["small"] for card in page["themeCards"]}
-        assert set(cards) == {"nostromo", "night_city", "gates", "made-up", "gates-other"}, language
-        assert all(cards[tid].startswith("<small>") for tid in ("nostromo", "night_city", "gates")), (language, cards)
+        assert set(cards) == {*added_themes.SHIPPED, "made-up", "gates-other"}, language
+        assert all(cards[tid].startswith("<small>") for tid in added_themes.SHIPPED), (language, cards)
         assert cards["made-up"] == '<small lang="en">A made-up look.</small>', language
         assert cards["gates-other"] == '<small lang="en">Fluent surfaces.</small>', language
     for line in python_words_checks["en"]["exportLines"]:
@@ -8834,8 +8884,7 @@ def test_the_css_words_record_is_whole() -> None:
         assert css_strings(w["content"]) == [w["text"]] and w["selector"] == w["host"] + w["pseudo"], w
         assert w["pseudo"] in ("::before", "::after"), w
         assert any(w["selector"] in selectors for selectors, _ in sheet_rules(read(w["sheet"]))), w
-    sheets = ["motion.css"] + [f"themes/{theme_id}{kind}.css" for theme_id in THEME_IDS for kind in ("", ".motion")]
-    found = {(sheet, text) for sheet in sheets for _, body in sheet_rules(read(sheet))
+    found = {(sheet, text) for sheet in ["motion.css", *THEME_SHEETS] for _, body in sheet_rules(read(sheet))
              for m in re.finditer(r"(?:^|;)\s*content\s*:\s*([^;]+)", body) for text in css_strings(m.group(1))
              if any(c.isalpha() for c in text)}
     assert found <= {(w["sheet"], w["text"]) for w in words}, found
@@ -8961,20 +9010,17 @@ def test_gates_tooltips_read_as_recorded(gates_tips_now: dict[str, Any]) -> None
 
 # ── The theme words from the catalog (#101): the boots, the nav decoration and the CSS words ─────────────────────────────
 
-THEME_SHEETS = ["motion.css"] + [f"themes/{theme_id}{kind}.css" for theme_id in THEME_IDS for kind in ("", ".motion")]
-
-
 def test_no_theme_sheet_writes_words_with_css_content() -> None:
     """#101: no theme or motion sheet draws a word with a CSS content string any more (a string holding a letter, escapes read,
     the alt text after "/" left out): the words are the catalog's, each from its variable (var(--nm-word-...)), which the words
     sheet an English page or another language's page loads sets (i18n.page_css). Punctuation and icons ("// ", "> ", "! ",
     "- - -", Gates' glyphs) are no words. Every variable a sheet reads is one i18n.PAGE_CSS_WORDS names, and each of those is
     read."""
-    found = [(sheet, text) for sheet in THEME_SHEETS for _, body in sheet_rules(read(sheet))
+    found = [(sheet, text) for sheet in ["motion.css", *THEME_SHEETS] for _, body in sheet_rules(read(sheet))
              for m in re.finditer(r"(?:^|;)\s*content\s*:\s*([^;]+)", body) for text in css_strings(m.group(1))
              if any(c.isalpha() for c in text)]
     assert found == []
-    read_vars = {m.group(1) for sheet in THEME_SHEETS for m in re.finditer(r"var\(\s*(--nm-word-[\w-]+)\s*\)", read(sheet))}
+    read_vars = {m.group(1) for sheet in ["motion.css", *THEME_SHEETS] for m in re.finditer(r"var\(\s*(--nm-word-[\w-]+)\s*\)", read(sheet))}
     assert read_vars == {i18n.css_word_name(key) for key in i18n.PAGE_CSS_WORDS}
 
 
@@ -9058,7 +9104,7 @@ def test_every_key_the_theme_scripts_and_the_words_sheet_read_is_in_english() ->
     """#101, the key scan's half for the theme scripts and the words sheet: each key a theme script reads its words by
     (theme_word_keys: literals only) is in en.json as a plain string, and so is each key of i18n.PAGE_CSS_WORDS."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
-    read_keys = {theme_id: theme_word_keys(THEME_JS[theme_id]) for theme_id in THEME_IDS}
+    read_keys = {theme_id: theme_word_keys(source) for theme_id, source in THEME_JS.items()}
     assert all(read_keys.values()), read_keys
     for theme_id, keys in read_keys.items():
         for key in keys:
@@ -9087,7 +9133,7 @@ def test_every_page_word_key_is_read_but_overseers_boot_keys_until_81() -> None:
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     page_keys = {key for key in english if key.startswith("page.")}
     app_keys = {key for _, key, _ in i18n_calls(strip_comments(APP_CODE))}
-    read_keys = app_keys | set(i18n.PAGE_CSS_WORDS) | {key for theme_id in THEME_IDS for key in theme_word_keys(THEME_JS[theme_id])}
+    read_keys = app_keys | set(i18n.PAGE_CSS_WORDS) | {key for source in THEME_JS.values() for key in theme_word_keys(source)}
     assert page_keys - read_keys == set(OVERSEER_BOOT_KEYS)
     assert not set(OVERSEER_BOOT_KEYS) & read_keys
 
@@ -9153,14 +9199,14 @@ def test_the_boots_take_their_words_from_the_catalog() -> None:
     phrases = {phrase.casefold(): phrase for phrase in drawn_phrases()}
     assert {"getting your usage ready", "jacking in", "link established", "code matrix", "awaiting data"} <= set(phrases)
     left = []
-    for theme_id in THEME_IDS:
-        for literal in js_literals(strip_comments(THEME_JS[theme_id])):
+    for theme_id, source in THEME_JS.items():
+        for literal in js_literals(strip_comments(source)):
             flat = " ".join(literal.split()).casefold()
             hit = [p for p in phrases if flat == p or (" " in p and p in flat)]
             if hit and (theme_id, literal) not in BOOT_LITERALS_KEPT:
                 left.append((theme_id, literal, hit))
     assert not left, left
-    kept = {theme_id: js_literals(strip_comments(THEME_JS[theme_id])) for theme_id in THEME_IDS}
+    kept = {theme_id: js_literals(strip_comments(source)) for theme_id, source in THEME_JS.items()}
     assert all(literal in kept[theme_id] for theme_id, literal in BOOT_LITERALS_KEPT)
 
 

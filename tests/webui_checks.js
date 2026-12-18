@@ -89,6 +89,29 @@ function reset() {
   S.data = null; S.stats = {}; S.settings = {}; S.linkOk = null;
 }
 
+// ── a theme's stylesheet that is not there (its file landed first, #75) or does not load: applyTheme asks for Nostromo's ──
+{
+  const L = load();
+  const link = element("theme-css");
+  const root = L.box.document.documentElement;
+  const asked = [], scripts = [], vars = {};
+  const keep = link.setAttribute;
+  link.setAttribute = (k, v) => { if (k === "href") { asked.push(v); } keep(k, v); };
+  L.elements["theme-css"] = link;
+  root.style = { setProperty: (k, v) => { vars[k] = v; }, removeProperty: (k) => { delete vars[k]; } };
+  L.box.document.head.appendChild = (script) => { scripts.push(script.src); };
+  const apply = (id, css, tokens) => {
+    L.api.applyTheme({ id, name: id, variant: "v", mode: "dark", css_vars: tokens, assets: { css, js: false } });
+    return { asked: asked.splice(0), theme: root.getAttribute("data-theme"), vars: { ...vars } };
+  };
+  out.themeSheets = { without: apply("overseer", false, { "--accent": "#14ff17", "--screen-hi": "#2c5f2b" }) };
+  out.themeSheets.variant = apply("overseer", false, { "--accent": "#83a3ee" });         // another variant: no second request
+  out.themeSheets.own = apply("gates", true, { "--accent": "#60cdff" });
+  link.onerror();
+  out.themeSheets.failed = { asked: asked.splice(0), again: link.onerror };
+  out.themeSheets.scripts = scripts;
+}
+
 // ── languages (#87): the catalog, the locale the monitor chose, the Language row, a reload on a change ──────
 {
   const catalog = {

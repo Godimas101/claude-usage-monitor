@@ -76,14 +76,42 @@ def bundled_font_root() -> Path:
     return Path(__file__).resolve().parents[1] / FONT_RELATIVE_ROOT
 
 
+# A variable font's axis values, as (tag, value) pairs. Pillow gives an axis by its name, not its tag.
+Axes = tuple[tuple[str, float], ...]
+_AXIS_NAMES = {"wght": "weight", "wdth": "width"}
+
+
 @functools.lru_cache(maxsize=128)
-def load_font(path: str, size: float) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """A TrueType face at ``size`` device pixels. Missing files fall back to Pillow's default."""
+def load_font(path: str, size: float, axes: Axes = ()) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """A TrueType face at ``size`` device pixels, a variable one set on ``axes``. Missing files fall back to
+    Pillow's default."""
+    return _open_font(path, size, axes)
+
+
+def _open_font(path: str, size: float, axes: Axes) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     try:
-        return ImageFont.truetype(path, size)
+        font = ImageFont.truetype(path, size)
     except OSError:
         log.warning("font file missing or unreadable: %s (using Pillow's default)", path)
         return ImageFont.load_default(size=size)
+    if axes:
+        _set_axes(font, axes)
+        font.axes = axes        # the engine's runs reload the file by path, size and these axes (_run)
+    return font
+
+
+def _set_axes(font: ImageFont.FreeTypeFont, axes: Axes) -> None:
+    """Each axis the file has at the value ``axes`` gives it, held to the axis's range; the others at their default. Pillow
+    cuts that default to a whole number (Martian Mono's width, 112.5, is 112 here), so a theme names the width it wants. A
+    static file has no axes and stays as it is."""
+    try:
+        own = font.get_variation_axes()
+    except OSError:
+        return
+    wanted = {_AXIS_NAMES.get(tag, tag): value for tag, value in axes}
+    font.set_variation_by_axes([
+        min(max(wanted.get(axis["name"].decode("ascii", "replace").lower(), axis["default"]), axis["minimum"]), axis["maximum"])
+        for axis in own])
 
 
 def font_file(relative: str) -> Path:
@@ -180,16 +208,17 @@ _GLYPH_COVERAGE = [round(255 * (v / 255) ** GLYPH_GAMMA) for v in range(256)]
 
 @functools.lru_cache(maxsize=2048)
 def _cached_run(path: str, size: float, text: str, tracking_px: float,
-                donors: tuple[Donor, ...] = ()) -> tuple[Image.Image, int, int, float]:
-    return _build_run(load_font(path, size), text, tracking_px, donors)
+                donors: tuple[Donor, ...] = (), axes: Axes = ()) -> tuple[Image.Image, int, int, float]:
+    return _build_run(load_font(path, size, axes), text, tracking_px, donors)
 
 
 def _run(font, text: str, tracking_px: float, donors: tuple[Donor, ...] = ()) -> tuple[Image.Image, int, int, float]:
-    """The cached glyph run for a font, or a fresh one for a font without a file path (which takes no donors)."""
+    """The cached glyph run for a font, or a fresh one for a font without a file path (which takes no donors). A font
+    load_font set on axes is drawn on them."""
     path = getattr(font, "path", None)
     size = getattr(font, "size", None)
     if isinstance(path, str) and isinstance(size, (int, float)):
-        return _cached_run(path, float(size), text, tracking_px, donors)
+        return _cached_run(path, float(size), text, tracking_px, donors, getattr(font, "axes", ()))
     return _build_run(font, text, tracking_px)
 
 

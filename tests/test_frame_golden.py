@@ -21,17 +21,18 @@ from typing import Any
 import pytest
 
 from frame_digests import PINNED_TZ, collect
-from usage_monitor import i18n
+from usage_monitor import i18n, themes
 
 RECORD = Path(__file__).parent / "fixtures" / "frame_digests.json"
 L10N_RECORD = Path(__file__).parent / "fixtures" / "frame_digests_l10n.json"
 REPO = Path(__file__).resolve().parent.parent
 
-# The frames this release draws differently on purpose, and why: patterns over "theme/variant/state".
-CHANGED: dict[str, str] = {}
+# The frames this release draws differently on purpose, and why: patterns over "theme/variant/state". A theme the record does
+# not have yet is here until its frames are recorded.
+CHANGED: dict[str, str] = {"overseer/*/*": "a new theme (#75): Nostromo's skin in its colours until it has its own (#77)"}
 # The same for the other languages' record, over "language/theme/variant/state": the frames a change draws otherwise on purpose
 # while the record stays (record the language again rather than list them: tests/frame_digests.py).
-L10N_CHANGED: dict[str, str] = {}
+L10N_CHANGED: dict[str, str] = {f"*/{pattern}": why for pattern, why in CHANGED.items()}
 L10N_LANGUAGES = [language for language in i18n.LANGUAGES if language != i18n.DEFAULT]
 
 
@@ -73,14 +74,17 @@ def test_the_frames_this_release_changes_on_purpose_do_differ(frames):
 def test_the_record_is_of_a_release_with_the_time_zone_pinned(frames):
     """English's record is of a release. Each other language's is of a release or, until one is recorded from a tag, of the
     commit its words were signed off at."""
-    record, now, _changed = frames
-    assert record["tz"] == PINNED_TZ and len(now) == len(record["frames"])
+    record, now, changed = frames
+    added = [key for key in now if key not in record["frames"] and any(fnmatch.fnmatchcase(key, pattern) for pattern in changed)]
+    assert record["tz"] == PINNED_TZ and len(now) == len(record["frames"]) + len(added)
     if "refs" not in record:
         assert record["ref"].startswith("v")
         assert len(now) > 300                                          # every theme, variant and state, not a share
+        assert {key.split("/")[0] for key in now} == set(themes.all_themes())
         return
     assert set(record["refs"]) == set(L10N_LANGUAGES)
     assert all(re.fullmatch(r"v\d+\.\d+\.\d+|[0-9a-f]{7,40}", ref) for ref in record["refs"].values()), record["refs"]
-    themes = {key.split("/")[1] for key in now}
-    assert themes == {key.split("/")[0] for key in json.loads(RECORD.read_text(encoding="utf-8"))["frames"]}
-    assert len(now) > 15 * len(L10N_LANGUAGES) * len(themes)           # every language, theme and state, not a share
+    drawn = {key.split("/")[1] for key in now}
+    assert drawn == set(themes.all_themes())
+    assert {key.split("/")[1] for key in record["frames"]} == {key.split("/")[0] for key in json.loads(RECORD.read_text(encoding="utf-8"))["frames"]}
+    assert len(now) > 15 * len(L10N_LANGUAGES) * len(drawn)            # every language, theme and state, not a share

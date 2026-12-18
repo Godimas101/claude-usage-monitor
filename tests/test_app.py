@@ -3909,15 +3909,14 @@ def test_the_smoke_test_fails_when_the_strip_floats_over_a_taskbar_that_could_ho
 
 def test_the_smoke_live_settings_step_checks_the_strip_it_turns_on(monkeypatch, tmp_path):
     """The step turns the strip off and on again: the strip it brings back must be in the taskbar too (#32)."""
-    themes = {1: "night_city", 2: "gates"}
 
     def run(parent: int | None) -> dict[str, Any]:
-        smoke, posted = SmokeTest(45, tmp_path / "r.json"), []
+        smoke, now = SmokeTest(45, tmp_path / "r.json"), {"theme_id": "nostromo", "show_taskbar": True}
         monkeypatch.setattr(smoke, "_get_json", lambda path: {"settings": {}, "theme": {}})
-        monkeypatch.setattr(smoke, "_post", lambda path, change: posted.append(change))
-        monkeypatch.setattr(smoke, "_ui", lambda: {
-            "theme": [themes.get(len(posted), "nostromo"), "x"], "taskbar_hostable": True, "frames": {"rendered": {}},
-            "taskbar": None if len(posted) == 4 else {"visible": True, "parent": parent}})   # the 4th change turns it off
+        monkeypatch.setattr(smoke, "_post", lambda path, change: now.update(change))
+        monkeypatch.setattr(smoke, "_ui", lambda: {                              # the UI follows every change it is sent
+            "theme": [now["theme_id"], "x"], "taskbar_hostable": True, "frames": {"rendered": {}},
+            "taskbar": {"visible": True, "parent": parent} if now["show_taskbar"] else None})
         return smoke._step_live_settings()
 
     monkeypatch.setattr(app_mod.time, "sleep", lambda _s: None)

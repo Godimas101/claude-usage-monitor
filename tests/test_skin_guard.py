@@ -32,9 +32,9 @@ from usage_monitor.data.models import ApiStatus, Limit
 from usage_monitor.i18n import ENGLISH
 from usage_monitor.render import dump, engine
 from usage_monitor.render.model import WidgetModel, build_model
-from usage_monitor.render.skins import RenderOptions, gates, get_skin, night_city, nostromo
+from usage_monitor.render.skins import SKIN_CLASSES, RenderOptions, gates, get_skin, night_city, nostromo
 
-THEME_IDS = ("nostromo", "night_city", "gates")
+THEME_IDS = tuple(SKIN_CLASSES)            # every theme with a skin of its own (Overseer's joins with #77)
 SCALES = (1.0, 1.25, 1.5, 2.0)
 NOW = dump.SAMPLE_NOW
 LIVE = ("normal3", "normal2", "warning", "critical")

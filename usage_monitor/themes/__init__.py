@@ -5,12 +5,13 @@ CSS share (docs/UI_ARCHITECTURE.md, "Themes"), and this module is the only reade
 files. Callers get frozen dataclasses. Colour values are lowercase #rrggbb or #rrggbbaa.
 
 Selection (resolve)
-  theme_id       "nostromo" | "night_city" | "gates". An unknown id gives Nostromo.
+  theme_id       "nostromo" | "night_city" | "gates" | "overseer". An unknown id gives Nostromo.
   theme_variant  Nostromo: amber, green, white, red, blue, purple. The two ids retired in 2.2
                  read as the variant that replaced them (extras.retired_variants): cyan as blue,
                  orange as amber.
                  Night City: blackwall, relic, edgerun, mox.
                  Gates: an accent id (system, blue, teal, purple, rose, orange, green).
+                 Overseer: pip, boy, rocket, hotrod, tesla.
   theme_mode     Gates only: "system" (the default), "light" or "dark".
   v1 "theme"     read only while theme_id is unset. migrate_v1() copies it into theme_id and
                  theme_variant once, and after that the old name is never read again.
@@ -64,7 +65,7 @@ log = get_logger(__name__)
 
 DEFAULT_THEME_ID = "nostromo"
 GATES_ID = "gates"
-_THEME_ORDER = (DEFAULT_THEME_ID, "night_city", GATES_ID)
+_THEME_ORDER = (DEFAULT_THEME_ID, "night_city", GATES_ID, "overseer")
 # The sixteen colour roles every variant must define (docs/UI_ARCHITECTURE.md, "Themes").
 ROLES: tuple[str, ...] = (
     "bg", "surface", "surface_alt", "border", "border_dim", "text", "text_bright", "text_dim",
