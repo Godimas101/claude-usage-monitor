@@ -3,8 +3,9 @@
 The numbers behind every figure of [`final.html`](final.html), for the Pillow skin (#77, #78) and the dashboard's stylesheet (#80).
 Overseer is one look in five colours: Pip (the default), Boy, Rocket, Hot Rod and Tesla. One weathered grey case holds every
 surface; only the screens change colour. Chris approved the case on 2026-12-17, in parts ([`frame/`](frame/README.md)). Everything
-on the screens was drawn after that, from the style guide's round 3 and the decisions in the ticket (#74). Chris has not reviewed it
-yet. [`README.md`](README.md) says how to build, look at and check the figures.
+on the screens was drawn after that, from the style guide's round 3 and the decisions in the ticket (#74). Chris reviewed it on
+2026-12-18 and answered its seven questions (14.1); these figures carry his answers. [`README.md`](README.md) says how to build, look
+at and check the figures.
 
 | Section | What |
 |---|---|
@@ -17,7 +18,7 @@ yet. [`README.md`](README.md) says how to build, look at and check the figures.
 | [7](#7-the-marks) | The needle gauge, the bracketed tab, rules with gaps, the inverted top row, the boxed band, the link lamp, the trefoil and the thumb |
 | [8](#8-floating-widget) · [9](#9-hover-card) · [10](#10-taskbar-strip) · [11](#11-tray-icon) · [12](#12-dashboard) | One recipe per surface |
 | [13](#13-the-palette) | The draft palette and its check |
-| [14](#14-decided-here) | What these mockups decided that the guide did not |
+| [14](#14-decided-here) | What these mockups decided that the guide did not, and Chris's answers of 2026-12-18 |
 | [15](#15-left-open) | What is still open |
 
 ## 1. How to read the numbers
@@ -31,7 +32,7 @@ yet. [`README.md`](README.md) says how to build, look at and check the figures.
 - **Faces:** "Plex" is IBM Plex Sans Condensed (500, 600, 700 files). "Azeret" is Azeret Mono, one variable file; the skin sets its
   weight axis (600 for numbers, 500 for the nav's numbers).
 - **How they were checked.** Every box here was read from the figures with `measure.js`, and `check.py` holds the figures to them: the
-  widget's and the hover card's height, the strip's width, every word against the model.
+  widget's and the hover card's height, the strip's width, the slot's box, every word against the model.
 
 ## 2. The settled sizes
 
@@ -44,7 +45,7 @@ yet. [`README.md`](README.md) says how to build, look at and check the figures.
 | **Strip** plate at 48, 40, 36 px | **308** wide in English (32, 32 and 30 tall) | Nostromo 264; Federation 180, Empire 168, Republic 237, Dominion 184 |
 | at 32 and 30 px | **268** wide in English (27 and 25 tall) | Republic 185 to 199, Dominion 144 to 156 |
 | its width by state | **fixed**: the same in every state | the guide's round 2: 224 normal to 284 warning |
-| its width by language | grows by what the language's widest slot word lacks (3.11): with the drafts, 325 / 286 French, 318 / 278 Spanish, 319 / 279 Turkish | Starbase: 8 px at most |
+| its width by language | grows by what the language's widest slot word lacks (3.11): with the drafts, 326 / 286 French, 317 / 277 Spanish, 318 / 278 Turkish | Starbase: 8 px at most |
 
 **The widget is 126 + 45n, and only a message changes it.**
 
@@ -60,11 +61,13 @@ yet. [`README.md`](README.md) says how to build, look at and check the figures.
 
 **The strip is one width per height and language, whatever it shows.**
 
-- It must hold both readings at 100 % and the widest English mark at full size, the warning plate with its triangle. Measured in the
-  figures, that is 274 px of content at 48 px (6 + 99.4 + 8 + 99.0 + 8 + 47.8 + 6), so a 276 px screen (x 9..285). The case adds 9 px
-  at the left and 23 at the right, for the lamp: 9 + 276 + 23 = 308.
-- At 32 and 30 px the type is smaller (12 and 13 px): a 241 px screen (x 7..248), and 7 + 241 + 20 = 268.
-- NO LINK is wider than WARN; it gives way to 10 px in the slot (3.11) rather than widen every strip by 7 px.
+- It must hold both readings at 100 % and the slot's box, 48 x 16 (10.2), which holds the widest English mark at full size, the
+  warning plate with its triangle. Measured in the figures at 48 px: 6 + 99.4 + 8 + 99.0 + 9.6 + 48 + 6 = 276, a 276 px screen (x 9..285);
+  the gap before the box is 9.6 px, at least the 8 between the readings. The case adds 9 px at the left and 23 at the right, for the
+  lamp: 9 + 276 + 23 = 308.
+- At 32 and 30 px the type is smaller (12 and 13 px): a 241 px screen (x 7..248), 5 + 85.1 + 6 + 84.8 + 7.2 + 48 + 5 = 241, and
+  7 + 241 + 20 = 268.
+- NO LINK is wider than WARN; it gives way to 10 px in the box (3.11) rather than widen every strip by 3 px (8 to keep its tracking).
 - The guide let the width follow the state: 224 px when normal, up to 284 with a word. But the app has to keep room on the taskbar for the
   widest state anyway, and a strip that changes width moves the clock beside it. A fixed box, as Republic and Dominion have, shows
   the same place for each reading in every state.
@@ -124,7 +127,7 @@ Words are upper case where the guide says so; the sentences of the dashboard are
   guard's HOLD plate, the chosen Model Mix row and the table's today row. Light words stand on a screen, never on a lit plate.
 - **One critical yellow**, `alert` #ffe600, in all five. `warn` is #ffa41c in four and #ff7b40 in Boy.
 - **Stale** is #cfd1d3 in all five. A screen that is not live turns grey: its plateau is the stale grey 18 % into black (#252626), and
-  every role on it takes the stale grey, its track the grey 12 % into black.
+  every role on it takes the stale grey, its track the grey 12 % into black. Its contents then fade to 0.75 (3.7).
 
 ### 3.5 Readings and gauges
 
@@ -145,12 +148,16 @@ Always a word and a shape besides the colour.
 | Row label (when it is the highest row) | plate in `warn` | plate in `alert` |
 | Word on the row | `▲ WARNING`: a plate in `warn`, an ink triangle 6 x 5 | `☢ CRITICAL`: a plate in `alert`, an ink trefoil 10 px |
 | Bar | fill in `warn`, 10 px, 1 px `border` | fill in `alert`, 12 px, a 3 px double border in `alert` |
-| PEAK gauge | a faint trefoil on its face, in `warn` (the guide's 4.6, **proposed**: open, 15) | the same, in `alert` |
-| Strip | fill in `warn`; the `▲ WARN` plate in the slot | fill in `alert` in a 3 px double border (1 px line, 1 px gap, 1 px line); the `☢ CRIT` plate |
-| Tray | the disc in `warn` with an ink triangle | the disc in `alert`, an ink trefoil from 24 px (drawn for that size: 11), the bar outlined in `alert` |
+| PEAK gauge, dashboard gauges | nothing: the arc's zone and the needle | a faint trefoil on its face, in `alert` (7) |
+| Strip | fill in `warn`; the `▲ WARN` plate filling the slot's box | fill in `alert` in a 3 px double border (1 px line, 1 px gap, 1 px line); the `☢ CRIT` plate filling the box |
+| Tray | the bolt in `warn` | the bolt in `alert`, and the plate's rim in `alert` instead of steel (11) |
 | Dashboard card | the 40 px number in `warn`, `▲ WARNING` plate | the number in `alert`, `☢ CRITICAL` plate, the double-bordered bar |
 
 The numbers of the widget, the hover card and the strip stay in `text`: small words in `warn` fall under 4.5:1 on two screens.
+
+**The trefoil means critical and nothing else, on every screen** (Chris, 2026-12-18). It stands on a critical or a cap plate, and
+faint on a gauge whose reading is critical; never in warning, never on the tray. `check.py` holds every widget, hover card, strip and
+Overview to it.
 
 ### 3.7 The link
 
@@ -167,10 +174,24 @@ The numbers of the widget, the hover card and the strip stay in `text`: small wo
 
 - **Not live** is every status but live and paused. Then every screen of the surface is grey (3.4), and the last reading stays, in grey. A
   row that was warning or critical keeps its word and its shape, in grey.
+- **And its contents fade** (Chris, 2026-12-18): every word, number, bar, outline, plate and mark on a grey screen is drawn, then laid
+  over the screen at an opacity of **0.75**, so the screen is less bright and its texture shows through. On the widget (the main screen
+  and PEAK), the hover card and the strip; on the dashboard, the contents of the grey screens (the three gauges, LINK, DATA AGE, the
+  health cells LINK and UPDATED). The lamp and the printed words are on the metal and do not fade; paused keeps its colours and does
+  not fade.
+  - 0.75 is the lowest that holds: the stale grey laid at 0.75 over the grey screen's brightest pixel (#404141, the same in all five;
+    `check.py` finds it) is #abadae, 4.545:1; at 0.74 it is 4.493:1, under the floor. A lit plate (the inverted label, the grey
+    severity plates) keeps 7.76:1 or more at 0.75. The widget's message fades with the rest.
+  - The dashboard's old cards stay on the live main screen, where the stale grey stands out only 4.935:1 on Pip's `screen_hi` and
+    5.592:1 on Hot Rod's before any fade (at 0.75: 3.50 and 3.91). So they fade to 0.75 where that holds 4.5:1 (Boy 5.05, Rocket
+    5.14, Tesla 4.98) and to the lowest that does elsewhere: **0.93 on Pip, 0.85 on Hot Rod** (4.508:1 and 4.510:1, the card
+    titles). `palette.py` works these out (`FADE`, `fade_card`) and gives them as `--fade-old` and `--fade-card`.
+  - `check.py` measures the ink as the browser composites it: drawn on its plate, if it has one, then laid at the fade over each pixel
+    behind it, over the screen's plateau and over its brightest point, with no slack under the floor.
 - The lamp shows the link, never a severity.
-- The tray has no word for the link: the disc's shape says it (11).
+- The tray has no word for the link: the bolt's colour, a corner sign or a strike says it (11).
 - The strip's lamp is too small to tell stale, no link and rate limited apart: in its 8 px hole the three differ by 4 to 10 pixels. So
-  the slot says it, with the band's word in the outline of old readings: STALE, NO LINK or WAIT (10.2). `check.py` holds the app's rule
+  the slot says it, with the band's word in the outline of the slot's box: STALE, NO LINK or WAIT (10.2). `check.py` holds the app's rule
   (`docs/UI_ARCHITECTURE.md`, Lamp kinds) on every strip, at 1x and 2x: any two of those three, and paused against live and against
   each of them, differ by at least 16 x scale² pixels.
 
@@ -212,9 +233,9 @@ times the size (within 0.75 px of what Chromium draws).
 
 | Room | Size | English, widest | Drafts, widest | What gives way, in order |
 |---|---|---|---|---|
-| Strip slot (10.2) | 49.5 (49.0 at 32 and 30 px) | NO LINK 56.5, then WARN 48.0 | ATTENTION 77.0 (fr), HIZ SINIRI 70.8 (tr), OBSOLETO 68.0 (es) | 1. tracking .06 to 0; 2. 10 px; 3. the plate grows for that language by what its widest word still lacks: 17, 10 and 11 px at 48 to 36 px (fr, es, tr), 18, 10 and 11 at 32 and 30. A word that fits keeps its size. In English, NO LINK takes step 2 |
+| Strip slot (10.2) | the box, 48 at every height, less 0.5 for the measure: a plate's mark, 2 px and word with 3 px at each side; a word in the outline with 5 (the 1 px line and 4) | NO LINK 54.5, then WARN 47.0 | ATTENTION 76.0 (fr), HIZ SINIRI 68.8 (tr), OBSOLETO 66.0 (es) | 1. tracking .06 to 0; 2. 10 px; 3. the plate grows for that language by what its widest word still lacks, and the box with it: 18, 9 and 10 px (fr, es, tr) at every height, a box of 66, 57 and 58. A word that fits keeps its size. In English, NO LINK takes step 2 |
 | Message (8) | 252 a line | 250.8, SIGN-IN REFUSED · RUN /login IN CLAUDE CODE | 360.4 (tr), 328.0 (fr), 291.7 (es) | 1. two lines, broken after the dot (the widget grows 36, not 20); the widest half is 251.2 (tr); 2. tracking .05 to 0; 3. cut with `…`. No draft needs 2 or 3 |
-| Band, the LINK value (7) | 75.7 | NO SIGN-IN 60.8 | EN VIVO and the thumb 63.7 (es) | the thumb goes, then tracking .04 to 0. No draft needs either |
+| Band, the LINK value (7) | 75.7 | NO SIGN-IN 60.8 | EN VIVO and the thumb 66.7 (es) | the thumb goes, then tracking .04 to 0. No draft needs either |
 | Band, the guard's hold | 79.7: the plate takes 4 px of the cell's padding | HOLD 2H 14M 77.2 | ATTENTE 2H 14M 95.5 (fr), ESPERA 2H 14M 89.8 (es) | 1. tracking .04 to 0; 2. the countdown goes: HOLD alone, as the hover card says when it resumes |
 | A row's plate and reset (8) | 212.2: the row less `100%` (47.8) and 8 px | CAP 100% and RST WED 11:59 PM, 173.4 | AVERTISSEMENT and RAZ WED 11:59 PM, 205.4 (fr; the clock in English) | 1. the reset goes, as the hover card always has it; 2. the plate's tracking .06 to 0. The plate never goes |
 | A row's label | 212.2 | FABLE WEEKLY 88.8 | FABLE HEBDOMADAIRE 133.2 (fr) | tracking .08 to 0, then cut with `…` |
@@ -299,8 +320,8 @@ numbers. Every value comes from an integer hash of (x, y, seed): no random modul
 The track arc in `border_dim`, the warning arc from 70 to 90 in `warn`, the critical arc from 90 to 100 in `alert`, all stroke 3. Ticks
 at 0, 25, 50, 75 and 100 from r−7 to r−4, stroke 1.5, `text_dim`; longer zone ticks at 70 and 90 from r−9 to r−2, stroke 1.5, `text_bright`.
 The needle from the centre to r−4, stroke 2, `text_bright`; the hub a 3 px radius disc. The angle of p is −135° + 270° x p / 100, 0° straight up,
-clockwise. In warning and critical a trefoil of radius 9 lies on the face at 16 % opacity, in `warn` or `alert`: the guide's 4.6
-(**proposed**), and open for Chris, since the trefoil otherwise means critical (15). On the widget the box is
+clockwise. In critical, and only then, a trefoil of radius 9 lies on the face at 16 % opacity, in `alert`. The guide's 4.6 drew it
+in warning too, in `warn`; Chris chose critical only (2026-12-18), so the trefoil means critical and nothing else. On the widget the box is
 drawn 34 x 24 at `178, 13` (scale 0.48, centred); on the dashboard 52 x 40 in its 60 x 48 screen (scale 0.8125). No reading: no needle.
 
 **The bracketed tab.** An open bracket is two side strokes with no top or bottom:
@@ -325,11 +346,20 @@ apart (baselines at band top + 12 and + 26). The dashboard's footer has the same
 **The link lamp.** In the frame's hole of 8 px, the lamp is a 6 px disc 1 px inside it (3.7). On the dashboard it is the frame's
 `.os-lamp`: a 9 px disc in a 24 px ring part; stale makes it a 2 px `stale` ring.
 
-**The trefoil and the thumb.** Both are the guide's polygons ([`marks.py`](marks.py)), in a 24-unit box, drawn once on the page as
-SVG symbols. The trefoil: a disc of 0.2 R and three 60° blades from 0.5 R to R, centred at 180°, 60° and −60° (one blade points down). It
-marks critical: 10 px on a plate, in `plate_ink`; a faint 18.8 px one on the gauge's face; from 24 px on the tray, drawn for that size (11). The thumb: a straight-edged
-silhouette, 16 px, in `ok`. It marks "every limit normal" and stands only beside LIVE (the band's LINK cell, the dashboard's LINK screen
-and health cell) and in the strip's slot. It is never drawn under 16 px, and never on the tray.
+**The trefoil and the thumb.** Both are polygons in a 24-unit box ([`marks.py`](marks.py)), drawn once on the page as SVG symbols.
+
+- **The trefoil** is the guide's: a disc of 0.2 R and three 60° blades from 0.5 R to R, centred at 180°, 60° and −60° (one blade points
+  down). It marks critical and nothing else: 10 px on a critical or a cap plate, in `plate_ink`; a faint 18.8 px one on the face of a
+  gauge whose reading is critical. It is not on the tray.
+- **The thumb** was redrawn after the review (Chris, 2026-12-18: the first one was not clear). Two straight-edged parts: a cuff 4.5 x 10.5
+  units, a gap of 1.5, and a fist 15 x 12 whose thumb rises 9 units above the knuckles, 7.5 units wide at its root and 5.25 at its top,
+  leaning 3 units to the right. Corners are cut by 1.5 units; there are no finger lines (filled pixel by pixel at 16 px, the first
+  thumb's three notches vanished and its outline read as a letter L or b). Every level and upright edge lies on a multiple of 1.5 units, a whole pixel at 16 px
+  at 1x and 2x, so only the thumb's slant and the cut corners are smoothed. Its ink spans 1.5..22.5 on both axes: 14 x 14 px at 16 px,
+  centred in its box (the first one's spanned 6..20 across, 0.5 px right of the middle).
+- The thumb is 16 px, in `ok`. It marks "every limit normal" and stands only beside LIVE and in the strip's slot: 8 px after LIVE in the
+  band's LINK cell, 9 px after it on the dashboard's LINK screen, 3 + 5 px in the LINK health cell (its ink starts 1 px into its box, so
+  9 or 10 px from the word, as before), and centred in the slot's box (10.2). It is never drawn under 16 px, and never on the tray.
 
 ## 8. Floating widget
 
@@ -388,53 +418,92 @@ holds 3:1 on both taskbars).
 ### 10.2 The screen
 
 One row, centred: 6 px padding (5 at 32 and 30 px), then `[5H]` 3 px, the value in a cell four digits wide set right, 3 px, the bar;
-8 px (6); the same for `7D`; at least 8 px (6); the slot, at the right edge.
+8 px (6); the same for `7D`; at least 8 px (6); the slot's box, at the right edge.
+
+**The slot is one box** (Chris, 2026-12-18): the same size and in the same place in every state, and what it holds centred in it.
+
+- **48 x 16 px in English, at every height**: x 231..279 of the strip at 48, 40 and 36 px (9.6 px after the 7D bar), x 195..243 at 32
+  and 30 (7.2 px after it). Its top is the screen's top + 5 at 48 and 40 px, + 4 at 36; the 21 and 19 px screens of 32 and 30 px
+  cannot centre it on whole pixels, so it stands 2 px (32) or 1 px (30) from the top and the odd pixel goes below, as `frame.py`
+  stands the plate.
+- Why 48: the room the readings leave is 49.6 px (49.2 at 32 and 30). An even box puts the 16 px thumb's middle on the box's middle on
+  whole pixels; in a 49 px box it would be 0.5 px off.
+- In another language the box widens by what the plate grew (3.11), and every word of that language has that one box: 66 px French,
+  57 Spanish, 58 Turkish with the drafts.
 
 | | Normal (live) | Warning | Critical | Old readings (stale, no link, rate limited) | No reading (no sign-in, loading) | Paused |
 |---|---|---|---|---|---|---|
 | Fill | `accent` | `warn` | `alert`, the bar 12 px (11) in a 3 px double border: 1 px line, 1 px gap, 1 px line, so the fill keeps the normal bar's 6 px (5) | `stale` | none, `--` | `accent` |
-| Slot | the thumb, 16 px | `▲ WARN` plate | `☢ CRIT` plate | the link's word in a 1 px outline: `STALE`, `NO LINK` or `WAIT` | empty | the severity's, or empty |
+| Slot | the thumb, 16 px, centred, no outline | the `▲ WARN` plate fills the box | the `☢ CRIT` plate fills the box | the box's 1 px `stale` outline, the link's word centred in it: `STALE`, `NO LINK` or `WAIT` | the box, empty and unseen | the severity's plate, or empty |
 
-The plates: 14 px tall, 3 px in, the mark (triangle 6 x 5 or trefoil 10), 2 px, the word in Plex 700 11 .06, 4 px. The outline of old
-readings: 16 px tall (at 14 the mark of a capital, È or É, touches its top line), 5 px in, Plex 600 11 .06, `stale` outline and word. A
-word too long for the slot gives way (3.11): in English, NO LINK is set at 10 px with no tracking. The guard's hold is the `alert` bar
-across the lamp (3.8).
+- **The plates** fill the box, 48 x 16, in `warn` or `alert`: the mark (triangle 6 x 5 or trefoil 10), 2 px and the word in Plex 700
+  11 .06, `plate_ink`, centred together, at least 3 px from each side. WARN, the widest, leaves 3.8 px at each side. Answer 2
+  named STALE, NO LINK and WAIT; the plates follow the same rule so that nothing in the slot moves or changes size between states.
+- **The outline of old readings** is the box's own 1 px edge in `stale`, 16 px tall (at 14 the mark of a capital, È or É, touches its
+  top line); the word in Plex 600 11 .06, `stale`, centred, at least 4 px inside the line.
+- **Centred:** a word's tracking follows its last letter too, so the box starts .06 em in (none once the tracking is 0, nor for the
+  thumb), and the letters themselves stand in the middle. Measured in the figures: an outlined word's ink lies within 0.31 px of the
+  box's middle; on a plate the word lies 3.78 px (WARN) and 6.09 px (CRIT) right of it, half of the mark and its 2 px gap (4 and 6), so
+  mark and word are centred together within 0.22 px; the thumb's ink, 14 x 14 device px at 1x and 28 x 28 at 2x, has its middle on
+  the box's at all five heights. `check.py` holds every strip to one box per height and language, on whole pixels, with the thumb in
+  its middle, and the word, or a plate's mark and word, within 0.5 px of it across: the ink of the word (as the audit measures it in
+  the browser) and the mark's box. By that measure the farthest is 0.35 px (WARN, its triangle and word, in English).
+- A word too long for the box gives way (3.11): in English, NO LINK is set at 10 px with no tracking (at 11 px with none it needs 49.9,
+  the box 48). The guard's hold is the `alert` bar across the lamp (3.8).
+- Not live, the screen's contents fade to 0.75, the box and its word with them (3.7).
 
 A 2 px double border cannot be drawn on whole pixels: Chromium drew it as a solid 2 px frame, and a Pillow skin could not follow it either.
 
 ## 11. Tray icon
 
-Drawn pixel by pixel, alpha 0 or 255, at 16, 20, 24 and 32 px ([`kit.py`](kit.py) `TRAY`, `tray_icon`). It carries its own plate, so it
-reads on either taskbar.
+A lightning bolt that fills with the session percent (Chris, 2026-12-18: the disc of candidate A was too plain, the thumb of
+candidate B too detailed at this size; a bolt, squished, that fills in colour as usage rises). It is our own generic bolt. Drawn pixel
+by pixel, alpha 0 or 255, at 16, 20, 24 and 32 px, per size and never scaled ([`kit.py`](kit.py) `TRAY_CUT`, `BOLT`, `TRAY_SIGN`,
+`TRAY_GLYPHS`, `TRAY_STRIKE`, `tray_icon`; the shapes in [`tray.py`](tray.py)). It carries its own plate, so it reads on either taskbar.
 
-- **The plate:** the whole square, its corners cut by whole pixels (16 and 20: 2, 1; 24: 3, 1; 32: 4, 2, 1), in `bg`, with a 1 px rim of the
-  strip's rubbed steel, `frame.py` STEEL_LIT #8b8983: 4.7:1 on a dark taskbar, 3.1:1 on a light one.
-- **The disc** (the session's state): at 16, x 1..11, y 3..13; at 20, 1..13, 4..16; at 24, 2..17, 4..19; at 32, 2..22, 6..26.
-- **The bar** (the session percent, filling from the bottom in whole rows, at least one for any usage), on a `track` column: 16, `12..15, 2..14`;
-  20, `15..19, 2..18`; 24, `18..22, 2..22`; 32, `24..30, 3..29`. Critical outlines it 1 px in `alert`, and the fill steps 1 px in.
+- **The plate:** the whole square, its corners cut by whole pixels (16 and 20: 2, 1; 24: 3, 1; 32: 4, 2, 1), in `bg`, with a 1 px rim of
+  the strip's rubbed steel, `frame.py` STEEL_LIT #8b8983: 4.66:1 on a dark taskbar, 3.15:1 on a light one.
+- **The bolt** is drawn by hand for each size, row by row (`BOLT`, "#" for each pixel): two steps, tapering limbs with 1 px points, a
+  level step in the middle; the lower limb is the upper one turned half round. About 0.85 as wide as it is tall, and centred on the plate.
 
-| State | Disc | Bar |
+  | Size | Bolt | Pixels | Width / height | Box | The step |
+  |---|---|---|---|---|---|
+  | 16 | 10 x 12 | 42 | 0.83 | x 3..12, y 2..13 | 2 rows |
+  | 20 | 12 x 14 | 56 | 0.86 | x 4..15, y 3..16 | 2 rows |
+  | 24 | 15 x 17 | 85 | 0.88 | x 5..19, y 4..20 | 3 rows |
+  | 32 | 20 x 24 | 150 | 0.83 | x 6..25, y 4..27 | 4 rows |
+
+- **It is the gauge.** It fills from the bottom in whole rows with the session percent, at least one row for any usage, every row at
+  100 %: at 16 px, 13 % lights 2 rows of 12, 78 % 9 and 93 % 11. The lit part is the state's colour; the unlit part is that colour 40 %
+  over `bg` (`TRAY_UNLIT`), so an empty bolt still shows: 2.08:1 to 3.21:1 on the plate, and the lit part 3.67:1 to 5.15:1 against the
+  unlit one, over the five colours and `ok`, `warn`, `alert` and `stale`. The side bar of the first draft is gone: the bolt is the gauge.
+- **The corner sign** (paused, rate limited): a glyph in the upper left corner on its own square of `bg`, 1 px wider all round. The
+  glyph is 5 x 5 at (2, 2) at 16 px, 5 x 5 at (3, 3) at 20, 7 x 7 at (3, 3) at 24 and 9 x 9 at (3, 3) at 32. Its square covers 9 of the
+  bolt's 42 pixels at 16 px, 3 at 20, 2 at 24 and none at 32.
+- **The strike** (no link): a line from the plate's upper left corner to its lower right, 1 px at 16 and 20, 2 px at 24 and 32, with a
+  1 px gap of `bg` along its upper right side where it crosses the bolt.
+
+| State | The bolt | Besides |
 |---|---|---|
-| Live | full, `ok` | `ok` |
-| Paused | full, `ok`, with a gap down its middle (2, 2, 3, 4 px) | `ok` |
-| Stale | a ring (1, 1, 2, 2 px), `stale` | `stale` |
-| No link | the ring and a bar across its lower half (2, 2, 2, 3 px, 1 px below the middle) | `stale` |
-| Rate limited | the ring and its lower half lit | `stale` |
-| Warning | full, `warn`, an ink triangle 0.55 of the disc | `warn` |
-| Critical | full, `alert`; from 24 px an ink trefoil: three blades from 0.35 to 1 of 0.9 of the disc's radius, and a solid square centre of whole pixels (3 at 24, 4 at 32) | `alert`, outlined |
+| Live | `ok` | |
+| Paused | `ok`, whatever the reading | a pause sign, two bars, in `ok` |
+| Stale | `stale`, the old reading kept | |
+| No link | `stale`, the old reading kept | the strike, in `stale` |
+| Rate limited | `stale`, the old reading kept | an hourglass, in `stale` |
+| No reading (no sign-in, loading) | `stale`, unlit | |
+| Warning | `warn` | |
+| Critical | `alert` | the plate's rim in `alert` instead of steel: 12.86:1 on a dark taskbar; on a light one (1.14:1) the dark plate inside it outlines the icon, 17.95:1 or more |
 
-Two states at once: not live wins (an old 93 % is a grey ring). Any two of live, paused, stale, no link and rate limited differ by at least
-`max(8, size² / 32)` pixels, as `tests/test_skin_states.py` will count them. The closest pairs: no link and rate limited, 10, 18, 30 and 50
-pixels (floors 8, 12, 18, 32); stale and no link, 12, 16, 20 and 44.
+Two states at once: not live wins (an old 93 % is a grey bolt). No trefoil on the tray: the rim carries critical, so the trefoil still
+means critical and nothing else (3.6).
 
-The trefoil is drawn for the tray's sizes: with the kit's blades (0.5 to 1) and a round centre, at 24 and 32 px it read as a face, two
-blades as eyes, the centre as a nose and the lower blade as a mouth. The longer blades and the square centre read as the sign. Its
-proportions are still the guide's open item 31.
+**The states differ.** `check.py` draws the five link states (live, paused, stale, no link, rate limited) at their samples' percents and
+at 0, 1, 13, 50, 78, 93 and 100 %, and holds any two of them, at any two of those percents, to `max(8, size² / 32)` pixels, as
+`tests/test_skin_states.py` counts them. The closest, the same in all five colours: 13, 17, 30 and 46 pixels at 16, 20, 24 and 32 px
+(floors 8, 12, 18, 32): stale and no link at 78 % at 16, 20 and 32 px, live and paused at their samples at 24.
 
-**Candidate B** (the guide's open item 32: the thumb on the tray or not). The same icon in every state but one: live with every limit
-normal shows the thumb in `ok`, as tall as the plate allows beside the bar (12, 16, 20 and 28 px), in place of the disc. It is the
-second pair of rows on the sheet. Its live state differs from paused, stale, no link and rate limited by at least 49, 78, 137 and 234
-pixels (floors 8, 12, 18, 32). At 16 and 20 px it is under the thumb's own 16 px floor (item 23), which is what the review should look at.
+**The figure** (`<id>-tray`) shows every state at its sample's percent (13 %; warning 78, critical 93, no reading none), at 16, 20, 24
+and 32 px, on a dark and a light taskbar, at 1x and at 8x.
 
 ## 12. Dashboard
 
@@ -447,12 +516,15 @@ pixels (floors 8, 12, 18, 32). At 16 and 20 px it is under the thumb's own 16 px
 - **The footer:** DATA HEALTH printed, four cells (LINK, UPDATED, SOURCES, UNPRICED), then the knob, ACCENT and the five keys.
 - **Overview:** the guide's eight cards, 10 px apart, in three columns. The limit card's severity word is a plate at the top of its chips (it
   needs a place in the app's markup).
-- **Severity:** a warning and a critical card (3.6). The header gauges show 78 and 93 % with their faint trefoils.
+- **Severity:** a warning and a critical card (3.6). The header gauges show 78 and 93 %; only the 93 % gauge, critical, carries the
+  faint trefoil (Chris, 2026-12-18).
 - **The sign-in expired:** only what the usage service said goes grey, and there all of it does: the three limit cards, WHERE THE WEEK WENT,
   the header's gauge screens, the LINK screen, the DATA AGE screen and the health cells LINK and UPDATED, with a hollow lamp: the age
   is the age of the service's reading. What the PC counted keeps its colours: cost, cache, model mix, burn rate. The message, in `stale`
-  between brackets, takes the sub-line's place. This is Starbase's rule of 2026-12-17, applied here.
-- **History**, the dense page: EVERY DAY (the year in cells of 16 px, five levels: `track`, then `accent` at 30, 55 and 78 % over `track`,
+  between brackets, takes the sub-line's place, and does not fade. This is Starbase's rule of 2026-12-17, applied here.
+- **The old readings fade** as the desktop's do (3.7): the grey screens' contents to 0.75; the old cards, which stay on the live main
+  screen, to 0.75 in Boy, Rocket and Tesla, 0.85 in Hot Rod and 0.93 in Pip, the lowest at which their words keep 4.5:1.
+- **History**, the dense page (Chris, 2026-12-18: fine, it is a dense page in every skin): EVERY DAY (the year in cells of 16 px, five levels: `track`, then `accent` at 30, 55 and 78 % over `track`,
   and `accent`; today outlined 1.5 px in `text_bright`), DAILY · LAST 30 DAYS (outlined columns as on the Overview, today filled, the
   average as a dashed `text_bright` line), LAST 7 DAYS (a table, today's row inverted), WHEN YOU WORK (weekday by hour, the same five
   levels), STREAKS AND RECORDS. The numbers are the app's dev data (`history.json`).
@@ -478,8 +550,11 @@ from a probe page that had lost the grain (#31270f and #4d1815; the guide's `scr
 #413722 and #542a29, and those are recorded now. Boy passes every rule on its new point. Rocket did not: its words fell to 4.23:1 and its
 fills to 2.78:1, and one word on the figures (`RST SAT 4:12 PM` on the hover card) measured 4.497:1, which the check's old 0.005 of
 slack let through. So Rocket's two tones were lifted in lightness alone, by the guide's own recipe (words to 4.55, fills to 3.05 on
-`screen_hi`): `text`, `text_dim` and `ok` #f2716c to #f97872 (2.5 dE), `accent` #d9414c to #e24953 (2.8 dE). The guide still has the old
-values. Pip, Hot Rod and Tesla already held their brightest pixel.
+`screen_hi`): `text`, `text_dim` and `ok` #f2716c to #f97872 (2.5 dE), `accent` #d9414c to #e24953 (2.8 dE). Chris kept these lighter
+tones (2026-12-18). The guide still has the old values. Pip, Hot Rod and Tesla already held their brightest pixel.
+
+**A grey screen's brightest pixel** is #404141 in all five (the grey screen is the same in each). `check.py` draws every kind of screen
+grey as well and finds it; the fade of what is not live (3.7) is measured against it.
 
 | Rule (floor) | Pip | Boy | Rocket | Hot Rod | Tesla |
 |---|---|---|---|---|---|
@@ -504,25 +579,29 @@ The case: `print` on `frame` 9.87; `print_dim` on `frame` 6.92; `frame_hi` on a 
 10.25 and 15.36; the seven greys neutral, the two inks within 4 of neutral.
 
 On the figures themselves (`check.py`, against what lies behind each word's ink, with no slack under the floor), the lowest are: on a
-screen, Rocket's `RST SAT 4:12 PM` on the hover card at 4.866:1; printed on the metal, CLAUDE USAGE MONITOR at 5.813:1.
+screen, Rocket's `RST SAT 4:12 PM` on the hover card at 4.866:1; printed on the metal, CLAUDE USAGE MONITOR at 5.813:1; faded on a
+grey screen, `PEAK 13%` at 4.545:1 (#abadae on #404141, all five); on the old cards, SESSION at 4.508:1 (Pip, 0.93) and 4.510:1 (Hot Rod, 0.85).
 
 ## 14. Decided here
 
-What the guide left open or did not cover, and what these mockups chose. Each is Chris's to keep or change in the review.
+What the guide left open or did not cover, and what these mockups chose. Chris reviewed them on 2026-12-18 (14.1); what his answers
+did not settle is still his to keep or change.
 
 1. **The widget does not grow when critical** (2). The guide's 263 px critical widget is 261.
 2. **The strip keeps one width per height and language** (2, 3.11, 10), with one slot for one mark: the thumb, WARN, CRIT, or the link's
    word while the readings are old (STALE, NO LINK, WAIT). The guide's strip had no mark when normal; the slot would be empty in the
    commonest state, so the thumb stands there. The link's word is there because the 8 px lamp alone cannot tell the three apart (3.7).
+   After the review the slot is one box, 48 x 16 in English, the same in every state (10.2).
 3. **The hover card** (9): the guide only proposed it. Rows with the exact percent and a pace line, the guard's lines, the pace legend and the band.
 4. **Where the guard shows** (3.8): the band's third cell on the widget, a plate in the hold; the CAP plate and the cap tick on a held row; a bar
    across the strip's lamp. The guide put GUARD in the hover card's title; the title is printed metal here, so the word went onto the screen.
 5. **Words** for sign-in refused and no link, which the guide did not have (3.7). The rest are the guide's 6.2.
 6. **Not live turns every screen grey** (3.4, 3.7): the guide drew only stale; offline, rate limited, no sign-in and loading follow it. Paused keeps its colours.
+   After the review the grey screen's contents also fade, to 0.75.
 7. **The lamp's shapes at 1x** (3.7): the guide's marks, fitted to a 6 px disc. On the strip the slot's word carries the difference.
-8. **The tray** (11): the guide's disc, with a bar for the percent in place of digits beside it (digits at 24 px lost in Starbase), and a rim of
-   the strip's steel. The critical outline goes round the bar, because the guide's double ring would not fit at 16 px. The trefoil is
-   drawn for the tray's sizes. Candidate B puts the thumb on the tray in the live state, so item 32 can be settled by looking.
+8. **The tray** (11): first the guide's disc with a bar for the percent (candidate A) and the thumb in the live state (candidate B). After
+   the review: a bolt that is the gauge, on a plate rimmed in the strip's steel; colour, a corner sign or a strike for the state; the
+   rim in `alert` for critical. Digits at 24 px lost in Starbase, so there are none.
 9. **The stale dashboard** greys only the old readings and their age (12), Starbase's rule, where the guide greyed the whole page.
 10. **The dense page** is History (12), drawn in Overseer's card grammar.
 11. **`text_fx` and `transparent_bg`** (3.10): the guide proposed the lips and backings; `text_fx` off taking the texture away is new.
@@ -532,22 +611,50 @@ What the guide left open or did not cover, and what these mockups chose. Each is
 13. **The fonts** are in `fonts/` until ticket #76 brings them to the app.
 14. **The knob's lit tick is `ok`**, not `accent` (4): Rocket's accent is under 3:1 on the frame grey. The tick still takes the chosen key's colour.
 15. **Rocket's tones and two `screen_hi`** (13): Boy's and Rocket's brightest points measured again with the grain; Rocket's words and fills
-    lifted 2.5 and 2.8 dE to hold on it. The guide has the old values.
+    lifted 2.5 and 2.8 dE to hold on it. The guide has the old values. Chris kept the lighter tones (14.1, answer 1).
 16. **A message that does not fit breaks after its dot** (3.11), onto two lines, and the outline of old readings on the strip is 16 px tall (10.2).
+17. **The severity plates fill the slot's box too** (10.2). Chris's answer 2 named the outline of STALE, NO LINK and WAIT; the WARN and
+    CRIT plates take the same 48 x 16 box, their mark and word centred together, so nothing in the slot moves or changes size between
+    states. Before, they were 14 px tall and as wide as their word.
+18. **The box is 48 px, not the 49.6 px room** (10.2), so the thumb's middle is the box's on whole pixels. Its padding (3 px on a plate, 5 in
+    the outline) is what a word needs; the plate grows for a language by what its widest word still lacks against the box. With the
+    drafts that moves the other languages by 1 px: French 326 at 48 px (was 325), Spanish 317 / 277 (was 318 / 278), Turkish 318 / 278
+    (was 319 / 279). English keeps 308 and 268.
+19. **The fade of what is not live** (3.7): 0.75 on every grey screen, the lowest that keeps 4.5:1; the dashboard's old cards, which are
+    on the live main screen, fade less in Pip (0.93) and Hot Rod (0.85), where 0.75 would put their words at 3.50 and 3.91:1.
+
+### 14.1 Chris's answers, 2026-12-18
+
+| # | The question | Answer | What changed |
+|---|---|---|---|
+| 1 | Rocket's words: the lighter tones (#f97872, #e24953) or the guide's | A: the lighter ones | settled; nothing to change (13) |
+| 2 | The strip's slot for old readings | the frame round STALE, WAIT and NO LINK the same size and place for every word, the word centred; the thumb clearer, centred where the frame is | one box, 48 x 16 (10.2); a new thumb (7); the plates fill the box too (14, item 17) |
+| 3 | Other languages: a wider strip where words do not fit; French and Spanish drop the hold's countdown | yes | settled as drawn (3.11) |
+| 4 | The faint trefoil on the gauges in warning | B: critical only; the trefoil means critical and nothing else, on every screen | gone in warning, on the widget and the dashboard (3.6, 7) |
+| 5 | The tray: candidate A (disc and bar) or B (the thumb when live) | neither: A too plain, B too detailed; a bolt, squished, that fills in colour as usage rises | the bolt (11) |
+| 6 | The knob's lit tick in each colour's `ok` | yes | settled (4) |
+| 7a | The guard in the widget's band: ARMED, or HOLD and the time left on a yellow plate | yes | settled (3.8) |
+| 7b | A row over its cap gets the CAP plate | yes | settled (3.8) |
+| 7c | Not live: every desktop screen grey, its reading kept | yes, and fade the screen's contents so it is less bright and the texture shows | the fade, 0.75 (3.7) |
+| 7d | History as the dense page | fine: a dense page in every skin | settled (12) |
 
 ## 15. Left open
 
-- **Chris's review** of everything on the screens, and of the hover card, the strip's thin steel edge and the pressed keys, which have no approved
-  picture (frame README).
-- **Other languages.** The rooms (3.11) were sized with draft words borrowed from the shipped catalogs; the real ones come with #76. With
-  the drafts, French widens the strip by 17 px, and the hold's countdown would go in French and Spanish. Shorter words for the slot are
-  the other way, for the translators to weigh against a wider strip.
-- **The faint trefoil on the gauge in warning** (3.6, 7) is the guide's 4.6, marked **proposed**. Everywhere else the trefoil means
-  critical. Keep it in warning, or draw it in critical only?
-- **The guide's open items** that these figures do not settle: the trefoil's proportions against ISO 361 (item 31; the tray draws its own,
-  11), the thumb on the tray (32: candidates A and B), the 16 px thumb (23), the
-  stale grey (34), the switch's word and place (8), and the stale plateau as a checked colour (24: it is in `extras.screen_texture`, unchecked;
-  the figures' check reads it on the page).
+- **What this round drew, for Chris to look at:** the slot's one box (10.2) and the severity plates in it (14, item 17); the new thumb
+  (7); the bolt (11); the fade (3.7), and the dashboard's cards fading less in Pip and Hot Rod (14, item 19).
+- **The bolt's own questions** (11): its shape (squished to about 0.85; a chunkier or a narrower one were drawn and set aside); at low
+  usage it is mostly dark (13 % lights 2 of 12 rows at 16 px); the unlit part at 40 % over `bg` (brighter shows the empty bolt better but
+  weakens the edge of the reading); critical's yellow rim on a light taskbar (1.14:1; the dark plate gives the outline); warning by colour
+  alone (Boy's `ok` and `warn` are the nearest pair, 34.80 dE); paused in the live colour whatever the reading, as before; the corner
+  sign covering 9 of the bolt's 42 pixels at 16 px; an old reading of 0 % looking like no reading.
+- **No approved picture** of the case yet for the hover card, the strip's thin steel edge and the pressed keys (frame README).
+- **Other languages.** Chris accepted the way they give way (14.1, answer 3). The rooms (3.11) were sized with draft words borrowed from
+  the shipped catalogs; the real ones come with #76. With the drafts, French widens the strip by 18 px, and the hold's countdown would go
+  in French and Spanish. Shorter words for the slot are the other way, for the translators to weigh against a wider strip.
+- **The guide's open items** that these figures do not settle: the trefoil's proportions against ISO 361 (item 31), the 16 px thumb
+  (23: redrawn in this round), the stale grey (34), the switch's word and place (8), and the stale plateau as a checked colour (24: it is
+  in `extras.screen_texture`, unchecked; the figures' check reads it on the page, and finds the grey screen's brightest pixel). The
+  thumb on the tray (32) is settled: no thumb on the tray, the bolt.
 - **The Pillow and CSS textures** still differ as the guide's 4.7 says (item 28). The pictures here are CSS.
 - **Not drawn:** the Limits page, the other four pages, the controls, focus and hover states, the boot and the motion (#81).
 - **Seen in headless Chromium only**, at 1x and 2x pictures of the metal. Not on a real taskbar or in the app's window.

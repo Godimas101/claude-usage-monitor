@@ -25,10 +25,13 @@ python design/mockups/overseer/texture.py <folder>      the screen texture's noi
 `frame/` alone.
 
 `check.py` builds each colour's page and checks it in headless Chromium: every figure is there; no text is cut, wraps or lies on other
-text; every word, number and size is the model's; every text stands out 4.5:1 from what is behind its ink (3:1 from 24 px), with no
-slack under the floor; the palette's rules hold, and its `screen_hi` is the brightest pixel the screens draw; the tray's states differ,
-and so do the strip's stale, no link, rate limited and paused (the app's rule, at 1x and 2x); and the frame is unchanged: `frame/` is
-as git has it, and every picture of the metal in `figures/` is `frame.py`'s own drawing, pixel for pixel.
+text; every word, number and size is the model's, and the strip's slot is one box in every state, on whole pixels, the thumb in its
+middle, and the word, or a plate's mark and word, within half a pixel of its middle across; every text stands out 4.5:1 from what is
+behind its ink (3:1 from 24 px), with no slack under the floor, a faded one (not live) composited as the browser draws it, over the
+brightest pixel of its screen too; the palette's rules hold, and its `screen_hi` is the brightest pixel the screens draw; the trefoil
+marks critical alone; the tray's states differ at any percent, and so do the strip's stale, no link, rate limited and paused (the
+app's rule, at 1x and 2x); and the frame is unchanged: `frame/` is as git has it, and every picture of the metal in `figures/` is
+`frame.py`'s own drawing, pixel for pixel.
 
 `final.html?fig=pip-widget-critical,boy-widget-critical` shows those figures alone; the [theme board](../index.html) frames them so.
 
@@ -37,11 +40,11 @@ as git has it, and every picture of the metal in `figures/` is `frame.py`'s own 
 | File | What |
 |---|---|
 | `DESIGN_NOTES.md` | The drawing recipe, the settled sizes, what was decided here and what is open |
-| `overseer.json`, `palette.py`, `check_palette.py` | The draft palette (the app's theme format), how the pages read it, and its 239 rules |
-| `kit.py` | The markup of every figure, the words (and the draft words of other languages), the sizes and their rooms, and the tray icon |
+| `overseer.json`, `palette.py`, `check_palette.py` | The draft palette (the app's theme format), how the pages read it (with the fades of what is not live), and its 239 rules |
+| `kit.py` | The markup of every figure, the words (and the draft words of other languages), the sizes and their rooms, the strip's slot box, and the tray's bolt |
 | `overseer.css`, `base.css` | The look on the screens and how the desktop surfaces stand in the case; the page round the figures |
 | `build.py`, `figures/` | Writes `final.html`; the pictures of the metal at 1x and 2x (lossless WebP, drawn by `frame.py`) |
-| `samples.py`, `history.json`, `charts.py`, `tray.py`, `marks.py` | The states and numbers, the History charts, pixel drawing, the trefoil and the thumb |
+| `samples.py`, `history.json`, `charts.py`, `tray.py`, `marks.py` | The states and numbers, the History charts, pixel drawing for the tray, the trefoil and the thumb |
 | `texture.py` | The screen texture in Pillow (the style guide's, reading `overseer.json`) |
 | `fonts/` | Azeret Mono and IBM Plex Sans Condensed, unmodified, with their OFL.txt, until ticket #76 brings them to the app |
 | `check.py`, `page.js`, `audit.js`, `measure.js`, `shoot.js` | The checks, and opening a page headless (Starbase's tools, with Overseer's parts) |
@@ -50,6 +53,6 @@ as git has it, and every picture of the metal in `figures/` is `frame.py`'s own 
 ## Ids
 
 `pip`, `boy`, `rocket`, `hotrod` or `tesla`, then: `-widget-<state>`; `-strip-<state>` and `-strip-<state>-<height>-<dark|light>`;
-`-hover-<state>`; `-tray` (candidates A and B on one sheet); `-overview`, `-overview-severity`, `-overview-stale`, `-history`;
+`-hover-<state>`; `-tray` (the bolt in every state and size, on both taskbars); `-overview`, `-overview-severity`, `-overview-stale`, `-history`;
 `-clear-<widget|strip>-<dark|light>` (no metal) and `-nofx-…` (no screen texture); `-lang-<fr|es|tr>`, with
 `-lang-<fr|es|tr>-<state>-<48|30>` (a strip in draft words) and `-lang-<fr|es|tr>-widget` (the longest message).

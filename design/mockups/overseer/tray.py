@@ -17,10 +17,10 @@ Shape = Callable[[float, float], bool]
 
 
 def colours(variant: str, state: str) -> dict[str, str]:
-    """A variant's colours, plus "sev": what the session percent is drawn in. Paused keeps its colour, the other states that
-    are not live are grey."""
+    """A variant's colours, plus "sev": what the bolt is drawn in. Paused keeps the live colour, the other states that are not
+    live are grey (stale, offline, limited, no_reading)."""
     roles = palette.colours(variant)
-    roles["sev"] = roles[{"live": "ok", "thumb": "ok", "paused": "ok", "warning": "warn", "critical": "alert"}.get(state, "stale")]
+    roles["sev"] = roles[{"live": "ok", "paused": "ok", "warning": "warn", "critical": "alert"}.get(state, "stale")]
     return roles
 
 
@@ -44,6 +44,26 @@ def paint(image: Image.Image, shape: Shape, colour: str | None) -> None:
 
 def rect(x0: float, y0: float, x1: float, y1: float) -> Shape:
     return lambda x, y: x0 <= x < x1 and y0 <= y < y1
+
+
+def cut_square(size: int, inset: int, cut: tuple[int, ...]) -> Shape:
+    """The icon's square less ``inset`` px each side, its corners cut by whole pixels: ``cut`` is how many pixels each row from
+    the top (and from the bottom) loses at each end."""
+    def inside(x: float, y: float) -> bool:
+        if not (inset <= x < size - inset and inset <= y < size - inset):
+            return False
+        row = int(min(y, size - y)) - inset          # y is a pixel's middle
+        lost = cut[row] if row < len(cut) else 0
+        return lost <= x - inset < size - 2 * inset - lost
+    return inside
+
+
+def drawn(rows: tuple[str, ...], x0: int = 0, y0: int = 0) -> Shape:
+    """A shape drawn as text, one string a row and "#" for each pixel of it, its upper left pixel at (x0, y0)."""
+    def inside(x: float, y: float) -> bool:
+        i, j = int(x) - x0, int(y) - y0
+        return 0 <= j < len(rows) and 0 <= i < len(rows[j]) and rows[j][i] == "#"
+    return inside
 
 
 def polygon(*points: tuple[float, float]) -> Shape:

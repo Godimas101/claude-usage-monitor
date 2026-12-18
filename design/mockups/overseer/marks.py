@@ -6,7 +6,11 @@ Trefoil (radiation): a central disc and three 60-degree blades, 120 degrees apar
 180, 60 and -60 degrees). Proportions used here: disc radius 0.2 R, blades from 0.5 R to R. These radii are the
 kit's choice, not checked against the ISO 361 text.
 
-Thumb (thumbs-up): our own silhouette on a 24 by 24 grid, straight edges only, with finger gaps (polish 1). No face, no hair, no character.
+Thumb (thumbs-up): our own silhouette on a 24 by 24 grid, straight edges only, in two parts: a cuff (4.5 x 10.5 units) and,
+1.5 units to its right, a fist (15 x 12) whose thumb rises 9 units above the knuckles, tapering from 7.5 to 5.25 units and
+leaning 3 units to the right. Corners cut by 1.5 units, no finger lines: at 16 px they vanish. Every level and upright edge is
+on a multiple of 1.5 units, a whole pixel at 16 px (1x and 2x). The ink spans 1.5..22.5 on both axes, centred in its box.
+No face, no hair, no character.
 """
 import math
 
@@ -16,9 +20,11 @@ TREFOIL_BLADES = (180, 60, -60)     # centres of the three blades, degrees
 ARC_STEPS = 24                      # points per arc of a blade edge
 DISC_STEPS = 48
 
-THUMB = [(6, 13), (6, 4), (7, 2), (9, 2), (10, 4), (10, 9), (18.5, 9), (20, 10), (20, 12), (17.5, 12.6), (20, 13.4),
-         (20, 15.6), (17.5, 16.2), (20, 17), (20, 19.2), (18.5, 20), (18, 22), (10, 22), (8, 21.5), (6, 21)]
-# finger gaps: three notches on the right edge (between the index, middle, ring and little fingers), 2.5 units deep
+THUMB = [
+    [(1.5, 12), (6, 12), (6, 22.5), (1.5, 22.5)],                                       # the cuff
+    [(7.5, 12), (10.5, 3), (12, 1.5), (14.25, 1.5), (15.75, 3), (15, 10.5), (21, 10.5),  # the thumb, then the fist
+     (22.5, 12), (22.5, 21), (21, 22.5), (9, 22.5), (7.5, 21)],
+]
 
 
 def _pt(cx, cy, r, deg):
@@ -37,9 +43,9 @@ def trefoil_polys(cx, cy, R, disc=TREFOIL_DISC, inner=TREFOIL_INNER):
 
 
 def thumb_polys(x0, y0, size):
-    """The thumb silhouette scaled into a square of `size` at (x0, y0)."""
+    """The thumb's two polygons (the cuff, then the hand) scaled into a square of `size` at (x0, y0)."""
     s = size / 24.0
-    return [[(x0 + x * s, y0 + y * s) for x, y in THUMB]]
+    return [[(x0 + x * s, y0 + y * s) for x, y in poly] for poly in THUMB]
 
 
 def svg_path(polys):

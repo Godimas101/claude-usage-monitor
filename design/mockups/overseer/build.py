@@ -35,7 +35,7 @@ TITLES = {"normal": "NORMAL", "warning": "WARNING", "critical": "CRITICAL", "sta
 # the languages board: every word the strip's slot holds, at the widest plate (48 px) and the narrowest (30 px), and the longest message
 LANG_STATES, LANG_BARS = ("warning", "critical", "stale", "offline", "rate_limited"), (48, 30)
 LANG_NAMES = {"fr": "French", "es": "Spanish", "tr": "Turkish"}
-TRAY_NAMES = {"thumb": "live, B: thumb"}
+TRAY_NAMES = {"offline": "no link", "limited": "rate limited", "no_reading": "no reading"}
 OPTIONS = {"clear": ("transparent_bg: the metal is off", "normal3", "critical", "stale3"),
            "nofx": ("text_fx off: the screens lose their grain and scan lines", "normal3", "critical")}
 
@@ -78,7 +78,7 @@ def tray_figures(vid: str) -> str:
             large = "".join(f'<i style="--t:var(--t-{state}-{size});width:{size * 8}px;height:{size * 8}px"></i>' for size in samples.TRAY_SIZES)
             rows.append(f'<span>{TRAY_NAMES.get(state, state)}</span><div class="{tone}">{real}</div><div class="{tone}">{large}</div>')
     style = "".join(f"{name}:{value};" for name, value in icons.items())
-    return figure(f"{vid}-tray", "every state and size; candidate B differs in one state, live, where the thumb takes the disc's place",
+    return figure(f"{vid}-tray", "every state at 16, 20, 24 and 32 px, each at its sample's session percent: at 1x, and at 8x",
                   f'<div class="pg-tray" style="{style}">{"".join(rows)}</div>')
 
 
@@ -117,7 +117,8 @@ def option_figures(vid: str) -> str:
 SECTIONS = (("widget", "Floating widget", "300 px wide, at 1x, in the app's 17 sample states; then four rows, the widest numbers and times, and the longest message.", widget_figures),
             ("strip", "Taskbar strip", "On a dark and a light taskbar of 48, 40, 36, 32 and 30 px. One width per height (and language), whatever the state.", strip_figures),
             ("hover", "Hover card", "The widget's case with one screen: exact percent, reset time and pace per row, the guard's lines and the pace legend.", hover_figures),
-            ("tray", "Tray icon", "Drawn pixel by pixel on a dark plate: the session's disc carries the state, the bar the session percent. Candidate B shows the thumb when live.", tray_figures),
+            ("tray", "Tray icon", "Drawn pixel by pixel on a dark plate: a lightning bolt that fills from the bottom with the session percent. "
+             "Its colour, a corner sign and a strike carry the state; critical turns the rim yellow.", tray_figures),
             ("dashboard", "Dashboard", "1200 px wide, in the frame's CSS case.", dashboard_figures),
             ("options", "Options", "Without the metal, and without the screens' texture.", option_figures),
             ("languages", "Other languages", "Draft French, Spanish and Turkish words (the shipped words of the nearest keys) in the strip's slot, "

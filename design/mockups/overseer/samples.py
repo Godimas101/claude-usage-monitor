@@ -34,9 +34,11 @@ STRIP_STATES = {"normal": "normal3", "warning": "warning", "critical": "critical
 STRIP_HEIGHTS = dump.TASKBAR_HEIGHTS_AT_1X
 TASKBARS = {"dark": "#202020", "light": "#f3f3f3"}
 TRAY_SIZES = dump.TRAY_SIZES
-# tray state -> the sample state whose session percent the icon shows ("thumb": the second candidate's live state)
-TRAY_STATES = {"live": "normal3", "thumb": "normal3", "paused": "paused", "stale": "stale", "offline": "offline", "limited": "rate_limited",
-               "warning": "warning", "critical": "critical"}
+# tray state -> the sample state whose session percent the icon shows ("no_reading": no sign-in or loading, no percent at all)
+TRAY_STATES = {"live": "normal3", "paused": "paused", "stale": "stale", "offline": "offline", "limited": "rate_limited",
+               "no_reading": "loading", "warning": "warning", "critical": "critical"}
+# the percents the tray's check sweeps, for every state: the bolt's fill must never make two link states alike
+TRAY_PERCENTS = (0, 1, 13, 50, 78, 93, 100)
 
 
 def model(name: str) -> WidgetModel:

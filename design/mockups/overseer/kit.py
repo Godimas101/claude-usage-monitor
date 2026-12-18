@@ -9,8 +9,9 @@ Classes:
   widget     .w .w-<worst severity or stale> .st-<status> .is-stale .is-armed .is-holding; .w-peak, .w-main (screens);
              .w-row .sev-<severity> .sel .is-over .is-empty; .w-band (LINK, UPDATED, PLAN or GUARD); .lamp .lamp-<kind>
   hover      .w.is-hover with .h-row (a row and its .h-info), .h-guard, .h-legend
-  strip      .s .s-<lamp> .is-stale .is-holding; .s-item .sev-<severity>; .s-slot (the one mark: thumb, WARN, CRIT, or STALE, NO LINK
-             or WAIT); .s-chip .is-t0 .is-10 (a word that gave way)
+  strip      .s .s-<lamp> .is-stale .is-holding; .s-item .sev-<severity>; .s-slot, one box in every state, with what it holds:
+             .is-thumb, .is-warning, .is-critical, or .is-link (STALE, NO LINK or WAIT in its outline); .is-t0 .is-10 (a word that
+             gave way)
   dashboard  .dash .is-old .is-page; the frame's .os-* hooks; .c (a card) .c-limit .sev-<severity> .is-stale
 """
 from __future__ import annotations
@@ -96,9 +97,12 @@ MSG_LINE, MSG_GAP = 16, 4                            # the message: each line, a
 GUARD_LINE, LEGEND = 14, 16
 MAIN_TEXT = 280 - 2 * 6                              # the room inside a main screen's padding
 STRIP_WIDTH = {48: 308, 40: 308, 36: 308, 32: 268, 30: 268}     # the strip's plate in English, by taskbar height (DESIGN_NOTES.md, section 2)
-# The slot's room: what the screen leaves after both readings (measured in the figures: 49.58 and 49.19 px, with English keys). A
-# word gives way in steps, (size, tracking, class), and the plate grows by what it still lacks (strip_width).
-SLOT_ROOM = {48: 49.5, 40: 49.5, 36: 49.5, 32: 49.0, 30: 49.0}
+# The slot: one box at the right end of the screen, the same size and in the same place in every state, and what it holds centred
+# in it (DESIGN_NOTES.md 10.2). In English it is 48 x 16 at every height: inside the room both readings leave (49.58 and 49.19 px,
+# measured in the figures), and even, so the 16 px thumb's middle is the box's on whole pixels. A word gives way in steps, (size,
+# tracking, class); then the plate grows, and the box with it, by what the word still lacks (strip_width).
+SLOT_BOX, SLOT_HEIGHT = 48, 16
+SLOT_PAD = {"plate": 3, "outline": 5}  # the least room from the box's edge: to a plate's mark and word; to a word in the 1 px outline
 SLOT_STEPS = ((11, 0.06, ""), (11, 0.0, "is-t0"), (10, 0.0, "is-10"))
 SLOT_KINDS = ("warning", "critical", "stale", "offline", "rate_limited")
 SLOT_MARGIN = 0.5                     # Pillow measures these words up to 0.15 px narrower than Chromium draws them
@@ -144,19 +148,19 @@ def message_lines(message: str | None) -> int:
     return 1 if text_width(message, tracking=0.05) <= MESSAGE_ROOM else 2
 
 
-def chip_width(word: str, kind: str, size: float = 11, tracking: float = 0.06) -> float:
-    """The width of the strip's mark with its word: a severity's plate (3 px in, the mark, 2 px, the word, 4 px) or the outlined
-    chip of old readings (1 px outline, 5 px in at each side)."""
+def slot_need(word: str, kind: str, size: float = 11, tracking: float = 0.06) -> float:
+    """The width a word needs in the slot's box: on a severity's plate, the mark, 2 px and the word, with 3 px at each side; in the
+    outline of old readings, the word with 5 px at each side (the 1 px line and 4 px)."""
     if kind in ("warning", "critical"):
-        return 3 + (6 if kind == "warning" else 10) + 2 + text_width(word, weight=700, size=size, tracking=tracking) + 4
-    return 2 * (1 + 5) + text_width(word, weight=600, size=size, tracking=tracking)
+        return 2 * SLOT_PAD["plate"] + (6 if kind == "warning" else 10) + 2 + text_width(word, weight=700, size=size, tracking=tracking)
+    return 2 * SLOT_PAD["outline"] + text_width(word, weight=600, size=size, tracking=tracking)
 
 
-def slot_fit(word: str, kind: str, room: float) -> tuple[str, float]:
-    """(the class of the first step at which the word fits its room, the chip's width then); the last step when none does."""
+def slot_fit(word: str, kind: str, box: float) -> tuple[str, float]:
+    """(the class of the first step at which the word fits the box, what it needs then); the last step when none does."""
     for size, tracking, name in SLOT_STEPS:
-        width = chip_width(word, kind, size, tracking)
-        if width + SLOT_MARGIN <= room:
+        width = slot_need(word, kind, size, tracking)
+        if width + SLOT_MARGIN <= box:
             break
     return name, width
 
@@ -165,8 +169,13 @@ def strip_width(bar: int, lang: str = "en") -> int:
     """One width per taskbar height and language: the English plate, grown by what the language's widest slot word still lacks
     after its steps. No state changes it, so the clock beside the strip never moves."""
     short = words(lang)["short"]
-    need = max(slot_fit(short[kind], kind, SLOT_ROOM[bar])[1] for kind in SLOT_KINDS)
-    return STRIP_WIDTH[bar] + max(0, math.ceil(need + SLOT_MARGIN - SLOT_ROOM[bar]))
+    need = max(slot_fit(short[kind], kind, SLOT_BOX)[1] for kind in SLOT_KINDS)
+    return STRIP_WIDTH[bar] + max(0, math.ceil(need + SLOT_MARGIN - SLOT_BOX))
+
+
+def slot_box(bar: int, lang: str = "en") -> int:
+    """The slot's box: 48 px in English, wider in a language by what its plate grew; one box for every word of that language."""
+    return SLOT_BOX + strip_width(bar, lang) - STRIP_WIDTH[bar]
 
 
 def widget_height(rows: int, lines: int = 0) -> int:
@@ -213,8 +222,9 @@ def _th(p: float) -> float:
 
 def gauge(value: float | None, ghost: bool = False) -> str:
     """The needle gauge: a 270 degree scale, 0 at the lower left, 100 at the lower right; warning arc 70 to 90, critical arc 90
-    to 100; ticks at 0, 25, 50, 75 and 100, longer zone ticks at 70 and 90. ``ghost`` lays a faint trefoil on the face. No reading:
-    no needle. The style guide's gauge_svg, with its scale drawn once (SYMBOLS)."""
+    to 100; ticks at 0, 25, 50, 75 and 100, longer zone ticks at 70 and 90. ``ghost`` lays a faint trefoil on the face: only when
+    critical, since the trefoil means critical and nothing else. No reading: no needle. The style guide's gauge_svg, with its scale
+    drawn once (SYMBOLS)."""
     ghost_svg = '<use class="g-ghost" href="#ov-trefoil" x="22.6" y="18.6" width="18.8" height="18.8"/>' if ghost else ""
     needle = ""
     if value is not None:
@@ -434,7 +444,7 @@ def widget(model: WidgetModel, *, hover: bool = False, options: Sequence[str] = 
         h = widget_height(len(model.rows), lines)
         f = fr.widget_frame(300, h, 1.0)
         peak = max((row.percent for row in model.rows if row.percent is not None), default=None)
-        ghost = worst(model) in ("warning", "critical") and not model.stale
+        ghost = worst(model) == "critical" and not model.stale          # the trefoil means critical, and nothing else
         peak_html = (f'{gauge(peak, ghost)}<span class="w-peak-v">{WORDS["peak"]} '
                      f'{f"{whole(peak)}%" if peak is not None else "--"}</span>')
         main = msg_html + f'<div class="w-rows">{rows}</div>' + band(model, lang)
@@ -455,21 +465,27 @@ def strip_item(model: WidgetModel, row: Row, key: str) -> str:
 
 
 def strip_mark(model: WidgetModel, bar: int = 48, lang: str = "en") -> str:
-    """The strip's one mark. Old readings: the link's word in an outline, STALE, NO LINK or WAIT, so the three kinds the lamp
-    draws differ on the strip too. Else the worst severity's plate, or the thumb when every limit is normal. No reading at all
-    (no sign-in, loading): none, the lamp says it. A word too long for the slot gives way (slot_fit)."""
-    short, room = words(lang)["short"], SLOT_ROOM[bar] + strip_width(bar, lang) - STRIP_WIDTH[bar]
+    """The strip's slot: one box (slot_box x 16 px) at the right end of the screen, the same size and place in every state, and
+    its one mark centred in it. Old readings: the link's word in the box's 1 px outline, STALE, NO LINK or WAIT, so the three kinds
+    the lamp draws differ on the strip too. Else the worst severity's plate, filling the box, its mark and word centred together;
+    or the thumb, alone, when every limit is normal. No reading at all (no sign-in, loading): the box is empty and unseen, the lamp
+    says it. A word too long for the box gives way (slot_fit)."""
+    short, box = words(lang)["short"], slot_box(bar, lang)
+    names, inner = "", ""
     if model.stale:
-        if not any(row.percent is not None for row in model.rows):
-            return ""
-        kind = samples.status_key(model) if samples.status_key(model) in short else "stale"
-        step, _width = slot_fit(short[kind], kind, room)
-        return f'<span class="{cls("s-chip is-stale", kind != "stale" and f"is-{kind.replace(chr(95), chr(45))}", step)}">{escape(short[kind])}</span>'
-    sev = worst(model)
-    if sev == "normal":
-        return thumb() if samples.status_key(model) == "live" else ""
-    step, _width = slot_fit(short[sev], sev, room)
-    return sev_chip(short[sev], sev, cls("s-chip", step))
+        if any(row.percent is not None for row in model.rows):
+            kind = samples.status_key(model) if samples.status_key(model) in short else "stale"
+            step, _need = slot_fit(short[kind], kind, box)
+            names, inner = cls("is-link", kind != "stale" and f"is-{kind.replace(chr(95), chr(45))}", step), escape(short[kind])
+    else:
+        sev = worst(model)
+        if sev != "normal":
+            step, _need = slot_fit(short[sev], sev, box)
+            mark = '<i class="tri"></i>' if sev == "warning" else trefoil(10, "tref")
+            names, inner = cls(f"is-{sev}", step), mark + escape(short[sev])
+        elif samples.status_key(model) == "live":
+            names, inner = "is-thumb", thumb()
+    return f'<span class="{cls("s-slot", names)}" style="width:{box}px">{inner}</span>'
 
 
 def strip(model: WidgetModel, bar: int, *, options: Sequence[str] = (), lang: str = "en") -> str:
@@ -480,8 +496,7 @@ def strip(model: WidgetModel, bar: int, *, options: Sequence[str] = (), lang: st
     names = cls("s", f"s-{model.lamp}", model.stale and "is-stale", holding and "is-holding", "is-small" if bar <= 32 else "is-large",
                 *(f"is-{option}" for option in options))
     keys = words(lang)["keys"]
-    inner = (strip_item(model, model.rows[0], keys[0]) + strip_item(model, model.rows[1], keys[1])
-             + f'<span class="s-slot">{strip_mark(model, bar, lang)}</span>')
+    inner = strip_item(model, model.rows[0], keys[0]) + strip_item(model, model.rows[1], keys[1]) + strip_mark(model, bar, lang)
     return (f'<div class="{names}" style="width:{f.size[0]}px;height:{f.size[1]}px">'
             + screen(b, b.size[1], 2, inner, "s-main") + metal("strip", f.size) + lamp(f.lamp, model.lamp, holding) + "</div>")
 
@@ -493,79 +508,143 @@ def taskbar(model: WidgetModel, tone: str, bar: int, *, fig: str = "", options: 
 
 # ── Tray icon ────────────────────────────────────────────────────────────────
 
-# Whole pixels by size: the plate's corner cut, the disc's box (x, y, side), the bar's box (x0, y0, x1, y1), the ring's line, the
-# paused gap and the offline bar (cross). The icon is drawn per size and never scaled.
-TRAY = {
-    16: {"cut": (2, 1), "disc": (1, 3, 10), "bar": (12, 2, 15, 14), "line": 1, "gap": 2, "cross": 2},
-    20: {"cut": (2, 1), "disc": (1, 4, 12), "bar": (15, 2, 19, 18), "line": 1, "gap": 2, "cross": 2},
-    24: {"cut": (3, 1), "disc": (2, 4, 15), "bar": (18, 2, 22, 22), "line": 2, "gap": 3, "cross": 2},
-    32: {"cut": (4, 2, 1), "disc": (2, 6, 20), "bar": (24, 3, 30, 29), "line": 2, "gap": 4, "cross": 3},
+# Drawn per size on whole pixels and never scaled (DESIGN_NOTES.md 11). By size: the plate's corner cut; the bolt, drawn by hand
+# ("#" is the bolt: the upper limb and the step row by row, the lower limb the upper one turned half round; 16 px 10 x 12, 20 px
+# 12 x 14, 24 px 15 x 17, 32 px 20 x 24, about 0.85 as wide as tall); the corner sign's glyph (its upper left pixel, its side); the
+# no-link line's width.
+TRAY_CUT = {16: (2, 1), 20: (2, 1), 24: (3, 1), 32: (4, 2, 1)}
+BOLT = {
+    16: ("................",
+         "................",
+         "..........#.....",
+         ".........##.....",
+         "........##......",
+         "......###.......",
+         ".....####.......",
+         "....#########...",
+         "...#########....",
+         ".......####.....",
+         ".......###......",
+         "......##........",
+         ".....##.........",
+         ".....#..........",
+         "................",
+         "................"),
+    20: ("....................",
+         "....................",
+         "....................",
+         ".............#......",
+         "............##......",
+         "...........##.......",
+         "..........###.......",
+         "........####........",
+         ".......#####........",
+         ".....###########....",
+         "....###########.....",
+         "........#####.......",
+         "........####........",
+         ".......###..........",
+         ".......##...........",
+         "......##............",
+         "......#.............",
+         "....................",
+         "....................",
+         "...................."),
+    24: ("........................",
+         "........................",
+         "........................",
+         "........................",
+         ".................#......",
+         "................##......",
+         "...............##.......",
+         "..............###.......",
+         "............####........",
+         "...........#####........",
+         ".........######.........",
+         ".......#############....",
+         "......#############.....",
+         ".....#############......",
+         "..........######........",
+         ".........#####..........",
+         ".........####...........",
+         "........###.............",
+         "........##..............",
+         ".......##...............",
+         ".......#................",
+         "........................",
+         "........................",
+         "........................"),
+    32: ("................................",
+         "................................",
+         "................................",
+         "................................",
+         ".......................#........",
+         "......................##........",
+         ".....................##.........",
+         "....................###.........",
+         "...................###..........",
+         "..................####..........",
+         "................#####...........",
+         "...............######...........",
+         ".............#######............",
+         "............########............",
+         ".........#################......",
+         "........#################.......",
+         ".......#################........",
+         "......#################.........",
+         "............########............",
+         "............#######.............",
+         "...........######...............",
+         "...........#####................",
+         "..........####..................",
+         "..........###...................",
+         ".........###....................",
+         ".........##.....................",
+         "........##......................",
+         "........#.......................",
+         "................................",
+         "................................",
+         "................................",
+         "................................"),
 }
+TRAY_SIGN = {16: (2, 2, 5), 20: (3, 3, 5), 24: (3, 3, 7), 32: (3, 3, 9)}       # its square of bg reaches 1 px further all round
+TRAY_GLYPHS = {
+    "pause": {5: ("##.##",) * 5, 7: (".##.##.",) * 7, 9: (".###.###.",) * 9},
+    "hourglass": {5: ("#####", ".###.", "..#..", ".###.", "#####"),
+                  7: ("#######", ".#####.", "..###..", "...#...", "..###..", ".#####.", "#######"),
+                  9: ("#########", ".#######.", "..#####..", "...###...", "....#....", "...###...", "..#####..", ".#######.", "#########")},
+}
+TRAY_STRIKE = {16: 1, 20: 1, 24: 2, 32: 2}
+TRAY_UNLIT = 0.40                     # the unlit part of the bolt: its colour this much over bg, so an empty bolt still shows
 
 
-def tray_icon(variant_id: str, state: str, size: int):
-    """A dark plate in a steel rim; on it the session's disc and a bar that fills from the bottom with the session percent. The disc carries the
-    state: lit in ok (live), split by a gap (paused), a hollow ring (stale), the ring with a bar across its lower half (offline),
-    the lower half lit (rate limited); warning lights it in warn with an ink triangle, critical in the yellow with an ink trefoil
-    from 24 px, and an outline round the bar at every size. "thumb" is the second candidate's live state (guide item 32): the thumb
-    in ok, as tall as the plate allows, in place of the disc."""
-    g, c, icon = TRAY[size], tray.colours(variant_id, state), tray.blank(size)
-    cut = g["cut"]
-
-    def rounded(inset: int):
-        def inside(x: float, y: float) -> bool:
-            if not (inset <= x < size - inset and inset <= y < size - inset):
-                return False
-            row = int(min(y, size - y)) - inset          # y is a pixel's middle
-            return (cut[row] if row < len(cut) else 0) <= x - inset < size - 2 * inset - (cut[row] if row < len(cut) else 0)
-        return inside
+def tray_icon(variant_id: str, state: str, size: int, percent: float | None = None):
+    """A dark plate in a steel rim, and on it a lightning bolt that is the session's gauge: it fills from the bottom in whole rows
+    with the session percent (``percent``, else the state's sample), at least one row for any usage; the lit part is the state's
+    colour, the unlit part that colour 40 % over bg. The state: live in ok; paused in ok with a pause sign in the upper left corner;
+    stale grey, the old reading kept; offline (no link) grey and struck through from corner to corner; limited (rate limited) grey
+    with an hourglass in the corner; no_reading (no sign-in, loading) grey and unlit; warning in warn; critical in the yellow, and
+    the plate's rim turns yellow too. No trefoil: the rim carries critical. Not live wins over severity (an old 93 % is grey)."""
+    c, icon, cut = tray.colours(variant_id, state), tray.blank(size), TRAY_CUT[size]
+    tone, bg = c["sev"], c["bg"]
+    percent = samples.tray_percent(state) if percent is None else percent
     # the plate: dark, in a rim of the strip's rubbed steel (frame.py STEEL_LIT), so it stands out on either taskbar
-    tray.paint(icon, rounded(0), "#%02x%02x%02x" % fr.STEEL_LIT)
-    tray.paint(icon, rounded(1), c["bg"])
-    dx, dy, side = g["disc"]
-    cx, cy, r = dx + side / 2, dy + side / 2, side / 2
-    disc = lambda x, y: (x - cx) ** 2 + (y - cy) ** 2 <= r * r          # noqa: E731
-    inner = lambda x, y: (x - cx) ** 2 + (y - cy) ** 2 <= (r - g["line"] - 0.3) ** 2   # noqa: E731
-    tone = c["sev"]
-    if state in ("live", "warning", "critical"):
-        tray.paint(icon, disc, tone)
-    elif state == "thumb":
-        # the thumb's outline spans 6..20 x 2..22 of its 24 unit grid: fit that into the room left of the bar, inside the rim
-        room_w, room_h = g["bar"][0] - 1 - dx, size - 2 * (1 + 1)
-        k = min(room_w / 14, room_h / 20)
-        x0 = dx + (room_w - 14 * k) / 2 - 6 * k
-        y0 = 2 + (room_h - 20 * k) / 2 - 2 * k
-        tray.paint(icon, tray.polygon(*thumb_polys(x0, y0, 24 * k)[0]), tone)
-    elif state == "paused":
-        half = g["gap"] / 2
-        tray.paint(icon, tray.without(disc, tray.rect(cx - half, 0, cx + half, size)), tone)
-    elif state == "stale":
-        tray.paint(icon, tray.without(disc, inner), tone)
-    elif state == "offline":
-        tray.paint(icon, tray.without(disc, inner), tone)
-        tray.paint(icon, tray.both(disc, tray.rect(0, cy + 1, size, cy + 1 + g["cross"])), tone)
-    elif state == "limited":
-        tray.paint(icon, tray.without(disc, inner), tone)
-        tray.paint(icon, tray.both(disc, tray.rect(0, cy, size, size)), tone)
-    if state == "warning":
-        h = side * 0.55
-        tray.paint(icon, tray.polygon((cx, cy - h / 2 - 0.5), (cx + h * 0.62, cy + h / 2), (cx - h * 0.62, cy + h / 2)), c["bg"])
-    if state == "critical" and size >= 24:
-        # at tray sizes the blades are long (0.35 to 1 of 0.9 r) and the centre a solid square of whole pixels: with the kit's
-        # proportions and a round centre, 24 and 32 px read as a face (two eyes, a nose, a mouth)
-        blades = trefoil_polys(cx, cy, r * 0.9, inner=0.35)[1:]
-        tray.paint(icon, lambda x, y: any(tray.polygon(*p)(x, y) for p in blades), c["bg"])
-        side = max(2, round(0.36 * r))
-        side += (side % 2) != (round(2 * cx) % 2)              # odd about a pixel's middle, even about a pixel's edge
-        tray.paint(icon, tray.rect(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2), c["bg"])
-    # the bar: an unlit track, filled from the bottom in whole rows (one at least for any usage)
-    x0, y0, x1, y1 = g["bar"]
-    if state == "critical":
-        tray.paint(icon, tray.rect(x0 - 1, y0 - 1, x1 + 1, y1 + 1), tone)
-        tray.paint(icon, tray.rect(x0, y0, x1, y1), c["bg"])
-        x0, y0, x1, y1 = x0 + 1, y0 + 1, x1 - 1, y1 - 1
-    tray.paint(icon, tray.rect(x0, y0, x1, y1), c["track"])
-    tray.paint(icon, tray.both(tray.rect(x0, y0, x1, y1), tray.rising(y0, y1, samples.tray_percent(state))), tone)
+    tray.paint(icon, tray.cut_square(size, 0, cut), c["alert"] if state == "critical" else "#%02x%02x%02x" % fr.STEEL_LIT)
+    tray.paint(icon, tray.cut_square(size, 1, cut), bg)
+    bolt = tray.drawn(BOLT[size])
+    rows = [y for y, row in enumerate(BOLT[size]) if "#" in row]
+    tray.paint(icon, bolt, tray.mix(tone, bg, TRAY_UNLIT))
+    if state != "no_reading":
+        tray.paint(icon, tray.both(bolt, tray.rising(rows[0], rows[-1] + 1, percent)), tone)
+    sign = {"paused": "pause", "limited": "hourglass"}.get(state)
+    if sign:
+        sx, sy, n = TRAY_SIGN[size]
+        tray.paint(icon, tray.both(tray.cut_square(size, 1, cut), tray.rect(sx - 1, sy - 1, sx + n + 1, sy + n + 1)), bg)
+        tray.paint(icon, tray.drawn(TRAY_GLYPHS[sign][n], sx, sy), tone)
+    if state == "offline":
+        w = TRAY_STRIKE[size]
+        tray.paint(icon, tray.both(bolt, lambda x, y: int(x) - int(y) == w), bg)                          # a gap of bg beside the line
+        tray.paint(icon, tray.both(tray.cut_square(size, 1, cut), lambda x, y: 0 <= int(x) - int(y) < w), tone)
     return icon
 
 
@@ -642,15 +721,16 @@ WEAR = {"brand": "--fade:57px;--fade-w:18px;--fade-ink:.88", "app": "--wear:-210
 
 
 def shell(variant_id: str, page: str, main: str, *, status: str = "live", age: str = "12 S", gauges: tuple[float, float, float] = (27, 21, 4),
-          ghosts: tuple[bool, bool, bool] = (False, False, False), names: str = "", height: int = 760) -> str:
+          severities: tuple[str, str, str] = ("normal", "normal", "normal"), names: str = "", height: int = 760) -> str:
     """The dashboard's window: the header (brand, three gauge screens, LINK, DATA AGE, REFRESH), the main screen with the nav and
-    the page, and the footer (DATA HEALTH, the colour switch). Every metal part is the frame's (.os-* hooks of frame.css)."""
+    the page, and the footer (DATA HEALTH, the colour switch). Every metal part is the frame's (.os-* hooks of frame.css). A
+    gauge carries the faint trefoil when its limit is critical, and only then."""
     old = status != "live"
-    all_normal = not old and not any(ghosts)
+    all_normal = not old and all(sev == "normal" for sev in severities)
     word = WORDS["status"][status]
-    dials = "".join(f'<div class="dg"><span class="lip os-gauge"><span class="scr t3 scr-dial">{gauge(value, ghost)}</span></span>'
+    dials = "".join(f'<div class="dg"><span class="lip os-gauge"><span class="scr t3 scr-dial">{gauge(value, sev == "critical" and not old)}</span></span>'
                     f'<span class="pr dg-k os-print" style="{WEAR[f"g{k}"]}">{cap}</span></div>'
-                    for k, (cap, value, ghost) in enumerate(zip(("5H", "7D", "FABLE 7D"), gauges, ghosts)))
+                    for k, (cap, value, sev) in enumerate(zip(("5H", "7D", "FABLE 7D"), gauges, severities)))
     nav = ('<i class="ico"></i>' + "".join(f'<a class="{"on" if name == page else ""}"><b>{i:02d}</b><span>{escape(name)}</span></a>'
                                           for i, name in enumerate(NAV, 1)) + '<i class="ico"></i>')
     cells = [("LINK", f'<b class="live">{word}{thumb() if all_normal else ""}</b>'), ("UPDATED", f"<b>{age} AGO</b>"),
@@ -682,8 +762,9 @@ def overview(variant_id: str, kind: str = "normal") -> str:
     tabs = '<span class="subtabs">' + "".join(f'<b class="{"on" if i == 0 else ""}">{t}</b>' for i, t in enumerate(("ALL", "5H", "7D", "FABLE"))) + "</span>"
     main = f'<div class="d-head"><h1>OVERVIEW</h1>{tabs}{sub}</div><div class="d-grid">{overview_cards(kind)}</div>'
     gauges = {"normal": (27, 21, 4), "severity": (78, 93, 4), "stale": (27, 21, 4)}[kind]
+    severities = tuple(card[-1] for card in samples.LIMIT_CARDS[kind])        # the header's gauges are the three limit cards
     return shell(variant_id, "OVERVIEW", main, status="stale" if stale else "live", age="41 M" if stale else "12 S", gauges=gauges,
-                 ghosts=(kind == "severity", kind == "severity", False))
+                 severities=severities)
 
 
 def day_name(ymd: str) -> str:

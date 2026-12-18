@@ -33,13 +33,20 @@
   --text: var(--stale); --text-bright: var(--stale); --text-dim: var(--stale); --accent: var(--stale); --ok: var(--stale);
   --border: var(--stale); --border-dim: color-mix(in srgb, var(--stale) 55%, #000); --warn: var(--stale); --alert: var(--stale);
   --track: color-mix(in srgb, var(--stale) 12%, #000); }
+/* not live, the screen's contents fade as well, so the grey screen is not as bright and its texture shows through (DESIGN_NOTES 3.7):
+   every word, number, bar, outline and mark, drawn and then laid over the screen at --fade-old. On the dashboard the old readings fade
+   alike: the grey screens' contents, and the old cards on the main screen at --fade-card. Both come from palette.py (FADE,
+   fade_card): the lowest opacity at which every word still stands out 4.5:1 from the brightest pixel behind it (check.py composites
+   the ink as the browser does). Paused keeps its colours and does not fade. */
+.is-stale .scr-in, .is-old :is(.os-gauge, .os-link, .os-age, .fcell:nth-of-type(-n+2)) .scr > * { opacity: var(--fade-old); }
+.c.is-stale { opacity: var(--fade-card); }
 
 /* ---------- The gauge and the marks ---------- */
 /* the arcs and ticks are the symbols #ov-arcs and #ov-ticks (kit.py): border_dim, warn, alert; text_dim, text_bright */
 .gauge .g-needle { stroke: var(--text-bright); stroke-width: 2; }
 .gauge .g-hub { fill: var(--text-bright); }
+/* the faint trefoil on a gauge's face: critical only, as the trefoil means critical and nothing else */
 .gauge .g-ghost { fill: var(--alert); opacity: .16; }
-.w-warning .gauge .g-ghost { fill: var(--warn); }
 .thumb { display: block; flex: none; }
 .thumb { fill: var(--ok); }
 .tri { display: block; flex: none; width: 0; height: 0; border: solid transparent; border-width: 0 3px 5px; border-bottom-color: var(--plate-ink); }
@@ -110,7 +117,7 @@
 .w-band .cell + .cell { border-left: 1px solid var(--border-dim); }
 .w-band .k { height: 11px; font: 600 11px/11px var(--txt); letter-spacing: .06em; color: var(--text-dim); white-space: nowrap; }
 .w-band b { display: flex; align-items: center; height: 11px; font: 600 11px/11px var(--txt); letter-spacing: .04em; color: var(--text); white-space: nowrap; }
-.w-band .thumb { margin: -3px 0 -2px 5px; }
+.w-band .thumb { margin: -3px 0 -2px 8px; }        /* the thumb's ink starts 1 px into its box: 9 px from the word */
 .w-guard.is-holding { align-self: flex-start; height: 13px; margin: -1px 0 -1px -4px; padding: 0 4px; background: var(--alert); color: var(--plate-ink); font-weight: 700; }
 
 /* the hover card: each row has a line for its pace (and a scoped limit's share), then the guard's lines and the legend */
@@ -135,20 +142,26 @@
 .s-item.sev-warning .s-bar .fill { background: var(--warn); }
 .s-item.sev-critical .s-bar { height: 12px; border: 3px double var(--alert); }      /* 1 px line, 1 px gap, 1 px line */
 .s-item.sev-critical .s-bar .fill { background: var(--alert); }
-.s-slot { display: flex; align-items: center; margin-left: auto; }
-.s-chip { display: inline-flex; align-items: center; gap: 2px; height: 14px; padding: 0 4px 0 3px; font: 700 11px/14px var(--txt); letter-spacing: .06em; color: var(--plate-ink); white-space: nowrap; }
-.s-chip.is-warning { background: var(--warn); }
-.s-chip.is-critical { background: var(--alert); }
-/* the outline of old readings is 16 px tall: in 14, the mark of a capital (È, É) touches its top line */
-.s-chip.is-stale { height: 16px; padding: 0 5px; border: 1px solid var(--stale); font-weight: 600; line-height: 14px; color: var(--stale); }
-/* a word too long for the slot gives way: its tracking, then its size; then the plate grows (kit.slot_fit, DESIGN_NOTES 3.11) */
-.s-chip.is-t0 { letter-spacing: 0; }
-.s-chip.is-10 { letter-spacing: 0; font-size: 10px; }
+/* the slot: one box at the right end of the screen, 48 x 16 in English (its width is kit.slot_box's, inline), the same size and
+   place in every state; what it holds is centred in it. A word's tracking follows its last letter too, so the box starts as far in
+   (padding-left: .06em) and the letters themselves stand in the middle */
+.s-slot { flex: none; margin-left: auto; height: 16px; display: flex; align-items: center; justify-content: center; gap: 2px;
+  padding-left: .06em; font: 700 11px/14px var(--txt); letter-spacing: .06em; color: var(--plate-ink); white-space: nowrap; }
+.s-slot.is-thumb { padding-left: 0; }              /* no word, so nothing to balance: the thumb's middle is the box's */
+.s-slot.is-warning { background: var(--warn); }
+.s-slot.is-critical { background: var(--alert); }
+/* old readings: the link's word in the box's 1 px outline (16 px tall: in 14, the mark of a capital, È or É, touches its top line) */
+.s-slot.is-link { border: 1px solid var(--stale); font-weight: 600; color: var(--stale); }
+/* a word too long for the box gives way: its tracking, then its size; then the plate grows, and the box (kit.slot_fit, DESIGN_NOTES 3.11) */
+.s-slot.is-t0 { letter-spacing: 0; padding-left: 0; }
+.s-slot.is-10 { letter-spacing: 0; padding-left: 0; font-size: 10px; }
 .s.is-small .s-main { gap: 6px; padding: 0 5px; border-radius: 4px; }
 .s.is-small .s-k { height: 12px; font-size: 12px; line-height: 12px; }
 .s.is-small .s-v { font-size: 13px; line-height: 13px; }
 .s.is-small .s-bar { width: 20px; height: 7px; }
 .s.is-small .s-item.sev-critical .s-bar { height: 11px; }
+/* the screen is 21 or 19 px tall: the box stands on whole pixels, the odd one below it (as frame.py stands the plate) */
+.s.is-small .s-slot { margin-bottom: 1px; }
 
 /* transparent_bg: the metal goes; each screen keeps a dark lip, the lamp a dark housing, the label a dark backing */
 .is-clear .metal { display: none; }
@@ -192,7 +205,7 @@
 .dg { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 72px; }
 .d-status { display: flex; align-items: center; gap: 14px; }
 .d-linkgrp, .d-agegrp { display: flex; align-items: center; gap: 7px; }
-.d-linkw { display: flex; align-items: center; gap: 6px; font: 600 13px/1 var(--txt); letter-spacing: .1em; color: var(--text); white-space: nowrap; }
+.d-linkw { display: flex; align-items: center; gap: 9px; font: 600 13px/1 var(--txt); letter-spacing: .1em; color: var(--text); white-space: nowrap; }
 .d-agev { font: 600 12px/1 var(--num); color: var(--text); }
 .dash .key { font: 600 11px/1 var(--txt); letter-spacing: .08em; }
 .d-lip { display: flex; min-height: 0; }
@@ -293,7 +306,7 @@
 .fcell b { display: flex; align-items: center; gap: 5px; font: 600 13px/1 var(--num); color: var(--text); white-space: nowrap; }
 .fcell b.live { font: 600 13px/1 var(--txt); letter-spacing: .08em; color: var(--ok); }
 .is-old .fcell b.live { color: var(--stale); }
-.fcell .thumb { margin: -4px 0; }
+.fcell .thumb { margin: -4px 0 -4px 3px; }      /* 8 px of gap and 1 px into its box: 9 px from the word */
 .switch { display: flex; align-items: center; gap: 10px; flex: none; }
 .knob-wrap svg { display: block; }
 .sw-txt { display: flex; flex-direction: column; gap: 5px; }

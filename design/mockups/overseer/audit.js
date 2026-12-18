@@ -12,6 +12,8 @@ const audit = () => {
   const ROOMS = '.scr-in, .prn, .scr, .c';
   // what stays on one line; every run of a widget and a strip does too, but a message or a guard block drawn on two lines
   const SINGLE = 'button, th, td, .c-head, .c-line, .chip, .tag, .m, .d-bar, .d-nav, .d-head, .d-msg, .axis, .duo, .fcell, .nm-stat-v';
+  // a computed colour with no alpha: "rgb(...)", or "color(srgb ...)" without "/ a"
+  const opaque = (c) => c.startsWith('rgb(') || (c.startsWith('color(') && !c.includes('/'));
   const visible = (el) => {
     const cs = getComputedStyle(el), r = el.getBoundingClientRect();
     return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.fontSize !== '0px' && r.width > 0 && r.height > 0;
@@ -56,6 +58,23 @@ const audit = () => {
         if (own.clipPath !== 'none' || own.overflowX !== 'visible') clippers.push(e);
       }
       const lines = new Set(runs.map((ink) => Math.round(ink.box.top))).size;
+      // a faded screen (not live): its contents are drawn, then laid over the screen at the product of their opacities. What
+      // check.py needs to composite the ink as the browser does: that product, the first opaque plate under the text inside the
+      // faded part (or none), and the plateau of the screen it lies on (a .scr, or the .scr before a .scr-in)
+      let fade = 1, plate = null, faded = null;
+      for (let e = el; e && e !== fig; e = e.parentElement) {
+        const own = getComputedStyle(e), op = parseFloat(own.opacity);
+        if (op < 1) { fade *= op; faded = e; }
+      }
+      if (faded) {
+        for (let e = el; e; e = e.parentElement) {
+          const bg = getComputedStyle(e).backgroundColor;
+          if (opaque(bg)) { plate = bg; break; }
+          if (e === faded) break;
+        }
+      }
+      const pane = el.closest('.scr') || el.closest('.scr-in')?.previousElementSibling;
+      const plateau = pane && pane.matches('.scr') ? getComputedStyle(pane).backgroundColor : null;
       for (const ink of runs) {
         // cut: outside its card or its figure, or clipped by a plate (tested where glyphs are, not at the corners of their box)
         const rooms = [root, el.closest(ROOMS)].filter(Boolean).map((e) => e.getBoundingClientRect());
@@ -65,7 +84,7 @@ const audit = () => {
         const clipped = points.filter(([x, y]) => { const hit = document.elementsFromPoint(x, y); return clippers.some((e) => !hit.includes(e)); }).length;
         const name = el.getAttribute('class') || (el.parentElement.getAttribute('class') || '') + ' ' + el.localName;
         texts.push({ words: node.data.trim().slice(0, 60), part: name.trim(), root, ink, over, clipped, lines, single: root.matches('.w, .s') ? !el.closest('.h-guard.is-two, .w-msg.is-two') : !!el.closest(SINGLE),
-          colour: el.namespaceURI.endsWith('svg') ? cs.fill : cs.color, size: parseFloat(cs.fontSize), weight: Number(cs.fontWeight) });
+          colour: el.namespaceURI.endsWith('svg') ? cs.fill : cs.color, size: parseFloat(cs.fontSize), weight: Number(cs.fontWeight), fade, plate, plateau });
       }
     }
     for (let i = 0; i < texts.length; i++) {
@@ -86,14 +105,31 @@ const audit = () => {
           return { label: cell('.w-label'), chip: cell('.w-chip'), reset: cell('.w-reset'), percent: cell('.w-pct'), pace: cell('.h-pace'), share: cell('.h-share') };
         }) };
     });
+    // the slot's box and the thumb's, from the strip's top left corner: one box in every state, the thumb in its middle; and
+    // what else it holds, as ink: the word's glyphs (inks), with the plate's mark beside them (the triangle or the trefoil),
+    // so that check.py can hold the word, or the mark and word together, to the box's middle
+    const place = (el, s) => { const r = el.getBoundingClientRect(), o = s.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.width, r.height]; };
+    const held = (slot, s) => {
+      const o = s.getBoundingClientRect(), cs = getComputedStyle(slot);
+      const parts = [...slot.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()).flatMap((n) => inks(n, slot, cs));
+      const mark = slot.querySelector('.tri, .tref');
+      if (mark) { const r = mark.getBoundingClientRect(); parts.push({ l: r.left, r: r.right, t: r.top, b: r.bottom }); }
+      if (!parts.length) return null;
+      const l = Math.min(...parts.map((p) => p.l)), r = Math.max(...parts.map((p) => p.r));
+      const t = Math.min(...parts.map((p) => p.t)), b = Math.max(...parts.map((p) => p.b));
+      return [l - o.left, t - o.top, r - l, b - t];
+    };
     const strips = [...fig.querySelectorAll('.s')].map((s) => ({ size: [s.offsetWidth, s.offsetHeight],
-      values: [...s.querySelectorAll('.s-v')].map((e) => e.textContent.trim()), mark: s.querySelector('.s-slot').textContent.trim() || (s.querySelector('.s-slot .thumb') ? 'thumb' : '') }));
+      values: [...s.querySelectorAll('.s-v')].map((e) => e.textContent.trim()), mark: s.querySelector('.s-slot').textContent.trim() || (s.querySelector('.s-slot .thumb') ? 'thumb' : ''),
+      slot: place(s.querySelector('.s-slot'), s), thumb: s.querySelector('.s-slot .thumb') ? place(s.querySelector('.s-slot .thumb'), s) : null,
+      held: held(s.querySelector('.s-slot'), s) }));
     const metal = [...fig.querySelectorAll('img.metal')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => ({ name: e.dataset.metal, loaded: e.complete && e.naturalWidth > 0, w: e.offsetWidth, h: e.offsetHeight }));
     const narrow = [];
     const main = fig.querySelector('.d-main');
     const spill = main ? main.scrollHeight - main.clientHeight : 0;          // a page taller than its window
     out[fig.id] = { size: [fig.offsetWidth, fig.offsetHeight], overlaps, widgets, strips, metal, narrow, spill,
       texts: texts.map((t) => ({ words: t.words, part: t.part, colour: t.colour, size: t.size, weight: t.weight, over: t.over, clipped: t.clipped, lines: t.lines, single: t.single,
+        fade: t.fade, plate: t.plate, plateau: t.plateau,
         box: [t.ink.l - zero.left, t.ink.t - zero.top, t.ink.r - zero.left, t.ink.b - zero.top] })) };
   }
   return { ids: [...document.querySelectorAll('[id]')].map((e) => e.id), figures: out };

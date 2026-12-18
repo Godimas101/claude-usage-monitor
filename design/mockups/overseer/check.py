@@ -5,11 +5,13 @@
     python design/mockups/overseer/check.py --all            print every failure, not the first eight
 
 Every required figure exists; no text is cut, wraps where it must not, or lies on other text (measured in the browser); the widgets,
-hover cards and strips say what their model says, at the sizes DESIGN_NOTES.md gives (the strips of the languages board too); every
-text stands out from what is behind it (4.5:1, 3:1 from 24 px); the palette's 239 rules hold (check_palette.py), and its screen_hi is
-the brightest point the screens draw; the tray's states differ enough, and so do the strip's (the app's rule for both); and the frame
-is the approved one: its folder is as git has it, and every picture of the metal is frame.py's own, to the pixel. Exit code 1 when a
-check fails.
+hover cards and strips say what their model says, at the sizes DESIGN_NOTES.md gives (the strips of the languages board too), and the
+strip's slot is one box in every state, on whole pixels, with the thumb, the word, or a plate's mark and word in its middle (across,
+within half a pixel); every text stands out from what is behind it
+(4.5:1, 3:1 from 24 px), a faded one composited as the browser draws it; the palette's 239 rules hold (check_palette.py), and its
+screen_hi is the brightest point the screens draw; the trefoil marks critical alone; the tray's states differ enough at any percent,
+and so do the strip's (the app's rule for both); and the frame is the approved one: its folder is as git has it, and every picture of
+the metal is frame.py's own, to the pixel. Exit code 1 when a check fails.
 """
 from __future__ import annotations
 
@@ -47,22 +49,62 @@ def node(script: str, *args: object) -> None:
 
 # ── The tray ─────────────────────────────────────────────────────────────────
 
+LINK_STATES = ("live", "paused", "stale", "offline", "limited")       # the app's five (tests/test_skin_states.py)
+TRAY_LEAST: dict[int, tuple[int, str]] = {}                           # the closest pair at each size, for the notes
+
+
 def trays(vid: str) -> list[str]:
-    """What is wrong with the tray icons: their size, half clear pixels, two link states that look too alike."""
+    """What is wrong with the tray icons: their size, half clear pixels, two link states that look too alike. Every state is
+    drawn at its sample's percent and at each of samples.TRAY_PERCENTS, since the bolt's fill is the percent: any two of the five
+    link states, at any two of those percents, differ by max(8, size² / 32) pixels, as tests/test_skin_states.py counts them."""
     bad = []
     for size in samples.TRAY_SIZES:
-        icons = {state: kit.tray_icon(vid, state, size) for state in samples.TRAY_STATES}
-        for state, icon in icons.items():
+        percents = (None, *samples.TRAY_PERCENTS)                     # None: the state's sample percent
+        icons = {(state, p): kit.tray_icon(vid, state, size, p) for state in samples.TRAY_STATES for p in percents}
+        for (state, p), icon in icons.items():
+            at = f"{state} at {size} px, {'its sample' if p is None else f'{p}%'}"
             if icon.size != (size, size) or icon.mode != "RGBA":
-                bad.append(f"{state} at {size}: {icon.mode} {icon.size}, not a {size} px RGBA image")
+                bad.append(f"{at}: {icon.mode} {icon.size}, not a {size} px RGBA image")
             elif set(icon.getchannel("A").tobytes()) - {0, 255}:
-                bad.append(f"{state} at {size}: a half clear pixel (alpha is 0 or 255)")
-        pairs = [*itertools.combinations(("live", "paused", "stale", "offline", "limited"), 2),
-                 *(("thumb", other) for other in ("paused", "stale", "offline", "limited"))]          # candidate B's live state
-        for a, b in pairs:
-            pixels = tray.differing(icons[a], icons[b])
+                bad.append(f"{at}: a half clear pixel (alpha is 0 or 255)")
+        for (a, pa), (b, pb) in itertools.combinations([key for key in icons if key[0] in LINK_STATES], 2):
+            if a == b:
+                continue
+            pixels = tray.differing(icons[a, pa], icons[b, pb])
+            if size not in TRAY_LEAST or pixels < TRAY_LEAST[size][0]:
+                TRAY_LEAST[size] = (pixels, f"{a} {'sample' if pa is None else f'{pa}%'} / {b} {'sample' if pb is None else f'{pb}%'}")
             if pixels < tray.least_difference(size):
-                bad.append(f"at {size} px: {a} and {b} differ by {pixels} pixels, under {tray.least_difference(size)}")
+                bad.append(f"at {size} px: {a} ({pa}) and {b} ({pb}) differ by {pixels} pixels, under {tray.least_difference(size)}")
+    return bad
+
+
+# ── The trefoil means critical, and nothing else (Chris, 2026-12-18) ─────────
+
+def trefoils(vid: str) -> list[str]:
+    """Where a figure shows the trefoil (on a plate, or faint on a gauge), something on it is critical; where nothing is, it
+    shows none. A grey widget keeps an old critical row's word and its trefoil, in grey; a grey strip shows the link's word."""
+    bad = []
+    uses = lambda html: html.count('href="#ov-trefoil"')            # noqa: E731
+    for name in samples.WIDGET_STATES:
+        model = samples.model(name)
+        want = any(kit.severity(model, row) == "critical" for row in model.rows)
+        if bool(uses(kit.widget(model))) != want:
+            bad.append(f"the widget {name}: {uses(kit.widget(model))} trefoils, and {'a' if want else 'no'} critical row")
+    for name in samples.HOVER_STATES:
+        model = samples.model(name)
+        want = any(kit.severity(model, row) == "critical" for row in model.rows)
+        if bool(uses(kit.widget(model, hover=True))) != want:
+            bad.append(f"the hover card {name}: {uses(kit.widget(model, hover=True))} trefoils, and {'a' if want else 'no'} critical row")
+    for name, state in samples.STRIP_STATES.items():
+        model = samples.model(state)
+        want = not model.stale and kit.worst(model) == "critical"
+        if bool(uses(kit.strip_mark(model))) != want:
+            bad.append(f"the strip {name}: a trefoil {'missing' if want else 'where nothing is critical'}")
+    for kind in ("normal", "severity", "stale"):
+        html, cards = kit.overview(vid, kind), samples.LIMIT_CARDS[kind]
+        want = sum(card[-1] == "critical" for card in cards) * (2 if kind != "stale" else 1)     # its card's plate and its gauge
+        if uses(html) != want:
+            bad.append(f"the overview {kind}: {uses(html)} trefoils, not {want} (one per critical card, one per critical gauge)")
     return bad
 
 
@@ -99,20 +141,27 @@ SCREENS = (("widget", 280, 179, 179, 3), ("hover", 280, 254, 254, 3), ("strip", 
            ("peak", 116, 30, 30, 2), ("dial", 60, 48, 48, 2), ("cell", 230, 22, 22, 2), ("dash", 1162, 598, 600, 8))
 
 
-def brightest(vid: str, folder: Path) -> tuple[list[str], str]:
-    """(what is wrong, what was found): screen_hi, the point the palette checks words against, is at least as bright as any
-    pixel the screens draw. Rocket's and Boy's screen_hi were once taken from a page that had lost the grain."""
+def brightest(vid: str, folder: Path) -> tuple[list[str], str, dict[str, str]]:
+    """(what is wrong, what was found, each plateau's brightest point): screen_hi, the point the palette checks words against, is
+    at least as bright as any pixel the screens draw. Rocket's and Boy's screen_hi were once taken from a page that had lost the
+    grain. The grey screen of a surface that is not live is drawn too: its brightest pixel is what a faded word must stand out
+    from (texts)."""
     page = folder / "screens.html"
-    body = "".join(f'<div class="v-{vid}" style="display:inline-block;padding:4px"><i id="{vid}-scr-{name}" data-fig class="scr t3" '
-                   f'style="display:block;width:{w}px;height:{h}px;--h:{css_h};--p:{pitch}"></i></div>' for name, w, h, css_h, pitch in SCREENS)
+    body = "".join(f'<div class="{cls}" style="display:inline-block;padding:4px"><i id="{vid}-scr-{name}{tail}" data-fig class="scr t3" '
+                   f'style="display:block;width:{w}px;height:{h}px;--h:{css_h};--p:{pitch}"></i></div>'
+                   for tail, cls in (("", f"v-{vid}"), ("-stale", f"v-{vid} is-stale")) for name, w, h, css_h, pitch in SCREENS)
     page.write_text(f'<!doctype html><html><head><meta charset="utf-8"><style>{build.sheet((vid,), folder)}</style></head>'
                     f'<body style="background:#000">{body}</body></html>', encoding="utf-8")
     node("shoot.js", page, folder / "screens")
-    found = max((hexed(pixel) for name, *_size in SCREENS for pixel in Image.open(folder / "screens" / f"{vid}-scr-{name}.png").convert("RGB").getdata()),
-                key=relative_luminance)
+
+    def top(tail: str) -> str:
+        return max((hexed(pixel) for name, *_size in SCREENS
+                    for pixel in Image.open(folder / "screens" / f"{vid}-scr-{name}{tail}.png").convert("RGB").getdata()), key=relative_luminance)
+    found, grey = top(""), top("-stale")
     recorded = palette.colours(vid)["screen_hi"]
     bad = [] if relative_luminance(found) <= relative_luminance(recorded) else [f"the screens reach {found}, brighter than screen_hi {recorded}"]
-    return bad, f"the brightest screen pixel is {found}, screen_hi {recorded}"
+    points = {palette.colours(vid)["screen_plateau"].lower(): recorded, palette.stale_plateau(vid).lower(): grey}
+    return bad, f"the brightest screen pixel is {found}, screen_hi {recorded}; a grey screen's (not live) is {grey}", points
 
 
 # ── What the browser drew ────────────────────────────────────────────────────
@@ -147,8 +196,42 @@ def behind(picture: Image.Image, box: list[float]) -> list[str]:
 LOWEST: dict[str, tuple[float, str]] = {}      # the lowest contrast of each kind of text, for the notes
 
 
-def texts(audit: dict, folder: Path) -> list[list[str]]:
-    """(cut, lying on other text, too faint), one line each."""
+def channels(colour: str) -> list[int]:
+    return list(bytes.fromhex(colour[1:7]))
+
+
+def over(top: str, under: str, part: float) -> str:
+    """``part`` of one colour laid over another, as the browser composites (in sRGB, to whole values)."""
+    return hexed([a * part + b * (1 - part) for a, b in zip(channels(top), channels(under))])
+
+
+def unmix(seen: str, plate: str, part: float) -> str:
+    """What lies under a faded plate, from what is seen: ``seen`` is ``part`` of ``plate`` over it."""
+    return seen if part >= 1 else hexed([(c - part * p) / (1 - part) for c, p in zip(channels(seen), channels(plate))])
+
+
+def inks(text: dict, backs: list[str], points: dict[str, str]) -> list[tuple[str, str]]:
+    """(the ink as the browser draws it, what lies behind it), for each colour behind a run of text. A text in a faded part of a
+    screen (not live, overseer.css --fade) is drawn first on its plate, if it has one, then laid over the screen at the fade, so
+    its ink is composited, not read from CSS: over each pixel behind it, and over the screen's plateau and its brightest point
+    (``points``, by plateau). An ink with its own alpha is composited over what is behind it."""
+    ink, alpha = ink_of(text["colour"])
+    fade = text.get("fade", 1.0)
+    plate = ink_of(text["plate"])[0] if text.get("plate") and fade < 1 else None
+
+    def drawn(under: str) -> tuple[str, str]:
+        if plate:
+            return over(over(ink, plate, alpha), under, fade), over(plate, under, fade)
+        return over(ink, under, alpha * fade), under
+    pairs = [(drawn(unmix(back, plate, fade) if plate else back)[0], back) for back in backs]
+    if fade < 1 and text.get("plateau"):
+        plateau = ink_of(text["plateau"])[0]
+        pairs += [drawn(under) for under in (plateau, points.get(plateau)) if under]
+    return pairs
+
+
+def texts(audit: dict, folder: Path, points: dict[str, str]) -> list[list[str]]:
+    """(cut, lying on other text, too faint), one line each. ``points``: each screen plateau's brightest point (brightest)."""
     cut, laid, faint = [], [], []
     for fig, found in audit["figures"].items():
         picture = Image.open(folder / f"{fig}.png").convert("RGB") if found["texts"] else None
@@ -161,17 +244,23 @@ def texts(audit: dict, folder: Path) -> list[list[str]]:
             elif text["single"] and text["lines"] > 1:
                 cut.append(f"{name} wraps")
             floor = LARGE if text["size"] >= 24 or (text["size"] >= 18.66 and text["weight"] >= 700) else TEXT
-            ink, alpha = ink_of(text["colour"])
-            ratio, back = min(((contrast_ratio(ink, colour), colour) for colour in behind(picture, text["box"])), default=(21.0, ""))
+            _ink, alpha = ink_of(text["colour"])
+            ratio, back, ink = min(((contrast_ratio(seen, colour), colour, seen) for seen, colour in inks(text, behind(picture, text["box"]), points)),
+                                   default=(21.0, "", _ink))
             if alpha < 0.85 or ratio < floor:              # the floor itself, no slack
                 faint.append(f"{name}: {ink} on {back} is {ratio:.3f}:1, under {floor}")
-            kind = "printed on the metal" if re.search(r"\b(prn|os-print|pr)\b", text["part"]) else "on a screen or a plate"
+            kind = ("printed on the metal" if re.search(r"\b(prn|os-print|pr)\b", text["part"])
+                    else f"faded, not live (fade {text['fade']:.2f})" if text.get("fade", 1.0) < 1 else "on a screen or a plate")
             if ratio < LOWEST.get(kind, (99.0, ""))[0]:
                 LOWEST[kind] = (ratio, f"{name}, {ink} on {back}")
         if found["spill"] > 2:
             cut.append(f"#{fig}: the page is {found['spill']} px taller than its window")
         laid += [f"#{fig}: .{a} lies on .{b} ({w} x {h} px)" for a, b, w, h in found["overlaps"]]
     return [list(dict.fromkeys(lines)) for lines in (cut, laid, faint)]
+
+
+SLOT_SLACK = 0.5                               # px: how far the slot's word, or mark and word, may stand from its middle
+SLOT_WORST: dict[str, tuple[float, str]] = {}  # the farthest, by language, for the notes
 
 
 def words(vid: str, audit: dict) -> tuple[list[str], list[str]]:
@@ -224,6 +313,7 @@ def words(vid: str, audit: dict) -> tuple[list[str], list[str]]:
               for bar in samples.STRIP_HEIGHTS for tone in samples.TASKBARS]
     strips += [(f"{vid}-lang-{lang}-{build.slug(state)}-{bar}", state, bar, lang) for lang in kit.LANGS for state in build.LANG_STATES
                for bar in build.LANG_BARS]
+    slots: dict[tuple[int, str, str], set[tuple[float, ...]]] = {}
     for fig, state, bar, lang in strips:
         model, found = samples.model(state), audit["figures"].get(fig, {}).get("strips", [])
         if len(found) != 1:
@@ -238,6 +328,27 @@ def words(vid: str, audit: dict) -> tuple[list[str], list[str]]:
         wanted = "thumb" if 'class="thumb"' in mark else re.sub(r"<[^>]+>", "", mark)
         if drawn["mark"] != wanted:
             bad.append(f"#{fig}: the mark is {drawn['mark']!r}, not {wanted!r}")
+        # the slot is one box, the same size and place in every state of a height and language, and the thumb stands in its middle
+        box = [round(v, 2) for v in drawn["slot"]]
+        if box[2:] != [kit.slot_box(bar, lang), kit.SLOT_HEIGHT]:
+            bad.append(f"#{fig}: the slot is {box[2]} x {box[3]} px, not {kit.slot_box(bar, lang)} x {kit.SLOT_HEIGHT}")
+        if any(v != int(v) for v in box[:2]):
+            bad.append(f"#{fig}: the slot stands at {box[0]}, {box[1]}, not on whole pixels")
+        slots.setdefault((bar, lang, fig.rsplit("-", 1)[-1] if lang == "en" else ""), set()).add(tuple(box))
+        if drawn["thumb"]:
+            x, y, w, h = drawn["thumb"]
+            if (round(x + w / 2 - box[0] - box[2] / 2, 2), round(y + h / 2 - box[1] - box[3] / 2, 2)) != (0, 0):
+                bad.append(f"#{fig}: the thumb's middle is not the slot's ({drawn['thumb']} in {box})")
+        # a word, or a plate's mark and word together, stands in the box's middle across (Chris's answer 2): its ink, measured
+        if drawn.get("held"):
+            x, _y, w, _h = drawn["held"]
+            off = x + w / 2 - box[0] - box[2] / 2
+            if abs(off) > SLOT_SLACK:
+                bad.append(f"#{fig}: {drawn['mark']!r} stands {off:+.2f} px from the slot's middle, more than {SLOT_SLACK}")
+            if abs(off) > abs(SLOT_WORST.get(lang, (0.0, ""))[0]):
+                SLOT_WORST[lang] = (off, f"#{fig} {drawn['mark']!r}")
+    bad += [f"the slot moves or changes size between states at {bar} px{f' ({lang})' if lang != 'en' else ''}: {sorted(boxes)}"
+            for (bar, lang, _tone), boxes in slots.items() if len(boxes) > 1]
     return bad, left_out
 
 
@@ -278,17 +389,24 @@ def check(vid: str, folder: Path, show: int) -> bool:
     node("audit.js", page, folder)
     audit = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
     have = set(audit["ids"])
-    cut, laid, faint = texts(audit, folder)
+    too_bright, light, points = brightest(vid, folder)
+    cut, laid, faint = texts(audit, folder, points)
     wrong, left_out = words(vid, audit)
     unchanged, compared = frame_unchanged(audit)
-    too_bright, light = brightest(vid, folder)
     results = [("every figure is there", [f"#{fig} is missing" for fig in build.required(vid) if fig not in have] + audit["problems"]),
                ("no text is cut", cut), ("no text lies on other text", laid), ("the words, numbers and sizes are the model's", wrong),
                ("every text stands out from what is behind it", faint), ("the palette's rules hold", check_palette.failures() + too_bright),
+               ("the trefoil marks critical alone", trefoils(vid)),
                ("the tray's states differ", trays(vid)), ("the strip's link states differ", strips_apart(vid, page, folder)),
                ("the frame is the approved one", unchanged)]
     notes = [f"{', '.join(compared)}", light] + [f"lowest contrast {kind}: {ratio:.3f}:1 ({where})" for kind, (ratio, where) in sorted(LOWEST.items())]
+    notes.append("the tray's closest link states: " + "; ".join(f"{size} px {pixels} ({pair}), floor {tray.least_difference(size)}"
+                                                         for size, (pixels, pair) in sorted(TRAY_LEAST.items())))
+    notes.append("the slot's word, or mark and word, farthest from its middle across: "
+                 + "; ".join(f"{lang} {off:+.2f} px ({where})" for lang, (off, where) in sorted(SLOT_WORST.items())))
     LOWEST.clear()
+    TRAY_LEAST.clear()
+    SLOT_WORST.clear()
     if left_out:
         notes.append(f"{len(left_out)} facts of the model are not shown: " + ("; ".join(left_out) if show > 99 else f"{left_out[0]} ..."))
     print(f"\n== {palette.variant(vid).name}  ({len(audit['figures'])} figures, {time.monotonic() - began:.0f} s)")
