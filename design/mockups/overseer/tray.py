@@ -20,7 +20,7 @@ READING_LINKS = ("live", "paused")     # the links whose reading keeps its colou
 
 
 def colours(variant: str, link: str, severity: str = "normal") -> dict[str, str]:
-    """A variant's colours, plus "sev": what the bolt is drawn in. Live and paused draw the reading in its severity's colour
+    """A variant's colours, plus "sev": what the bolt, or paused's pause icon, is drawn in. Live and paused draw in the reading's colour
     (ok, warn or alert: a paused warning stays warn, Chris, 2026-12-18); the links that are not live are grey (stale, offline,
     limited, no_reading), whatever the reading."""
     roles = palette.colours(variant)

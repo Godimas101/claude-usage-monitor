@@ -119,6 +119,16 @@ const audit = () => {
       const t = Math.min(...parts.map((p) => p.t)), b = Math.max(...parts.map((p) => p.b));
       return [l - o.left, t - o.top, r - l, b - t];
     };
+    // every lamp, in the innermost figure that holds it: its kind, how the browser paints its disc (the fill and a gradient's
+    // colours; the ring), and the severity plates its own surface shows (the strip's slot, the rows' chips, the limit cards')
+    const lamps = [...fig.querySelectorAll(ROOTS)].filter((r) => r.closest('[data-fig]') === fig).map((r) => {
+      const el = r.querySelector('.lamp, .os-lamp'), cs = getComputedStyle(el, el.matches('.os-lamp') ? '::after' : '::before');
+      return { surface: r.matches('.dash') ? 'dashboard' : r.matches('.s') ? 'strip' : r.matches('.is-hover') ? 'hover' : 'widget',
+        kind: el.className, fill: [cs.backgroundColor, ...(cs.backgroundImage.match(/rgba?\([^)]*\)|color\([^)]*\)/g) ?? [])],
+        ring: parseFloat(cs.borderTopWidth) > 0 ? [cs.borderTopColor] : [],
+        plates: [...r.querySelectorAll('.s-slot, .w-chip, .c-sev-in')].filter((e) => /\bis-(warning|critical)\b/.test(e.className) && visible(e))
+          .map((e) => ({ kind: e.className, colour: getComputedStyle(e).backgroundColor })) };
+    });
     const strips = [...fig.querySelectorAll('.s')].map((s) => ({ size: [s.offsetWidth, s.offsetHeight],
       values: [...s.querySelectorAll('.s-v')].map((e) => e.textContent.trim()), mark: s.querySelector('.s-slot').textContent.trim() || (s.querySelector('.s-slot .thumb') ? 'thumb' : ''),
       slot: place(s.querySelector('.s-slot'), s), thumb: s.querySelector('.s-slot .thumb') ? place(s.querySelector('.s-slot .thumb'), s) : null,
@@ -127,7 +137,7 @@ const audit = () => {
     const narrow = [];
     const main = fig.querySelector('.d-main');
     const spill = main ? main.scrollHeight - main.clientHeight : 0;          // a page taller than its window
-    out[fig.id] = { size: [fig.offsetWidth, fig.offsetHeight], overlaps, widgets, strips, metal, narrow, spill,
+    out[fig.id] = { size: [fig.offsetWidth, fig.offsetHeight], overlaps, widgets, strips, lamps, metal, narrow, spill,
       texts: texts.map((t) => ({ words: t.words, part: t.part, colour: t.colour, size: t.size, weight: t.weight, over: t.over, clipped: t.clipped, lines: t.lines, single: t.single,
         fade: t.fade, plate: t.plate, plateau: t.plateau,
         box: [t.ink.l - zero.left, t.ink.t - zero.top, t.ink.r - zero.left, t.ink.b - zero.top] })) };

@@ -65,11 +65,14 @@
   letter-spacing: .12em; mask-image: var(--os-print-wear); mask-size: 512px 64px; mask-position: var(--wear, 0 0); }
 .h-title { font-size: 10px; }
 
-/* the lamp: lit 1 px inside the frame's hole */
+/* the lamp: lit 1 px inside the frame's hole; live or paused, in its reading's plate colour (kit.plate_of, lamp_tone) */
+.lamp { --lit: var(--ok); }
+.lamp.is-warn { --lit: var(--warn); }
+.lamp.is-alert { --lit: var(--alert); }
 .lamp::before, .lamp::after { content: ""; position: absolute; }
 .lamp::before { inset: 1px; border-radius: 50%; }
-.lamp-live::before { background: var(--ok); }
-.lamp-paused::before { background: linear-gradient(90deg, var(--ok) 0 calc(50% - 1px), transparent 0 calc(50% + 1px), var(--ok) 0); }
+.lamp-live::before { background: var(--lit); }
+.lamp-paused::before { background: linear-gradient(90deg, var(--lit) 0 calc(50% - 1px), transparent 0 calc(50% + 1px), var(--lit) 0); }
 :is(.lamp-stale, .lamp-loading, .lamp-offline)::before { border: 1.5px solid var(--stale); }
 .lamp-offline::after { left: 1.5px; right: 1.5px; top: 4.25px; height: 1.5px; background: var(--stale); }
 .lamp-limited::before { border: 1px solid var(--stale); background: linear-gradient(transparent 50%, var(--stale) 0); }
@@ -196,6 +199,12 @@
 .d-tick.d-on { stroke: var(--ok); }          /* the variant's lit tone: 4.31:1 or more on the frame (check_palette) */
 .d-point { stroke: var(--c-print); stroke-width: 2.5; stroke-linecap: round; transform-origin: 20px 20px; transform: rotate(calc(var(--turn, 0) * 60deg)); }
 .dash .os-lamp.is-hollow::after { background: transparent; border: 2px solid var(--stale); }
+/* lit as every lamp is (kit.plate_of, lamp_tone); paused the disc with a 2 px gap down its middle, as the widget's */
+.dash .os-lamp { --lit: var(--ok); }
+.dash .os-lamp.is-warn { --lit: var(--warn); }
+.dash .os-lamp.is-alert { --lit: var(--alert); }
+.dash .os-lamp:is(.is-warn, .is-alert)::after { background: var(--lit); }
+.dash .os-lamp.is-paused::after { background: linear-gradient(90deg, var(--lit) 0 calc(50% - 1px), transparent 0 calc(50% + 1px), var(--lit) 0); }
 
 .d-bar { display: flex; align-items: center; gap: 20px; padding: 0 4px 6px; }
 .d-brand { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }

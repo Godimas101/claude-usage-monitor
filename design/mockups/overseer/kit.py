@@ -7,12 +7,14 @@ of the metal are the ones frame.py draws, at 1x and 2x (build.py writes them to 
 
 Classes:
   widget     .w .w-<worst severity or stale> .st-<status> .is-stale .is-armed .is-holding; .w-peak, .w-main (screens);
-             .w-row .sev-<severity> .sel .is-over .is-empty; .w-band (LINK, UPDATED, PLAN or GUARD); .lamp .lamp-<kind>
+             .w-row .sev-<severity> .sel .is-over .is-empty; .w-band (LINK, UPDATED, PLAN or GUARD); .lamp .lamp-<kind> .is-warn
+             .is-alert (a live or paused lamp lit in its reading's plate colour: plate_of, lamp_tone)
   hover      .w.is-hover with .h-row (a row and its .h-info), .h-guard, .h-legend
   strip      .s .s-<lamp> .is-stale .is-holding; .s-item .sev-<severity>; .s-slot, one box in every state, with what it holds:
              .is-thumb, .is-warning, .is-critical, or .is-link (STALE, NO LINK or WAIT in its outline); .is-t0 .is-10 (a word that
-             gave way)
-  dashboard  .dash .is-old .is-page; the frame's .os-* hooks; .c (a card) .c-limit .sev-<severity> .is-stale
+             gave way); .lamp .is-warn .is-alert, as the widget's
+  dashboard  .dash .is-old .is-page; the frame's .os-* hooks; .os-lamp .is-hollow .is-paused .is-warn .is-alert; .c (a card) .c-limit
+             .sev-<severity> .is-stale
 """
 from __future__ import annotations
 
@@ -22,7 +24,7 @@ import sys
 from datetime import date, datetime
 from html import escape
 from pathlib import Path
-from typing import Sequence
+from typing import Iterable, Sequence
 
 from PIL import ImageFont
 
@@ -281,10 +283,30 @@ def screen(b: fr.Box, h: int, pitch: int, inner: str, name: str) -> str:
             f'<div class="scr-in {name}" style="{box(b)}">{inner}</div>')
 
 
-def lamp(b: fr.Box, kind: str, holding: bool = False) -> str:
+LAMP_TONE = {"warning": "warn", "critical": "alert"}     # a lit lamp's colour with each plate (plate_of); ok with none
+
+
+def plate_of(severities: Iterable[str], old: bool) -> str | None:
+    """The one rule for the plate a reading shows and the colour every lamp lights in (Chris, 2026-12-18): the worst severity's
+    plate, warning or critical, or None when every limit is normal or the readings are old (not live: the strip's slot shows the
+    link's word instead). The strip's slot draws that plate, and every lamp lights in its colour, the strip's, the widget's, the
+    hover card's and the dashboard's (lamp_tone), so no lamp can disagree with another lamp or with the plates."""
+    sev = max(severities, key=("normal", "warning", "critical").index, default="normal")
+    return None if old or sev == "normal" else sev
+
+
+def lamp_tone(kind: str, plate: str | None) -> str | None:
+    """The class that lights a live or paused lamp in its reading's plate colour, is-warn or is-alert; None with no plate (the
+    lamp stays ok) or for a lamp that is not live (it keeps its stale shape and colour)."""
+    return f"is-{LAMP_TONE[plate]}" if plate and kind in ("live", "paused") else None
+
+
+def lamp(b: fr.Box, kind: str, holding: bool = False, plate: str | None = None) -> str:
     """The link lamp in the frame's hole: lit 1 px inside it. live a disc in ok; paused a disc with a gap down its middle;
-    stale, no sign-in and loading a hollow ring; offline the ring with a bar across its lower half; limited the lower half lit."""
-    return f'<span class="{cls("lamp", f"lamp-{kind}", holding and "is-holding")}" style="{box(b)}"></span>'
+    stale, no sign-in and loading a hollow ring; offline the ring with a bar across its lower half; limited the lower half lit.
+    ``plate``: the plate its reading shows (reading_plate), and a live or paused lamp lights in that plate's colour, warn or
+    alert, instead of ok (lamp_tone; Chris, 2026-12-18). The strip, the widget and the hover card all pass it."""
+    return f'<span class="{cls("lamp", f"lamp-{kind}", lamp_tone(kind, plate), holding and "is-holding")}" style="{box(b)}"></span>'
 
 
 # ── Floating widget and hover card ───────────────────────────────────────────
@@ -438,7 +460,7 @@ def widget(model: WidgetModel, *, hover: bool = False, options: Sequence[str] = 
         main = (msg_html + f'<div class="w-rows">{rows}</div>' + guard_html
                 + f'<div class="h-legend"><i></i>{escape(WORDS["legend"])}</div>' + band(model, lang))
         body = (screen(f.screens["main"], f.screens["main"].size[1], 3, main, "w-main")
-                + metal("hover", f.size) + lamp(f.lamp, model.lamp)
+                + metal("hover", f.size) + lamp(f.lamp, model.lamp, plate=reading_plate(model))
                 + printed(f"[{WORDS['title']}]", f.label, "h-title", "-80px -12px"))
     else:
         h = widget_height(len(model.rows), lines)
@@ -449,7 +471,7 @@ def widget(model: WidgetModel, *, hover: bool = False, options: Sequence[str] = 
                      f'{f"{whole(peak)}%" if peak is not None else "--"}</span>')
         main = msg_html + f'<div class="w-rows">{rows}</div>' + band(model, lang)
         body = (screen(f.screens["peak"], 30, 2, peak_html, "w-peak") + screen(f.screens["main"], f.screens["main"].size[1], 3, main, "w-main")
-                + metal("widget", f.size) + lamp(f.lamp, model.lamp)
+                + metal("widget", f.size) + lamp(f.lamp, model.lamp, plate=reading_plate(model))
                 + printed(f"[{WORDS['title']}]", f.label, "w-title"))
     return f'<div class="{names}" style="height:{h}px" data-h="{h}">{body}</div>'
 
@@ -464,27 +486,32 @@ def strip_item(model: WidgetModel, row: Row, key: str) -> str:
             f'<span class="s-bar"><i class="fill" style="width:{fill:.4g}%"></i></span></span>')
 
 
+def reading_plate(model: WidgetModel) -> str | None:
+    """The plate a model's reading shows (plate_of): warning or critical, or None. The strip's slot draws it, and the strip's, the
+    widget's and the hover card's lamps light in its colour, so they cannot disagree (Chris, 2026-12-18)."""
+    return plate_of((severity(model, row) for row in model.rows), model.stale)
+
+
 def strip_mark(model: WidgetModel, bar: int = 48, lang: str = "en") -> str:
     """The strip's slot: one box (slot_box x 16 px) at the right end of the screen, the same size and place in every state, and
     its one mark centred in it. Old readings: the link's word in the box's 1 px outline, STALE, NO LINK or WAIT, so the three kinds
-    the lamp draws differ on the strip too. Else the worst severity's plate, filling the box, its mark and word centred together;
-    or the thumb, alone, when every limit is normal. No reading at all (no sign-in, loading): the box is empty and unseen, the lamp
-    says it. A word too long for the box gives way (slot_fit)."""
+    the lamp draws differ on the strip too. Else the worst severity's plate (reading_plate), filling the box, its mark and word centred
+    together; or the thumb, alone, when every limit is normal. No reading at all (no sign-in, loading): the box is empty and
+    unseen, the lamp says it. A word too long for the box gives way (slot_fit)."""
     short, box = words(lang)["short"], slot_box(bar, lang)
     names, inner = "", ""
+    plate = reading_plate(model)
     if model.stale:
         if any(row.percent is not None for row in model.rows):
             kind = samples.status_key(model) if samples.status_key(model) in short else "stale"
             step, _need = slot_fit(short[kind], kind, box)
             names, inner = cls("is-link", kind != "stale" and f"is-{kind.replace(chr(95), chr(45))}", step), escape(short[kind])
-    else:
-        sev = worst(model)
-        if sev != "normal":
-            step, _need = slot_fit(short[sev], sev, box)
-            mark = '<i class="tri"></i>' if sev == "warning" else trefoil(10, "tref")
-            names, inner = cls(f"is-{sev}", step), mark + escape(short[sev])
-        elif samples.status_key(model) == "live":
-            names, inner = "is-thumb", thumb()
+    elif plate:
+        step, _need = slot_fit(short[plate], plate, box)
+        mark = '<i class="tri"></i>' if plate == "warning" else trefoil(10, "tref")
+        names, inner = cls(f"is-{plate}", step), mark + escape(short[plate])
+    elif samples.status_key(model) == "live":
+        names, inner = "is-thumb", thumb()
     return f'<span class="{cls("s-slot", names)}" style="width:{box}px">{inner}</span>'
 
 
@@ -498,7 +525,8 @@ def strip(model: WidgetModel, bar: int, *, options: Sequence[str] = (), lang: st
     keys = words(lang)["keys"]
     inner = strip_item(model, model.rows[0], keys[0]) + strip_item(model, model.rows[1], keys[1]) + strip_mark(model, bar, lang)
     return (f'<div class="{names}" style="width:{f.size[0]}px;height:{f.size[1]}px">'
-            + screen(b, b.size[1], 2, inner, "s-main") + metal("strip", f.size) + lamp(f.lamp, model.lamp, holding) + "</div>")
+            + screen(b, b.size[1], 2, inner, "s-main") + metal("strip", f.size) + lamp(f.lamp, model.lamp, holding, reading_plate(model))
+            + "</div>")
 
 
 def taskbar(model: WidgetModel, tone: str, bar: int, *, fig: str = "", options: Sequence[str] = (), lang: str = "en") -> str:
@@ -511,7 +539,8 @@ def taskbar(model: WidgetModel, tone: str, bar: int, *, fig: str = "", options: 
 # Drawn per size on whole pixels and never scaled (DESIGN_NOTES.md 11). By size: the plate's corner cut; the bolt, drawn by hand
 # ("#" is the bolt: the upper limb and the step row by row, the lower limb the upper one turned half round; the narrow, tall bolt
 # Chris chose on 2026-12-18: 16 px 8 x 12, 20 px 10 x 14, 24 px 16 x 20, 32 px 18 x 24, about 0.7 to 0.8 as wide as tall); the
-# corner sign's glyph (its upper left pixel, its side); the no-link line's width.
+# pause icon that stands in the bolt's place while paused; the corner sign's glyph, the hourglass of rate limited (its upper left
+# pixel, its side); the no-link line's width.
 TRAY_CUT = {16: (2, 1), 20: (2, 1), 24: (3, 1), 32: (4, 2, 1)}
 BOLT = {
     16: ("................",
@@ -607,9 +636,105 @@ BOLT = {
          "................................",
          "................................"),
 }
+# Paused shows no bolt: a pause icon alone on the plate, drawn by hand for each size (Chris, 2026-12-18: the bolt with a pause sign
+# in its corner was too hard to read). Two upright bars, a row shorter than the bolt at each end, each bar about a fifth of the
+# icon wide: 16 px bars 3, gap 2, 10 tall; 20 px 4, 2, 12; 24 px 5, 4, 18; 32 px 7, 4, 22. Centred on the plate on whole pixels.
+PAUSE = {
+    16: ("................",
+         "................",
+         "................",
+         "....###..###....",
+         "....###..###....",
+         "....###..###....",
+         "....###..###....",
+         "....###..###....",
+         "....###..###....",
+         "....###..###....",
+         "....###..###....",
+         "....###..###....",
+         "....###..###....",
+         "................",
+         "................",
+         "................"),
+    20: ("....................",
+         "....................",
+         "....................",
+         "....................",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         ".....####..####.....",
+         "....................",
+         "....................",
+         "....................",
+         "...................."),
+    24: ("........................",
+         "........................",
+         "........................",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         ".....#####....#####.....",
+         "........................",
+         "........................",
+         "........................"),
+    32: ("................................",
+         "................................",
+         "................................",
+         "................................",
+         "................................",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         ".......#######....#######.......",
+         "................................",
+         "................................",
+         "................................",
+         "................................",
+         "................................"),
+}
 TRAY_SIGN = {16: (2, 2, 5), 20: (3, 3, 5), 24: (3, 3, 7), 32: (3, 3, 9)}       # its square of bg reaches 1 px further all round
 TRAY_GLYPHS = {
-    "pause": {5: ("##.##",) * 5, 7: (".##.##.",) * 7, 9: (".###.###.",) * 9},
     "hourglass": {5: ("#####", ".###.", "..#..", ".###.", "#####"),
                   7: ("#######", ".#####.", "..###..", "...#...", "..###..", ".#####.", "#######"),
                   9: ("#########", ".#######.", "..#####..", "...###...", "....#....", "...###...", "..#####..", ".#######.", "#########")},
@@ -623,11 +748,12 @@ def tray_icon(variant_id: str, state: str, size: int, percent: float | None = No
     with the session percent, at least one row for any usage; the lit part is the reading's colour, the unlit part that colour
     40 % over bg. ``state`` is a row of samples.TRAY_STATES or a link (live, paused, stale, offline, limited, no_reading); the
     reading is its sample's session row, or ``percent`` with ``severity`` (else the app's rule for that percent: render/model.py
-    severity_for, 75 % warning, 90 % critical). Live and paused draw the reading in its severity's colour, ok, warn or alert, and
-    paused adds a pause sign in the upper left corner (Chris, 2026-12-18: a paused warning stays warn). Critical, live or paused,
-    turns the plate's rim yellow too: no trefoil, the rim carries critical. Stale grey, the old reading kept; offline (no link)
-    grey and struck through from corner to corner; limited (rate limited) grey with an hourglass in the corner; no_reading (no
-    sign-in, loading) grey and unlit. Not live wins over severity (an old 93 % is grey, in a steel rim)."""
+    severity_for, 75 % warning, 90 % critical). Live and paused draw in the reading's severity colour, ok, warn or alert (Chris,
+    2026-12-18: a paused warning stays warn). Paused shows no bolt: a pause icon, two bars, alone on the plate and wholly lit, with
+    no fill for the percent (Chris, 2026-12-18: the bolt with a corner sign was too hard to read). Critical, live or paused, turns
+    the plate's rim yellow too: no trefoil, the rim carries critical. Stale grey, the old reading kept; offline (no link) grey and
+    struck through from corner to corner; limited (rate limited) grey with an hourglass in the corner; no_reading (no sign-in,
+    loading) grey and unlit. Not live wins over severity (an old 93 % is grey, in a steel rim)."""
     link = samples.TRAY_LINK.get(state, state)
     if percent is None:
         percent, sample = samples.tray_reading(state)
@@ -639,16 +765,18 @@ def tray_icon(variant_id: str, state: str, size: int, percent: float | None = No
     # the plate: dark, in a rim of the strip's rubbed steel (frame.py STEEL_LIT), so it stands out on either taskbar
     tray.paint(icon, tray.cut_square(size, 0, cut), c["alert"] if critical else "#%02x%02x%02x" % fr.STEEL_LIT)
     tray.paint(icon, tray.cut_square(size, 1, cut), bg)
+    if link == "paused":
+        tray.paint(icon, tray.drawn(PAUSE[size]), tone)
+        return icon
     bolt = tray.drawn(BOLT[size])
     rows = [y for y, row in enumerate(BOLT[size]) if "#" in row]
     tray.paint(icon, bolt, tray.mix(tone, bg, TRAY_UNLIT))
     if link != "no_reading":
         tray.paint(icon, tray.both(bolt, tray.rising(rows[0], rows[-1] + 1, percent)), tone)
-    sign = {"paused": "pause", "limited": "hourglass"}.get(link)
-    if sign:
+    if link == "limited":
         sx, sy, n = TRAY_SIGN[size]
         tray.paint(icon, tray.both(tray.cut_square(size, 1, cut), tray.rect(sx - 1, sy - 1, sx + n + 1, sy + n + 1)), bg)
-        tray.paint(icon, tray.drawn(TRAY_GLYPHS[sign][n], sx, sy), tone)
+        tray.paint(icon, tray.drawn(TRAY_GLYPHS["hourglass"][n], sx, sy), tone)
     if link == "offline":
         w = TRAY_STRIKE[size]
         tray.paint(icon, tray.both(bolt, lambda x, y: int(x) - int(y) == w), bg)                          # a gap of bg beside the line
@@ -732,9 +860,13 @@ def shell(variant_id: str, page: str, main: str, *, status: str = "live", age: s
           severities: tuple[str, str, str] = ("normal", "normal", "normal"), names: str = "", height: int = 760) -> str:
     """The dashboard's window: the header (brand, three gauge screens, LINK, DATA AGE, REFRESH), the main screen with the nav and
     the page, and the footer (DATA HEALTH, the colour switch). Every metal part is the frame's (.os-* hooks of frame.css). A
-    gauge carries the faint trefoil when its limit is critical, and only then."""
-    old = status != "live"
-    all_normal = not old and all(sev == "normal" for sev in severities)
+    gauge carries the faint trefoil when its limit is critical, and only then. The readings are old when the link is not live or
+    paused, as the widget's (paused keeps their colours, 3.7). The LINK lamp is lit, paused the disc with a gap down its middle, or
+    a hollow ring when the readings are old; lit or paused, it takes the colour of the worst plate the limits show (plate_of,
+    lamp_tone, as every lamp: Chris, 2026-12-18)."""
+    old = status not in ("live", "paused")
+    led = "is-hollow" if old else cls(status == "paused" and "is-paused", lamp_tone(status, plate_of(severities, old)))
+    all_normal = status == "live" and all(sev == "normal" for sev in severities)
     word = WORDS["status"][status]
     dials = "".join(f'<div class="dg"><span class="lip os-gauge"><span class="scr t3 scr-dial">{gauge(value, sev == "critical" and not old)}</span></span>'
                     f'<span class="pr dg-k os-print" style="{WEAR[f"g{k}"]}">{cap}</span></div>'
@@ -752,7 +884,7 @@ def shell(variant_id: str, page: str, main: str, *, status: str = "live", age: s
             f'<header class="d-bar os-bar"><div class="d-brand"><span class="pr d-tag os-print" style="{WEAR["brand"]}">{WORDS["brand"]}</span>'
             f'<span class="pr d-name os-print os-print-dim" style="{WEAR["app"]}">{WORDS["app"]}</span></div>'
             f'<div class="d-gauges os-gap">{dials}</div><div class="d-status">'
-            f'<div class="d-linkgrp"><span class="pr os-print" style="{WEAR["link"]}">LINK</span><i class="{cls("led os-lamp", old and "is-hollow")}"></i>'
+            f'<div class="d-linkgrp"><span class="pr os-print" style="{WEAR["link"]}">LINK</span><i class="{cls("led os-lamp", led)}"></i>'
             f'<span class="lip os-link"><span class="scr t3 scr-link"><b class="d-linkw">{word}{thumb() if all_normal else ""}</b></span></span></div>'
             f'<div class="d-agegrp"><span class="pr os-print" style="{WEAR["age"]}">DATA AGE</span><span class="lip os-age"><span class="scr t3 scr-age">'
             f'<b class="d-agev">{age}</b></span></span></div><button class="key os-refresh" type="button"><span>REFRESH</span></button></div></header>'

@@ -11,8 +11,9 @@ within half a pixel); every text stands out from what is behind it
 (4.5:1, 3:1 from 24 px), a faded one composited as the browser draws it; the palette's 239 rules hold (check_palette.py), and its
 screen_hi is the brightest point the screens draw; the trefoil marks critical alone; each row of the tray figure is its sample's
 link at its sample's reading, to the pixel, and the tray's states differ enough at any reading, and so do the strip's (the app's
-rule for both); and the frame is the approved one: its folder is as git has it, and every picture of the metal is frame.py's own, to
-the pixel. Exit code 1 when a check fails.
+rule for both); every lamp, the strip's, the widget's, the hover card's and the dashboard's, is lit in its reading's plate colour,
+or ok with no plate, as the browser paints them, and the lamps of one reading light alike; and the frame is the approved one: its
+folder is as git has it, and every picture of the metal is frame.py's own, to the pixel. Exit code 1 when a check fails.
 """
 from __future__ import annotations
 
@@ -61,13 +62,15 @@ STATUS_LINK = {"rate_limited": "limited", "loading": "no_reading", "no_credentia
 
 def trays(vid: str) -> list[str]:
     """What is wrong with the tray icons: their size, half clear pixels, two link states that look too alike. Every state is
-    drawn at each of samples.TRAY_PERCENTS, since the bolt's fill is the percent. Live and paused draw the reading in its colour
+    drawn at each of samples.TRAY_PERCENTS, since the bolt's fill is the percent (paused shows the pause icon instead, the same at
+    every percent). Live and paused draw in the reading's colour
     (Chris, 2026-12-18), so they are drawn at each percent in each severity it can have: the app's rule gives warning from 75 %
     and critical from 90 %, and the usage API's own word wins over the rule (render/model.py severity_for). Every row of the
     figure, drawn as the figure draws it, is to the pixel the icon of its sample's link at its sample's reading, and that icon is
     in the sweep; the link is read from the sample model's status, not from samples.TRAY_LINK, so a slip in either shows. Any two
     of the five link states, at any two of those readings, differ by max(8, size² / 32) pixels, as tests/test_skin_states.py
-    counts them: so paused differs from live at the same reading, in any colour."""
+    counts them: so paused differs from live at the same reading, in any colour. And paused, whose pause icon is now the only
+    sign of the reading (paused_icons), is lit in the reading's palette colour, with critical's rim."""
     bad = []
     rows = {}                                                         # a row of the figure -> its link, percent and severity
     for state, name in samples.TRAY_STATES.items():
@@ -91,6 +94,7 @@ def trays(vid: str) -> list[str]:
                 bad.append(f"{at}: {icon.mode} {icon.size}, not a {size} px RGBA image")
             elif set(icon.getchannel("A").tobytes()) - {0, 255}:
                 bad.append(f"{at}: a half clear pixel (alpha is 0 or 255)")
+        bad += paused_icons(vid, size, icons)
         drawn = {key: tray.pixels(icon.convert("RGBA")) for key, icon in icons.items() if key[0] in LINK_STATES}
         for a, b in itertools.combinations(drawn, 2):
             if a[0] == b[0]:
@@ -103,6 +107,37 @@ def trays(vid: str) -> list[str]:
                 TRAY_SAME[size] = (pixels, pair)
             if pixels < tray.least_difference(size):
                 bad.append(f"at {size} px: {pair} differ by {pixels} pixels, under {tray.least_difference(size)}")
+    return bad
+
+
+def paused_icons(vid: str, size: int, icons: dict) -> list[str]:
+    """Paused at ``size``, in each severity (Chris, 2026-12-18, 14.3: the colours as drawn agreed): what is lit on the plate, every
+    pixel inside the rim that is not ``bg``, is one colour, the palette's ok, warn or alert for the reading, read from
+    palette.colours and not from tray.colours; the rim is alert when the reading is critical and the strip's steel otherwise; the
+    icon is the same at every percent (no fill) and stands as far from the plate's left side as from its right, and from its top
+    as from its bottom."""
+    bad = []
+    roles = palette.colours(vid)
+    bg, steel = roles["bg"][:7].lower(), "#%02x%02x%02x" % kit.fr.STEEL_LIT
+    inside = tray.cut_square(size, 1, kit.TRAY_CUT[size])
+    hex_of = lambda pixel: "#%02x%02x%02x" % pixel[:3]               # noqa: E731
+    for severity, role in zip(SEVERITIES, ("ok", "warn", "alert")):
+        at, tone = f"paused {severity} at {size} px", roles[role][:7].lower()
+        shown = [icons["paused", p, severity] for p in samples.TRAY_PERCENTS]
+        if any(tray.differing(icon, shown[0]) for icon in shown[1:]):
+            bad.append(f"{at}: the pause icon changes with the percent")
+        icon = shown[0].convert("RGBA")
+        lit = {(x, y): hex_of(icon.getpixel((x, y))) for y in range(size) for x in range(size) if inside(x + 0.5, y + 0.5)}
+        lit = {xy: colour for xy, colour in lit.items() if colour != bg}
+        if set(lit.values()) != {tone}:
+            bad.append(f"{at}: lit in {sorted(set(lit.values()))}, not {role} {tone}")
+        else:
+            xs, ys = [x for x, _y in lit], [y for _x, y in lit]
+            if min(xs) != size - 1 - max(xs) or min(ys) != size - 1 - max(ys):
+                bad.append(f"{at}: the pause icon is off centre, x {min(xs)}..{max(xs)}, y {min(ys)}..{max(ys)}")
+        rim, want = hex_of(icon.getpixel((0, size // 2))), roles["alert"][:7].lower() if severity == "critical" else steel
+        if rim != want:
+            bad.append(f"{at}: the rim is {rim}, not {'alert' if severity == 'critical' else 'steel'} {want}")
     return bad
 
 
@@ -159,6 +194,78 @@ def strips_apart(vid: str, page: Path, folder: Path) -> list[str]:
                     moved = sum(max(abs(p - q) for p, q in zip(x, y)) > 32 for x, y in zip(seen[a].getdata(), seen[b].getdata()))
                     if moved < 16 * scale * scale:
                         bad.append(f"{bar} px {tone}, {scale}x: {a} and {b} differ by {moved} pixels, under {16 * scale * scale}")
+    return bad
+
+
+# ── Every lamp lights as its reading's plate (Chris, 2026-12-18) ────────────
+
+LAMP_SEEN: Counter = Counter()                 # the lamps held, by surface and what lit them, for the notes
+TONES = ("ok", "warn", "alert")                # what lights a live or paused lamp with no plate, a WARNING one, a CRITICAL one
+
+
+def lamp_kind(names: str) -> str:
+    """The link a lamp's shape shows: lamp-<kind> on the desktop surfaces; the dashboard's is lit, paused (the disc with a gap),
+    or hollow when old."""
+    split = names.split()
+    if "os-lamp" in split:
+        return "stale" if "is-hollow" in split else "paused" if "is-paused" in split else "live"
+    return next(name.removeprefix("lamp-") for name in split if name.startswith("lamp-"))
+
+
+def figure_reading(vid: str, fig: str) -> str | None:
+    """The sample a widget, hover card or strip figure draws, so the lamps of one reading are held to one another."""
+    for surface, states in (("widget", samples.WIDGET_STATES), ("hover", samples.HOVER_STATES)):
+        for name in states:
+            if fig == f"{vid}-{surface}-{build.slug(name)}":
+                return name
+    return next((name for key, name in samples.STRIP_STATES.items() if fig.startswith(f"{vid}-strip-{build.slug(key)}-")), None)
+
+
+# the dashboard's figures -> the link of the reading each draws (kit.overview, kit.history): only the sign-in expired is old
+DASH_LINK = {"overview": "live", "overview-severity": "live", "overview-stale": "stale", "history": "live"}
+
+
+def lamps(vid: str, audit: dict) -> list[str]:
+    """Every lamp of every figure, the strip's, the widget's, the hover card's and the dashboard's, as the browser paints it: a
+    live or paused lamp lights in the colour of the worst severity plate its own surface shows, warn with WARNING, alert with
+    CRITICAL (or a cap), ok with none, and those plates are their palette colours; a lamp that is not live keeps its stale grey;
+    and the lamps of one sample reading light alike on the widget, the hover card and every strip. What lights a lamp is its
+    disc's fill (a gradient's colours too), or its ring when it has none. Its shape, live, paused or not live, is the one its
+    reading's link gives: a sample's lamp as the app's own model has it (render/model.py), the dashboard's by its figure
+    (DASH_LINK); only a figure that draws no sample (options, languages) is taken at its markup's word. Read against the
+    palette and the app's model, not from the kit's own rule, so a slip in either shows."""
+    bad = []
+    c = {role: colour.lower() for role, colour in palette.colours(vid).items() if isinstance(colour, str)}
+    by_reading: dict[str, dict[str, list[str]]] = {}
+    links: dict[str, str] = {}                                        # a sample -> the lamp its model gives
+    for fig, found in audit["figures"].items():
+        reading = figure_reading(vid, fig)
+        if reading and reading not in links:
+            links[reading] = samples.model(reading).lamp
+        for n, drawn in enumerate(found["lamps"]):
+            at = f"#{fig} ({drawn['surface']}{f' {n + 1}' if len(found['lamps']) > 1 else ''})"
+            kind = lamp_kind(drawn["kind"])
+            want = links[reading] if reading else DASH_LINK.get(fig.removeprefix(f"{vid}-")) if drawn["surface"] == "dashboard" else None
+            if want and kind != want:
+                bad.append(f"{at}: a {kind} lamp, where its reading's link is {want}")
+            kind = want or kind
+            plates = [("critical" if "is-critical" in plate["kind"].split() else "warning", ink_of(plate["colour"])[0])
+                      for plate in drawn["plates"]]
+            worst = max((sev for sev, _ink in plates), key=SEVERITIES.index, default="normal")
+            tone = TONES[SEVERITIES.index(worst)] if kind in ("live", "paused") else "stale"
+            if tone != "stale":
+                bad += [f"{at}: a {sev} plate is {ink}, not {c[TONES[SEVERITIES.index(sev)]]}" for sev, ink in plates
+                        if ink != c[TONES[SEVERITIES.index(sev)]]]
+            lit = sorted({ink for ink, alpha in map(ink_of, drawn["fill"]) if alpha > 0}
+                         or {ink for ink, alpha in map(ink_of, drawn["ring"]) if alpha > 0})
+            if lit != [c[tone]]:
+                bad.append(f"{at}: the {kind} lamp is lit in {lit}, not {tone} {c[tone]} ({'no' if worst == 'normal' else worst} plate)")
+            LAMP_SEEN[drawn["surface"], tone] += 1
+            if reading:
+                by_reading.setdefault(reading, {})[at] = lit
+    for reading, seen in sorted(by_reading.items()):
+        if len({tuple(lit) for lit in seen.values()}) > 1:
+            bad.append(f"the lamps of the {reading} reading differ: " + "; ".join(f"{at} {lit}" for at, lit in seen.items()))
     return bad
 
 
@@ -426,7 +533,7 @@ def check(vid: str, folder: Path, show: int) -> bool:
                ("every text stands out from what is behind it", faint), ("the palette's rules hold", check_palette.failures() + too_bright),
                ("the trefoil marks critical alone", trefoils(vid)),
                ("the tray's states differ", trays(vid)), ("the strip's link states differ", strips_apart(vid, page, folder)),
-               ("the frame is the approved one", unchanged)]
+               ("every lamp is lit as its reading's plate", lamps(vid, audit)), ("the frame is the approved one", unchanged)]
     notes = [f"{', '.join(compared)}", light] + [f"lowest contrast {kind}: {ratio:.3f}:1 ({where})" for kind, (ratio, where) in sorted(LOWEST.items())]
     notes.append("the tray's closest link states: " + "; ".join(f"{size} px {pixels} ({pair}), floor {tray.least_difference(size)}"
                                                          for size, (pixels, pair) in sorted(TRAY_LEAST.items())))
@@ -434,6 +541,10 @@ def check(vid: str, folder: Path, show: int) -> bool:
                                                                               for size, (pixels, pair) in sorted(TRAY_SAME.items())))
     notes.append("the slot's word, or mark and word, farthest from its middle across: "
                  + "; ".join(f"{lang} {off:+.2f} px ({where})" for lang, (off, where) in sorted(SLOT_WORST.items())))
+    notes.append("the lamps held to their plates: " + "; ".join(
+        f"{surface} " + ", ".join(f"{LAMP_SEEN[surface, tone]} {tone}" for tone in (*TONES, "stale") if LAMP_SEEN[surface, tone])
+        for surface in ("strip", "widget", "hover", "dashboard")))
+    LAMP_SEEN.clear()
     LOWEST.clear()
     TRAY_LEAST.clear()
     TRAY_SAME.clear()

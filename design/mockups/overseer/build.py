@@ -119,7 +119,8 @@ SECTIONS = (("widget", "Floating widget", "300 px wide, at 1x, in the app's 17 s
             ("strip", "Taskbar strip", "On a dark and a light taskbar of 48, 40, 36, 32 and 30 px. One width per height (and language), whatever the state.", strip_figures),
             ("hover", "Hover card", "The widget's case with one screen: exact percent, reset time and pace per row, the guard's lines and the pace legend.", hover_figures),
             ("tray", "Tray icon", "Drawn pixel by pixel on a dark plate: a lightning bolt that fills from the bottom with the session percent. "
-             "Its colour, a corner sign and a strike carry the state; critical turns the rim yellow.", tray_figures),
+             "Its colour, a corner sign and a strike carry the state; paused shows a pause icon in its place; critical turns the rim yellow.",
+             tray_figures),
             ("dashboard", "Dashboard", "1200 px wide, in the frame's CSS case.", dashboard_figures),
             ("options", "Options", "Without the metal, and without the screens' texture.", option_figures),
             ("languages", "Other languages", "Draft French, Spanish and Turkish words (the shipped words of the nearest keys) in the strip's slot, "

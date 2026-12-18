@@ -149,9 +149,10 @@ Always a word and a shape besides the colour.
 | Word on the row | `▲ WARNING`: a plate in `warn`, an ink triangle 6 x 5 | `☢ CRITICAL`: a plate in `alert`, an ink trefoil 10 px |
 | Bar | fill in `warn`, 10 px, 1 px `border` | fill in `alert`, 12 px, a 3 px double border in `alert` |
 | PEAK gauge, dashboard gauges | nothing: the arc's zone and the needle | a faint trefoil on its face, in `alert` (7) |
-| Strip | fill in `warn`; the `▲ WARN` plate filling the slot's box | fill in `alert` in a 3 px double border (1 px line, 1 px gap, 1 px line); the `☢ CRIT` plate filling the box |
-| Tray | the bolt in `warn` | the bolt in `alert`, and the plate's rim in `alert` instead of steel (11) |
+| Strip | fill in `warn`; the `▲ WARN` plate filling the slot's box; the lamp lit in `warn` (10.2) | fill in `alert` in a 3 px double border (1 px line, 1 px gap, 1 px line); the `☢ CRIT` plate filling the box; the lamp lit in `alert` |
+| Tray | the bolt in `warn` (paused: the pause icon) | the bolt (paused: the pause icon) in `alert`, and the plate's rim in `alert` instead of steel (11) |
 | Dashboard card | the 40 px number in `warn`, `▲ WARNING` plate | the number in `alert`, `☢ CRITICAL` plate, the double-bordered bar |
+| Lamp, live or paused: the widget's, the hover card's, the strip's, the dashboard's | lit in `warn` (3.7) | lit in `alert` |
 
 The numbers of the widget, the hover card and the strip stay in `text`: small words in `warn` fall under 4.5:1 on two screens.
 
@@ -163,8 +164,8 @@ Overview to it.
 
 | Status | Word (band, LINK) | Message | Lamp (in the 8 px hole) | Readings |
 |---|---|---|---|---|
-| Live | LIVE, and the thumb when every limit is normal | none | a 6 px disc in `ok` | their colours |
-| Paused | PAUSED | none | the disc with a 2 px gap down its middle | their colours |
+| Live | LIVE, and the thumb when every limit is normal | none | a 6 px disc in `ok`; in `warn` or `alert` while the reading shows a warning or a critical plate (below) | their colours |
+| Paused | PAUSED | none | the disc with a 2 px gap down its middle, in the colour live would have | their colours |
 | Stale | STALE | SIGN-IN EXPIRED · USE CLAUDE CODE | a hollow ring, 1.5 px, `stale` | grey |
 | Sign-in refused | STALE | SIGN-IN REFUSED · RUN /login IN CLAUDE CODE | the ring | grey |
 | No link | NO LINK | NO LINK · RETRYING | the ring with a 1.5 px bar across its lower half | grey |
@@ -188,8 +189,26 @@ Overview to it.
     titles). `palette.py` works these out (`FADE`, `fade_card`) and gives them as `--fade-old` and `--fade-card`.
   - `check.py` measures the ink as the browser composites it: drawn on its plate, if it has one, then laid at the fade over each pixel
     behind it, over the screen's plateau and over its brightest point, with no slack under the floor.
-- The lamp shows the link, never a severity.
-- The tray has no word for the link: the bolt's colour, a corner sign or a strike says it (11).
+- The lamp's shape shows the link. Its colour is `ok`, but a live or paused lamp lights in the colour of the worst severity plate its
+  reading shows: `warn` with WARNING (WARN on the strip), `alert` with CRITICAL or a cap (CRIT) (Chris, 2026-12-18, 14.3). Every lamp,
+  the widget's, the hover card's, the strip's and the dashboard's LINK lamp, takes that from one rule, [`kit.py`](kit.py) `plate_of`,
+  the same that picks the strip's slot plate (10.2): the worst severity's plate, none when every limit is normal or the readings are
+  old. `lamp_tone` turns it into the lamp's class (`overseer.css` `.lamp.is-warn`, `.is-alert`; `.dash .os-lamp.is-warn`,
+  `.is-alert`), so no lamp can disagree with another lamp or with the plates. A paused lamp keeps its shape, coloured the same way.
+  A lamp that is not live (stale, no link, rate limited, no sign-in, loading) keeps its `stale` shape and colour everywhere. On the
+  bezel the lit lamp stands out 7.74:1 (Boy) to 10.03:1 in `warn` and 15.71:1 in `alert` (`check_palette.py`, 13); on the hole's own
+  dark inside, #12100e, 7.38 to 9.56:1 and 14.98:1.
+- `check.py` reads every lamp of the page from the browser, in the innermost figure that holds it: what lights its disc (the fill and
+  a gradient's colours, else its ring) and the severity plates its own surface shows (the strip's slot, the rows' words, the limit
+  cards' words). A live or paused lamp must be the colour of the worst of them, or `ok` with none, and each plate its palette colour;
+  a lamp that is not live, `stale`; and the lamps of one sample reading must light alike on the widget, the hover card and every
+  strip. Per colour it holds 184 lamps: 140 strips (24 lit `ok`, 16 `warn`, 40 `alert`, 60 `stale`), 33 widgets (9 `ok`, 1 `warn`,
+  9 `alert`, 14 `stale`), 7 hover cards (2 `ok`, 3 `alert`, 2 `stale`) and 4 dashboards (2 `ok`, 1 `alert`, 1 `stale`). Tried in
+  memory on Pip: the floating widget's lamp not told the plate fails 13 (its 10 widgets with a plate, and the warning, critical and
+  session hold readings, whose strips and hover cards no longer agree with it); the dashboard's with `warn` and `alert` swapped, or
+  not told the plate, fails 1 each (the severity Overview).
+- The tray has no word for the link: the bolt's colour, the pause icon in its place, the hourglass in its corner or a strike says
+  it (11).
 - The strip's lamp is too small to tell stale, no link and rate limited apart: in its 8 px hole the three differ by 4 to 10 pixels. So
   the slot says it, with the band's word in the outline of the slot's box: STALE, NO LINK or WAIT (10.2). `check.py` holds the app's rule
   (`docs/UI_ARCHITECTURE.md`, Lamp kinds) on every strip, at 1x and 2x: any two of those three, and paused against live and against
@@ -203,7 +222,9 @@ Overview to it.
   critical whatever its severity; its word is the cap, `☢ CAP 95%`, on the `alert` plate, and a 2 px `alert` tick with a 1 px `plate_ink`
   edge stands across its bar at the cap. The hover card says which limits and when it resumes, in two lines; GUARD HOLDING in `alert`.
 - **The hover card** marks every watched bar at its cap while the link is up.
-- **The strip** marks a hold with a 2 px `alert` bar across the lamp's ring, 14 px long. No word: it would make the strip wider.
+- **The strip** marks a hold with a 2 px `alert` bar across the lamp's ring, 14 px long. No word: it would make the strip wider. A
+  held row is critical, so the slot shows CRIT and the lamp lights in `alert` too (10.2): the bar merges with the disc, and what marks
+  the hold is its two ends, 4 px at each side of the disc (1 px in the hole, 3 px on the ring).
 - **While the link is down** no row is raised: its numbers are old. The band still says HOLD.
 
 ### 3.9 Words
@@ -344,7 +365,8 @@ dashboard the top Model Mix row is inverted whole (its bar in `plate_ink`), and 
 apart (baselines at band top + 12 and + 26). The dashboard's footer has the same cells, each a small screen with its label printed above it.
 
 **The link lamp.** In the frame's hole of 8 px, the lamp is a 6 px disc 1 px inside it (3.7). On the dashboard it is the frame's
-`.os-lamp`: a 9 px disc in a 24 px ring part; stale makes it a 2 px `stale` ring.
+`.os-lamp`: a 9 px disc in a 24 px ring part; stale makes it a 2 px `stale` ring. Lit, both are `ok`, or `warn` or `alert` with the
+reading's plate (3.7).
 
 **The trefoil and the thumb.** Both are polygons in a 24-unit box ([`marks.py`](marks.py)), drawn once on the page as SVG symbols.
 
@@ -435,6 +457,7 @@ One row, centred: 6 px padding (5 at 32 and 30 px), then `[5H]` 3 px, the value 
 |---|---|---|---|---|---|---|
 | Fill | `accent` | `warn` | `alert`, the bar 12 px (11) in a 3 px double border: 1 px line, 1 px gap, 1 px line, so the fill keeps the normal bar's 6 px (5) | `stale` | none, `--` | `accent` |
 | Slot | the thumb, 16 px, centred, no outline | the `▲ WARN` plate fills the box | the `☢ CRIT` plate fills the box | the box's 1 px `stale` outline, the link's word centred in it: `STALE`, `NO LINK` or `WAIT` | the box, empty and unseen | the severity's plate, or empty |
+| Lamp | the disc in `ok` | the disc in `warn` | the disc in `alert` | the link's `stale` shape (3.7) | the `stale` ring | the paused disc in the plate's colour, or `ok` with no plate |
 
 - **The plates** fill the box, 48 x 16, in `warn` or `alert`: the mark (triangle 6 x 5 or trefoil 10), 2 px and the word in Plex 700
   11 .06, `plate_ink`, centred together, at least 3 px from each side. WARN, the widest, leaves 3.8 px at each side. Answer 2
@@ -450,6 +473,14 @@ One row, centred: 6 px padding (5 at 32 and 30 px), then `[5H]` 3 px, the value 
   the browser) and the mark's box. By that measure the farthest is 0.35 px (WARN, its triangle and word, in English).
 - A word too long for the box gives way (3.11): in English, NO LINK is set at 10 px with no tracking (at 11 px with none it needs 49.9,
   the box 48). The guard's hold is the `alert` bar across the lamp (3.8).
+- **The lamp matches the plate** (Chris, 2026-12-18, 14.3: the green light turns orange with WARN and yellow with CRIT, to match the
+  plates; then every lamp, 3.7). [`kit.py`](kit.py) `reading_plate` asks the one rule, `plate_of`, which plate the reading shows; the
+  slot draws it and the strip hands the same answer to its lamp (`LAMP_TONE`: `warn` with WARN, `alert` with CRIT), so the two cannot
+  disagree, and the widget's and the hover card's lamps ask the same. Live with no plate stays `ok`. A paused lamp keeps its shape,
+  the disc with a gap, coloured the same way. A lamp that is not live (stale, no link, rate limited, no sign-in, loading) is as it
+  was.
+- `check.py` holds every strip's lamp to its slot's plate, with every other lamp (3.7). Tried in memory on Pip, before the other
+  lamps followed: the strip's lamp not told the plate, or `warn` and `alert` swapped, fail 56 strips each, every one with a plate.
 - Not live, the screen's contents fade to 0.75, the box and its word with them (3.7).
 
 A 2 px double border cannot be drawn on whole pixels: Chromium drew it as a solid 2 px frame, and a Pillow skin could not follow it either.
@@ -459,8 +490,9 @@ A 2 px double border cannot be drawn on whole pixels: Chromium drew it as a soli
 A lightning bolt that fills with the session percent (Chris, 2026-12-18: the disc of candidate A was too plain, the thumb of
 candidate B too detailed at this size; a bolt, squished, that fills in colour as usage rises). It is our own generic bolt. Three shapes
 were then drawn side by side, and Chris chose the narrower, taller one, C3 (14.2, answer 6). Drawn pixel by pixel, alpha 0 or 255, at
-16, 20, 24 and 32 px, per size and never scaled ([`kit.py`](kit.py) `TRAY_CUT`, `BOLT`, `TRAY_SIGN`, `TRAY_GLYPHS`, `TRAY_STRIKE`,
-`tray_icon`; the shapes in [`tray.py`](tray.py)). It carries its own plate, so it reads on either taskbar.
+16, 20, 24 and 32 px, per size and never scaled ([`kit.py`](kit.py) `TRAY_CUT`, `BOLT`, `PAUSE`, `TRAY_SIGN`, `TRAY_GLYPHS`,
+`TRAY_STRIKE`, `tray_icon`; the shapes in [`tray.py`](tray.py)). It carries its own plate, so it reads on either taskbar. While
+paused, a pause icon stands on the plate instead of the bolt (14.3).
 
 - **The plate:** the whole square, its corners cut by whole pixels (16 and 20: 2, 1; 24: 3, 1; 32: 4, 2, 1), in `bg`, with a 1 px rim of
   the strip's rubbed steel, `frame.py` STEEL_LIT #8b8983: 4.66:1 on a dark taskbar, 3.15:1 on a light one.
@@ -486,17 +518,31 @@ were then drawn side by side, and Chris chose the narrower, taller one, C3 (14.2
   24 at 32. The lit part is the state's colour; the unlit part is that colour 40 % over `bg` (`TRAY_UNLIT`), so an empty bolt still
   shows: 2.08:1 to 3.21:1 on the plate, and the lit part 3.67:1 to 5.15:1 against the unlit one, over the five colours and `ok`, `warn`,
   `alert` and `stale`. The side bar of the first draft is gone: the bolt is the gauge.
-- **The corner sign** (paused, rate limited): a glyph in the upper left corner on its own square of `bg`, 1 px wider all round. The
+- **The pause icon** (paused; Chris, 2026-12-18, 14.3: the bolt with a pause sign in its corner was too hard to read). No bolt and no
+  corner sign: two upright bars alone on the plate, drawn by hand per size (`PAUSE`), wholly lit in the reading's colour, with no fill
+  for the percent. Each is a row shorter than the bolt at each end, and the pair is centred on the plate on whole pixels. On `bg` the
+  bars stand out 7.62:1 to 16.09:1 over the five colours and `ok`, `warn` and `alert`.
+
+  | Size | Bars (each) | Gap | Pause (first..last pixel) | Pixels | The bolt's box |
+  |---|---|---|---|---|---|
+  | 16 | 3 x 10 | 2 | x 4..11, y 3..12 | 60 | x 4..11, y 2..13 |
+  | 20 | 4 x 12 | 2 | x 5..14, y 4..15 | 96 | x 5..14, y 3..16 |
+  | 24 | 5 x 18 | 4 | x 5..18, y 3..20 | 180 | x 4..19, y 2..21 |
+  | 32 | 7 x 22 | 4 | x 7..24, y 5..26 | 308 | x 7..24, y 4..27 |
+
+  A bar is about a fifth of the icon wide at every size (3 of 16, 4 of 20, 5 of 24, 7 of 32), so the icon has one weight at 100, 125,
+  150 and 200 %; at 24 px, 6 px bars across the bolt's whole box were heavier than the rest.
+- **The corner sign** (rate limited): an hourglass in the upper left corner on its own square of `bg`, 1 px wider all round. The
   glyph is 5 x 5 at (2, 2) at 16 px, 5 x 5 at (3, 3) at 20, 7 x 7 at (3, 3) at 24 and 9 x 9 at (3, 3) at 32. Its square covers 6 of the
   bolt's 34 pixels at 16 px, 3 of 50 at 20, 6 of 94 at 24 and 1 of 132 at 32 (Chris left this as it is, 14.2). The glyph is the
-  bolt's lit colour on `bg`: 7.62:1 to 16.09:1 over the five colours and `ok`, `warn`, `alert` and `stale`.
+  bolt's lit colour, `stale`, on `bg`: 13.01:1 to 13.32:1 over the five colours.
 - **The strike** (no link): a line from the plate's upper left corner to its lower right, 1 px at 16 and 20, 2 px at 24 and 32, with a
   1 px gap of `bg` along its upper right side where it crosses the bolt.
 
 | State | The bolt | Besides |
 |---|---|---|
 | Live | `ok` | |
-| Paused | the reading's colour, as live: `ok`, `warn` or `alert` (Chris, 2026-12-18, 14.2) | a pause sign, two bars, in the same colour; a critical reading turns the plate's rim `alert` too, as live |
+| Paused | none: the pause icon in its place, in the reading's colour, as live: `ok`, `warn` or `alert` (Chris, 2026-12-18, 14.2 and 14.3) | a critical reading turns the plate's rim `alert` too, as live |
 | Stale | `stale`, the old reading kept | |
 | No link | `stale`, the old reading kept | the strike, in `stale` |
 | Rate limited | `stale`, the old reading kept | an hourglass, in `stale` |
@@ -505,27 +551,27 @@ were then drawn side by side, and Chris chose the narrower, taller one, C3 (14.2
 | Critical | `alert` | the plate's rim in `alert` instead of steel: 12.86:1 on a dark taskbar; on a light one (1.14:1) the dark plate inside it outlines the icon, 17.95:1 or more |
 
 Two states at once: not live wins (an old 93 % is a grey bolt, in a steel rim). Paused is not "not live" here: a paused reading keeps
-its colour, and a paused critical one the yellow rim, so pausing hides nothing (Chris, 2026-12-18, 14.2, answer 5). The severity is
+its colour, and a paused critical one the yellow rim, so pausing still shows how near the limit is (Chris, 2026-12-18, 14.2, answer 5;
+the colours as drawn agreed in 14.3); the percent itself is not drawn, as the pause icon has no fill. The severity is
 the model's (`render/model.py` `severity_for`: the usage API's word, else 75 % warning and 90 % critical), as on the widget and the
 strip. No trefoil on the tray: the rim carries critical, so the trefoil still means critical and nothing else (3.6).
 
 **The states differ.** `check.py` holds every row of the figure, drawn as the figure draws it, to the pixel to the icon of its sample's
 link at its sample's reading; it reads the link from the sample's status, not from the kit's own table, so a slip in either shows (tried
 in memory on Pip: the paused warning and critical rows drawn as live, or the warning row at 13 %, fail at every size). It draws the five
-link states (live, paused, stale, no link, rate limited) at 0, 1, 13, 50, 78, 93 and 100 %, and at each row's reading. Live and paused keep the reading's colour, so they are drawn at each of those
+link states (live, paused, stale, no link, rate limited) at 0, 1, 13, 50, 78, 93 and 100 %, and at each row's reading (paused draws
+the same pause icon at every percent). Live and paused keep the reading's colour, so they are drawn at each of those
 percents in each severity a reading can have there: the rule gives warning from 75 % and critical from 90 %, and the API's own word
 wins over the rule. It holds any two link states, at any two of those readings, to `max(8, size² / 32)` pixels, as
 `tests/test_skin_states.py` counts them; so paused against live at the same reading too, in each of the three colours. The closest,
-the same in all five colours: 11, 17, 34 and 45 pixels at 16, 20, 24 and 32 px (floors 8, 12, 18, 32): stale and no link at 78 % at
-16, 20 and 32 px, live and paused at the same reading at 24. Paused against live at the same reading differs by at least 24, 23, 34
-and 55 pixels, in any colour; the same in each severity (paused warning against warning, paused critical against critical), since
-the sign and its square do not change with the colour. Tried in memory on Pip: without the pause sign, 228 pairs fail, at every size;
-with the sign on a normal reading alone, 152 (paused warning against warning, paused critical against critical). The check before
-this round drew paused in `ok` alone and would not have caught the second.
+the same in all five colours: 11, 17, 34 and 45 pixels at 16, 20, 24 and 32 px (floors 8, 12, 18, 32): stale and no link at 78 %, at
+every size. Paused against live at the same reading differs by at least 58, 86, 174 and 280 pixels, in any colour and severity, and
+against stale, no link and rate limited by at least 76, 116, 224 and 360. Tried in memory on Pip: paused drawn as the bolt again (the
+live icon), 228 pairs fail, at every size.
 
 **The figure** (`<id>-tray`) shows every state at its sample's percent (13 %; warning 78, critical 93, no reading none), and paused with
-the warning and the critical reading (78 and 93 %), each under the live one, at 16, 20, 24 and 32 px, on a dark and a light taskbar, at
-1x and at 8x.
+the warning and the critical reading (78 and 93 %, in their colours: the pause icon shows no percent), each under the live one, at 16,
+20, 24 and 32 px, on a dark and a light taskbar, at 1x and at 8x.
 
 ## 12. Dashboard
 
@@ -539,7 +585,7 @@ the warning and the critical reading (78 and 93 %), each under the live one, at 
 - **Overview:** the guide's eight cards, 10 px apart, in three columns. The limit card's severity word is a plate at the top of its chips (it
   needs a place in the app's markup).
 - **Severity:** a warning and a critical card (3.6). The header gauges show 78 and 93 %; only the 93 % gauge, critical, carries the
-  faint trefoil (Chris, 2026-12-18).
+  faint trefoil (Chris, 2026-12-18). The LINK lamp lights in `alert`, the worst plate's colour, as every lamp does (3.7).
 - **The sign-in expired:** only what the usage service said goes grey, and there all of it does: the three limit cards, WHERE THE WEEK WENT,
   the header's gauge screens, the LINK screen, the DATA AGE screen and the health cells LINK and UPDATED, with a hollow lamp: the age
   is the age of the service's reading. What the PC counted keeps its colours: cost, cache, model mix, burn rate. The message, in `stale`
@@ -594,6 +640,7 @@ grey as well and finds it; the fade of what is not live (3.7) is measured agains
 | `plate_ink` on the `warn` plate (4.5) | 10.03 | 7.76 | 10.14 | 10.12 | 10.27 |
 | `plate_ink` on the `alert` plate (4.5) | 15.72 | 15.75 | 15.88 | 15.85 | 16.09 |
 | `ok` lamp on the bezel (3) | 14.55 | 11.40 | 7.55 | 10.74 | 8.00 |
+| `warn` and `alert` lamp on the bezel, a reading with a plate (3) | 10.03, 15.71 | 7.74, 15.71 | 10.03, 15.71 | 10.03, 15.71 | 10.03, 15.71 |
 | `ok` on `frame`, the knob's lit tick (3) | 8.31 | 6.51 | 4.31 | 6.13 | 4.57 |
 | dE to the nearest Nostromo text (12) | 48.74 | 8.68, accepted | 37.17 | 44.22 | 23.78 |
 
@@ -607,7 +654,7 @@ grey screen, `PEAK 13%` at 4.545:1 (#abadae on #404141, all five); on the old ca
 ## 14. Decided here
 
 What the guide left open or did not cover, and what these mockups chose. Chris reviewed them on 2026-12-18 (14.1), and the second
-round the same day (14.2); what his answers did not settle is still his to keep or change.
+round the same day (14.2), and followed it up the same day (14.3); what his answers did not settle is still his to keep or change.
 
 1. **The widget does not grow when critical** (2). The guide's 263 px critical widget is 261.
 2. **The strip keeps one width per height and language** (2, 3.11, 10), with one slot for one mark: the thumb, WARN, CRIT, or the link's
@@ -624,7 +671,8 @@ round the same day (14.2); what his answers did not settle is still his to keep 
 8. **The tray** (11): first the guide's disc with a bar for the percent (candidate A) and the thumb in the live state (candidate B). After
    the review: a bolt that is the gauge, on a plate rimmed in the strip's steel; colour, a corner sign or a strike for the state; the
    rim in `alert` for critical. Digits at 24 px lost in Starbase, so there are none. After round 2 (14.2): the narrower, taller bolt
-   (C3), and a paused reading in its own colour, the rim yellow when it is critical.
+   (C3), and a paused reading in its own colour, the rim yellow when it is critical. After the follow-up (14.3): paused shows a pause
+   icon instead of the bolt, in those colours; the corner sign is rate limited's hourglass alone.
 9. **The stale dashboard** greys only the old readings and their age (12), Starbase's rule, where the guide greyed the whole page.
 10. **The dense page** is History (12), drawn in Overseer's card grammar.
 11. **`text_fx` and `transparent_bg`** (3.10): the guide proposed the lips and backings; `text_fx` off taking the texture away is new.
@@ -646,6 +694,9 @@ round the same day (14.2); what his answers did not settle is still his to keep 
 19. **The fade of what is not live** (3.7): 0.75 on every grey screen, the lowest that keeps 4.5:1; the dashboard's old cards, which are
     on the live main screen, fade less in Pip (0.93) and Hot Rod (0.85), where 0.75 would put their words at 3.50 and 3.91:1. Chris
     kept them as drawn (14.2, answer 8).
+20. **Every lamp lights in its reading's plate colour** (3.7, 10.2; 14.3): `warn` with a warning plate, `alert` with a critical one,
+    the widget's, the hover card's, the strip's and the dashboard's, from the one rule that picks the strip's plate (`plate_of`).
+    Before, a live lamp was `ok` whatever the reading.
 
 ### 14.1 Chris's answers, 2026-12-18
 
@@ -675,12 +726,25 @@ round the same day (14.2); what his answers did not settle is still his to keep 
 | 7 | The trefoil on critical alone, on every screen | looks good | settled (3.6) |
 | 8 | The dashboard's old cards fading less in Pip (0.93) and Hot Rod (0.85) | A: as drawn | settled (3.7; 14, item 19) |
 
+### 14.3 Chris's follow-up, 2026-12-18
+
+| # | What he looked at | What he said | What changed |
+|---|---|---|---|
+| 1 | Paused on the tray: the bolt in the reading's colour with a pause sign in its corner | replace the bolt with a pause icon, it is too hard to read as it is; the colours agreed | a pause icon alone on the plate, drawn by hand per size, no fill for the percent, in the reading's colour (`ok`, `warn`, `alert`); the corner sign is the hourglass alone (11) |
+| 2 | The colours as drawn | agreed | a paused critical reading keeps critical's yellow rim, as live (11): settled |
+| 3 | The strip's lamp, the light at its right end | question 1 looks real good, with one small change: the green light should turn orange in WARN and yellow in CRIT, to match the plates | the lamp lights in `warn` with the WARN plate and `alert` with the CRIT plate, from the same decision as the plate; live and normal stays `ok`; the lamps that are not live are as they were; `check.py` holds it (10.2; 14, item 20) |
+| 4 | Every other lamp: the widget's, the hover card's, the dashboard's | let's make sure all the lamps match up | every lamp lights as the strip's, from the one rule that picks the strip's plate (`plate_of`): `warn` with a warning plate, `alert` with a critical one, `ok` with none; paused keeps its shape; not live is as it was; `check.py` holds every lamp to its own surface's plates and the lamps of one reading to one another (3.7; 14, item 20) |
+
 ## 15. Left open
 
-- **What this round drew, for Chris to look at:** C3 as drawn by hand at each size (11: at 16 and 32 px the rasterisation he compared,
-  at 20 one pixel more, at 24 a row more at each point), and paused in its reading's colour (the paused warning and paused critical
-  rows of the tray figure). A paused critical reading keeps critical's yellow rim too, as live (11): answer 5 named the colour, not the
-  rim, so this one is Chris's to confirm. The other way is a steel rim, with the bolt and the pause sign in `alert`.
+- **What this round drew, for Chris to look at:** the pause icon that replaces the bolt while paused, drawn by hand at each size (11),
+  and every lamp in its reading's plate colour (3.7), both from his follow-up (14.3). And still from round 2: C3 as drawn by hand at
+  each size (11: at 16 and 32 px the rasterisation he compared, at 20 one pixel more, at 24 a row more at each point).
+- **No figure draws a paused lamp with a plate:** the paused samples of the widget, the hover card and the strip read normal, so their
+  lamp is `ok` with its gap; only the tray figure has a paused warning and a paused critical reading. The rule lights them as live
+  (`warn`, `alert`); a paused warning and critical figure would let `check.py` hold them too.
+- **Settled by the follow-up** (14.3): paused in its reading's colour, and a paused critical reading in critical's yellow rim, as live
+  (the colours as drawn are agreed; the other way, a steel rim, is gone).
 - **Settled in round 2** (14.2), what the first round left for Chris to look at: the slot's one box (10.2) and the severity plates in it
   (14, item 17); the new thumb (7); the fade (3.7), and the dashboard's cards fading less in Pip and Hot Rod (14, item 19). And the
   bolt's own questions (11): its shape (the first was squished to about 0.85; a chunkier and a narrower one were drawn beside it, and
