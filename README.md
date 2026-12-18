@@ -14,7 +14,7 @@
 A free Windows tray utility that keeps your **Claude Code plan usage** where you can see it: a floating widget, a strip beside the clock, a tray icon and a full dashboard. It asks Anthropic's usage API for your limits (with the sign-in Claude Code already has), reads Claude Code's own transcripts to show what your work would cost at API list prices, and never sends a single prompt to Claude.
 
 <p align="center">
-  <img src="docs/images/hero.png" width="880" alt="A mock-up Windows desktop: the Nostromo dashboard, the floating widget in all three themes and the taskbar strip next to the tray icon" />
+  <img src="docs/images/hero.png" width="880" alt="A mock-up Windows desktop: the Nostromo dashboard, the floating widget in Nostromo, Night City and Gates and the taskbar strip next to the tray icon" />
 </p>
 
 ## 🚀 Quick Start
@@ -35,7 +35,7 @@ A free Windows tray utility that keeps your **Claude Code plan usage** where you
 | 🧠 | **Efficiency:** cache hit rate, thinking share, context size, tool use, commits, pushes and pull requests, straight from your own transcripts. |
 | 🗓️ | **History that lasts:** a year of use as a heatmap, streaks, an all-time token odometer and CSV or JSON export. It outlives Claude Code's transcript cleanup. |
 | 🔔 | **Alerts** as Windows notifications at the levels you choose (80, 90 and 100% by default), when a limit resets, and when usage credits start being used. Quiet hours included. |
-| 🎨 | **Three themes**, switched live: Nostromo, Night City and Gates, each with motion of its own. |
+| 🎨 | **Four themes**, switched live: Nostromo, Night City, Gates and Starbase, each with motion of its own. |
 | 🌍 | **Four languages:** English, French, Spanish and Turkish, following Windows or [your own choice](#-languages). |
 | 🤖 | **Claude can check it too:** an MCP tool, `get_plan_usage`, and optional Claude Code hooks let a long run see how much of the plan is left. The usage guard tells working sessions when usage reaches a cap you set, so they can wrap up, and wakes the ones that wait when the limits allow work again. It pauses nothing. [Set it up](docs/AGENT_HOOK.md). |
 | 🔒 | **All local.** No account, no telemetry, no server of ours. The only network calls are listed [below](#-privacy). |
@@ -119,6 +119,36 @@ Native Windows 11 Fluent surfaces: rounded cards, a thin time rail above every u
 
 </details>
 
+### Starbase
+
+An original design inspired by the control panels of science-fiction starships. Each of its four variants is a console of its own, with its own shapes, typeface and words: **Federation** (the default) is rounded colour blocks with black lettering, **Empire** red angled frames over a copper lattice with gauges made of triangles, **Republic** cyan keystone frames and slanted keys with pink for what is live, and **Dominion** notched black screens on a violet wall with gauges that grow out of a mint spine. The numbers are the same in all four. A state is always a word and a shape as well as a colour, and nothing blinks. The dashboard opens with a short flight over a starfield (a click skips it), and each variant brings its pages in its own way: Federation's panels light up, Empire's switch on in hard steps, Republic's are drawn in along their slant and Dominion's open out from the spine. Dark only.
+
+<p align="center">
+  <img src="docs/images/theme-starbase.png" width="880" alt="Starbase in Federation, the default: the floating widget, its hover tooltip, the tray icon in four states and the taskbar strip" />
+</p>
+<p align="center">
+  <img src="docs/images/dashboard-starbase-overview.png" width="880" alt="The Starbase dashboard overview page in Federation" />
+</p>
+
+<details>
+<summary>More Starbase: widget states, all four variants and every dashboard page</summary>
+
+<p align="center"><img src="docs/images/states-starbase.png" width="640" alt="Starbase floating widget in Federation when normal, in warning, critical and signed out" /></p>
+<p align="center"><img src="docs/images/variants-starbase.png" width="640" alt="The four Starbase variants: Federation (the default), Empire, Republic and Dominion" /></p>
+<p align="center"><img src="docs/images/theme-starbase-empire.png" width="880" alt="Starbase in Empire: the floating widget, its hover tooltip, the tray icon in four states and the taskbar strip" /></p>
+<p align="center"><img src="docs/images/dashboard-starbase-empire-overview.png" width="880" alt="The Starbase dashboard overview page in Empire" /></p>
+<p align="center"><img src="docs/images/theme-starbase-republic.png" width="880" alt="Starbase in Republic: the floating widget, its hover tooltip, the tray icon in four states and the taskbar strip" /></p>
+<p align="center"><img src="docs/images/dashboard-starbase-republic-overview.png" width="880" alt="The Starbase dashboard overview page in Republic" /></p>
+<p align="center"><img src="docs/images/theme-starbase-dominion.png" width="880" alt="Starbase in Dominion: the floating widget, its hover tooltip, the tray icon in four states and the taskbar strip" /></p>
+<p align="center"><img src="docs/images/dashboard-starbase-dominion-overview.png" width="880" alt="The Starbase dashboard overview page in Dominion" /></p>
+<p align="center"><img src="docs/images/dashboard-starbase-limits.png" width="880" alt="Starbase, Limits page" /></p>
+<p align="center"><img src="docs/images/dashboard-starbase-cost.png" width="880" alt="Starbase, Cost and value page" /></p>
+<p align="center"><img src="docs/images/dashboard-starbase-efficiency.png" width="880" alt="Starbase, Efficiency page" /></p>
+<p align="center"><img src="docs/images/dashboard-starbase-history.png" width="880" alt="Starbase, History page" /></p>
+<p align="center"><img src="docs/images/dashboard-starbase-settings.png" width="880" alt="Starbase, Settings page: the Usage guard card" /></p>
+
+</details>
+
 > The images are composites: invented demo data, with the widgets and dashboard rendered by the real app, placed on a mock-up desktop. The pictures of single dashboard pages are plain captures of the dashboard.
 
 ## 🪟 Widgets
@@ -128,7 +158,7 @@ Native Windows 11 Fluent surfaces: rounded cards, a thin time rail above every u
 | **Floating widget** | Always on top, never steals focus and has no taskbar button. Drag it anywhere; it remembers its spot (the first time, it sits in the bottom-right corner above the tray). **Double-click** opens the dashboard, **right-click** opens the menu. Optional: transparent background, text effects, and **hide in fullscreen**. |
 | **Taskbar strip** | A compact `5H` and `7D` readout as tall as your taskbar, just left of the notification area. Click opens the dashboard, right-click opens the menu. Windows 11's taskbar cannot host real deskbands without extra tools, so the strip is a small window inside the taskbar itself (a child window of it), kept in place every 3 seconds and raised among the taskbar's own parts every half second. That way Start, Search and the tray flyouts no longer cover it, it stays in sight while you peek at a window from its taskbar preview, and nothing else needs installing. If Windows refuses that, the strip floats over the taskbar instead. It needs a horizontal taskbar that does not auto-hide, and it steps aside while a fullscreen app is in front. |
 | **Tray icon** | Draws your session usage. **Click** opens the dashboard; **right-click** gives the menu: open the dashboard, show or hide each widget, switch the usage guard on or off (and **Resume waiting sessions** while Claude sessions wait on it), refresh now, report a bug, update, exit. Launching the app a second time just opens the dashboard too. |
-| **Hover tooltip** | Rest the pointer on a widget for about 0.4 seconds to see the exact percentages, reset times and pace for every limit. The widget answers the pointer too, in its theme's own way: Nostromo brightens, Night City glitches once, Gates lifts a little. **Reduce motion** and Windows' animation setting turn that off. |
+| **Hover tooltip** | Rest the pointer on a widget for about 0.4 seconds to see the exact percentages, reset times and pace for every limit. The widget answers the pointer too, in its theme's own way: Nostromo and Starbase brighten, Night City glitches once, Gates lifts a little. **Reduce motion** and Windows' animation setting turn that off. |
 
 Each usage bar comes with a thin **time line**: how much of that window has already passed. A bar ahead of its line means you are using the window faster than an even pace. The pace verdict is **on pace** while usage is within 10 points of the clock, **ahead** when it leads by more than that, and **behind** (some themes say *under pace*) when it trails by more. Bars turn to *warning* at 75% and *critical* at 90%, unless the usage API reports its own severity. A scoped limit (such as Fable) gets its own row once it is in use, and **Scoped rows** in Settings can force it on or off. (On Gates the floating widget grows by a row for each scoped limit it shows.) The strip and the tray icon mark every state apart: sign-in lost, offline, rate limited and paused each get a mark of their own in every theme.
 
@@ -313,7 +343,7 @@ Have an idea? [Request a feature →](https://github.com/Godimas101/claude-usage
 
 Built by **Chris Carpenter** with **Claude Code**: Claude Opus 5.5, with Sonnet 5.5 and Haiku 5.5 subagents. (Version 1 was built with Claude Sonnet 4.6.)
 
-Fonts, all under the SIL Open Font License 1.1: Michroma, IBM Plex Mono and VT323 (Nostromo); Chakra Petch, Rajdhani and Share Tech Mono (Night City); Antonio, Kufam, Oxanium, Titillium Web, Martian Mono and IBM Plex Mono (Starbase). Gates uses fonts from your own Windows install (Segoe UI Variable, Segoe Fluent Icons and Cascadia Mono, with Segoe UI and Consolas as fallbacks) and bundles none. Night City draws the Turkish letters Share Tech Mono lacks (ğ, Ğ, ş, Ş and İ) from Consolas in your Windows install; where Consolas is missing, its widgets take them from the bundled IBM Plex Mono. Each licence text sits beside its font in `usage_monitor/webui/fonts`.
+Fonts, all under the SIL Open Font License 1.1: Michroma, IBM Plex Mono and VT323 (Nostromo); Chakra Petch, Rajdhani and Share Tech Mono (Night City); Antonio, Kufam, Oxanium, Titillium Web, Martian Mono and IBM Plex Mono (Starbase; its Antonio Digits is Antonio's own digits, each set in the width of the widest, so numbers do not shift as they change). Gates uses fonts from your own Windows install (Segoe UI Variable, Segoe Fluent Icons and Cascadia Mono, with Segoe UI and Consolas as fallbacks) and bundles none. Night City draws the Turkish letters Share Tech Mono lacks (ğ, Ğ, ş, Ş and İ) from Consolas in your Windows install; where Consolas is missing, its widgets take them from the bundled IBM Plex Mono. Each licence text sits beside its font in `usage_monitor/webui/fonts`.
 
 Claude and Claude Code belong to Anthropic. This is an independent, unofficial tool.
 

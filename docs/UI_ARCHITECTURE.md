@@ -1343,7 +1343,7 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   Since #94 a key with a placeholder is filled as the skin fills it (`Box.fills`: each placeholder takes the language's
   longest figures, the signed points, an age, a cap's number, a name, Claude Code's name or the command), or its box
   composes its whole texts (each skin's guard line composes through the skin's own `_guard_statement`). A box of a skin
-  whose own words are keys (`budgets.WORDED`: Nostromo, Night City and Gates) is measured in the pseudo-locale by
+  whose own words are keys (`budgets.WORDED`: Nostromo, Night City, Gates and Starbase) is measured in the pseudo-locale by
   those keys made pseudo and filled, not by its English made pseudo, and a box of figures alone, or Night City's and
   Gates' brand marks (`Box.words=False`), by the text as the pseudo-locale draws it. A line
   gives way as its skin does (`Line.gives_way`: a box cut to its first letter and the ellipsis, left out, or replaced by
@@ -1834,10 +1834,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   Republic is Titillium Web, its italic files only (the loader reads `SemiBoldItalic` as 600, and an upright file in
   the folder would win); Dominion is Martian Mono at width 75. A family or a lender found nowhere is logged once.
   The widgets use it since Starbase's own skin (#62), at the weights its looks set text in (`common.WEIGHTS`), and the
-  page will with its sheet (#66), whose `@font-face` rules are still to be written: each variant's files, Oxanium for
-  `U+56, U+76`, and "Antonio Digits" for `U+30-39` in Federation (`webui/fonts/antoniodigits`: Antonio's ten digits at 600 and 700, each centred in the width of
-  the widest, cut by `tests/antonio_digits.py` on a dev PC with fontTools; its `--check` needs Pillow alone). Until those
-  rules are there, `--font-display` and `--font-body` name faces the page has not loaded.
+  page since its sheet (#66), whose `@font-face` rules load each variant's files, Oxanium for `U+56, U+76` (as
+  "Kufam V"), and "Antonio Digits" for `U+30-39` in Federation (`webui/fonts/antoniodigits`: Antonio's ten digits at 600 and 700, each centred in the width of
+  the widest, cut by `tests/antonio_digits.py` on a dev PC with fontTools; its `--check` needs Pillow alone).
 - **The coverage gate.** `tests/test_font_coverage.py` is the gate for every face: each character of the catalogs, the
   pseudo-locale, the CLDR formats and a floor of French, Spanish and Turkish letters must be mapped, with an outline, in
   the face that draws it. It reads every shipped theme through the skin `get_skin` gives it, and every variant's own
@@ -2309,7 +2308,7 @@ default browser instead, and the exit code says so (below).
 - `index.html` shell + `app.js` (API client with token, polling `/api/state` every 2 s while
   visible with ETag, hash router: `#overview #limits #cost #efficiency #history #settings #about`) +
   `charts.js` (dependency-free SVG: sparkline, bars, stacked bar, ring, heatmap). The shell loads, in this order and all
-  from `/static/`: `motion.css`, the three `themes/<id>.motion.css` sheets (each scoped by `html[data-theme]`, so all three can
+  from `/static/`: `motion.css`, the four `themes/<id>.motion.css` sheets (each scoped by `html[data-theme]`, so all four can
   load whatever the theme), `formats.js` and `motion.js` in the `<head>` (the formats first, so every script after them
   can use them; a boot curtain can start before the body is parsed), then the catalog, `charts.js` and `app.js` last:
   `app.js` starts the page. A test pins the order.
@@ -2703,13 +2702,13 @@ overlay is active, never in `begin()` (#115: the language prompt waits for it an
 removes every flag (each inside `try`), so a reload in place plays the opening again. A new look's opening must
 use `FX.boot` so the event fires.
 
-| | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent |
-|---|---|---|---|
-| Entrance | cards flicker on under a phosphor line (about 1.1 s, card *i* at 40 + 55 *i* ms), figures typed behind a block cursor, pips light cell by cell | cards tear on under a cyan scan line (about 0.9 s, 40 + 45 *i* ms), figures decode and lock left to right, RAM cells fill with a colour split that snaps clean | cards fade and rise 8 px (about 0.8 s, 30 + 30 *i* ms), figures roll up, bars fill on the decelerate curve, rails grow |
-| Placeholder | scanline block and blinking block cursor, unlit pips, "AWAITING DATA" on a chart | glyph noise at about 12 frames a second (only while shown), a scanning track on a bar, "SYNCING" on a chart | Fluent shimmer skeleton |
-| Arrival | typing and pips as in the entrance | decode and fill as in the entrance | roll and fill as in the entrance |
-| Hover (only where a pointer can hover) | the card brightens (a persistent look) and settles once (200 ms) | the card jitters and tears once (190 ms), figures and titles get a colour fringe | the card lifts 2 px on a spring (a persistent look) |
-| Boot | the typed boot log, then the tube collapses (3.65 s with its 700 ms collapse) | jack-in: a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, "access granted" (2.04 s and a 240 ms collapse) | a Windows 11 loading screen: a Mica-like surface from the theme tokens (dark and light), the app glyph, the name, five orbiting dots and "Getting your usage ready" (1.35 s and a 333 ms leave), crossfading into the page |
+| | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent | Starbase: a starship's consoles, one per variant (more below) |
+|---|---|---|---|---|
+| Entrance | cards flicker on under a phosphor line (about 1.1 s, card *i* at 40 + 55 *i* ms), figures typed behind a block cursor, pips light cell by cell | cards tear on under a cyan scan line (about 0.9 s, 40 + 45 *i* ms), figures decode and lock left to right, RAM cells fill with a colour split that snaps clean | cards fade and rise 8 px (about 0.8 s, 30 + 30 *i* ms), figures roll up, bars fill on the decelerate curve, rails grow | each variant its own, card *i* at 30 + 30 *i* ms and all done by 1 s: Federation's cards fade in and light their segments, Empire's switch on in hard steps, Republic's are drawn on along their slant, Dominion's open from the spine; no figure types or rolls |
+| Placeholder | scanline block and blinking block cursor, unlit pips, "AWAITING DATA" on a chart | glyph noise at about 12 frames a second (only while shown), a scanning track on a bar, "SYNCING" on a chart | Fluent shimmer skeleton | held still, in the variant's `track` |
+| Arrival | typing and pips as in the entrance | decode and fill as in the entrance | roll and fill as in the entrance | bars, rails and charts fill as in the entrance; a figure wears `.fx-land` for 190 ms, which Federation and Republic fade in |
+| Hover (only where a pointer can hover) | the card brightens (a persistent look) and settles once (200 ms) | the card jitters and tears once (190 ms), figures and titles get a colour fringe | the card lifts 2 px on a spring (a persistent look) | the part each variant lights brightens (a persistent look that moves nothing) |
+| Boot | the typed boot log, then the tube collapses (3.65 s with its 700 ms collapse) | jack-in: a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, "access granted" (2.04 s and a 240 ms collapse) | a Windows 11 loading screen: a Mica-like surface from the theme tokens (dark and light), the app glyph, the name, five orbiting dots and "Getting your usage ready" (1.35 s and a 333 ms leave), crossfading into the page | the little Claude: a pixel mascot flies in over a starfield and snaps away in one flash (gone at 1.9 s), one opening for all four in the variant's colours |
 
 **Starbase (#68)** (`starbase.js`, `starbase.motion.css`) moves each variant its own way (the style guide's 7.2), card *i*
 at 30 + 30 *i* ms: Federation's cards fade in and a bar's segments light 24 ms apart; Empire's cards and cells switch on in
