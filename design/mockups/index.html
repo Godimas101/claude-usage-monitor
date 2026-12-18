@@ -79,6 +79,8 @@
   .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 20px; }
   figure { margin: 0; width: fit-content; max-width: 100%; }
   figure img { display: block; height: auto; max-width: 100%; border-radius: 8px; border: 1px solid var(--rule-2); }
+  .frame { overflow-x: auto; border: 1px solid var(--rule-2); border-radius: 8px; background: #0d0d0f; }
+  .frame iframe { max-width: none; border: 0; border-radius: 0; }
   figcaption { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--ink-3); max-width: 76ch; }
 
   /* colophon */
@@ -96,14 +98,15 @@
 <header class="masthead">
   <div class="wrap">
     <p class="kicker">Claude Usage Monitor · design board</p>
-    <h1>Three themes for the floating widget, taskbar strip, tray icon and dashboard</h1>
-    <p class="lede">Each theme opens with its concept and notes, then shows real-size captures (1x) followed by zooms. Sample values follow the brief: session 13% (resets 7:39 PM, 31% of the 5 h window gone), weekly 2%, and $1,659 API-equivalent against a $100 Max 5x plan, 16.6x. Money figures are labelled API-equivalent at list prices.</p>
+    <h1>Four themes for the floating widget, taskbar strip, tray icon and dashboard</h1>
+    <p class="lede">Each theme opens with its concept and notes, then shows real-size captures (1x) followed by zooms. Sample values follow the brief: session 13% (resets 7:39 PM, 31% of the 5 h window gone), weekly 2%, and $1,659 API-equivalent against a $100 Max 5x plan, 16.6x. Money figures are labelled API-equivalent at list prices. Overseer came later: its figures are live, not captures, and its dashboard has invented numbers of its own.</p>
     <nav class="toc" aria-label="Sections">
       <a href="#compare">Side by side</a>
       <a href="#decisions">Decisions</a>
       <a href="#nostromo">Nostromo</a>
       <a href="#night_city">Night City</a>
       <a href="#gates">Gates</a>
+      <a href="#overseer">Overseer</a>
     </nav>
   </div>
 </header>
@@ -115,13 +118,14 @@
     <p class="h-sec">Side by side</p>
     <div class="panel">
       <table class="matrix">
-        <colgroup><col style="width:132px"><col><col><col></colgroup>
+        <colgroup><col style="width:132px"><col><col><col><col></colgroup>
         <thead>
           <tr>
             <th scope="col"></th>
             <th scope="col">Nostromo<small>nostromo</small></th>
             <th scope="col">Night City<small>night_city</small></th>
             <th scope="col">Gates<small>gates</small></th>
+            <th scope="col">Overseer<small>overseer</small></th>
           </tr>
         </thead>
         <tbody>
@@ -130,66 +134,77 @@
             <td>The shipped amber-on-CRT identity, sharpened.</td>
             <td>A chamfered in-game HUD in salmon, cyan and signal yellow.</td>
             <td>A Windows Quick Settings card in the accent you pick.</td>
+            <td>A worn grey instrument case with textured screens, in five colours.</td>
           </tr>
           <tr>
             <th scope="row">Widget, 1x</th>
             <td><img src="shots/nostromo-normal-1x.png" width="288" height="136" alt="Nostromo normal widget at 1x"></td>
             <td><img src="shots/night-city-normal-1x.png" width="284" height="156" alt="Night City normal widget at 1x"></td>
             <td><img src="shots/gates-normal-1x.png" width="336" height="176" alt="Gates normal card at 1x"></td>
+            <td><div class="frame"><iframe src="overseer/final.html?fig=pip-widget-normal3" width="320" height="281" loading="lazy" title="Overseer, Pip's normal widget at 1x"></iframe></div></td>
           </tr>
           <tr>
             <th scope="row">Widget size</th>
             <td>280 × 126 with the Fable row, 280 × 94 without.</td>
             <td>264 × 126 with the Fable row, 264 × 96 without.</td>
             <td>288 × 128 card on a 336 × 176 canvas, the same in every state.</td>
+            <td>300 × 261 with three limits, 216 with two; a message adds 20. A severity or the guard changes nothing.</td>
           </tr>
           <tr>
             <th scope="row">Surface</th>
             <td>Chamfered CRT panel, 16-cell pip bars, 30% scanlines in the widget, glow on lit pips.</td>
             <td>Chamfered HUD frame with corner brackets, solid salmon bar with a slanted leading edge, 15% scanlines.</td>
             <td>Rounded card with a time rail above a 4 px usage bar and a tinted status pill.</td>
+            <td>A weathered metal case cut from photographs, the same in every colour; readings on textured screens with fine scan lines, a needle gauge, labels printed on the metal.</td>
           </tr>
           <tr>
             <th scope="row">Type</th>
             <td>Michroma, IBM Plex Mono and VT323, all SIL OFL 1.1.</td>
             <td>Chakra Petch, Rajdhani and Share Tech Mono, all SIL OFL 1.1.</td>
             <td>Segoe UI Variable and Segoe Fluent Icons (Windows, not bundled), Cascadia Mono (SIL OFL 1.1).</td>
+            <td>IBM Plex Sans Condensed and Azeret Mono, both SIL OFL 1.1.</td>
           </tr>
           <tr>
             <th scope="row">Modes and variants</th>
             <td>Dark only. Eight variants, amber is the default.</td>
             <td>Dark only, no light pair. Four variants, Blackwall is the default.</td>
             <td>Dark and light. Seven accents each, 14 variants. System accent is the default.</td>
+            <td>Dark only. Five colours, Pip is the default. One critical yellow in all five.</td>
           </tr>
           <tr>
             <th scope="row">Tray icon</th>
             <td>16, 24 and 32 px. Ring on a dark plate, so it reads on light taskbars.</td>
             <td>16, 20, 24 and 32 px. Octagon ring with integer edges.</td>
             <td>16, 24 and 32 px. Arc ring; stale is a dashed ring.</td>
+            <td>16, 20, 24 and 32 px, pixel by pixel, in a steel rim. A disc carries the state, a bar the session percent.</td>
           </tr>
           <tr>
             <th scope="row">Stale</th>
             <td>Dashed box: AUTH LINK LOST. OPEN CLAUDE CODE TO RESTORE.</td>
             <td>Band: RELINK // OPEN CLAUDE CODE, with 2 px hazard strips.</td>
             <td>Grey STALE pill with its age, and the footer “Hmm, we lost touch.”</td>
+            <td>The screens go grey and keep the last reading; the lamp goes hollow; SIGN-IN EXPIRED · USE CLAUDE CODE.</td>
           </tr>
           <tr>
             <th scope="row">Critical</th>
             <td>Static inverted chip and a hazard stripe on the top edge. No blink.</td>
             <td>Hazard-filled bar, red value with glow, CRIT chip with a hazard cap.</td>
             <td>Red bar and value with the footer “Nearly out.” No hazard stripes.</td>
+            <td>A yellow plate with a radiation trefoil, a double-bordered bar, a faint trefoil on the gauge. No blink.</td>
           </tr>
           <tr>
             <th scope="row">Dashboard</th>
             <td>1200 × 760 CRT console: bloom, 22% scanlines, typed boot once per session.</td>
             <td>1200 × 760 HUD: 31-cell segmented bars, daily cost chart, RGB-split refresh.</td>
             <td>1200 × 760 Settings-style shell with pace lanes, in dark and light.</td>
+            <td>1200 × 760 metal console: three gauge screens, one big screen for the pages, a knob and five keys.</td>
           </tr>
           <tr>
             <th scope="row">Open risk</th>
             <td>Not checked on a real 100% taskbar. Pillow baselines still need a check.</td>
             <td>No notification-area test yet at 100, 125 or 150% DPI.</td>
             <td>The dashed 16 px stale ring can read as dotted. WebView2 font names unverified.</td>
+            <td>Not reviewed by Chris yet beyond the case. The strip is 308 px wide, the widest.</td>
           </tr>
         </tbody>
       </table>
@@ -530,12 +545,88 @@
   </div>
 </section>
 
+<section class="theme" id="overseer">
+  <div class="wrap">
+    <header class="theme-head">
+      <div>
+        <span class="chip-id">overseer · dark only · 5 colours</span>
+        <h2>Overseer</h2>
+        <p class="tagline">A worn grey instrument case with textured screens, in five colours.</p>
+      </div>
+      <div class="theme-links">
+        <a href="overseer/final.html">Open live mock</a>
+        <a href="overseer/DESIGN_NOTES.md">Design notes</a>
+        <a href="overseer/overseer.json">Theme spec (JSON, draft)</a>
+      </div>
+    </header>
+    <p class="concept">A retro-futurist computer worn on the wrist. One weathered grey case holds every surface: paint worn to the steel, rust, mud and small screws, cut from photographs into parts that stretch. The readings sit on textured screens set into it, with fine scan lines and a fade at the edges; the labels are printed on the metal. A needle gauge shows the highest reading, and a lamp the link. Only the screens change colour: Pip green, Boy amber, Rocket red, Hot Rod pink and Tesla blue. Critical is one yellow with a radiation trefoil in all five, and a thumb marks that every limit is normal. Nothing blinks.</p>
+    <div class="notes">
+      <div>
+        <h4>Fonts and licences</h4>
+        <ul>
+          <li>IBM Plex Sans Condensed: words, SIL OFL 1.1, Reserved Font Name Plex, shipped unmodified</li>
+          <li>Azeret Mono: numbers, SIL OFL 1.1</li>
+          <li>The case's textures: ten CC0 photo sets (overseer/frame/LICENSE-TEXTURES.md)</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Open items</h4>
+        <ul>
+          <li>The case is approved; what is on the screens waits for Chris's review.</li>
+          <li>No real notification-area test yet. Seen on drawn taskbars only.</li>
+          <li>Other languages are sized with draft words: the strip grows up to 17 px in French, and a long message takes two lines. The real words come with the catalogs.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 class="sub">Floating widget</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="overseer/final.html?fig=pip-widget-normal3,pip-widget-warning,pip-widget-critical,pip-widget-stale3,boy-widget-normal3,boy-widget-warning,boy-widget-critical,boy-widget-stale3,rocket-widget-normal3,rocket-widget-warning,rocket-widget-critical,rocket-widget-stale3,hotrod-widget-normal3,hotrod-widget-warning,hotrod-widget-critical,hotrod-widget-stale3,tesla-widget-normal3,tesla-widget-warning,tesla-widget-critical,tesla-widget-stale3" width="1300" height="1505" loading="lazy" title="Overseer widgets at 1x"></iframe></div>
+        <figcaption>1x, real size. From the top: Pip, Boy, Rocket, Hot Rod and Tesla. From the left: normal, warning 78%, critical 93% and an expired sign-in. The live mock has every state.</figcaption>
+      </figure>
+    </div>
+
+    <h3 class="sub">Taskbar strip</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="overseer/final.html?fig=pip-strip-normal,pip-strip-critical,boy-strip-normal,boy-strip-critical,rocket-strip-normal,rocket-strip-critical,hotrod-strip-normal,hotrod-strip-critical,tesla-strip-normal,tesla-strip-critical" width="1800" height="1190" loading="lazy" title="Overseer strips at 1x"></iframe></div>
+        <figcaption>1x on a dark and a light taskbar of 48, 40, 36, 32 and 30 px: normal at the left, critical at the right. One width per height in every state; the live mock shows the widths other languages need.</figcaption>
+      </figure>
+    </div>
+
+    <h3 class="sub">Hover card</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="overseer/final.html?fig=pip-hover-guard-hold-session,boy-hover-guard-hold-session,rocket-hover-guard-hold-session,hotrod-hover-guard-hold-session,tesla-hover-guard-hold-session" width="1300" height="658" loading="lazy" title="Overseer hover cards at 1x"></iframe></div>
+        <figcaption>1x, the usage guard holding. Exact percent, reset time and pace for each limit, the guard's lines and the pace legend.</figcaption>
+      </figure>
+    </div>
+
+    <h3 class="sub">Tray icon</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="overseer/final.html?fig=pip-tray,boy-tray,rocket-tray,hotrod-tray,tesla-tray" width="900" height="1927" loading="lazy" title="Overseer tray icons at 1x"></iframe></div>
+        <figcaption>16, 20, 24 and 32 px at 1x on both taskbars: the five link states, then warning and critical. The second pair of rows is candidate B, with the thumb in the live state. The live mock has them at 8x.</figcaption>
+      </figure>
+    </div>
+
+    <h3 class="sub">Dashboard, 1200 × 760</h3>
+    <div class="row">
+      <figure>
+        <div class="frame"><iframe src="overseer/final.html?fig=pip-overview,boy-overview,rocket-overview,hotrod-overview,tesla-overview" width="1224" height="3900" loading="lazy" title="Overseer dashboards at 1x"></iframe></div>
+        <figcaption>1x Overview in the five colours. The live mock has a warning and a critical limit, an expired sign-in and the History page.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
 </main>
 
 <footer class="colophon">
   <div class="wrap">
-    <p>Board styling uses Segoe UI Variable, a Windows 11 system font that is not bundled. The nostromo and night_city mocks load Google Fonts for preview, and the gates mock uses installed Windows fonts. The app bundles the OFL fonts listed above.</p>
-    <p>shots/ holds copies of the designers' final captures under short names. The three normal-widget crops in the side-by-side table are cut from their 1x captures.</p>
+    <p>Board styling uses Segoe UI Variable, a Windows 11 system font that is not bundled. The nostromo and night_city mocks load Google Fonts for preview, and the gates mock uses installed Windows fonts. The app bundles the OFL fonts listed above. The Overseer mock carries its two faces in overseer/fonts until the app bundles them.</p>
+    <p>shots/ holds copies of the designers' final captures under short names. The three normal-widget crops in the side-by-side table are cut from their 1x captures. Overseer has no captures: its frames show parts of overseer/final.html.</p>
     <p>Checked: every 1x capture was viewed at real size. Widget and dashboard text is readable at 1x, and the strip labels are the smallest text. The weakest elements are the stale tray ring at 16 px and the night_city stale band text at 1x.</p>
   </div>
 </footer>

@@ -1,0 +1,24 @@
+/* The page round the figures (pg-*): Starbase's, so the theme board frames both alike. Every line is a whole number of px tall,
+   so a figure under it stands on whole pixels. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0d0d0f; color: #ddd; font-family: "IBM Plex Mono", monospace; }
+html { scroll-padding-top: 84px; }
+.pg-menu { position: sticky; top: 0; z-index: 99; display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: center; padding: 10px 32px;
+  background: #15151af2; border-bottom: 1px solid #33333c; font: 400 12px/1.5 "IBM Plex Mono", monospace; }
+.pg-menu b { font-weight: 600; color: #f0f0f0; } .pg-menu a { color: #b9c4d0; text-decoration: none; margin-left: 8px; } .pg-menu a:hover { color: #fff; }
+.pg-var { padding: 26px 32px 60px; border-top: 1px solid #33333c; }
+.pg-h1 { font: 600 24px/32px "IBM Plex Mono", monospace; color: #f0f0f0; } .pg-h2 { font: 600 16px/20px "IBM Plex Mono", monospace; color: #f0f0f0; margin: 34px 0 4px; }
+.pg-p { max-width: 900px; font: 400 12px/20px "IBM Plex Mono", monospace; color: #a5a5ad; margin-bottom: 14px; }
+.pg-row { display: flex; flex-wrap: wrap; gap: 22px 28px; align-items: flex-start; }
+.pg-fig { display: block; } .pg-cap { font: 400 11px/16px "IBM Plex Mono", monospace; color: #a5a5ad; margin-bottom: 6px; }
+.pg-shot { display: inline-block; vertical-align: top; background: #0d0d0f; }
+.pg-strips { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 10px; }
+.pg-tray { display: grid; grid-template-columns: repeat(3, max-content); gap: 10px; align-items: center; font: 400 11px/1.4 "IBM Plex Mono", monospace; color: #a5a5ad; }
+.pg-tray div { display: flex; align-items: center; gap: 10px; padding: 8px; } .pg-tray .dark { background: #202020; } .pg-tray .light { background: #f3f3f3; }
+.pg-tray i { display: block; flex: none; image-rendering: pixelated; background: var(--t) 0 0 / 100% 100% no-repeat; }
+.pg-pair { display: flex; gap: 24px; align-items: flex-start; }
+/* a few figures alone, in a frame of the theme board (build.py, PART) */
+.is-part :is(.pg-menu, .pg-h1, .pg-h2, .pg-p, .pg-cap, .pg-fig:not(.is-asked), .pg-row:not(:has(.is-asked)), .pg-var:not(:has(.is-asked))) { display: none; }
+.is-part body { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.is-part .pg-var { padding: 10px; border: 0; } .is-part .pg-row { gap: 20px; }
+.is-part .pg-tray { grid-template-columns: repeat(2, max-content); } .is-part .pg-tray > :nth-child(3n) { display: none; }
