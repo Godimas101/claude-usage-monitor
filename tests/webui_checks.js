@@ -4094,6 +4094,216 @@ async function refreshStale() {
   out.statusClear = result;
 }
 
+// ── Starbase's hooks (#66): what the page carries for the variants' sheets to draw, in each variant, and none of it in the three
+// shipped looks but #uplink's data-status: the header's link word (the widget's, in the variant's words), a limit card's severity
+// word, a percent's sign as an element of its own, the daily chart's sizes from its host, and the usage guard's mark.
+{
+  const STARBASE = ["federation", "empire", "republic", "dominion"];
+  const LOOKS = [["nostromo", "amber"], ["night_city", "blackwall"], ["gates", "blue-dark"]].concat(STARBASE.map((v) => ["starbase", v]));
+  const lookName = (theme, variant) => (theme === "starbase" ? variant : theme);
+  const catalogOf = (language) => {
+    const data = JSON.parse(fs.readFileSync(path.join(webui, "i18n", language + ".json"), "utf8"));
+    return Object.fromEntries(Object.entries(data).filter(([key]) => !key.startsWith("_")));
+  };
+  const metaOf = (locale) => (sel) => (sel === 'meta[name="monitor-locale"]'
+    ? { getAttribute: (k) => (k === "content" ? JSON.stringify(locale) : null) } : null);
+  const pageIn = (language, format, strings) => (language === "en" ? load() : load(
+    metaOf({ setting: language, language, system: language, format, clock: 24, offered: ["en", language] }),
+    strings === undefined ? {} : { MonitorI18n: { language, strings, fallback: EN_CATALOG.fallback } }));
+  // English; French and Turkish with their catalogs; French with no catalog of its own (English stands in, marked lang="en")
+  const PAGES = { en: pageIn("en"), fr: pageIn("fr", "fr-FR", catalogOf("fr")), tr: pageIn("tr", "tr-TR", catalogOf("tr")),
+    frNone: pageIn("fr", "fr-FR", {}) };
+  const lookAs = (page, theme, variant) => {
+    page.box.document.documentElement.setAttribute("data-theme", theme);
+    page.box.document.documentElement.setAttribute("data-variant", variant);
+  };
+  const unlook = (page) => {
+    page.box.document.documentElement.removeAttribute("data-theme");
+    page.box.document.documentElement.removeAttribute("data-variant");
+    Object.assign(page.api.S, { data: null, stats: {}, settings: {}, linkOk: null });
+  };
+  const at = (ms) => new Date(Date.now() + ms).toISOString();
+  const USAGE = { fetched_at: at(-12000), limits: [], breakdown: [], spend: null };
+  const stateOf = (status, extra) => Object.assign({ status, updated_at: at(-12000), usage: USAGE,
+    ingest: { running: false, files_done: 1, files_total: 1 }, unpriced_models: [], windows: {}, burn: null }, extra || {});
+  const HEADER_IDS = ["uplink", "uplink-dot", "uplink-text", "screen", "data-age", "refresh", "health"];
+  const R = { looks: LOOKS.map(([theme, variant]) => lookName(theme, variant)), header: {}, cards: {}, guard: {} };
+
+  // the header in each state: [the link's words, their lang, #uplink's data-status, the health box's link row, #screen's
+  // data-guard]; "first" is the header before any state (renderFirstChrome)
+  const header = (page, theme, variant) => {
+    const P = page.api;
+    const els = page.elements;
+    lookAs(page, theme, variant);
+    const seen = {};
+    for (const code of ["live", "loading", "stale", "offline", "rate_limited", "no_credentials", "paused", "lost", "made_up", "none"]) {
+      Object.assign(P.S, { data: null, stats: {}, settings: {}, linkOk: code === "lost" ? false : null });
+      for (const id of HEADER_IDS) { els[id] = element(id); }
+      if (code !== "none") {
+        P.S.data = { state: stateOf(code === "lost" ? "live" : code), model_names: {} };
+      }
+      P.renderChrome();
+      const row = /<b class="(?:ok|is-down)"(?: lang="[^"]*")?><i[^>]*><\/i>([^<]*)<\/b>/.exec(els.health.innerHTML) || [];
+      seen[code] = [els["uplink-text"].textContent, els["uplink-text"].getAttribute("lang"), els.uplink.getAttribute("data-status"),
+        row[1] === undefined ? null : row[1], els.screen.getAttribute("data-guard")];
+    }
+    Object.assign(P.S, { data: null, linkOk: null });
+    for (const id of HEADER_IDS) { els[id] = element(id); }
+    P.renderFirstChrome();
+    seen.first = [els["uplink-text"].textContent, els["uplink-text"].getAttribute("lang"), els.uplink.getAttribute("data-status")];
+    unlook(page);
+    return seen;
+  };
+
+  // a limit card's head and figure on the Overview (limitCard) and on Limits (pacingCard), at each severity, and the cache
+  // card's two figures
+  const cards = (page, theme, variant) => {
+    const P = page.api;
+    lookAs(page, theme, variant);
+    const limit = (severity) => ({ kind: "session", label: "SESSION", percent: 47, severity, resets_at: at(3 * 3600000), window_seconds: 18000 });
+    const entry = { data: null, error: "", digest: "d", key: "pacing" };
+    const head = (html) => (/<div class="nm-card-t">(.*?)<\/div>/.exec(html) || [])[1];
+    const big = (html) => (/<div class="nm-big(?: [^"]*)?">(.*?)<\/div>/.exec(html) || [])[1];
+    const seen = {};
+    P.S.nextCharts = {};                                                 // the pacing card's chart host
+    for (const severity of ["normal", "warning", "critical"]) {
+      const card = P.limitCard(limit(severity), { meta: P.tLine("limit.meta.session") });
+      const pacing = P.pacingCard(limit(severity), null, "session", entry, Date.now());
+      seen[severity] = { head: head(card), big: big(card), pacingHead: head(pacing), pacingBig: big(pacing),
+        label: (/^<section [^>]*aria-label="([^"]*)"/.exec(card) || [])[1] || null };
+    }
+    const figures = (n) => [...P.efficiencyCard(n).matchAll(/<div class="nm-big m">(.*?)<\/div>/g)].map((m) => m[1]);
+    seen.cache = figures({ hit: 0.948, thinking: 0.2, saved: 2500, loaded: true });
+    seen.cacheNone = figures({ hit: null, thinking: null, saved: 0, loaded: true });
+    seen.fmt = [P.fmtPct(47), P.FMT.percent("94.8"), P.fmtPct(20)];
+    unlook(page);
+    return seen;
+  };
+
+  // the usage guard in the header: [#screen's data-guard, #guard-mark's text, its data-guard, its lang, the bar's children by id]
+  const guard = (page, theme, variant) => {
+    const P = page.api;
+    const els = page.elements;
+    const doc = page.box.document;
+    lookAs(page, theme, variant);
+    for (const id of HEADER_IDS) { els[id] = element(id); }
+    const bar = {
+      children: [],
+      insertBefore(child, ref) {
+        child.parentNode = bar;
+        bar.children.splice(ref ? bar.children.indexOf(ref) : bar.children.length, 0, child);
+        return child;
+      },
+      removeChild(child) {
+        bar.children.splice(bar.children.indexOf(child), 1);
+        child.parentNode = null;
+        return child;
+      },
+    };
+    for (const id of ["uplink", "data-age", "refresh"]) {
+      els[id].parentNode = bar;
+      bar.children.push(els[id]);
+    }
+    els["data-age"].nextSibling = els.refresh;                       // the header's order: the link, the data age, Refresh
+    const byId = doc.getElementById;
+    doc.getElementById = (id) => els[id] || bar.children.filter((c) => c.id === id)[0] || null;
+    const seen = {};
+    const show = (name, block, o) => {
+      o = o || {};
+      P.S.linkOk = null;
+      P.S.data = { state: stateOf(o.status || "live", { guard: block, usage: o.noUsage ? null : USAGE }), model_names: {} };
+      P.renderChrome();
+      const mark = doc.getElementById("guard-mark");
+      seen[name] = [els.screen.getAttribute("data-guard"), mark ? mark.textContent : null, mark ? mark.getAttribute("data-guard") : null,
+        mark ? mark.getAttribute("lang") : null, bar.children.map((c) => c.id)];
+    };
+    const HOLD = 2 * 3600000 + 14 * 60000 + 30000;
+    show("off", { state: "off", over: [], resume_at: null, policy: {} });
+    show("armed", { state: "armed", over: [], resume_at: null, policy: {} });
+    show("holding", { state: "holding", over: [{ name: "session" }], resume_at: at(HOLD), policy: {} });
+    show("days", { state: "holding", over: [{ name: "weekly" }], resume_at: at(2 * 86400000 + 3 * 3600000 + 30000), policy: {} });
+    show("soon", { state: "holding", over: [{ name: "session" }], resume_at: at(20000), policy: {} });
+    show("holdNoResume", { state: "holding", over: [{ name: "session" }], resume_at: null, policy: {} });
+    show("holdStale", { state: "holding", over: [{ name: "session" }], resume_at: at(HOLD), policy: {} }, { status: "stale" });
+    show("holdNoReading", { state: "holding", over: [{ name: "session" }], resume_at: at(HOLD), policy: {} }, { noUsage: true });
+    show("missing", undefined);
+    show("again", { state: "armed", over: [], resume_at: null, policy: {} });
+    show("offAgain", { state: "off", over: [], resume_at: null, policy: {} });
+    doc.getElementById = byId;
+    unlook(page);
+    return seen;
+  };
+
+  for (const [name, page] of Object.entries(PAGES)) {
+    R.header[name] = {};
+    R.cards[name] = {};
+    R.guard[name] = {};
+    for (const [theme, variant] of LOOKS) {
+      R.header[name][lookName(theme, variant)] = header(page, theme, variant);
+      R.cards[name][lookName(theme, variant)] = cards(page, theme, variant);
+      R.guard[name][lookName(theme, variant)] = guard(page, theme, variant);
+    }
+  }
+
+  // the countdown in the guard's mark, beside the widgets' (render/model.py's format_countdown) in each tag
+  const COUNTDOWN_MS = [183600000, 172800000, 12420000, 3600000, 1620000, 60000, 59000, 30000, -5000];
+  R.countdown = {};
+  for (const [name, language, format] of [["en", "en", "en-US"], ["pseudo", "pseudo", "en-US"], ["frFR", "fr", "fr-FR"],
+    ["esES", "es", "es-ES"], ["trTR", "tr", "tr-TR"]]) {
+    const page = language === "en" ? PAGES.en : load(metaOf({ setting: "system", language, system: language, format, clock: 24, offered: ["en", language] }));
+    R.countdown[name] = COUNTDOWN_MS.map((ms) => page.api.countdownWords(ms));
+  }
+
+  // the daily chart's sizes: read from its host, in each look; a host that sets none draws it as before (132 px, a 68 px gutter
+  // with the average's label), and hydrateCharts draws it again when a host's sizes change
+  {
+    const L = load();
+    const P = L.api;
+    L.box.getComputedStyle = (el) => ({ getPropertyValue: (name) => (el && el.vars && el.vars[name] !== undefined ? el.vars[name] : "") });
+    const shape = (svg) => ({ viewBox: (/viewBox="([^"]*)"/.exec(svg) || [])[1], texts: [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]),
+      line: (/<line class="mon-now" x1="0" x2="([^"]*)"/.exec(svg) || [])[1] || null });
+    const C = { sizes: P.DAILY_SIZES, looks: {} };
+    for (const [theme, variant] of LOOKS) {
+      lookAs(L, theme, variant);
+      P.S.stats = {};
+      const e = P.statEntry("history");
+      e.data = P.skelHistory();
+      e.data.days.forEach((x, i) => { x.cost_usd = 1 + (i % 7); x.requests = i; });
+      P.S.nextCharts = {};
+      P.dailyChart(null);
+      const spec = Object.values(P.S.nextCharts)[0];
+      const sized = (vars) => P.chartSizes({ vars }, spec.sizes);
+      const svg = (vars) => spec.build(600, sized(vars).values);
+      C.looks[lookName(theme, variant)] = {
+        sizes: spec.sizes, defaults: shape(svg({})), same: spec.build(600) === svg({}),
+        tall: shape(svg({ "--chart-daily-h": "180px", "--chart-daily-gutter": "0" })), narrow: shape(svg({ "--chart-daily-gutter": "24px" })),
+      };
+      if (theme === "starbase" && variant === "federation") {
+        C.read = [{}, { "--chart-daily-h": "180px", "--chart-daily-gutter": "0" }, { "--chart-daily-h": " 96 ", "--chart-daily-gutter": "24.5px" },
+          { "--chart-daily-h": "calc(2 * 90px)", "--chart-daily-gutter": "-4px" }, { "--chart-daily-h": "10em", "--chart-daily-gutter": "" }]
+          .map((vars) => sized(vars)).concat([P.chartSizes(null, spec.sizes), P.chartSizes({ vars: {} }, null)]);
+        const h = { clientWidth: 600, vars: {}, writes: 0, shown: "", getAttribute: (k) => (k === "data-chart" ? "daily" : null) };
+        Object.defineProperty(h, "innerHTML", { get: () => h.shown, set: (v) => { h.shown = v; h.writes += 1; } });
+        P.S.charts = { daily: spec };
+        const main = { querySelectorAll: () => [h] };
+        const steps = [];
+        const step = () => steps.push([h.writes, shape(h.shown).viewBox]);
+        P.hydrateCharts(main); step();
+        P.hydrateCharts(main); step();                                       // nothing changed: not drawn again
+        h.vars = { "--chart-daily-h": "200px" };
+        P.hydrateCharts(main); step();                                       // the host's height changed: drawn again
+        h.vars = { "--chart-daily-h": "200px", "--chart-daily-gutter": "0" };
+        P.hydrateCharts(main); step();
+        C.hydrate = steps;
+        P.S.charts = {};
+      }
+      unlook(L);
+    }
+    R.charts = C;
+  }
+  out.starbaseHooks = R;
+}
+
 // The charts redrawn when a web font of the look arrives (#108): a chart sizes its label columns by its words as measured when
 // it was drawn, so one drawn before the font came is built again and replaced where it comes out otherwise; a chart drawn
 // already is left alone by any other pass.

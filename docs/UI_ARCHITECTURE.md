@@ -911,7 +911,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   English `nostromo` types its log in English's time at most (135 steps: `max(2, ceil(length / 135))` characters a step). Off
   English each word element carries `lang="en"` while English stands in (`nostromo`'s log is then one element a word, so its
   typer never types a span inside a word), the brand marks `lang="en" translate="no"` (#86: kept as written), `gates`' title
-  `translate="no"`. The CSS words are `content: var(--nm-word-<key after "page.", dots as "-">)` (`i18n.css_word_name`), set
+  `translate="no"`. The CSS words are `content: var(--nm-word-<key after "page.", dots as "-">)` (`i18n.css_word_name`; since
+  #66 also Starbase's short title, the widget's own `widget.starbase.title.short`, as `--nm-word-widget-starbase-title-short`), set
   by a stylesheet per language that the server builds from the catalog as it builds the catalog's script (`i18n.page_css`,
   `/static/i18n/<lang>.css`, the head's `#words-css` link swapped by `_localized_shell`; the pseudo-locale for a dev
   instance only): each word in the capitals of the language it comes from, the marks (`NC//USAGE`, `Usage`, `// Monitor`)
@@ -1877,6 +1878,23 @@ how large the widget and the card are, by variant (`floating_size` takes the var
 (`content_insets` is none); `transparent_bg` leaves out the plate and keeps black behind every word, and `text_fx` and
 `reduce_motion` change no frame: nothing blinks. `tests/test_skin_starbase.py` and `tests/test_skin_starbase_fit.py` hold
 it; the shared suites ask each of the four looks by name.
+
+**Starbase's dashboard hooks (#66).** The approved Overviews show words and marks the shared markup did not carry, so
+`app.js` writes them while the look is Starbase (`starbaseLook()`, like `gatesLook()`: `data-theme`, and the variant from
+`data-variant`), in the widget's words (`STARBASE_WORDS`: `widget.starbase.<variant>.*` where the variant has its own, else
+`widget.starbase.*`, as the skin's `Words` picks them): the header's link word in `#uplink-text` (the page's lost link says
+the offline word; the health box and the status line keep their own words); a warned or critical limit card's severity
+word, `span.nm-sev` right after its title (Night City's screen-reader `.nm-sr.nm-sev` is not written there; the word is the
+card's own text, so the card's name does not repeat it); the percent sign of a limit card's figure and of the cache card's
+two as `.nm-big > small`, in the locale's order and spacing; and the usage guard from the state's guard block (no request of
+its own), `#screen[data-guard="armed|holding"]` and `span#guard-mark` after the data age, GUARD or HOLD and the time left
+(`countdownWords`, the widgets' `format_countdown`), there only while the guard is on and there is a reading. In every look
+`#uplink` carries `data-status` (the seven states; lost is offline), which no shipped sheet reads. The daily chart takes its
+height and right gutter from `--chart-daily-h` and `--chart-daily-gutter` on `.nm-daily` (`chartSizes`, px; 132 and 68
+otherwise; a gutter of 0 leaves the average's label out). The words sheet carries `widget.starbase.title.short`
+(`--nm-word-widget-starbase-title-short`). The stale rule reaches every limit card by its card key, `[data-card^="limit-"]`,
+the waiting ones with no sign-in too. `tests/test_webui.py` ("Starbase's hooks") holds them, and the shipped looks' output
+without them.
 
 **A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
 colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight. A
