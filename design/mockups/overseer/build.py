@@ -35,7 +35,8 @@ TITLES = {"normal": "NORMAL", "warning": "WARNING", "critical": "CRITICAL", "sta
 # the languages board: every word the strip's slot holds, at the widest plate (48 px) and the narrowest (30 px), and the longest message
 LANG_STATES, LANG_BARS = ("warning", "critical", "stale", "offline", "rate_limited"), (48, 30)
 LANG_NAMES = {"fr": "French", "es": "Spanish", "tr": "Turkish"}
-TRAY_NAMES = {"offline": "no link", "limited": "rate limited", "no_reading": "no reading"}
+TRAY_NAMES = {"offline": "no link", "limited": "rate limited", "no_reading": "no reading", "paused_warning": "paused, warning",
+              "paused_critical": "paused, critical"}
 OPTIONS = {"clear": ("transparent_bg: the metal is off", "normal3", "critical", "stale3"),
            "nofx": ("text_fx off: the screens lose their grain and scan lines", "normal3", "critical")}
 

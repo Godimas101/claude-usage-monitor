@@ -32,7 +32,7 @@ import palette
 import samples
 import tray
 from marks import svg_path, thumb_polys, trefoil_polys
-from usage_monitor.render.model import Row, WidgetModel, pace_delta
+from usage_monitor.render.model import Row, WidgetModel, pace_delta, severity_for
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "frame" / "desktop"))
@@ -509,9 +509,9 @@ def taskbar(model: WidgetModel, tone: str, bar: int, *, fig: str = "", options: 
 # ── Tray icon ────────────────────────────────────────────────────────────────
 
 # Drawn per size on whole pixels and never scaled (DESIGN_NOTES.md 11). By size: the plate's corner cut; the bolt, drawn by hand
-# ("#" is the bolt: the upper limb and the step row by row, the lower limb the upper one turned half round; 16 px 10 x 12, 20 px
-# 12 x 14, 24 px 15 x 17, 32 px 20 x 24, about 0.85 as wide as tall); the corner sign's glyph (its upper left pixel, its side); the
-# no-link line's width.
+# ("#" is the bolt: the upper limb and the step row by row, the lower limb the upper one turned half round; the narrow, tall bolt
+# Chris chose on 2026-12-18: 16 px 8 x 12, 20 px 10 x 14, 24 px 16 x 20, 32 px 18 x 24, about 0.7 to 0.8 as wide as tall); the
+# corner sign's glyph (its upper left pixel, its side); the no-link line's width.
 TRAY_CUT = {16: (2, 1), 20: (2, 1), 24: (3, 1), 32: (4, 2, 1)}
 BOLT = {
     16: ("................",
@@ -519,12 +519,12 @@ BOLT = {
          "..........#.....",
          ".........##.....",
          "........##......",
+         ".......##.......",
          "......###.......",
-         ".....####.......",
-         "....#########...",
-         "...#########....",
-         ".......####.....",
+         ".....#######....",
+         "....#######.....",
          ".......###......",
+         ".......##.......",
          "......##........",
          ".....##.........",
          ".....#..........",
@@ -535,16 +535,16 @@ BOLT = {
          "....................",
          ".............#......",
          "............##......",
-         "...........##.......",
          "..........###.......",
-         "........####........",
-         ".......#####........",
-         ".....###########....",
-         "....###########.....",
-         "........#####.......",
-         "........####........",
+         ".........###........",
+         "........###.........",
+         ".......####.........",
+         "......#########.....",
+         ".....#########......",
+         ".........####.......",
+         ".........###........",
+         "........###.........",
          ".......###..........",
-         ".......##...........",
          "......##............",
          "......#.............",
          "....................",
@@ -552,56 +552,56 @@ BOLT = {
          "...................."),
     24: ("........................",
          "........................",
-         "........................",
-         "........................",
          ".................#......",
          "................##......",
          "...............##.......",
-         "..............###.......",
-         "............####........",
-         "...........#####........",
-         ".........######.........",
-         ".......#############....",
+         "..............##........",
+         "............###.........",
+         "...........####.........",
+         "..........####..........",
+         ".........####...........",
+         "........############....",
          "......#############.....",
          ".....#############......",
-         "..........######........",
-         ".........#####..........",
+         "....############........",
+         "...........####.........",
+         "..........####..........",
          ".........####...........",
-         "........###.............",
+         ".........###............",
          "........##..............",
          ".......##...............",
-         ".......#................",
-         "........................",
+         "......##................",
+         "......#.................",
          "........................",
          "........................"),
     32: ("................................",
          "................................",
          "................................",
          "................................",
-         ".......................#........",
-         "......................##........",
-         ".....................##.........",
-         "....................###.........",
-         "...................###..........",
-         "..................####..........",
-         "................#####...........",
-         "...............######...........",
-         ".............#######............",
-         "............########............",
-         ".........#################......",
-         "........#################.......",
-         ".......#################........",
-         "......#################.........",
-         "............########............",
-         "............#######.............",
+         ".....................#..........",
+         "....................##..........",
+         "...................##...........",
+         "..................###...........",
+         ".................###............",
+         "................####............",
+         "...............####.............",
+         "..............#####.............",
+         "............######..............",
          "...........######...............",
-         "...........#####................",
-         "..........####..................",
-         "..........###...................",
-         ".........###....................",
-         ".........##.....................",
-         "........##......................",
-         "........#.......................",
+         "..........###############.......",
+         ".........###############........",
+         "........###############.........",
+         ".......###############..........",
+         "...............######...........",
+         "..............######............",
+         ".............#####..............",
+         ".............####...............",
+         "............####................",
+         "............###.................",
+         "...........###..................",
+         "...........##...................",
+         "..........##....................",
+         "..........#.....................",
          "................................",
          "................................",
          "................................",
@@ -618,30 +618,38 @@ TRAY_STRIKE = {16: 1, 20: 1, 24: 2, 32: 2}
 TRAY_UNLIT = 0.40                     # the unlit part of the bolt: its colour this much over bg, so an empty bolt still shows
 
 
-def tray_icon(variant_id: str, state: str, size: int, percent: float | None = None):
+def tray_icon(variant_id: str, state: str, size: int, percent: float | None = None, severity: str | None = None):
     """A dark plate in a steel rim, and on it a lightning bolt that is the session's gauge: it fills from the bottom in whole rows
-    with the session percent (``percent``, else the state's sample), at least one row for any usage; the lit part is the state's
-    colour, the unlit part that colour 40 % over bg. The state: live in ok; paused in ok with a pause sign in the upper left corner;
-    stale grey, the old reading kept; offline (no link) grey and struck through from corner to corner; limited (rate limited) grey
-    with an hourglass in the corner; no_reading (no sign-in, loading) grey and unlit; warning in warn; critical in the yellow, and
-    the plate's rim turns yellow too. No trefoil: the rim carries critical. Not live wins over severity (an old 93 % is grey)."""
-    c, icon, cut = tray.colours(variant_id, state), tray.blank(size), TRAY_CUT[size]
+    with the session percent, at least one row for any usage; the lit part is the reading's colour, the unlit part that colour
+    40 % over bg. ``state`` is a row of samples.TRAY_STATES or a link (live, paused, stale, offline, limited, no_reading); the
+    reading is its sample's session row, or ``percent`` with ``severity`` (else the app's rule for that percent: render/model.py
+    severity_for, 75 % warning, 90 % critical). Live and paused draw the reading in its severity's colour, ok, warn or alert, and
+    paused adds a pause sign in the upper left corner (Chris, 2026-12-18: a paused warning stays warn). Critical, live or paused,
+    turns the plate's rim yellow too: no trefoil, the rim carries critical. Stale grey, the old reading kept; offline (no link)
+    grey and struck through from corner to corner; limited (rate limited) grey with an hourglass in the corner; no_reading (no
+    sign-in, loading) grey and unlit. Not live wins over severity (an old 93 % is grey, in a steel rim)."""
+    link = samples.TRAY_LINK.get(state, state)
+    if percent is None:
+        percent, sample = samples.tray_reading(state)
+        severity = severity or sample
+    severity = severity or severity_for(None, percent)
+    c, icon, cut = tray.colours(variant_id, link, severity), tray.blank(size), TRAY_CUT[size]
     tone, bg = c["sev"], c["bg"]
-    percent = samples.tray_percent(state) if percent is None else percent
+    critical = link in tray.READING_LINKS and severity == "critical"
     # the plate: dark, in a rim of the strip's rubbed steel (frame.py STEEL_LIT), so it stands out on either taskbar
-    tray.paint(icon, tray.cut_square(size, 0, cut), c["alert"] if state == "critical" else "#%02x%02x%02x" % fr.STEEL_LIT)
+    tray.paint(icon, tray.cut_square(size, 0, cut), c["alert"] if critical else "#%02x%02x%02x" % fr.STEEL_LIT)
     tray.paint(icon, tray.cut_square(size, 1, cut), bg)
     bolt = tray.drawn(BOLT[size])
     rows = [y for y, row in enumerate(BOLT[size]) if "#" in row]
     tray.paint(icon, bolt, tray.mix(tone, bg, TRAY_UNLIT))
-    if state != "no_reading":
+    if link != "no_reading":
         tray.paint(icon, tray.both(bolt, tray.rising(rows[0], rows[-1] + 1, percent)), tone)
-    sign = {"paused": "pause", "limited": "hourglass"}.get(state)
+    sign = {"paused": "pause", "limited": "hourglass"}.get(link)
     if sign:
         sx, sy, n = TRAY_SIGN[size]
         tray.paint(icon, tray.both(tray.cut_square(size, 1, cut), tray.rect(sx - 1, sy - 1, sx + n + 1, sy + n + 1)), bg)
         tray.paint(icon, tray.drawn(TRAY_GLYPHS[sign][n], sx, sy), tone)
-    if state == "offline":
+    if link == "offline":
         w = TRAY_STRIKE[size]
         tray.paint(icon, tray.both(bolt, lambda x, y: int(x) - int(y) == w), bg)                          # a gap of bg beside the line
         tray.paint(icon, tray.both(tray.cut_square(size, 1, cut), lambda x, y: 0 <= int(x) - int(y) < w), tone)

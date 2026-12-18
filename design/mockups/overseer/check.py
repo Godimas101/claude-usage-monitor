@@ -9,9 +9,10 @@ hover cards and strips say what their model says, at the sizes DESIGN_NOTES.md g
 strip's slot is one box in every state, on whole pixels, with the thumb, the word, or a plate's mark and word in its middle (across,
 within half a pixel); every text stands out from what is behind it
 (4.5:1, 3:1 from 24 px), a faded one composited as the browser draws it; the palette's 239 rules hold (check_palette.py), and its
-screen_hi is the brightest point the screens draw; the trefoil marks critical alone; the tray's states differ enough at any percent,
-and so do the strip's (the app's rule for both); and the frame is the approved one: its folder is as git has it, and every picture of
-the metal is frame.py's own, to the pixel. Exit code 1 when a check fails.
+screen_hi is the brightest point the screens draw; the trefoil marks critical alone; each row of the tray figure is its sample's
+link at its sample's reading, to the pixel, and the tray's states differ enough at any reading, and so do the strip's (the app's
+rule for both); and the frame is the approved one: its folder is as git has it, and every picture of the metal is frame.py's own, to
+the pixel. Exit code 1 when a check fails.
 """
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ import palette  # noqa: E402
 import samples  # noqa: E402
 import tray  # noqa: E402
 from PIL import Image  # noqa: E402
+from usage_monitor.render.model import severity_for  # noqa: E402
 from usage_monitor.themes.colour import contrast_ratio, relative_luminance  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -50,31 +52,57 @@ def node(script: str, *args: object) -> None:
 # ── The tray ─────────────────────────────────────────────────────────────────
 
 LINK_STATES = ("live", "paused", "stale", "offline", "limited")       # the app's five (tests/test_skin_states.py)
+SEVERITIES = ("normal", "warning", "critical")
 TRAY_LEAST: dict[int, tuple[int, str]] = {}                           # the closest pair at each size, for the notes
+TRAY_SAME: dict[int, tuple[int, str]] = {}                            # the closest pair at the same reading
+# a sample model's status -> the link its tray icon shows, where the two names differ
+STATUS_LINK = {"rate_limited": "limited", "loading": "no_reading", "no_credentials": "no_reading"}
 
 
 def trays(vid: str) -> list[str]:
     """What is wrong with the tray icons: their size, half clear pixels, two link states that look too alike. Every state is
-    drawn at its sample's percent and at each of samples.TRAY_PERCENTS, since the bolt's fill is the percent: any two of the five
-    link states, at any two of those percents, differ by max(8, size² / 32) pixels, as tests/test_skin_states.py counts them."""
+    drawn at each of samples.TRAY_PERCENTS, since the bolt's fill is the percent. Live and paused draw the reading in its colour
+    (Chris, 2026-12-18), so they are drawn at each percent in each severity it can have: the app's rule gives warning from 75 %
+    and critical from 90 %, and the usage API's own word wins over the rule (render/model.py severity_for). Every row of the
+    figure, drawn as the figure draws it, is to the pixel the icon of its sample's link at its sample's reading, and that icon is
+    in the sweep; the link is read from the sample model's status, not from samples.TRAY_LINK, so a slip in either shows. Any two
+    of the five link states, at any two of those readings, differ by max(8, size² / 32) pixels, as tests/test_skin_states.py
+    counts them: so paused differs from live at the same reading, in any colour."""
     bad = []
+    rows = {}                                                         # a row of the figure -> its link, percent and severity
+    for state, name in samples.TRAY_STATES.items():
+        status = samples.status_key(samples.model(name))
+        rows[state] = (STATUS_LINK.get(status, status), *samples.tray_reading(state))
     for size in samples.TRAY_SIZES:
-        percents = (None, *samples.TRAY_PERCENTS)                     # None: the state's sample percent
-        icons = {(state, p): kit.tray_icon(vid, state, size, p) for state in samples.TRAY_STATES for p in percents}
-        for (state, p), icon in icons.items():
-            at = f"{state} at {size} px, {'its sample' if p is None else f'{p}%'}"
+        icons = {}                                                    # (link, percent, severity) -> the icon
+        for state in (*LINK_STATES, "no_reading"):
+            for p in samples.TRAY_PERCENTS:
+                for severity in SEVERITIES if state in tray.READING_LINKS else (severity_for(None, p),):
+                    icons[state, p, severity] = kit.tray_icon(vid, state, size, p, severity)
+        for state, (link, percent, severity) in rows.items():
+            want = icons.setdefault((link, percent, severity), kit.tray_icon(vid, link, size, percent, severity))
+            shown = kit.tray_icon(vid, state, size)                   # as build.py draws the figure's row
+            n = tray.differing(shown, want) if (shown.size, shown.mode) == (want.size, want.mode) else size * size
+            if n:
+                bad.append(f"the figure's {state} row at {size} px: {n} pixels differ from {link} at {percent:g}% {severity}")
+        for (state, p, severity), icon in icons.items():
+            at = f"{state} at {size} px, {p:g}% {severity}"
             if icon.size != (size, size) or icon.mode != "RGBA":
                 bad.append(f"{at}: {icon.mode} {icon.size}, not a {size} px RGBA image")
             elif set(icon.getchannel("A").tobytes()) - {0, 255}:
                 bad.append(f"{at}: a half clear pixel (alpha is 0 or 255)")
-        for (a, pa), (b, pb) in itertools.combinations([key for key in icons if key[0] in LINK_STATES], 2):
-            if a == b:
+        drawn = {key: tray.pixels(icon.convert("RGBA")) for key, icon in icons.items() if key[0] in LINK_STATES}
+        for a, b in itertools.combinations(drawn, 2):
+            if a[0] == b[0]:
                 continue
-            pixels = tray.differing(icons[a, pa], icons[b, pb])
+            pixels = sum(p != q for p, q in zip(drawn[a], drawn[b]))     # tray.differing, on pixels read once
+            pair = f"{a[0]} {a[1]:g}% {a[2]} / {b[0]} {b[1]:g}% {b[2]}"
             if size not in TRAY_LEAST or pixels < TRAY_LEAST[size][0]:
-                TRAY_LEAST[size] = (pixels, f"{a} {'sample' if pa is None else f'{pa}%'} / {b} {'sample' if pb is None else f'{pb}%'}")
+                TRAY_LEAST[size] = (pixels, pair)
+            if a[1:] == b[1:] and (size not in TRAY_SAME or pixels < TRAY_SAME[size][0]):
+                TRAY_SAME[size] = (pixels, pair)
             if pixels < tray.least_difference(size):
-                bad.append(f"at {size} px: {a} ({pa}) and {b} ({pb}) differ by {pixels} pixels, under {tray.least_difference(size)}")
+                bad.append(f"at {size} px: {pair} differ by {pixels} pixels, under {tray.least_difference(size)}")
     return bad
 
 
@@ -402,10 +430,13 @@ def check(vid: str, folder: Path, show: int) -> bool:
     notes = [f"{', '.join(compared)}", light] + [f"lowest contrast {kind}: {ratio:.3f}:1 ({where})" for kind, (ratio, where) in sorted(LOWEST.items())]
     notes.append("the tray's closest link states: " + "; ".join(f"{size} px {pixels} ({pair}), floor {tray.least_difference(size)}"
                                                          for size, (pixels, pair) in sorted(TRAY_LEAST.items())))
+    notes.append("the tray's closest link states at the same reading: " + "; ".join(f"{size} px {pixels} ({pair})"
+                                                                              for size, (pixels, pair) in sorted(TRAY_SAME.items())))
     notes.append("the slot's word, or mark and word, farthest from its middle across: "
                  + "; ".join(f"{lang} {off:+.2f} px ({where})" for lang, (off, where) in sorted(SLOT_WORST.items())))
     LOWEST.clear()
     TRAY_LEAST.clear()
+    TRAY_SAME.clear()
     SLOT_WORST.clear()
     if left_out:
         notes.append(f"{len(left_out)} facts of the model are not shown: " + ("; ".join(left_out) if show > 99 else f"{left_out[0]} ..."))

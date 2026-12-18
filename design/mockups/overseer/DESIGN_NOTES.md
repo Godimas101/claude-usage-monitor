@@ -4,8 +4,8 @@ The numbers behind every figure of [`final.html`](final.html), for the Pillow sk
 Overseer is one look in five colours: Pip (the default), Boy, Rocket, Hot Rod and Tesla. One weathered grey case holds every
 surface; only the screens change colour. Chris approved the case on 2026-12-17, in parts ([`frame/`](frame/README.md)). Everything
 on the screens was drawn after that, from the style guide's round 3 and the decisions in the ticket (#74). Chris reviewed it on
-2026-12-18 and answered its seven questions (14.1); these figures carry his answers. [`README.md`](README.md) says how to build, look
-at and check the figures.
+2026-12-18 and answered its seven questions (14.1), then the eight of round 2 the same day (14.2); these figures carry his answers.
+[`README.md`](README.md) says how to build, look at and check the figures.
 
 | Section | What |
 |---|---|
@@ -18,7 +18,7 @@ at and check the figures.
 | [7](#7-the-marks) | The needle gauge, the bracketed tab, rules with gaps, the inverted top row, the boxed band, the link lamp, the trefoil and the thumb |
 | [8](#8-floating-widget) · [9](#9-hover-card) · [10](#10-taskbar-strip) · [11](#11-tray-icon) · [12](#12-dashboard) | One recipe per surface |
 | [13](#13-the-palette) | The draft palette and its check |
-| [14](#14-decided-here) | What these mockups decided that the guide did not, and Chris's answers of 2026-12-18 |
+| [14](#14-decided-here) | What these mockups decided that the guide did not, and Chris's answers of 2026-12-18, both rounds |
 | [15](#15-left-open) | What is still open |
 
 ## 1. How to read the numbers
@@ -457,36 +457,46 @@ A 2 px double border cannot be drawn on whole pixels: Chromium drew it as a soli
 ## 11. Tray icon
 
 A lightning bolt that fills with the session percent (Chris, 2026-12-18: the disc of candidate A was too plain, the thumb of
-candidate B too detailed at this size; a bolt, squished, that fills in colour as usage rises). It is our own generic bolt. Drawn pixel
-by pixel, alpha 0 or 255, at 16, 20, 24 and 32 px, per size and never scaled ([`kit.py`](kit.py) `TRAY_CUT`, `BOLT`, `TRAY_SIGN`,
-`TRAY_GLYPHS`, `TRAY_STRIKE`, `tray_icon`; the shapes in [`tray.py`](tray.py)). It carries its own plate, so it reads on either taskbar.
+candidate B too detailed at this size; a bolt, squished, that fills in colour as usage rises). It is our own generic bolt. Three shapes
+were then drawn side by side, and Chris chose the narrower, taller one, C3 (14.2, answer 6). Drawn pixel by pixel, alpha 0 or 255, at
+16, 20, 24 and 32 px, per size and never scaled ([`kit.py`](kit.py) `TRAY_CUT`, `BOLT`, `TRAY_SIGN`, `TRAY_GLYPHS`, `TRAY_STRIKE`,
+`tray_icon`; the shapes in [`tray.py`](tray.py)). It carries its own plate, so it reads on either taskbar.
 
 - **The plate:** the whole square, its corners cut by whole pixels (16 and 20: 2, 1; 24: 3, 1; 32: 4, 2, 1), in `bg`, with a 1 px rim of
   the strip's rubbed steel, `frame.py` STEEL_LIT #8b8983: 4.66:1 on a dark taskbar, 3.15:1 on a light one.
-- **The bolt** is drawn by hand for each size, row by row (`BOLT`, "#" for each pixel): two steps, tapering limbs with 1 px points, a
-  level step in the middle; the lower limb is the upper one turned half round. About 0.85 as wide as it is tall, and centred on the plate.
+- **The bolt** is drawn by hand for each size, row by row (`BOLT`, "#" for each pixel): two steps, tapering limbs with 1 px points, and
+  a step in the middle that slants with them. Each limb has a long straight outer edge from its point to the far end of the step, about
+  one pixel across for each row down, and a steeper inner edge, so it widens toward the step. The step is a band of whole rows, its two
+  ends 1 px points. The lower limb is the upper one turned half round, pixel for pixel; no pixel meets the rest only at a corner. About
+  0.7 to 0.8 as wide as it is tall (the first bolt was about 0.85), and centred on the plate.
+  - Each size starts from C3's own rasterisation, the one Chris compared, and is only cleaned up. At 16 and 32 px it is that
+    rasterisation as it is. At 20 one pixel is added, at (7, 14): the lower limb met the rest only at a corner there, and now it is the
+    upper one turned round. At 24 each point gets back the row the rasterisation lost (the middle of that pixel fell 0.03 px outside
+    the shape): 16 x 20, where the rasterisation was 16 x 18, 0.89, wider for its height than any other size.
 
-  | Size | Bolt | Pixels | Width / height | Box | The step |
+  | Size | Bolt | Pixels | Width / height | Box (first..last pixel) | The step |
   |---|---|---|---|---|---|
-  | 16 | 10 x 12 | 42 | 0.83 | x 3..12, y 2..13 | 2 rows |
-  | 20 | 12 x 14 | 56 | 0.86 | x 4..15, y 3..16 | 2 rows |
-  | 24 | 15 x 17 | 85 | 0.88 | x 5..19, y 4..20 | 3 rows |
-  | 32 | 20 x 24 | 150 | 0.83 | x 6..25, y 4..27 | 4 rows |
+  | 16 | 8 x 12 | 34 | 0.67 | x 4..11, y 2..13 | 2 rows (7, 8) |
+  | 20 | 10 x 14 | 50 | 0.71 | x 5..14, y 3..16 | 2 rows (9, 10) |
+  | 24 | 16 x 20 | 94 | 0.80 | x 4..19, y 2..21 | 4 rows (10..13) |
+  | 32 | 18 x 24 | 132 | 0.75 | x 7..24, y 4..27 | 4 rows (14..17) |
 
 - **It is the gauge.** It fills from the bottom in whole rows with the session percent, at least one row for any usage, every row at
-  100 %: at 16 px, 13 % lights 2 rows of 12, 78 % 9 and 93 % 11. The lit part is the state's colour; the unlit part is that colour 40 %
-  over `bg` (`TRAY_UNLIT`), so an empty bolt still shows: 2.08:1 to 3.21:1 on the plate, and the lit part 3.67:1 to 5.15:1 against the
-  unlit one, over the five colours and `ok`, `warn`, `alert` and `stale`. The side bar of the first draft is gone: the bolt is the gauge.
+  100 %: 13 %, 78 % and 93 % light 2, 9 and 11 rows of 12 at 16 px; 2, 11 and 13 of 14 at 20; 3, 16 and 19 of 20 at 24; 3, 19 and 22 of
+  24 at 32. The lit part is the state's colour; the unlit part is that colour 40 % over `bg` (`TRAY_UNLIT`), so an empty bolt still
+  shows: 2.08:1 to 3.21:1 on the plate, and the lit part 3.67:1 to 5.15:1 against the unlit one, over the five colours and `ok`, `warn`,
+  `alert` and `stale`. The side bar of the first draft is gone: the bolt is the gauge.
 - **The corner sign** (paused, rate limited): a glyph in the upper left corner on its own square of `bg`, 1 px wider all round. The
-  glyph is 5 x 5 at (2, 2) at 16 px, 5 x 5 at (3, 3) at 20, 7 x 7 at (3, 3) at 24 and 9 x 9 at (3, 3) at 32. Its square covers 9 of the
-  bolt's 42 pixels at 16 px, 3 at 20, 2 at 24 and none at 32.
+  glyph is 5 x 5 at (2, 2) at 16 px, 5 x 5 at (3, 3) at 20, 7 x 7 at (3, 3) at 24 and 9 x 9 at (3, 3) at 32. Its square covers 6 of the
+  bolt's 34 pixels at 16 px, 3 of 50 at 20, 6 of 94 at 24 and 1 of 132 at 32 (Chris left this as it is, 14.2). The glyph is the
+  bolt's lit colour on `bg`: 7.62:1 to 16.09:1 over the five colours and `ok`, `warn`, `alert` and `stale`.
 - **The strike** (no link): a line from the plate's upper left corner to its lower right, 1 px at 16 and 20, 2 px at 24 and 32, with a
   1 px gap of `bg` along its upper right side where it crosses the bolt.
 
 | State | The bolt | Besides |
 |---|---|---|
 | Live | `ok` | |
-| Paused | `ok`, whatever the reading | a pause sign, two bars, in `ok` |
+| Paused | the reading's colour, as live: `ok`, `warn` or `alert` (Chris, 2026-12-18, 14.2) | a pause sign, two bars, in the same colour; a critical reading turns the plate's rim `alert` too, as live |
 | Stale | `stale`, the old reading kept | |
 | No link | `stale`, the old reading kept | the strike, in `stale` |
 | Rate limited | `stale`, the old reading kept | an hourglass, in `stale` |
@@ -494,16 +504,28 @@ by pixel, alpha 0 or 255, at 16, 20, 24 and 32 px, per size and never scaled ([`
 | Warning | `warn` | |
 | Critical | `alert` | the plate's rim in `alert` instead of steel: 12.86:1 on a dark taskbar; on a light one (1.14:1) the dark plate inside it outlines the icon, 17.95:1 or more |
 
-Two states at once: not live wins (an old 93 % is a grey bolt). No trefoil on the tray: the rim carries critical, so the trefoil still
-means critical and nothing else (3.6).
+Two states at once: not live wins (an old 93 % is a grey bolt, in a steel rim). Paused is not "not live" here: a paused reading keeps
+its colour, and a paused critical one the yellow rim, so pausing hides nothing (Chris, 2026-12-18, 14.2, answer 5). The severity is
+the model's (`render/model.py` `severity_for`: the usage API's word, else 75 % warning and 90 % critical), as on the widget and the
+strip. No trefoil on the tray: the rim carries critical, so the trefoil still means critical and nothing else (3.6).
 
-**The states differ.** `check.py` draws the five link states (live, paused, stale, no link, rate limited) at their samples' percents and
-at 0, 1, 13, 50, 78, 93 and 100 %, and holds any two of them, at any two of those percents, to `max(8, size² / 32)` pixels, as
-`tests/test_skin_states.py` counts them. The closest, the same in all five colours: 13, 17, 30 and 46 pixels at 16, 20, 24 and 32 px
-(floors 8, 12, 18, 32): stale and no link at 78 % at 16, 20 and 32 px, live and paused at their samples at 24.
+**The states differ.** `check.py` holds every row of the figure, drawn as the figure draws it, to the pixel to the icon of its sample's
+link at its sample's reading; it reads the link from the sample's status, not from the kit's own table, so a slip in either shows (tried
+in memory on Pip: the paused warning and critical rows drawn as live, or the warning row at 13 %, fail at every size). It draws the five
+link states (live, paused, stale, no link, rate limited) at 0, 1, 13, 50, 78, 93 and 100 %, and at each row's reading. Live and paused keep the reading's colour, so they are drawn at each of those
+percents in each severity a reading can have there: the rule gives warning from 75 % and critical from 90 %, and the API's own word
+wins over the rule. It holds any two link states, at any two of those readings, to `max(8, size² / 32)` pixels, as
+`tests/test_skin_states.py` counts them; so paused against live at the same reading too, in each of the three colours. The closest,
+the same in all five colours: 11, 17, 34 and 45 pixels at 16, 20, 24 and 32 px (floors 8, 12, 18, 32): stale and no link at 78 % at
+16, 20 and 32 px, live and paused at the same reading at 24. Paused against live at the same reading differs by at least 24, 23, 34
+and 55 pixels, in any colour; the same in each severity (paused warning against warning, paused critical against critical), since
+the sign and its square do not change with the colour. Tried in memory on Pip: without the pause sign, 228 pairs fail, at every size;
+with the sign on a normal reading alone, 152 (paused warning against warning, paused critical against critical). The check before
+this round drew paused in `ok` alone and would not have caught the second.
 
-**The figure** (`<id>-tray`) shows every state at its sample's percent (13 %; warning 78, critical 93, no reading none), at 16, 20, 24
-and 32 px, on a dark and a light taskbar, at 1x and at 8x.
+**The figure** (`<id>-tray`) shows every state at its sample's percent (13 %; warning 78, critical 93, no reading none), and paused with
+the warning and the critical reading (78 and 93 %), each under the live one, at 16, 20, 24 and 32 px, on a dark and a light taskbar, at
+1x and at 8x.
 
 ## 12. Dashboard
 
@@ -584,8 +606,8 @@ grey screen, `PEAK 13%` at 4.545:1 (#abadae on #404141, all five); on the old ca
 
 ## 14. Decided here
 
-What the guide left open or did not cover, and what these mockups chose. Chris reviewed them on 2026-12-18 (14.1); what his answers
-did not settle is still his to keep or change.
+What the guide left open or did not cover, and what these mockups chose. Chris reviewed them on 2026-12-18 (14.1), and the second
+round the same day (14.2); what his answers did not settle is still his to keep or change.
 
 1. **The widget does not grow when critical** (2). The guide's 263 px critical widget is 261.
 2. **The strip keeps one width per height and language** (2, 3.11, 10), with one slot for one mark: the thumb, WARN, CRIT, or the link's
@@ -601,7 +623,8 @@ did not settle is still his to keep or change.
 7. **The lamp's shapes at 1x** (3.7): the guide's marks, fitted to a 6 px disc. On the strip the slot's word carries the difference.
 8. **The tray** (11): first the guide's disc with a bar for the percent (candidate A) and the thumb in the live state (candidate B). After
    the review: a bolt that is the gauge, on a plate rimmed in the strip's steel; colour, a corner sign or a strike for the state; the
-   rim in `alert` for critical. Digits at 24 px lost in Starbase, so there are none.
+   rim in `alert` for critical. Digits at 24 px lost in Starbase, so there are none. After round 2 (14.2): the narrower, taller bolt
+   (C3), and a paused reading in its own colour, the rim yellow when it is critical.
 9. **The stale dashboard** greys only the old readings and their age (12), Starbase's rule, where the guide greyed the whole page.
 10. **The dense page** is History (12), drawn in Overseer's card grammar.
 11. **`text_fx` and `transparent_bg`** (3.10): the guide proposed the lips and backings; `text_fx` off taking the texture away is new.
@@ -615,13 +638,14 @@ did not settle is still his to keep or change.
 16. **A message that does not fit breaks after its dot** (3.11), onto two lines, and the outline of old readings on the strip is 16 px tall (10.2).
 17. **The severity plates fill the slot's box too** (10.2). Chris's answer 2 named the outline of STALE, NO LINK and WAIT; the WARN and
     CRIT plates take the same 48 x 16 box, their mark and word centred together, so nothing in the slot moves or changes size between
-    states. Before, they were 14 px tall and as wide as their word.
+    states. Before, they were 14 px tall and as wide as their word. Chris: it looks awesome (14.2, answer 1).
 18. **The box is 48 px, not the 49.6 px room** (10.2), so the thumb's middle is the box's on whole pixels. Its padding (3 px on a plate, 5 in
     the outline) is what a word needs; the plate grows for a language by what its widest word still lacks against the box. With the
     drafts that moves the other languages by 1 px: French 326 at 48 px (was 325), Spanish 317 / 277 (was 318 / 278), Turkish 318 / 278
     (was 319 / 279). English keeps 308 and 268.
 19. **The fade of what is not live** (3.7): 0.75 on every grey screen, the lowest that keeps 4.5:1; the dashboard's old cards, which are
-    on the live main screen, fade less in Pip (0.93) and Hot Rod (0.85), where 0.75 would put their words at 3.50 and 3.91:1.
+    on the live main screen, fade less in Pip (0.93) and Hot Rod (0.85), where 0.75 would put their words at 3.50 and 3.91:1. Chris
+    kept them as drawn (14.2, answer 8).
 
 ### 14.1 Chris's answers, 2026-12-18
 
@@ -638,23 +662,41 @@ did not settle is still his to keep or change.
 | 7c | Not live: every desktop screen grey, its reading kept | yes, and fade the screen's contents so it is less bright and the texture shows | the fade, 0.75 (3.7) |
 | 7d | History as the dense page | fine: a dense page in every skin | settled (12) |
 
+### 14.2 Chris's answers to round 2, 2026-12-18
+
+| # | The question | Answer | What changed |
+|---|---|---|---|
+| 1 | The strip's slot: one box, 48 x 16 in English, the same in every state, with the WARN and CRIT plates filling it too | it looks awesome | settled (10.2; 14, items 17 and 18) |
+| 2 | The new thumb: A as drawn, or B or C | A | settled (7) |
+| 3 | The bolt at low usage, mostly dark: the unlit part at 40 % over `bg`, or brighter | A: keep 40 % | settled (11) |
+| 4 | Warning on the tray by colour alone (Boy's `ok` and `warn` the nearest pair, 34.80 dE) | yes | settled (11) |
+| 5 | Paused on the tray: in `ok` whatever the reading, as drawn, or in the reading's colour with the pause sign | B: the reading's colour | a paused warning in `warn` and a paused critical in `alert`, with the sign, the critical one in the yellow rim; two new rows in the tray figure; `check.py` holds paused against live at the same reading in every colour (11) |
+| 6 | Three small tray things: the corner sign covering part of the bolt at 16 px, an old 0 % looking like no reading, critical's yellow rim on a light taskbar; and the bolt's shape, C1 as drawn or C2 or C3 | leave the three as they are; the bolt: C3, now that he saw them side by side | the bolt redrawn by hand per size as C3, narrower and taller (11); the three as drawn |
+| 7 | The trefoil on critical alone, on every screen | looks good | settled (3.6) |
+| 8 | The dashboard's old cards fading less in Pip (0.93) and Hot Rod (0.85) | A: as drawn | settled (3.7; 14, item 19) |
+
 ## 15. Left open
 
-- **What this round drew, for Chris to look at:** the slot's one box (10.2) and the severity plates in it (14, item 17); the new thumb
-  (7); the bolt (11); the fade (3.7), and the dashboard's cards fading less in Pip and Hot Rod (14, item 19).
-- **The bolt's own questions** (11): its shape (squished to about 0.85; a chunkier or a narrower one were drawn and set aside); at low
-  usage it is mostly dark (13 % lights 2 of 12 rows at 16 px); the unlit part at 40 % over `bg` (brighter shows the empty bolt better but
-  weakens the edge of the reading); critical's yellow rim on a light taskbar (1.14:1; the dark plate gives the outline); warning by colour
-  alone (Boy's `ok` and `warn` are the nearest pair, 34.80 dE); paused in the live colour whatever the reading, as before; the corner
-  sign covering 9 of the bolt's 42 pixels at 16 px; an old reading of 0 % looking like no reading.
+- **What this round drew, for Chris to look at:** C3 as drawn by hand at each size (11: at 16 and 32 px the rasterisation he compared,
+  at 20 one pixel more, at 24 a row more at each point), and paused in its reading's colour (the paused warning and paused critical
+  rows of the tray figure). A paused critical reading keeps critical's yellow rim too, as live (11): answer 5 named the colour, not the
+  rim, so this one is Chris's to confirm. The other way is a steel rim, with the bolt and the pause sign in `alert`.
+- **Settled in round 2** (14.2), what the first round left for Chris to look at: the slot's one box (10.2) and the severity plates in it
+  (14, item 17); the new thumb (7); the fade (3.7), and the dashboard's cards fading less in Pip and Hot Rod (14, item 19). And the
+  bolt's own questions (11): its shape (the first was squished to about 0.85; a chunkier and a narrower one were drawn beside it, and
+  Chris chose the narrower one, C3); at low usage it is mostly dark (13 % lights 2 of 12 rows at 16 px), with the unlit part kept at
+  40 % over `bg` (brighter shows the empty bolt better but weakens the edge of the reading); critical's yellow rim on a light taskbar
+  (1.14:1; the dark plate gives the outline), left as it is; warning by colour alone (Boy's `ok` and `warn` are the nearest pair,
+  34.80 dE), kept; paused, now in its reading's colour; the corner sign covering part of the bolt at 16 px (6 of C3's 34 pixels; 9 of
+  the first bolt's 42) and an old reading of 0 % looking like no reading, both left as they are.
 - **No approved picture** of the case yet for the hover card, the strip's thin steel edge and the pressed keys (frame README).
 - **Other languages.** Chris accepted the way they give way (14.1, answer 3). The rooms (3.11) were sized with draft words borrowed from
   the shipped catalogs; the real ones come with #76. With the drafts, French widens the strip by 18 px, and the hold's countdown would go
   in French and Spanish. Shorter words for the slot are the other way, for the translators to weigh against a wider strip.
-- **The guide's open items** that these figures do not settle: the trefoil's proportions against ISO 361 (item 31), the 16 px thumb
-  (23: redrawn in this round), the stale grey (34), the switch's word and place (8), and the stale plateau as a checked colour (24: it is
-  in `extras.screen_texture`, unchecked; the figures' check reads it on the page, and finds the grey screen's brightest pixel). The
-  thumb on the tray (32) is settled: no thumb on the tray, the bolt.
+- **The guide's open items** that these figures do not settle: the trefoil's proportions against ISO 361 (item 31), the stale grey
+  (34), the switch's word and place (8), and the stale plateau as a checked colour (24: it is in `extras.screen_texture`, unchecked;
+  the figures' check reads it on the page, and finds the grey screen's brightest pixel). The thumb on the tray (32) is settled: no
+  thumb on the tray, the bolt. So is the 16 px thumb (23): redrawn in round 1, and Chris kept it in round 2 (14.2, answer 2).
 - **The Pillow and CSS textures** still differ as the guide's 4.7 says (item 28). The pictures here are CSS.
 - **Not drawn:** the Limits page, the other four pages, the controls, focus and hover states, the boot and the motion (#81).
 - **Seen in headless Chromium only**, at 1x and 2x pictures of the metal. Not on a real taskbar or in the app's window.

@@ -16,11 +16,15 @@ import palette
 Shape = Callable[[float, float], bool]
 
 
-def colours(variant: str, state: str) -> dict[str, str]:
-    """A variant's colours, plus "sev": what the bolt is drawn in. Paused keeps the live colour, the other states that are not
-    live are grey (stale, offline, limited, no_reading)."""
+READING_LINKS = ("live", "paused")     # the links whose reading keeps its colour; the rest are grey
+
+
+def colours(variant: str, link: str, severity: str = "normal") -> dict[str, str]:
+    """A variant's colours, plus "sev": what the bolt is drawn in. Live and paused draw the reading in its severity's colour
+    (ok, warn or alert: a paused warning stays warn, Chris, 2026-12-18); the links that are not live are grey (stale, offline,
+    limited, no_reading), whatever the reading."""
     roles = palette.colours(variant)
-    roles["sev"] = roles[{"live": "ok", "paused": "ok", "warning": "warn", "critical": "alert"}.get(state, "stale")]
+    roles["sev"] = roles[{"normal": "ok", "warning": "warn", "critical": "alert"}[severity] if link in READING_LINKS else "stale"]
     return roles
 
 

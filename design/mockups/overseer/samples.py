@@ -34,9 +34,14 @@ STRIP_STATES = {"normal": "normal3", "warning": "warning", "critical": "critical
 STRIP_HEIGHTS = dump.TASKBAR_HEIGHTS_AT_1X
 TASKBARS = {"dark": "#202020", "light": "#f3f3f3"}
 TRAY_SIZES = dump.TRAY_SIZES
-# tray state -> the sample state whose session percent the icon shows ("no_reading": no sign-in or loading, no percent at all)
+# tray state -> the sample state whose session row the icon shows, its percent and its severity ("no_reading": no sign-in or
+# loading, no percent at all). Paused keeps its reading's colour (Chris, 2026-12-18): paused_warning and paused_critical are the
+# paused sample with the warning and the critical sample's session percent.
 TRAY_STATES = {"live": "normal3", "paused": "paused", "stale": "stale", "offline": "offline", "limited": "rate_limited",
-               "no_reading": "loading", "warning": "warning", "critical": "critical"}
+               "no_reading": "loading", "warning": "warning", "paused_warning": "paused_warning", "critical": "critical",
+               "paused_critical": "paused_critical"}
+# the link a tray state shows, where its name is not one: a warning or a critical reading is live, or paused
+TRAY_LINK = {"warning": "live", "critical": "live", "paused_warning": "paused", "paused_critical": "paused"}
 # the percents the tray's check sweeps, for every state: the bolt's fill must never make two link states alike
 TRAY_PERCENTS = (0, 1, 13, 50, 78, 93, 100)
 
@@ -56,6 +61,11 @@ def model(name: str) -> WidgetModel:
         state = dump.sample_state("critical")
         limits = [replace(limit, percent=percent) for limit, percent in zip(state.usage.limits, (99.4, 78.6, 83.2))]
         return build_model(replace(state, usage=replace(state.usage, limits=limits)), NOW)
+    if name in ("paused_warning", "paused_critical"):
+        state, source = dump.sample_state("paused"), dump.sample_state(name.removeprefix("paused_"))
+        session = next(limit.percent for limit in source.usage.limits if limit.kind == "session")
+        limits = [replace(limit, percent=session) if limit.kind == "session" else limit for limit in state.usage.limits]
+        return build_model(replace(state, usage=replace(state.usage, limits=limits)), NOW)
     if name in ("worst", "full"):
         # a Monday evening, two days before a Wednesday reset at 11:59 PM: the widest reset text English has
         at = datetime(2026, 10, 27, 1, 0, tzinfo=timezone.utc)
@@ -67,9 +77,11 @@ def model(name: str) -> WidgetModel:
     raise KeyError(name)
 
 
-def tray_percent(state: str) -> float:
-    """The session percent a tray icon shows in ``state``."""
-    return model(TRAY_STATES[state]).rows[0].percent or 0.0
+def tray_reading(state: str) -> tuple[float, str]:
+    """The session percent a tray icon shows in ``state``, and its severity as the model gives it (render/model.py
+    severity_for: the usage API's word, else 75 % warning and 90 % critical)."""
+    row = model(TRAY_STATES[state]).rows[0]
+    return row.percent or 0.0, row.severity
 
 
 def status_key(value: WidgetModel) -> str:
