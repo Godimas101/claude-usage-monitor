@@ -305,7 +305,8 @@ def lamp(b: fr.Box, kind: str, holding: bool = False, plate: str | None = None) 
     """The link lamp in the frame's hole: lit 1 px inside it. live a disc in ok; paused a disc with a gap down its middle;
     stale, no sign-in and loading a hollow ring; offline the ring with a bar across its lower half; limited the lower half lit.
     ``plate``: the plate its reading shows (reading_plate), and a live or paused lamp lights in that plate's colour, warn or
-    alert, instead of ok (lamp_tone; Chris, 2026-12-18). The strip, the widget and the hover card all pass it."""
+    alert, instead of ok (lamp_tone; Chris, 2026-12-18). The strip, the widget and the hover card all pass it.
+    ``holding``: the guard holds, and the lamp keeps its colour at half its opacity (Chris, 2026-12-18; no bar on the metal)."""
     return f'<span class="{cls("lamp", f"lamp-{kind}", lamp_tone(kind, plate), holding and "is-holding")}" style="{box(b)}"></span>'
 
 
@@ -460,7 +461,7 @@ def widget(model: WidgetModel, *, hover: bool = False, options: Sequence[str] = 
         main = (msg_html + f'<div class="w-rows">{rows}</div>' + guard_html
                 + f'<div class="h-legend"><i></i>{escape(WORDS["legend"])}</div>' + band(model, lang))
         body = (screen(f.screens["main"], f.screens["main"].size[1], 3, main, "w-main")
-                + metal("hover", f.size) + lamp(f.lamp, model.lamp, plate=reading_plate(model))
+                + metal("hover", f.size) + lamp(f.lamp, model.lamp, model.guard is not None and model.guard.holding, reading_plate(model))
                 + printed(f"[{WORDS['title']}]", f.label, "h-title", "-80px -12px"))
     else:
         h = widget_height(len(model.rows), lines)
@@ -471,7 +472,7 @@ def widget(model: WidgetModel, *, hover: bool = False, options: Sequence[str] = 
                      f'{f"{whole(peak)}%" if peak is not None else "--"}</span>')
         main = msg_html + f'<div class="w-rows">{rows}</div>' + band(model, lang)
         body = (screen(f.screens["peak"], 30, 2, peak_html, "w-peak") + screen(f.screens["main"], f.screens["main"].size[1], 3, main, "w-main")
-                + metal("widget", f.size) + lamp(f.lamp, model.lamp, plate=reading_plate(model))
+                + metal("widget", f.size) + lamp(f.lamp, model.lamp, model.guard is not None and model.guard.holding, reading_plate(model))
                 + printed(f"[{WORDS['title']}]", f.label, "w-title"))
     return f'<div class="{names}" style="height:{h}px" data-h="{h}">{body}</div>'
 

@@ -76,7 +76,8 @@
 :is(.lamp-stale, .lamp-loading, .lamp-offline)::before { border: 1.5px solid var(--stale); }
 .lamp-offline::after { left: 1.5px; right: 1.5px; top: 4.25px; height: 1.5px; background: var(--stale); }
 .lamp-limited::before { border: 1px solid var(--stale); background: linear-gradient(transparent 50%, var(--stale) 0); }
-.lamp.is-holding::after { left: -3px; right: -3px; top: 3px; height: 2px; background: var(--alert); }
+/* the guard's hold: the lamp keeps its colour at half its opacity, no bar (Chris, 2026-12-18: a bar makes no sense on the metal) */
+.lamp.is-holding::before { opacity: .5; }
 
 /* PEAK: the gauge and the highest reading, on the small screen */
 .w-peak { display: flex; align-items: center; gap: 4px; padding: 0 6px; }

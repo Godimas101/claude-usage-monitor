@@ -222,9 +222,9 @@ Overview to it.
   critical whatever its severity; its word is the cap, `☢ CAP 95%`, on the `alert` plate, and a 2 px `alert` tick with a 1 px `plate_ink`
   edge stands across its bar at the cap. The hover card says which limits and when it resumes, in two lines; GUARD HOLDING in `alert`.
 - **The hover card** marks every watched bar at its cap while the link is up.
-- **The strip** marks a hold with a 2 px `alert` bar across the lamp's ring, 14 px long. No word: it would make the strip wider. A
-  held row is critical, so the slot shows CRIT and the lamp lights in `alert` too (10.2): the bar merges with the disc, and what marks
-  the hold is its two ends, 4 px at each side of the disc (1 px in the hole, 3 px on the ring).
+- **Every lamp** (the strip's, the widget's and the hover card's) marks a hold by keeping its colour at half its opacity: a held row
+  is critical, so the lamp lights in `alert` (3.7), dimmed to 0.5. No bar and no word on the strip: a bar across the lamp made no sense
+  on the metal, and a word would make the strip wider (Chris, 2026-12-18, 14.3).
 - **While the link is down** no row is raised: its numbers are old. The band still says HOLD.
 
 ### 3.9 Words
@@ -472,7 +472,7 @@ One row, centred: 6 px padding (5 at 32 and 30 px), then `[5H]` 3 px, the value 
   its middle, and the word, or a plate's mark and word, within 0.5 px of it across: the ink of the word (as the audit measures it in
   the browser) and the mark's box. By that measure the farthest is 0.35 px (WARN, its triangle and word, in English).
 - A word too long for the box gives way (3.11): in English, NO LINK is set at 10 px with no tracking (at 11 px with none it needs 49.9,
-  the box 48). The guard's hold is the `alert` bar across the lamp (3.8).
+  the box 48). The guard's hold dims the lamp to half its opacity (3.8).
 - **The lamp matches the plate** (Chris, 2026-12-18, 14.3: the green light turns orange with WARN and yellow with CRIT, to match the
   plates; then every lamp, 3.7). [`kit.py`](kit.py) `reading_plate` asks the one rule, `plate_of`, which plate the reading shows; the
   slot draws it and the strip hands the same answer to its lamp (`LAMP_TONE`: `warn` with WARN, `alert` with CRIT), so the two cannot
@@ -734,6 +734,7 @@ round the same day (14.2), and followed it up the same day (14.3); what his answ
 | 2 | The colours as drawn | agreed | a paused critical reading keeps critical's yellow rim, as live (11): settled |
 | 3 | The strip's lamp, the light at its right end | question 1 looks real good, with one small change: the green light should turn orange in WARN and yellow in CRIT, to match the plates | the lamp lights in `warn` with the WARN plate and `alert` with the CRIT plate, from the same decision as the plate; live and normal stays `ok`; the lamps that are not live are as they were; `check.py` holds it (10.2; 14, item 20) |
 | 4 | Every other lamp: the widget's, the hover card's, the dashboard's | let's make sure all the lamps match up | every lamp lights as the strip's, from the one rule that picks the strip's plate (`plate_of`): `warn` with a warning plate, `alert` with a critical one, `ok` with none; paused keeps its shape; not live is as it was; `check.py` holds every lamp to its own surface's plates and the lamps of one reading to one another (3.7; 14, item 20) |
+| 5 | The guard's hold on the strip: an `alert` bar across the lamp, which now merged with the yellow lamp | the bar makes no sense on the metal frame; keep the lamp matching the CRIT plate, and drop its opacity by 50 % on a hold instead | no bar; on a hold every lamp (strip, widget, hover card) keeps its colour at half its opacity (3.8) |
 
 ## 15. Left open
 
