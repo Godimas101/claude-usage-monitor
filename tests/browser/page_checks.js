@@ -2277,7 +2277,7 @@ var TRIAL_STRESS = new Array(11).join("Wwwwwwwwww ").trim();
 function trialChecks(stress) {
   var root = document.getElementById("language-trial");
   var fx = window.USAGE_MONITOR_FX;
-  var overlay = Array.prototype.some.call(document.querySelectorAll("#boot.is-on, .g-boot.is-on, .nc-boot.is-on"), function (el) {
+  var overlay = Array.prototype.some.call(document.querySelectorAll("#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot"), function (el) {
     return !el.hidden && el.getClientRects().length > 0;
   });
   var bootUp = document.documentElement.hasAttribute("data-fx-boot") || !!(fx && fx.boot && fx.boot.active) || overlay;

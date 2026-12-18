@@ -1917,18 +1917,21 @@ def test_real_theme_loader_serves_the_shipped_themes(make_server: Any,
     importlib.import_module("usage_monitor.themes")      # a broken loader must fail here, not skip
     server, _ = make_server()
     themes = json.loads(request(server, "GET", "/api/themes")[2])["themes"]
-    assert [t["id"] for t in themes][:3] == ["nostromo", "night_city", "gates"]
-    nostromo, night_city, gates = themes[0], themes[1], themes[2]
+    assert [t["id"] for t in themes] == ["nostromo", "night_city", "gates", "starbase"]     # the picker's order, all of them
+    nostromo, night_city, gates, starbase = themes
     assert nostromo["variants"][0]["css_vars"]["--bg"]
     assert gates["modes"] == ["dark", "light", "system"]
     # The colour buttons and the save status read these names, and name a colour by its variant only in a theme
-    # without modes (accentLabel in app.js): Nostromo's six phosphors, and Night City, whose names are its ids.
+    # without modes (accentLabel in app.js): Nostromo's six phosphors, and Night City and Starbase, whose names are their ids.
     assert [(v["accent"], v["name"]) for v in nostromo["variants"]] == [
         ("amber", "RAY TUBE"), ("green", "TERMINAL"), ("white", "STATIC"), ("red", "ALERT"), ("blue", "CRYO"),
         ("purple", "PLASMA")]
-    assert nostromo["modes"] == [] == night_city["modes"]
+    assert nostromo["modes"] == [] == night_city["modes"] == starbase["modes"]
     assert [(v["accent"], v["name"].upper()) for v in night_city["variants"]] == [
         (vid, vid.upper()) for vid in ("blackwall", "relic", "edgerun", "mox")]
+    assert [(v["accent"], v["name"].upper()) for v in starbase["variants"]] == [
+        (vid, vid.upper()) for vid in ("federation", "empire", "republic", "dominion")]
+    assert starbase["default_variant"] == "federation" and all(v["css_vars"]["--bg"] for v in starbase["variants"])
     state = json.loads(request(server, "GET", "/api/state")[2])
     assert state["theme"]["id"] == "nostromo"
     assert state["theme"]["css_vars"]["--bg"] == "#090909"
@@ -1939,6 +1942,10 @@ def test_real_theme_loader_serves_the_shipped_themes(make_server: Any,
     assert state["theme"]["id"] == "gates"
     assert state["theme"]["variant"] == "blue-light"
     assert state["theme"]["mode"] == "light"
+    status, _ = post_json(server, "/api/settings", {"theme_id": "starbase", "theme_variant": "dominion"})
+    assert status == 200
+    state = json.loads(request(server, "GET", "/api/state")[2])["theme"]
+    assert (state["id"], state["variant"], state["variant_name"], state["mode"]) == ("starbase", "dominion", "Dominion", "dark")
 
 
 def _applied_theme(server: ApiServer) -> tuple[str, str]:

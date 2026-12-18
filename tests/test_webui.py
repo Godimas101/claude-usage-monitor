@@ -644,7 +644,7 @@ def test_only_edgerun_draws_the_time_left_bar() -> None:
     selectors = [(part.strip(), body.strip()) for rule, body in rules for part in rule.split(",")]
     assert selectors and all(part.startswith(':root[data-variant="edgerun"] ') or (part == ".nm-remain .l" and body == "text-transform: uppercase;")
                              for part, body in selectors), selectors
-    for theme_id in ("nostromo", "gates"):                                      # these read the reset in the facts
+    for theme_id in (t for t in THEME_IDS if t != "night_city"):               # the others read the reset in the facts
         assert re.search(r"^\.nm-remain \{ display: none; \}", THEME_CSS[theme_id], re.M), theme_id
     assert '".nm-remain{display:none}"' in APP_CODE                            # and so does a theme that says nothing
 
@@ -688,6 +688,10 @@ COST_ROOM_RULES = {
     "gates": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
               (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
               (":root:not(:lang(en)) .nm-grid > #cost", "min-height: auto;")],
+    "starbase": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
+                 (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
+                 (":root:not(:lang(en)) .nm-cost .nm-hero", "flex-wrap: wrap; row-gap: 8px;"),
+                 (":root:not(:lang(en)) .nm-cost .nm-plan", "flex: 1 1 0; min-width: min-content;")],
 }
 COST_ENGLISH_RULES = {
     "nostromo": [".nm-hero { display: flex; align-items: flex-end; gap: 20px; min-width: 0; }",
@@ -703,16 +707,22 @@ COST_ENGLISH_RULES = {
               ".nm-plan { flex: 1 1 96px; display: flex; flex-flow: row wrap; align-items: center; gap: 3px 8px; min-width: 0; }",
               ".nm-tiles { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; "
               "padding-top: 8px; border-top: 1px solid var(--border-dim); }"],
+    "starbase": [".nm-hero { display: flex; align-items: flex-end; gap: 16px; min-width: 0; }",
+                 ".nm-plan { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; min-width: 0; }",
+                 ".nm-tiles { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; "
+                 "padding-top: 10px; border-top: 1px solid var(--sb-rule); }"],
 }
 
 
 def test_the_cost_figures_make_room_outside_english_and_english_keeps_its_rules() -> None:
     """#112 (the owner's Q1, 2026-12-10: (a)): outside English the Overview's cost card gives a figure the room it needs. Each
     sheet's Outside English block has the tiles' two rules word for word (side by side while both fit, else the second under
-    the first), and Nostromo's the plan block's two (beside the big figure while it fits, else under it); Gates' cost card
+    the first), and Nostromo's and Starbase's the plan block's two (beside the big figure while it fits, else under it); every
+    sheet is held (#69: COST_ROOM_RULES names them all, so a new sheet cannot be skipped); Gates' cost card
     keeps its content's height (from 1100 px wide its Overview is held to 690 px, and a card may be shorter than its
     content); no other rule of a sheet sets them; English's own rules for the hero row, the plan block and the tiles' grid
     are as they were."""
+    assert set(COST_ROOM_RULES) == set(COST_ENGLISH_RULES) == set(THEME_IDS)
     for theme_id, wanted in COST_ROOM_RULES.items():
         rules = outside_english_rules(theme_id)
         for sel, body in wanted:
@@ -2551,7 +2561,9 @@ def test_a_language_change_reloads_the_page_once(checks: dict[str, Any]) -> None
 # words) to the page's language and answering POST /api/language/trial as language_trial.py does.
 TRIAL_JS = Path(__file__).resolve().parent / "page_words.js"
 from test_motion import css_rules as motion_css_rules  # noqa: E402  (T35 reads the prompt's rules whole)
-TRIAL_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"]
+# the records' five looks, and Starbase's four (#69): its opening's overlay fades for 300 ms, and the prompt waits for it too
+TRIAL_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light",
+               *(f"starbase-{v.id}" for v in themes.get_theme("starbase").variants)]
 TRIAL_SHEET_RULES = {"nostromo": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
                      "night_city": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
                      "gates": ".nm-trial-actions .nm-btn { height: auto; min-height: 32px; padding-block: 4px; white-space: normal; }",
@@ -2609,6 +2621,19 @@ def test_an_overlay_that_never_leaves_holds_the_prompt_for_its_limit_only(trial_
     monitor's show limit need not revert it."""
     assert trial_page["stuckOverlay"] == {"opened": 1500, "shownAt": 1500, "answered": []}
     assert re.search(r"var TRIAL_OVERLAY_MS = 1500;", APP)
+
+
+def test_the_prompt_waits_for_every_looks_opening_overlay() -> None:
+    """#69: app.js's TRIAL_OVERLAYS names each look's opening overlay while it is drawn (Starbase's has no "on" class: it is in
+    the page only while drawn), one for each theme that has an opening (motion.js's BOOT_KEYS), so a new theme's opening
+    cannot open the prompt under its fading overlay; page_checks.js's trial reading, which the real web view and the stand-in
+    run, reads the same list."""
+    overlays = re.search(r'var TRIAL_OVERLAYS = "([^"]+)";', APP).group(1)
+    assert overlays == "#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot"
+    booted = set(re.findall(r'(\w+): "[\w-]+-boot-session"', read("motion.js")))
+    assert booted == set(added_themes.with_file(".js")) == {"nostromo", "night_city", "gates", "starbase"}
+    checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
+    assert f'document.querySelectorAll("{overlays}")' in checks_js
 
 
 @ui_only
@@ -2670,7 +2695,7 @@ def test_a_trial_page_waits_for_its_window_to_close(trial_page: dict[str, Any]) 
     (reopening, reverting); with no window to reopen (showing: a browser, the dev server) it reloads once, and forgets every
     opening's flag first (only those), so the reloaded page plays its opening."""
     reload = trial_page["reload"]
-    flags = ["g-boot-session", "nc-boot-session", "nm-boot-session", "other-key"]
+    flags = ["g-boot-session", "nc-boot-session", "nm-boot-session", "other-key", "sb-boot-session"]        # sorted; #69: Starbase's too
     assert reload["reopening"] == {"reloads": 0, "flags": flags} and reload["reverting"] == {"reloads": 0, "flags": flags}
     assert reload["showing"] == {"reloads": 1, "flags": ["other-key"]}
 
@@ -2711,7 +2736,7 @@ def test_an_answer_the_monitor_did_not_hear_brings_the_prompt_back(trial_page: d
 @ui_only
 def test_the_boot_says_when_it_is_done_and_can_forget(trial_page: dict[str, Any]) -> None:
     """T33: motion.js says mon:boot-done at end() and at a release() with no overlay up, never at begin() (whose release() has
-    one up); forget() takes the three openings' flags and nothing else, and blocked storage throws nothing."""
+    one up); forget() takes every opening's flag (#69: Starbase's too) and nothing else, and blocked storage throws nothing."""
     assert trial_page["bootDone"] == {"counts": {"begin": 0, "end": 1, "release": 1, "beginAgain": 0, "releaseUp": 0},
                                       "kept": ["other-key"], "threw": False}
 
@@ -3965,6 +3990,12 @@ def test_the_banners_run_has_settings_words_and_their_notes_say_so() -> None:
 
 # ── The theme picker ──────────────────────────────────────────────────────────────
 
+# Starbase's four looks as its theme file names them (#69): a name each, which is its id in natural case, and no modes
+STARBASE_THEME = themes.get_theme("starbase")
+STARBASE_IDS = [v.id for v in STARBASE_THEME.variants]
+STARBASE_NAMES = [v.name for v in STARBASE_THEME.variants]
+
+
 @ui_only
 def test_the_theme_picker_shows_one_swatch_per_accent(checks: dict[str, Any]) -> None:
     swatches = checks["swatches"]
@@ -3972,6 +4003,8 @@ def test_the_theme_picker_shows_one_swatch_per_accent(checks: dict[str, Any]) ->
         assert len(swatches[key]) == 7 == len(set(swatches[key])), key               # Gates has seven accents, not fourteen swatches
     assert len(swatches["nostromo"]) == 6 and len(swatches["nightCity"]) == 4
     assert swatches["gatesDark"] != swatches["gatesLight"]                           # the mode of the page picks the colours shown
+    # Starbase (#69), from its theme file: one swatch per look, in its own accent, chosen or not
+    assert swatches["starbase"] == swatches["starbaseChosen"] == [v.colors["accent"] for v in STARBASE_THEME.variants]
 
 
 NOSTROMO_PHOSPHORS = ["amber", "green", "white", "red", "blue", "purple"]
@@ -3984,6 +4017,7 @@ def test_the_colour_buttons_say_each_colours_name(checks: dict[str, Any]) -> Non
     assert labels["nostromo"] == NOSTROMO_NAMES
     assert labels["nightCity"] == ["BLACKWALL", "RELIC", "EDGERUN", "MOX"]                   # its names are its ids
     assert labels["gates"] == ["SYSTEM", "BLUE", "TEAL", "PURPLE", "ROSE", "ORANGE", "GREEN"]  # a dark and a light variant each
+    assert labels["starbase"] == [name.upper() for name in STARBASE_NAMES] == ["FEDERATION", "EMPIRE", "REPUBLIC", "DOMINION"]
     assert labels["retired"] == "CYAN" and labels["noTheme"] == "AMBER"
 
 
@@ -3998,6 +4032,11 @@ def test_the_sidebar_names_nostromos_phosphors_and_keeps_the_short_labels_elsewh
     assert [b["aria-pressed"] for b in buttons] == ["false", "false", "false", "false", "true", "false"]
     assert sidebar["nightCity"]["label"] == "Accent" and Markup(sidebar["nightCity"]["html"]).text == ["BLA", "REL", "EDG", "MOX"]
     assert Markup(sidebar["gates"]["html"]).text == ["Sys", "Blu", "Tea", "Pur", "Ros", "Org", "Grn"]   # #101: as stored
+    # Starbase's looks are names, cut to three letters as Night City's are; the tooltip is the look's id
+    starbase = Markup(sidebar["starbase"]["html"]).find("button")
+    assert sidebar["starbase"]["label"] == "Accent" and Markup(sidebar["starbase"]["html"]).text == ["FED", "EMP", "REP", "DOM"]
+    assert [b["data-accent"] for b in starbase] == STARBASE_IDS == [b["title"] for b in starbase]
+    assert [b["aria-pressed"] for b in starbase] == ["false", "false", "true", "false"]
     assert all("lang" not in b for key in sidebar for b in Markup(sidebar[key]["html"]).find("button"))     # English: as before
 
 
@@ -4015,7 +4054,8 @@ def test_the_sidebar_colour_buttons_mark_englishs_words_on_another_languages_pag
     assert gates.text == ["Sys", "BLE", "Tea", "Pur", "Ros", "Org", "Grn"]     # #101: as stored (the test catalog's BLE too)
     assert [(b["title"], b.get("lang")) for b in gates.find("button")] == [
         ("system", "en"), ("bleu", None), ("sarcelle", "en"), ("purple", "en"), ("rose", "en"), ("orange", "en"), ("green", "en")]
-    assert all(b.get("lang") is None for b in Markup(french["nightCity"]["html"]).find("button"))
+    for theme in ("nightCity", "starbase"):                       # names and their cuts, with no language of their own
+        assert all(b.get("lang") is None for b in Markup(french[theme]["html"]).find("button")), theme
 
 
 @ui_only
@@ -4027,10 +4067,12 @@ def test_the_settings_colour_buttons_use_the_names_and_keep_the_colour_as_a_tool
     assert [b["data-accent"] for b in nostromo.find("button") if "solid" in (b["class"] or "")] == ["blue"]
     assert picker["nostromo"]["meta"] == "nostromo · CRYO"              # the names as given (#100): the capitals are the look's
     for key, words in (("nightCity", ["Blackwall", "Relic", "Edgerun", "Mox"]),
-                       ("gates", ["System", "Blue", "Teal", "Purple", "Rose", "Orange", "Green"])):
+                       ("gates", ["System", "Blue", "Teal", "Purple", "Rose", "Orange", "Green"]),
+                       ("starbase", STARBASE_NAMES)):
         page = Markup(picker[key]["accents"])
         assert page.text == words, key
         assert all("title" not in b for b in page.find("button")), key                  # the name is the colour: no tooltip
+    assert [b["data-accent"] for b in Markup(picker["starbase"]["accents"]).find("button") if "solid" in (b["class"] or "")] == ["republic"]
 
 
 @ui_only
@@ -4042,6 +4084,8 @@ def test_saving_a_colour_names_it_and_sends_its_id(checks: dict[str, Any]) -> No
                               "posts": ['/api/settings {"theme_variant":"teal"}']}
     assert saves["sidebar"] == {"saving": "Saving PLASMA…", "saved": "Saved PLASMA",
                                 "posts": ['/api/settings {"theme_variant":"purple"}']}
+    assert saves["starbase"] == {"saving": "Saving Dominion…", "saved": "Saved Dominion",          # Starbase's look by its name
+                                 "posts": ['/api/settings {"theme_variant":"dominion"}']}
 
 
 # ── Gates: the live accent ────────────────────────────────────────────────────────
@@ -4180,8 +4224,8 @@ def test_the_guard_blocks_are_built_from_the_existing_parts_and_open_as_placehol
 
 def test_the_gates_theme_gives_the_guard_card_its_icon_and_the_other_themes_need_none() -> None:
     assert re.search(r'\.nm-card\[data-card="guard"\] \{ --g-ico: "\\[0-9A-F]{4}"; \}', THEME_CSS["gates"])
-    for theme_id in ("nostromo", "night_city"):
-        assert "--g-ico" not in THEME_CSS[theme_id]
+    for theme_id in (t for t in THEME_IDS if t != "gates"):
+        assert "--g-ico" not in THEME_CSS[theme_id], theme_id
 
 
 def test_gates_colours_a_chip_by_its_tone_attribute_and_the_guard_has_no_override() -> None:
@@ -5102,12 +5146,6 @@ def starbase_key(variant: str, name: str) -> str:
     return own if own in ENGLISH_CATALOG else f"widget.starbase.{name}"
 
 
-def starbase_sheet() -> str:
-    """Starbase's sheet as the page loads it: themes/starbase.css, with each part it @imports in its place (#66: the sheet is
-    six parts while the variants are built, pasted into one file at the end)."""
-    return re.sub(r'@import url\("([\w.-]+)"\);', lambda m: read("themes/" + m.group(1)), read("themes/starbase.css"))
-
-
 def test_starbases_words_on_the_page_are_the_widgets_as_its_skin_picks_them() -> None:
     """#66: app.js's STARBASE_WORDS holds, for each word the page says in Starbase (the link's seven states, the two
     severities, the guard's three), the key the skin's Words picks in each variant: the variant's own where en.json has one,
@@ -5292,7 +5330,7 @@ def test_starbases_stale_rule_reaches_every_limit_card_by_a_hook_no_shipped_look
     assert keys == {"limit-session", "limit-weekly", "limit-scoped", "limit-scoped-", "limit-none"}
     others = set(re.findall(r'(?:cardPart\(|key: )"([\w-]+)"', APP_CODE)) - keys       # the other cards' keys (and the pages')
     assert others and not any(key.startswith("limit-") for key in others)
-    stale = re.search(r"html \.nm-screen\.is-stale :is\(([^)]*)\),\n", starbase_sheet())
+    stale = re.search(r"html \.nm-screen\.is-stale :is\(([^)]*)\),\n", THEME_CSS["starbase"])
     assert stale and '[data-card^="limit-"]' in stale.group(1) and "[data-limit]" in stale.group(1)
     for theme_id in SHIPPED_LOOKS:
         sheets = THEME_CSS[theme_id] + read(f"themes/{theme_id}.motion.css")
@@ -5305,7 +5343,7 @@ def test_starbases_sheet_shows_its_severity_word_and_leaves_the_percent_sign_to_
     """#66, hooks 3 and 4 in the shared part: Night City's screen-reader word stays hidden (.nm-sev), the limit card's own
     word (.nm-sev without .nm-sr) shows as a plate in the severity's colour, and a figure's <small> sign keeps the figure's
     face, size and colour until a variant sets its own."""
-    css = starbase_sheet()
+    css = THEME_CSS["starbase"]
     assert ".nm-sev { display: none; }" in css
     assert re.search(r"\.nm-card-t > \.nm-sev:not\(\.nm-sr\) \{ display: block;[^}]*background: var\(--sb-warn\); color: var\(--sb-ink\);", css)
     assert ".nm-card.is-crit > .nm-card-in > .nm-card-t > .nm-sev:not(.nm-sr) { background: var(--sb-alert); }" in css
@@ -8018,6 +8056,26 @@ def test_gates_js_changes_no_word_and_no_title() -> None:
     assert out["back"] == out["redrawn"]
 
 
+# The motion sheets index.html links after the theme's own, in its order: motion.css and each theme's (#69: Starbase's too)
+INDEX_MOTION_SHEETS = re.findall(r'<link rel="stylesheet" href="/static/((?:themes/\w+\.)?motion\.css)">', INDEX)
+CASE_SHEETS_JS = r"""
+console.log(JSON.stringify(require(process.argv[1]).SHEETS("t")));
+"""
+
+
+@ui_only
+def test_the_case_check_reads_every_motion_sheet_the_page_links() -> None:
+    """tests/css_case.js reads a look's sheets as index.html links them: the theme's own, then motion.css and every theme's
+    motion sheet, in the page's order. Its list is written out, so a theme whose motion sheet the page links and the list
+    left out would go unread (#69: Starbase's was)."""
+    assert INDEX_MOTION_SHEETS[0] == "motion.css"
+    assert INDEX_MOTION_SHEETS[1:] == [f"themes/{theme_id}.motion.css" for theme_id in added_themes.with_file(".motion.css")]
+    run = subprocess.run([node_binary(), "-e", CASE_SHEETS_JS, str(Path(__file__).resolve().parent / "css_case.js")],
+                         capture_output=True, encoding="utf-8", timeout=60, check=False, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    assert json.loads(run.stdout) == ["themes/t.css", *INDEX_MOTION_SHEETS]
+
+
 CASE_RESET_JS = r"""
 const C = require(process.argv[1]);
 const D = require(process.argv[2]);
@@ -8039,7 +8097,7 @@ def test_the_case_check_knows_the_browsers_reset_of_buttons_and_fields(tmp_path:
     (tmp_path / "themes").mkdir()
     (tmp_path / "themes" / "t.css").write_text(".bar { text-transform: uppercase; }\n.up { text-transform: uppercase; }\n",
                                                encoding="utf-8")
-    for sheet in ("motion.css", "themes/nostromo.motion.css", "themes/night_city.motion.css", "themes/gates.motion.css"):
+    for sheet in INDEX_MOTION_SHEETS:
         (tmp_path / sheet).write_text("", encoding="utf-8")
     run = subprocess.run([node_binary(), "-e", CASE_RESET_JS, str(Path(__file__).resolve().parent / "css_case.js"),
                           str(MINI_DOM_JS), str(tmp_path)], capture_output=True, encoding="utf-8", timeout=60, check=False,
@@ -8974,14 +9032,14 @@ def test_a_tagline_wraps_in_its_theme_card_outside_english() -> None:
 @ui_only
 def test_variant_names_are_names_in_the_sidebar(checks: dict[str, Any]) -> None:
     """#102 (D2: names stay names): outside English a variant's name in the sidebar (nostromo's phosphors) and night_city's cut
-    of one are marked translate="no", so they stay as written; gates' colour words are words, never marked. English's
-    markup carries no mark (the page record holds it)."""
+    of one are marked translate="no", so they stay as written, and so is starbase's cut of a look's name (#69); gates' colour
+    words are words, never marked. English's markup carries no mark (the page record holds it)."""
     french = checks["sidebarFrench"]
-    for theme in ("nostromo", "nightCity"):
+    for theme in ("nostromo", "nightCity", "starbase"):
         buttons = Markup(french[theme]["html"]).find("button")
         assert buttons and all(b.get("translate") == "no" for b in buttons), theme
     assert all(b.get("translate") is None for b in Markup(french["gates"]["html"]).find("button"))
-    for theme in ("nostromo", "nightCity", "gates"):
+    for theme in ("nostromo", "nightCity", "gates", "starbase"):
         assert "translate=" not in checks["sidebar"][theme]["html"], theme
 
 
@@ -9382,7 +9440,7 @@ def test_every_key_the_theme_scripts_and_the_words_sheet_read_is_in_english() ->
     (theme_word_keys: literals only) is in en.json as a plain string, and so is each key of i18n.PAGE_CSS_WORDS.
     So that the scan cannot pass by missing a call shape: every key a script names (each "page.<...>" literal in its code)
     is one the scan read, and a script reads keys exactly when it takes the page's words (window.USAGE_MONITOR_WORDS). A
-    script with no words of its own (starbase.js, #66: Starbase has no boot, DESIGN_NOTES 2.11) names none and reads none."""
+    script with no words of its own (starbase.js: its opening, #68, shows no words) names none and reads none."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     read_keys = {theme_id: theme_word_keys(source) for theme_id, source in THEME_JS.items()}
     for theme_id, source in THEME_JS.items():

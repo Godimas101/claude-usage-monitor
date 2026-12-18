@@ -3863,15 +3863,19 @@ def test_the_bundle_lands_every_resource_where_the_app_looks_for_it(spec: types.
 
 
 def test_the_bundle_holds_the_dashboard_the_fonts_the_themes_and_the_prices(spec: types.SimpleNamespace) -> None:
+    """Every shipped theme's tokens and its dashboard files: its sheet, its script and its motion sheet (#69: the themes are
+    read from the theme files, so a new one is held from the day it lands)."""
     bundled = set(bundled_files(spec.analysis.kw["datas"]))
+    shipped = sorted(path.stem for path in (ROOT / "usage_monitor" / "themes").glob("*.json"))
+    assert {"nostromo", "night_city", "gates", "starbase"} <= set(shipped)
     expected = {
         "usage_monitor/webui/index.html", "usage_monitor/webui/app.js", "usage_monitor/webui/charts.js",
-        "usage_monitor/webui/formats.js", "usage_monitor/webui/motion.js",
+        "usage_monitor/webui/formats.js", "usage_monitor/webui/motion.js", "usage_monitor/webui/motion.css",
         "usage_monitor/data/pricing.json",
-        *(f"usage_monitor/themes/{theme}.json" for theme in sorted(path.stem for path in (ROOT / "usage_monitor" / "themes").glob("*.json"))),
-        *(f"usage_monitor/webui/themes/{theme}.{ext}" for theme in ("nostromo", "night_city", "gates") for ext in ("css", "js")),
+        *(f"usage_monitor/themes/{theme}.json" for theme in shipped),
+        *(f"usage_monitor/webui/themes/{theme}{ext}" for theme in shipped for ext in (".css", ".js", ".motion.css")),
     }
-    assert expected <= bundled
+    assert expected <= bundled, sorted(expected - bundled)
     fonts = ROOT / "usage_monitor" / "webui" / "fonts"
     faces = {path.relative_to(ROOT).as_posix() for path in fonts.glob("*/*.ttf")}
     assert len(faces) > 10 and faces <= bundled
@@ -3908,11 +3912,15 @@ def test_the_app_never_imports_the_dev_server() -> None:
 
 
 def test_every_module_of_the_package_is_a_hidden_import(spec: types.SimpleNamespace) -> None:
-    """The ui and render packages import their modules by name, which PyInstaller's scan does not see."""
+    """The ui and render packages import their modules by name, which PyInstaller's scan does not see: get_skin() each theme's
+    skin, and Starbase's skin each look's module (#69: the skins are read from SKIN_CLASSES and the files, so none is missed)."""
+    from usage_monitor.render.skins import SKIN_CLASSES
     hidden = set(spec.analysis.kw["hiddenimports"])
-    for module in ("usage_monitor.ui.server", "usage_monitor.ui.dashboard", "usage_monitor.ui.tray",
-                   "usage_monitor.render.skins.nostromo", "usage_monitor.render.skins.night_city",
-                   "usage_monitor.render.skins.gates", "usage_monitor.themes.colour"):
+    skins = ROOT / "usage_monitor" / "render" / "skins"
+    looks = [f"usage_monitor.render.skins.{path.parent.name}.{path.stem}" for path in skins.glob("*/*.py") if path.stem != "__init__"]
+    assert {"usage_monitor.render.skins.starbase.federation", "usage_monitor.render.skins.starbase.common"} <= set(looks)
+    for module in ("usage_monitor.ui.server", "usage_monitor.ui.dashboard", "usage_monitor.ui.tray", "usage_monitor.themes.colour",
+                   *(f"usage_monitor.render.skins.{name}" for name, _cls in SKIN_CLASSES.values()), *looks):
         assert module in hidden, module
     assert {"webview.platforms.winforms", "webview.platforms.edgechromium"} <= hidden   # pywebview's own, from collect_all
     assert ("/fake-site-packages/webview/js", "webview/js") in spec.analysis.kw["datas"]

@@ -891,9 +891,16 @@ out.swatches = {
 const nostromoMeta = { id: "nostromo", modes: [], variants: [["amber", "RAY TUBE"], ["green", "TERMINAL"], ["white", "STATIC"], ["red", "ALERT"], ["blue", "CRYO"], ["purple", "PLASMA"]].map(([id, name]) => ({ id, name, accent: id, mode: "dark", colors: {} })) };
 const nightCityMeta = { id: "night_city", modes: [], variants: [["blackwall", "Blackwall"], ["relic", "Relic"], ["edgerun", "Edgerun"], ["mox", "Mox"]].map(([id, name]) => ({ id, name, accent: id, mode: "dark", colors: {} })) };
 const gatesMeta = { id: "gates", modes: ["dark", "light", "system"], variants: gatesVariants.map((v) => Object.assign({}, v, { name: v.accent + " · " + v.mode })) };
+// Starbase (#69) is read from its theme file, as /api/themes sends it: four looks, each a name and a colour, dark only.
+const STARBASE_FILE = JSON.parse(fs.readFileSync(path.join(webui, "..", "themes", "starbase.json"), "utf8"));
+const starbaseMeta = { id: "starbase", modes: [], variants: STARBASE_FILE.variants.map((v) => ({ id: v.id, name: v.name, accent: v.id, mode: v.mode || "dark",
+  colors: { accent: v.colors.accent, text: v.colors.text } })) };
+out.swatches.starbase = api.themeSwatches(starbaseMeta, null);
+out.swatches.starbaseChosen = api.themeSwatches(starbaseMeta, { id: "starbase", mode: "dark" });
 out.accentLabels = {
   nostromo: nostromoMeta.variants.map((v) => api.accentLabel(nostromoMeta, v.accent)),
   nightCity: nightCityMeta.variants.map((v) => api.accentLabel(nightCityMeta, v.accent)),
+  starbase: starbaseMeta.variants.map((v) => api.accentLabel(starbaseMeta, v.accent)),
   gates: accents.map((accent) => api.accentLabel(gatesMeta, accent)),
   retired: api.accentLabel(nostromoMeta, "cyan"),                                       // no variant has it: the id, in capitals
   noTheme: api.accentLabel(null, "amber"),
@@ -908,7 +915,8 @@ out.accentLabels = {
     api.renderVariants();
     return { label: elements["phos-label"].textContent, html: elements.variants.innerHTML };
   };
-  out.sidebar = { nostromo: sidebar(nostromoMeta, "blue"), nightCity: sidebar(nightCityMeta, "relic"), gates: sidebar(gatesMeta, "teal-dark") };
+  out.sidebar = { nostromo: sidebar(nostromoMeta, "blue"), nightCity: sidebar(nightCityMeta, "relic"), gates: sidebar(gatesMeta, "teal-dark"),
+    starbase: sidebar(starbaseMeta, "republic") };
   delete elements.variants;
   delete elements["phos-label"];
   // a French page whose catalog has teal's tooltip and Gates' "blu" (made up here), the other buttons' words English's: a
@@ -924,7 +932,7 @@ out.accentLabels = {
     return { label: P.elements["phos-label"].textContent, html: P.elements.variants.innerHTML };
   };
   out.sidebarFrench = { nostromo: frenchSidebar(nostromoMeta, "blue"), nightCity: frenchSidebar(nightCityMeta, "relic"),
-    gates: frenchSidebar(gatesMeta, "teal-dark") };
+    gates: frenchSidebar(gatesMeta, "teal-dark"), starbase: frenchSidebar(starbaseMeta, "republic") };
   // the Settings page: the same names, and a name that is not the colour's id keeps the id as its tooltip
   const picker = (meta, variant) => {
     const parts = { "#set-themes": element("set-themes"), "#set-accents": element("set-accents"), "#set-mode": element("set-mode"), "#set-theme-meta": element("set-theme-meta") };
@@ -934,7 +942,8 @@ out.accentLabels = {
     api.syncThemePicker(main);
     return { accents: parts["#set-accents"].innerHTML, meta: parts["#set-theme-meta"].textContent };
   };
-  out.settingsAccents = { nostromo: picker(nostromoMeta, "blue"), nightCity: picker(nightCityMeta, "relic"), gates: picker(gatesMeta, "teal-dark") };
+  out.settingsAccents = { nostromo: picker(nostromoMeta, "blue"), nightCity: picker(nightCityMeta, "relic"), gates: picker(gatesMeta, "teal-dark"),
+    starbase: picker(starbaseMeta, "republic") };
   S.themes = null;
   reset();
 }
@@ -1892,6 +1901,7 @@ async function colourSaves() {
     nostromo: await saveOf(nostromoMeta, "amber", () => api.settingsClick(accentClick("blue"))),
     gates: await saveOf(gatesMeta, "system-dark", () => api.settingsClick(accentClick("teal"))),
     sidebar: await saveOf(nostromoMeta, "amber", () => api.chooseAccent("purple")),       // what the sidebar's buttons call
+    starbase: await saveOf(starbaseMeta, "federation", () => api.settingsClick(accentClick("dominion"))),
   };
   box.document.querySelector = savedQuery;
   box.fetch = saved.fetch;

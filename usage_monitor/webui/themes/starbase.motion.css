@@ -1,0 +1,177 @@
+/* Starbase motion (#68): four consoles, each moving in its own way (the style guide's section 7.2), and one opening for all
+   four, the little Claude (7.4). Calm by default: nothing loops, nothing blinks, and a placeholder holds still.
+     Federation  panels light up, then hold still: cards fade in, a bar's segments light left to right 24 ms apart
+     Empire      a backlit panel switching on: cards and cells switch on in hard steps
+     Republic    a cold, slow reveal: each card is drawn on from its left edge along its slant (clip-path, 600 ms), keys light
+                 left to right
+     Dominion    ordered, symmetric: a screen appears in two hard steps with its spine, then its halves open from the axis
+                 (240 ms); a gauge grows out of the spine both ways
+   Card i starts at 30 + 30 i ms. Every delay is  var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + the rule's own offset, so a bar,
+   rail or chart whose data arrives later (.fx-land: --fx-c0 and --fx-i are 0) plays the same fill from its own start.
+   Federation, Empire and Dominion end by 940 ms, Republic by 1000 ms (starbase.js keeps fx-run for 1000 ms).
+   Colours come only from the theme's tokens: the --sb-* aliases of starbase.css, and the mascot's three, which the theme file
+   gives every variant alike (extras.variant_tokens mascot, mascot_eye and mascot_glow; --mascot, --mascot-eye, --mascot-glow). */
+
+html[data-theme="starbase"] {
+  --sb-mascot: var(--mascot);
+  --sb-mascot-eye: var(--mascot-eye);
+  --sb-mascot-glow: var(--mascot-glow);
+  /* the curve each variant gives its charts, tables and rails */
+  --sbx-ease: ease-out;
+}
+html[data-theme="starbase"][data-variant="empire"] { --sbx-ease: steps(4, end); }
+html[data-theme="starbase"][data-variant="republic"] { --sbx-ease: cubic-bezier(.2, .6, .2, 1); }
+html[data-theme="starbase"][data-variant="dominion"] { --sbx-ease: steps(2, end); }
+
+/* ── entrance: the page head and the cards, by variant ──────────────────────────────────────────────────────────────── */
+html[data-theme="starbase"][data-variant="federation"] .fx-run :is(.nm-head, .nm-toolbar) { animation: sbx-fade 240ms ease-out backwards; }
+html[data-theme="starbase"][data-variant="federation"] .fx-run .nm-card { animation: sbx-fade 240ms ease-out calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms) backwards; }
+html[data-theme="starbase"][data-variant="empire"] .fx-run :is(.nm-head, .nm-toolbar) { animation: sbx-fade 160ms steps(4, end) backwards; }
+html[data-theme="starbase"][data-variant="empire"] .fx-run .nm-card { animation: sbx-fade 160ms steps(4, end) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms) backwards; }
+html[data-theme="starbase"][data-variant="republic"] .fx-run :is(.nm-head, .nm-toolbar) { animation: sbx-wipe 600ms cubic-bezier(.2, .6, .2, 1) backwards; }
+/* the card's own keystone, closed onto its left edge: the reveal follows the slant, outlines and all */
+html[data-theme="starbase"][data-variant="republic"] .fx-run .nm-card { animation: sbx-keystone 600ms cubic-bezier(.2, .6, .2, 1) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms) backwards; }
+@keyframes sbx-keystone { from { clip-path: polygon(var(--sb-rp-t) 0, var(--sb-rp-t) 0, var(--sb-rp-b) 100%, var(--sb-rp-b) 100%); } }
+html[data-theme="starbase"][data-variant="dominion"] .fx-run :is(.nm-head, .nm-toolbar) { animation: sbx-fade 80ms steps(2, end) backwards; }
+/* the screen in two hard steps, its content held to a 30 px slit on the axis (the spine shows), then opened both ways */
+html[data-theme="starbase"][data-variant="dominion"] .fx-run .nm-card { animation: sbx-fade 80ms steps(2, end) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms) backwards; }
+html[data-theme="starbase"][data-variant="dominion"] .fx-run .nm-card > .nm-card-in { animation: sbx-axis 240ms cubic-bezier(.2, .7, .3, 1) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 80ms) backwards; }
+@keyframes sbx-axis { from { clip-path: inset(0 calc(50% - 15px)); } to { clip-path: inset(0 0 0 0); } }
+@keyframes sbx-fade { from { opacity: 0; } }
+@keyframes sbx-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ── bars: each lit cell in its order (--fx-k). The later cells of a long bar wait at most 480, 360, 360 and 240 ms ───── */
+html[data-theme="starbase"][data-variant="federation"] :is(.fx-run .nm-cells, .nm-cells.fx-land, .fx-run .nm-ratio, .nm-ratio.fx-land) i:is(.on, .part) {
+  animation: sbx-fade 40ms steps(1, end) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 100ms + min(var(--fx-k, 0) * 24ms, 480ms)) backwards;
+}
+html[data-theme="starbase"][data-variant="empire"] :is(.fx-run .nm-cells, .nm-cells.fx-land, .fx-run .nm-ratio, .nm-ratio.fx-land) i:is(.on, .part) {
+  animation: sbx-fade 40ms steps(1, end) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 80ms + min(var(--fx-k, 0) * 12ms, 360ms)) backwards;
+}
+html[data-theme="starbase"][data-variant="republic"] :is(.fx-run .nm-cells, .nm-cells.fx-land, .fx-run .nm-ratio, .nm-ratio.fx-land) i:is(.on, .part) {
+  animation: sbx-fade 120ms ease-out calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 160ms + min(var(--fx-k, 0) * 14ms, 360ms)) backwards;
+}
+/* a gauge's right half starts at the spine and is mirrored (-webkit-box-reflect), so it grows out of the spine both ways */
+html[data-theme="starbase"][data-variant="dominion"] :is(.fx-run .nm-cells, .nm-cells.fx-land, .fx-run .nm-ratio, .nm-ratio.fx-land) i:is(.on, .part) {
+  animation: sbx-fade 40ms steps(1, end) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 120ms + min(var(--fx-k, 0) * 8ms, 240ms)) backwards;
+}
+
+/* ── the rest, on the variant's curve (--sbx-ease) ────────────────────────────────────────────────────────────────────── */
+html[data-theme="starbase"] :is(.fx-run .nm-rail, .nm-rail.fx-land) { animation: sbx-t 400ms var(--sbx-ease) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 150ms) backwards; }
+@keyframes sbx-t { from { --t: 0%; } }
+html[data-theme="starbase"] .fx-run .nm-table tbody tr { animation: sbx-fade 160ms var(--sbx-ease) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 120ms + var(--fx-r, 0) * 22ms) backwards; }
+/* charts: columns light left to right, 8 ms apart (360 ms at most); a line is drawn on with its dots; the rest fades in */
+html[data-theme="starbase"] :is(.fx-run, .fx-land) .mon-columns :is(.mon-mark, .mon-hot) {
+  animation: sbx-fade 160ms var(--sbx-ease) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 100ms + min(var(--fx-c, 0) * 8ms, 360ms)) backwards;
+}
+html[data-theme="starbase"] :is(.fx-run, .fx-land) .mon-line { animation: sbx-wipe 420ms var(--sbx-ease) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 100ms) backwards; }
+html[data-theme="starbase"] :is(.fx-run, .fx-land) .mon-dot { animation: sbx-fade 120ms var(--sbx-ease) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 100ms + var(--fx-d, 0) * 420ms / var(--fx-dn, 1)) backwards; }
+html[data-theme="starbase"] :is(.fx-run, .fx-land) :is(.mon-grid, .mon-now, .mon-t, .mon-ideal, .mon-fore) { animation: sbx-fade 240ms var(--sbx-ease) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 80ms) backwards; }
+html[data-theme="starbase"] :is(.fx-run, .fx-land) .mon-seg { transform-box: fill-box; transform-origin: 0 50%; animation: sbx-seg 360ms var(--sbx-ease) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 120ms) backwards; }
+@keyframes sbx-seg { from { transform: scaleX(0); } }
+html[data-theme="starbase"] :is(.fx-run, .fx-land) .mon-hbars .mon-row { animation: sbx-fade 200ms var(--sbx-ease) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 100ms + min(var(--fx-r, 0) * 40ms, 320ms)) backwards; }
+/* the heat maps come in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms): one animation for
+   the whole map, not one per cell */
+html[data-theme="starbase"] :is(.fx-run, .fx-land) :is(.mon-calendar, .mon-matrix) { animation: sbx-wipe min(var(--fx-cn, 1) * 4ms, 400ms) steps(var(--fx-cn, 1), end) calc(var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + 100ms) backwards; }
+
+/* ── arrival: a figure whose data has just come wears .fx-land for a moment (starbase.js). Federation and Republic fade it in
+   over 150 ms; Empire and Dominion step it in, so they draw nothing for it. Bars, rails and charts play their fill above. ── */
+html[data-theme="starbase"]:is([data-variant="federation"], [data-variant="republic"]) :is(.nm-big, .nm-stat-v, .nm-mrow .v, .nm-kv b, .nm-cmp-n).fx-land {
+  animation: sbx-fade 150ms ease-out backwards;
+}
+
+/* ── placeholders: still, in the variant's unlit colour (--sb-track). app.js makes a waiting slot's text transparent; a figure
+   shows a block where it will be, a line of words a bar, a bar its unlit cells, a chart faint rules. A waiting rail is not
+   drawn: its time would be the placeholder's. ── */
+html[data-theme="starbase"] [data-fx-pend="num"]::before {
+  content: ""; position: absolute; left: 0; top: .2em; bottom: .2em; width: 2.4em; max-width: 100%; background: var(--sb-track);
+}
+html[data-theme="starbase"] :is(.nm-mrow .v, .nm-kv b)[data-fx-pend="num"]::before { left: auto; right: 0; }
+/* (a limit's chips keep their own plates, which Republic draws with ::before) */
+html[data-theme="starbase"] [data-fx-pend="text"]:not(.nm-facts > span)::before { content: ""; position: absolute; inset: .3em 0; background: var(--sb-track); }
+html[data-theme="starbase"] :is(.nm-cells, .nm-ratio)[data-fx-pend="bar"]:empty { background: var(--sb-track); }
+html[data-theme="starbase"] [data-fx-pend="rail"] { visibility: hidden; }
+html[data-theme="starbase"] .nm-chart-host[data-fx-pend="chart"] { min-height: 60px; }
+html[data-theme="starbase"] .nm-chart-host[data-fx-pend="chart"]::before {
+  content: ""; position: absolute; inset: 6px 0; pointer-events: none;
+  background: repeating-linear-gradient(180deg, var(--sb-track) 0 1px, transparent 1px 22px);
+}
+html[data-theme="starbase"] svg.mon-spark[data-fx-pend="chart"] { opacity: .45; }
+
+/* ── hover: the lit part of the card brightens and holds while the pointer stays: Federation's header bar, Empire's red band,
+   Republic's outer outline, Dominion's spine (one tone up) and inner rail. Empire's band and Dominion's rail take the desktop
+   widget's own lift (the skin's HOVER_LIFTS: 18 % and then 35 % of text_bright mixed in, 60 ms a step, which a 120 ms
+   steps(2, end) transition lands on); the parts that come in several colours brighten by a filter. Nothing moves, so the looks
+   read :hover as well as [data-fx-hot] (motion.js: once per entry of the pointer), and a card redrawn under a resting pointer
+   keeps its look with no transition (fx-quiet). Only where a pointer can hover. ── */
+html[data-theme="starbase"][data-variant="federation"] .nm-card > .nm-card-in > .nm-card-t { transition: filter 120ms ease-out; }
+html[data-theme="starbase"][data-variant="empire"] .nm-card::before { transition: background-color 120ms steps(2, end); }
+html[data-theme="starbase"][data-variant="republic"] .nm-card::before { transition: filter 150ms ease-out; }
+html[data-theme="starbase"][data-variant="dominion"] :is(.nm-card > .nm-card-in, .nm-mrow)::before { transition: filter 120ms steps(2, end); }
+html[data-theme="starbase"] .nm-main.fx-quiet .nm-card > .nm-card-in > .nm-card-t,
+html[data-theme="starbase"] .nm-main.fx-quiet .nm-card::before,
+html[data-theme="starbase"] .nm-main.fx-quiet .nm-card > .nm-card-in::before,
+html[data-theme="starbase"] .nm-main.fx-quiet .nm-mrow::before { transition: none; }
+@media (hover: hover) {
+  html[data-theme="starbase"][data-variant="federation"] .nm-card:is(:hover, [data-fx-hot]) > .nm-card-in > .nm-card-t { filter: brightness(1.2); }
+  html[data-theme="starbase"][data-variant="empire"] .nm-card:is(:hover, [data-fx-hot])::before { background-color: color-mix(in srgb, var(--sb-border) 65%, var(--sb-bright)); }
+  html[data-theme="starbase"][data-variant="republic"] .nm-card:is(:hover, [data-fx-hot])::before { filter: brightness(1.35); }
+  html[data-theme="starbase"][data-variant="dominion"] .nm-card:is(:hover, [data-fx-hot]) { --dm-rail: color-mix(in srgb, var(--sb-spine-mid) 65%, var(--sb-bright)); }
+  html[data-theme="starbase"][data-variant="dominion"] .nm-card:is(:hover, [data-fx-hot]) > .nm-card-in::before,
+  html[data-theme="starbase"][data-variant="dominion"] .nm-card:is(:hover, [data-fx-hot]) .nm-mrow::before { filter: brightness(1.35); }
+}
+
+/* ── the opening: the little Claude (the guide's 7.4; the numbers are ST's in starbase.js, as --sb-d-* and --sb-t-* on the
+   overlay). Until the overlay is up, the curtain (motion.css) shows the window's own ground: here the opening's, surface,
+   so Dominion's violet wall and Empire's lattice never show first. Everything is placed in vw, vh and vmin of the window, so
+   a resize refits it as it plays. Stars are round dots, the streak's head is round, and the flash is one plain soft disc:
+   nothing has rays or points. A part's own style is where its animation ends (the flash and what flies gone, the streak at no
+   length), so if reduce motion stops the animations before the script takes the overlay away, only the still stars show. ── */
+html[data-theme="starbase"][data-fx-boot] .nm-screen { background: var(--sb-surface); }
+html[data-theme="starbase"][data-fx-boot] .nm-screen::before { visibility: hidden; }
+html[data-theme="starbase"] .sb-boot { position: absolute; inset: 0; z-index: 90; overflow: hidden; cursor: default; background: var(--sb-surface); }
+html[data-theme="starbase"] .sb-boot.is-leave { animation: sbx-hide var(--sb-d-fade) ease both; pointer-events: none; }
+html[data-theme="starbase"] .sb-b-stars { position: absolute; inset: 0; animation: sbx-show var(--sb-d-space) ease-out both; }
+html[data-theme="starbase"] .sb-b-stars i { position: absolute; border-radius: 50%; background: var(--sb-dim); }
+/* the flight point: x and y on two wrappers, so they take different curves and the path bends */
+html[data-theme="starbase"] .sb-b-x { position: absolute; left: 0; top: 0; animation: sbx-x var(--sb-d-fly) cubic-bezier(.2, .8, .2, 1) both; }
+html[data-theme="starbase"] .sb-b-y { position: absolute; left: 0; top: 0; transform-origin: 0 0; animation: sbx-y var(--sb-d-fly) cubic-bezier(.35, .7, .25, 1) both; }
+/* what flies, centred on the flight point. The fallback (CRAFT "glyph"): the header's glyph in accent, and a lit copy in
+   text_bright that fades in during the glow */
+html[data-theme="starbase"] .sb-b-g { --gs: clamp(36px, 6.5vmin, 56px); position: absolute; width: var(--gs); height: var(--gs); left: calc(var(--gs) / -2); top: calc(var(--gs) / -2);
+  opacity: 0; animation: sbx-out var(--sb-d-out) ease-in var(--sb-t-out) both; }
+html[data-theme="starbase"] .sb-b-g svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-width: 1.1; }
+html[data-theme="starbase"] .sb-b-g .sb-b-gs { stroke: var(--sb-accent); }
+html[data-theme="starbase"] .sb-b-g .sb-b-gl { stroke: var(--sb-bright); animation: sbx-glow var(--sb-d-glow) ease-in-out var(--sb-t-glow) both; }
+/* the little Claude: 44 x 34 grid units, in its own colours in every variant */
+html[data-theme="starbase"] .sb-b-g.is-mascot { --gw: clamp(48px, 9vmin, 84px); width: var(--gw); height: calc(var(--gw) * 34 / 44); left: calc(var(--gw) / -2); top: calc(var(--gw) * -17 / 44); }
+html[data-theme="starbase"] .sb-b-g .sb-b-body { fill: var(--sb-mascot); stroke: none; }
+html[data-theme="starbase"] .sb-b-g .sb-b-eye { fill: var(--sb-mascot-eye); stroke: none; }
+html[data-theme="starbase"] .sb-b-g.is-mascot svg { animation: sbx-mglow var(--sb-d-glow) ease-in-out var(--sb-t-glow) both; }
+/* the streak: 3 px, 36 vw, from where the flight ends, climbing at 14 degrees. Its origin is its tail, so the snap keeps the
+   head still */
+html[data-theme="starbase"] .sb-b-rot { position: absolute; left: 40vw; top: 52vh; width: 0; height: 0; transform: rotate(-14deg); }
+html[data-theme="starbase"] .sb-b-streak { position: absolute; left: 0; top: -1.5px; width: 36vw; height: 3px; border-radius: 0 1.5px 1.5px 0; transform-origin: 0 50%;
+  transform: scaleX(0); background: linear-gradient(to right, transparent, var(--sb-accent) 35%, var(--sb-bright)); animation: sbx-streak var(--sb-d-streak) linear var(--sb-t-streak) both; }
+/* the flash, on the streak's head (.970 and .242 are the cosine and sine of 14 degrees) */
+html[data-theme="starbase"] .sb-b-flash { --fs: clamp(64px, 9vmin, 112px); position: absolute; width: var(--fs); height: var(--fs);
+  left: calc(40vw + 36vw * .970 - var(--fs) / 2); top: calc(52vh - 36vw * .242 - var(--fs) / 2); border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle closest-side, var(--sb-bright) 0 14%, var(--sb-glow) 45%, transparent 70%); animation: sbx-flash var(--sb-d-flash) linear var(--sb-t-flash) both; }
+@keyframes sbx-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sbx-hide { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sbx-x { from { transform: translateX(-6vw); } to { transform: translateX(40vw); } }
+@keyframes sbx-y { from { transform: translateY(92vh) scale(.55); } to { transform: translateY(52vh) scale(1); } }
+@keyframes sbx-glow { from { opacity: 0; filter: drop-shadow(0 0 4px var(--sb-glow)); } to { opacity: 1; filter: drop-shadow(0 0 10px var(--sb-glow)); } }
+@keyframes sbx-mglow { from { filter: drop-shadow(0 0 0 var(--sb-mascot-glow)); } to { filter: drop-shadow(0 0 calc(var(--gw) * .12) var(--sb-mascot-glow)); } }
+@keyframes sbx-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.15); } }
+/* 69.231 % = the stretch's 180 ms of the streak's 260 ms (stretch, then snap) */
+@keyframes sbx-streak {
+  0% { transform: translateX(0) scaleX(0); animation-timing-function: cubic-bezier(.7, 0, 1, .5); }
+  69.231% { transform: translateX(0) scaleX(1); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  100% { transform: translateX(36vw) scaleX(0); }
+}
+/* one flash, once: 50 ms up to .85, then 110 ms down to nothing */
+@keyframes sbx-flash {
+  0% { opacity: 0; transform: scale(.3); animation-timing-function: ease-out; }
+  31.25% { opacity: .85; transform: scale(1); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: scale(1.15); }
+}

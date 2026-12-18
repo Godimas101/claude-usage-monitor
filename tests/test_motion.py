@@ -170,7 +170,7 @@ def test_the_motion_scripts_use_storage_only_for_the_boot_flags_and_guard_it(nam
     for m in re.finditer(r"sessionStorage\.", code):
         assert "try {" in code[max(0, m.start() - 260):m.start()], "storage used outside a try block"
     keys = set(re.findall(r'"([a-z]+-boot-session)"', code))
-    assert keys <= {"nm-boot-session", "nc-boot-session", "g-boot-session"}
+    assert keys <= {"nm-boot-session", "nc-boot-session", "g-boot-session", "sb-boot-session"}
 
 
 @pytest.mark.parametrize("name", MOTION_CSS)
@@ -194,7 +194,7 @@ def test_nothing_in_the_layer_plays_without_the_run_class_a_placeholder_or_an_ov
     """Entrance motion hangs on main.fx-run (or a landing class); the rest is a placeholder, an overlay or a hover (the one-shot
     ones hang on [data-fx-play], which motion.js sets once per entry of the pointer, never on :hover)."""
     allowed = re.compile(r"\.fx-run|\.fx-land|data-fx-pend|data-fx\]|data-fx-play\]|\.fx-t\b|\.nc-boot|\.nc-b-|\.g-boot|\.g-b-|"
-                         r"\.g-ring|\.nm-boot|:hover|:active|\.is-typing|\.fx-u|\.mon-|\.nm-od-|\.nm-cmp|\.is-")
+                         r"\.g-ring|\.nm-boot|\.sb-boot|\.sb-b-|:hover|:active|\.is-typing|\.fx-u|\.mon-|\.nm-od-|\.nm-cmp|\.is-")
     for theme_id in THEME_IDS:
         for rule in CSS[f"themes/{theme_id}.motion.css"]:
             if rule.is_style_rule and re.search(r"(?<![-\w])animation(-name)?\s*:", rule.body):
@@ -581,7 +581,7 @@ def test_only_placeholders_and_the_loading_orbit_loop() -> None:
 
 def test_a_finished_animation_never_holds_a_value_on_page_content() -> None:
     """fill-mode forwards/both would keep an animated value after the entrance; only overlays and the one sweep line may."""
-    allowed = re.compile(r"\.nc-boot|\.nc-b-|\.g-boot|\.g-b-|\.nm-card-in::after")
+    allowed = re.compile(r"\.nc-boot|\.nc-b-|\.g-boot|\.g-b-|\.sb-boot|\.sb-b-|\.nm-card-in::after")
     for theme_id in THEME_IDS:
         for rule in CSS[f"themes/{theme_id}.motion.css"]:
             if rule.is_style_rule and re.search(r"\b(forwards|both)\b", rule.body):
@@ -779,12 +779,38 @@ def test_the_night_city_jack_in_ends_in_a_collapse_and_can_be_skipped() -> None:
     assert ".nc-boot" in read("themes/night_city.motion.css")
 
 
+def test_the_starbase_opening_flashes_once_and_can_be_skipped() -> None:
+    """#68: the little Claude (the style guide's 7.4). Its timeline is ST in starbase.js, read by the sheet as custom properties:
+    the hand-over at 1560 ms, a 300 ms fade, one flash from 1240 to 1400 ms. A click, Esc, Enter or Space skips it, and a skip
+    takes the streak (.sb-b-rot) and the flash (.sb-b-flash) away before the fade, so a skip never sets off a flash (what a
+    skip does on a page is test_the_starbase_opening_plays_once_hands_over_and_a_skip_sets_off_no_flash). The flash is one
+    keyframe run, up to .85 once; the opening has no words and draws the mascot in the theme's three tokens."""
+    code = read("themes/starbase.js")
+    st = re.search(r"var ST = \{(.*?)\};", code).group(1)
+    assert re.search(r"handover: 1560", st) and re.search(r"fade: 300", st) and re.search(r"flash: \[1240, 1400\]", st)
+    for key in ('"click"', '"Escape"', '"Enter"', '" "'):
+        assert key in code, key
+    assert 'part("sb-b-rot")' in code and 'part("sb-b-flash")' in code
+    leave = re.search(r"function leave\(skipped\) \{(.*?)\n    \}", code, re.S).group(1)
+    assert leave.index("dropLight();") < leave.index('classList.add("is-leave")') < leave.index("FX.boot.end();")
+    assert re.search(r"\[built\.rot, built\.flash\]\.forEach", code)
+    assert "USAGE_MONITOR_WORDS" not in code and 'createElementNS' not in code
+    css = strip_css_comments(read("themes/starbase.motion.css"))
+    assert ".sb-boot" in css and ".sb-boot.is-leave" in css and ".sb-b-rot" in css and ".sb-b-flash" in css
+    flash = [r for r in CSS["themes/starbase.motion.css"] if r.header == "@keyframes sbx-flash"]
+    assert len(flash) == 1 and flash[0].body.count("opacity: .85") == 1
+    assert re.search(r"animation: sbx-flash var\(--sb-d-flash\) linear var\(--sb-t-flash\) both;", css)
+    for token in ("--mascot", "--mascot-eye", "--mascot-glow"):
+        assert f"var({token})" in css, token
+
+
 # ── Budgets and the stagger ───────────────────────────────────────────────────────
 
 def test_the_entrances_end_inside_their_budgets() -> None:
     assert re.search(r"total: 1240", read("themes/nostromo.js"))            # Nostromo: 1.2 s and the cursor's last beat
     assert re.search(r"total: 940", read("themes/night_city.js"))
     assert re.search(r"total: 940", read("themes/gates.js"))
+    assert re.search(r"total: 1000", read("themes/starbase.js"))           # Starbase: Republic's 1.0 s; the other three end by 0.94 s
     assert re.search(r"var STAGGER_MAX = 8;", read("motion.js"))
 
 
@@ -795,7 +821,7 @@ def test_the_loading_states_are_styled_by_every_theme_for_every_kind_of_slot() -
             assert f'[data-fx-pend="{kind}"]' in css, (theme_id, kind)
 
 
-HEAT_WIPE = {"nostromo": "nmx-draw", "night_city": "ncx-reveal", "gates": "gx-reveal"}
+HEAT_WIPE = {"nostromo": "nmx-draw", "night_city": "ncx-reveal", "gates": "gx-reveal", "starbase": "sbx-wipe"}
 
 
 @pytest.mark.parametrize("theme_id", THEME_IDS)
@@ -937,6 +963,7 @@ class El {
   querySelector(sel) { return (this._lists[sel] || [])[0] || null; }
   querySelectorAll(sel) { return (this._lists[sel] || []).slice(); }
   addEventListener(type, fn) { (this._ls[type] = this._ls[type] || []).push(fn); }
+  removeEventListener(type, fn) { this._ls[type] = (this._ls[type] || []).filter((f) => f !== fn); }
   // enough of a selector list for the hover targets: ".a", "tag" and ".a tag", separated by commas
   matches(sel) {
     return String(sel).split(",").some((part) => {
@@ -967,6 +994,10 @@ function world(opts) {
   const main = new El("main");
   main.setAttribute("id", "main");
   const byId = { main };
+  if (opts.screen) {                           // the window a boot overlay is put in (#screen)
+    byId.screen = new El("div");
+    byId.screen.setAttribute("id", "screen");
+  }
   const sandbox = {
     console, Math, JSON, Object, Array, String, Number, RegExp, Set, WeakMap, Promise, Date, parseFloat, parseInt, isFinite, isNaN,
     queueMicrotask,
@@ -977,6 +1008,7 @@ function world(opts) {
       createTextNode: (t) => new TextNode(t),
       getElementById: (id) => byId[id] || null,
       addEventListener(type, fn) { (w.listeners[type] = w.listeners[type] || []).push(fn); },
+      removeEventListener(type, fn) { w.listeners[type] = (w.listeners[type] || []).filter((f) => f !== fn); },
       // the only query the engine makes of the whole document: what is still marked as under the pointer
       querySelectorAll: (sel) => (sel === "[data-fx-hot]" ? w.hovering.filter((e) => e.hasAttribute("data-fx-hot")) : [])
     },
@@ -1326,7 +1358,8 @@ function director(w) {
 {
   const w = world();
   const b = w.FX.boot;
-  const first = { gates: b.due("gates"), night_city: b.due("night_city"), nostromo: b.due("nostromo"), unknown: b.due("windows") };
+  const first = { gates: b.due("gates"), night_city: b.due("night_city"), nostromo: b.due("nostromo"), starbase: b.due("starbase"),
+    unknown: b.due("windows") };
   b.mark("gates");
   const after = { gates: b.due("gates"), night_city: b.due("night_city"), keys: Object.keys(w.store).sort() };
   const w2 = world({ blockedStorage: true });
@@ -1336,6 +1369,80 @@ function director(w) {
     first, after, blocked: { due: w2.FX.boot.due("gates"), threw }, reduced: world({ reducedPref: true }).FX.boot.due("gates"),
     curtainWhenDue: world({ theme: "night_city" }).root.getAttribute("data-fx-boot"),
     curtainWhenReduced: world({ theme: "night_city", reducedPref: true }).root.getAttribute("data-fx-boot")
+  };
+}
+
+// the Starbase opening (#68): motion.js and starbase.js on the small page, the clock moved by hand
+function starbaseWorld(opts) {
+  const w = world(Object.assign({ theme: "starbase", screen: true }, opts));
+  w.curtain = w.root.getAttribute("data-fx-boot");          // raised by motion.js as it loads, before the script is there
+  if (opts && opts.seen) { w.store["sb-boot-session"] = "1"; }
+  vm.runInContext(fs.readFileSync(path.join(webui, "themes", "starbase.js"), "utf8"), w.sandbox, { filename: "starbase.js" });
+  w.hooks = w.sandbox.USAGE_MONITOR_THEME_FX.starbase;
+  w.screen = w.sandbox.document.getElementById("screen");
+  w.overlay = () => w.screen.childNodes.filter((n) => n.nodeType === 1 && n.classList.contains("sb-boot"))[0] || null;
+  w.key = (key) => (w.listeners.keydown || []).slice().forEach((fn) => fn({ type: "keydown", key }));
+  w.state = () => {
+    const ov = w.overlay();
+    return { up: !!ov, parts: ov ? ov.children.map((n) => n.className) : null, leaving: !!ov && ov.classList.contains("is-leave"),
+      flag: w.store["sb-boot-session"] || null, active: w.FX.boot.active, curtain: w.root.getAttribute("data-fx-boot") };
+  };
+  return w;
+}
+{
+  const played = starbaseWorld();
+  played.hooks.start();
+  const ov = played.overlay();
+  const built = Object.assign(played.state(), {
+    curtainBefore: played.curtain, hidden: ov.getAttribute("aria-hidden"),
+    stars: ov.children[0].children.length, sizes: ov.children[0].children.map((s) => s.style.vars.width).join(" "),
+    flies: ov.children[1].children[0].children[0].className, svg: ov.children[1].children[0].children[0].innerHTML || "",
+    times: ["--sb-d-space", "--sb-d-fly", "--sb-t-glow", "--sb-d-glow", "--sb-t-out", "--sb-d-out", "--sb-t-streak", "--sb-d-streak",
+      "--sb-t-flash", "--sb-d-flash", "--sb-d-fade"].map((k) => ov.style.vars[k])
+  });
+  played.advance(1550);
+  const beforeHandover = played.state();
+  played.advance(1570);
+  const handover = played.state();
+  played.advance(1890);
+  const beforeRemoved = played.state();
+  played.advance(1910);
+  const removed = played.state();
+  played.hooks.start();                                      // app.js calls start() again for a variant change
+  const variantChange = played.state();
+  played.advance(4000);
+  const skips = {};
+  for (const way of ["click", "Escape", "Enter", " ", "a"]) {
+    const w = starbaseWorld();
+    w.hooks.start();
+    w.advance(1300);                                         // the flash is under way
+    const o = w.overlay();
+    if (way === "click") { (o._ls.click || []).slice().forEach((fn) => fn({ type: "click" })); } else { w.key(way); }
+    const at = w.state();
+    w.advance(1300 + 330);
+    const later = w.state();
+    w.advance(1300 + 350);
+    skips[way] = { at, later, gone: w.state() };
+  }
+  const reducedMidPlay = starbaseWorld();
+  reducedMidPlay.hooks.start();
+  reducedMidPlay.advance(600);
+  reducedMidPlay.reducedPref = true;
+  reducedMidPlay.mediaListeners.forEach((fn) => fn({ matches: true }));
+  const themeMidPlay = starbaseWorld();
+  themeMidPlay.hooks.start();
+  themeMidPlay.advance(600);
+  themeMidPlay.root.setAttribute("data-theme", "gates");
+  themeMidPlay.observers.forEach((o) => o.cb([]));
+  const reduced = starbaseWorld({ reducedPref: true });
+  reduced.hooks.start();
+  const seen = starbaseWorld({ seen: true });
+  seen.hooks.start();
+  out.starbaseBoot = {
+    built, beforeHandover, handover, beforeRemoved, removed, variantChange, skips,
+    reducedMidPlay: reducedMidPlay.state(), themeMidPlay: themeMidPlay.state(),
+    reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
+    seen: Object.assign(seen.state(), { curtainBefore: seen.curtain })
   };
 }
 
@@ -1650,6 +1757,13 @@ def test_the_night_city_nav_decoration_is_added_once_and_goes_with_the_theme_wit
 
 
 @ui_only
+def test_the_starbase_opening_needs_the_engine_and_plays_nothing_without_it(theme_scripts: dict[str, Any]) -> None:
+    """#68: the opening hands the page over through FX.boot, so with no motion.js starbase.js puts no overlay in the window and
+    keeps no flag, whether start() runs twice or three times or the theme leaves and comes back."""
+    assert theme_scripts["starbaseNoEngine"] == {"overlays": 0, "flags": [], "observers": 1, "thrown": []}
+
+
+@ui_only
 @pytest.mark.parametrize("name", SCRIPTS)
 def test_the_motion_scripts_parse(name: str) -> None:
     run = subprocess.run([node_binary(), "--check", str(WEBUI / name)], capture_output=True, text=True, timeout=60,
@@ -1839,11 +1953,44 @@ def test_a_heat_map_is_told_its_column_count_once_and_its_cells_are_left_alone(e
 @ui_only
 def test_a_boot_plays_once_per_session_per_theme_and_never_under_reduced_motion(engine: dict[str, Any]) -> None:
     b = engine["boots"]
-    assert b["first"] == {"gates": True, "night_city": True, "nostromo": True, "unknown": False}
+    assert b["first"] == {"gates": True, "night_city": True, "nostromo": True, "starbase": True, "unknown": False}
     assert b["after"] == {"gates": False, "night_city": True, "keys": ["g-boot-session"]}
     assert b["blocked"] == {"due": True, "threw": False}                # blocked storage: the boot plays again, nothing throws
     assert b["reduced"] is False
     assert b["curtainWhenDue"] == "night_city" and b["curtainWhenReduced"] is None
+
+
+@ui_only
+def test_the_starbase_opening_plays_once_hands_over_and_a_skip_sets_off_no_flash(engine: dict[str, Any]) -> None:
+    """#68, on the small page with motion.js and starbase.js: the overlay is up (aria-hidden, 48 stars, the mascot, the streak
+    and the flash, ST's times) and the curtain gone; at 1560 ms it fades with the streak and the flash still there, the flag set
+    and the entrance free; at 1900 ms it is gone, and start() again (a variant change) plays nothing. A click, Esc, Enter or
+    Space during the flash takes the streak and the flash away at once and fades the rest, gone 340 ms later; another key does
+    nothing. Reduced motion or another theme mid-play ends it at once; under reduced motion it never plays, and a second load
+    in the session shows none: either way the flag is set and the curtain lifted."""
+    b = engine["starbaseBoot"]
+    all_parts = ["sb-b-stars", "sb-b-x", "sb-b-rot", "sb-b-flash"]
+    built = b["built"]
+    assert built["curtainBefore"] == "starbase" and built["curtain"] is None and built["active"] is True
+    assert built["up"] and built["parts"] == all_parts and built["hidden"] == "true" and not built["leaving"] and built["flag"] is None
+    assert built["stars"] == 48 and built["sizes"] == " ".join(["1px"] * 40 + ["2px"] * 8)
+    assert built["flies"] == "sb-b-g is-mascot" and 'viewBox="0 0 44 34"' in built["svg"] and "sb-b-body" in built["svg"]
+    assert built["times"] == ["200ms", "720ms", "760ms", "240ms", "1000ms", "120ms", "1000ms", "260ms", "1240ms", "160ms", "300ms"]
+    assert b["beforeHandover"]["up"] and not b["beforeHandover"]["leaving"] and b["beforeHandover"]["flag"] is None
+    assert b["handover"] == {"up": True, "parts": all_parts, "leaving": True, "flag": "1", "active": False, "curtain": None}
+    assert b["beforeRemoved"]["up"] and not b["removed"]["up"] and not b["variantChange"]["up"]
+    for way in ("click", "Escape", "Enter", " "):
+        skip = b["skips"][way]
+        assert skip["at"] == {"up": True, "parts": ["sb-b-stars", "sb-b-x"], "leaving": True, "flag": "1", "active": False,
+                              "curtain": None}, way
+        assert skip["later"]["up"] and not skip["gone"]["up"], way
+    other = b["skips"]["a"]
+    assert other["at"]["parts"] == all_parts and not other["at"]["leaving"] and other["at"]["flag"] is None
+    for name in ("reducedMidPlay", "themeMidPlay"):
+        assert b[name] == {"up": False, "parts": None, "leaving": False, "flag": "1", "active": False, "curtain": None}, name
+    for name in ("reduced", "seen"):
+        assert not b[name]["up"] and b[name]["flag"] == "1" and b[name]["curtain"] is None and b[name]["active"] is False, name
+    assert b["reduced"]["curtainBefore"] is None and b["seen"]["curtainBefore"] == "starbase"
 
 
 # ── Hover: once per entry of the pointer ─────────────────────────────────────────

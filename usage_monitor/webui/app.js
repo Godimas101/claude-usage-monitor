@@ -5057,7 +5057,8 @@
    * shows what is left and never reverts by itself: Keep, Revert and Esc are the person's. */
   var TRIAL_PHASES = ["showing", "counting"];
   var FOCUS_WAIT_MS = 1000;            // the longest the page waits for allow_focus's answer before it goes on
-  var TRIAL_OVERLAYS = "#boot.is-on, .g-boot.is-on, .nc-boot.is-on";    // each look's opening overlay while it is drawn
+  // each look's opening overlay while it is drawn; Starbase's is in the page only then (starbase.js takes it out once faded)
+  var TRIAL_OVERLAYS = "#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot";
   var TRIAL_OVERLAY_MS = 1500;         // the longest the prompt waits for that overlay to leave once the opening ended
   var TRIAL = { id: null, el: null, view: null, answered: null, asking: false, left: null, at: 0, seconds: null, zero: false, timer: 0,
     overlay: null, overlayLate: false };
@@ -5082,8 +5083,8 @@
   }
 
   /* An opening's overlay still drawn. Each look's leaves after its opening ended (mon:boot-done): nostromo's tube collapses
-   * for 700 ms, gates' screen fades for 373, night_city's collapses for 240; it sits above the prompt. Past
-   * TRIAL_OVERLAY_MS (overlayLate) one that never went counts as gone, so the prompt cannot wait for ever. */
+   * for 700 ms, gates' screen fades for 373, night_city's collapses for 240, starbase's fades for 300; it sits above the
+   * prompt. Past TRIAL_OVERLAY_MS (overlayLate) one that never went counts as gone, so the prompt cannot wait for ever. */
   function trialOverlayUp() {
     return !TRIAL.overlayLate && Array.prototype.some.call(document.querySelectorAll(TRIAL_OVERLAYS), function (el) {
       return !el.hidden;

@@ -8,7 +8,8 @@
 //   NODE_PATH=<folder with node_modules/playwright> node tests/browser/hover_probe.js [options]
 //
 //   --repo <dir>        the checkout to run (default: this one)
-//   --themes a,b        nostromo,night_city,gates by default
+//   --themes a,b        the looks: nostromo,night_city,gates and Starbase's four (starbase-federation, starbase-empire,
+//                       starbase-republic, starbase-dominion) by default
 //   --sides a,b         entry sides for the "Cache and thinking" card: left,right,top,bottom and edge-left,... (1 px inside an edge)
 //   --pages a,b         pages whose cards, tiles and buttons are entered once each (default: all seven; "none" skips them)
 //   --hold <ms>         how long the pointer rests after an entry (default 2000)
@@ -16,6 +17,7 @@
 //   --reduced           emulate "reduce motion" and check the other way round: the entries must play nothing (the look, data-fx-hot,
 //                       still has to follow the pointer); only step 1 is run
 //   --out <file.json>   the whole result as JSON
+//   CHROMIUM_PATH       a Chromium to launch instead of Playwright's own
 //
 // What it does, per theme:
 //   1. "Cache and thinking" (Overview), entered from outside in three big steps onto a fill bar at each side, and 1 px inside each
@@ -27,9 +29,11 @@
 //   4. The pointer rests on the card across the minute turning (the dev server's data changes then, the page fetches it and draws
 //      it): nothing plays again.
 // Exit code 1 and "VERDICT: FAIL" when anything plays twice. What counts as one start of a hover effect: an animation start of
-// the themes' hover animations (ncx-jit, ncx-tear, ncx-fringe, ncx-nav, nmx-settle), or for Gates a transition of transform on
-// the element itself (its lift). Every other animation and transition start is listed ("all ...") but judged only for flicker: a
-// transition that runs twice on one element while the pointer rests means the element moves off the pointer and back.
+// the themes' hover animations (ncx-jit, ncx-tear, ncx-fringe, ncx-nav, nmx-settle), for Gates a transition of transform on
+// the element itself (its lift), and for Starbase a transition of filter or background-color in the card (the part each variant
+// brightens: the header bar, the red band, the outer outline, the spine). Every other animation and transition start is listed
+// ("all ...") but judged only for flicker: a transition that runs twice on one element while the pointer rests means the element
+// moves off the pointer and back.
 'use strict';
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -44,7 +48,7 @@ const OUT = opt('out', '');
 const HOLD = +opt('hold', '2000');
 const REST_S = +opt('rest', '12');
 const REDUCED = args.includes('--reduced');
-const THEMES = opt('themes', 'nostromo,night_city,gates').split(',');
+const THEMES = opt('themes', 'nostromo,night_city,gates,starbase-federation,starbase-empire,starbase-republic,starbase-dominion').split(',');
 const SIDES = opt('sides', 'left,right,top,bottom,edge-left,edge-right,edge-top,edge-bottom').split(',');
 const PAGES = opt('pages', 'overview,limits,cost,efficiency,history,settings,about').split(',').filter(p => p !== 'none');
 const APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-hover-'));
@@ -54,7 +58,14 @@ const THEME_SETTINGS = {
   nostromo: { theme_id: 'nostromo', theme_variant: 'amber' },
   night_city: { theme_id: 'night_city', theme_variant: 'blackwall' },
   gates: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'dark' },
+  'starbase-federation': { theme_id: 'starbase', theme_variant: 'federation' },
+  'starbase-empire': { theme_id: 'starbase', theme_variant: 'empire' },
+  'starbase-republic': { theme_id: 'starbase', theme_variant: 'republic' },
+  'starbase-dominion': { theme_id: 'starbase', theme_variant: 'dominion' },
 };
+// A look whose hover is a held look that eases in (a transition), not a one-shot: a pointer that comes straight back finds it
+// easing out and eases it in again.
+const HELD = (theme) => theme === 'gates' || theme.startsWith('starbase');
 
 // What a page has that motion.js calls a hover target: [selector, how many of each to enter, on which pages]
 const KINDS = [
@@ -129,8 +140,11 @@ async function applyTheme(page, theme, token) {
     await fetch('/api/settings', { method: 'POST', headers: { 'X-Monitor-Token': tok, 'Content-Type': 'application/json' },
       body: JSON.stringify(settings) });
   }, [THEME_SETTINGS[theme], token]);
-  await page.waitForFunction((id) => document.documentElement.getAttribute('data-theme') === id, theme, { timeout: 15000 });
-  await page.waitForTimeout(2500);   // the next poll, the page redrawn, its entrance finished
+  // the theme, and Starbase's variant (a variant of the same theme changes only data-variant)
+  await page.waitForFunction(([id, variant]) => document.documentElement.getAttribute('data-theme') === id &&
+    (!variant || id !== 'starbase' || document.documentElement.getAttribute('data-variant') === variant),
+  [THEME_SETTINGS[theme].theme_id, THEME_SETTINGS[theme].theme_variant], { timeout: 15000 });
+  await page.waitForTimeout(2500);   // the next poll, the page redrawn, its entrance (and a first opening) finished
 }
 
 async function gotoPage(page, name) {
@@ -163,8 +177,13 @@ async function wake(page, at) {
 // which survives a redraw that replaces the element
 const hoverStarts = (starts, cardId) => starts.filter(s => s.kind === 'animation' && HOVER_ANIMATIONS.has(s.name) && (cardId ? s.card === cardId : s.inside));
 // One start of a hover effect, whatever the theme calls it: the glitch, the settle and the nudges of Night City and Nostromo are
-// animations; Gates' lift is a transition of transform on the element itself.
+// animations; Gates' lift is a transition of transform on the element itself; Starbase's brightening a transition of filter or
+// background-color on the part of the card it lights (a pseudo-element's counts on its card).
 function effectStarts(starts, theme, cardId) {
+  if (theme.startsWith('starbase')) {
+    return starts.filter(s => s.kind === 'transition' && (s.name === 'filter' || s.name === 'background-color') &&
+      (cardId ? s.card === cardId : s.inside));
+  }
   if (theme === 'gates') {
     return starts.filter(s => s.kind === 'transition' && s.name === 'transform' && (cardId ? (s.card === cardId && s.target.includes('#' + cardId)) : s.inside));
   }
@@ -220,8 +239,19 @@ async function sideEntry(page, theme, side) {
   if (side.startsWith('edge-')) {
     const e = side.slice(5);
     const slitY = box.y + box.height * 0.33;                 // the height of a tear slit
-    to = { left: { x: box.x + 1, y: slitY }, right: { x: box.x + box.width - 1, y: slitY },
-           top: { x: box.x + box.width * 0.5, y: box.y + 1 }, bottom: { x: box.x + box.width * 0.5, y: box.y + box.height - 1 } }[e];
+    // 1 px inside the edge, or as close to it as the card's own shape allows (Starbase's Republic draws its cards as slanted
+    // keystones, so a third of the way down their side edge is a few px in from the box)
+    const inward = { left: [1, 0], right: [-1, 0], top: [0, 1], bottom: [0, -1] }[e];
+    const edge = { left: { x: box.x, y: slitY }, right: { x: box.x + box.width, y: slitY },
+                   top: { x: box.x + box.width * 0.5, y: box.y }, bottom: { x: box.x + box.width * 0.5, y: box.y + box.height } }[e];
+    to = { x: edge.x + inward[0], y: edge.y + inward[1] };
+    for (let inset = 1; inset <= 24; inset++) {
+      const at = { x: edge.x + inward[0] * inset, y: edge.y + inward[1] * inset };
+      if (await page.evaluate(([x, y, c]) => { const t = document.elementFromPoint(x, y); return !!(t && c.contains(t)); }, [at.x, at.y, card])) {
+        to = at;
+        break;
+      }
+    }
     from = { left: { x: box.x - 14, y: to.y }, right: { x: box.x + box.width + 14, y: to.y },
              top: { x: to.x, y: box.y - 14 }, bottom: { x: to.x, y: box.y + box.height + 14 } }[e];
   } else {
@@ -307,8 +337,9 @@ async function replay(page, theme) {
     'hot: afterLeave=' + out.hotAfterLeave + ' inside=' + out.hotWhileInside + ' afterLastLeave=' + out.hotAfterLastLeave);
   if (most(out.first) > 1 || most(out.again) > 1) fail(label + ': an animation started twice in one entry');
   if (total(out.sweep) !== 0) fail(label + ': a sweep inside the card started animations ' + JSON.stringify(out.sweep));
-  // Gates' lift is a state, not a one-shot: a pointer that comes straight back finds the card dropping and lifts it again
-  if (theme !== 'gates' && total(out.quick) !== 0) fail(label + ': a quick return replayed ' + JSON.stringify(out.quick));
+  // Gates' lift and Starbase's brightening are states, not one-shots: a pointer that comes straight back finds the card easing
+  // out and eases it in again
+  if (!HELD(theme) && total(out.quick) !== 0) fail(label + ': a quick return replayed ' + JSON.stringify(out.quick));
   if (total(out.first) === 0) fail(label + ': the first entry played nothing');
   if (total(out.first) !== total(out.again)) fail(label + ': a return after the cool-down did not play as the first entry did (' + total(out.first) + ' / ' + total(out.again) + ')');
   if (out.hotAfterLeave !== 0 || out.hotAfterLastLeave !== 0) fail(label + ': data-fx-hot stayed on after the pointer left');
@@ -404,7 +435,7 @@ async function rest(page, theme, token) {
 
 (async () => {
   const { child, url } = await startServer();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const result = { errors: [], sides: [], replays: [], targets: [], rests: [] };
   try {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1, colorScheme: 'dark',

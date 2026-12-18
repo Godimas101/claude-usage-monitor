@@ -2249,7 +2249,7 @@ async function costRoutes(page, lang, billing) {
 // skipBoot the looks' openings count as played this session (motion.js's flags), so with motion the page enters at once.
 const COST_WATCH = (skipBoot) => {
   if (skipBoot) {
-    try { ['nm-boot-session', 'nc-boot-session', 'g-boot-session'].forEach((key) => window.sessionStorage.setItem(key, '1')); } catch (e) { /* none */ }
+    try { ['nm-boot-session', 'nc-boot-session', 'g-boot-session', 'sb-boot-session'].forEach((key) => window.sessionStorage.setItem(key, '1')); } catch (e) { /* none */ }
   }
   window.__costFrames = [];
   const tick = () => {

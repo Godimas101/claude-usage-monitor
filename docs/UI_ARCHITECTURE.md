@@ -2617,7 +2617,7 @@ default browser instead, and the exit code says so (below).
 
 ## Motion
 
-The dashboard's motion layer is one shared engine and three looks, one per theme. It is optional: without `motion.js` and the
+The dashboard's motion layer is one shared engine and a look per theme (Starbase has one per variant). It is optional: without `motion.js` and the
 theme's script the page is complete and still, and every piece of it can be absent. What moves is CSS (transform, opacity,
 clip-path and a registered custom property, `@property --t`; filter, shadow and colour only on small things); the scripts decide
 when, and draw the characters of a figure that types, decodes or rolls in.
@@ -2693,14 +2693,14 @@ slot is pending: after the data lands there are no DOM writes and no layer loops
 that changes value without having been pending first is not animated (it just changes).
 
 **Boots.** Each theme has a boot, played once per browser session (`sessionStorage` flags `nm-boot-session`, `nc-boot-session`,
-`g-boot-session`, always inside `try`) and never under reduced motion; a click, Esc, Enter or Space skips it. While a boot is
+`g-boot-session`, `sb-boot-session`, always inside `try`) and never under reduced motion; a click, Esc, Enter or Space skips it. While a boot is
 due and the theme's script has not taken over, `html[data-fx-boot]` hides the dashboard (`.nm-content`) so it never flashes
 before the overlay (the curtain also lifts after 3.5 s whatever happens), and the entrance parks until the overlay starts to
 leave (`FX.boot.begin()`, `end()`). Their words are the catalog's since #101 ("Languages", the looks' own words), with the
 same timings in every language: `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length.
 Once no opening is up, motion.js dispatches `mon:boot-done` on the document: in `end()`, and in `release()` when no
 overlay is active, never in `begin()` (#115: the language prompt waits for it and for the overlay to go). `FX.boot.forget()`
-removes the three flags (each inside `try`), so a reload in place plays the opening again. A new look's opening must
+removes every flag (each inside `try`), so a reload in place plays the opening again. A new look's opening must
 use `FX.boot` so the event fires.
 
 | | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent |
@@ -2711,8 +2711,26 @@ use `FX.boot` so the event fires.
 | Hover (only where a pointer can hover) | the card brightens (a persistent look) and settles once (200 ms) | the card jitters and tears once (190 ms), figures and titles get a colour fringe | the card lifts 2 px on a spring (a persistent look) |
 | Boot | the typed boot log, then the tube collapses (3.65 s with its 700 ms collapse) | jack-in: a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, "access granted" (2.04 s and a 240 ms collapse) | a Windows 11 loading screen: a Mica-like surface from the theme tokens (dark and light), the app glyph, the name, five orbiting dots and "Getting your usage ready" (1.35 s and a 333 ms leave), crossfading into the page |
 
+**Starbase (#68)** (`starbase.js`, `starbase.motion.css`) moves each variant its own way (the style guide's 7.2), card *i*
+at 30 + 30 *i* ms: Federation's cards fade in and a bar's segments light 24 ms apart; Empire's cards and cells switch on in
+hard steps; Republic draws each card on from its left edge along its slant (its keystone `clip-path`, 600 ms) and lights its
+keys left to right; Dominion shows each screen in two hard steps with its spine, then opens it from the axis (240 ms), and a
+gauge grows out of the spine both ways. Republic ends by 1000 ms and the others by 940, so `total` is 1000 (measured on every
+page: 870 ms at most). No figure types or rolls: an arriving figure wears `.fx-land` for 190 ms, which Federation and
+Republic fade in over 150 ms. Placeholders hold still, in the variant's `track`. The hover is a held look that moves nothing:
+the part each variant lights brightens (Federation's header bar, Empire's red band, Republic's outer outline, Dominion's
+spine and inner rail).
+
+Its opening is the little Claude (`ST` in `starbase.js`; `.sb-boot`, `.sb-b-*` and `sbx-*` in the sheet): Claude Code's pixel
+mascot flies in over a starfield, glows, stretches into a streak and snaps away in one flash (1240 to 1400 ms); the hand-over
+at 1560 ms, a 300 ms fade, gone at 1900. A variant changes only its colours; the mascot's own are three tokens every variant
+has alike (`mascot`, `mascot_eye`, `mascot_glow`). A skip takes the streak and the flash away first, so it never sets off a
+flash, and each part's own style is where its animation ends, so reduced motion cutting the animations leaves only still
+stars. The curtain is painted in `surface`, so Dominion's wall never shows first. If the mascot (Anthropic's character)
+cannot ship, `CRAFT = "glyph"` in `starbase.js` flies the header's gauge glyph instead; nothing else changes.
+
 In every theme a heat map comes in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms, from
-`--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo and Night City and on the decelerate curve with a
+`--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo, Night City and Starbase and on the decelerate curve with a
 fade in Gates. It used to be one animation a cell (about 540 for a year of days, each with its own timeline and style write),
 which left History at 46 to 59 of 90 frames in its first 1.5 s at a 4x CPU slowdown, and gave Gates two 50 ms long tasks at full
 speed; one wipe keeps 77 to 83 frames and starts no long task at full speed. Gates uses Fluent's durations (167, 250 and 333 ms) with its decelerate curve `cubic-bezier(0.1, 0.9, 0.2, 1)`, its accelerate
@@ -2759,7 +2777,7 @@ placeholders, a failed report) is checked with Playwright against the dev server
 in three fast
 steps, holds 2 s, and then enters every kind of target on every page, checks replays (a sweep inside the card, a quick return,
 a return after the cool-down) and a rest across a data refresh; every hover effect must start exactly once per entry, in all
-three themes (it exits 1 and prints `VERDICT: FAIL` otherwise; `--reduced` runs the reduced-motion check the other way round:
+looks, Starbase's four variants among them (it exits 1 and prints `VERDICT: FAIL` otherwise; `--reduced` runs the reduced-motion check the other way round:
 nothing may play, and the card must still be marked hot). Run it after any change to a hover rule or to the hover code in
 `motion.js`.
 
@@ -2771,10 +2789,10 @@ colours; they also fail on CSS they cannot read (an at-rule they do not enter, a
 way). Checks on copies of the sheets in memory prove they find each unguarded case (no setting guard, no media query, a guard not
 on the root, a media query that holds without the preference) for the moves they list, and a look behind a guard.
 `tests/browser/still_probe.js` (the same `NODE_PATH`; `--port`, `--looks`, `--modes`, `--shots`, `--out`, `CHROMIUM_PATH`) starts
-the dev server on a throwaway settings folder and, in five looks, with motion, with the setting and with the system's preference,
-hovers and presses a card, a menu link, Refresh, an accent swatch, a stat tile, a button, a switch and an accent tile (a press is
-released on the brand, so nothing is clicked). It exits 1 and prints `VERDICT: FAIL` when, under the setting or the system's
-preference, a target moves or resizes on hover or press (its transform, translate, scale, rotate or box; the switch's knob), a
+the dev server on a throwaway settings folder and, in nine looks (Starbase's four among them), with motion, with the setting and
+with the system's preference, hovers and presses a card, a menu link, Refresh, an accent swatch, a stat tile, a button, a switch
+and an accent tile (a press is released on the brand, so nothing is clicked). It exits 1 and prints `VERDICT: FAIL` when, under
+the setting or the system's preference, a target moves or resizes on hover or press (its transform, translate, scale, rotate or box; the switch's knob), a
 transition is not 0s, the `gates` card's shadow or the `nostromo` card's brightness does not follow the pointer, or a `gates`
 accent swatch or accent tile lacks a colour of its own on hover and another on press; when, with motion, a move is not what it was
 or a `gates` swatch or tile changes colour; when a hover target of `motion.js` has no `data-fx-hot`; or when a press changed the
