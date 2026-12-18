@@ -430,8 +430,38 @@ def _gates() -> dict[str, Any]:
     return found
 
 
-# The skins with a section, and what works their words out.
-SKINS: dict[str, Callable[[], dict[str, Any]]] = {"nostromo": _nostromo, "night_city": _night_city, "gates": _gates}
+def _starbase() -> dict[str, Any]:
+    """Starbase's words: what each variant says (common.View, its variant's words made from the model, look or no look), and the
+    runs each look draws at 1.0 (tests/starbase_looks.py). Its words were in the catalog from the first day, so it has no
+    section in the record; --print shows them before and after a change."""
+    from dataclasses import asdict
+
+    import starbase_looks
+    from usage_monitor.render import dump
+    from usage_monitor.render.skins import get_skin
+    from usage_monitor.render.skins.starbase import LOOKS, common
+
+    theme, skin = dump.load_theme_objects()["starbase"], get_skin("starbase")
+    found: dict[str, Any] = {}
+    for name, model in models(_gates_states).items():
+        drawn: dict[str, Any] = {}
+        for look in starbase_looks.LANDED:
+            variant = theme.variant(look)
+            for surface, draw in (("floating@1", lambda: skin.render_floating(model, theme, variant, 1.0)),
+                                  ("tooltip@1", lambda: skin.render_tooltip(model, theme, variant, 1.0)),
+                                  *((f"strip/h{height}@1", lambda h=height: skin.render_taskbar(model, theme, variant, h, 1.0))
+                                    for height in common.STRIP_SIZES)):
+                with starbase_looks.runs() as runs_:
+                    draw()
+                drawn.setdefault(look, {})[surface] = [[run["text"], round(run["x"], 2), round(run["baseline"], 2),
+                                                        list(run["type"]), run["align"], round(run["width"], 2)] for run in runs_]
+        found[name] = {"says": {variant: asdict(common.read(model, variant)) for variant in LOOKS}, "runs": drawn}
+    return found
+
+
+# The skins with a section, and what works their words out. Starbase has none in the record (_starbase says why).
+SKINS: dict[str, Callable[[], dict[str, Any]]] = {"nostromo": _nostromo, "night_city": _night_city, "gates": _gates,
+                                                  "starbase": _starbase}
 
 
 # ── Running ───────────────────────────────────────────────────────────────────

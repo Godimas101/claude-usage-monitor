@@ -1,5 +1,5 @@
-"""Tests for the usage guard (#27) on the widgets: the floating widget, the taskbar strip and the hover card of the three
-skins (usage_monitor/render/skins/). Everything renders to memory, so none of it needs a desktop and all of it runs in CI.
+"""Tests for the usage guard (#27) on the widgets: the floating widget, the taskbar strip and the hover card of every
+skin (usage_monitor/render/skins/). Everything renders to memory, so none of it needs a desktop and all of it runs in CI.
 
 What they hold the skins to:
 
@@ -27,14 +27,16 @@ from typing import Any
 import pytest
 from PIL import Image, ImageChops
 
+import starbase_looks
 from usage_monitor.agent import guard
 from usage_monitor.data.models import ApiStatus, Limit
 from usage_monitor.i18n import ENGLISH
 from usage_monitor.render import dump, engine
 from usage_monitor.render.model import WidgetModel, build_model
 from usage_monitor.render.skins import SKIN_CLASSES, RenderOptions, gates, get_skin, night_city, nostromo
+from usage_monitor.render.skins.starbase import common as starbase_common
 
-THEME_IDS = tuple(SKIN_CLASSES)            # every theme with a skin of its own (Starbase's joins with #62)
+THEME_IDS = tuple(SKIN_CLASSES)            # every theme with a skin of its own
 SCALES = (1.0, 1.25, 1.5, 2.0)
 NOW = dump.SAMPLE_NOW
 LIVE = ("normal3", "normal2", "warning", "critical")
@@ -59,8 +61,18 @@ def variants_of(theme_id: str) -> list[Any]:
 
 
 def picked(theme_id: str, which: str) -> Any:
-    """The theme's default variant, or another one (the last: purple, mox, green-light)."""
-    return theme_of(theme_id).variant(None) if which == "default" else variants_of(theme_id)[-1]
+    """The theme's default variant, another one (the last: purple, mox, green-light), or the one ``which`` names."""
+    return theme_of(theme_id).variant(None if which == "default" else variants_of(theme_id)[-1].id if which == "other" else which)
+
+
+def asked(*which: str) -> list[Any]:
+    """(theme, which variant) for every skin and each of ``which``. Starbase's variants are four looks, each a drawing of its own,
+    so every one of them is asked by name."""
+    return [(theme_id, each) for theme_id in THEME_IDS
+            for each in (starbase_looks.LANDED if theme_id == "starbase" else which)]
+
+
+ONE, TWO = asked("default"), asked("default", "other")
 
 
 def guarded(name: str, kind: str, **policy: Any) -> WidgetModel:
@@ -136,16 +148,25 @@ def outside(mask: Image.Image, boxes: list[tuple[int, int, int, int]]) -> tuple[
     return rest.getbbox()
 
 
-def floating_boxes(theme_id: str, scale: float, model: WidgetModel, *, rows: tuple[int, ...] = (),
+def floating_size(theme_id: str, variant: Any, model: WidgetModel, scale: float) -> tuple[int, int]:
+    """What the skin says the widget's size is, for the variant: Starbase's variants each have their own."""
+    return get_skin(theme_id).floating_size(theme_of(theme_id), model, scale, variant)
+
+
+def floating_boxes(theme_id: str, variant: Any, scale: float, model: WidgetModel, *, rows: tuple[int, ...] = (),
                    footer: bool = False) -> list[tuple[int, int, int, int]]:
     """Pixel boxes of a floating frame the guard may change: the header, the rows it holds on and, on the Gates card
-    while the status is live, the footer line. A pixel of slack on every side."""
+    while the status is live, the footer line. A pixel of slack on every side. A Starbase look names its own
+    (tests/starbase_looks.py)."""
     dx = dy = 0
-    if theme_id == "nostromo":
+    drawn_by = starbase_looks.drawn_by(theme_id, variant.id)
+    if drawn_by == "starbase":
+        found = starbase_looks.facts(variant.id).guard_boxes(rows)
+    elif drawn_by == "nostromo":
         w, found = nostromo.FLOAT_W, [(0, 0, nostromo.FLOAT_W, 22)]
         found += [(0, nostromo.ROW_TOP + nostromo.ROW_PITCH * i - 5, w, nostromo.ROW_TOP + nostromo.ROW_PITCH * (i + 1) - 3)
                   for i in rows]
-    elif theme_id == "night_city":
+    elif drawn_by == "night_city":
         w, found = night_city.FLOAT_W, [(0, 0, night_city.FLOAT_W, 26)]
         found += [(0, night_city.ROW_TOP + night_city.ROW_PITCH * i - 2, w,
                    night_city.ROW_TOP + night_city.ROW_PITCH * (i + 1) - 1) for i in rows]
@@ -223,14 +244,15 @@ def test_every_skin_draws_every_guard_state_at_every_scale_on_every_surface(them
     reading over a low cap, two rows over, a held limit that is not live. Every variant at 1x and 1.5x, two of them
     at the other scales."""
     skin, theme = get_skin(theme_id), theme_of(theme_id)
-    variants = variants_of(theme_id) if scale in (1.0, 1.5) else [picked(theme_id, "default"), picked(theme_id, "other")]
+    variants = (variants_of(theme_id) if scale in (1.0, 1.5) or theme_id == "starbase"
+                else [picked(theme_id, "default"), picked(theme_id, "other")])
     cases = [dump.sample_model(name) for name in dump.GUARD_STATE_NAMES]
     cases += [guarded("normal3", "holding"), guarded("rate_limited3", "holding"), guarded("stale3", "armed"),
               guarded("normal2", "holding"), custom(97, 92, 12)]
     for variant in variants:
         for model in cases:
             frame = skin.render_floating(model, theme, variant, scale, None)
-            assert frame.mode == "RGBA" and frame.size == skin.floating_size(theme, model, scale), (variant.id, model.guard)
+            assert frame.mode == "RGBA" and frame.size == floating_size(theme_id, variant, model, scale), (variant.id, model.guard)
             assert frame.getchannel("A").getextrema()[1] == 255
             strip = skin.render_taskbar(model, theme, variant, round(48 * scale), scale, None)
             assert strip.mode == "RGBA" and strip.getchannel("A").getextrema()[1] > 0
@@ -238,9 +260,9 @@ def test_every_skin_draws_every_guard_state_at_every_scale_on_every_surface(them
             assert tip.mode == "RGBA" and tip.getchannel("A").getextrema()[1] == 255
 
 
-@pytest.mark.parametrize("theme_id", THEME_IDS)
-def test_every_option_combination_draws_the_guard(theme_id):
-    skin, theme, variant = get_skin(theme_id), theme_of(theme_id), picked(theme_id, "default")
+@pytest.mark.parametrize(("theme_id", "which"), ONE)
+def test_every_option_combination_draws_the_guard(theme_id, which):
+    skin, theme, variant = get_skin(theme_id), theme_of(theme_id), picked(theme_id, which)
     for model in (dump.sample_model("guard_armed"), dump.sample_model("guard_hold_session")):
         plain = dataclasses.replace(model, guard=None)
         for transparent in (False, True):
@@ -257,23 +279,22 @@ def test_every_option_combination_draws_the_guard(theme_id):
 # ── Nothing moves ─────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("scale", (1.0, 1.5))
-@pytest.mark.parametrize("theme_id", THEME_IDS)
-def test_the_guard_changes_no_size_and_no_row(theme_id, scale):
-    skin, theme, variant = get_skin(theme_id), theme_of(theme_id), picked(theme_id, "default")
+@pytest.mark.parametrize(("theme_id", "which"), ONE)
+def test_the_guard_changes_no_size_and_no_row(theme_id, which, scale):
+    variant = picked(theme_id, which)
     for name in WITH_DATA:
         plain = dump.sample_model(name)
         floating, strip = draw(theme_id, variant, plain, scale, "floating"), draw(theme_id, variant, plain, scale, "taskbar")
         for kind in ("armed", "holding"):
             model = guarded(name, kind)
             assert model.rows == plain.rows and model.stale == plain.stale and model.status == plain.status
-            assert skin.floating_size(theme, model, scale) == skin.floating_size(theme, plain, scale)
+            assert floating_size(theme_id, variant, model, scale) == floating_size(theme_id, variant, plain, scale)
             assert draw(theme_id, variant, model, scale, "floating").size == floating.size, (name, kind)
             assert draw(theme_id, variant, model, scale, "taskbar").size == strip.size, (name, kind)
 
 
-@pytest.mark.parametrize("which", ("default", "other"))
 @pytest.mark.parametrize("scale", (1.0, 1.5))
-@pytest.mark.parametrize("theme_id", THEME_IDS)
+@pytest.mark.parametrize(("theme_id", "which"), TWO)
 def test_armed_marks_the_header_and_nothing_else_of_the_floating_widget(theme_id, scale, which):
     variant = picked(theme_id, which)
     for name in LIVE:
@@ -283,12 +304,11 @@ def test_armed_marks_the_header_and_nothing_else_of_the_floating_widget(theme_id
         on = draw(theme_id, variant, armed, scale, "floating", NO_FX)
         mask = changed(off, on)
         assert mask.getbbox() is not None, name                                   # the mark is there
-        assert outside(mask, floating_boxes(theme_id, scale, armed)) is None, (name, outside(mask, floating_boxes(theme_id, scale, armed)))
+        assert outside(mask, floating_boxes(theme_id, variant, scale, armed)) is None, (name, outside(mask, floating_boxes(theme_id, variant, scale, armed)))
 
 
-@pytest.mark.parametrize("which", ("default", "other"))
 @pytest.mark.parametrize("scale", (1.0, 1.5))
-@pytest.mark.parametrize("theme_id", THEME_IDS)
+@pytest.mark.parametrize(("theme_id", "which"), TWO)
 def test_holding_marks_the_header_and_the_rows_it_holds_on_and_leaves_the_others_alone(theme_id, scale, which):
     """The session row is over its cap and nothing else is: the weekly and the scoped rows are what they were, pixel for
     pixel (and the Gates card words its footer for the guard)."""
@@ -300,11 +320,11 @@ def test_holding_marks_the_header_and_the_rows_it_holds_on_and_leaves_the_others
         off = draw(theme_id, variant, plain, scale, "floating", NO_FX)
         on = draw(theme_id, variant, held, scale, "floating", NO_FX)
         mask = changed(off, on)
-        boxes = floating_boxes(theme_id, scale, held, rows=(0,), footer=theme_id == "gates")
+        boxes = floating_boxes(theme_id, variant, scale, held, rows=(0,), footer=theme_id == "gates")
         assert outside(mask, boxes) is None, (name, outside(mask, boxes))
         assert mask.crop(boxes[1]).getbbox() is not None, name                     # the row it holds on is marked
         for index in range(1, len(held.rows)):                                      # and the other rows are what they were
-            _, top, _, bottom = floating_boxes(theme_id, scale, held, rows=(index,))[1]
+            _, top, _, bottom = floating_boxes(theme_id, variant, scale, held, rows=(index,))[1]
             inner = (0, top + math.ceil(6 * scale), on.width, bottom - math.ceil(2 * scale))
             assert mask.crop(inner).getbbox() is None, (name, index)
 
@@ -313,12 +333,12 @@ STALE = tuple(name for name in NOT_LIVE if dump.sample_model(name).stale)       
 
 
 @pytest.mark.parametrize("scale", (1.0, 1.5))
-@pytest.mark.parametrize("theme_id", THEME_IDS)
-def test_a_stale_frame_is_drawn_flat_so_the_guard_marks_its_header_and_no_row(theme_id, scale):
+@pytest.mark.parametrize(("theme_id", "which"), ONE)
+def test_a_stale_frame_is_drawn_flat_so_the_guard_marks_its_header_and_no_row(theme_id, which, scale):
     """The numbers are not live: no skin raises a row to critical or names a cap on it, and the Gates card keeps the
     words that say why they are old. The header carries the guard."""
     assert STALE
-    variant = picked(theme_id, "default")
+    variant = picked(theme_id, which)
     for name in STALE:
         held = guarded(name, "holding")
         assert held.stale and held.guard.holding
@@ -326,27 +346,26 @@ def test_a_stale_frame_is_drawn_flat_so_the_guard_marks_its_header_and_no_row(th
         on = draw(theme_id, variant, held, scale, "floating", NO_FX)
         mask = changed(off, on)
         assert mask.getbbox() is not None, name                                     # the header says it
-        assert outside(mask, floating_boxes(theme_id, scale, held)) is None, (name, outside(mask, floating_boxes(theme_id, scale, held)))
+        assert outside(mask, floating_boxes(theme_id, variant, scale, held)) is None, (name, outside(mask, floating_boxes(theme_id, variant, scale, held)))
 
 
 @pytest.mark.parametrize("scale", (1.0, 1.5, 2.0))
-@pytest.mark.parametrize("theme_id", THEME_IDS)
-def test_armed_leaves_the_strip_alone_and_holding_marks_it(theme_id, scale):
+@pytest.mark.parametrize(("theme_id", "which"), TWO)
+def test_armed_leaves_the_strip_alone_and_holding_marks_it(theme_id, which, scale):
     """The strip has no room for [GUARD] or a countdown: armed is nothing, in every skin, and holding is a compact mark."""
-    for which in ("default", "other"):
-        variant = picked(theme_id, which)
-        for name in WITH_DATA:
-            for bar in (40, 48, 60):
-                plain = draw(theme_id, variant, dump.sample_model(name), scale, "taskbar", None, bar)
-                armed = draw(theme_id, variant, guarded(name, "armed"), scale, "taskbar", None, bar)
-                held = draw(theme_id, variant, guarded(name, "holding"), scale, "taskbar", None, bar)
-                assert armed.tobytes() == plain.tobytes(), (theme_id, variant.id, name, bar)
-                assert held.size == plain.size and changed(plain, held).getbbox() is not None, (variant.id, name, bar)
+    variant = picked(theme_id, which)
+    for name in WITH_DATA:
+        for bar in (40, 48, 60):
+            plain = draw(theme_id, variant, dump.sample_model(name), scale, "taskbar", None, bar)
+            armed = draw(theme_id, variant, guarded(name, "armed"), scale, "taskbar", None, bar)
+            held = draw(theme_id, variant, guarded(name, "holding"), scale, "taskbar", None, bar)
+            assert armed.tobytes() == plain.tobytes(), (theme_id, variant.id, name, bar)
+            assert held.size == plain.size and changed(plain, held).getbbox() is not None, (variant.id, name, bar)
 
 
-@pytest.mark.parametrize("theme_id", THEME_IDS)
-def test_the_hover_card_gains_the_guards_block_and_keeps_its_width(theme_id):
-    variant = picked(theme_id, "default")
+@pytest.mark.parametrize(("theme_id", "which"), ONE)
+def test_the_hover_card_gains_the_guards_block_and_keeps_its_width(theme_id, which):
+    variant = picked(theme_id, which)
     for name in LIVE + ("stale3", "rate_limited3"):
         plain = draw(theme_id, variant, dump.sample_model(name), 1.0, "tooltip")
         for kind in ("armed", "holding"):
@@ -899,24 +918,55 @@ def test_every_skin_words_the_guard_from_its_kinds_and_seconds_not_from_its_engl
         assert nostromo._hold_word(junk) == nostromo._hold_word(model)
         assert night_city._hold_word(junk) == night_city._hold_word(model)
         assert gates._hold_runs(junk) == gates._hold_runs(model)
+        for look in starbase_looks.LANDED:
+            said, read = (starbase_common.read(each, look) for each in (junk, model))
+            assert (said.holds, said.guard_caps, said.guard_over, said.guard_resumes) == (
+                read.holds, read.guard_caps, read.guard_over, read.guard_resumes), look
     held = custom(97, 92, 95, scoped_cap=90)
     gone = dataclasses.replace(held, guard=dataclasses.replace(held.guard, kinds={}, models={}, scope_names={}))
     assert plain_text(gates._guard_statement(gone)[1]).startswith("session 97% (cap 95%), weekly 92% (cap 90%), Fable weekly 95%")
     assert plain_text(nostromo._guard_statement(gone)[1]).startswith("SESSION 97% (CAP 95%), WEEKLY 92% (CAP 90%), FABLE WEEKLY 95%")
 
 
+# ── Starbase ──────────────────────────────────────────────────────────────────
+
+def starbase_words(look: str, model: WidgetModel, surface: str) -> str:
+    """What a Starbase look draws on a surface, its runs joined, as it reads."""
+    with starbase_looks.runs() as runs:
+        draw("starbase", picked("starbase", look), model, 1.0, surface)
+    return plain_text(" ".join(run["text"] for run in runs))
+
+
+@pytest.mark.parametrize("look", starbase_looks.LANDED)
+def test_starbase_says_the_guard_in_each_looks_words(look):
+    """Armed is GUARD in the head; holding is the hold with its time left (Republic's with a dot between), the held row's cap on
+    its word and, on the hover card, the limit over its cap and when work resumes. The strip marks a hold in the alert colour."""
+    armed, held = dump.sample_model("guard_armed"), dump.sample_model("guard_hold_session")
+    said = starbase_common.read(held, look)
+    assert "GUARD" in starbase_words(look, armed, "floating")
+    head = starbase_words(look, held, "floating")
+    assert ("HOLD · 2H 14M" if look == "republic" else "HOLD 2H 14M") in head and "CAP 95%" in head
+    hover = starbase_words(look, held, "tooltip")
+    assert plain_text(said.guard_over[0]) in hover and plain_text(said.guard_resumes[-1]) in hover
+    assert all(plain_text(cap) in starbase_words(look, armed, "tooltip") for cap in starbase_common.read(armed, look).guard_caps)
+    alert = starbase_common.Palette.of(theme_of("starbase"), picked("starbase", look)).alert
+    strips = [draw("starbase", picked("starbase", look), model, 1.0, "taskbar") for model in (dataclasses.replace(held, guard=None), held)]
+    plain, marked = (sum(1 for pixel in frame.getdata() if pixel == alert) for frame in strips)
+    assert marked >= plain + 20, (plain, marked)                                     # the mark is red, beside a red reading too
+
+
 # ── The marks do not blink ────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("theme_id", THEME_IDS)
-def test_the_guard_marks_do_not_blink_the_alive_mark_does_what_it_did(theme_id):
+@pytest.mark.parametrize(("theme_id", "which"), ONE)
+def test_the_guard_marks_do_not_blink_the_alive_mark_does_what_it_did(theme_id, which):
     """The holding mark is a state: the blink phase and reduced motion touch the alive mark alone, as before the guard.
-    (Night City's phase is its pulse and Gates has no animation at all.)"""
-    variant = picked(theme_id, "default")
+    (Night City's phase is its pulse, and Gates and Starbase have no animation at all.)"""
+    variant = picked(theme_id, which)
     for name in dump.GUARD_STATE_NAMES:
         lit = draw(theme_id, variant, replace_blink(dump.sample_model(name), True), 1.0, "floating")
         dark = draw(theme_id, variant, replace_blink(dump.sample_model(name), False), 1.0, "floating")
         box = changed(lit, dark).getbbox()
-        if theme_id == "gates":
+        if theme_id in ("gates", "starbase"):
             assert box is None, name
         else:
             assert box is not None and box[0] < 30 and box[2] < 34 and box[3] < 26, (theme_id, name, box)
@@ -932,9 +982,9 @@ def replace_blink(model: WidgetModel, on: bool) -> WidgetModel:
 
 # ── The pointer response still works on a frame that carries the guard ────────
 
-@pytest.mark.parametrize("theme_id", THEME_IDS)
-def test_a_frame_with_the_guard_still_derives_its_pointer_response(theme_id):
-    skin, variant = get_skin(theme_id), picked(theme_id, "default")
+@pytest.mark.parametrize(("theme_id", "which"), ONE)
+def test_a_frame_with_the_guard_still_derives_its_pointer_response(theme_id, which):
+    skin, variant = get_skin(theme_id), picked(theme_id, which)
     for name in dump.GUARD_STATE_NAMES:
         for surface in ("floating", "taskbar"):
             frame = draw(theme_id, variant, dump.sample_model(name), 1.5, surface)

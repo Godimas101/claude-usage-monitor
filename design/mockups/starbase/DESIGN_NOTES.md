@@ -784,7 +784,7 @@ Digits are equal width; nothing is drawn under 10 px in the widget.
    | SUSPENDED | `key`, pale | the same key cut into two bars in ink: its first 2.5 and last 2.5 px |
    | STALE, NO IDENTITY, AWAITING | `key_ring`, 1 px, state tone | none |
    | NO LINK | the same ring | `key(·, 11, 8, 8)` without its middle 2 px (y 14 to 16): a lamp broken in two |
-   | RATE LIMIT | the same ring | `key_ring(·, 11, 8, 8, 1)` with its lower half (y 15 to 19) filled |
+   | RATE LIMIT | the same ring | `key_ring(·, 11, 10, 10, 1)` with its lower half (y 16 to 21) filled; the fill runs on into the key's foot line. The approved figure draws it 10 px: its 1 px border is outside the 8 px box |
 
    On a hollow key the word is in the state tone. Pink says linked and nothing else in this place: a key that is lit but not linked is pale.
    In English the LINKED key is x 207.3 to 282, and its word starts at 232.3.
@@ -1010,9 +1010,9 @@ under it. The price is a tall widget: 276 px with four limits.
 #### The head: 6..294, 6..26
 
 - Screen `(6,6) (294,6) (294,20) (288,26) (12,26) (6,20)`. Its rails stop at y = 18, above the cuts.
-- Lamp: centre (21.5, 16), radius 4.5, in `ok`.
-- Status word: x = 30, baseline 20.5 (20 at 1x), 11/600, `ok`.
-- Title: centred on 150, baseline 20.5 (20 at 1x), 11/700, .08, `text_bright`. It keeps `text_bright` in every state.
+- Lamp: centre (21.5, 16.5), radius 4.5, in `ok`.
+- Status word: x = 30, baseline 21, 11/600, `ok`. The approved figures stand there at 100, 150 and 200 %.
+- Title: centred on 150, baseline 21, 11/700, .08, `text_bright`. It keeps `text_bright` in every state.
 - Small wings: 87..109, 12..18, and the mirror, `accent_alt`.
 - Age: right edge x = 283, baseline 20, 10/500, `text_dim`. No age when there has never been a reading.
 
@@ -1070,7 +1070,7 @@ When not live the track breaks into dashes too: 3 on, 3 off, from 166 outward, y
 line. The right ledge says RST -- so it is never bare.
 
 **The guard** stands on a plate in the title's place: y 9.5..22.5 (10..23 at 1x), centred on 150, as wide as the text plus 12, cut 4. Text baseline
-19.5 (20 at 1x), 10/700, .04. The small wings move out to 25 px from the plate's edges, y 12..18: 22 px of wing and 3 px of air.
+20, 10/700, .04. The small wings move out to 25 px from the plate's edges, y 12..18: 22 px of wing and 3 px of air.
 
 - **Armed:** GUARD, `text_bright` on `surface_alt`, between the pink wings.
 - **Holding:** HOLD 2H 14M, `ink` on `alert`, between wings in `alert`.

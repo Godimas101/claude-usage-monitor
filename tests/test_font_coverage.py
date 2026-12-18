@@ -36,7 +36,8 @@ import antonio_digits
 import font_tables
 from usage_monitor import casing, cldr, formats, i18n, themes
 from usage_monitor.render import engine, glyphs, skins
-from usage_monitor.render.skins import gates, night_city, nostromo
+from usage_monitor.render.skins import gates, night_city, nostromo, starbase
+from usage_monitor.render.skins.starbase import common as starbase_common
 
 FONTS = engine.bundled_font_root()
 BUNDLED = tuple(sorted(FONTS.glob("*/*.ttf")))
@@ -46,7 +47,7 @@ ICONS = gates.ICON_GLYPH + gates.SHIELD_GLYPH
 NOT_A_CHARACTER = "\U0010fffd"                            # mapped by no font: what FreeType draws for a missing one
 
 ASCII = "".join(chr(code) for code in range(0x20, 0x7F))
-SKIN_TEXT = "·…"                                # the skins' own: Gates' middle dot, the ellipsis
+SKIN_TEXT = "·…−"                              # the skins' own: the middle dot, the ellipsis, Starbase's true minus
 # The letters each language needs, until its catalog holds them (the drafts, #104 to #106: the widgets' words are
 # keys since #93 to #96). French and Spanish as plan-92 1.8 lists them, Turkish as its alphabet has them beyond ASCII.
 # Capitals are added by the language's rule.
@@ -213,12 +214,15 @@ def skin_module(theme_id: str) -> ModuleType:
 
 def theme_skins() -> dict[str, tuple[str, ModuleType]]:
     """Every shipped theme's id -> (how its faces are read, the skin module that draws it): "gates" through
-    gates._fonts, "canvas" through the skin's _FACE_ROLES, _faces and the donors. A skin with neither fails here."""
+    gates._fonts, "variants" for Starbase, whose four looks are each set in their variant's own face (variant_chains),
+    "canvas" through the skin's _FACE_ROLES, _faces and the donors. A skin with none of them fails here."""
     found: dict[str, tuple[str, ModuleType]] = {}
     for theme_id in themes.all_themes():
         module = skin_module(theme_id)
         if module is gates:
             found[theme_id] = ("gates", module)
+        elif module is starbase:
+            found[theme_id] = ("variants", module)
         elif hasattr(module, "_FACE_ROLES") and hasattr(module, "_faces"):
             found[theme_id] = ("canvas", module)
         else:
@@ -273,12 +277,13 @@ def gates_chains() -> list[Chain]:
 
 def variant_chains() -> list[Chain]:
     """The faces of every variant that names its own (extras.variant_tokens' face_<role>, #61), at the weights a theme
-    sets text in, with the faces that lend it letters: what skins.variant_faces hands a skin."""
+    and Starbase's looks set text in, with the faces that lend it letters: what skins.variant_faces hands a skin."""
+    weights = sorted({400, 600, 700, 800, *starbase_common.WEIGHTS})
     found: list[Chain] = []
     for theme_id, theme in themes.all_themes().items():
         for variant in theme.variants:
             roles = {f"{variant.id} {role} {weight}": (role, weight) for role in themes.FONT_ROLES
-                     if f"face_{role}" in variant.extras for weight in (400, 600, 700, 800)}
+                     if f"face_{role}" in variant.extras for weight in weights}
             found += [Chain(theme_id, key, face.path, face.donors)
                       for key, face in skins.variant_faces(theme, variant, roles).items()]
     return found

@@ -498,14 +498,18 @@ def widget_names() -> tuple[str, ...]:
 
 def pseudo_format_words() -> tuple[str, ...]:
     """The pseudo-locale's format words: its weekday names and its AM and PM, as written and in capitals (the skins draw
-    both), and Gates' unit words of two letters or more as Gates writes them (its age's "min", #96). They are
-    English's, since #91 gives the pseudo-locale English's formats. The widget half treats them as formats, as it treats
+    both), Gates' unit words of two letters or more as Gates writes them (its age's "min", #96), and the age's own word
+    ("12 S AGO": model.format_age, which Starbase draws as it is). They are English's, since #91 gives the pseudo-locale
+    English's formats. The widget half treats them as formats, as it treats
     numbers (#93); the dashboard half's record still lists the date names the page shows."""
     from usage_monitor import casing, formats
+    from usage_monitor.render.model import format_age
     from usage_monitor.render.skins import gates
 
     locale = i18n.dev_locale(i18n.PSEUDO)
     words = [formats.weekday(day, locale) for day in range(7)]
+    now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    words.append(format_age(now - timedelta(seconds=12), now, locale).split()[-1])
     words += [formats.clock(datetime(2026, 1, 1, hour), locale).split()[-1] for hour in (0, 12)]
     units = [unit for unit in (*gates.AGE_UNITS.values(), *gates.COUNTDOWN_UNITS.values()) if len(unit) >= 2]
     return tuple(dict.fromkeys([*words, *(casing.upper(word, locale.language) for word in words), *units]))
@@ -575,20 +579,21 @@ def _menu_labels(locale: i18n.Locale) -> list[str]:
 def _drawn() -> dict[str, str]:
     """Every run of text the frame dump draws at scale 1.0 in the pseudo-locale, each sample state's tray tooltip there
     (plain and with the dev mark) and the tray menu's labels, each with where it was first drawn (in this process).
-    Text reaches the frames through engine.Canvas.text_layer, gates' Ink.put, or Pillow's ImageDraw.text (a skin may
-    draw with it directly); all three are listened to."""
+    Text reaches the frames through engine.Canvas.text_layer, gates' Ink.put, Starbase's Board.text, or Pillow's
+    ImageDraw.text (a skin may draw with it directly); all four are listened to."""
     from PIL import ImageDraw
 
     from usage_monitor import app
     from usage_monitor.render import dump, engine
     from usage_monitor.render.skins import gates
+    from usage_monitor.render.skins.starbase.common import Board
 
     pseudo = i18n.dev_locale(i18n.PSEUDO)
     seen: dict[str, str] = {}
     where = [""]
     state = [""]
     real = (engine.Canvas.text_layer, gates.Ink.put, ImageDraw.ImageDraw.text, dump._save, dump._contact_sheet,
-            dump.sample_model, dump.get_skin)
+            dump.sample_model, dump.get_skin, Board.text)
 
     def layer(self, text, *args, **kwargs):  # type: ignore[no-untyped-def]
         seen.setdefault(str(text), where[0])
@@ -601,6 +606,10 @@ def _drawn() -> dict[str, str]:
     def draw(self, xy, text, *args, **kwargs):  # type: ignore[no-untyped-def]
         seen.setdefault(str(text), where[0])
         return real[2](self, xy, text, *args, **kwargs)
+
+    def board(self, text, *args, **kwargs):  # type: ignore[no-untyped-def]
+        seen.setdefault(str(text), where[0])
+        return real[7](self, text, *args, **kwargs)
 
     def save(image, path, report):  # type: ignore[no-untyped-def]
         report.files += 1
@@ -625,7 +634,7 @@ def _drawn() -> dict[str, str]:
                 return attr(model, theme, variant, *args, **kwargs)
             return render
 
-    engine.Canvas.text_layer, gates.Ink.put, ImageDraw.ImageDraw.text = layer, put, draw
+    engine.Canvas.text_layer, gates.Ink.put, ImageDraw.ImageDraw.text, Board.text = layer, put, draw, board
     dump._save, dump._contact_sheet = save, (lambda theme, skin, path, variant_filter=None, **_kwargs: path)
     dump.sample_model, dump.get_skin = model, (lambda theme_id: Told(real[6](theme_id)))
     try:
@@ -633,7 +642,7 @@ def _drawn() -> dict[str, str]:
             dump.dump_frames(folder, scales=(1.0,), locale=pseudo)
     finally:
         (engine.Canvas.text_layer, gates.Ink.put, ImageDraw.ImageDraw.text, dump._save, dump._contact_sheet,
-         dump.sample_model, dump.get_skin) = real
+         dump.sample_model, dump.get_skin, Board.text) = real
     for name in dump.DUMP_STATE_NAMES:
         model = dump.sample_model(name, locale=pseudo)
         for dev in (False, True):

@@ -65,7 +65,7 @@ from usage_monitor.ui.widgets import (
 UI = pytest.mark.skipif(
     os.environ.get("USAGE_MONITOR_UI_TESTS") != "1", reason="needs an interactive desktop: set USAGE_MONITOR_UI_TESTS=1",
 )
-THEME_IDS = tuple(SKIN_CLASSES)            # every theme with a skin of its own (Starbase's joins with #62)
+THEME_IDS = tuple(SKIN_CLASSES)            # every theme with a skin of its own
 SCALES = (1.0, 1.5, 2.0)
 SURFACES = (SURFACE_FLOATING, SURFACE_TASKBAR)
 

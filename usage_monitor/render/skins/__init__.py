@@ -111,7 +111,7 @@ def coerce_options(opts: RenderOptions | Mapping[str, Any] | None) -> RenderOpti
 class Skin(Protocol):
     """What the host calls. Every method returns a PIL RGBA image with real alpha."""
 
-    def floating_size(self, theme: Any, model: WidgetModel, scale: float) -> tuple[int, int]: ...
+    def floating_size(self, theme: Any, model: WidgetModel, scale: float, variant: Any = None) -> tuple[int, int]: ...
 
     def render_floating(self, model: WidgetModel, theme: Any, variant: Any, scale: float,
                         opts: RenderOptions | Mapping[str, Any] | None = None) -> Image.Image: ...
@@ -141,6 +141,7 @@ SKIN_CLASSES: dict[str, tuple[str, str]] = {
     "nostromo": ("nostromo", "NostromoSkin"),
     "night_city": ("night_city", "NightCitySkin"),
     "gates": ("gates", "GatesSkin"),
+    "starbase": ("starbase", "StarbaseSkin"),
 }
 
 
