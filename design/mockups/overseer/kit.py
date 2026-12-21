@@ -8,7 +8,8 @@ of the metal are the ones frame.py draws, at 1x and 2x (build.py writes them to 
 Classes:
   widget     .w .w-<worst severity or stale> .st-<status> .is-stale .is-armed .is-holding; .w-peak, .w-main (screens);
              .w-row .sev-<severity> .sel .is-over .is-empty; .w-band (LINK, UPDATED, PLAN or GUARD); .lamp .lamp-<kind> .is-warn
-             .is-alert (a live or paused lamp lit in its reading's plate colour: plate_of, lamp_tone)
+             .is-alert (a live or paused lamp lit in its reading's plate colour: plate_of, lamp_tone) .is-holding (the same lamp
+             at half its opacity while the guard holds)
   hover      .w.is-hover with .h-row (a row and its .h-info), .h-guard, .h-legend
   strip      .s .s-<lamp> .is-stale .is-holding; .s-item .sev-<severity>; .s-slot, one box in every state, with what it holds:
              .is-thumb, .is-warning, .is-critical, or .is-link (STALE, NO LINK or WAIT in its outline); .is-t0 .is-10 (a word that
@@ -306,8 +307,9 @@ def lamp(b: fr.Box, kind: str, holding: bool = False, plate: str | None = None) 
     stale, no sign-in and loading a hollow ring; offline the ring with a bar across its lower half; limited the lower half lit.
     ``plate``: the plate its reading shows (reading_plate), and a live or paused lamp lights in that plate's colour, warn or
     alert, instead of ok (lamp_tone; Chris, 2026-12-18). The strip, the widget and the hover card all pass it.
-    ``holding``: the guard holds, and the lamp keeps its colour at half its opacity (Chris, 2026-12-18; no bar on the metal)."""
-    return f'<span class="{cls("lamp", f"lamp-{kind}", lamp_tone(kind, plate), holding and "is-holding")}" style="{box(b)}"></span>'
+    ``holding``: the guard holds, and a live or paused lamp keeps its colour at half its opacity (Chris, 2026-12-18; no bar
+    on the metal). A lamp that is not live keeps its stale look, hold or not."""
+    return f'<span class="{cls("lamp", f"lamp-{kind}", lamp_tone(kind, plate), holding and kind in ("live", "paused") and "is-holding")}" style="{box(b)}"></span>'
 
 
 # ── Floating widget and hover card ───────────────────────────────────────────
