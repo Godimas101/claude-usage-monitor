@@ -224,7 +224,10 @@ Overview to it.
 - **The hover card** marks every watched bar at its cap while the link is up.
 - **Every lamp** (the strip's, the widget's and the hover card's) marks a hold by keeping its colour at half its opacity: a held row
   is critical, so the lamp lights in `alert` (3.7), dimmed to 0.5. No bar and no word on the strip: a bar across the lamp made no sense
-  on the metal, and a word would make the strip wider (Chris, 2026-12-18, 14.3).
+  on the metal, and a word would make the strip wider (Chris, 2026-12-18, 14.3). Only a live or paused lamp dims (the gate that lights
+  it in its plate's colour, `lamp_tone`): with the link down the band still says HOLD, but the lamp keeps its stale look (3.7). The held
+  yellow paints `#887b07` over the lamp's dark hole, 4.41:1, over the 3:1 floor for graphics. `check.py` holds every lamp's opacity:
+  half for a live or paused lamp whose reading's guard holds, full for every other.
 - **While the link is down** no row is raised: its numbers are old. The band still says HOLD.
 
 ### 3.9 Words
@@ -662,8 +665,8 @@ round the same day (14.2), and followed it up the same day (14.3); what his answ
    commonest state, so the thumb stands there. The link's word is there because the 8 px lamp alone cannot tell the three apart (3.7).
    After the review the slot is one box, 48 x 16 in English, the same in every state (10.2).
 3. **The hover card** (9): the guide only proposed it. Rows with the exact percent and a pace line, the guard's lines, the pace legend and the band.
-4. **Where the guard shows** (3.8): the band's third cell on the widget, a plate in the hold; the CAP plate and the cap tick on a held row; a bar
-   across the strip's lamp. The guide put GUARD in the hover card's title; the title is printed metal here, so the word went onto the screen.
+4. **Where the guard shows** (3.8): the band's third cell on the widget, a plate in the hold; the CAP plate and the cap tick on a held row; every
+   live lamp (strip, widget, hover card) dimmed to half its opacity (14.3; at first a bar across the strip's lamp). The guide put GUARD in the hover card's title; the title is printed metal here, so the word went onto the screen.
 5. **Words** for sign-in refused and no link, which the guide did not have (3.7). The rest are the guide's 6.2.
 6. **Not live turns every screen grey** (3.4, 3.7): the guide drew only stale; offline, rate limited, no sign-in and loading follow it. Paused keeps its colours.
    After the review the grey screen's contents also fade, to 0.75.
@@ -738,9 +741,11 @@ round the same day (14.2), and followed it up the same day (14.3); what his answ
 
 ## 15. Left open
 
-- **What this round drew, for Chris to look at:** the pause icon that replaces the bolt while paused, drawn by hand at each size (11),
-  and every lamp in its reading's plate colour (3.7), both from his follow-up (14.3). And still from round 2: C3 as drawn by hand at
-  each size (11: at 16 and 32 px the rasterisation he compared, at 20 one pixel more, at 24 a row more at each point).
+- **Approved by Chris on 2026-12-18:** the pause icon that replaces the bolt while paused (11), every lamp in its reading's plate
+  colour (3.7) and the hold dimming the lamp (3.8), all from his follow-up (14.3); and C3 as drawn by hand at each size (11: at 16 and
+  32 px the rasterisation he compared, at 20 one pixel more, at 24 a row more at each point).
+- **No figure draws a paused dashboard.** Its paused lamp splits evenly at 2x (5, 4, 5 px) but not at 1x (2, 2, 3: a 7 px fill cannot
+  split evenly round a 2 px gap); a 1 px gap at 1x, or a paused Overview figure, would settle it.
 - **No figure draws a paused lamp with a plate:** the paused samples of the widget, the hover card and the strip read normal, so their
   lamp is `ok` with its gap; only the tray figure has a paused warning and a paused critical reading. The rule lights them as live
   (`warn`, `alert`); a paused warning and critical figure would let `check.py` hold them too.

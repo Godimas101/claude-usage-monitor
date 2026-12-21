@@ -125,7 +125,7 @@ const audit = () => {
       const el = r.querySelector('.lamp, .os-lamp'), cs = getComputedStyle(el, el.matches('.os-lamp') ? '::after' : '::before');
       return { surface: r.matches('.dash') ? 'dashboard' : r.matches('.s') ? 'strip' : r.matches('.is-hover') ? 'hover' : 'widget',
         kind: el.className, fill: [cs.backgroundColor, ...(cs.backgroundImage.match(/rgba?\([^)]*\)|color\([^)]*\)/g) ?? [])],
-        ring: parseFloat(cs.borderTopWidth) > 0 ? [cs.borderTopColor] : [],
+        ring: parseFloat(cs.borderTopWidth) > 0 ? [cs.borderTopColor] : [], opacity: parseFloat(cs.opacity),
         plates: [...r.querySelectorAll('.s-slot, .w-chip, .c-sev-in')].filter((e) => /\bis-(warning|critical)\b/.test(e.className) && visible(e))
           .map((e) => ({ kind: e.className, colour: getComputedStyle(e).backgroundColor })) };
     });

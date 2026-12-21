@@ -233,15 +233,19 @@ def lamps(vid: str, audit: dict) -> list[str]:
     disc's fill (a gradient's colours too), or its ring when it has none. Its shape, live, paused or not live, is the one its
     reading's link gives: a sample's lamp as the app's own model has it (render/model.py), the dashboard's by its figure
     (DASH_LINK); only a figure that draws no sample (options, languages) is taken at its markup's word. Read against the
-    palette and the app's model, not from the kit's own rule, so a slip in either shows."""
+    palette and the app's model, not from the kit's own rule, so a slip in either shows. A live or paused lamp whose reading's
+    guard holds is drawn at half its opacity, every other lamp at full (Chris, 2026-12-18)."""
     bad = []
     c = {role: colour.lower() for role, colour in palette.colours(vid).items() if isinstance(colour, str)}
     by_reading: dict[str, dict[str, list[str]]] = {}
     links: dict[str, str] = {}                                        # a sample -> the lamp its model gives
+    holds: dict[str, bool] = {}                                       # a sample -> whether its guard holds
     for fig, found in audit["figures"].items():
         reading = figure_reading(vid, fig)
         if reading and reading not in links:
-            links[reading] = samples.model(reading).lamp
+            model = samples.model(reading)
+            links[reading] = model.lamp
+            holds[reading] = model.guard is not None and model.guard.holding
         for n, drawn in enumerate(found["lamps"]):
             at = f"#{fig} ({drawn['surface']}{f' {n + 1}' if len(found['lamps']) > 1 else ''})"
             kind = lamp_kind(drawn["kind"])
@@ -260,9 +264,13 @@ def lamps(vid: str, audit: dict) -> list[str]:
                          or {ink for ink, alpha in map(ink_of, drawn["ring"]) if alpha > 0})
             if lit != [c[tone]]:
                 bad.append(f"{at}: the {kind} lamp is lit in {lit}, not {tone} {c[tone]} ({'no' if worst == 'normal' else worst} plate)")
+            held = bool(reading and holds[reading] and kind in ("live", "paused"))
+            if abs(drawn["opacity"] - (0.5 if held else 1.0)) > 0.01:
+                bad.append(f"{at}: the {kind} lamp's opacity is {drawn['opacity']}, not {0.5 if held else 1.0} "
+                           f"({'the guard holds' if held else 'no hold on a live or paused lamp'})")
             LAMP_SEEN[drawn["surface"], tone] += 1
             if reading:
-                by_reading.setdefault(reading, {})[at] = lit
+                by_reading.setdefault(reading, {})[at] = [*lit, drawn["opacity"]]
     for reading, seen in sorted(by_reading.items()):
         if len({tuple(lit) for lit in seen.values()}) > 1:
             bad.append(f"the lamps of the {reading} reading differ: " + "; ".join(f"{at} {lit}" for at, lit in seen.items()))
