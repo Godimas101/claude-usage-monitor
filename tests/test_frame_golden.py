@@ -29,7 +29,10 @@ REPO = Path(__file__).resolve().parent.parent
 
 # The frames this release draws differently on purpose, and why: patterns over "theme/variant/state". A theme the record does
 # not have yet is here until its frames are recorded.
-CHANGED: dict[str, str] = {"overseer/*/*": "a new theme (#75): Nostromo's skin in its colours until it has its own (#77)"}
+CHANGED: dict[str, str] = {
+    "starbase/*/*": "a new theme (#60), drawn by its own skin since #62: not in the record yet",
+    "overseer/*/*": "a new theme (#75): Nostromo's skin in its colours until it has its own (#77)",
+}
 # The same for the other languages' record, over "language/theme/variant/state": the frames a change draws otherwise on purpose
 # while the record stays (record the language again rather than list them: tests/frame_digests.py).
 L10N_CHANGED: dict[str, str] = {f"*/{pattern}": why for pattern, why in CHANGED.items()}

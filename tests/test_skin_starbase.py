@@ -1,0 +1,816 @@
+"""Tests for the Starbase skin (usage_monitor/render/skins/starbase/, #62 to #65): four looks, one a variant. The shared suites
+draw it too, as they find it in SKIN_CLASSES; here is what only Starbase has:
+
+* every look, on every surface, in every state, at every scale: sizes, alpha, whole px, the variant's own colours, severities told by
+  shape, contrast, strips, tray icons, options and the pointer;
+* what each look alone is made of: Federation's outlined block, Empire's lattice, Republic's keystones, Dominion's mirror;
+* what the four stand on (common.py): the words and readings a frame is made of, the board's edges, letters and fitting.
+
+What gives way where words are long is in test_skin_starbase_fit.py. Text is read through the runs a look puts on its board
+(starbase_looks.runs) and the picture under them (frame_layout), so the checks hold with whatever the words are. A look joins by
+being there: the lists come from the looks whose module is found.
+"""
+from __future__ import annotations
+
+import ast
+import dataclasses
+import json
+import math
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from PIL import Image, ImageChops, ImageFilter
+
+import budgets
+import frame_layout
+import starbase_looks
+from starbase_looks import CLEAR, SCALES, SKIN, board_of, card, model, palette, strip, theme, tray, variant_of, view, widget, with_rows
+from usage_monitor import i18n
+from usage_monitor.data.models import ApiStatus
+from usage_monitor.render import dump
+from usage_monitor.render.engine import mix
+from usage_monitor.render.model import LAMP_KINDS, NO_INSETS, HoverPlay
+from usage_monitor.render.skins import get_skin, starbase
+from usage_monitor.render.skins.starbase import common, dominion, empire, republic
+from usage_monitor.render.skins.starbase import federation as fed
+from usage_monitor.render.skins.starbase.common import Palette, Type
+from usage_monitor.themes import colour
+
+LOOKS = starbase_looks.LANDED
+HEIGHTS = (48, 40, 36, 32, 30)
+STATES = dump.DUMP_STATE_NAMES
+LANGUAGES = ("en", "fr", "es", "tr", i18n.PSEUDO)
+SOURCES = tuple(sorted(Path(starbase.__file__).parent.glob("*.py")))
+LEVELS = ("normal", "warning", "critical")
+TRAY_SIZES = (16, 20, 24, 32)
+DARK_BAR, LIGHT_BAR = "#202020", "#f3f3f3"
+
+# The sizes at 100 %, as section 2.1 of the drawing recipe has them: the widget with 2, 3 and 4 rows, what a message adds, the hover
+# card with 3 rows, then with the guard armed and holding, and the strip's plate by the taskbar's height.
+WIDGETS = {"federation": (110, 142, 174), "empire": (143, 188, 233), "republic": (151, 200, 249), "dominion": (154, 215, 276)}
+MESSAGES = {"federation": 22, "empire": 25, "republic": 25, "dominion": 23}
+CARDS = {"federation": (192, 221, 237), "empire": (241, 276, 295), "republic": (248, 302, 317), "dominion": (281, 335, 349)}
+STRIPS = {"federation": {48: (180, 32), 40: (180, 32), 36: (180, 32), 32: (155, 27), 30: (140, 25)},
+          "empire": {48: (168, 32), 40: (168, 32), 36: (168, 32), 32: (141, 27), 30: (131, 25)},
+          "republic": {48: (237, 32), 40: (237, 32), 36: (237, 32), 32: (199, 27), 30: (185, 25)},
+          "dominion": {48: (184, 32), 40: (184, 32), 36: (184, 32), 32: (156, 27), 30: (144, 25)}}
+
+
+def drawn_words(draw: Any) -> list[str]:
+    return starbase_looks.words(draw)
+
+
+def backing(draw: Any) -> Image.Image:
+    """A frame without its words (and Empire's lattice): its shapes alone."""
+    return frame_layout.drawn(draw).backing
+
+
+def rgb(color: tuple[int, ...]) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*color[:3])
+
+
+def count_changed(a: Image.Image, b: Image.Image) -> int:
+    assert a.size == b.size
+    return sum(1 for was, now in zip(a.getdata(), b.getdata()) if was != now)
+
+
+def surfaces(look: str, shown: Any, scale: float = 1.0, opts: Any = None) -> dict[str, Any]:
+    """Each surface's draw, by name: the widget, the hover card, and the strip on a taskbar of each of its three sizes."""
+    found = {"widget": lambda: widget(look, shown, scale, opts)}
+    if opts is None:
+        found["card"] = lambda: card(look, shown, scale)
+    return found | {f"strip{height}": lambda h=height: strip(look, shown, h, scale, opts) for height in (48, 32, 30)}
+
+
+# ── The variants and their looks ──────────────────────────────────────────────
+
+def test_each_variant_of_the_theme_has_its_look() -> None:
+    assert isinstance(SKIN, starbase.StarbaseSkin) and SKIN.theme_id == theme().id == "starbase"
+    assert tuple(starbase.LOOKS) == tuple(variant.id for variant in theme().variants) == tuple(WIDGETS)
+    looks = [starbase.look_of(variant.id) for variant in theme().variants]
+    assert None not in looks and len({type(look) for look in looks}) == 4
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_each_look_tells_the_shared_tests_what_they_ask(look: str) -> None:
+    facts = starbase_looks.facts(look)
+    assert facts.LIMITS and len(facts.guard_boxes((0, 1))) == 3 and facts.boxes(budgets)
+    assert facts.NOT_DRAWN | facts.TIGHT <= set(facts.LIMITS) and facts.tray_ground(palette(look)) is not None
+
+
+def test_a_variant_without_a_look_is_drawn_plainly_and_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A variant whose module is not there is drawn by Nostromo's skin in the variant's colours: every surface works."""
+    monkeypatch.setitem(starbase.LOOKS, "dominion", ("not_there_yet", "NotThereYet"))
+    monkeypatch.setattr(starbase, "_looks", {})
+    plain, variant = get_skin(None), variant_of("dominion")
+    assert starbase.look_of("dominion") is None and starbase.look_of("no such variant") is None
+    for state in ("normal3", "offline", "guard_hold_session"):
+        shown = model(state)
+        frame = SKIN.render_floating(shown, theme(), variant, 1.5)
+        assert frame.tobytes() == plain.render_floating(shown, theme(), variant, 1.5).tobytes()
+        assert frame.size == SKIN.floating_size(theme(), shown, 1.5, variant)
+        assert SKIN.render_taskbar(shown, theme(), variant, 48, 1.0).height == 48
+        assert SKIN.render_tooltip(shown, theme(), variant, 1.0).width > 0
+        assert SKIN.render_tray_icon(shown, theme(), variant, 16).size == (16, 16)
+        assert isinstance(SKIN.hover_frames(frame, "floating", 1.5), HoverPlay)
+
+
+def test_a_look_that_fails_to_import_is_not_taken_for_a_missing_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(name: str) -> Any:
+        raise ModuleNotFoundError("no module", name="something_else")
+
+    monkeypatch.setattr(starbase, "_looks", {})
+    monkeypatch.setattr(starbase.importlib, "import_module", broken)
+    with pytest.raises(ModuleNotFoundError):
+        starbase.look_of("federation")
+
+
+# ── Colours ───────────────────────────────────────────────────────────────────
+
+def quoted(node: ast.AST) -> bool:
+    """A string written in the source, alone or in a tuple or list of them."""
+    if isinstance(node, (ast.Tuple, ast.List)):
+        return any(quoted(item) for item in node.elts)
+    return isinstance(node, (ast.Constant, ast.JoinedStr)) and isinstance(getattr(node, "value", ""), str)
+
+
+def test_the_source_writes_no_hex_colour_no_opaque_colour_tuple_and_no_quoted_run() -> None:
+    """What a reading of the source can catch: no "#rrggbb", no 4-tuple with an alpha of 255, and no quoted string handed to
+    what measures or draws a run (text, seated, fit, fits, cut). A word that comes by a variable, or a colour with a lower
+    alpha, gets past it: the flat-colour test and the catalog test hold those (a look's boxes are 4-tuples of numbers too)."""
+    measured = {"text": 0, "seated": 0, "fits": 0, "cut": 0, "fit": 1}   # the method, and where its run is
+    for path in SOURCES:
+        source = path.read_text(encoding="utf-8")
+        assert not re.search(r"""["']#[0-9a-fA-F]{3,8}["']""", source), path.name
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Tuple) and len(node.elts) == 4 and isinstance(node.elts[3], ast.Constant):
+                assert node.elts[3].value != 255, (path.name, node.lineno)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in measured:
+                at = measured[node.func.attr]
+                assert not (len(node.args) > at and quoted(node.args[at])), (path.name, node.lineno)
+    assert quoted(ast.parse("('PACE', x)").body[0].value) and not quoted(ast.parse("(x, y)").body[0].value)
+
+
+def test_a_palette_has_the_variants_colours_and_no_other() -> None:
+    pal = palette()
+    assert rgb(pal.accent) == variant_of("federation").colors["accent"].lower() and pal.accent[3] == 255
+    assert rgb(pal.ink) == theme().extras["variant_tokens"]["federation"]["ink"].lower()
+    assert (pal.level("warning"), pal.level("critical"), pal.level("normal")) == (pal.warn, pal.alert, pal.ok)
+    with pytest.raises(AttributeError, match="federation.*no colour 'hot_pink'"):
+        pal.hot_pink  # noqa: B018
+
+
+def own_colours(look: str, pal: Palette) -> set[tuple[int, ...]]:
+    """The variant's tokens, and the two a look mixes of them: Empire's lattice on a dead link, and Republic's unlit tray key."""
+    mixed = {"empire": [mix(pal.bg, pal.accent_alt, empire.DIMMED)],
+             "republic": [mix(pal.surface, off, 0.35) for off in (pal.stale, pal.text_dim)]}.get(look, [])
+    return {color[:3] for color in (*pal._colors.values(), *mixed)}
+
+
+def flat_colours(image: Image.Image) -> set[tuple[int, ...]]:
+    """The opaque colours of every px that is as all eight round it: what smoothing mixes at an edge is no flat colour."""
+    same = None
+    for band in image.split():
+        even = ImageChops.difference(band.filter(ImageFilter.MaxFilter(3)), band.filter(ImageFilter.MinFilter(3)))
+        same = even if same is None else ImageChops.lighter(same, even)
+    return {pixel[:3] for pixel, uneven in zip(image.getdata(), same.getdata()) if not uneven and pixel[3] == 255}
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_every_flat_colour_of_a_frame_is_the_variants_own(look: str) -> None:
+    own = own_colours(look, palette(look))
+    for state in STATES:
+        for name, draw in surfaces(look, model(state)).items():
+            assert flat_colours(backing(draw)) <= own, (state, name)
+        assert flat_colours(tray(look, model(state), 32)) <= own, state
+
+
+@pytest.mark.parametrize("lift", (0.0, common.HOVER_LIFTS[-1]))
+@pytest.mark.parametrize("look", LOOKS)
+def test_every_word_reads_on_what_it_is_drawn_on(look: str, lift: float, monkeypatch: pytest.MonkeyPatch) -> None:
+    """WCAG AA for every run in every state, the large digits too: 4.5 to 1 on the one colour under it, with the plate, without
+    it, where no word may stand on the desktop, and while the pointer has the frame lit."""
+    real = starbase._ask
+    monkeypatch.setattr(starbase, "_ask", lambda *args: dataclasses.replace(real(*args), lift=lift))
+    weak = []
+    for state in STATES:
+        shown = model(state)
+        bare = {f"bare {name}": draw for name, draw in surfaces(look, shown, opts=CLEAR).items()}
+        for name, draw in (surfaces(look, shown) | bare).items():
+            with starbase_looks.runs() as runs:
+                draw()
+            frame = frame_layout.drawn(draw)
+            for run, placed in zip(runs, frame.runs, strict=True):
+                [under] = frame_layout._under(placed, frame.backing)
+                ratio = colour.contrast_ratio(rgb(run["color"]), under[:7]) if under != "clear" else 0.0
+                if ratio < 4.5:
+                    weak.append((state, name, run["text"], rgb(run["color"]), under, round(ratio, 2)))
+    assert weak == []
+
+
+# ── Every look, on every surface ──────────────────────────────────────────────
+
+def off_the_outline(frame: Image.Image, reach: int) -> int:
+    """How many half-clear px stand further than ``reach`` px from the desktop: a hole, or a colour that is not laid down."""
+    alpha = frame.getchannel("A")
+    clear = Image.new("L", (frame.width + 2, frame.height + 2), 255)                # the desktop goes on round the picture
+    clear.paste(alpha.point(lambda value: 0 if value else 255), (1, 1))
+    for _step in range(reach):
+        clear = clear.filter(ImageFilter.MaxFilter(3))
+    near = clear.crop((1, 1, frame.width + 1, frame.height + 1))
+    return sum(1 for value, outside in zip(alpha.getdata(), near.getdata()) if 0 < value < 255 and not outside)
+
+
+@pytest.mark.parametrize("scale", SCALES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_every_state_is_drawn_at_every_scale_at_the_size_the_look_says(look: str, scale: float) -> None:
+    """Real alpha: cut corners that are clear, a body that is opaque, and half-clear px on the outline alone."""
+    for state in STATES:
+        shown = model(state)
+        frame = widget(look, shown, scale)
+        assert frame.size == SKIN.floating_size(theme(), shown, scale, variant_of(look)), state
+        for name, draw in surfaces(look, shown, scale).items():
+            image = draw()
+            assert image.mode == "RGBA" and image.getchannel("A").getextrema() == (0, 255), (state, name)
+            assert off_the_outline(image, 2) == 0, (state, name)
+            assert draw().tobytes() == image.tobytes(), (state, name)                # the same ask, the same picture
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_sizes_are_the_recipes(look: str) -> None:
+    base = model("normal3")
+    more = dataclasses.replace(base, rows=[*base.rows, dataclasses.replace(base.rows[2], key="scoped:other")])
+    heights = tuple(widget(look, shown).height for shown in (model("normal2"), base, more))
+    assert heights == WIDGETS[look] and {widget(look, shown).width for shown in (base, more)} == {300}
+    for state in ("stale3", "offline3"):
+        assert widget(look, model(state)).height == heights[1] + MESSAGES[look], state
+    for state in ("paused3", "rate_limited3", "warning", "critical", "guard_armed", "guard_hold_session", "guard_hold_weekly"):
+        assert widget(look, model(state)).height == heights[1], state
+    assert tuple(card(look, model(state)).height for state in ("normal3", "guard_armed", "guard_hold_session")) == CARDS[look]
+    assert card(look, base).width == 300
+
+
+def test_the_widgets_size_without_the_variant_is_the_default_variants() -> None:
+    """The four differ in size, and floating_size's variant may be left out: a caller that leaves it out gets the default
+    variant's, as docs/UI_ARCHITECTURE.md says."""
+    shown = model("normal3")
+    assert theme().default_variant.id == "federation"
+    assert SKIN.floating_size(theme(), shown, 1.0) == widget("federation", shown).size == (300, WIDGETS["federation"][1])
+    assert {SKIN.floating_size(theme(), shown, 1.0, variant_of(look))[1] for look in LOOKS} == {WIDGETS[look][1] for look in LOOKS}
+
+
+@pytest.mark.parametrize("scale", SCALES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_neither_a_severity_nor_the_guard_changes_a_size(look: str, scale: float) -> None:
+    """Whatever the link is: armed, holding on one row, and holding on all of them with the longest time left."""
+    held = model("guard_hold_session").guard
+    marks = (model("guard_armed").guard, held, dataclasses.replace(held, over_keys=("session", "weekly", "scoped:fable"),
+                                                                  resume_seconds=6 * 86400 + 23 * 3600))
+    for state in ("normal3", "stale3", "offline3", "paused3", "rate_limited3"):
+        size = widget(look, model(state), scale).size
+        for mark in marks:
+            assert widget(look, dataclasses.replace(model(state), guard=mark), scale).size == size, (state, mark.state)
+        assert widget(look, with_rows(state, 100.0, 85.0, levels=("critical", "warning")), scale).size == size, state
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_old_numbers_stay_and_lose_their_colour(look: str) -> None:
+    """Stale is dimmed and never blanked: the percents are drawn, and no severity's colour is left in a row."""
+    pal = palette(look)
+    for state in ("stale3", "offline3", "rate_limited3"):
+        shown = with_rows(state, 93.0, 80.0, levels=("critical", "warning"))
+        said = view(shown, look=look)
+        assert said.old and said.off(pal) == pal.stale
+        for draw in (widget, card, strip):
+            words = drawn_words(lambda: draw(look, shown))
+            assert all(any(reading.whole.number in word for word in words) for reading in said.rows[:2]), (state, draw.__name__)
+            frame = draw(look, shown)
+            seen = {color[:3] for _count, color in frame.getcolors(1 << 20) if color[3] == 255}
+            assert not seen & {pal.warn[:3], pal.alert[:3]} and pal.stale[:3] in seen, (state, draw.__name__)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_severity_is_a_shape_as_well_as_a_colour(look: str) -> None:
+    """With one colour for ok, warn and alert, and no words, the three still differ: on the widget and the hover card by their
+    plates, outlines and lamps, and on the strip and the tray icon, where no word helps, by a mark of their own."""
+    plain = variant_of(look).colors["accent"]
+    one = dataclasses.replace(variant_of(look), colors={**variant_of(look).colors, "ok": plain, "warn": plain, "alert": plain})
+    shown = [with_rows("normal3", 60.0, 60.0, levels=(level, level)) for level in LEVELS]
+    draws = {"widget": lambda each: backing(lambda: SKIN.render_floating(each, theme(), one, 1.0)),
+             "card": lambda each: backing(lambda: SKIN.render_tooltip(each, theme(), one, 1.0)),
+             "strip": lambda each: backing(lambda: SKIN.render_taskbar(each, theme(), one, 48, 1.0)),
+             "low strip": lambda each: backing(lambda: SKIN.render_taskbar(each, theme(), one, 30, 1.0))}
+    for name, draw in draws.items():
+        normal, warning, critical = (draw(each) for each in shown)
+        for a, b in ((normal, warning), (normal, critical), (warning, critical)):
+            assert count_changed(a, b) >= 50, name
+    for size in TRAY_SIZES:
+        normal, warning, critical = (SKIN.render_tray_icon(each, theme(), one, size) for each in shown)
+        for a, b in ((normal, warning), (normal, critical), (warning, critical)):
+            assert count_changed(a, b) >= max(8, size * size // 32), size
+
+
+# Words a view is made with that a look need not draw: a look takes those its recipe has a place for.
+UNDRAWN = frozenset(f"widget.starbase.{name}" for name in ("guard.resumes", "guard.resumes_in", "guard.holding"))
+# What stands in a frame and is no word of the skin's: numbers, the age whole or short, and a time.
+FIGURES = re.compile(r"[\d.,%+−\u00a0 -]*|.* AGO|\d+ [SMHD]|(?:[A-Z]{3} )?[\d:]+ [AP]M")
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_every_word_comes_from_the_catalog_and_stands_in_a_box(look: str, language: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """In the pseudo-locale a word that is no key's shows: it has no brackets round it. Every key a look draws with is a key of one
+    of its width budgets (tests/starbase_<variant>.py), so its translators are told the room. And no sample's word is cut."""
+    read: set[str] = set()
+    real = i18n.Catalog.text
+
+    def text(self: Any, key: str, *args: Any, **kwargs: Any) -> Any:
+        read.add(key)
+        return real(self, key, *args, **kwargs)
+
+    monkeypatch.setattr(i18n.Catalog, "text", text)
+    for state in STATES:
+        for draw in (widget, card, strip):
+            words = drawn_words(lambda: draw(look, model(state, language)))
+            assert language == i18n.PSEUDO or not any(common.ELLIPSIS in word for word in words), (state, words)
+            for index, word in enumerate(words if language == i18n.PSEUDO else ()):
+                before = "".join(words[:index])                                     # a wrapped text's bracket is a line before
+                assert word[0] == "[" or FIGURES.fullmatch(word) or before.count("[") > before.count("]"), (state, word)
+    boxed = {key for box in budgets.BOXES if f".{look}_" in box.id for key in box.keys}
+    assert {key for key in read if key.startswith("widget.starbase.")} - boxed <= UNDRAWN
+
+
+def test_every_word_of_the_theme_is_drawn_by_a_look() -> None:
+    """No key is left over: each stands in a box of a look that draws it."""
+    boxed = {key for box in budgets.BOXES if box.id.startswith("starbase.") for key in box.keys}
+    assert {key for key in i18n.load_catalog("en").own() if key.startswith("widget.starbase.")} == boxed
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_hover_card_says_each_row_to_a_tenth_with_its_reset_and_pace(look: str) -> None:
+    shown = with_rows("normal3", 38.44, 52.0, 4.5)
+    said, runs = view(shown, look=look), drawn_words(lambda: card(look, shown))
+    together, drawn = "".join(runs), " ".join(runs)
+    assert [reading.exact.number + reading.exact.tenth for reading in said.rows] == ["38.4", "52", "4.5"]
+    assert all(figure in together for figure in ("38.4", "4.5")) and "52" in together and "52.0" not in together
+    for reading in said.rows:
+        assert reading.clock in drawn and any(pace in drawn for pace in reading.paces), reading.key
+
+
+@pytest.mark.parametrize("scale", SCALES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_frames_fill_their_box_so_there_is_no_margin(look: str, scale: float) -> None:
+    """content_insets is none for all four, and that is the truth: the visible card reaches every side of the picture."""
+    for draw, surface in ((widget, "floating"), (card, "tooltip")):
+        frame = draw(look, model("normal3"), scale)
+        solid = frame.getchannel("A").point(lambda value: 255 if value >= 128 else 0)
+        assert solid.getbbox() == (0, 0, *frame.size), surface
+        assert SKIN.content_insets(surface, theme(), model("normal3"), scale) == NO_INSETS
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_odd_numbers_are_drawn_too(look: str) -> None:
+    """No rows, one row, no reading, not a number, over 100 and under 0: drawn, and a missing number is "--"."""
+    base = model("normal3")
+    for rows in ([], list(base.rows[:1])):
+        assert widget(look, dataclasses.replace(base, rows=rows)).size == widget(look, model("normal2")).size
+    for percent, text in ((None, "--"), (math.nan, "--"), (math.inf, "--"), (-3.0, "0%"), (412.0, "412%"), (99.6, "100%")):
+        shown = with_rows("normal3", percent)
+        words = drawn_words(lambda: (widget(look, shown), strip(look, shown)))
+        assert text in words or text[:-1] in words, percent                         # a look may set the sign on its own
+        card(look, shown), tray(look, shown, 16)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_frame_is_drawn_fast_enough(look: str) -> None:
+    """Loose, about five times what it takes: a widget that is drawn again, and one whose numbers changed, at 150 %."""
+    shown = [with_rows("normal3", float(percent)) for percent in (38, 41, 47, 52, 58)]
+    widget(look, shown[0], 1.5)
+    took = []
+    for each in (*shown, *shown):
+        start = time.perf_counter()
+        widget(look, each, 1.5)
+        took.append(time.perf_counter() - start)
+    assert sorted(took)[len(took) // 2] < 0.06
+
+
+# ── What one look alone is made of ────────────────────────────────────────────
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_federations_critical_row_has_an_outline_and_its_numbers_stand_on_blocks(scale: float) -> None:
+    pal, frame = palette(), backing(lambda: widget("federation", with_rows("critical", 96.0, 52.0), scale))
+    board = board_of(scale=scale)
+
+    def at(x: float, y: float) -> tuple[int, ...]:
+        return frame.getpixel((board.edge(x), board.edge(y)))
+
+    block, top, pitch = fed.WIDGET.block, fed.ROW_TOP, fed.WIDGET.pitch
+    assert at(block + 20, top + 13) == pal.alert and at(block + 20, top + pitch + 13) == pal.ok
+    assert at(block - 3, top + 13) == pal.alert and at(block - 3, top + pitch + 13) == pal.bg     # the outline round the first alone
+    assert at(13, 60) == pal.chrome_4 and at(60, 4) == pal.accent_alt and at(60, 30) == pal.bg    # the two arms of the elbow
+
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_empires_field_has_a_quiet_lattice_in_a_red_frame(scale: float) -> None:
+    """The lattice is the field's, not the words': at most 2 to 1 on it, and no word's colour under 3 to 1 on a line of it. It goes
+    with the plate, and dims with the link, as the red frame does."""
+    pal = palette("empire")
+
+    def lines(shown: Any, opts: Any = None) -> set[tuple[int, ...]]:
+        frame = widget("empire", shown, scale, opts)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(empire, "_lattice", lambda *_args: None)
+            plain = widget("empire", shown, scale, opts)
+        return {now for was, now in zip(plain.getdata(), frame.getdata()) if was == pal.bg and now != was}
+
+    live, down = lines(model("normal3")), lines(model("stale3"))
+    assert pal.accent_alt in live and mix(pal.bg, pal.accent_alt, empire.DIMMED) in down and pal.accent_alt not in down
+    assert lines(model("normal3"), CLEAR) == set()
+    assert colour.contrast_ratio(rgb(pal.accent_alt), rgb(pal.bg)) <= 2.0
+    for state in STATES:
+        with starbase_looks.runs() as runs:
+            frame = frame_layout.drawn(lambda: widget("empire", model(state)))
+        line = pal.accent_alt if not model(state).stale else mix(pal.bg, pal.accent_alt, empire.DIMMED)
+        for run, placed in zip(runs, frame.runs, strict=True):
+            if frame_layout._under(placed, frame.backing) == {rgb(pal.bg) + "ff"}:
+                assert colour.contrast_ratio(rgb(run["color"]), rgb(line)) >= 3.0, (state, run["text"])
+    for state, red in (("normal3", pal.border), ("stale3", pal.border_dim)):
+        frame = widget("empire", model(state), scale)
+        assert frame.getpixel((0, frame.height // 2)) == frame.getpixel((frame.width // 2, 1)) == red, state
+
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_republics_keystones_are_wide_at_the_head_then_at_the_foot(scale: float) -> None:
+    """On the hover card each percent stands in a keystone, and every second one is the other way up. The plate is wide at its
+    head, and nothing is left beside its slanted sides."""
+    pal, board = palette("republic"), board_of("republic", scale)
+    frame = backing(lambda: card("republic", with_rows("normal3", 93.0, 93.0, levels=("critical", "critical"))))
+    assert scale != 1.0 or frame.width == 300
+    frame = backing(lambda: card("republic", with_rows("normal3", 93.0, 93.0, levels=("critical", "critical")), scale))
+
+    def left_edge(y: float) -> int:
+        """The first px of the keystone's outline on a level line, from the gauge on."""
+        row = board.edge(y)
+        return next(x for x in range(board.edge(198), frame.width) if frame.getpixel((x, row)) == pal.alert)
+
+    top, pitch = republic.ROW_TOP, republic.CARD.pitch
+    for index, way in ((0, 1), (1, -1)):
+        head, foot = (left_edge(top + pitch * index + y) for y in (6, 51))
+        assert (foot - head) * way >= 2 * scale, index
+    alpha = frame.getchannel("A")
+    assert alpha.getpixel((board.edge(republic.SLOPE / 4), frame.height - 2)) == 0 and alpha.getpixel((board.edge(3), 1)) == 255
+
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_republics_rate_limit_lamp_is_ten_px_and_meets_the_keys_foot(scale: float) -> None:
+    """Down the lamp's middle: the key's top line, black, the lamp's top line at 11, black to 16, then stale without a break
+    to the key's foot. The 8 px lamp the recipe once gave stopped at 19 and left black under it."""
+    pal, shown = palette("republic"), model("rate_limited3")
+    head = republic.fit_head(board_of("republic"), view(shown, look="republic"))
+    image = widget("republic", shown, scale).convert("RGB")
+    x = int((republic.HEAD_RIGHT - head.word_width + 15) * scale)        # the lamp's middle; its slant keeps this column inside
+    rows = range(round(9 * scale), round(22 * scale))
+    stale = [y for y in rows if image.getpixel((x, y)) == pal.stale[:3]]
+    assert stale, "no lamp"
+    top, fill = stale[0], [y for y in stale if y >= round(13 * scale)]
+    assert abs(top - 11 * scale) <= 1, (scale, stale)
+    assert abs(fill[0] - 16 * scale) <= 1, (scale, stale)
+    assert fill == list(range(fill[0], round(22 * scale))), (scale, stale)     # whole down to the key's foot line
+
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_dominions_two_halves_mirror_each_other(scale: float) -> None:
+    """Below the head all but the words is one half and its mirror image, to the px, at every scale; on the strip too, where the
+    two windows read the same."""
+    board = board_of("dominion", scale)
+    even = [with_rows(state, 60.0, 60.0, 60.0) for state in ("normal3", "warning", "critical", "stale3", "paused3", "guard_hold_session")]
+    even += [with_rows("normal3", 60.0, 60.0, levels=(level, level)) for level in LEVELS]
+    for shown in even:
+        for draw in (widget, card):
+            frame = backing(lambda: draw("dominion", shown, scale))
+            body = frame.crop((0, board.edge(dominion.HEAD_FOOT), *frame.size))
+            assert body.tobytes() == body.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes(), draw.__name__
+        if shown.rows[0].severity == shown.rows[1].severity and shown.guard is None:
+            for height in (48, 32, 30):
+                frame = backing(lambda: strip("dominion", shown, height, scale))
+                assert frame.tobytes() == frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes(), height
+
+
+# ── The strip ─────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("scale", SCALES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_strip_fits_every_taskbar_and_keeps_its_width(look: str, scale: float) -> None:
+    """As tall as the taskbar, the plate inside it and whole, at every height and scale; and neither a severity, nor the link, nor
+    the guard makes it wider or narrower."""
+    for height in (*HEIGHTS, 28, 24, 20):
+        widths = {}
+        for state in STATES:
+            frame = strip(look, with_rows(state, 91.0, 88.0), height, scale)
+            assert frame.height == round(height * scale), (state, height)
+            left, top, right, bottom = frame.getchannel("A").getbbox()
+            assert (left, right) == (0, frame.width), (state, height)
+            assert abs(top - (frame.height - bottom)) <= 1, (state, height)          # in the middle, a px left over under it
+            widths[state] = frame.width
+        assert len(set(widths.values())) == 1, (height, widths)
+        full = strip(look, with_rows("normal3", 100.0, 100.0), height, scale)
+        assert full.height == round(height * scale) and full.width >= frame.width, height
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_strips_plate_is_the_recipes_and_its_own(look: str) -> None:
+    """Its size at every taskbar's height, and dark enough to read on either taskbar: what is lit reads on it, so nothing has to
+    read on the taskbar. Without the plate it keeps its size."""
+    for height in HEIGHTS:
+        plate = strip(look, model("normal3"), height)
+        _left, top, _right, bottom = plate.getchannel("A").getbbox()
+        assert (plate.width, bottom - top) == STRIPS[look][height], height
+        assert sum(1 for value in plate.getchannel("A").getdata() if value == 255) > 0.8 * plate.width * (bottom - top), height
+        assert strip(look, model("normal3"), height, opts=CLEAR).size == plate.size, height
+    assert colour.contrast_ratio(rgb(palette(look).surface), LIGHT_BAR) >= 8.0
+
+
+# ── The tray icon ─────────────────────────────────────────────────────────────
+
+# Paused over a critical reading, Dominion's icon differs from the live one in the gap in its slot alone, as it was approved
+# (section 7 of the drawing recipe); every other pair clears the margin tests/test_skin_states.py asks at a low reading.
+PAUSED_OVER_CRITICAL = {16: 8, 20: 8, 24: 12, 32: 24}
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_tray_icon_is_whole_pixels_at_every_size(look: str) -> None:
+    for size in (8, 12, 16, 18, 20, 24, 28, 32, 40, 48, 64):
+        for state in STATES:
+            icon = tray(look, model(state), size)
+            assert icon.size == (size, size) and set(icon.getchannel("A").getdata()) == {0, 255}, (size, state)
+            assert tray(look, model(state), size).tobytes() == icon.tobytes(), (size, state)
+
+
+@pytest.mark.parametrize("size", TRAY_SIZES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_tray_icon_tells_the_links_states_apart_over_any_reading(look: str, size: int) -> None:
+    """The shared suite compares them at a low reading; here also over a warning, over a critical one and at 100 %."""
+    least = max(8, size * size // 32)
+    for percent, level in ((20.0, "normal"), (60.0, "normal"), (80.0, "warning"), (93.0, "critical"), (100.0, "critical")):
+        icons = {lamp: tray(look, with_rows("normal3", percent, levels=(level,), status=status, stale=lamp not in ("live", "paused")),
+                            size) for status, lamp in LAMP_KINDS.items()}
+        lamps = list(icons)
+        assert set(lamps) == {"live", "paused", "stale", "offline", "limited", "loading"}
+        for index, a in enumerate(lamps):
+            for b in lamps[index + 1:]:
+                few = look == "dominion" and level == "critical" and {a, b} == {"live", "paused"}
+                assert count_changed(icons[a], icons[b]) >= (PAUSED_OVER_CRITICAL[size] if few else least), (percent, a, b)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_dead_link_takes_the_severity_out_of_the_tray_icon(look: str) -> None:
+    """Not live wins: an old 93 % is a grey icon with the link's mark, neither the colour nor the shape of its severity; and no
+    icon marks a hold."""
+    pal = palette(look)
+    for size in TRAY_SIZES:
+        for state in ("stale3", "offline3", "rate_limited3"):
+            icon = tray(look, with_rows(state, 93.0, levels=("critical",)), size)
+            seen = {pixel[:3] for pixel in icon.getdata()}
+            assert not seen & {pal.alert[:3], pal.warn[:3], pal.ok[:3]} and pal.stale[:3] in seen, (size, state)
+            for level in ("warning", "normal"):
+                assert icon.tobytes() == tray(look, with_rows(state, 93.0, levels=(level,)), size).tobytes(), (size, state, level)
+        held = model("guard_hold_session")
+        assert tray(look, held, size).tobytes() == tray(look, dataclasses.replace(held, guard=None), size).tobytes(), size
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_tray_icon_is_a_gauge(look: str) -> None:
+    """More usage, more lit: none at 0, some at 1 %, and more for a higher percent."""
+    ok = palette(look).ok[:3]
+    for size in (16, 32):
+        lit = [sum(1 for pixel in tray(look, with_rows("normal3", percent), size).getdata() if pixel[:3] == ok)
+               for percent in (0.0, 1.0, 25.0, 50.0, 75.0, 100.0)]
+        assert lit == sorted(lit) and len(set(lit)) == len(lit), (size, lit)
+
+
+@pytest.mark.parametrize("size", TRAY_SIZES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_tray_icon_reads_on_both_taskbars(look: str, size: int) -> None:
+    """It stands on an opaque dark plate of its own, which a light taskbar sets off and a dark one leaves as dark as it is: what is
+    lit stands 3 to 1 off the plate, and off a dark taskbar. What is dark on purpose (the empty gauge, a structure's dim parts) is
+    named by the look (tray_ground)."""
+    pal = palette(look)
+    ground = {color[:3] for color in (pal.bg, pal.track, *starbase_looks.facts(look).tray_ground(pal))}
+    plates = [pal.surface if look in ("republic", "dominion") else pal.bg]
+    assert all(colour.contrast_ratio(rgb(plate), LIGHT_BAR) >= 8.0 for plate in plates)
+    for state in STATES:
+        for shown in (model(state), with_rows(state, 60.0) if model(state).rows[0].percent is not None else model(state)):
+            lit = {pixel[:3] for pixel in tray(look, shown, size).getdata() if pixel[3]} - ground
+            for under in (*map(rgb, plates), DARK_BAR):
+                assert lit and min(colour.contrast_ratio(rgb(each), under) for each in lit) >= 3.0, (state, under)
+
+
+@pytest.mark.parametrize("look", tuple(starbase.LOOKS))
+def test_a_tray_icon_too_small_to_read_is_refused(look: str) -> None:
+    for size in (0, 1, common.TRAY_MIN - 1):
+        with pytest.raises(ValueError, match="at least 8 px"):
+            tray(look, model("normal3"), size)
+
+
+# ── The options and the pointer ───────────────────────────────────────────────
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_options_take_the_plate_and_nothing_else(look: str) -> None:
+    """Flat colour and no animation: text_fx, reduce_motion and the blink phase change no frame. transparent_bg takes the plate
+    away, keeps the size and keeps every word. The hover card has no options."""
+    for state in ("normal3", "critical", "offline", "guard_hold_session"):
+        shown = model(state)
+        for draw in (widget, strip):
+            base = draw(look, shown)
+            for name in ("text_fx", "reduce_motion"):
+                for value in (True, False):
+                    assert draw(look, shown, opts={name: value}).tobytes() == base.tobytes(), (state, name)
+            dark = dataclasses.replace(shown, blink_on=not shown.blink_on)
+            assert draw(look, dark).tobytes() == draw(look, shown, opts={"phase": 0.5}).tobytes() == base.tobytes(), state
+            bare = draw(look, shown, opts=CLEAR)
+            assert bare.size == base.size, state
+            assert drawn_words(lambda: draw(look, shown, opts=CLEAR)) == drawn_words(lambda: draw(look, shown)), state
+            holes = sum(1 for was, now in zip(base.getchannel("A").getdata(), bare.getchannel("A").getdata()) if was == 255 and now == 0)
+            assert holes > 0.02 * base.width * base.height, (state, draw.__name__)
+    with pytest.raises((TypeError, ValueError, KeyError)):
+        widget(look, model("normal3"), opts={"no_such_option": True})
+
+
+@pytest.mark.parametrize("scale", SCALES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_frame_brightens_under_the_pointer_and_covers_what_it_covered(look: str, scale: float) -> None:
+    """Two steps to a brighter frame, held while the pointer stays and left by the first step. Nothing moves and nothing gets
+    darker, and each frame covers exactly what the base covers, with the plate and without it."""
+    for state in ("normal3", "critical", "offline", "guard_hold_session"):
+        for opts in (None, CLEAR):
+            for surface, frame in (("floating", widget(look, model(state), scale, opts)),
+                                   ("taskbar", strip(look, model(state), 48, scale, opts))):
+                play = SKIN.hover_frames(frame, surface, scale, opts)
+                assert isinstance(play, HoverPlay) and play.hold and len(play.frames) == len(play.delays_ms) == 2, state
+                assert play.leave == play.frames[:1] and sum(play.delays_ms) <= 200, state
+                was = frame.convert("L")
+                for step in play.frames:
+                    assert step.size == frame.size and step.getchannel("A").tobytes() == frame.getchannel("A").tobytes(), state
+                    now = step.convert("L")
+                    assert ImageChops.subtract(was, now).getbbox() is None and ImageChops.subtract(now, was).getbbox(), (state, surface)
+                    was = now
+                again = SKIN.hover_frames(frame, surface, scale, opts)
+                assert [step.tobytes() for step in again.frames] == [step.tobytes() for step in play.frames], state
+    assert SKIN.hover_frames(card(look, model("normal3")), "tooltip", 1.0) is None
+
+
+# ── The words of a frame (common.read) ────────────────────────────────────────
+
+def test_a_gauge_never_looks_full_beside_less_than_a_hundred() -> None:
+    """lit(): none at 0, at least one for any usage, all of them only when the number beside the gauge reads 100."""
+    def lit(percent: float | None, exact: bool = False) -> int:
+        return common.read(with_rows("normal3", percent), "federation").rows[0].lit(20, exact)
+
+    assert [lit(percent) for percent in (None, 0.0, 0.2, 1.0, 50.0, 98.0, 99.4)] == [0, 0, 1, 1, 10, 19, 19]
+    assert (lit(99.6), lit(99.6, exact=True)) == (20, 19)                           # "100%" on the widget, "99.6%" on the card
+    assert (lit(100.0, exact=True), lit(130.0, exact=True), lit(130.0)) == (20, 20, 20)
+
+
+def test_a_percent_comes_in_its_parts_with_the_sign_on_its_side() -> None:
+    def figure(language: str, percent: float, exact: bool) -> common.Figure:
+        base = model("normal3", language)
+        shown = dataclasses.replace(base, rows=[dataclasses.replace(base.rows[0], percent=percent), *base.rows[1:]])
+        reading = common.read(shown, "empire").rows[0]
+        return reading.exact if exact else reading.whole
+
+    assert figure("en", 38.44, True) == ("", "38", ".4", "%") and figure("en", 38.0, True).text == "38%"
+    assert figure("fr", 38.44, True) == ("", "38", ",4", "%") and figure("tr", 38.44, True) == ("%", "38", ",4", "")
+    assert figure("en", 38.5, False).text == "39%" and figure("tr", 100.0, False).text == "%100"
+
+
+def test_a_row_has_shorter_and_shorter_names() -> None:
+    rows = view("normal3").rows
+    assert [row.labels for row in rows] == [("SESSION",), ("WEEKLY",), ("FABLE WEEKLY", "FABLE 7D", "FABLE")]
+    assert [row.scoped for row in rows] == [False, False, True]
+    assert rows[2].second == rows[2].share == "50% SHARE" and rows[0].second == rows[0].reset
+    assert view("normal3", "tr").rows[2].labels[1] == "FABLE 7G"
+    base = model("normal3")
+    unnamed = dataclasses.replace(base, rows=[*base.rows[:2], dataclasses.replace(base.rows[2], scope_name=None)])
+    assert common.read(unnamed, "empire").rows[2].labels == ("WEEKLY SCOPED", "SCOPED")
+
+
+def test_a_pace_is_signed_with_a_real_minus_as_wide_as_the_plus() -> None:
+    """A hyphen is narrower than the plus, so the points would not line up from row to row."""
+    assert view("normal3").rows[0].paces == ("−18 PTS, UNDER PACE", "−18 PTS, UNDER", "−18 PTS")
+    assert view("guard_armed").rows[1].paces == ("−5 PTS, ON PACE", "−5 PTS")
+    assert view("warning").rows[0].paces[-1] == "+47 PTS"
+    for state in STATES:
+        assert not any("-" in pace.split(" ")[0] for row in view(state).rows for pace in row.paces), state
+
+
+def test_the_hold_gives_up_its_smaller_unit_then_its_time() -> None:
+    assert view("guard_hold_session").holds == ("HOLD 2H 14M", "HOLD 2H", "HOLD")
+    assert view("guard_hold_session", look="republic").holds[0] == "HOLD · 2H 14M"
+    held = model("guard_hold_session")
+    timeless = common.read(dataclasses.replace(held, guard=dataclasses.replace(held.guard, resume_seconds=None)), "federation")
+    assert timeless.holds == ("HOLD",) and timeless.guard_resumes == ()
+    assert view("normal3").holds == () and not view("normal3").holding
+
+
+def test_a_row_over_its_cap_is_critical_and_says_the_cap_while_the_link_is_up() -> None:
+    row = view("guard_hold_session").rows[0]
+    assert (row.over, row.level, row.word, row.cap) == (True, "critical", "CAP 95%", 95.0)
+    held = model("guard_hold_session")
+    down = common.read(dataclasses.replace(held, status=ApiStatus.OFFLINE, stale=True), "federation")
+    assert down.holding and not any(reading.over or reading.word == "CAP 95%" or reading.cap for reading in down.rows)
+
+
+def test_each_variant_says_the_link_in_its_own_words() -> None:
+    """The recipe's words for the link, in the order live, stale, offline, paused, rate limited, no sign-in, loading."""
+    states = ("normal3", "stale", "offline", "paused", "rate_limited", "no_credentials", "loading")
+    assert {look: [view(state, look=look).word for state in states] for look in starbase.LOOKS} == {
+        "federation": ["ONLINE", "STALE", "OFFLINE", "PAUSED", "RETRYING", "NO SIGN-IN", "READING"],
+        "empire": ["TRACKING", "STALE", "NO LINK", "PAUSED", "WAIT", "NO ACCESS", "READING"],
+        "republic": ["LINKED", "STALE", "NO LINK", "SUSPENDED", "RATE LIMIT", "NO IDENTITY", "AWAITING"],
+        "dominion": ["ACTIVE", "STALE", "NO LINK", "PAUSED", "WAIT", "NO LOGIN", "LOADING"],
+    }
+
+
+def test_a_message_tells_what_to_do_and_breaks_in_two() -> None:
+    assert view("stale").message == "SIGN-IN EXPIRED · USE CLAUDE CODE"
+    assert [view(state).message for state in ("normal3", "paused", "rate_limited", "loading")] == [None] * 4
+    refused = common.read(dataclasses.replace(model("stale"), stale_reason="refused"), "federation")
+    assert refused.message == "SIGN-IN REFUSED · RUN /login IN CLAUDE CODE"         # a command is typed as it is written
+    assert common.halves("SIGN-IN EXPIRED · USE CLAUDE CODE") == ("SIGN-IN EXPIRED", "USE CLAUDE CODE")
+    assert common.halves("NO LINK. RETRYING.") == ("NO LINK.", "RETRYING.") and common.halves("NO LINK") is None
+
+
+def test_every_variants_words_are_there_in_every_language() -> None:
+    """Every key of the theme has a note for its translators and a draft in each language, and a variant's own key wins over the
+    shared one."""
+    raw = json.loads((i18n.CATALOG_DIR / "en.json").read_text(encoding="utf-8"))
+    names = [key for key in raw if key.startswith("widget.starbase.")]
+    assert len(names) > 60 and [key for key in names if f"_note.{key}" not in raw] == []
+    for language in ("fr", "es", "tr"):
+        assert [key for key in names if key not in i18n.app_catalog(language).own()] == [], language
+    for key in names:
+        _widget, _starbase, look, rest = key.split(".", 3)
+        if look in starbase.LOOKS:
+            assert common.Words(i18n.ENGLISH, look)(rest) == i18n.app_catalog("en").lookup(key).value, key
+
+
+# ── The board ─────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_a_parts_edges_land_on_whole_pixels(scale: float) -> None:
+    """Both edges are rounded, half up, so two parts that share an edge never show a seam, and a hairline is never lost."""
+    pal, board = palette(), board_of(scale=scale, size=(60, 20))
+    for index in range(8):
+        board.block(index * 7.3, 0, (index + 1) * 7.3, 20, pal.accent if index % 2 else pal.alert)
+    colors = {color for _count, color in board.image.crop((0, 0, board.edge(58.4), board.image.height)).getcolors()}
+    assert colors == {pal.accent, pal.alert}
+    assert board.hair(0.1) * scale == 1 and board.edge(board.snap(3.37)) == board.edge(3.37)
+
+
+def test_each_corner_is_round_on_its_own_and_no_colour_clears() -> None:
+    pal, board = palette(), board_of(scale=2.0, size=(40, 20))
+    board.block(0, 0, 40, 20, pal.accent, (10, 0, 0, 10))
+    alpha = board.image.getchannel("A")
+    assert [alpha.getpixel(at) for at in ((0, 0), (0, 39), (79, 0), (79, 39))] == [0, 0, 255, 255]
+    board.disc(20, 10, 4, None)
+    assert board.image.getpixel((40, 20))[3] == 0 and board.image.getpixel((40, 2))[3] == 255
+    board.trim(0, 0, 40, 20, 10)
+    assert board.image.getpixel((79, 0))[3] == 0 and board.image.getpixel((60, 20))[3] == 255
+
+
+def test_a_run_is_as_wide_at_every_scale_and_digits_have_one_width() -> None:
+    boards = [board_of(scale=scale) for scale in SCALES]
+    for type_ in (Type(600, 11, 0.06), Type(700, 21, cells=True)):
+        widths = {board.text("WEEKLY 38%", 0, 20, type_, palette().text) for board in boards}
+        assert widths == {boards[0].width_of("WEEKLY 38%", type_)}
+    cells = Type(700, 21, cells=True)
+    assert len({round(boards[0].width_of(digit * 2, cells), 6) for digit in "0123456789"}) == 1
+
+
+def test_what_does_not_fit_takes_a_shorter_form_then_a_smaller_type_then_is_cut() -> None:
+    board, big, small = board_of(), Type(600, 12), Type(600, 10)
+    room = board.width_of("WEEKLY", big) + 1
+    names = ("FABLE WEEKLY", "WEEKLY")
+    assert board.fit(200, names, (big, small)) == ("FABLE WEEKLY", big)
+    assert board.fit(room, names, (big, small)) == ("WEEKLY", big)
+    assert board.fit(room - 2, names, (big, small)) == ("WEEKLY", small)
+    text, type_ = board.fit(20, names, (big, small))
+    assert text.endswith(common.ELLIPSIS) and type_ == small and board.width_of(text, small) <= 20
+    assert board.cut("WEEKLY", big, 0) == "W" + common.ELLIPSIS
+
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_a_mark_over_or_under_a_letter_stays_in_its_block(scale: float) -> None:
+    """seat(): É and İ move a run down, Ş and Ç up, as little as they must; with both and no room the type goes down. Plain
+    capitals stay where the recipe puts them."""
+    board, type_ = board_of(scale=scale), Type(600, 11)
+    assert board.seat("ONLINE", type_, 12, 0, 14) == (type_, board.snap(12))
+    for word in ("DÉCONNECTÉ", "ASKIDA", "ÇÉ", "EN LÍNEA", "BAĞLANTI YOK", "ŞİŞ"):
+        seated, baseline = board.seat(word, type_, 12, 0, 14)
+        up, down = (reach * scale for reach in board.ink(word, seated))
+        base, foot = board.edge(baseline), board.edge(14)
+        assert up <= base + common.SOFT + 1e-6 and base + down <= foot + common.SOFT + 1e-6, word
+        assert common.SMALLEST <= seated.size <= 11 and (seated.size < 11) == board.tall(word, type_, 0, 14), word

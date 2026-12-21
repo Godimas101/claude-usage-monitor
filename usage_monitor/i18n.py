@@ -631,17 +631,20 @@ def page_script(language: str, directory: Path = CATALOG_DIR) -> str:
 
 # The words the looks' stylesheets draw with CSS content (#101), by key: each sheet writes `content: var(--nm-word-<name>)`,
 # where <name> is the key after "page." with its dots as "-" (css_word_name). MARKS are #86's brand marks, kept as written
-# in every language.
+# in every language. Starbase's short title is the widget's own word (#66), widget.starbase.title.short, which a variant
+# draws where its design writes USAGE (--nm-word-widget-starbase-title-short).
 PAGE_CSS_WORDS: tuple[str, ...] = (
     "page.night_city.brand", "page.night_city.nav.top", "page.night_city.nav.bottom", "page.night_city.chip.warn",
     "page.night_city.chip.crit", "page.night_city.theme.active", "page.night_city.error.mark",
     "page.night_city.update.mark", "page.night_city.chart.waiting", "page.nostromo.chart.waiting",
+    "widget.starbase.title.short",
 )
 PAGE_CSS_MARKS: frozenset[str] = frozenset({"page.night_city.brand", "page.night_city.nav.top", "page.night_city.nav.bottom"})
 
 
 def css_word_name(key: str) -> str:
-    """The custom property a stylesheet reads ``key``'s word from: "page.night_city.chip.warn" -> "--nm-word-night_city-chip-warn"."""
+    """The custom property a stylesheet reads ``key``'s word from: "page.night_city.chip.warn" -> "--nm-word-night_city-chip-warn",
+    and a key outside page.* whole: "widget.starbase.title.short" -> "--nm-word-widget-starbase-title-short"."""
     return "--nm-word-" + key.removeprefix("page.").replace(".", "-")
 
 

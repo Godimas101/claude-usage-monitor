@@ -57,10 +57,11 @@ usage_monitor/
                           scanlines, vignette, premultiplied BGRA conversion, HICON conversion
     skins/<theme>.py      render_floating / render_taskbar / render_tooltip / render_tray_icon, and the optional
                           content_insets / hover_frames
+    skins/starbase/       a skin as a package: common.py (what its four looks share) and one module per look
   themes/
     __init__.py           load + validate theme JSON, variants, v1 migration, system accent
     colour.py             OKLCH, WCAG contrast and CIE76 distance in pure Python (the accent's lift)
-    nostromo.json  night_city.json  gates.json  overseer.json
+    nostromo.json  night_city.json  gates.json  starbase.json  overseer.json
   webui/                  index.html, app.js, charts.js, formats.js (numbers and money in the locale, #91),
                           motion.js + motion.css (the shared half of the motion layer),
                           themes/<theme>.css, <theme>.motion.css and <theme>.js (the theme's look,
@@ -128,6 +129,10 @@ usage_monitor/
     or while the widget is hidden or being dragged. It ends on `reduce_motion`, a hide, a fullscreen app, destroy, a
     theme change to a skin that cannot hold, or a failing swap. The blink keeps running under a held Nostromo frame.
     Hover frames do not count in `stats.rendered`.
+  - Starbase's four looks answer alike: the part of the frame that is lit (Federation's title block, Empire's red frame,
+    Republic's outline, Dominion's wall) brightens in two steps 60 ms apart (`common.HOVER_LIFTS`), held, and leaves by the
+    first step. Nothing moves. The steps are the same drawing asked again with a brighter frame (`Ask.lit`), so they cover
+    what the frame covers, letter for letter.
   - `FloatingWidget` and `TaskbarWidget` take an optional `animations_enabled` callable (tests and the smoke run).
 - **Lock / screensaver:** `WTSRegisterSessionNotification` (lock/unlock events) plus the v1
   `should_pause()` check; while locked the data service is paused and animations stop.
@@ -151,6 +156,8 @@ migrate_v1(settings) -> bool                                       # v1 "theme" 
 css_variables(theme, variant) -> dict[str, str]                    # {"--bg": "#090909", ...} for the webui
 font_path(theme, role: "display" | "body" | "mono", weight: str = "regular") -> Path | None   # bundled or system TTF
 fallback_paths(theme, role, weight: str = "regular") -> tuple[Path, ...]   # fonts.<role>.fallback in order; a missing one left out
+variant_face(theme, variant, role, weight = "regular") -> Face | None      # the variant's own family, set as extras.faces says (#61)
+@dataclass(frozen=True) class Face: path, axes: tuple[(tag, value), ...], lenders: tuple[(letters, Face), ...], digit_cells: bool
 ```
 Gates "system" variants take the live Windows accent and light/dark mode through injected
 callables (defaults read the registry via `ui/platform.py`). v1 map: Default→amber, Red, Blue,
@@ -210,7 +217,9 @@ Insets = (left, top, right, bottom); NO_INSETS = (0, 0, 0, 0)  # transparent mar
 @dataclass(frozen) class HoverPlay: frames, delays_ms, hold=False, leave=(), leave_ms=40   # plain data, see below
 # skins/__init__.py
 get_skin(theme_id) -> Skin       # Skin has the five functions below
-skin.floating_size(theme, model, scale) -> tuple[int, int]
+face_donors(theme, face_roles, faces) -> {file: (engine.Donor, ...)}          # for Canvas.donors (#92)
+variant_faces(theme, variant, face_roles) -> {font key: engine.Face}           # for Canvas.faces, a face per variant (#61)
+skin.floating_size(theme, model, scale, variant=None) -> tuple[int, int]   # Starbase's four variants differ in size; without the variant, the default one's
 skin.render_floating(model, theme, variant, scale, opts) -> PIL.Image (RGBA)   # opts: transparent_bg, text_fx, reduce_motion, phase
 skin.render_taskbar(model, theme, variant, height_px, scale, opts) -> PIL.Image
 skin.render_tooltip(model, theme, variant, scale) -> PIL.Image
@@ -283,7 +292,11 @@ inside the mark's box, at most 10 × scale px).
 | Gates tray | dashed ring | dashed ring with an X | dashed ring with three dots | ring at its level, dimmed |
 
 Night City's strip names the state in text on its plate, so it is unchanged. Gates draws `loading` like `offline` (a hollow
-ring) and `no_credentials` like `stale`, which is what the lamp kinds say.
+ring) and `no_credentials` like `stale`, which is what the lamp kinds say. Starbase's four looks each have a lamp of their own
+(the drawing recipe's section 2.7: Federation's end cap whole, barred, cut, hollow or bitten; Empire's six triangles; Republic's
+key; Dominion's spine on the strip and the tray). Over a critical reading Dominion's paused icon differs from its live one in
+the gap in its slot alone, 8 to 24 px, as approved; `tests/test_skin_starbase.py` holds every other pair to the margin above
+at any reading, 100 % too.
 
 **Nostromo tray icon.** The icon is one opaque plate (the variant's `crt` token) with an opaque track, so it reads the same on a
 dark and a light taskbar: the track is the translucent token laid over the plate, then dimmed until it sits at least 3.2 : 1
@@ -331,8 +344,10 @@ InfoBar under the rows.
 
 While the guard holds, its HOLD chip takes the place of the status word in Nostromo's and Night City's headers and in
 Night City's strip tag, whatever the link status is: a paused or loading widget then says HOLD. Gates keeps its status
-pill beside the shield. Without a reading (no sign-in, still loading) no surface shows the guard: it cannot act on
-nothing.
+pill beside the shield. Starbase says the hold in the title's place (Federation, Dominion) or in the place of the link's
+word while the link is live (Empire, Republic); with the link down those two show HOLD beside the word, since a hold and a
+lost link are two facts. Its strip marks a hold where its lamp is, in the alert colour. Without a reading (no sign-in,
+still loading) no surface shows the guard: it cannot act on nothing.
 
 Sign-in copy. `WidgetModel.stale_reason` says why the user must act (`expired`, `refused`, `no_login`), and
 `stale_message` is its neutral wording ("LOGIN EXPIRED - USE CLAUDE CODE", `widget.stale.*` in the model's language
@@ -342,6 +357,8 @@ as its approved mockup words it, and never reads the neutral text. Nostromo: the
 (`widget.night_city.band.expired`; the theme file's `extras.copy` keeps the mockup's English and is no longer read, #95).
 Gates: the footer reads "Hmm, we lost touch. Send Claude Code a message." (`widget.gates.footer.stale` and
 `.stale_step`, #96).
+Starbase: each variant words its own (`widget.starbase.<variant>.message.*`, else the shared `widget.starbase.message.*`),
+"SIGN-IN EXPIRED · USE CLAUDE CODE" in Federation, a look breaking a long one at its dot or its first full stop.
 Each says to use Claude Code, not to open it: Claude Code renews the sign-in only when it sends a request, so
 an open but idle Claude Code lets it run out (#52).
 
@@ -875,8 +892,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   Claude Code's and the operating system's own words as data (`translate="no"`); codes, versions and statuses as written
   (`String()`, never `FMT`). Theme and variant names stay names in the theme files (the owner, 2026-11-21 and 2026-11-27):
   `nostromo`'s sidebar names and `night_city`'s cuts are marked `translate="no"` off English. A tagline comes from the
-  catalog (`TAGLINES`, `night_city`'s two variant names in it as placeholders) only when the catalog's English, filled
-  with the theme's variants' names, is the tagline the monitor sent; else it shows as it came. Python's English stays in
+  catalog (`TAGLINES`, with `night_city`'s two and `starbase`'s four variant names in it as placeholders) only when the
+  catalog's English, filled with the theme's variants' names, is the tagline the monitor sent; else it shows as it came.
+  Python's English stays in
   `status_detail` (for `state.json` and the agent modes), in `error`, in the logs, in LAST ERROR and in Claude Code's own
   output inside a setup line. `tests/fixtures/python_words_english.json` and `tests/fixtures/page_words_english_python.json`
   hold the English from before the change ("Test tools").
@@ -893,7 +911,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   English `nostromo` types its log in English's time at most (135 steps: `max(2, ceil(length / 135))` characters a step). Off
   English each word element carries `lang="en"` while English stands in (`nostromo`'s log is then one element a word, so its
   typer never types a span inside a word), the brand marks `lang="en" translate="no"` (#86: kept as written), `gates`' title
-  `translate="no"`. The CSS words are `content: var(--nm-word-<key after "page.", dots as "-">)` (`i18n.css_word_name`), set
+  `translate="no"`. The CSS words are `content: var(--nm-word-<key after "page.", dots as "-">)` (`i18n.css_word_name`; since
+  #66 also Starbase's short title, the widget's own `widget.starbase.title.short`, as `--nm-word-widget-starbase-title-short`), set
   by a stylesheet per language that the server builds from the catalog as it builds the catalog's script (`i18n.page_css`,
   `/static/i18n/<lang>.css`, the head's `#words-css` link swapped by `_localized_shell`; the pseudo-locale for a dev
   instance only): each word in the capitals of the language it comes from, the marks (`NC//USAGE`, `Usage`, `// Monitor`)
@@ -1204,6 +1223,23 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
     as before #96, on any plate whose rows are 14 px apart (under 36 px, the 34 px plate too).
   - `tests/test_budgets.py` holds the budgets' give-way to the skin's; the frame check (`tests/frame_layout.py`,
     below) holds every frame clear.
+- **Skin words (#62).** Starbase's words are `widget.starbase.<group>.<name>`, 72 keys, in capitals in every language: the
+  link's word (`.status.*`), the title, the messages, the limits' names and their short forms, the severities, the guard's
+  words, the windows, the share, the reset, the cap and the pace. A variant that says one in its own way has a key with its
+  id in it, `widget.starbase.<variant>.<group>.<name>`, and that key wins (`common.Words`): Empire's TRACKING, Republic's
+  HOLD · 2H 14M. The four looks never read the model, the catalog or a clock: `common.read` makes a `View` of the model in
+  the variant's words, with each text's shorter forms beside it, and a look picks what fits. The rules are Nostromo's: a
+  name in the language's capitals, the command as typed, ages and countdowns as formats, a percent tight on a reading and a
+  cap tag and as the language writes it in a share and the guard's lines; the pace's points carry a true minus. Where a
+  language's words are longer than English's each look gives way by pure helpers (`fit_head`, `fit_line`, the message's and
+  the guard's lines) in the order its part of the drawing recipe gives (`design/mockups/starbase/DESIGN_NOTES.md`): a
+  shorter form, then tighter, then smaller (`Board.fit`), down to 9 px (`common.SMALLEST`); a word is cut only when no form
+  of it fits, and the link's word and a hold are never left out. A word with a mark over a capital or under its line (É,
+  Ş) moves the least it must to stay in its block (`Board.seat`), and is set a px smaller only where it has marks on both
+  sides and no room; a reading's parts keep one baseline (`Board.seat_line`), so a decimal comma stays on its block too.
+  `tests/test_skin_starbase_fit.py` reads each look's order step by step, and holds every look's frames in the four
+  languages and the pseudo-locale, two states at once too. Each look's width budgets are in `tests/starbase_<variant>.py`
+  (`tests/starbase_looks.py` says what a look's module answers), and `budgets.notes()` gives the `_budget.<key>` notes.
 - **Toast and alert words (#97).** The tray's toasts read `toast.*` (18 keys, a top-level group: `tray.*` holds the
   tooltip's and the menu's words), worded in the app's language when each is shown, so a language change reaches the
   next one. `app.py` words the release toast (`update_toast_title`, `update_toast_body`: `{app}` is `app.APP_NAME`, the
@@ -1307,7 +1343,7 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   Since #94 a key with a placeholder is filled as the skin fills it (`Box.fills`: each placeholder takes the language's
   longest figures, the signed points, an age, a cap's number, a name, Claude Code's name or the command), or its box
   composes its whole texts (each skin's guard line composes through the skin's own `_guard_statement`). A box of a skin
-  whose own words are keys (`budgets.WORDED`: Nostromo, Night City and Gates) is measured in the pseudo-locale by
+  whose own words are keys (`budgets.WORDED`: Nostromo, Night City, Gates and Starbase) is measured in the pseudo-locale by
   those keys made pseudo and filled, not by its English made pseudo, and a box of figures alone, or Night City's and
   Gates' brand marks (`Box.words=False`), by the text as the pseudo-locale draws it. A line
   gives way as its skin does (`Line.gives_way`: a box cut to its first letter and the ellipsis, left out, or replaced by
@@ -1740,7 +1776,7 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   fallback goes back and opens the dashboard again).
   The frame check (`tests/frame_layout.py`, held by `tests/test_frame_layout.py`; no window, so not gated, #94) draws
   every state `tests/skin_words.py` records for the skins in `frame_layout.THEMES` (Nostromo, Night City since #95
-  and Gates since #96) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating
+  Gates since #96 and Starbase since #62) in English, the pseudo-locale and the French, Spanish and Turkish dev locales: the floating
   widget and the hover card at every display scale up to 200 % (1.75 too) and the strip at every scale a taskbar draws
   it at. Nostromo draws its first variant (every variant's runs are the first's, checked at 1.0 in the pseudo-locale).
   Night City's looks place their runs differently, so its jobs are per look (`NIGHT_CITY_JOBS`): each layout that
@@ -1764,9 +1800,15 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   or leaves the frame's body, its chamfered corners included. `KNOWN` lists what English draws so by design (the
   strip's 5H value at 100 % on its own bar's cells, on the budgets' record too). A cut a fit makes in the
   pseudo-locale (`[THR…`) is the pseudo-locale's to the English scan: a
-  bracketed string a run ends inside with the ellipsis was cut.
+  bracketed string a run ends inside with the ellipsis was cut. Starbase's four looks draw on one board
+  (`common.Board`) in flat colour, so one rule stands for its outlines, rules, bars, fills and body: a run's ink lies on one
+  colour of the finished picture without its words (`Frame.backing`), else "run on two colours"; Empire's lattice is part of
+  that ground and left out of it (`tests/test_skin_starbase.py` holds the words to its colour). The digits, the tenth and the
+  sign of one reading are drawn one after the other, 1 px apart as approved, and are not two runs too close. Each look has a
+  job in every language and tag and one without its plate in the pseudo-locale, and the jobs run as many side by side as the
+  machine has cores to spare.
 - **Fonts (#92).** The widgets draw U+202F, the narrow no-break space of French grouping and of some 12-hour clocks, as
-  U+00A0 (`engine.drawn`), in all three run builders. No bundled face has U+202F, and U+00A0 is as wide as a space in
+  U+00A0 (`engine.drawn`), in all of the run builders. No bundled face has U+202F, and U+00A0 is as wide as a space in
   every face the widgets use, so a figure measures the same on every machine. A theme role may list fallback families,
   `fonts.<role>.fallback`, found as `family_font_path` finds any family (bundled first, then Windows); the page never
   sees the list. A character the run's face lacks comes from the first fallback face whose character map has it
@@ -1779,16 +1821,36 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   `engine.Donor` with `chars` (a CSS `unicode-range`) is tried before the run's own face, for S3 (#61). The dashboard
   falls to Consolas through its own stacks (`--font-mono`, `--f-data`), so with Consolas both draw the same letters.
   Without it the page takes them from the browser's `monospace` and the widgets from Plex: accepted.
-  `tests/test_font_coverage.py` is the gate for every face: each character of the catalogs, the pseudo-locale, the
-  CLDR formats and a floor of French, Spanish and Turkish letters must be mapped, with an outline, in the face that
-  draws it. It reads every shipped theme through the skin `get_skin` gives it, so a new theme, skin or face (S3, O3)
-  joins through its theme JSON and its skin's `_FACE_ROLES` with no edit to the test.
-  Every bundled file is also held to every character the app prints, a character it lacks to a bundled fallback a
-  theme declares (Share Tech Mono's five Turkish letters, in IBM Plex Mono), so a file no skin draws with yet is checked
-  too (Overseer's Plex Bold, #76). A theme may name the weights it sets a role in (`fonts.<role>.weights`, Overseer's):
-  at each of them the role's digits are one width. A variable file is set on its weight axis with
-  `engine.load_font(path, size, (("wght", weight),))`, which draws what Gates' own `_font` draws at that weight. The font
-  keeps those axes, so the engine's runs (`Canvas.text` and the widths it measures) draw it at that weight too.
+- **A face per variant (#61).** A theme's `fonts` block gives it one family a role. A variant whose tokens
+  (`extras.variant_tokens`) hold `face_display` or `face_body` is set in that family instead: `css_variables` writes it
+  into `--font-display` and `--font-body`, and `themes.variant_face` finds its file for the skins. `extras.faces`, by
+  family, holds what the file alone does not say, and the loader checks it: `width` (a variable file's width axis),
+  `letters_from` (another family and the letters it lends) and `digit_cells`. `skins.variant_faces` turns a skin's
+  `_FACE_ROLES` into an `engine.Face` a font key, and `Canvas.faces` takes those beside plain files: `Canvas.font` then
+  gives a font that carries its axes, its donors (the lent letters, then the role's fallbacks) and its digit cells, so
+  every `advance` and `text` call is as before. In digit cells a digit advances by the face's widest digit and is drawn
+  in the middle, so a number does not move as it changes. Starbase's file uses all of it: Federation is Antonio, whose digits
+  change width from weight 500 up; Empire is Kufam with V and v from Oxanium, since Kufam's V reads as U at text sizes;
+  Republic is Titillium Web, its italic files only (the loader reads `SemiBoldItalic` as 600, and an upright file in
+  the folder would win); Dominion is Martian Mono at width 75. A family or a lender found nowhere is logged once.
+  The widgets use it since Starbase's own skin (#62), at the weights its looks set text in (`common.WEIGHTS`), and the
+  page since its sheet (#66), whose `@font-face` rules load each variant's files, Oxanium for `U+56, U+76` (as
+  "Kufam V"), and "Antonio Digits" for `U+30-39` in Federation (`webui/fonts/antoniodigits`: Antonio's ten digits at 600 and 700, each centred in the width of
+  the widest, cut by `tests/antonio_digits.py` on a dev PC with fontTools; its `--check` needs Pillow alone).
+- **The coverage gate.** `tests/test_font_coverage.py` is the gate for every face: each character of the catalogs, the
+  pseudo-locale, the CLDR formats and a floor of French, Spanish and Turkish letters must be mapped, with an outline, in
+  the face that draws it. It reads every shipped theme through the skin `get_skin` gives it, and every variant's own
+  face (#61), so a new theme, skin or face joins through its theme JSON and its skin's `_FACE_ROLES` with no edit to the
+  test.
+  Every bundled file is also held to each offered language's letters, a letter it lacks to a bundled fallback a theme
+  declares (Share Tech Mono's five Turkish letters, in IBM Plex Mono); and a face a sheet loads for a `unicode-range` to
+  the characters of that range.
+  Every bundled file that holds text (the digit cuts hold digits alone) is held to every character the app prints as
+  well, with the same fallbacks, so a file no skin draws with yet is checked too (Overseer's Plex Bold, #76). A theme
+  may name the weights it sets a role in (`fonts.<role>.weights`, Overseer's): at each of them the role's digits are
+  one width. A variable file is set on its weight axis with `engine.load_font(path, size, (("wght", weight),))`, which
+  draws what Gates' own `_font` draws at that weight. The font keeps those axes, so the engine's runs (`Canvas.text`
+  and the widths it measures) draw it at that weight too.
 - **Stays English:** the agent modes and `state.json`, the logs (Setup's and the uninstaller's `Log` lines too), the
   export's columns, and the dashboard window title "Claude Usage Monitor" (the installer and the app find the window
   by it).
@@ -1802,6 +1864,42 @@ glow, stale; plus extras). The same tokens feed the Pillow skins and the dashboa
 properties `--bg`, `--text`, …). v1 theme names migrate to Nostromo variants.
 Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / system),
 `reduce_motion`.
+
+**Starbase (#60)** has four variants, each a look of its own: `federation` (the default), `empire`, `republic` and
+`dominion`, all dark. Its `shape` and `bar` are empty, because a size there would reach all four; what a variant has of
+its own is in `extras.variant_tokens` (its faces, its ink, the plates of its chips and buttons, its own structure
+colours, and the opening's mascot), explained in the file's `extras.token_meaning`. `tests/test_themes.py` holds every
+variant of the themes in `RULED_THEMES` to the colour rules, measured with `themes/colour.py`: text and stale 4.5:1 on
+the three surfaces, ok, warn and alert 25 ΔE apart, stale 25 from every live colour, the second accent 20 from warn and
+alert, and the text on each plate 4.5:1. `APPROVED_STARBASE` there holds every colour to the value the owner approved.
+
+**Starbase's skin (#62 to #65)** is a package, `render/skins/starbase/`: `__init__.py` has `StarbaseSkin`, which asks the
+variant's look and does what is the same for all (the ask, the strip in the middle of the taskbar, the pointer response);
+`common.py` has what the four looks share (the `View` of the model in the variant's words, the `Palette` of its tokens by
+name, the `Board` they draw on, which puts every level and upright edge on whole device px, and the `Look` protocol); and
+`federation.py`, `empire.py`, `republic.py` and `dominion.py` are one look each, drawn by the recipe in
+`design/mockups/starbase/DESIGN_NOTES.md`. A look draws the widget, the hover card, the strip and the tray icon, and says
+how large the widget and the card are, by variant (`floating_size` takes the variant). The frames fill their box
+(`content_insets` is none); `transparent_bg` leaves out the plate and keeps black behind every word, and `text_fx` and
+`reduce_motion` change no frame: nothing blinks. `tests/test_skin_starbase.py` and `tests/test_skin_starbase_fit.py` hold
+it; the shared suites ask each of the four looks by name.
+
+**Starbase's dashboard hooks (#66).** The approved Overviews show words and marks the shared markup did not carry, so
+`app.js` writes them while the look is Starbase (`starbaseLook()`, like `gatesLook()`: `data-theme`, and the variant from
+`data-variant`), in the widget's words (`STARBASE_WORDS`: `widget.starbase.<variant>.*` where the variant has its own, else
+`widget.starbase.*`, as the skin's `Words` picks them): the header's link word in `#uplink-text` (the page's lost link says
+the offline word; the health box and the status line keep their own words); a warned or critical limit card's severity
+word, `span.nm-sev` right after its title (Night City's screen-reader `.nm-sr.nm-sev` is not written there; the word is the
+card's own text, so the card's name does not repeat it); the percent sign of a limit card's figure and of the cache card's
+two as `.nm-big > small`, in the locale's order and spacing; and the usage guard from the state's guard block (no request of
+its own), `#screen[data-guard="armed|holding"]` and `span#guard-mark` after the data age, GUARD or HOLD and the time left
+(`countdownWords`, the widgets' `format_countdown`), there only while the guard is on and there is a reading. In every look
+`#uplink` carries `data-status` (the seven states; lost is offline), which no shipped sheet reads. The daily chart takes its
+height and right gutter from `--chart-daily-h` and `--chart-daily-gutter` on `.nm-daily` (`chartSizes`, px; 132 and 68
+otherwise; a gutter of 0 leaves the average's label out). The words sheet carries `widget.starbase.title.short`
+(`--nm-word-widget-starbase-title-short`). The stale rule reaches every limit card by its card key, `[data-card^="limit-"]`,
+the waiting ones with no sign-in too. `tests/test_webui.py` ("Starbase's hooks") holds them, and the shipped looks' output
+without them.
 
 **Overseer (#75)** has five variants, one grey instrument case with screens in five colours: `pip` (the default), `boy`,
 `rocket`, `hotrod` and `tesla`, all dark. The case's greys are one set for all five (`extras.chrome`); each variant adds the
@@ -1818,15 +1916,22 @@ and its edge 3:1 on both taskbars. One rule is accepted, not held: Boy's text is
 
 **A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
 colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight: until
-#77 Overseer's readouts are Azeret Mono at weight 100 and its words IBM Plex Sans Condensed. Without a stylesheet the state
-and the picker say so (`assets.css` false), the served shell keeps Nostromo's link, and the page shows Nostromo's sheet, in
-that sheet's own faces and the theme's colours, and asks for no missing file (`loadThemeCss` in `app.js`). The same sheet
-stands in when a theme's own fails to load, so a theme's tokens must not take the names of that sheet's aliases (`--plate`,
-`--ink`; a test holds Overseer's). The records of the last release's frames and of the pages' English do not know the new
-theme: its frames are named in `CHANGED` (`tests/test_frame_golden.py`) until they are recorded, and `tests/added_themes.py`
-takes its card in the picker and its fonts in About out of a view before the view is held to its record, for pytest and for
-`tests/browser/page_probe.js` alike. The tests take their themes from the skins registered (`SKIN_CLASSES`) and from the
-files there are (`added_themes.with_file`), so a skin, a sheet or a script is held from the day it lands.
+#77 Overseer's readouts are Azeret Mono at weight 100 and its words IBM Plex Sans Condensed. A
+skin whose variants are looks of their own may land a look at a time: until a variant's module is there, Starbase's skin
+hands that variant to Nostromo's in the variant's colours (`starbase.look_of`), and `tests/starbase_looks.py` leaves it out
+of the lists the shared tests take. Without a stylesheet
+the state and the picker say so (`assets.css` false), the served shell keeps Nostromo's link, and the page shows Nostromo's
+sheet, in that sheet's own faces and the theme's colours, and asks for no missing file (`loadThemeCss` in `app.js`); no
+entrance plays. The same sheet stands in when a theme's own fails to load, so a theme's
+tokens must not take the names of that sheet's aliases (`--plate`, `--main`, `--ink`; a test holds Starbase's and
+Overseer's). The records of the
+last release's frames and of the pages' English do not know the new theme: its frames are named in `CHANGED`
+(`tests/test_frame_golden.py`) until they are recorded, and `tests/added_themes.py` takes its card in the picker and its
+fonts in About out of a view before the view is held to its record, for pytest and for `tests/browser/page_probe.js` alike.
+The tests take their themes from the skins registered (`SKIN_CLASSES`) and from the files there are
+(`added_themes.with_file`), so a skin, a sheet or a script is held from the day it lands; the lists that stay by hand
+(`frame_layout.THEMES`, `skin_words.SKINS`, `budgets.WORDED`) fail a test until the new skin is on them. The browser probes'
+`--looks` and `--themes` name their looks by hand.
 
 ## Local API
 
@@ -2224,7 +2329,7 @@ default browser instead, and the exit code says so (below).
 - `index.html` shell + `app.js` (API client with token, polling `/api/state` every 2 s while
   visible with ETag, hash router: `#overview #limits #cost #efficiency #history #settings #about`) +
   `charts.js` (dependency-free SVG: sparkline, bars, stacked bar, ring, heatmap). The shell loads, in this order and all
-  from `/static/`: `motion.css`, the three `themes/<id>.motion.css` sheets (each scoped by `html[data-theme]`, so all three can
+  from `/static/`: `motion.css`, the four `themes/<id>.motion.css` sheets (each scoped by `html[data-theme]`, so all four can
   load whatever the theme), `formats.js` and `motion.js` in the `<head>` (the formats first, so every script after them
   can use them; a boot curtain can start before the body is parsed), then the catalog, `charts.js` and `app.js` last:
   `app.js` starts the page. A test pins the order.
@@ -2532,7 +2637,7 @@ default browser instead, and the exit code says so (below).
 
 ## Motion
 
-The dashboard's motion layer is one shared engine and three looks, one per theme. It is optional: without `motion.js` and the
+The dashboard's motion layer is one shared engine and a look per theme (Starbase has one per variant). It is optional: without `motion.js` and the
 theme's script the page is complete and still, and every piece of it can be absent. What moves is CSS (transform, opacity,
 clip-path and a registered custom property, `@property --t`; filter, shadow and colour only on small things); the scripts decide
 when, and draw the characters of a figure that types, decodes or rolls in.
@@ -2608,26 +2713,44 @@ slot is pending: after the data lands there are no DOM writes and no layer loops
 that changes value without having been pending first is not animated (it just changes).
 
 **Boots.** Each theme has a boot, played once per browser session (`sessionStorage` flags `nm-boot-session`, `nc-boot-session`,
-`g-boot-session`, always inside `try`) and never under reduced motion; a click, Esc, Enter or Space skips it. While a boot is
+`g-boot-session`, `sb-boot-session`, always inside `try`) and never under reduced motion; a click, Esc, Enter or Space skips it. While a boot is
 due and the theme's script has not taken over, `html[data-fx-boot]` hides the dashboard (`.nm-content`) so it never flashes
 before the overlay (the curtain also lifts after 3.5 s whatever happens), and the entrance parks until the overlay starts to
 leave (`FX.boot.begin()`, `end()`). Their words are the catalog's since #101 ("Languages", the looks' own words), with the
 same timings in every language: `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length.
 Once no opening is up, motion.js dispatches `mon:boot-done` on the document: in `end()`, and in `release()` when no
 overlay is active, never in `begin()` (#115: the language prompt waits for it and for the overlay to go). `FX.boot.forget()`
-removes the three flags (each inside `try`), so a reload in place plays the opening again. A new look's opening must
+removes every flag (each inside `try`), so a reload in place plays the opening again. A new look's opening must
 use `FX.boot` so the event fires.
 
-| | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent |
-|---|---|---|---|
-| Entrance | cards flicker on under a phosphor line (about 1.1 s, card *i* at 40 + 55 *i* ms), figures typed behind a block cursor, pips light cell by cell | cards tear on under a cyan scan line (about 0.9 s, 40 + 45 *i* ms), figures decode and lock left to right, RAM cells fill with a colour split that snaps clean | cards fade and rise 8 px (about 0.8 s, 30 + 30 *i* ms), figures roll up, bars fill on the decelerate curve, rails grow |
-| Placeholder | scanline block and blinking block cursor, unlit pips, "AWAITING DATA" on a chart | glyph noise at about 12 frames a second (only while shown), a scanning track on a bar, "SYNCING" on a chart | Fluent shimmer skeleton |
-| Arrival | typing and pips as in the entrance | decode and fill as in the entrance | roll and fill as in the entrance |
-| Hover (only where a pointer can hover) | the card brightens (a persistent look) and settles once (200 ms) | the card jitters and tears once (190 ms), figures and titles get a colour fringe | the card lifts 2 px on a spring (a persistent look) |
-| Boot | the typed boot log, then the tube collapses (3.65 s with its 700 ms collapse) | jack-in: a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, "access granted" (2.04 s and a 240 ms collapse) | a Windows 11 loading screen: a Mica-like surface from the theme tokens (dark and light), the app glyph, the name, five orbiting dots and "Getting your usage ready" (1.35 s and a 333 ms leave), crossfading into the page |
+| | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent | Starbase: a starship's consoles, one per variant (more below) |
+|---|---|---|---|---|
+| Entrance | cards flicker on under a phosphor line (about 1.1 s, card *i* at 40 + 55 *i* ms), figures typed behind a block cursor, pips light cell by cell | cards tear on under a cyan scan line (about 0.9 s, 40 + 45 *i* ms), figures decode and lock left to right, RAM cells fill with a colour split that snaps clean | cards fade and rise 8 px (about 0.8 s, 30 + 30 *i* ms), figures roll up, bars fill on the decelerate curve, rails grow | each variant its own, card *i* at 30 + 30 *i* ms and all done by 1 s: Federation's cards fade in and light their segments, Empire's switch on in hard steps, Republic's are drawn on along their slant, Dominion's open from the spine; no figure types or rolls |
+| Placeholder | scanline block and blinking block cursor, unlit pips, "AWAITING DATA" on a chart | glyph noise at about 12 frames a second (only while shown), a scanning track on a bar, "SYNCING" on a chart | Fluent shimmer skeleton | held still, in the variant's `track` |
+| Arrival | typing and pips as in the entrance | decode and fill as in the entrance | roll and fill as in the entrance | bars, rails and charts fill as in the entrance; a figure wears `.fx-land` for 190 ms, which Federation and Republic fade in |
+| Hover (only where a pointer can hover) | the card brightens (a persistent look) and settles once (200 ms) | the card jitters and tears once (190 ms), figures and titles get a colour fringe | the card lifts 2 px on a spring (a persistent look) | the part each variant lights brightens (a persistent look that moves nothing) |
+| Boot | the typed boot log, then the tube collapses (3.65 s with its 700 ms collapse) | jack-in: a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, "access granted" (2.04 s and a 240 ms collapse) | a Windows 11 loading screen: a Mica-like surface from the theme tokens (dark and light), the app glyph, the name, five orbiting dots and "Getting your usage ready" (1.35 s and a 333 ms leave), crossfading into the page | the little Claude: a pixel mascot flies in over a starfield and snaps away in one flash (gone at 1.9 s), one opening for all four in the variant's colours |
+
+**Starbase (#68)** (`starbase.js`, `starbase.motion.css`) moves each variant its own way (the style guide's 7.2), card *i*
+at 30 + 30 *i* ms: Federation's cards fade in and a bar's segments light 24 ms apart; Empire's cards and cells switch on in
+hard steps; Republic draws each card on from its left edge along its slant (its keystone `clip-path`, 600 ms) and lights its
+keys left to right; Dominion shows each screen in two hard steps with its spine, then opens it from the axis (240 ms), and a
+gauge grows out of the spine both ways. Republic ends by 1000 ms and the others by 940, so `total` is 1000 (measured on every
+page: 870 ms at most). No figure types or rolls: an arriving figure wears `.fx-land` for 190 ms, which Federation and
+Republic fade in over 150 ms. Placeholders hold still, in the variant's `track`. The hover is a held look that moves nothing:
+the part each variant lights brightens (Federation's header bar, Empire's red band, Republic's outer outline, Dominion's
+spine and inner rail).
+
+Its opening is the little Claude (`ST` in `starbase.js`; `.sb-boot`, `.sb-b-*` and `sbx-*` in the sheet): Claude Code's pixel
+mascot flies in over a starfield, glows, stretches into a streak and snaps away in one flash (1240 to 1400 ms); the hand-over
+at 1560 ms, a 300 ms fade, gone at 1900. A variant changes only its colours; the mascot's own are three tokens every variant
+has alike (`mascot`, `mascot_eye`, `mascot_glow`). A skip takes the streak and the flash away first, so it never sets off a
+flash, and each part's own style is where its animation ends, so reduced motion cutting the animations leaves only still
+stars. The curtain is painted in `surface`, so Dominion's wall never shows first. If the mascot (Anthropic's character)
+cannot ship, `CRAFT = "glyph"` in `starbase.js` flies the header's gauge glyph instead; nothing else changes.
 
 In every theme a heat map comes in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms, from
-`--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo and Night City and on the decelerate curve with a
+`--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo, Night City and Starbase and on the decelerate curve with a
 fade in Gates. It used to be one animation a cell (about 540 for a year of days, each with its own timeline and style write),
 which left History at 46 to 59 of 90 frames in its first 1.5 s at a 4x CPU slowdown, and gave Gates two 50 ms long tasks at full
 speed; one wipe keeps 77 to 83 frames and starts no long task at full speed. Gates uses Fluent's durations (167, 250 and 333 ms) with its decelerate curve `cubic-bezier(0.1, 0.9, 0.2, 1)`, its accelerate
@@ -2674,7 +2797,7 @@ placeholders, a failed report) is checked with Playwright against the dev server
 in three fast
 steps, holds 2 s, and then enters every kind of target on every page, checks replays (a sweep inside the card, a quick return,
 a return after the cool-down) and a rest across a data refresh; every hover effect must start exactly once per entry, in all
-three themes (it exits 1 and prints `VERDICT: FAIL` otherwise; `--reduced` runs the reduced-motion check the other way round:
+looks, Starbase's four variants among them (it exits 1 and prints `VERDICT: FAIL` otherwise; `--reduced` runs the reduced-motion check the other way round:
 nothing may play, and the card must still be marked hot). Run it after any change to a hover rule or to the hover code in
 `motion.js`.
 
@@ -2686,10 +2809,10 @@ colours; they also fail on CSS they cannot read (an at-rule they do not enter, a
 way). Checks on copies of the sheets in memory prove they find each unguarded case (no setting guard, no media query, a guard not
 on the root, a media query that holds without the preference) for the moves they list, and a look behind a guard.
 `tests/browser/still_probe.js` (the same `NODE_PATH`; `--port`, `--looks`, `--modes`, `--shots`, `--out`, `CHROMIUM_PATH`) starts
-the dev server on a throwaway settings folder and, in five looks, with motion, with the setting and with the system's preference,
-hovers and presses a card, a menu link, Refresh, an accent swatch, a stat tile, a button, a switch and an accent tile (a press is
-released on the brand, so nothing is clicked). It exits 1 and prints `VERDICT: FAIL` when, under the setting or the system's
-preference, a target moves or resizes on hover or press (its transform, translate, scale, rotate or box; the switch's knob), a
+the dev server on a throwaway settings folder and, in nine looks (Starbase's four among them), with motion, with the setting and
+with the system's preference, hovers and presses a card, a menu link, Refresh, an accent swatch, a stat tile, a button, a switch
+and an accent tile (a press is released on the brand, so nothing is clicked). It exits 1 and prints `VERDICT: FAIL` when, under
+the setting or the system's preference, a target moves or resizes on hover or press (its transform, translate, scale, rotate or box; the switch's knob), a
 transition is not 0s, the `gates` card's shadow or the `nostromo` card's brightness does not follow the pointer, or a `gates`
 accent swatch or accent tile lacks a colour of its own on hover and another on press; when, with motion, a move is not what it was
 or a `gates` swatch or tile changes colour; when a hover target of `motion.js` has no `data-fx-hot`; or when a press changed the

@@ -698,6 +698,8 @@ def test_a_database_without_a_state_reading_still_shows_the_fake_states_limits(
     ("night_city/edgerun", "night_city", "edgerun"),
     ("gates", "gates", "system-dark"),
     ("gates/blue-light", "gates", "blue-light"),
+    ("starbase", "starbase", "federation"),
+    ("starbase/dominion", "starbase", "dominion"),
     (" nostromo/white ", "nostromo", "white"),
 ])
 def test_theme_settings_name_the_theme_and_a_variant(spec: str, theme_id: str, variant: str) -> None:
@@ -707,7 +709,7 @@ def test_theme_settings_name_the_theme_and_a_variant(spec: str, theme_id: str, v
 def test_an_unknown_theme_lists_the_known_ones() -> None:
     with pytest.raises(ValueError, match="unknown theme 'neon'") as caught:
         devserver.theme_settings("neon/pink")
-    assert "nostromo" in str(caught.value) and "gates" in str(caught.value)
+    assert str(caught.value).endswith("(known: nostromo, night_city, gates, starbase, overseer)")       # every theme, in the picker's order
 
 
 @pytest.mark.parametrize("spec, theme_id, variant, mode", [
@@ -715,6 +717,8 @@ def test_an_unknown_theme_lists_the_known_ones() -> None:
     ("gates/blue-light", "gates", "blue-light", "light"),
     ("gates/teal-dark", "gates", "teal-dark", "dark"),
     ("nostromo", "nostromo", "amber", "dark"),
+    ("starbase", "starbase", "federation", "dark"),
+    ("starbase/republic", "starbase", "republic", "dark"),
 ])
 def test_the_theme_is_what_the_page_starts_in(started: Callable[..., ApiServer], spec: str, theme_id: str,
                                               variant: str, mode: str) -> None:
@@ -737,7 +741,8 @@ def test_a_theme_without_a_variant_does_not_inherit_the_last_runs_choice(tmp_pat
         server.stop()
 
 
-@pytest.mark.parametrize("spec", ["neon", "nostromo/nonesuch", "gates/amber", "night_city/blue-dark"])
+@pytest.mark.parametrize("spec", ["neon", "nostromo/nonesuch", "gates/amber", "night_city/blue-dark", "starbase/amber",
+                                  "starbase/federation-light"])
 def test_a_theme_that_does_not_exist_is_refused_and_leaves_nothing_open(tmp_path: Path, spec: str) -> None:
     with pytest.raises(ValueError):
         devserver.make_server("normal", 0, settings_dir=tmp_path / "dev", theme=spec)

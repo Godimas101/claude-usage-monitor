@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 import budgets
+import starbase_looks
 from usage_monitor import cldr, formats, i18n
 from usage_monitor.render import dump, engine
 from usage_monitor.render.skins import SKIN_CLASSES, RenderOptions
@@ -33,7 +34,8 @@ PINNED_TZ = "UTC0"                  # the frame dump's clocks, as tests/frame_di
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # Every box's and line's limit in its unit, as budgets.py works it out from its skin's constants and the English beside
-# it. After a change to a skin that moves a room, `python tests/budgets.py --limits` prints this table again.
+# it. After a change to a skin that moves a room, `python tests/budgets.py --limits` prints this table again. A Starbase
+# look's are in its own module (tests/starbase_looks.py).
 LIMITS: dict[str, float] = {
     "nostromo.floating.status_pill": 129.6, "nostromo.floating.age": 37.2, "nostromo.floating.state_word": 105.2,
     "nostromo.floating.state_chip": 97.2, "nostromo.floating.hold_chip": 201.6, "nostromo.floating.hold_word": 201.6,
@@ -89,7 +91,7 @@ LIMITS: dict[str, float] = {
     "gates.floating.row_line": 258, "gates.tooltip.row_line": 258, "gates.tooltip.info_line": 258,
     "gates.floating.stale_footer": 258, "gates.floating.refused_footer": 258, "gates.floating.no_login_footer": 258,
     "gates.floating.rate_limited_footer": 258, "gates.floating.pace_footer": 258, "gates.floating.hold_footer": 258,
-}
+} | starbase_looks.limits()
 
 # Where a box's runs are drawn. The hover cards draw the floating widget's header, band, message and footer with the
 # floating widget's own code and rooms, so a floating box stands on both.
@@ -107,7 +109,7 @@ NOT_DRAWN_WHOLE = frozenset({"nostromo.floating.armed_guard_short", "nostromo.to
                              "night_city.tooltip.info_pace_short", "gates.tooltip.pace_short",
                              "gates.floating.stale_step_alone", "gates.floating.no_login_step_alone",
                              "gates.floating.refused_step_alone", "gates.floating.refused_lead",
-                             "gates.floating.refused_step"})
+                             "gates.floating.refused_step"}) | starbase_looks.named("NOT_DRAWN")
 
 # The dollar is the plain "$" (Chris's decision on #91), and the boxes sized for English's figures (the strips' values,
 # the cap badge on Gates' hover card, the dashboard's cost tiles and big cost figure) draw their percents and dollars
@@ -121,7 +123,7 @@ _MONEY = tuple(f"dashboard.{skin}.cost_{part}" for part in ("tile", "hero")
                for skin in ("nostromo", "night_city", "gates"))
 TIGHT_BOXES = frozenset({"nostromo.strip.value_5h", "nostromo.strip.value_5h_chip", "nostromo.strip.value_7d",
                          "nostromo.strip.value_7d_chip", "night_city.strip.percent", "gates.tooltip.cap_badge",
-                         *_MONEY})
+                         *_MONEY}) | starbase_looks.named("TIGHT")
 _FR_DAYS = ("LUN.", "MAR.", "MER.", "JEU.", "VEN.", "SAM.", "DIM.")
 # What the budgets report and is kept (critic 7 of #94's plan): a cut that comes from a CLDR format,
 # not from a word, so no draft (#104 to #106) can shorten it, each row saying which format tags write it and why the cut
@@ -367,6 +369,8 @@ ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
         ("gates.floating.hold_rest", " · Devam Cum ÖS\u202f12:59 (23sa 59dk sonra)"): f"a 12-hour clock (200.6 px): {_TR_HOLD}",
     },
 }
+for _language, _cuts in ACCEPTED_CUTS.items():
+    _cuts.update(starbase_looks.cuts(_language))        # each Starbase look's, with its reasons, are in its own module
 
 # Each language's longest tray tooltip in UTF-16 units (#93: "the longest tooltip per language is recorded as the
 # budget"), as `python tests/budgets.py --tooltips` prints them, each with its text. Each draft records its own figure
@@ -872,7 +876,7 @@ def test_every_figure_is_what_the_formats_write_for_one_of_the_languages_tags() 
 def test_a_box_names_the_figures_its_english_holds(kind: str, figure: str) -> None:
     """A box whose English holds a percent, a clock or a dollar names that kind, so each language's longest one is
     measured there, and a box that names one holds it."""
-    holds = {box.id for box in budgets.BOXES if any(re.search(figure, text) for text in box.english)}
+    holds = {box.id for box in budgets.BOXES if any(re.search(figure, text) for text in box.english if text != "%")}
     assert holds == {box.id for box in budgets.BOXES if kind in box.kinds}
 
 
@@ -908,7 +912,7 @@ def test_every_box_and_line_is_well_formed() -> None:
     ids = [item.id for item in (*budgets.BOXES, *budgets.LINES)]
     assert len(ids) == len(set(ids)) and list(budgets.BOX) == [box.id for box in budgets.BOXES]
     for box in budgets.BOXES:
-        assert re.fullmatch(r"(nostromo|night_city|gates|dashboard|app)(\.[a-z0-9_]+){2,3}", box.id), box.id
+        assert re.fullmatch(r"(nostromo|night_city|gates|starbase|dashboard|app)(\.[a-z0-9_]+){2,3}", box.id), box.id
         assert box.fit in budgets._FITS and set(box.kinds) <= set(budgets._KINDS), box.id
         assert box.english and box.why and box.limit > 0, box.id
         assert box.unit == "chars" or box.width("Ag") > 0, box.id
@@ -943,8 +947,10 @@ def _english(key: str) -> Any:
 
 def test_a_boxs_keys_are_the_words_it_draws() -> None:
     """A box's key, filled, is one of the texts it draws; test_a_worded_boxs_english_is_its_keys_filled holds the
-    other way round (a composing box, Gates' pill among them, words its texts as the skin does). And a box
-    whose text is the view model's status word carries that word's key, but for OWN_STATUS_WORDS, the skins' own words.
+    other way round (a composing box, Gates' pill among them, words its texts as the skin does). Starbase's boxes are listed
+    look by look (tests/starbase_looks.py), and test_skin_starbase.py holds every key a look draws to a box. And a box
+    whose text is the view model's status word carries that word's key, but for OWN_STATUS_WORDS and Starbase's, the skins'
+    own words.
     The tooltip, a composing box, carries every tray.tip key and reads no other (the next test)."""
     from usage_monitor.render.model import STATUS_KEYS
 
@@ -958,10 +964,10 @@ def test_a_boxs_keys_are_the_words_it_draws() -> None:
             if not any(budgets.key_pattern(_english(key)).fullmatch(lead) for lead in leads):
                 wrong.append((box.id, key))
         for lead in sorted(leads & set(status)):
-            if status[lead] not in box.keys and box.id not in OWN_STATUS_WORDS:
+            if status[lead] not in box.keys and box.id not in OWN_STATUS_WORDS and not box.id.startswith("starbase."):
                 missing.append((box.id, lead))
     assert wrong == [] and missing == []
-    keyed = {box.id for box in budgets.BOXES if box.keys and box.compose is None}
+    keyed = {box.id for box in budgets.BOXES if box.keys and box.compose is None and not box.id.startswith("starbase.")}
     assert keyed == {*GATES_WORDED, *NOSTROMO_WORDED, *NIGHT_CITY_WORDED}
     for box_id in OWN_STATUS_WORDS:
         box = budgets.BOX[box_id]
@@ -1119,9 +1125,8 @@ def test_nostromo_passes_its_budgets_in_the_pseudo_locale() -> None:
     nostromo = {box.id for box in budgets.BOXES if box.id.startswith("nostromo.")}
     assert {box.id for box in budgets.BOXES if box.id in nostromo and box.keys and box.compose is None} == \
         NOSTROMO_WORDED
-    assert {box.id for box in budgets.BOXES if not box.words} == (NOSTROMO_FIGURES | NIGHT_CITY_FIGURES
-                                                                   | NIGHT_CITY_AS_WRITTEN | GATES_FIGURES
-                                                                   | GATES_AS_WRITTEN)
+    assert {box.id for box in budgets.BOXES if not box.words and not box.id.startswith("starbase.")} == (
+        NOSTROMO_FIGURES | NIGHT_CITY_FIGURES | NIGHT_CITY_AS_WRITTEN | GATES_FIGURES | GATES_AS_WRITTEN)
     assert nostromo == NOSTROMO_WORDED | NOSTROMO_FIGURES | {"nostromo.tooltip.guard_lines"}
 
 
@@ -1173,11 +1178,12 @@ def test_a_figure_box_is_measured_with_the_pseudo_locales_figures() -> None:
 
 
 def test_a_worded_boxs_english_is_its_keys_filled() -> None:
-    """Each English text of a box of Nostromo's, Night City's or Gates' keys is one of its keys' English filled (each
+    """Each English text of a box of Nostromo's, Night City's, Gates' or Starbase's keys is one of its keys' English filled (each
     placeholder standing for any text), or the box's data: a figure alone or a name alone; and each key's English,
     filled, is one of them."""
     english = i18n.load_catalog(i18n.DEFAULT)
-    for box_id in sorted(NOSTROMO_WORDED | NIGHT_CITY_WORDED | GATES_WORDED):
+    starbase = {box.id for box in budgets.BOXES if box.id.startswith("starbase.") and box.keys and box.compose is None}
+    for box_id in sorted(NOSTROMO_WORDED | NIGHT_CITY_WORDED | GATES_WORDED | starbase):
         box = budgets.BOX[box_id]
         patterns = [budgets.key_pattern(str(english.lookup(key).value)) for key in box.keys]
         data = [text for text in box.english if not any(pattern.fullmatch(text) for pattern in patterns)]

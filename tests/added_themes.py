@@ -24,15 +24,19 @@ PICKER, FONTS = "card:theme", "card:about-fonts"               # the records' na
 
 def with_file(suffix: str) -> tuple[str, ...]:
     """The shipped themes that have webui/themes/<id><suffix>, in design order: ".css" the stylesheet, ".js" the script,
-    ".motion.css" the motion sheet. A theme's file may land before these (Overseer's #75 before its sheet), so a page test
-    takes its themes from here and holds a new one from the day its file lands."""
+    ".motion.css" the motion sheet. A theme's file may land before these (#60 before #66), so a page test takes its themes
+    from here and holds a new one from the day its file lands."""
     return tuple(theme_id for theme_id in SHIPPED if (WEBUI / "themes" / f"{theme_id}{suffix}").is_file())
 
 
 def bundled_families(theme: themes.Theme) -> list[str]:
-    """The bundled families a theme is set in, as About lists them: each role's, in the fonts block's order, once. None for
-    a theme set in Windows' own fonts."""
-    found = [spec["family"] for spec in theme.fonts.values()]
+    """The bundled families a theme is set in, as About lists them: for each role every variant's, with the one that lends
+    it letters. None for a theme set in Windows' own fonts."""
+    found: list[str] = []
+    for role in themes.FONT_ROLES:
+        for variant in theme.variants:
+            family = themes._role_family(theme, variant, role)
+            found += [family, *theme.extras.get("faces", {}).get(family, {}).get("letters_from", {})]
     return [family for family in dict.fromkeys(found) if (FONTS_DIR / themes._family_key(family)).is_dir()]
 
 

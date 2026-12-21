@@ -1848,6 +1848,7 @@ class SmokeTest:
             for label, change in (
                 ("night_city", {"theme_id": "night_city", "theme_variant": "blackwall"}),
                 ("gates", {"theme_id": "gates", "theme_variant": "blue", "theme_mode": "dark"}),
+                ("starbase", {"theme_id": "starbase", "theme_variant": "federation"}),
                 ("overseer", {"theme_id": "overseer", "theme_variant": "pip"}),
                 ("nostromo", {"theme_id": "nostromo", "theme_variant": "amber"}),
                 ("taskbar_off", {"show_taskbar": False}),
@@ -1860,7 +1861,7 @@ class SmokeTest:
                 seen[label] = self._ui()
         finally:
             self._post("/api/settings", wanted)  # leave the dev settings as they were
-        for theme_id in ("night_city", "gates", "overseer", "nostromo"):
+        for theme_id in ("night_city", "gates", "starbase", "overseer", "nostromo"):
             if (seen[theme_id]["theme"] or [None])[0] != theme_id:
                 raise RuntimeError(f"the UI did not switch to {theme_id}")
         if seen["taskbar_off"]["taskbar"] is not None or seen["taskbar_on"]["taskbar"] is None:

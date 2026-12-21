@@ -145,7 +145,7 @@ Each row is one app term. "Short form" appears only where a box needs one: a sta
 ## Kept as written
 
 - Claude, Claude Code (`{product}`), Anthropic and Claude Usage Monitor (`{app}`); plan names (Pro, Max, Max 5x); model names; tool names, effort levels and hook events (all placeholders); the commands `claude`, `claude update`, `/login`, `/mcp` and `/compact` (placeholders, never typed in a string; `/mcp` is written as is in `tr.isl`).
-- Look and variant names, by id (`nostromo`, `night_city`, `gates`, `overseer` and their variants), arrive in placeholders and are never re-cased.
+- Look and variant names, by id (`nostromo`, `night_city`, `gates`, `starbase`, `overseer` and their variants), arrive in placeholders and are never re-cased.
 - The brand marks, copied: `shell.brand.mark`, `page.nostromo.boot.mark`, `page.night_city.brand`, `page.night_city.nav.top`, `page.night_city.nav.bottom`, `tray.tip.lead`.
 - GitHub, Patreon, PowerShell, JavaScript, VS Code (`{editor}`), Windows, Microsoft, Microsoft Edge WebView2, WebView2, microsoft.com, README, MIT; the fonts Segoe UI, Segoe UI Variable, Segoe Fluent Icons, Cascadia Mono and Consolas; API, MCP, CSV, JSON, HTTP, HTTPS, SHA-256, UTF-8, P3, CRT, RAM, RGB, Fluent, PATH, npm, Git; the book title Encyclopaedia Britannica, as published.
 - **Words Turkish shares with English** (kept on purpose, not a leftover): plan, limit, model, normal, PR, commit, push, pull request, MB.
@@ -226,6 +226,9 @@ Turkish case endings and the compound ending follow the last vowel and the final
 | `widget.nostromo.auth.refused.line2` | "RUN {command} IN {product}." | "{product}'DA {command} KOMUTUNU ÇALIŞTIRIN." | `'da` |
 | `widget.gates.footer.stale_step` | "Send {product} a message." | "{product}'a mesaj gönderin." | `'a` |
 | `widget.gates.footer.refused_step` | "Run {command} in {product}." | "{product}'da {command} çalıştırın." | `'da` |
+| `widget.starbase.message.refused` | "SIGN-IN REFUSED · RUN {command} IN {product}" | "GİRİŞ REDDEDİLDİ · {product}'DA {command} ÇALIŞTIRIN" | `'da` |
+| `widget.starbase.republic.message.refused` | "REFUSED · RUN {command} IN {product}" | "REDDEDİLDİ · {product}'DA {command} ÇALIŞTIRIN" | `'da` |
+| `widget.starbase.dominion.message.refused` | "REFUSED. RUN {command} IN {product}." | "REDDEDİLDİ. {product}'DA {command} ÇALIŞTIRIN." | `'da` |
 
 `{editor}` is always VS Code and may take an ending too; the catalog writes none today (it uses `{editor} içinde`, as in `setup.vscode_warning`: "This card checks only the {program} command. {product} in {editor} has its own version: in {editor}, check under Extensions that it is {min} or newer." → "Bu kart yalnızca {program} komutunu denetler. {editor} içindeki {product} uygulamasının kendi sürümü vardır: {editor} içinde Uzantılar bölümünden sürümün {min} veya daha yeni olduğunu denetleyin."). `{app}` takes none. A compound with a noun is not a suffix: `setup.no_claude`: "{product} was not found on this PC: there is no {program} command on the PATH. The copy inside the {editor} extension is not on it; install {product} itself (see the README)." → "Bu bilgisayarda {product} bulunamadı: PATH içinde {program} komutu yok. {editor} uzantısının içindeki kopya PATH içinde değildir; {product} uygulamasının kendisini kurun (README'ye bakın).".
 
@@ -233,7 +236,7 @@ A kept name written in the text takes its ending after an apostrophe (U+0027), b
 
 ### Capitals: i becomes İ, ı becomes I
 
-95 keys are stored in capitals, all of them the widgets' (their status, stale, limit, guard and pace words); every one is listed with both forms at the end of this file. They are written in natural case with Turkish letters and drawn in capitals by Turkish's own rule, outside the placeholders: `i` becomes `İ` and `ı` becomes `I`, everything else as Unicode's default. The dotless and dotted letters are never mixed up and there is never a combining dot (U+0307). The dashboard's own capitals (Nostromo, Night City) come from the page's language.
+166 keys are stored in capitals, all of them the widgets' (their status, stale, limit, guard and pace words); every one is listed with both forms at the end of this file. They are written in natural case with Turkish letters and drawn in capitals by Turkish's own rule, outside the placeholders: `i` becomes `İ` and `ı` becomes `I`, everything else as Unicode's default. The dotless and dotted letters are never mixed up and there is never a combining dot (U+0307). The dashboard's own capitals (Nostromo, Night City) come from the page's language.
 
 | Natural case | Capitals as drawn | Stored in |
 |---|---|---|
@@ -275,6 +278,9 @@ Turkish word order puts the name first (`{name} haftalık`), so a name starts th
 | `widget.nostromo.guard.limit` | "{name} {percent}" | "{name} {percent}" |
 | `widget.night_city.guard.limit` | "{name} {percent}" | "{name} {percent}" |
 | `widget.gates.guard.limit` | "{name} {percent}" | "{name} {percent}" |
+| `widget.starbase.limit.scoped` | "{name} WEEKLY" | "{name} HAFTALIK" |
+| `widget.starbase.limit.scoped_short` | "{name} 7D" | "{name} 7G" |
+| `widget.starbase.guard.limit` | "{name} {percent}" | "{name} {percent}" |
 
 ## Shortened to fit
 
@@ -302,6 +308,11 @@ Each row is a string whose natural Turkish did not fit its box, or whose full fo
 | `limit.forecast.more_readings` | a limit card, the forecast's place while readings are too few | "Forecast needs more readings" | Tahmin için daha fazla okuma gerekir | "Tahmin için okuma yetersiz" | The full form took a line more than the forecast that replaces it at 1060 × 640, so the limit row got 13 to 14 px shorter when the reports landed |
 | `limit.forecast.more_time` | a limit card, the forecast's place while the window is too young | "Projection needs more time" | Öngörü için daha fazla zaman gerekir | "Öngörü için süre yetersiz" | The same shape as `more_readings`, which stands in the same place |
 | `settings.update.progress.step.restart` | Settings, the update's step chips (one line) | "Restart" | Yeniden başlatma | "Yeniden başlat" | The step chips are verb stems, as Windows' buttons are (`İndir`, `Denetle`, `Yeniden başlat`) |
+| `widget.starbase.resets.at` | the Starbase widgets, a row's reset | "RST {clock}" | SIFIRLAMA {clock} | "BİTİŞ {clock}" | Night City's short word, so the theme's rows keep their reset beside a chip too (`SIFIRLAMA CMT ÖS 12:59` is 98.3 px in Federation, `BİTİŞ CMT ÖS 12:59` 76.5). `bitiş` means end: a question on Night City's key |
+| `widget.starbase.message.refused` | Federation's message, a pill that only shrinks (230 px) | "SIGN-IN REFUSED · RUN {command} IN {product}" | {product}'da {command} komutunu çalıştırın | "GİRİŞ REDDEDİLDİ · {product}'DA {command} ÇALIŞTIRIN" | With `KOMUTUNU` it fits only at the smallest size (285.5 px at the usual one); without it, one step larger (235.8), as Gates' step |
+| `widget.starbase.federation.status.offline` | Federation's header, the end cap | "OFFLINE" | çevrimdışı | "BAĞLANTI YOK" | The cap is hollow there, and a word with marks over and under (`Ç`, `İ`) has no room inside its line at the usual size; `BAĞLANTI YOK` has marks over it only |
+| `widget.starbase.status.loading` | the Starbase widgets but Dominion's, the status word | "READING" | yükleniyor | "OKUNUYOR" | Night City's strip word, and English's own (READING) |
+| `widget.starbase.limit.scoped_short` | the Starbase widgets, a row's name where the long one has no room | "{name} 7D" | {name} haftalık | "{name} 7G" | The second step before a cut: the strip's own tag `7G` |
 
 ## Widget boxes that give way
 
@@ -417,9 +428,23 @@ Each question gives the key, the English, the Turkish now in the catalog and the
 80. **Durations.** They are not catalog words: the app writes them with its formats. **Settled by the Turkish reader (2026-12-11) and the owner:** CLDR's narrow minute `d` (`41d`, `41D` in capitals) read like an o or a 0, so Turkish writes the reader's units instead of CLDR's: hours `sa`, minutes `dk`, seconds `sn`, days `g`, every count alike (`3sa 27dk`, `41dk`, `12sn`, `2g 3sa`, `1sa`; `formats.READER_UNITS`). Where there is room the short units stay CLDR's (`3 sa. 27 dk.`).
 81. **The clock.** Times follow the Windows clock setting, as in every language (the owner's decision, 2026-12-11): a Turkish Windows uses the 24-hour clock by default, so the page writes `14:00`; `ÖS 2:00` shows only on a Windows set to a 12-hour clock.
 
+### The Starbase theme
+
+82. `settings.theme.tagline.starbase`: "Rounded colour blocks for {federation} (default), red angled frames for {empire}, cyan keystone frames for {republic} and notched black screens for {dominion}. Dark only." → "{federation} için yuvarlatılmış renk blokları (varsayılan), {empire} için köşeli kırmızı çerçeveler, {republic} için kilit taşı biçiminde camgöbeği çerçeveler ve {dominion} için çentikli siyah ekranlar. Yalnızca koyu." The four names stay in English, as every variant's name does. Is `kilit taşı biçiminde` clear for a frame wide at the top and narrow at the foot, or is `yamuk biçimli` better?
+
+The four looks say one thing each in their own voice, so some status words differ by look on purpose. All four looks' rooms are measured (#65): a key's budget note in `en.json` names each look's box it stands in, and what gives way in this language by design is listed with its reason in `tests/starbase_<variant>.py`.
+
+83. The live link. `widget.starbase.federation.status.live`: "ONLINE" → "ÇEVRİMİÇİ", `widget.starbase.empire.status.live`: "TRACKING" → "İZLENİYOR", `widget.starbase.republic.status.live`: "LINKED" → "BAĞLI", `widget.starbase.dominion.status.live`: "ACTIVE" → "ETKİN". Do `İZLENİYOR` and `BAĞLI` read as "the link is up" on a small tag?
+84. Rate limited. `widget.starbase.federation.status.rate_limited`: "RETRYING" → "YENİDEN DENENİYOR": the longest word of the end cap, set tighter to fit. Is there a shorter usual word for a monitor that tries again by itself? `widget.starbase.status.rate_limited`: "WAIT" → "HIZ SINIRI" stands where English only says to wait.
+85. `widget.starbase.federation.status.offline`: "OFFLINE" → "BAĞLANTI YOK", where every other surface says `çevrimdışı` or `ağ yok` (see "Shortened to fit"). Accept a third wording, or use `AĞ YOK` here too?
+86. `widget.starbase.republic.status.paused`: "SUSPENDED" → "ASKIYA ALINDI" and `widget.starbase.republic.status.loading`: "AWAITING" → "BEKLENİYOR": Republic's formal words beside the others' `ASKIDA` and `OKUNUYOR`. Natural?
+87. A sign-in that ran out. `widget.starbase.empire.message.expired`: "SIGN-IN LAPSED · USE {product}" → "GİRİŞ GEÇERSİZ · {product} KULLANIN" and `widget.starbase.republic.message.expired`: "CREDENTIALS LAPSED · USE {product}" → "KİMLİK SÜRESİ DOLDU · {product} KULLANIN"; no sign-in: `widget.starbase.empire.message.no_login`: "NO ACCESS GRANTED · OPEN THE DASHBOARD" → "ERİŞİM VERİLMEDİ · PANOYU AÇIN" and `widget.starbase.republic.message.no_login`: "IDENTITY NOT SET · OPEN THE DASHBOARD" → "KİMLİK AYARLANMADI · PANOYU AÇIN". Does `kimlik` read as the sign-in there, and not as an identity card?
+88. Severity. `widget.starbase.federation.severity.critical`: "ALERT" → "ALARM" (not `UYARI`, which names a usage alert), `widget.starbase.empire.severity.warning`: "RISING" → "YÜKSELİYOR" and `widget.starbase.empire.severity.critical`: "DANGER" → "TEHLİKE". Do they read as two steps, the second worse?
+89. `widget.starbase.limit.scoped_unnamed_short`: "SCOPED" → "AYRI 7G": `ayrı` is the short form of `ayrı haftalık` and takes the strip's tag `7G` so it does not stand alone. Clear?
+
 ### The Overseer theme
 
-82. `settings.theme.tagline.overseer`: "A worn grey instrument case worn on the wrist: textured screens, a needle gauge and a link lamp, in five colours." → "Bileğe takılan, yıpranmış gri bir cihaz kasası: dokulu ekranlar, ibreli bir gösterge ve bir bağlantı lambası, beş renkte." `bağlantı lambası` follows Gates' tagline (`bağlantı için tek bir lamba`). Is `ibreli gösterge` the usual name for a dial with a pointer?
+90. `settings.theme.tagline.overseer`: "A worn grey instrument case worn on the wrist: textured screens, a needle gauge and a link lamp, in five colours." → "Bileğe takılan, yıpranmış gri bir cihaz kasası: dokulu ekranlar, ibreli bir gösterge ve bir bağlantı lambası, beş renkte." `bağlantı lambası` follows Gates' tagline (`bağlantı için tek bir lamba`). Is `ibreli gösterge` the usual name for a dial with a pointer?
 
 ## Every key stored in capitals, both forms
 
@@ -522,3 +547,74 @@ Each key's natural-case draft and the capitals the catalog stores, made from it 
 | `widget.night_city.age.old` | {age} önce | {age} ÖNCE |
 | `widget.gates.window.session` | 5s | 5S |
 | `widget.gates.window.weekly` | 7g | 7G |
+| `widget.starbase.title.full` | kullanım | KULLANIM |
+| `widget.starbase.title.short` | kullanım | KULLANIM |
+| `widget.starbase.federation.status.live` | çevrimiçi | ÇEVRİMİÇİ |
+| `widget.starbase.empire.status.live` | izleniyor | İZLENİYOR |
+| `widget.starbase.republic.status.live` | bağlı | BAĞLI |
+| `widget.starbase.dominion.status.live` | etkin | ETKİN |
+| `widget.starbase.status.stale` | eski | ESKİ |
+| `widget.starbase.status.offline` | ağ yok | AĞ YOK |
+| `widget.starbase.federation.status.offline` | bağlantı yok | BAĞLANTI YOK |
+| `widget.starbase.status.paused` | askıda | ASKIDA |
+| `widget.starbase.republic.status.paused` | askıya alındı | ASKIYA ALINDI |
+| `widget.starbase.status.rate_limited` | hız sınırı | HIZ SINIRI |
+| `widget.starbase.federation.status.rate_limited` | yeniden deneniyor | YENİDEN DENENİYOR |
+| `widget.starbase.republic.status.rate_limited` | hız sınırı | HIZ SINIRI |
+| `widget.starbase.federation.status.no_credentials` | giriş yok | GİRİŞ YOK |
+| `widget.starbase.empire.status.no_credentials` | erişim yok | ERİŞİM YOK |
+| `widget.starbase.republic.status.no_credentials` | kimlik yok | KİMLİK YOK |
+| `widget.starbase.dominion.status.no_credentials` | giriş yok | GİRİŞ YOK |
+| `widget.starbase.status.loading` | okunuyor | OKUNUYOR |
+| `widget.starbase.republic.status.loading` | bekleniyor | BEKLENİYOR |
+| `widget.starbase.dominion.status.loading` | yükleniyor | YÜKLENİYOR |
+| `widget.starbase.federation.message.expired` | giriş süresi doldu · {product} kullanın | GİRİŞ SÜRESİ DOLDU · {product} KULLANIN |
+| `widget.starbase.empire.message.expired` | giriş geçersiz · {product} kullanın | GİRİŞ GEÇERSİZ · {product} KULLANIN |
+| `widget.starbase.republic.message.expired` | kimlik süresi doldu · {product} kullanın | KİMLİK SÜRESİ DOLDU · {product} KULLANIN |
+| `widget.starbase.dominion.message.expired` | giriş süresi doldu. {product} kullanın. | GİRİŞ SÜRESİ DOLDU. {product} KULLANIN. |
+| `widget.starbase.message.refused` | giriş reddedildi · {product}'da {command} çalıştırın | GİRİŞ REDDEDİLDİ · {product}'DA {command} ÇALIŞTIRIN |
+| `widget.starbase.republic.message.refused` | reddedildi · {product}'da {command} çalıştırın | REDDEDİLDİ · {product}'DA {command} ÇALIŞTIRIN |
+| `widget.starbase.dominion.message.refused` | reddedildi. {product}'da {command} çalıştırın. | REDDEDİLDİ. {product}'DA {command} ÇALIŞTIRIN. |
+| `widget.starbase.federation.message.no_login` | giriş gerekli · panoyu açın | GİRİŞ GEREKLİ · PANOYU AÇIN |
+| `widget.starbase.empire.message.no_login` | erişim verilmedi · panoyu açın | ERİŞİM VERİLMEDİ · PANOYU AÇIN |
+| `widget.starbase.republic.message.no_login` | kimlik ayarlanmadı · panoyu açın | KİMLİK AYARLANMADI · PANOYU AÇIN |
+| `widget.starbase.dominion.message.no_login` | giriş bulunamadı. panoyu açın. | GİRİŞ BULUNAMADI. PANOYU AÇIN. |
+| `widget.starbase.federation.message.offline` | bağlantı yok · yeniden deneniyor | BAĞLANTI YOK · YENİDEN DENENİYOR |
+| `widget.starbase.empire.message.offline` | ağ yok. son okuma gösteriliyor. | AĞ YOK. SON OKUMA GÖSTERİLİYOR. |
+| `widget.starbase.republic.message.offline` | hizmete ulaşılamıyor | HİZMETE ULAŞILAMIYOR |
+| `widget.starbase.dominion.message.offline` | ağ yok. yeniden deneniyor. | AĞ YOK. YENİDEN DENENİYOR. |
+| `widget.starbase.federation.severity.warning` | dikkat | DİKKAT |
+| `widget.starbase.empire.severity.warning` | yükseliyor | YÜKSELİYOR |
+| `widget.starbase.republic.severity.warning` | yüksek | YÜKSEK |
+| `widget.starbase.dominion.severity.warning` | dikkat | DİKKAT |
+| `widget.starbase.severity.critical` | kritik | KRİTİK |
+| `widget.starbase.federation.severity.critical` | alarm | ALARM |
+| `widget.starbase.empire.severity.critical` | tehlike | TEHLİKE |
+| `widget.starbase.limit.session` | oturum | OTURUM |
+| `widget.starbase.limit.weekly` | haftalık | HAFTALIK |
+| `widget.starbase.limit.scoped` | {name} haftalık | {name} HAFTALIK |
+| `widget.starbase.limit.scoped_short` | {name} 7g | {name} 7G |
+| `widget.starbase.limit.scoped_unnamed` | ayrı haftalık | AYRI HAFTALIK |
+| `widget.starbase.limit.scoped_unnamed_short` | ayrı 7g | AYRI 7G |
+| `widget.starbase.window.session` | 5s | 5S |
+| `widget.starbase.window.weekly` | 7g | 7G |
+| `widget.starbase.share.of` | {percent} pay | {percent} PAY |
+| `widget.starbase.resets.at` | bitiş {clock} | BİTİŞ {clock} |
+| `widget.starbase.resets.none` | bitiş -- | BİTİŞ -- |
+| `widget.starbase.cap.tag` | eşik {percent} | EŞİK {percent} |
+| `widget.starbase.guard.mark` | bekçi | BEKÇİ |
+| `widget.starbase.guard.hold` | mola | MOLA |
+| `widget.starbase.guard.hold_for` | mola {countdown} | MOLA {countdown} |
+| `widget.starbase.republic.guard.hold_for` | mola · {countdown} | MOLA · {countdown} |
+| `widget.starbase.guard.armed` | bekçi devrede | BEKÇİ DEVREDE |
+| `widget.starbase.guard.holding` | bekçi bekletiyor | BEKÇİ BEKLETİYOR |
+| `widget.starbase.guard.cap` | (eşik {percent}) | (EŞİK {percent}) |
+| `widget.starbase.guard.resumes` | devam {clock} | DEVAM {clock} |
+| `widget.starbase.guard.resumes_in` | devam {clock} ({countdown} sonra) | DEVAM {clock} ({countdown} SONRA) |
+| `widget.starbase.pace.ahead` | {points} puan, tempodan önde | {points} PUAN, TEMPODAN ÖNDE |
+| `widget.starbase.pace.on` | {points} puan, tempoda | {points} PUAN, TEMPODA |
+| `widget.starbase.pace.behind` | {points} puan, tempodan geride | {points} PUAN, TEMPODAN GERİDE |
+| `widget.starbase.pace.ahead_short` | {points} puan, önde | {points} PUAN, ÖNDE |
+| `widget.starbase.pace.behind_short` | {points} puan, geride | {points} PUAN, GERİDE |
+| `widget.starbase.pace.points` | {points} puan | {points} PUAN |
+| `widget.starbase.pace.none` | tempo -- | TEMPO -- |

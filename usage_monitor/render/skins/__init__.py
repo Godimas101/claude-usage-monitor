@@ -76,6 +76,24 @@ def face_donors(theme: Any, face_roles: Mapping[str, tuple[str, str]],
     return found
 
 
+def variant_faces(theme: Any, variant: Any, face_roles: Mapping[str, tuple[str, str | int]]) -> dict[str, Any]:
+    """The faces a variant is drawn in (#61), as Canvas.faces takes them: an engine.Face for each font key of
+    ``face_roles`` (a key -> (role, weight)), from themes.variant_face, with the faces that lend it letters and the
+    role's fallback families as its donors. A key whose family is found nowhere is left out: Canvas.font then reads the
+    key as a bundled file, as for any theme."""
+    from usage_monitor.render import engine
+
+    found: dict[str, Any] = {}
+    for font_key, (role, weight) in face_roles.items():
+        face = theme_registry.variant_face(theme, variant, role, weight)
+        if face is None:
+            continue
+        donors = [engine.Donor(str(lender.path), frozenset(letters), axes=lender.axes) for letters, lender in face.lenders]
+        donors += [engine.Donor(str(path)) for path in theme_registry.fallback_paths(theme, role, weight)]
+        found[font_key] = engine.Face(str(face.path), face.axes, tuple(donors), face.digit_cells)
+    return found
+
+
 def coerce_options(opts: RenderOptions | Mapping[str, Any] | None) -> RenderOptions:
     """Accept None, a RenderOptions, or a mapping with some of the option names."""
     if opts is None:
@@ -93,7 +111,7 @@ def coerce_options(opts: RenderOptions | Mapping[str, Any] | None) -> RenderOpti
 class Skin(Protocol):
     """What the host calls. Every method returns a PIL RGBA image with real alpha."""
 
-    def floating_size(self, theme: Any, model: WidgetModel, scale: float) -> tuple[int, int]: ...
+    def floating_size(self, theme: Any, model: WidgetModel, scale: float, variant: Any = None) -> tuple[int, int]: ...
 
     def render_floating(self, model: WidgetModel, theme: Any, variant: Any, scale: float,
                         opts: RenderOptions | Mapping[str, Any] | None = None) -> Image.Image: ...
@@ -123,6 +141,7 @@ SKIN_CLASSES: dict[str, tuple[str, str]] = {
     "nostromo": ("nostromo", "NostromoSkin"),
     "night_city": ("night_city", "NightCitySkin"),
     "gates": ("gates", "GatesSkin"),
+    "starbase": ("starbase", "StarbaseSkin"),
 }
 
 

@@ -1,7 +1,7 @@
 "use strict";
 /* The letter case a look's stylesheets give an element: text-transform as the browser's cascade decides it (#97, #98).
  *
- * A look's sheets (its theme sheet, motion.css and the three motion sheets, as index.html links them) are read rule by rule.
+ * A look's sheets (its theme sheet, motion.css and every theme's motion sheet, as index.html links them) are read rule by rule.
  * For an element, the author rules whose selectors match it (tests/mini_dom.js's matching, :root read as html) give their
  * text-transform by importance, specificity and order. Without one, a button, an input, a select or a textarea takes the
  * browser's own sheet's `text-transform: none` (Chromium's html.css), and any other element its parent's value (the property
@@ -16,8 +16,9 @@ const path = require("path");
 const DOM = require("./mini_dom.js");
 
 const AS_DRAWN_FALSE = new Set(["hover", "focus", "focus-visible", "focus-within", "active", "empty"]);  // never true of these texts as drawn
+// The motion sheets in index.html's order; tests/test_webui.py holds the list to the page's links, so a new theme's is not missed.
 const SHEETS = (theme) => ["themes/" + theme + ".css", "motion.css", "themes/nostromo.motion.css", "themes/night_city.motion.css",
-  "themes/gates.motion.css"];
+  "themes/gates.motion.css", "themes/starbase.motion.css"];
 // The elements the browser's own sheet resets to text-transform: none (they do not inherit their parent's case).
 const UA_RESET = new Set(["button", "input", "select", "textarea"]);
 

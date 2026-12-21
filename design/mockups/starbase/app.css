@@ -1,0 +1,91 @@
+/* The app's own page markup (nm-* and the charts' mon-*), drawn plainly from a variant's roles and face. It is the structure
+   the app's sheets share, so a rule a variant writes over it can move to webui/themes/starbase.css as it is.
+   A variant sets: --face (its family), --fx (a word for the font shorthand: normal, italic, condensed), --fw and --fwb (its
+   text and its bold weight), --ink (text on a lit plate), --focus (the focus ring), --gap (the grid's row and column gap). */
+.nm-pgrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap, 12px); align-items: stretch; }
+.nm-pgrid > .span-4 { grid-column: span 4; } .nm-pgrid > .span-6 { grid-column: span 6; }
+.nm-pgrid > .span-8 { grid-column: span 8; } .nm-pgrid > .span-12 { grid-column: 1 / -1; }
+:is(.nm-btn, .nm-seg button, .nm-chip, .nm-stat-k, .nm-kv span, .nm-toggle .lbl, .nm-row-set .t, .nm-toolbar-k, .nm-status, .nm-help > b, .nm-update-t b) { text-transform: uppercase; }
+
+/* buttons, the segmented control, focus */
+:is(.nm-btn, .nm-seg button) { height: 26px; padding: 0 12px; border: 1px solid var(--border-dim); background: var(--surface-alt); color: var(--text);
+  font: var(--fx) var(--fwb) 11px/1 var(--face); letter-spacing: .06em; white-space: nowrap; cursor: pointer; }
+:is(.nm-btn, .nm-seg button):is(:hover, .is-hover) { border-color: var(--text); color: var(--text-bright); }
+:is(.nm-btn, .nm-seg button):is(:active, .is-down) { background: var(--border-dim); color: var(--text-bright); }
+.nm-btn.solid, .nm-seg button.on { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+.nm-btn.solid:is(:hover, .is-hover) { background: var(--text-bright); border-color: var(--text-bright); color: var(--ink); }
+.nm-btn.solid:is(:active, .is-down) { background: var(--text); border-color: var(--text); color: var(--ink); }
+/* disabled: the frame dims, the words stay readable */
+:is(.nm-btn, .nm-btn.solid, .nm-seg button, .d-btn):disabled { background: transparent; border: 1px dashed var(--border-dim); color: var(--text-dim); cursor: default; }
+:is(.nm-btn, .nm-seg button, .nm-input, .nm-select, .d-btn, .d-accent button):is(:focus-visible, .is-focus),
+.nm-toggle.is-focus .box { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+:is(.d-btn, .d-accent button):is(:hover, .is-hover) { filter: brightness(1.08); } :is(.d-btn, .d-accent button):is(:active, .is-down) { filter: brightness(.75); }
+.nm-seg { display: inline-grid; grid-auto-flow: column; gap: 4px; }
+.c-head .nm-seg { order: 3; } .c-head .nm-seg button { height: 18px; padding: 0 8px; font-size: 10px; }
+.nm-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
+.nm-toolbar-k { font: var(--fx) var(--fwb) 11px/1 var(--face); letter-spacing: .06em; color: var(--text); }
+
+/* settings rows, inputs, toggles */
+.nm-set { display: flex; flex-direction: column; }
+.nm-row-set { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--track); }
+.nm-row-set .t { display: block; font: var(--fx) var(--fwb) 12px/1.2 var(--face); letter-spacing: .06em; color: var(--text); }
+.nm-row-set .d { display: block; width: auto; height: auto; overflow: visible; margin-top: 3px; background: none; font: var(--fx) var(--fw) 12px/1.4 var(--face); color: var(--text-dim); }
+.nm-input, .nm-select { height: 28px; padding: 0 8px; border: 1px solid var(--border-dim); border-radius: 0; background: var(--surface); color: var(--text-bright);
+  font: var(--fx) var(--fwb) 13px/1 var(--face); color-scheme: dark; }
+.nm-input { width: 88px; text-align: right; } .nm-input.is-text { width: 118px; text-align: left; } .nm-input.is-time { width: 118px; } .nm-select { width: 118px; }
+:is(.nm-input, .nm-select)[aria-invalid] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
+:is(.nm-input, .nm-select):disabled { border-style: dashed; color: var(--text-dim); opacity: 1; }
+.nm-toggle { display: inline-flex; align-items: center; gap: 8px; }
+.nm-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nm-toggle .box { position: relative; flex: none; width: 40px; height: 18px; border: 1px solid var(--border-dim); background: var(--surface); }
+.nm-toggle .box::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 10px; background: var(--text-dim); }
+.nm-toggle input:checked + .box { border-color: var(--accent); } .nm-toggle input:checked + .box::after { left: 21px; background: var(--accent); }
+.nm-toggle input:disabled + .box { border-style: dashed; } .nm-toggle input:disabled + .box::after { background: var(--border-dim); }
+.nm-toggle .lbl { min-width: 24px; font: var(--fx) var(--fwb) 11px/1 var(--face); color: var(--text-dim); } .nm-toggle input:checked ~ .lbl { color: var(--text); }
+
+/* chips, levels, table, key and value rows */
+.nm-chip { display: inline-block; padding: 0 8px; border: 1px solid var(--border-dim); font: var(--fx) var(--fwb) 11px/16px var(--face); letter-spacing: .06em; color: var(--text); white-space: nowrap; }
+.nm-chip.is-ok, .nm-chip[data-step="now"] { border-color: var(--ok); color: var(--ok); }
+.nm-chip.solid { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+.nm-chip.is-warn { background: var(--warn); border-color: var(--warn); color: var(--ink); } .nm-chip.is-crit { background: var(--alert); border-color: var(--alert); color: var(--ink); }
+.nm-chip[data-step="next"] { border-style: dashed; color: var(--text-dim); }
+.nm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .nm-actions + .nm-actions { margin-top: 8px; }
+.nm-tchip { display: inline-flex; align-items: stretch; border: 1px solid var(--border-dim); } .nm-tchip b { padding: 0 10px; font: var(--fx) var(--fwb) 14px/24px var(--face); color: var(--text-bright); }
+.nm-tchip button { width: 24px; border: 0; border-left: 1px solid var(--border-dim); background: transparent; color: var(--text-dim); font: var(--fx) var(--fwb) 14px/1 var(--face); }
+.nm-tchip button:is(:hover, .is-hover) { background: var(--text); color: var(--ink); }
+.nm-table { width: 100%; border-collapse: collapse; font: var(--fx) var(--fw) 12px/1.2 var(--face); color: var(--text); }
+.nm-table th { padding: 2px 6px 6px 0; border-bottom: 1px solid var(--border-dim); text-align: left; font: var(--fx) var(--fwb) 10px/1.2 var(--face); letter-spacing: .06em; color: var(--text-dim); white-space: nowrap; }
+.nm-table td { padding: 5px 6px 5px 0; border-bottom: 1px solid var(--track); white-space: nowrap; } .nm-table .r { text-align: right; padding-right: 0; }
+.nm-table .lead { font-weight: var(--fwb); } .nm-table td.v { font: var(--fx) var(--fwb) 14px/1 var(--face); color: var(--text-bright); }
+.nm-table .is-today td { background: var(--surface-alt); color: var(--text-bright); } .nm-table .is-today .lead { padding-left: 6px; box-shadow: inset 3px 0 0 var(--accent); }
+.nm-kv { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--track); font: var(--fx) var(--fw) 11px/1.2 var(--face); letter-spacing: .04em; color: var(--text-dim); }
+.nm-kv-grid + .nm-actions { margin-top: 10px; }
+.nm-kv b { font: var(--fx) var(--fwb) 12px/1.2 var(--face); color: var(--text-bright); }
+
+/* words: notes, stories, stats, states, the banner, progress, the sign-in help */
+:is(.nm-note, .nm-story, .nm-stat-s, .nm-status) { font: var(--fx) var(--fw) 12px/1.45 var(--face); color: var(--text-dim); }
+.nm-note { margin-top: 8px; } .nm-story { margin: 6px 0; } .nm-status { font-size: 11px; letter-spacing: .04em; }
+.nm-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; } .nm-stat.is-wide { grid-column: 1 / -1; }
+.nm-stat-k { font: var(--fx) var(--fwb) 10px/1.3 var(--face); letter-spacing: .08em; color: var(--text-dim); }
+.nm-stat-v { font: var(--fx) var(--fwb) 20px/1.2 var(--face); color: var(--text-bright); } .nm-stat-v.is-big { font-size: 26px; } .nm-stat-v.is-text { font-size: 18px; }
+.nm-callout { padding: 8px 12px; margin-bottom: 8px; border: 1px solid var(--border-dim); border-left-width: 4px; background: var(--surface-alt); font: var(--fx) var(--fw) 12px/1.5 var(--face); color: var(--text); }
+.nm-callout b { color: var(--text-bright); font-weight: var(--fwb); } .nm-callout.is-warn { border-left-color: var(--warn); } .nm-callout.is-warn b { color: var(--warn); }
+:is(.nm-error, .nm-err) { margin: 8px 0; padding: 7px 10px; border: 1px solid var(--alert); font: var(--fx) var(--fwb) 12px/1.4 var(--face); color: var(--text-bright); }
+.nm-err { border-style: dashed; } .nm-err::before { content: "! "; color: var(--alert); }
+.nm-update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 9px 12px; border: 1px solid var(--accent); border-left-width: 8px; background: var(--surface-alt); }
+.nm-update-t { flex: 1 1 320px; display: flex; flex-direction: column; gap: 3px; font: var(--fx) var(--fw) 12px/1.4 var(--face); color: var(--text-dim); } .nm-update-t b { font-weight: var(--fwb); letter-spacing: .06em; color: var(--text-bright); }
+.nm-verdict { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; } .nm-uprog + .nm-uprog { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--track); }
+.nm-cells { display: flex; gap: 2px; height: 10px; } .nm-cells i { flex: 1; background: var(--track); } .nm-cells i.on { background: var(--ok); }
+.nm-cells i.part { background: linear-gradient(90deg, var(--ok) var(--f, 0%), var(--track) var(--f, 0%)); }
+.nm-help { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--stale); font: var(--fx) var(--fw) 12px/1.5 var(--face); color: var(--text); }
+.nm-help > b { font: var(--fx) var(--fwb) 12px/1.3 var(--face); letter-spacing: .08em; color: var(--text-bright); }
+.nm-help code { padding: 1px 4px; background: var(--surface-alt); color: var(--text-bright); font: 400 12px/1.5 "IBM Plex Mono", monospace; } .nm-cmd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* charts: the rules charts.js puts first in <head> */
+.board, .dash.is-page { --chart-mark: var(--accent); --chart-hot: var(--text-bright); --chart-track: var(--track); --chart-text: var(--text-dim); }
+.mon-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.mon-t { font: var(--fx) var(--fw) 11px/1 var(--face); fill: var(--chart-text); letter-spacing: .04em; } .mon-t.is-strong { fill: var(--text); } .mon-t.is-mid { text-anchor: middle; } .mon-t.is-end { text-anchor: end; }
+.mon-track, .mon-cell.mon-l0 { fill: var(--chart-track); } .mon-mark, .mon-cell { fill: var(--chart-mark); } .mon-hot { fill: var(--chart-hot); }
+.mon-now { stroke: var(--chart-hot); stroke-width: 1; stroke-dasharray: 2 2; }
+.mon-l1 { fill-opacity: .3; } .mon-l2 { fill-opacity: .52; } .mon-l3 { fill-opacity: .76; } .mon-cell.is-today { stroke: var(--chart-hot); stroke-width: 1.5; }

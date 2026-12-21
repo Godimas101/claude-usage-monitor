@@ -1720,7 +1720,8 @@ class GatesSkin:
 
     theme_id = "gates"
 
-    def floating_size(self, theme: Any, model: WidgetModel, scale: float) -> tuple[int, int]:
+    def floating_size(self, theme: Any, model: WidgetModel, scale: float, variant: Any = None) -> tuple[int, int]:
+        # Every accent and mode has the same size, so the variant is not read
         return _frame_size(_card_height(2 + len(_scoped_rows(model))), scale)
 
     def render_floating(self, model: WidgetModel, theme: Any, variant: Any, scale: float = 1.0,

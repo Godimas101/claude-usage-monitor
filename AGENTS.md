@@ -67,6 +67,10 @@ Windows' own animation switch. A new effect that does not is a bug.
 - **Night City**: Blackwall (default), Relic, Edgerun, Mox; chamfered frames, RAM-meter tray icon.
 - **Gates**: Fluent surfaces; accents (system by default) in light, dark or system mode; Windows
   fonts, never bundled.
+- **Starbase**: four variants, each a look of its own: Federation (default), Empire, Republic and
+  Dominion. Dark only, a typeface per variant. Its skin is a package (`render/skins/starbase/`: one
+  module per look, `common.py` what they share), drawn by `design/mockups/starbase/DESIGN_NOTES.md`;
+  its dashboard sheet is still to come (#66), so the page shows Nostromo's sheet in its colours.
 
 ## Branches and releases
 

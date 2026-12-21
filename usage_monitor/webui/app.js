@@ -37,6 +37,10 @@
  *             Its words, the header's and the sidebar's are the catalog's (#98: shell.*, header.*, nav.*), in natural case: a
  *             theme sets them in capitals with text-transform. Gates has words of its own (page.gates.*) where it says
  *             something else ("Connecting" for ACQUIRING). The product's name is written in the shell and kept as it is.
+ *             #uplink carries data-status (live stale offline paused rate_limited no_credentials loading; the page's lost
+ *             link is offline) in every look. Starbase (#66) says the widget's status word in #uplink-text, in the variant's
+ *             words (widget.starbase.*), and marks the usage guard: #screen[data-guard=armed|holding] and span#guard-mark
+ *             after #data-age, its words as its own text (GUARD; HOLD and the time left), there only while the guard is on.
  * Page        .nm-head > h1.nm-h1 (+ .nm-cur) + p.nm-sub, the catalog's heading.<page>.*, each the element's own text (a
  *             theme's entrance types it), lang="en" on the element while it is English on another language's page;
  *             .nm-msg is a status banner (role=status);
@@ -75,7 +79,10 @@
  *             + p.nm-status[role=status] (what a check found). A code is a command the user types; it keeps its case.
  * Card        section.nm-card[data-card=<key>][.wide|.span-N][.is-warn|.is-crit|.is-real] > .nm-card-in > .nm-card-t
  *             (.nm-tag | h2.nm-ttl, and .nm-meta-t; on a warned card .nm-sr.nm-sev, the severity chip's word outside English
- *             while it is English: sevWord) + the body. .is-real marks the one card of real money.
+ *             while it is English: sevWord) + the body. .is-real marks the one card of real money. A limit's card is
+ *             [data-card^="limit-"] (limit-session, limit-weekly, limit-scoped[-<n>], limit-none), and [data-limit] once it has
+ *             a reading. In Starbase a warned or critical limit card's title is followed by span.nm-sev (no .nm-sr), the
+ *             widget's severity word in the variant's words (#66).
  * Values      .nm-big (sizes .h .m .s), .nm-big-row, .nm-row2 (.is-base), .nm-facts, .nm-chip (.solid
  *             .is-ok .is-warn .is-crit; [data-tone=ok|warn|alert|acc|neutral]), .nm-verdict, .nm-note, .nm-disc (a disclaimer), .nm-lede,
  *             .nm-story (a sentence), .nm-kv-grid (.is-one) > .nm-kv > span + b, .nm-kpi (.is-row) > .nm-kl,
@@ -113,7 +120,10 @@
  * States      .nm-empty, .nm-error, .nm-pending, .nm-callout (.is-warn: a boxed note; with data-pending it keeps its room and shows
  *             nothing, so a note that is there before and after its report does not move the card).
  * Overview    .nm-cost > .nm-cost-l (.nm-hero, .nm-plan, .nm-tiles > .nm-tile > small + .nm-big) + .nm-cost-r
- *             (.nm-chart-t, .nm-chart > the daily chart host .nm-daily). The figure in .nm-hero is
+ *             (.nm-chart-t, .nm-chart > the daily chart host .nm-daily, whose --chart-daily-h and --chart-daily-gutter, in
+ *             px, set the chart's height and its right gutter: 132 and 68 by default, a gutter of 0 drops the average's
+ *             label). In Starbase a limit card's figure and the cache card's percents hold their sign as .nm-big > small
+ *             (#66). The figure in .nm-hero is
  *             .nm-big.h with style="--n:<characters>", its length, so a theme can size it to the column
  *             (Nostromo does, with a container query) and let the .nm-plan text wrap beside it. Outside English a
  *             theme may move .nm-plan under the figure when it does not fit beside it, and the second .nm-tile
@@ -1341,6 +1351,18 @@
     return document.documentElement.getAttribute("data-theme") === "gates";
   }
 
+  /* The page's Starbase variant (#66), "" in any other look: the server writes data-theme and data-variant into the first
+   * paint, applyTheme on a change. A variant the page does not know reads as the default, federation. */
+  var STARBASE_VARIANTS = ["federation", "empire", "republic", "dominion"];
+  function starbaseLook() {
+    var root = document.documentElement;
+    if (root.getAttribute("data-theme") !== "starbase") {
+      return "";
+    }
+    var variant = root.getAttribute("data-variant");
+    return STARBASE_VARIANTS.indexOf(variant) >= 0 ? variant : STARBASE_VARIANTS[0];
+  }
+
   /* #101: the case of the text the page writes in code. Gates shows it as written: the formats' natural case (English's names
    * as "Wed", "Oct"), the catalog's words as stored, names as given. The other looks write the page's capitals, as before.
    * Attributes (aria-label, title, a chart item's label) keep the page's capitals in every look (FMT, FMT.upper; an attr
@@ -1428,6 +1450,88 @@
   /* The health box's link row: "Live" for a live link (Gates' own word is the header's), else the header's words. */
   function healthLinkLine(code) {
     return code === "live" && !gatesLook() ? tLine("nav.health.live") : linkLine(code);
+  }
+
+  // Starbase's words on the page (#66): the widget's own, as its skin picks them (render/skins/starbase/common.py, Words):
+  // widget.starbase.<variant>.<group>.<name> where the variant says it its own way, else the shared
+  // widget.starbase.<group>.<name> (the "" entry). In capitals in every language, as the catalog stores them. One literal key
+  // a line (the UPDATE_REFUSED pattern), so the catalog check reads them all; tests/test_webui.py holds the table to en.json.
+  var STARBASE_WORDS = {
+    "status.live": {
+      federation: function () { return tLine("widget.starbase.federation.status.live"); },
+      empire: function () { return tLine("widget.starbase.empire.status.live"); },
+      republic: function () { return tLine("widget.starbase.republic.status.live"); },
+      dominion: function () { return tLine("widget.starbase.dominion.status.live"); }
+    },
+    "status.stale": {
+      "": function () { return tLine("widget.starbase.status.stale"); }
+    },
+    "status.offline": {
+      "": function () { return tLine("widget.starbase.status.offline"); },
+      federation: function () { return tLine("widget.starbase.federation.status.offline"); }
+    },
+    "status.paused": {
+      "": function () { return tLine("widget.starbase.status.paused"); },
+      republic: function () { return tLine("widget.starbase.republic.status.paused"); }
+    },
+    "status.rate_limited": {
+      "": function () { return tLine("widget.starbase.status.rate_limited"); },
+      federation: function () { return tLine("widget.starbase.federation.status.rate_limited"); },
+      republic: function () { return tLine("widget.starbase.republic.status.rate_limited"); }
+    },
+    "status.no_credentials": {
+      federation: function () { return tLine("widget.starbase.federation.status.no_credentials"); },
+      empire: function () { return tLine("widget.starbase.empire.status.no_credentials"); },
+      republic: function () { return tLine("widget.starbase.republic.status.no_credentials"); },
+      dominion: function () { return tLine("widget.starbase.dominion.status.no_credentials"); }
+    },
+    "status.loading": {
+      "": function () { return tLine("widget.starbase.status.loading"); },
+      republic: function () { return tLine("widget.starbase.republic.status.loading"); },
+      dominion: function () { return tLine("widget.starbase.dominion.status.loading"); }
+    },
+    "severity.warning": {
+      federation: function () { return tLine("widget.starbase.federation.severity.warning"); },
+      empire: function () { return tLine("widget.starbase.empire.severity.warning"); },
+      republic: function () { return tLine("widget.starbase.republic.severity.warning"); },
+      dominion: function () { return tLine("widget.starbase.dominion.severity.warning"); }
+    },
+    "severity.critical": {
+      "": function () { return tLine("widget.starbase.severity.critical"); },
+      federation: function () { return tLine("widget.starbase.federation.severity.critical"); },
+      empire: function () { return tLine("widget.starbase.empire.severity.critical"); }
+    },
+    "guard.mark": {
+      "": function () { return tLine("widget.starbase.guard.mark"); }
+    },
+    "guard.hold": {
+      "": function () { return tLine("widget.starbase.guard.hold"); }
+    },
+    "guard.hold_for": {
+      "": function (countdown) { return tLine("widget.starbase.guard.hold_for", { countdown: countdown }); },
+      republic: function (countdown) { return tLine("widget.starbase.republic.guard.hold_for", { countdown: countdown }); }
+    }
+  };
+
+  /* A Starbase word (a line, as tLine gives it) in the page's variant: its own where the table has one, else the shared one.
+   * value fills the one placeholder a word may have (guard.hold_for's countdown). */
+  function starbaseWord(name, value) {
+    var words = STARBASE_WORDS[name];
+    var own = Object.prototype.hasOwnProperty.call(words, starbaseLook()) ? words[starbaseLook()] : null;
+    return (own || words[""])(value);
+  }
+
+  /* The link's state as the header's #uplink says it in data-status, in every look (nothing in the three shipped looks styles
+   * it; a Starbase variant draws its lamp by it, DESIGN_NOTES 2.7): the monitor's status code (STATUS), the page's own "lost"
+   * (its link to the monitor gone) as offline, and a code the page does not know as loading, as linkLine reads it. */
+  function linkStatus(code) {
+    return code === "lost" ? "offline" : Object.prototype.hasOwnProperty.call(STATUS, code) ? code : "loading";
+  }
+
+  /* The header's link words: in Starbase the widget's status word in the variant's words (the health box keeps its own row
+   * words, healthLinkLine, and the status line its heading, linkLine); in every other look linkLine's. */
+  function headerLinkLine(code) {
+    return starbaseLook() ? starbaseWord("status." + linkStatus(code)) : linkLine(code);
   }
 
   /* The header's data age (an age from fmtAge, or null): "Data age 12 s", or in Gates "Updated 12 s ago". The unit is the
@@ -2165,6 +2269,28 @@
     return word && word.lang !== I18N.language ? '<span class="nm-sr nm-sev"' + lineLangAttr(word.lang) + ">" + esc(word.text) + "</span>" : "";
   }
 
+  /* A limit card's severity word in Starbase (#66; DESIGN_NOTES 2.6, 2.13): the widget's word for a warned or critical limit
+   * (widget.starbase.<variant>.severity.warning or .critical, else the shared one), shown, so it is .nm-sev without .nm-sr. The
+   * card's title row holds it right after the title, where each variant draws it; nothing for a limit at its normal level, or
+   * in any other look (their words stay where limitCard and pacingCard put sevWord's). It is the card's own text, read in its
+   * place after the title, so it is not in the card's name too (cardName says the meta and the pace chip outside English). */
+  function starbaseSevWord(limit) {
+    if (!starbaseLook()) {
+      return "";
+    }
+    var severity = severityOf(limit);
+    var word = severity === "critical" ? starbaseWord("severity.critical") : severity === "warning" ? starbaseWord("severity.warning") : null;
+    return word ? '<span class="nm-sev"' + lineAttrs(word) + ">" + esc(word.text) + "</span>" : "";
+  }
+
+  /* The markup of a figure that is a percent as the locale writes it ("27%", "27 %", Turkish "%27", "--" for none). In Starbase
+   * its sign is an element of its own, <small>%</small>, where the locale puts it and with the locale's space left as it is,
+   * so a variant can set it smaller and in a colour of its own (#66); its text is the same. Every other look: the text alone. */
+  function pctHtml(text) {
+    var html = esc(text);
+    return starbaseLook() ? html.replace("%", "<small>%</small>") : html;
+  }
+
   /* The name (aria-label) of an Overview card with a meta: the card's own name, and outside English the meta's whole text with
    * it (overview.card.name), and a limit card's chip word (overview.card.name_chip), which no look cuts since #117. English keeps
    * the card's own name. */
@@ -2205,12 +2331,13 @@
     var diff = p.diff === null ? tLine("limit.diff.no_reset") : PACE_DIFF[chip.code](pacePoints(p.diff));
     var pace = tLine("limit.pace.line", { used: fmtPct(pct), elapsed: p.elapsed === null ? "--" : fmtPct(p.elapsed * 100) });
     var pending = tLine("limit.forecast.more_readings");
+    var starbase = starbaseLook();
     return '<section class="nm-card' + (opts.wide ? " wide" : "") + sevClass(limit) + '" data-limit="' + esc(limit.kind) + '"' +
       (I18N.language !== "en" ? ' aria-label="' + esc(cardName(limitTag(limit, true).text, opts.meta, chip)) + '"' : "") + ">" +
       '<div class="nm-card-in">' +
-      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + '</span><span class="nm-meta-t"' + metaAttrs(opts.meta) + ">" +
-      esc(lineText(opts.meta) || "") + "</span>" + sevWord(sevClass(limit)) + "</div>" +
-      '<div class="nm-row2"><div class="nm-big">' + esc(fmtPct(pct)) + '</div><div class="nm-facts">' + facts.join("") + "</div></div>" +
+      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit) + '<span class="nm-meta-t"' + metaAttrs(opts.meta) + ">" +
+      esc(lineText(opts.meta) || "") + "</span>" + (starbase ? "" : sevWord(sevClass(limit))) + "</div>" +
+      '<div class="nm-row2"><div class="nm-big">' + pctHtml(fmtPct(pct)) + '</div><div class="nm-facts">' + facts.join("") + "</div></div>" +
       remainHTML(p) +
       '<div class="nm-pace"><span' + lineAttrs(pace) + ">" + esc(pace.text) + "</span><b" + lineAttrs(diff) + ">" + esc(diff.text) + "</b>" +
       (opts.fcPending ? '<span class="fc" data-pending=""' + lineAttrs(pending) + ">" + esc(pending.text) + "</span>" : opts.fc ? '<span class="fc">' + opts.fc + "</span>" : "") + "</div>" +
@@ -2293,11 +2420,13 @@
   /* A chart that is drawn after the page is in the DOM, at the width of the place it sits in.
    * build(width) returns the SVG; key is whatever the picture depends on (it decides when to redraw). The id is the card's
    * key and the chart's number in it, so the same card has the same markup on every render and is not replaced for nothing.
-   * pending marks a chart drawn from placeholder data (its frame and nothing else; see the placeholder rules above). */
-  function chartHost(build, key, cls, pending) {
+   * pending marks a chart drawn from placeholder data (its frame and nothing else; see the placeholder rules above). sizes
+   * (optional) names what the chart takes from its host, { name: [custom property, default px] }: build(width, sizes) gets
+   * each as chartSizes reads it there. */
+  function chartHost(build, key, cls, pending, sizes) {
     var id = S.chartCard + ":" + (++S.chartN);
     var digest = hashText(JSON.stringify(key));
-    S.nextCharts[id] = { build: build, digest: digest };
+    S.nextCharts[id] = { build: build, digest: digest, sizes: sizes || null };
     return '<div class="nm-chart-host' + (cls ? " " + cls : "") + '" data-chart="' + esc(id) + '" data-d="' + digest + '"' + (pending ? ' data-pending=""' : "") + "></div>";
   }
 
@@ -2317,12 +2446,13 @@
       if (!spec || width < 40) {
         continue;
       }
-      var key = width + "|" + spec.digest + "|" + (pips ? "p" : "s");
+      var sizes = chartSizes(host, spec.sizes);
+      var key = width + "|" + spec.digest + "|" + (pips ? "p" : "s") + sizes.key;
       if (host.__built === key && !fontsCame) {
         continue;
       }
       try {
-        var drawn = spec.build(width);
+        var drawn = spec.build(width, sizes.values);
         if (host.__built !== key || host.__drawn !== drawn) {
           host.innerHTML = drawn;
         }
@@ -2337,6 +2467,30 @@
         }
       }
     }
+  }
+
+  /* What a chart takes from its host (chartHost's sizes): each custom property as the host's computed style has it, the way
+   * charts.js reads --chart-pips from the page, a plain length in px ("180px" or "180"); one a look does not set, or that is
+   * not a length of 0 or more, is the chart's default (and so is each without a host). key says them all, so a chart whose sizes
+   * change (a variant's sheet, a window that crosses a width the sheet sizes by) is drawn again. */
+  function chartSizes(host, sizes) {
+    var out = { values: {}, key: "" };
+    if (!sizes) {
+      return out;
+    }
+    var style = null;
+    try {
+      style = host ? window.getComputedStyle(host) : null;
+    } catch (e) {
+      style = null;
+    }
+    Object.keys(sizes).forEach(function (name) {
+      var raw = style ? String(style.getPropertyValue(sizes[name][0]) || "").trim() : "";
+      var px = /^\d+(?:\.\d+)?(?:px)?$/.test(raw) ? parseFloat(raw) : NaN;
+      out.values[name] = isFinite(px) ? px : sizes[name][1];
+      out.key += "|" + out.values[name];
+    });
+    return out;
   }
 
   /* The line under the heading when the link is not live. No sign-in and an expired one are the two states only the user can fix,
@@ -3125,6 +3279,10 @@
     return t("format.span", { start: lookUpper(lookFmt().monthDay(new Date(a))), end: lookUpper(lookFmt().monthDay(new Date(b))) });
   }
 
+  /* The daily chart's height and right gutter (the average's label room), in px: a look may set each on the chart's host,
+   * .nm-daily (#66: --chart-daily-h, --chart-daily-gutter), else these. chartSizes reads them. */
+  var DAILY_SIZES = { height: ["--chart-daily-h", 132], gutter: ["--chart-daily-gutter", 68] };
+
   /* The last 30 days of cost as columns (one pip is a round dollar amount), with the average as a dashed line. */
   function dailyChart(cycleStart) {
     var he = statEntry("history");
@@ -3159,13 +3317,16 @@
     });
     var avgText = avg >= 1000 ? fmtUsdShort(avg) : avg < 10 ? fmtUsd(avg) :
       FMT.english ? "$" + Math.round(avg) : FMT.usd(String(Math.round(avg)));
-    var host = chartHost(function (w) {
+    // its height and right gutter are the host's (DAILY_SIZES); with no gutter the average's line runs the chart's width and
+    // its label is left out (the chart's name says the average)
+    var host = chartHost(function (w, size) {
+      size = size || chartSizes(null, DAILY_SIZES).values;
       return CHARTS.columns(costs, {
-        width: w, height: 132, gutterRight: 68, step: step, labels: labels, tips: tips, current: days.length - 1,
-        avg: { value: avg, label: tUpper("overview.daily.avg", { amount: avgText }) },
+        width: w, height: size.height, gutterRight: size.gutter, step: step, labels: labels, tips: tips, current: days.length - 1,
+        avg: { value: avg, label: size.gutter > 0 ? tUpper("overview.daily.avg", { amount: avgText }) : "" },
         label: tPlural("overview.daily.label", DAILY_DAYS, { count: fmtInt(DAILY_DAYS), amount: fmtUsd(avg) })
       });
-    }, [he.digest, pipsOn, cycleStart], "nm-daily", waiting);
+    }, [he.digest, pipsOn, cycleStart], "nm-daily", waiting, DAILY_SIZES);
     return '<div class="nm-card-t nm-chart-t"><span class="nm-ttl"' + lineAttrs(title) + ">" + esc(title.text) + '</span><span class="nm-meta-t"' + (waiting ? ' data-pending=""' : "") +
       metaAttrs(meta) + ">" + esc(meta.text) + "</span></div>" +
       '<div class="nm-chart">' + host + "</div>";
@@ -3216,9 +3377,9 @@
     var meta = n.loaded ? tLine("overview.efficiency.cycle") : tLine("overview.efficiency.month");
     return '<section class="nm-card" id="efficiency" aria-label="' + esc(cardName(t("overview.efficiency.label"), meta)) + '" data-card="efficiency"><div class="nm-card-in">' +
       '<div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + ">" + esc(title.text) + '</h2><span class="nm-meta-t"' + metaAttrs(meta) + ">" + esc(meta.text) + "</span></div>" +
-      '<div class="nm-kpi"><div class="nm-kl">' + tHtml("overview.efficiency.hit") + '</div><div class="nm-big m">' + esc(hit === null ? "--" : FMT.percent(hit.toFixed(1))) +
+      '<div class="nm-kpi"><div class="nm-kl">' + tHtml("overview.efficiency.hit") + '</div><div class="nm-big m">' + pctHtml(hit === null ? "--" : FMT.percent(hit.toFixed(1))) +
       '</div><div class="nm-cells" aria-hidden="true">' + cellsHTML(20, hit || 0) + "</div></div>" +
-      '<div class="nm-kpi"><div class="nm-kl">' + tHtml("overview.efficiency.thinking") + '</div><div class="nm-big m">' + esc(thinking === null ? "--" : fmtPct(thinking)) +
+      '<div class="nm-kpi"><div class="nm-kl">' + tHtml("overview.efficiency.thinking") + '</div><div class="nm-big m">' + pctHtml(thinking === null ? "--" : fmtPct(thinking)) +
       '</div><div class="nm-cells" aria-hidden="true">' + cellsHTML(20, thinking || 0) + "</div></div>" +
       '<div class="nm-kpi is-row"><div class="nm-kl">' + tHtml("overview.efficiency.saved") + '</div><div class="nm-big s" title="' + esc(t("overview.efficiency.saved_title")) + '">' +
       esc(fmtUsdShort(n.saved)) + "</div></div>" +
@@ -3632,13 +3793,14 @@
       chart = '<p class="nm-empty">' + tHtml("limits.chart.no_data") + "</p>";
     }
     var hold = waiting ? ' data-pending=""' : "";
-    var body = '<div class="nm-big-row"><div class="nm-big">' + esc(fmtPct(pct)) + '</div><div class="nm-verdict">' +
+    var starbase = starbaseLook();
+    var body = '<div class="nm-big-row"><div class="nm-big">' + pctHtml(fmtPct(pct)) + '</div><div class="nm-verdict">' +
       (said.chip ? '<span class="nm-chip solid' + said.tone + '" data-tone="' + said.toneId + '"' + hold + lineLangAttr(said.chipLang) + ">" + esc(said.chip) + "</span>" : "") + "</div></div>" +
       '<p class="nm-story"' + hold + lineLangAttr(said.lang) + ">" + esc(said.text) + "</p>" +
       (elapsed === null ? "" : meterHTML(elapsed, pct)) + chart + limitFacts(limit, blk, kind, p, waiting);
     return '<section class="nm-card span-6' + sevClass(limit) + '" data-limit="' + esc(limit.kind) + '" aria-label="' + esc(limitTag(limit, true).text) + '"><div class="nm-card-in">' +
-      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + '</span><span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) + "</span>" +
-      sevWord(sevClass(limit)) + "</div>" + body + "</div></section>";
+      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit) + '<span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) + "</span>" +
+      (starbase ? "" : sevWord(sevClass(limit))) + "</div>" + body + "</div></section>";
   }
 
   /* The credits card's body. pending is the placeholder, the shape of the common case (credits off). */
@@ -4895,7 +5057,8 @@
    * shows what is left and never reverts by itself: Keep, Revert and Esc are the person's. */
   var TRIAL_PHASES = ["showing", "counting"];
   var FOCUS_WAIT_MS = 1000;            // the longest the page waits for allow_focus's answer before it goes on
-  var TRIAL_OVERLAYS = "#boot.is-on, .g-boot.is-on, .nc-boot.is-on";    // each look's opening overlay while it is drawn
+  // each look's opening overlay while it is drawn; Starbase's is in the page only then (starbase.js takes it out once faded)
+  var TRIAL_OVERLAYS = "#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot";
   var TRIAL_OVERLAY_MS = 1500;         // the longest the prompt waits for that overlay to leave once the opening ended
   var TRIAL = { id: null, el: null, view: null, answered: null, asking: false, left: null, at: 0, seconds: null, zero: false, timer: 0,
     overlay: null, overlayLate: false };
@@ -4920,8 +5083,8 @@
   }
 
   /* An opening's overlay still drawn. Each look's leaves after its opening ended (mon:boot-done): nostromo's tube collapses
-   * for 700 ms, gates' screen fades for 373, night_city's collapses for 240; it sits above the prompt. Past
-   * TRIAL_OVERLAY_MS (overlayLate) one that never went counts as gone, so the prompt cannot wait for ever. */
+   * for 700 ms, gates' screen fades for 373, night_city's collapses for 240, starbase's fades for 300; it sits above the
+   * prompt. Past TRIAL_OVERLAY_MS (overlayLate) one that never went counts as gone, so the prompt cannot wait for ever. */
   function trialOverlayUp() {
     return !TRIAL.overlayLate && Array.prototype.some.call(document.querySelectorAll(TRIAL_OVERLAYS), function (el) {
       return !el.hidden;
@@ -5979,6 +6142,9 @@
     nostromo: function () { return tHtmlLine("settings.theme.tagline.nostromo"); },
     night_city: function (v) { return tHtmlLine("settings.theme.tagline.night_city", { edgerun: v.edgerun, blackwall: v.blackwall }); },
     gates: function () { return tHtmlLine("settings.theme.tagline.gates"); },
+    starbase: function (v) {
+      return tHtmlLine("settings.theme.tagline.starbase", { federation: v.federation, empire: v.empire, republic: v.republic, dominion: v.dominion });
+    },
     overseer: function () { return tHtmlLine("settings.theme.tagline.overseer"); }
   };
 
@@ -6351,6 +6517,7 @@
   var BUNDLED_FONTS = [
     { theme: "Nostromo", families: ["Michroma", "IBM Plex Mono", "VT323"] },
     { theme: "Night City", families: ["Chakra Petch", "Rajdhani", "Share Tech Mono"] },
+    { theme: "Starbase", families: ["Antonio", "Kufam", "Oxanium", "Titillium Web", "Martian Mono", "IBM Plex Mono"] },
     { theme: "Overseer", families: ["Azeret Mono", "IBM Plex Sans Condensed"] }
   ];
   var FONT_LICENCE = "SIL Open Font License 1.1";  // the fonts' licence: a name, as written
@@ -7810,9 +7977,11 @@
     var linkDown = S.linkOk === false;
     var up = document.getElementById("uplink");
     var dot = document.getElementById("uplink-dot");
-    writeLine(document.getElementById("uplink-text"), linkLine(linkDown ? "lost" : s ? s.status : "loading"));
+    var code = linkDown ? "lost" : s ? s.status : "loading";
+    writeLine(document.getElementById("uplink-text"), headerLinkLine(code));
     if (up) {
       up.className = "nm-uplink" + (linkDown || !info.ok ? " is-down" : "");
+      up.setAttribute("data-status", linkStatus(code));
     }
     if (dot) {
       dot.className = "nm-alive" + (linkDown || !info.ok ? " is-off" : "");
@@ -7821,6 +7990,7 @@
     if (screen) {
       screen.classList.toggle("is-stale", linkDown || stale && s.status !== "paused");
     }
+    renderGuardMark();
     renderAge();
     renderHealth();
     var refresh = document.getElementById("refresh");
@@ -7846,10 +8016,83 @@
 
   /* The header before the monitor has answered: the shell's own words, in the look's (Gates' own from here: init runs this
    * before any state; the served shell holds the shell's words, header.link.loading and header.age_none, until then). Only
-   * the words: the link's mark stays as the shell has it until a state or a failed poll says how the link is. */
+   * the words, and the state they say (#uplink's data-status): the link's mark stays as the shell has it until a state or a
+   * failed poll says how the link is. */
   function renderFirstChrome() {
-    writeLine(document.getElementById("uplink-text"), linkLine("loading"));
+    writeLine(document.getElementById("uplink-text"), headerLinkLine("loading"));
+    var up = document.getElementById("uplink");
+    if (up) {
+      up.setAttribute("data-status", linkStatus("loading"));
+    }
     renderAge();
+  }
+
+  /* The usage guard in Starbase's header (#66; DESIGN_NOTES 2.8): "armed" or "holding" from the state's guard block, which
+   * /api/state carries (the page asks nothing more for it), or "" while it is off, missing or there is no usage reading (the
+   * widgets show no guard then either: render/model.py's _guard_mark). */
+  function guardHeadState() {
+    var s = st();
+    var guard = s && s.guard && typeof s.guard === "object" ? s.guard : null;
+    var state = guard && (guard.state === "armed" || guard.state === "holding") ? guard.state : "";
+    return state && s.usage ? state : "";
+  }
+
+  /* The time left until the guard resumes as the widgets write it (render/model.py's format_countdown): "2D 3H", "2H 14M",
+   * "9M", "<1M" in English and the pseudo-locale; elsewhere CLDR's narrow units in the language's capitals ("2J 3H"). */
+  function countdownWords(ms) {
+    var minutes = Math.max(0, Math.floor(ms / 60000));
+    var days = Math.floor(minutes / 1440), hours = Math.floor((minutes % 1440) / 60), mins = minutes % 60;
+    var parts = minutes < 1 ? [] : days ? [[days, "d"], [hours, "h"]] : hours ? [[hours, "h"], [mins, "m"]] : [[mins, "m"]];
+    parts = parts.filter(function (part, i) { return i === 0 || part[0] > 0; });      // no zero tail: "2H", "1D"
+    if (FMT.english) {
+      return parts.length ? parts.map(function (part) { return part[0] + FMT.upper(part[1], "en"); }).join(" ") : "<1M";
+    }
+    return FMT.upper(parts.length ? FMT.duration(parts) : "<" + FMT.duration([[1, "m"]]));
+  }
+
+  /* The guard's words in Starbase's header: GUARD while armed, HOLD and the time left while it holds (HOLD alone when the
+   * guard knows no resume time), in the variant's words. */
+  function guardHeadLine(state) {
+    if (state !== "holding") {
+      return starbaseWord("guard.mark");
+    }
+    var resume = parseTime(st().guard.resume_at);
+    return resume === null ? starbaseWord("guard.hold") : starbaseWord("guard.hold_for", countdownWords(resume - Date.now()));
+  }
+
+  /* Starbase's guard hooks (#66): #screen's data-guard ("armed" or "holding", none while the guard is off) and #guard-mark,
+   * a span after the data age that holds the guard's words as its own text (so they are translated and read aloud), there
+   * only while the guard is armed or holding. In every other look there is neither. Each render and each tick (the time left
+   * moves); an unchanged line is not written again. */
+  function renderGuardMark() {
+    var state = starbaseLook() ? guardHeadState() : "";
+    var screen = document.getElementById("screen");
+    if (screen && state) {
+      screen.setAttribute("data-guard", state);
+    } else if (screen && screen.getAttribute("data-guard") !== null) {
+      screen.removeAttribute("data-guard");
+    }
+    var mark = document.getElementById("guard-mark");
+    if (!state) {
+      if (mark && mark.parentNode) {
+        mark.parentNode.removeChild(mark);
+      }
+      return;
+    }
+    var age = document.getElementById("data-age");
+    if (!mark && age && age.parentNode) {
+      mark = document.createElement("span");
+      mark.id = "guard-mark";
+      age.parentNode.insertBefore(mark, age.nextSibling);
+    }
+    if (!mark) {
+      return;
+    }
+    var line = guardHeadLine(state);
+    mark.setAttribute("data-guard", state);
+    if (mark.textContent !== line.text || (mark.getAttribute("lang") || "") !== (line.lang !== I18N.language ? line.lang : "")) {
+      writeLine(mark, line);
+    }
   }
 
   /* Rebuilt only when its content changes, so the alive dot keeps its blink across the 1 s ticks. */
@@ -8196,6 +8439,7 @@
 
   function tick() {
     renderAge();
+    renderGuardMark();
     renderHealth();
     guardTick();
     updateTick();
@@ -8444,7 +8688,12 @@
       pipelinePlan: pipelinePlan, accentShortLine: accentShortLine,
       // the language trial
       TRIAL: TRIAL, trialView: trialView, trialBootUp: trialBootUp, syncTrial: syncTrial, trialTexts: trialTexts, trialHtml: trialHtml,
-      trialWord: trialWord, afterFocus: afterFocus, FOCUS_WAIT_MS: FOCUS_WAIT_MS
+      trialWord: trialWord, afterFocus: afterFocus, FOCUS_WAIT_MS: FOCUS_WAIT_MS,
+      // Starbase's hooks (#66)
+      starbaseLook: starbaseLook, starbaseWord: starbaseWord, STARBASE_WORDS: STARBASE_WORDS, STARBASE_VARIANTS: STARBASE_VARIANTS,
+      linkStatus: linkStatus, headerLinkLine: headerLinkLine, starbaseSevWord: starbaseSevWord, pctHtml: pctHtml,
+      chartSizes: chartSizes, DAILY_SIZES: DAILY_SIZES, countdownWords: countdownWords, guardHeadState: guardHeadState,
+      renderGuardMark: renderGuardMark
     };
     return;
   }

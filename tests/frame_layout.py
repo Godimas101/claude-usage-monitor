@@ -43,6 +43,14 @@ text takes (gates.GAMMA_LIGHT_MIN: white text), which holds every variant's ink:
 hold every variant. Gates also draws states the record has not: its strip tags in a test catalog's words
 (GATES_WORDED: a tag that shrinks, one that rises round a mark below).
 
+Starbase's four looks draw on one board (skins/starbase/common.Board) in plain flat colour, so one rule stands for outlines,
+rules, bars, fills and the body: all of a run's ink lies on one colour of the finished picture without its words
+(Frame.backing), else "run on two colours". Empire's lattice is part of its ground, as quiet as the field, and words stand on it:
+it is left out of that picture (tests/test_skin_starbase.py holds the words to its colour). The digits, the tenth and the sign of
+one reading are drawn one after the other in two sizes, 1 px apart as the approved figures set them, so they are no two runs too
+close (_one_figure). Each look has jobs of its own in every language and tag, from the day its module is there
+(tests/starbase_looks.py); a variant without one is drawn by Nostromo's skin, whose jobs hold it.
+
     python tests/frame_layout.py THEME LANGUAGE [VARIANT]    the findings, as JSON (an empty list when clean)
 """
 from __future__ import annotations
@@ -73,7 +81,8 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 INK = 64                        # the coverage (of 255) that counts as ink, as the probes for #94's plan count it
 MIN_GAP = 2.0                   # logical px of air between the ink of two runs on one line
 TOUCH = 1                       # buffer px round an outline's stroke that a run's ink must keep clear of
-THEMES: tuple[str, ...] = ("nostromo", "night_city", "gates")
+THEMES: tuple[str, ...] = ("nostromo", "night_city", "gates", "starbase")
+SHARED = THEMES[:3]             # the themes whose variants share their layouts (layout_of); Starbase's are four looks
 LANGUAGES: tuple[str, ...] = ("en", "pseudo", "fr", "es", "tr")
 # A format tag drawn as a job of its own, as (language, format tag, clock): the tags whose figures the budgets' rows name
 # (fr-CA's 12-hour day clock in the hover line and the row's reset, es-CO's spaced day in the band's age).
@@ -121,6 +130,7 @@ KNOWN_TOUCHES: dict[tuple[str, str, str], str] = {
         "notes ask for capitals or figures (5H, 7D) or a share word in sentence case (#96's critic 6)"),
 }
 _INK_TABLE = [255 if value >= INK else 0 for value in range(256)]
+_FIGURE = re.compile(r"%\d+([.,]\d)?|\d+([.,]\d)?%|\d+[.,]\d|[.,]\d%")       # two parts of one reading: 38 and %, 38 and .4
 
 
 @dataclass
@@ -152,6 +162,7 @@ class Frame:
     # buffer px (x, y).
     stroke_masks: list[tuple[Image.Image, int, int]] = field(default_factory=list)
     fill_masks: list[tuple[Image.Image, int, int]] = field(default_factory=list)
+    backing: Image.Image | None = None      # the finished picture without its words (Starbase's frames)
 
 
 @contextmanager
@@ -257,7 +268,7 @@ def recording() -> Iterator[list[Frame]]:
     spies = {"text_layer": text_layer, "stamp": stamp, "fill_rect": fill_rect, "outline_rect": outline_rect,
              "dotted_hline": dotted_hline, "segment_layers": segment_layers, "hazard": hazard,
              "gradient_fill": gradient_fill, "fill_ring": fill_ring, "finish": finish}
-    night = {**_night_city_spies(frame, texts, figures), **_gates_spies(frames)}
+    night = {**_night_city_spies(frame, texts, figures), **_gates_spies(frames), **_starbase_spies(frames)}
     for name, spy in spies.items():
         setattr(Canvas, name, spy)
     for (owner, name), (spy, _method) in night.items():
@@ -496,6 +507,58 @@ def _gates_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any]]:
     return spies
 
 
+def _starbase_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any]]:
+    """The hooks Starbase's boards need, as {(owner, name): (spy, the real one)}: a board's words are kept as ink and never put
+    on its picture, so a finished picture is what they stand on. A board with no words (a ruler) is no frame."""
+    from usage_monitor.render.skins import starbase
+    from usage_monitor.render.skins.starbase import common
+
+    Skin = starbase.StarbaseSkin
+    real_text, real_lay = common.Board.text, common.Board._lay
+    live: list[tuple[Any, Frame]] = []
+
+    def text(self: Any, words: str, *args: Any, **kwargs: Any) -> float:
+        made: list[Any] = []
+
+        def lay(board: Any, mask: Any, x: int, y: int, color: Any) -> None:
+            made.append((mask, x, y))
+
+        common.Board._lay = lay
+        try:
+            width = real_text(self, words, *args, **kwargs)
+        finally:
+            common.Board._lay = real_lay
+        if made:
+            [(mask, x, y)] = made
+            target = next((frame for board, frame in live if board is self), None)
+            if target is None:
+                target = Frame(self.image.width, self.image.height, self.k, self.k)
+                live.append((self, target))
+            ink = mask.point(_INK_TABLE)
+            box = ink.getbbox()
+            if box is not None:
+                target.runs.append(Run(str(words), ink, x, y, (x + box[0], y + box[1], x + box[2], y + box[3])))
+        return width
+
+    def finished(name: str) -> tuple[Any, Any]:
+        real = getattr(Skin, name)
+
+        def render(self: Any, *args: Any, **kwargs: Any) -> Any:
+            live.clear()
+            image = real(self, *args, **kwargs)
+            for board, frame in live:
+                frame.backing = board.image
+                frames.append(frame)
+            live.clear()
+            return image
+        return render, real
+
+    grounds = {} if starbase.look_of("empire") is None else {
+        (starbase.empire, "_lattice"): (lambda *_args: None, starbase.empire._lattice)}
+    return {(common.Board, "text"): (text, real_text), **grounds,
+            **{(Skin, name): finished(name) for name in ("render_floating", "render_taskbar", "render_tooltip")}}
+
+
 def drawn(draw: Callable[[], Any]) -> Frame:
     """The one frame ``draw`` finishes."""
     with recording() as frames:
@@ -556,6 +619,19 @@ def _outside(run: Run, body: Image.Image) -> bool:
     return ImageChops.multiply(ink, outside).getbbox() is not None
 
 
+def _under(run: Run, backing: Image.Image) -> set[str]:
+    """The colours under a run's ink: "clear" where the picture is, and off it."""
+    ink = run.ink.crop((run.box[0] - run.x, run.box[1] - run.y, run.box[2] - run.x, run.box[3] - run.y))
+    return {"#%02x%02x%02x%02x" % pixel if pixel[3] else "clear"
+            for pixel, on in zip(backing.crop(run.box).getdata(), ink.getdata()) if on}
+
+
+def _one_figure(a: Run, b: Run) -> bool:
+    """Whether two runs, one drawn right after the other, are parts of one reading."""
+    first, second = sorted((a, b), key=lambda run: run.box[0])
+    return _FIGURE.fullmatch(first.text + second.text) is not None
+
+
 def check(frame: Frame) -> list[tuple[str, str, str]]:
     """The findings of one frame: (what, the run's text, the other run's text or the box, in logical px)."""
     found: list[tuple[str, str, str]] = []
@@ -574,6 +650,8 @@ def check(frame: Frame) -> list[tuple[str, str, str]]:
             if rows <= 0 or rows < 0.5 * min(a.box[3] - a.box[1], b.box[3] - b.box[1]):
                 continue                                  # not on one line
             gap = max(a.box[0], b.box[0]) - min(a.box[2], b.box[2])
+            if frame.backing is not None and b is runs[i + 1] and _one_figure(a, b):
+                continue
             if gap < MIN_GAP * frame.kx:
                 found.append(("runs too close", a.text, f"{b.text} ({gap / frame.kx:.2f} px)"))
     for run in runs:
@@ -617,6 +695,8 @@ def check(frame: Frame) -> list[tuple[str, str, str]]:
                 found.append(("run across a fill", run.text, logical(_mask_box(mask, x, y))))
         if frame.body is not None and _outside(run, frame.body):
             found.append(("run leaves the body", run.text, logical(run.box)))
+        if frame.backing is not None and len(under := _under(run, frame.backing)) > 1:
+            found.append(("run on two colours", run.text, " ".join(sorted(under))))
     return found
 
 
@@ -627,10 +707,16 @@ def strip_draws(theme_id: str) -> list[tuple[str, int, float]]:
     budgets.STRIP_SCALES, a strip exactly as tall as itself; Night City's at each taskbar height the frame dump draws
     at each display scale (budgets.SCALES), one per scale the skin settles on (night_city.render_taskbar shrinks the
     strip to the bar less STRIP_MARGIN a side, and centres it in a taller one); Gates' the same way, one per draw scale
-    and plate its _strip_fit settles on (24 layouts: plates of 30, 34 and 40 px)."""
+    and plate its _strip_fit settles on (24 layouts: plates of 30, 34 and 40 px); Starbase's at each of its sizes
+    (common.STRIP_SIZES) at each display scale."""
     import budgets
     from usage_monitor.render import dump
 
+    if theme_id == "starbase":
+        from usage_monitor.render.skins.starbase import common
+
+        return [(f"strip@{scale:g}/{size}", round(size * scale), scale) for scale in budgets.SCALES
+                for size in common.STRIP_SIZES]
     if theme_id == "gates":
         from usage_monitor.render.skins import gates
 
@@ -705,11 +791,11 @@ def night_city_states() -> dict[str, Any]:
 def models(language: str, theme_id: str = "nostromo") -> dict[str, Any]:
     """Every state tests/skin_words.py records for ``theme_id`` (the dump's in every show_scoped mode, the edge and
     guard states and the theme's own; for Night City night_city_states), as view models in ``language``'s locale
-    (locale_of)."""
+    (locale_of). Starbase's are Gates', the widest set."""
     import skin_words
 
-    states = {"night_city": night_city_states, "gates": skin_words._gates_states}.get(theme_id,
-                                                                                    skin_words._nostromo_states)
+    states = {"night_city": night_city_states, "gates": skin_words._gates_states,
+              "starbase": skin_words._gates_states}.get(theme_id, skin_words._nostromo_states)
     return skin_words.models(states, locale_of(language))
 
 
@@ -864,17 +950,23 @@ def runs_by_variant(theme_id: str, language: str) -> dict[str, dict[str, list[li
 
 def jobs() -> list[tuple[str, ...]]:
     """What test_frame_layout.py runs, each in a fresh Python: ("findings", theme, language[, variant]) for Nostromo in
-    every language on its first variant, for Night City's NIGHT_CITY_JOBS and for Gates' GATES_JOBS, and ("variants",
-    theme, "pseudo")."""
+    every language on its first variant, for Night City's NIGHT_CITY_JOBS, for Gates' GATES_JOBS and for each Starbase look in
+    every language and tag, and in the pseudo-locale without its plate, and ("variants", theme, "pseudo") for the themes whose
+    variants share a layout."""
+    from starbase_looks import LANDED
+
     found: list[tuple[str, ...]] = []
     for theme in THEMES:
         if theme == "night_city":
             found += [("findings", theme, language, variant) for language, variant in NIGHT_CITY_JOBS]
         elif theme == "gates":
             found += [("findings", theme, language) for language in GATES_JOBS]
+        elif theme == "starbase":
+            found += [("findings", theme, language, variant) for variant in LANDED for language in (*LANGUAGES, *TAGS)]
+            found += [("findings", theme, "pseudo", variant + CLEAR) for variant in LANDED]
         else:
             found += [("findings", theme, language) for language in LANGUAGES]
-    return found + [("variants", theme, "pseudo") for theme in THEMES]
+    return found + [("variants", theme, "pseudo") for theme in SHARED]
 
 
 def collect(theme_id: str, language: str, what: str = "findings") -> Any:

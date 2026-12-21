@@ -885,7 +885,7 @@
 
   // ── boots: a curtain until the theme's script takes over, and the entrance that waits for the overlay ──
 
-  var BOOT_KEYS = { nostromo: "nm-boot-session", night_city: "nc-boot-session", gates: "g-boot-session" };
+  var BOOT_KEYS = { nostromo: "nm-boot-session", night_city: "nc-boot-session", gates: "g-boot-session", starbase: "sb-boot-session" };
   var failsafe = 0;
 
   /* No opening is up any more: the page hears mon:boot-done on the document (#115: the language prompt waits for it). A

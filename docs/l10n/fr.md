@@ -132,7 +132,7 @@ Each row is one app term. "Short form" appears only where a box needs one: a sta
 ## Kept as written
 
 - Claude, Claude Code (`{product}`), Anthropic and Claude Usage Monitor (`{app}`); plan names (Pro, Max, Max 5x); model names; tool names, effort levels and hook events (all placeholders); the commands `claude`, `claude update`, `/login`, `/mcp` and `/compact` (placeholders, never typed in a string).
-- Look and variant names, by id (`nostromo`, `night_city`, `edgerun`, `gates`, `overseer`), arrive in placeholders.
+- Look and variant names, by id (`nostromo`, `night_city`, `edgerun`, `gates`, `starbase`, `overseer`), arrive in placeholders.
 - The brand marks, copied: `shell.brand.mark`, `page.nostromo.boot.mark`, `page.night_city.brand`, `page.night_city.nav.top`, `page.night_city.nav.bottom`, `tray.tip.lead`.
 - GitHub, Patreon, PowerShell, JavaScript, VS Code (`{editor}`), Windows, Microsoft Edge WebView2, WebView2, microsoft.com, README, MIT; the fonts Segoe UI, Segoe UI Variable, Segoe Fluent Icons, Cascadia Mono and Consolas; API, MCP, CSV, JSON, HTTP, HTTPS, SHA-256, UTF-8, P3, CRT, RAM, RGB, Fluent, PATH, npm, Git; the book title Encyclopaedia Britannica, as published.
 - **Words French shares with English** (kept on purpose, not a leftover): session, cache, widget, hook(s), version, configuration, installation, notification(s), message, page, minute, multiple, record(s), normal(e), orange, rose, pause, direct, PC, commit, push, pull request, PR.
@@ -189,6 +189,10 @@ Each row is a string whose natural French did not fit its box. "Full French" is 
 | `toast.update.title` | a Windows notification title, within 48 characters with a 12-character version | "{app} v{version} is available" | {app} v{version} est disponible | {app} v{version} disponible | The full title is 49 characters; the form without `est` is 45 |
 | `toast.updated.tools` | a Windows notification body, 250 characters for both update sentences | "Setup closed the monitor's tool in {count} {product} sessions. If one shows an error, type {command} there or restart it." | … Si l’une d’elles affiche une erreur, tapez {command} dans celle-ci ou redémarrez-la. | … Si l’une d’elles affiche une erreur, tapez-y {command} ou redémarrez-la. | With `dans celle-ci` the note was 251 units at the extreme counts; `tapez-y` brings it to 239 |
 | `about.app.version_dev` | About, beside the product's name, in a developer's copy | "Version {version} · dev" | Version {version} · développement | Version {version} · dév. | `dév.` is the standard French abbreviation |
+| `widget.starbase.limit.scoped_unnamed` | the Starbase widgets, a row's name | "WEEKLY SCOPED" | Hebdomadaire spécifique | LIMITE SPÉCIFIQUE | 133.6 px of the 123 Federation's row leaves beside a chip; Night City's own short wording |
+| `widget.starbase.limit.scoped_short` | the Starbase widgets, a row's name where the long one has no room | "{name} 7D" | {name} hebdomadaire | {name} 7J | The second step before a cut: the strip's own tag `7J`; tried first, the long form is used wherever it fits |
+| `widget.starbase.pace.ahead_short` | the Starbase hover cards, the pace where the long one has no room | "{points} PTS, AHEAD" | {points} pts, en avance | {points} PTS, AVANCE | A shorter step of the same line |
+| `widget.starbase.pace.behind_short` | the Starbase hover cards, the pace where the long one has no room | "{points} PTS, UNDER" | {points} pts, en retard | {points} PTS, RETARD | A shorter step of the same line |
 
 ## Widget boxes that give way
 
@@ -204,6 +208,7 @@ Some boxes cannot hold the natural French word, and the widget is built to give 
 - **The night_city stale band beside the guard's hold chip (`ATTENTE`).** `Déconnecté // ouvrir tableau de bord` needs 218.5 px of 152.7, so the band ends it with an ellipsis (without the chip it shows whole, in 220 px). No shorter natural wording keeps the instruction: a reviewer question.
 - **The night_city hold chip in fr-FR.** The narrow minute after `ATTENTE` (`23H 59MIN`) needs 99.8 px of 93.4, so the chip gives way to `ATTENTE` alone; beside English-width figures (fr-CA's `23H 59M`, 89.1 px) it fits. Not taken: `ARRÊT`.
 - **The nostromo header's age.** Beside French's longest state words (`Ancien relevé`, `Sans porteuse`, `Avertissement`, 13 letters where English's longest is `LAST KNOWN`) the header leaves its age out at every age: a reviewer question. Shorter state words were not taken.
+- **Federation's hold countdown in fr-FR.** The narrow minute after `ATTENTE` (`ATTENTE 23H 59MIN`) needs 89.4 px of 82 beside the widest end cap, so the title block gives up the minutes (`ATTENTE 23H`), then the time; the hover card shows it whole. Not taken: `ARRÊT`.
 
 ## Questions for the reviewer
 
@@ -290,6 +295,21 @@ Each question gives the key, the English, the French now in the catalog and the 
 
 66. **The gates widget's status pill with French's narrow minute.** `widget.status.offline`: "OFFLINE" → "HORS LIGNE", `widget.status.stale`: "STALE" → "OBSOLÈTE", `widget.status.no_login`: "NO LOGIN" → "DÉCONNECTÉ". Beside French's narrow minute (`59min`, where English writes `59m`) the pill has no room for the age, so it leaves the age out and keeps the word: `HORS LIGNE` and `OBSOLÈTE` in the floating widget, `DÉCONNECTÉ` in the hover card. These are the usual words; no shorter usual form was found. Is there one, or is the pill without its age acceptable?
 
+### The Starbase theme
+
+67. `settings.theme.tagline.starbase`: "Rounded colour blocks for {federation} (default), red angled frames for {empire}, cyan keystone frames for {republic} and notched black screens for {dominion}. Dark only." → "Blocs de couleur arrondis pour {federation} (par défaut), cadres rouges anguleux pour {empire}, cadres cyan en clé de voûte pour {republic} et écrans noirs à encoches pour {dominion}. Sombre uniquement." The four names stay in English, as every variant's name does. Is `en clé de voûte` clear for a frame wide at the top and narrow at the foot, or is `trapézoïdaux` better?
+
+The four looks say one thing each in their own voice, so some status words differ by look on purpose. All four looks' rooms are measured (#65): a key's budget note in `en.json` names each look's box it stands in, and what gives way in this language by design is listed with its reason in `tests/starbase_<variant>.py`.
+
+68. The live link. `widget.starbase.federation.status.live`: "ONLINE" → "EN LIGNE", `widget.starbase.empire.status.live`: "TRACKING" → "SUIVI", `widget.starbase.republic.status.live`: "LINKED" → "EN LIAISON", `widget.starbase.dominion.status.live`: "ACTIVE" → "EN DIRECT". Do `SUIVI` and `EN LIAISON` read as "the link is up" on a small tag?
+69. Rate limited. `widget.starbase.federation.status.rate_limited`: "RETRYING" → "NOUVEL ESSAI" (a noun, as `Nouvelle tentative` is longer), `widget.starbase.status.rate_limited`: "WAIT" → "LIMITÉ" where English only says to wait, and `widget.starbase.republic.status.rate_limited`: "RATE LIMIT" → "DÉBIT LIMITÉ". Is `NOUVEL ESSAI` clear for a monitor that tries again by itself?
+70. `widget.starbase.republic.status.paused`: "SUSPENDED" → "EN SUSPENS" and `widget.starbase.republic.status.loading`: "AWAITING" → "PREMIER RELEVÉ". Republic's formal words for paused and for waiting on the first reading. Is `PREMIER RELEVÉ` clear as "waiting for it", or is `EN ATTENTE` better beside the hold's `ATTENTE`?
+71. No sign-in. `widget.starbase.empire.status.no_credentials`: "NO ACCESS" → "SANS ACCÈS" and `widget.starbase.republic.status.no_credentials`: "NO IDENTITY" → "SANS IDENTITÉ", with their messages `widget.starbase.empire.message.no_login`: "NO ACCESS GRANTED · OPEN THE DASHBOARD" → "ACCÈS NON ACCORDÉ · OUVREZ LE TABLEAU DE BORD" and `widget.starbase.republic.message.no_login`: "IDENTITY NOT SET · OPEN THE DASHBOARD" → "IDENTITÉ NON DÉFINIE · OUVREZ LE TABLEAU DE BORD". Natural, or should both say `DÉCONNECTÉ` as Federation and Dominion do?
+72. A sign-in that ran out. `widget.starbase.empire.message.expired`: "SIGN-IN LAPSED · USE {product}" → "CONNEXION PÉRIMÉE · UTILISEZ {product}" and `widget.starbase.republic.message.expired`: "CREDENTIALS LAPSED · USE {product}" → "IDENTIFIANTS EXPIRÉS · UTILISEZ {product}". Is `PÉRIMÉE` right for a sign-in?
+73. Severity. `widget.starbase.empire.severity.warning`: "RISING" → "EN HAUSSE", `widget.starbase.republic.severity.warning`: "ELEVATED" → "ÉLEVÉ" and `widget.starbase.empire.severity.critical`: "DANGER" → "DANGER", beside `ATTENTION`, `ALERTE` and `CRITIQUE`. Do `EN HAUSSE` and `ÉLEVÉ` say "take care" to a reader who sees only that chip?
+74. `widget.starbase.republic.message.offline`: "NO LINK TO SERVICE" → "SERVICE INJOIGNABLE": English says there is no link to the service. Natural?
+75. `widget.starbase.title.full`: "PLAN USAGE" → "UTILISATION": English names the plan, French only the usage, as `Utilisation du forfait` does not fit (109.2 px of 82). Accept?
+
 ### The Overseer theme
 
-67. `settings.theme.tagline.overseer`: "A worn grey instrument case worn on the wrist: textured screens, a needle gauge and a link lamp, in five colours." → "Un boîtier d’instrument gris et usé, porté au poignet : écrans texturés, une jauge à aiguille et un voyant de liaison, en cinq couleurs." `voyant de liaison` is the word Gates' tagline uses for the same lamp. Is `jauge à aiguille` the usual name for a dial with a pointer?
+76. `settings.theme.tagline.overseer`: "A worn grey instrument case worn on the wrist: textured screens, a needle gauge and a link lamp, in five colours." → "Un boîtier d’instrument gris et usé, porté au poignet : écrans texturés, une jauge à aiguille et un voyant de liaison, en cinq couleurs." `voyant de liaison` is the word Gates' tagline uses for the same lamp. Is `jauge à aiguille` the usual name for a dial with a pointer?

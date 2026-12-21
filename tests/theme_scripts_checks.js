@@ -262,6 +262,23 @@ for (const theme of THEMES) {
   out.nightCityDecoration = { added, hiddenAtFirst, afterOff, afterOn: nav.children.length, thrown: w.thrown.slice() };
 }
 
+// Starbase's opening needs the engine (FX.boot hands the page over at its end): with none, start() puts no overlay in the
+// window and keeps no flag, however often it runs, and the theme leaving and coming back changes nothing (#68)
+{
+  const sb = run("starbase", {});
+  const w = sb.w;
+  const screen = w.sandbox.document.getElementById("screen");
+  const watching = w.observers.filter((o) => o.watching === w.root);
+  w.thrown.length = 0;
+  for (const to of ["gates", "starbase"]) {
+    w.root.setAttribute("data-theme", to);
+    watching.forEach((o) => attempt(w, o.cb, []));
+  }
+  attempt(w, sb.hooks.start);
+  w.settle();
+  out.starbaseNoEngine = { overlays: screen.children.length, flags: Object.keys(w.store), observers: watching.length, thrown: w.thrown.slice() };
+}
+
 // Gates sets the percent sign of a big figure smaller (splitPercent), on the side the page's language writes it, with its
 // space (#91). The figure is a page's text node that changed, as the observer hears of it.
 {

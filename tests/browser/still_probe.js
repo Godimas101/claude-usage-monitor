@@ -12,7 +12,7 @@
 //   --repo <dir>        the checkout to run (default: this one)
 //   --port <n>          the dev server's port (default 0: a free one)
 //   --looks a,b         theme/variant[/mode]; default nostromo/amber,night_city/blackwall,night_city/edgerun,gates/blue/dark,
-//                       gates/blue/light
+//                       gates/blue/light and Starbase's four (#69): starbase/federation, empire, republic and dominion
 //   --modes a,b         motion,setting,system by default: motion on; the reduce_motion setting on; the system's preference on
 //                       (prefers-reduced-motion emulated, the setting off)
 //   --shots <dir>       a picture of the hovered card per look and mode, taken before anything is pressed
@@ -48,7 +48,8 @@ const REPO = path.resolve(opt('repo', path.join(__dirname, '..', '..')));
 const PORT = +opt('port', '0');
 const OUT = opt('out', '');
 const SHOTS = opt('shots', '');
-const LOOKS = opt('looks', 'nostromo/amber,night_city/blackwall,night_city/edgerun,gates/blue/dark,gates/blue/light').split(',');
+const LOOKS = opt('looks', 'nostromo/amber,night_city/blackwall,night_city/edgerun,gates/blue/dark,gates/blue/light,' +
+  'starbase/federation,starbase/empire,starbase/republic,starbase/dominion').split(',');
 const MODES = opt('modes', 'motion,setting,system').split(',');
 const APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-still-'));
 
@@ -191,7 +192,7 @@ async function run(browser, url, look, mode, result) {
   const context = await browser.newContext({ viewport: { width: 1184, height: 741 }, deviceScaleFactor: 1,
     reducedMotion: mode === 'system' ? 'reduce' : 'no-preference' });
   // the boots play once per session: mark them played, so that the page is there at once
-  await context.addInitScript(() => { try { ['nm-boot-session', 'nc-boot-session', 'g-boot-session'].forEach(k => sessionStorage.setItem(k, '1')); } catch (e) {} });
+  await context.addInitScript(() => { try { ['nm-boot-session', 'nc-boot-session', 'g-boot-session', 'sb-boot-session'].forEach(k => sessionStorage.setItem(k, '1')); } catch (e) {} });
   const page = await context.newPage();
   page.on('pageerror', e => fail(look + ' ' + mode + ': the page raised an error: ' + e.message));
   try {

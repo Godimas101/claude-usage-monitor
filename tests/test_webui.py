@@ -318,8 +318,11 @@ def test_the_pages_make_no_requests_beyond_the_monitor_and_the_about_links() -> 
     for name, text in ALL_SCRIPTS.items():
         assert set(re.findall(r"https?://[^\s\"')]+", strip_comments(text))) <= allowed | shown | namespaces, name
     for theme_id, css in THEME_CSS.items():
-        assert not re.findall(r"https?://", strip_comments(css)), theme_id
-        assert not re.search(r"@import|url\(\s*(?![\"']?/static/)", strip_comments(css)), theme_id
+        code = strip_comments(css)
+        assert set(re.findall(r"https?://[^\s\"')]+", code)) <= namespaces, theme_id
+        # A sheet's url() names the monitor's own files, or a small shape drawn inline as SVG (Starbase's masks, #66): a data:
+        # URL is part of the sheet and never fetched, and the page's CSP lets images come from data: (server._CSP).
+        assert not re.search(r"@import|url\(\s*(?![\"']?(?:/static/|data:image/svg\+xml,))", code), theme_id
         for path in re.findall(r'url\("(/static/[^"]+)"\)', css):
             assert (WEBUI / path[len("/static/"):]).is_file(), (theme_id, path)
 
@@ -641,7 +644,7 @@ def test_only_edgerun_draws_the_time_left_bar() -> None:
     selectors = [(part.strip(), body.strip()) for rule, body in rules for part in rule.split(",")]
     assert selectors and all(part.startswith(':root[data-variant="edgerun"] ') or (part == ".nm-remain .l" and body == "text-transform: uppercase;")
                              for part, body in selectors), selectors
-    for theme_id in ("nostromo", "gates"):                                      # these read the reset in the facts
+    for theme_id in (t for t in THEME_IDS if t != "night_city"):               # the others read the reset in the facts
         assert re.search(r"^\.nm-remain \{ display: none; \}", THEME_CSS[theme_id], re.M), theme_id
     assert '".nm-remain{display:none}"' in APP_CODE                            # and so does a theme that says nothing
 
@@ -685,6 +688,10 @@ COST_ROOM_RULES = {
     "gates": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
               (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
               (":root:not(:lang(en)) .nm-grid > #cost", "min-height: auto;")],
+    "starbase": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
+                 (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
+                 (":root:not(:lang(en)) .nm-cost .nm-hero", "flex-wrap: wrap; row-gap: 8px;"),
+                 (":root:not(:lang(en)) .nm-cost .nm-plan", "flex: 1 1 0; min-width: min-content;")],
 }
 COST_ENGLISH_RULES = {
     "nostromo": [".nm-hero { display: flex; align-items: flex-end; gap: 20px; min-width: 0; }",
@@ -700,16 +707,22 @@ COST_ENGLISH_RULES = {
               ".nm-plan { flex: 1 1 96px; display: flex; flex-flow: row wrap; align-items: center; gap: 3px 8px; min-width: 0; }",
               ".nm-tiles { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; "
               "padding-top: 8px; border-top: 1px solid var(--border-dim); }"],
+    "starbase": [".nm-hero { display: flex; align-items: flex-end; gap: 16px; min-width: 0; }",
+                 ".nm-plan { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; min-width: 0; }",
+                 ".nm-tiles { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; "
+                 "padding-top: 10px; border-top: 1px solid var(--sb-rule); }"],
 }
 
 
 def test_the_cost_figures_make_room_outside_english_and_english_keeps_its_rules() -> None:
     """#112 (the owner's Q1, 2026-12-10: (a)): outside English the Overview's cost card gives a figure the room it needs. Each
     sheet's Outside English block has the tiles' two rules word for word (side by side while both fit, else the second under
-    the first), and Nostromo's the plan block's two (beside the big figure while it fits, else under it); Gates' cost card
+    the first), and Nostromo's and Starbase's the plan block's two (beside the big figure while it fits, else under it); every
+    sheet is held (#69: COST_ROOM_RULES names them all, so a new sheet cannot be skipped); Gates' cost card
     keeps its content's height (from 1100 px wide its Overview is held to 690 px, and a card may be shorter than its
     content); no other rule of a sheet sets them; English's own rules for the hero row, the plan block and the tiles' grid
     are as they were."""
+    assert set(COST_ROOM_RULES) == set(COST_ENGLISH_RULES) == set(THEME_IDS)
     for theme_id, wanted in COST_ROOM_RULES.items():
         rules = outside_english_rules(theme_id)
         for sel, body in wanted:
@@ -2548,10 +2561,13 @@ def test_a_language_change_reloads_the_page_once(checks: dict[str, Any]) -> None
 # words) to the page's language and answering POST /api/language/trial as language_trial.py does.
 TRIAL_JS = Path(__file__).resolve().parent / "page_words.js"
 from test_motion import css_rules as motion_css_rules  # noqa: E402  (T35 reads the prompt's rules whole)
-TRIAL_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light"]
+# the records' five looks, and Starbase's four (#69): its opening's overlay fades for 300 ms, and the prompt waits for it too
+TRIAL_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light",
+               *(f"starbase-{v.id}" for v in themes.get_theme("starbase").variants)]
 TRIAL_SHEET_RULES = {"nostromo": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
                      "night_city": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
-                     "gates": ".nm-trial-actions .nm-btn { height: auto; min-height: 32px; padding-block: 4px; white-space: normal; }"}
+                     "gates": ".nm-trial-actions .nm-btn { height: auto; min-height: 32px; padding-block: 4px; white-space: normal; }",
+                     "starbase": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }"}
 
 
 @pytest.fixture(scope="module")
@@ -2605,6 +2621,19 @@ def test_an_overlay_that_never_leaves_holds_the_prompt_for_its_limit_only(trial_
     monitor's show limit need not revert it."""
     assert trial_page["stuckOverlay"] == {"opened": 1500, "shownAt": 1500, "answered": []}
     assert re.search(r"var TRIAL_OVERLAY_MS = 1500;", APP)
+
+
+def test_the_prompt_waits_for_every_looks_opening_overlay() -> None:
+    """#69: app.js's TRIAL_OVERLAYS names each look's opening overlay while it is drawn (Starbase's has no "on" class: it is in
+    the page only while drawn), one for each theme that has an opening (motion.js's BOOT_KEYS), so a new theme's opening
+    cannot open the prompt under its fading overlay; page_checks.js's trial reading, which the real web view and the stand-in
+    run, reads the same list."""
+    overlays = re.search(r'var TRIAL_OVERLAYS = "([^"]+)";', APP).group(1)
+    assert overlays == "#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot"
+    booted = set(re.findall(r'(\w+): "[\w-]+-boot-session"', read("motion.js")))
+    assert booted == set(added_themes.with_file(".js")) == {"nostromo", "night_city", "gates", "starbase"}
+    checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
+    assert f'document.querySelectorAll("{overlays}")' in checks_js
 
 
 @ui_only
@@ -2666,7 +2695,7 @@ def test_a_trial_page_waits_for_its_window_to_close(trial_page: dict[str, Any]) 
     (reopening, reverting); with no window to reopen (showing: a browser, the dev server) it reloads once, and forgets every
     opening's flag first (only those), so the reloaded page plays its opening."""
     reload = trial_page["reload"]
-    flags = ["g-boot-session", "nc-boot-session", "nm-boot-session", "other-key"]
+    flags = ["g-boot-session", "nc-boot-session", "nm-boot-session", "other-key", "sb-boot-session"]        # sorted; #69: Starbase's too
     assert reload["reopening"] == {"reloads": 0, "flags": flags} and reload["reverting"] == {"reloads": 0, "flags": flags}
     assert reload["showing"] == {"reloads": 1, "flags": ["other-key"]}
 
@@ -2707,7 +2736,7 @@ def test_an_answer_the_monitor_did_not_hear_brings_the_prompt_back(trial_page: d
 @ui_only
 def test_the_boot_says_when_it_is_done_and_can_forget(trial_page: dict[str, Any]) -> None:
     """T33: motion.js says mon:boot-done at end() and at a release() with no overlay up, never at begin() (whose release() has
-    one up); forget() takes the three openings' flags and nothing else, and blocked storage throws nothing."""
+    one up); forget() takes every opening's flag (#69: Starbase's too) and nothing else, and blocked storage throws nothing."""
     assert trial_page["bootDone"] == {"counts": {"begin": 0, "end": 1, "release": 1, "beginAgain": 0, "releaseUp": 0},
                                       "kept": ["other-key"], "threw": False}
 
@@ -3961,6 +3990,12 @@ def test_the_banners_run_has_settings_words_and_their_notes_say_so() -> None:
 
 # ── The theme picker ──────────────────────────────────────────────────────────────
 
+# Starbase's four looks as its theme file names them (#69): a name each, which is its id in natural case, and no modes
+STARBASE_THEME = themes.get_theme("starbase")
+STARBASE_IDS = [v.id for v in STARBASE_THEME.variants]
+STARBASE_NAMES = [v.name for v in STARBASE_THEME.variants]
+
+
 @ui_only
 def test_the_theme_picker_shows_one_swatch_per_accent(checks: dict[str, Any]) -> None:
     swatches = checks["swatches"]
@@ -3968,6 +4003,8 @@ def test_the_theme_picker_shows_one_swatch_per_accent(checks: dict[str, Any]) ->
         assert len(swatches[key]) == 7 == len(set(swatches[key])), key               # Gates has seven accents, not fourteen swatches
     assert len(swatches["nostromo"]) == 6 and len(swatches["nightCity"]) == 4
     assert swatches["gatesDark"] != swatches["gatesLight"]                           # the mode of the page picks the colours shown
+    # Starbase (#69), from its theme file: one swatch per look, in its own accent, chosen or not
+    assert swatches["starbase"] == swatches["starbaseChosen"] == [v.colors["accent"] for v in STARBASE_THEME.variants]
 
 
 NOSTROMO_PHOSPHORS = ["amber", "green", "white", "red", "blue", "purple"]
@@ -3980,6 +4017,7 @@ def test_the_colour_buttons_say_each_colours_name(checks: dict[str, Any]) -> Non
     assert labels["nostromo"] == NOSTROMO_NAMES
     assert labels["nightCity"] == ["BLACKWALL", "RELIC", "EDGERUN", "MOX"]                   # its names are its ids
     assert labels["gates"] == ["SYSTEM", "BLUE", "TEAL", "PURPLE", "ROSE", "ORANGE", "GREEN"]  # a dark and a light variant each
+    assert labels["starbase"] == [name.upper() for name in STARBASE_NAMES] == ["FEDERATION", "EMPIRE", "REPUBLIC", "DOMINION"]
     assert labels["retired"] == "CYAN" and labels["noTheme"] == "AMBER"
 
 
@@ -3994,6 +4032,11 @@ def test_the_sidebar_names_nostromos_phosphors_and_keeps_the_short_labels_elsewh
     assert [b["aria-pressed"] for b in buttons] == ["false", "false", "false", "false", "true", "false"]
     assert sidebar["nightCity"]["label"] == "Accent" and Markup(sidebar["nightCity"]["html"]).text == ["BLA", "REL", "EDG", "MOX"]
     assert Markup(sidebar["gates"]["html"]).text == ["Sys", "Blu", "Tea", "Pur", "Ros", "Org", "Grn"]   # #101: as stored
+    # Starbase's looks are names, cut to three letters as Night City's are; the tooltip is the look's id
+    starbase = Markup(sidebar["starbase"]["html"]).find("button")
+    assert sidebar["starbase"]["label"] == "Accent" and Markup(sidebar["starbase"]["html"]).text == ["FED", "EMP", "REP", "DOM"]
+    assert [b["data-accent"] for b in starbase] == STARBASE_IDS == [b["title"] for b in starbase]
+    assert [b["aria-pressed"] for b in starbase] == ["false", "false", "true", "false"]
     assert all("lang" not in b for key in sidebar for b in Markup(sidebar[key]["html"]).find("button"))     # English: as before
 
 
@@ -4011,7 +4054,8 @@ def test_the_sidebar_colour_buttons_mark_englishs_words_on_another_languages_pag
     assert gates.text == ["Sys", "BLE", "Tea", "Pur", "Ros", "Org", "Grn"]     # #101: as stored (the test catalog's BLE too)
     assert [(b["title"], b.get("lang")) for b in gates.find("button")] == [
         ("system", "en"), ("bleu", None), ("sarcelle", "en"), ("purple", "en"), ("rose", "en"), ("orange", "en"), ("green", "en")]
-    assert all(b.get("lang") is None for b in Markup(french["nightCity"]["html"]).find("button"))
+    for theme in ("nightCity", "starbase"):                       # names and their cuts, with no language of their own
+        assert all(b.get("lang") is None for b in Markup(french[theme]["html"]).find("button")), theme
 
 
 @ui_only
@@ -4023,10 +4067,12 @@ def test_the_settings_colour_buttons_use_the_names_and_keep_the_colour_as_a_tool
     assert [b["data-accent"] for b in nostromo.find("button") if "solid" in (b["class"] or "")] == ["blue"]
     assert picker["nostromo"]["meta"] == "nostromo · CRYO"              # the names as given (#100): the capitals are the look's
     for key, words in (("nightCity", ["Blackwall", "Relic", "Edgerun", "Mox"]),
-                       ("gates", ["System", "Blue", "Teal", "Purple", "Rose", "Orange", "Green"])):
+                       ("gates", ["System", "Blue", "Teal", "Purple", "Rose", "Orange", "Green"]),
+                       ("starbase", STARBASE_NAMES)):
         page = Markup(picker[key]["accents"])
         assert page.text == words, key
         assert all("title" not in b for b in page.find("button")), key                  # the name is the colour: no tooltip
+    assert [b["data-accent"] for b in Markup(picker["starbase"]["accents"]).find("button") if "solid" in (b["class"] or "")] == ["republic"]
 
 
 @ui_only
@@ -4038,6 +4084,8 @@ def test_saving_a_colour_names_it_and_sends_its_id(checks: dict[str, Any]) -> No
                               "posts": ['/api/settings {"theme_variant":"teal"}']}
     assert saves["sidebar"] == {"saving": "Saving PLASMA…", "saved": "Saved PLASMA",
                                 "posts": ['/api/settings {"theme_variant":"purple"}']}
+    assert saves["starbase"] == {"saving": "Saving Dominion…", "saved": "Saved Dominion",          # Starbase's look by its name
+                                 "posts": ['/api/settings {"theme_variant":"dominion"}']}
 
 
 # ── Gates: the live accent ────────────────────────────────────────────────────────
@@ -4176,8 +4224,8 @@ def test_the_guard_blocks_are_built_from_the_existing_parts_and_open_as_placehol
 
 def test_the_gates_theme_gives_the_guard_card_its_icon_and_the_other_themes_need_none() -> None:
     assert re.search(r'\.nm-card\[data-card="guard"\] \{ --g-ico: "\\[0-9A-F]{4}"; \}', THEME_CSS["gates"])
-    for theme_id in ("nostromo", "night_city"):
-        assert "--g-ico" not in THEME_CSS[theme_id]
+    for theme_id in (t for t in THEME_IDS if t != "gates"):
+        assert "--g-ico" not in THEME_CSS[theme_id], theme_id
 
 
 def test_gates_colours_a_chip_by_its_tone_attribute_and_the_guard_has_no_override() -> None:
@@ -5062,6 +5110,244 @@ def test_gates_says_the_burn_rates_cost_an_hour_its_own_way_before_there_is_a_ra
         assert words[look]["none"]["hour"] == [mark, none], look
         assert words[look]["live"]["hour"][0] == mark and words[look]["live"]["hour"][1].endswith(" / hour"), look
     assert en["page.gates.burn.per_hour_none"] == "-- / Hour"
+
+
+# ── Starbase's hooks (#66) ──────────────────────────────────────────────────────────────────────────────────────
+# What the page carries for Starbase's four variants to draw (tests/webui_checks.js's starbaseHooks): the header's link word
+# and #uplink's data-status, a limit card's severity word, a percent's sign as an element of its own, the daily chart's sizes
+# from its host, the words sheet's short title and the usage guard's mark. The shipped looks get none of it but the
+# data-status, which none of their sheets reads.
+
+STARBASE_VARIANTS = ("federation", "empire", "republic", "dominion")
+SHIPPED_LOOKS = ("nostromo", "night_city", "gates")
+# the check's pages, each with the language of its own catalog: English, French and Turkish with theirs, and a French page
+# whose catalog has none of the words (English stands in, marked lang="en")
+HOOK_PAGES = {"en": "en", "fr": "fr", "tr": "tr", "frNone": None}
+HOOK_LOCALES = {"en": ("en", "en-US"), "fr": ("fr", "fr-FR"), "tr": ("tr", "tr-TR"), "frNone": ("fr", "fr-FR")}
+HOOK_CATALOGS = {language: json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8")) for language in ("en", "fr", "tr")}
+NO_GUARD = [None, None, None, None, ["uplink", "data-age", "refresh"]]
+
+
+def hook_word(page: str, key: str, **values: str) -> tuple[str, str | None]:
+    """A catalog word as a page of the hooks' check shows it: its text, and its element's lang ("en" while English stands in
+    on another language's page)."""
+    language = HOOK_PAGES[page]
+    own = HOOK_CATALOGS[language] if language else {}
+    text, lang = (own[key], None) if key in own else (ENGLISH_CATALOG[key], None if page == "en" else "en")
+    for name, value in values.items():
+        text = text.replace("{" + name + "}", value)
+    return text, lang
+
+
+def starbase_key(variant: str, name: str) -> str:
+    """The key of a Starbase word in a variant, as the skin's Words picks it (render/skins/starbase/common.py): the variant's
+    own, widget.starbase.<variant>.<name>, where en.json has one, else the shared widget.starbase.<name>."""
+    own = f"widget.starbase.{variant}.{name}"
+    return own if own in ENGLISH_CATALOG else f"widget.starbase.{name}"
+
+
+def test_starbases_words_on_the_page_are_the_widgets_as_its_skin_picks_them() -> None:
+    """#66: app.js's STARBASE_WORDS holds, for each word the page says in Starbase (the link's seven states, the two
+    severities, the guard's three), the key the skin's Words picks in each variant: the variant's own where en.json has one,
+    else the shared one (the table's ""). Each key is a literal (the catalog check reads it), and every variant key of those
+    words that en.json has is in the table, so a word the catalog gains for a variant is not left unsaid on the page."""
+    block = re.search(r"var STARBASE_WORDS = \{(.*?)\n  \};", APP_CODE, re.S).group(1)
+    table = {name: {quoted or bare: key for quoted, bare, key in
+                    re.findall(r'(?:"(\w*)"|(\w+)): function \([^)]*\) \{ return tLine\("([^"]+)"', body)}
+             for name, body in re.findall(r'"([a-z_.]+)": \{(.*?)\n    \}', block, re.S)}
+    names = [f"status.{code}" for code in ("live", "stale", "offline", "paused", "rate_limited", "no_credentials", "loading")] + [
+        "severity.warning", "severity.critical", "guard.mark", "guard.hold", "guard.hold_for"]
+    assert list(table) == names
+    assert re.search(r'var STARBASE_VARIANTS = \["federation", "empire", "republic", "dominion"\];', APP_CODE)
+    for name, words in table.items():
+        assert set(words) <= {"", *STARBASE_VARIANTS}, name
+        for variant in STARBASE_VARIANTS:
+            assert words.get(variant, words.get("")) == starbase_key(variant, name), (name, variant)
+        assert ("" in words) == any(variant not in words for variant in STARBASE_VARIANTS), name
+        assert all(key in ENGLISH_CATALOG and isinstance(ENGLISH_CATALOG[key], str) for key in words.values()), name
+    own = {key for key in ENGLISH_CATALOG if re.fullmatch(r"widget\.starbase\.(federation|empire|republic|dominion)\."
+                                                           r"(status\.\w+|severity\.\w+|guard\.(mark|hold|hold_for))", key)}
+    assert own == {key for words in table.values() for variant, key in words.items() if variant}
+
+
+@ui_only
+def test_starbase_says_the_widgets_link_word_and_every_look_marks_the_links_state(checks: dict[str, Any]) -> None:
+    """#66, hooks 1 and 2: in Starbase the header's link word (#uplink-text, its own text through writeLine, so it is
+    translated and read aloud) is the widget's status word in the variant's words, for each of the seven states; the page's
+    own "lost" says the offline word, and a state the page does not know the loading word, as before. The health box keeps
+    its own row words (the other looks' and Starbase's are the same). #uplink carries data-status in every look: the state
+    whose word the header shows, from the first chrome on. The shipped looks' words are as before (Gates' its own)."""
+    hooks = checks["starbaseHooks"]
+    got = hooks["header"]
+    assert hooks["looks"] == [*SHIPPED_LOOKS, *STARBASE_VARIANTS]
+    status = {"lost": "offline", "made_up": "loading", "none": "loading"}
+    for page in HOOK_PAGES:
+        for look in (*SHIPPED_LOOKS, *STARBASE_VARIANTS):
+            seen = got[page][look]
+            for code in (*LINK_CODES, "made_up", "none"):
+                text, lang, data_status, health, guard = seen[code]
+                assert data_status == status.get(code, code) and guard is None, (page, look, code)
+                if look in STARBASE_VARIANTS:
+                    assert (text, lang) == hook_word(page, starbase_key(look, "status." + status.get(code, code))), (page, look, code)
+                    assert health == got[page]["nostromo"][code][3], (page, look, code)
+                else:
+                    word = ("page.gates.link." if look == "gates" else "header.link.") + (code if code in LINK_CODES else "loading")
+                    assert (text, lang) == hook_word(page, word), (page, look, code)
+            word = starbase_key(look, "status.loading") if look in STARBASE_VARIANTS else (
+                "page.gates.link.loading" if look == "gates" else "header.link.loading")
+            assert seen["first"] == [*hook_word(page, word), "loading"], (page, look)
+    en = got["en"]
+    assert [en[look]["live"][0] for look in STARBASE_VARIANTS] == ["ONLINE", "TRACKING", "LINKED", "ACTIVE"]
+    assert [en[look]["lost"][0] for look in STARBASE_VARIANTS] == ["OFFLINE", "NO LINK", "NO LINK", "NO LINK"]
+    assert [en[look]["paused"][0] for look in STARBASE_VARIANTS] == ["PAUSED", "PAUSED", "SUSPENDED", "PAUSED"]
+    assert en["federation"]["live"][3] == "Live" and en["federation"]["lost"][3] == en["nostromo"]["lost"][0]
+
+
+@ui_only
+def test_starbase_limit_cards_say_their_severity_and_set_the_percent_sign_apart(checks: dict[str, Any]) -> None:
+    """#66, hooks 3 and 4. A warned or critical limit card, on the Overview (limitCard) and on Limits (pacingCard), shows its
+    severity word in Starbase right after its title: <span class="nm-sev">, the widget's word in the variant's words, with
+    the line's lang; none for a normal card and never Night City's screen-reader word (.nm-sr.nm-sev). The card's name is
+    the same in every look: the word is the card's own text, read in its place after the title, not said twice. A limit
+    card's figure and the cache card's two percents carry the sign as <small>%</small> in Starbase, where the locale writes
+    it (after the digits, after French's no-break space, before Turkish's digits); their text is the locale's percent. The
+    shipped looks' cards have neither: their head is the title, the meta and sevWord's word, their figures the text."""
+    got = checks["starbaseHooks"]["cards"]
+    for page in HOOK_PAGES:
+        for look in (*SHIPPED_LOOKS, *STARBASE_VARIANTS):
+            seen = got[page][look]
+            fmt = seen["fmt"]                                        # 47 %, 94.8 % and 20 % as the locale writes them
+            starbase = look in STARBASE_VARIANTS
+            for severity in ("normal", "warning", "critical"):
+                card = seen[severity]
+                assert card["label"] == got[page]["nostromo"][severity]["label"], (page, look, severity)
+                for head, big in ((card["head"], card["big"]), (card["pacingHead"], card["pacingBig"])):
+                    assert "<small>" not in head and "nm-sr" not in big, (page, look)
+                    if starbase:
+                        shown = re.fullmatch(r'<span class="nm-tag"[^>]*>[^<]*</span>(?:<span class="nm-sev"( lang="en")?>([^<]*)</span>)?'
+                                             r'<span class="nm-meta-t"[^>]*>[^<]*</span>', head)
+                        assert shown, (page, look, severity, head)
+                        word = None if severity == "normal" else hook_word(page, starbase_key(look, "severity." + severity))
+                        assert (None if shown.group(2) is None else (shown.group(2), "en" if shown.group(1) else None)) == word, (page, look)
+                        assert big.count("<small>%</small>") == 1 and big.replace("<small>%</small>", "%") == fmt[0], (page, look, big)
+                    else:
+                        assert re.fullmatch(r'<span class="nm-tag"[^>]*>[^<]*</span><span class="nm-meta-t"[^>]*>[^<]*</span>'
+                                            r'(<span class="nm-sr nm-sev" lang="en">[^<]*</span>)?', head), (page, look, head)
+                        assert big == fmt[0], (page, look, big)
+            if starbase:
+                assert [figure.replace("<small>%</small>", "%") for figure in seen["cache"]] == fmt[1:], (page, look)
+                assert all(figure.count("<small>%</small>") == 1 for figure in seen["cache"]), (page, look)
+            else:
+                assert seen["cache"] == fmt[1:], (page, look)
+            assert seen["cacheNone"] == ["--", "--"]
+    assert got["en"]["federation"]["warning"]["big"] == "47<small>%</small>"
+    assert got["fr"]["federation"]["warning"]["big"] in ("47 <small>%</small>", "47 <small>%</small>")
+    assert got["tr"]["federation"]["warning"]["big"] == "<small>%</small>47"
+    assert got["en"]["empire"]["critical"]["head"].count('<span class="nm-sev">DANGER</span>') == 1
+    assert '<span class="nm-sev" lang="en">CAUTION</span>' in got["frNone"]["federation"]["warning"]["head"]
+
+
+@ui_only
+def test_the_daily_chart_takes_its_height_and_gutter_from_its_host(checks: dict[str, Any]) -> None:
+    """#66, hook 5: the Overview's daily chart takes its height and its right gutter from --chart-daily-h and
+    --chart-daily-gutter on its host (.nm-daily), read from the host's computed style as charts.js reads --chart-pips, each a
+    plain px length, else 132 and 68 as before: a host that sets neither (every shipped look) draws the chart as it was, the
+    average's label in the gutter. A gutter of 0 drops the label and its room: the average's line runs the chart's width
+    (the chart's name still says the average). A gutter narrower than the label still makes room for it, as before.
+    hydrateCharts draws the chart again when its host's sizes change, and not when nothing did."""
+    got = checks["starbaseHooks"]["charts"]
+    assert got["sizes"] == {"height": ["--chart-daily-h", 132], "gutter": ["--chart-daily-gutter", 68]}
+    for look in (*SHIPPED_LOOKS, *STARBASE_VARIANTS):
+        seen = got["looks"][look]
+        assert seen["same"] is True and seen["defaults"]["viewBox"] == "0 0 600 132" and seen["defaults"]["line"] == "532", look
+        avg = seen["defaults"]["texts"][0]
+        assert avg.casefold().startswith("avg"), look
+        assert seen["tall"] == {"viewBox": "0 0 600 180", "texts": seen["defaults"]["texts"][1:], "line": "600"}, look
+        assert seen["narrow"]["viewBox"] == "0 0 600 132" and seen["narrow"]["texts"][0] == avg and 532 < float(seen["narrow"]["line"]) < 576, look
+    default = {"values": {"height": 132, "gutter": 68}, "key": "|132|68"}
+    assert got["read"] == [default, {"values": {"height": 180, "gutter": 0}, "key": "|180|0"},
+                           {"values": {"height": 96, "gutter": 24.5}, "key": "|96|24.5"}, default, default, default,
+                           {"values": {}, "key": ""}]
+    assert got["hydrate"] == [[1, "0 0 600 132"], [1, "0 0 600 132"], [2, "0 0 600 200"], [3, "0 0 600 200"]]
+    for theme_id in SHIPPED_LOOKS:
+        assert "--chart-daily" not in THEME_CSS[theme_id] + read(f"themes/{theme_id}.motion.css"), theme_id
+
+
+@ui_only
+def test_starbase_marks_the_usage_guard_in_its_header_from_the_state(checks: dict[str, Any]) -> None:
+    """#66, hook 7: the state the page polls carries the usage guard (state.guard: armed or holding, and when it resumes), so
+    Starbase's header marks it with no request of its own: #screen's data-guard ("armed" or "holding") and #guard-mark, a
+    span after the data age, before Refresh, that holds the words as its own text: GUARD while armed, HOLD and the time left
+    while it holds (HOLD alone with no resume time), in the variant's words (Republic's HOLD · 2H 14M), the time as the
+    widgets write it. A hold shows while the link is down (it is not old); there is none while the guard is off or missing,
+    or with no usage reading (as the widgets: render/model.py's _guard_mark). The mark goes when the guard does. The shipped
+    looks get neither."""
+    got = checks["starbaseHooks"]["guard"]
+    with_mark = ["uplink", "data-age", "guard-mark", "refresh"]
+    for page in HOOK_PAGES:
+        locale = locale_of(*HOOK_LOCALES[page])
+        for look in SHIPPED_LOOKS:
+            assert all(seen == NO_GUARD for seen in got[page][look].values()), (page, look)
+        for look in STARBASE_VARIANTS:
+            seen = got[page][look]
+
+            def shown(state: str, name: str, seconds: int | None = None) -> list[Any]:
+                values = {} if seconds is None else {"countdown": widget_model.format_countdown(seconds, locale)}
+                text, lang = hook_word(page, starbase_key(look, name), **values)                         # noqa: B023
+                return [state, text, state, lang, with_mark]
+
+            assert seen["armed"] == seen["again"] == shown("armed", "guard.mark"), (page, look)
+            assert seen["holding"] == seen["holdStale"] == shown("holding", "guard.hold_for", 2 * 3600 + 14 * 60 + 30), (page, look)
+            assert seen["days"] == shown("holding", "guard.hold_for", 2 * 86400 + 3 * 3600 + 30), (page, look)
+            assert seen["soon"] == shown("holding", "guard.hold_for", 20), (page, look)
+            assert seen["holdNoResume"] == shown("holding", "guard.hold"), (page, look)
+            for name in ("off", "holdNoReading", "missing", "offAgain"):
+                assert seen[name] == NO_GUARD, (page, look, name)
+    assert got["en"]["federation"]["holding"][1] == "HOLD 2H 14M" and got["en"]["republic"]["holding"][1] == "HOLD · 2H 14M"
+
+
+@ui_only
+def test_the_guards_countdown_is_the_widgets(checks: dict[str, Any]) -> None:
+    """#66: the time left in Starbase's guard mark (countdownWords) is render/model.py's format_countdown in every tag: 2D 3H,
+    2H 14M, 9M and <1M in English and the pseudo-locale, CLDR's narrow units in capitals elsewhere (2J 3H, Turkish's reader's
+    3SA 27DK), no zero tail, and <1M under a minute or past the time."""
+    got = checks["starbaseHooks"]["countdown"]
+    seconds = (183600, 172800, 12420, 3600, 1620, 60, 59, 30, -5)
+    for name, language, tag in (("en", "en", "en-US"), ("pseudo", i18n.PSEUDO, "en-US"), ("frFR", "fr", "fr-FR"),
+                                ("esES", "es", "es-ES"), ("trTR", "tr", "tr-TR")):
+        assert got[name] == [widget_model.format_countdown(s, locale_of(language, tag)) for s in seconds], name
+    assert got["en"][:5] == ["2D 3H", "2D", "3H 27M", "1H", "27M"] and got["en"][-1] == "<1M"
+
+
+def test_starbases_stale_rule_reaches_every_limit_card_by_a_hook_no_shipped_look_reads() -> None:
+    """#66, hook 8: with no sign-in the Overview's limit cards wait for a first reading (emptyLimitCard: no data-limit), so
+    Starbase's stale rule reaches every limit's card by the page's card keys too, [data-card^="limit-"]: limit-session,
+    limit-weekly, limit-scoped (the Overview), limit-scoped-<n> and limit-none (Limits), and no other card's key starts so.
+    The usage service's whole area goes grey with the week's split and the credits. The card keys are the page's markup as
+    it was (Nostromo already lays its Overview out by them), so the hook changes no markup. No shipped look's sheet reads
+    #uplink's data-status, #screen's data-guard, #guard-mark or the daily chart's sizes, so none of them changes."""
+    keys = set(re.findall(r'cardPart\("(limit-[\w-]*)"', APP_CODE))
+    assert keys == {"limit-session", "limit-weekly", "limit-scoped", "limit-scoped-", "limit-none"}
+    others = set(re.findall(r'(?:cardPart\(|key: )"([\w-]+)"', APP_CODE)) - keys       # the other cards' keys (and the pages')
+    assert others and not any(key.startswith("limit-") for key in others)
+    stale = re.search(r"html \.nm-screen\.is-stale :is\(([^)]*)\),\n", THEME_CSS["starbase"])
+    assert stale and '[data-card^="limit-"]' in stale.group(1) and "[data-limit]" in stale.group(1)
+    for theme_id in SHIPPED_LOOKS:
+        sheets = THEME_CSS[theme_id] + read(f"themes/{theme_id}.motion.css")
+        for hook in ("data-status", "data-guard", "guard-mark", "--chart-daily"):
+            assert hook not in sheets, (theme_id, hook)
+    assert "data-status" not in read("motion.css") and "data-guard" not in read("motion.css")
+
+
+def test_starbases_sheet_shows_its_severity_word_and_leaves_the_percent_sign_to_the_variants() -> None:
+    """#66, hooks 3 and 4 in the shared part: Night City's screen-reader word stays hidden (.nm-sev), the limit card's own
+    word (.nm-sev without .nm-sr) shows as a plate in the severity's colour, and a figure's <small> sign keeps the figure's
+    face, size and colour until a variant sets its own."""
+    css = THEME_CSS["starbase"]
+    assert ".nm-sev { display: none; }" in css
+    assert re.search(r"\.nm-card-t > \.nm-sev:not\(\.nm-sr\) \{ display: block;[^}]*background: var\(--sb-warn\); color: var\(--sb-ink\);", css)
+    assert ".nm-card.is-crit > .nm-card-in > .nm-card-t > .nm-sev:not(.nm-sr) { background: var(--sb-alert); }" in css
+    assert ".nm-big > small { font: inherit; color: inherit; }" in css
 
 
 # ── The banners', Overview's and Limits' words (#98) ─────────────────────────────────────────────────────────────
@@ -6338,8 +6624,9 @@ def css_rule_body(css: str, selector: str, media: str | None = None) -> tuple[in
 
 # #122's review: how wide a placeholder's figure in the odometer's facts is in each sheet, as wide as a real figure of about
 # six characters (measured against the dev server's "41,911", "216.2M", "$8,842": nostromo's and gates' figures are
-# monospaced, night_city's are not)
-ODOMETER_PENDING_FIGURE = {"nostromo": "6ch", "night_city": "5ch", "gates": "6ch"}
+# monospaced, night_city's are not; #66: starbase's four faces' figures measure 5.2 to 6.1 of their 0's widths there, in
+# English and French, Dominion's monospaced ones 6)
+ODOMETER_PENDING_FIGURE = {"nostromo": "6ch", "night_city": "5ch", "gates": "6ch", "starbase": "6ch"}
 
 
 def test_the_odometer_row_rules_hold_in_every_sheet() -> None:
@@ -7769,6 +8056,26 @@ def test_gates_js_changes_no_word_and_no_title() -> None:
     assert out["back"] == out["redrawn"]
 
 
+# The motion sheets index.html links after the theme's own, in its order: motion.css and each theme's (#69: Starbase's too)
+INDEX_MOTION_SHEETS = re.findall(r'<link rel="stylesheet" href="/static/((?:themes/\w+\.)?motion\.css)">', INDEX)
+CASE_SHEETS_JS = r"""
+console.log(JSON.stringify(require(process.argv[1]).SHEETS("t")));
+"""
+
+
+@ui_only
+def test_the_case_check_reads_every_motion_sheet_the_page_links() -> None:
+    """tests/css_case.js reads a look's sheets as index.html links them: the theme's own, then motion.css and every theme's
+    motion sheet, in the page's order. Its list is written out, so a theme whose motion sheet the page links and the list
+    left out would go unread (#69: Starbase's was)."""
+    assert INDEX_MOTION_SHEETS[0] == "motion.css"
+    assert INDEX_MOTION_SHEETS[1:] == [f"themes/{theme_id}.motion.css" for theme_id in added_themes.with_file(".motion.css")]
+    run = subprocess.run([node_binary(), "-e", CASE_SHEETS_JS, str(Path(__file__).resolve().parent / "css_case.js")],
+                         capture_output=True, encoding="utf-8", timeout=60, check=False, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    assert json.loads(run.stdout) == ["themes/t.css", *INDEX_MOTION_SHEETS]
+
+
 CASE_RESET_JS = r"""
 const C = require(process.argv[1]);
 const D = require(process.argv[2]);
@@ -7790,7 +8097,7 @@ def test_the_case_check_knows_the_browsers_reset_of_buttons_and_fields(tmp_path:
     (tmp_path / "themes").mkdir()
     (tmp_path / "themes" / "t.css").write_text(".bar { text-transform: uppercase; }\n.up { text-transform: uppercase; }\n",
                                                encoding="utf-8")
-    for sheet in ("motion.css", "themes/nostromo.motion.css", "themes/night_city.motion.css", "themes/gates.motion.css"):
+    for sheet in INDEX_MOTION_SHEETS:
         (tmp_path / sheet).write_text("", encoding="utf-8")
     run = subprocess.run([node_binary(), "-e", CASE_RESET_JS, str(Path(__file__).resolve().parent / "css_case.js"),
                           str(MINI_DOM_JS), str(tmp_path)], capture_output=True, encoding="utf-8", timeout=60, check=False,
@@ -8725,14 +9032,14 @@ def test_a_tagline_wraps_in_its_theme_card_outside_english() -> None:
 @ui_only
 def test_variant_names_are_names_in_the_sidebar(checks: dict[str, Any]) -> None:
     """#102 (D2: names stay names): outside English a variant's name in the sidebar (nostromo's phosphors) and night_city's cut
-    of one are marked translate="no", so they stay as written; gates' colour words are words, never marked. English's
-    markup carries no mark (the page record holds it)."""
+    of one are marked translate="no", so they stay as written, and so is starbase's cut of a look's name (#69); gates' colour
+    words are words, never marked. English's markup carries no mark (the page record holds it)."""
     french = checks["sidebarFrench"]
-    for theme in ("nostromo", "nightCity"):
+    for theme in ("nostromo", "nightCity", "starbase"):
         buttons = Markup(french[theme]["html"]).find("button")
         assert buttons and all(b.get("translate") == "no" for b in buttons), theme
     assert all(b.get("translate") is None for b in Markup(french["gates"]["html"]).find("button"))
-    for theme in ("nostromo", "nightCity", "gates"):
+    for theme in ("nostromo", "nightCity", "gates", "starbase"):
         assert "translate=" not in checks["sidebar"][theme]["html"], theme
 
 
@@ -9021,16 +9328,28 @@ def test_no_theme_sheet_writes_words_with_css_content() -> None:
              if any(c.isalpha() for c in text)]
     assert found == []
     read_vars = {m.group(1) for sheet in ["motion.css", *THEME_SHEETS] for m in re.finditer(r"var\(\s*(--nm-word-[\w-]+)\s*\)", read(sheet))}
-    assert read_vars == {i18n.css_word_name(key) for key in i18n.PAGE_CSS_WORDS}
+    assert read_vars == {i18n.css_word_name(key) for key in i18n.PAGE_CSS_WORDS if key not in CSS_WORDS_NOT_DRAWN_YET}
+    assert not {i18n.css_word_name(key) for key in CSS_WORDS_NOT_DRAWN_YET} & read_vars
+
+
+# The words sheet's words that no sheet draws yet. None now: Starbase's short title (USAGE) is drawn by Empire's header tab,
+# Republic's title and Dominion's nav heading (#66). A key added to i18n.PAGE_CSS_WORDS before a sheet draws it waits here,
+# and the sheet that first reads its variable takes it out (the test above fails until it does).
+CSS_WORDS_NOT_DRAWN_YET: tuple[str, ...] = ()
+# The words sheet's words the shipped looks do not draw: Starbase's (#66), which the CSS words record (made before them) does
+# not know.
+STARBASE_CSS_WORDS = ("widget.starbase.title.short",)
 
 
 def test_the_css_words_are_todays_as_drawn() -> None:
     """#101: each word of the CSS words record is drawn now from its variable: the rule the record names (its sheet, its
     selector) writes content: var(--nm-word-<key>) and nothing else, and the value an English page's words sheet
     (i18n.page_css("en")) gives that variable, through the case the record found there, is the word as the record has it
-    drawn. The record's ten words are i18n.PAGE_CSS_WORDS's ten keys."""
+    drawn. The record's ten words are i18n.PAGE_CSS_WORDS's ten keys of the shipped looks; the eleventh is Starbase's
+    (STARBASE_CSS_WORDS, #66), which no shipped look draws."""
     values = page_css_values(i18n.page_css("en"))
-    assert sorted(set(CSS_WORD_KEYS.values())) == sorted(i18n.PAGE_CSS_WORDS) and len(i18n.PAGE_CSS_WORDS) == 10
+    shipped = [key for key in i18n.PAGE_CSS_WORDS if key not in STARBASE_CSS_WORDS]
+    assert sorted(set(CSS_WORD_KEYS.values())) == sorted(shipped) and len(shipped) == 10 and len(i18n.PAGE_CSS_WORDS) == 11
     assert set(values) == {i18n.css_word_name(key) for key in i18n.PAGE_CSS_WORDS}
     for w in CSS_WORDS_RECORD["words"]:
         name = i18n.css_word_name(CSS_WORD_KEYS[w["text"]])
@@ -9081,6 +9400,22 @@ def test_the_words_sheet_follows_the_catalog_check() -> None:
     assert i18n.PAGE_CSS_MARKS <= set(i18n.PAGE_CSS_WORDS)
     names = [i18n.css_word_name(key) for key in i18n.PAGE_CSS_WORDS]
     assert len(set(names)) == len(names) and i18n.css_word_name("page.night_city.chip.warn") == "--nm-word-night_city-chip-warn"
+    assert i18n.css_word_name("widget.starbase.title.short") == "--nm-word-widget-starbase-title-short"
+
+
+def test_the_words_sheet_carries_starbases_short_title_in_each_language() -> None:
+    """#66: the words sheet carries Starbase's short title, the widget's own word (widget.starbase.title.short: USAGE), so a
+    variant draws it with content: var(--nm-word-widget-starbase-title-short) where its design writes it (Empire's header
+    tab, Dominion's nav heading): in each language's catalog's capitals, plain (it is that language's own word), and in the
+    pseudo-locale its pseudo word. Not a brand mark: a language says it its own way."""
+    assert "widget.starbase.title.short" in i18n.PAGE_CSS_WORDS and "widget.starbase.title.short" not in i18n.PAGE_CSS_MARKS
+    name = i18n.css_word_name("widget.starbase.title.short")
+    for language in i18n.LANGUAGES:
+        word = json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8"))["widget.starbase.title.short"]
+        assert page_css_values(i18n.page_css(language))[name] == '"' + casing.upper(word, language) + '"', language
+    assert page_css_values(i18n.page_css("en"))[name] == '"USAGE"'
+    pseudo = page_css_values(i18n.page_css(i18n.PSEUDO))[name]
+    assert pseudo != '"USAGE"' and not pseudo.endswith('/ ""')
 
 
 # The theme scripts' keys: their helpers read a key the caller names (word(key), logStep(key), putWord(el, key), WORDS.line(key));
@@ -9102,10 +9437,18 @@ def theme_word_keys(code: str) -> list[str]:
 
 def test_every_key_the_theme_scripts_and_the_words_sheet_read_is_in_english() -> None:
     """#101, the key scan's half for the theme scripts and the words sheet: each key a theme script reads its words by
-    (theme_word_keys: literals only) is in en.json as a plain string, and so is each key of i18n.PAGE_CSS_WORDS."""
+    (theme_word_keys: literals only) is in en.json as a plain string, and so is each key of i18n.PAGE_CSS_WORDS.
+    So that the scan cannot pass by missing a call shape: every key a script names (each "page.<...>" literal in its code)
+    is one the scan read, and a script reads keys exactly when it takes the page's words (window.USAGE_MONITOR_WORDS). A
+    script with no words of its own (starbase.js: its opening, #68, shows no words) names none and reads none."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     read_keys = {theme_id: theme_word_keys(source) for theme_id, source in THEME_JS.items()}
-    assert all(read_keys.values()), read_keys
+    for theme_id, source in THEME_JS.items():
+        code = strip_comments(source)
+        named = set(re.findall(r'"(page\.[a-z0-9_.]+)"', code))
+        assert set(read_keys[theme_id]) == named, (theme_id, sorted(named - set(read_keys[theme_id])))
+        assert bool(read_keys[theme_id]) == ("USAGE_MONITOR_WORDS" in code), theme_id
+    assert all(read_keys[theme_id] for theme_id in added_themes.RECORDED), read_keys     # the three shipped looks' words
     for theme_id, keys in read_keys.items():
         for key in keys:
             assert isinstance(english.get(key), str), (theme_id, key)

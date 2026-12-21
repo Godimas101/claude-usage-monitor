@@ -28,6 +28,7 @@ from usage_monitor.render import dump, engine
 from usage_monitor.render import model as view
 from usage_monitor.render.model import build_model
 from usage_monitor.render.skins import SKIN_CLASSES, gates, get_skin
+from usage_monitor.render.skins.starbase.common import Board
 from usage_monitor.settings import Settings
 from usage_monitor.ui import tray
 from usage_monitor.ui.widgets import FrameCache, steady
@@ -283,9 +284,9 @@ NOW = dump.SAMPLE_NOW
 def runs(monkeypatch):
     """Every run of text the skins hand over while drawing, as dicts of text, x, baseline, advance and align (logical
     px; x is the right edge of a right-aligned run). Nostromo and Night City draw through engine.Canvas.text_layer,
-    Gates through its Ink.put."""
+    Gates through its Ink.put, Starbase through its Board.text."""
     seen: list[dict[str, Any]] = []
-    real_layer, real_put = engine.Canvas.text_layer, gates.Ink.put
+    real_layer, real_put, real_board = engine.Canvas.text_layer, gates.Ink.put, Board.text
 
     def layer(self, text, x, baseline, font, tracking=0.0, align="left"):  # type: ignore[no-untyped-def]
         made, advance = real_layer(self, text, x, baseline, font, tracking, align)
@@ -297,8 +298,14 @@ def runs(monkeypatch):
         seen.append({"text": text, "x": x, "baseline": baseline, "advance": advance, "align": align})
         return advance
 
+    def board(self, text, x, baseline, type_, color, align="left"):  # type: ignore[no-untyped-def]
+        advance = real_board(self, text, x, baseline, type_, color, align)
+        seen.append({"text": text, "x": x, "baseline": baseline, "advance": advance, "align": align})
+        return advance
+
     monkeypatch.setattr(engine.Canvas, "text_layer", layer)
     monkeypatch.setattr(gates.Ink, "put", put)
+    monkeypatch.setattr(Board, "text", board)
     return seen
 
 
@@ -319,10 +326,11 @@ def reading(session: float, weekly: float, *, capped: bool = False) -> Any:
     return state
 
 
-def drawn(runs: list[dict[str, Any]], theme_id: str, surface: str, model: Any) -> list[dict[str, Any]]:
-    """The runs one surface of a skin draws for ``model``, at 1x in the theme's default variant."""
+def drawn(runs: list[dict[str, Any]], theme_id: str, surface: str, model: Any, variant_id: str | None = None
+          ) -> list[dict[str, Any]]:
+    """The runs one surface of a skin draws for ``model``, at 1x in the theme's default variant, or another."""
     theme = THEMES[theme_id]
-    skin, variant = get_skin(theme_id), theme.variant(None)
+    skin, variant = get_skin(theme_id), theme.variant(variant_id)
     runs.clear()
     if surface == "floating":
         skin.render_floating(model, theme, variant, 1.0, None)
@@ -397,17 +405,21 @@ def test_the_boxes_sized_for_englishs_figures_draw_their_percents_tight(runs, ta
 
 def test_the_skins_numbers_follow_the_locale_where_they_are_drawn(runs, english_words):
     """Caps, guard readings and shares in French: no run of a French frame writes a percent the English way. (English's
-    words around them, so Gates' hover badge is found by its "Cap ": english_words.)"""
+    words around them, so Gates' hover badge is found by its "Cap ": english_words.) Starbase sets its readings and its cap
+    tags tight by its recipe, in all four looks, and its shares and the guard's lines as the language writes them."""
     fr = loc("fr-FR")
+    looks = [(theme_id, variant.id) for theme_id in SKIN_CLASSES
+             for variant in (THEMES[theme_id].variants if theme_id == "starbase" else [THEMES[theme_id].variant(None)])]
     for name in dump.DUMP_STATE_NAMES:
         model = dump.sample_model(name, locale=fr)
-        for theme_id in SKIN_CLASSES:
+        for theme_id, variant_id in looks:
             for surface in ("floating", "tooltip", "taskbar"):
-                for run in drawn(runs, theme_id, surface, model):
+                for run in drawn(runs, theme_id, surface, model, variant_id):
                     english = re.search(r"\d%", run["text"])
                     tight_box = (surface == "taskbar" and theme_id != "gates"
-                                 or surface == "tooltip" and theme_id == "gates" and run["text"].startswith("Cap "))
-                    assert english is None or tight_box, (name, theme_id, surface, run["text"])
+                                 or surface == "tooltip" and theme_id == "gates" and run["text"].startswith("Cap ")
+                                 or theme_id == "starbase" and re.fullmatch(r"(CAP )?\d+(,\d)?%", run["text"]))
+                    assert english is None or tight_box, (name, theme_id, variant_id, surface, run["text"])
     held = dump.sample_model("guard_hold_session", locale=fr)
     statement = " ".join(texts(drawn(runs, "nostromo", "tooltip", held)))
     assert "96 % (CAP 95 %)" in statement.replace("\u00a0", " ")

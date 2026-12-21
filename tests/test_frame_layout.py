@@ -1,10 +1,10 @@
 """No frame overlaps (#94 to #96; tests/frame_layout.py): every run of text a checked skin draws keeps off every other
 run and every box, rule, bar and edge of its frame, in English, the pseudo-locale and the French, Spanish and Turkish
 dev locales (Night City and Gates also in fr-CA's and es-CO's formats), at every display scale and every scale a taskbar
-draws the strip at. The skins whose frames are checked are frame_layout.THEMES (Nostromo, Night City, Gates); Night
-City's jobs are per look (frame_layout.NIGHT_CITY_JOBS), Gates' on its first variant (frame_layout.GATES_JOBS). No
-window opens: the frames are drawn in memory, in a fresh Python with the time zone pinned, one per job, all started
-together (frame_layout.jobs)."""
+draws the strip at. The skins whose frames are checked are frame_layout.THEMES; Night City's jobs are per look
+(frame_layout.NIGHT_CITY_JOBS), Gates' on its first variant (frame_layout.GATES_JOBS), Starbase's per look in every language and
+tag. No window opens: the frames are drawn in memory, in a fresh Python with the time zone pinned, one per job, as many side by
+side as the machine has cores to spare (frame_layout.jobs)."""
 from __future__ import annotations
 
 import json
@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
@@ -21,7 +22,9 @@ from PIL import Image, ImageChops
 import budgets
 import frame_layout
 import skin_words
+import starbase_looks
 from usage_monitor.render import dump, engine
+from usage_monitor.render.skins import SKIN_CLASSES
 
 CASES = [job[1:] + ("",) * (4 - len(job)) for job in frame_layout.jobs() if job[0] == "findings"]
 VARIANTS_IN = "pseudo"          # the language whose words give way the most
@@ -30,20 +33,27 @@ VARIANTS_IN = "pseudo"          # the language whose words give way the most
 @pytest.fixture(scope="module")
 def found() -> dict[tuple[str, str, str], Any]:
     """Each case's findings, and each theme's runs per variant, each worked out by frame_layout.py in a fresh Python
-    with the time zone pinned; the processes run side by side."""
-    jobs = frame_layout.jobs()
+    with the time zone pinned. There are more jobs than cores (Starbase's four looks alone have 32), and started all at once they
+    only slowed each other and the PC down."""
     env = {**os.environ, "TZ": frame_layout.PINNED_TZ,
            "PYTHONPATH": os.pathsep.join((str(frame_layout.REPO), str(frame_layout.HERE)))}
-    running = {job: subprocess.Popen([sys.executable, str(frame_layout.HERE / "frame_layout.py"), *job],
-                                     cwd=frame_layout.REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                     encoding="utf-8", creationflags=frame_layout.NO_WINDOW)
-               for job in jobs}
-    results = {}
-    for job, process in running.items():
-        out, err = process.communicate(timeout=1800)
-        assert process.returncode == 0, (job, err[-3000:])
-        results[job] = json.loads(out)
-    return results
+
+    def run(job: tuple[str, ...]) -> Any:
+        done = subprocess.run([sys.executable, str(frame_layout.HERE / "frame_layout.py"), *job], cwd=frame_layout.REPO, env=env,
+                              capture_output=True, encoding="utf-8", timeout=1800, check=False,
+                              creationflags=frame_layout.NO_WINDOW)
+        assert done.returncode == 0, (job, done.stderr[-3000:])
+        return json.loads(done.stdout)
+
+    jobs = frame_layout.jobs()
+    with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 2)) as pool:
+        return dict(zip(jobs, pool.map(run, jobs), strict=True))
+
+
+def test_every_skin_is_on_the_lists_kept_by_hand() -> None:
+    """frame_layout.THEMES (its jobs), skin_words.SKINS (its states) and budgets.WORDED (its words) name each skin by hand,
+    because each has parts of its own there. A skin registered without a place in all three fails here, not silently."""
+    assert frame_layout.THEMES == tuple(skin_words.SKINS) == budgets.WORDED == tuple(SKIN_CLASSES)
 
 
 @pytest.mark.parametrize(("theme", "language", "variant"), CASES)
@@ -77,7 +87,7 @@ def test_the_known_touches_are_found_and_never_in_english(found: dict[tuple[str,
         assert not any(finding[2].startswith("run touches") for finding in found["findings", theme, "en"]), entry
 
 
-@pytest.mark.parametrize("theme", frame_layout.THEMES)
+@pytest.mark.parametrize("theme", frame_layout.SHARED)
 def test_every_variant_draws_the_first_variants_runs(found: dict[tuple[str, ...], Any], theme: str) -> None:
     """Variants that share a layout (frame_layout.layout_of) differ in colour only, so the check draws one of each: in
     every recorded state, every variant's runs at 1.0 (floating widget, hover card, strip) are the first variant's of
@@ -87,7 +97,8 @@ def test_every_variant_draws_the_first_variants_runs(found: dict[tuple[str, ...]
     runs in the pseudo-locale alone, so each layout it leaves apart is drawn by a findings job in every language and
     tag the check draws (the others are held to those by this result). Gates' variants share one layout, and
     transparent_bg moves none of its runs either; its runs' ink is recorded at the most any variant draws
-    (test_gates_ink_is_recorded_at_the_most_any_variant_draws), so its first variant's jobs hold every variant."""
+    (test_gates_ink_is_recorded_at_the_most_any_variant_draws), so its first variant's jobs hold every variant. Starbase's
+    variants are four looks, each with jobs of its own (frame_layout.SHARED leaves it out)."""
     runs = found["variants", theme, VARIANTS_IN]
     first: dict[str, Any] = {}
     members: dict[str, set[str]] = {}
@@ -218,6 +229,29 @@ def test_the_check_sees_gates_runs() -> None:
                     assert now.box[2] <= gates.STRIP_RAIL_X0 - gates.STRIP_TAG_AIR + 1, (name, now.box)
                 else:                                   # 2 px higher than 7D on the short plate, in place on the tall
                     assert was.y - now.y == (gates.STRIP_TAG_RAISE if height == 36 else 0), (name, height)
+
+
+def test_the_check_sees_every_run_of_every_starbase_look() -> None:
+    """Starbase draws on its own board (common.Board), so the recorder hooks that: every run a look puts on a board
+    (starbase_looks.runs) is a run of the frame, on the widget, the hover card and the strip, and the frame has the picture
+    under its words. Each look has a job in every language and tag, and one without its plate."""
+    from usage_monitor.render.skins import get_skin
+
+    theme, skin = dump.load_theme_objects()["starbase"], get_skin("starbase")
+    for look in starbase_looks.LANDED:
+        variant = theme.variant(look)
+        for name in ("normal3", "critical", "stale3", "offline", "no_credentials", "loading", "guard_hold_session", "guard_armed"):
+            model = dump.sample_model(name)
+            for draw in (lambda: skin.render_floating(model, theme, variant, 1.0), lambda: skin.render_tooltip(model, theme, variant, 1.0),
+                         lambda: skin.render_taskbar(model, theme, variant, 48, 1.0)):
+                with starbase_looks.runs() as runs:
+                    draw()
+                frame = frame_layout.drawn(draw)
+                assert [run.text for run in frame.runs] == [run["text"] for run in runs] != [], (look, name)
+                assert frame.backing is not None and frame.backing.size == (frame.width, frame.height), (look, name)
+        jobs = {(language, variant_id) for _theme, language, variant_id in CASES if _theme == "starbase"}
+        assert {language for language, variant_id in jobs if variant_id == look} == {*frame_layout.LANGUAGES, *frame_layout.TAGS}
+        assert ("pseudo", look + frame_layout.CLEAR) in jobs
 
 
 # ── The check itself ──────────────────────────────────────────────────────────
@@ -384,6 +418,49 @@ def test_the_check_finds_each_kind_of_overlap_in_a_gates_frame(scale: float) -> 
         == set()
     assert kinds(lambda ink, face: (ab(ink, face), ab(ink, face, 41.0))) == {"run on run"}
     assert kinds(lambda ink, face: ab(ink, face, gates.LEFT - 4.0)) == {"run leaves the body"}
+
+
+@pytest.mark.parametrize("scale", budgets.SCALES)
+def test_a_run_on_two_colours_is_found_in_a_starbase_frame(scale: float) -> None:
+    """One rule holds Starbase's runs (Frame.backing): a run inside a block passes, and so does one on the bare picture; a run
+    across a block's edge, on a rule, on a gauge's cell, through a disc, or past the picture's end is found, and so is a shape
+    drawn over a run after it."""
+    from usage_monitor.render.skins import starbase
+    from usage_monitor.render.skins.starbase import common
+
+    theme = dump.load_theme_objects()["starbase"]
+    variant = theme.variants[0]
+    ask = starbase._ask(dump.sample_model("normal3"), theme, variant, scale, None)
+    red, grey = ask.pal.alert, ask.pal.stale
+
+    def kinds(draw: Any) -> set[str]:
+        class Look:
+            def card(self, _ask: Any) -> Image.Image:
+                board = ask.board(100, 40)
+                board.block(0, 0, 100, 40, ask.pal.bg)
+                draw(board)
+                return board.image
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setitem(starbase._looks, variant.id, Look())
+            frame = frame_layout.drawn(lambda: starbase.StarbaseSkin().render_tooltip(dump.sample_model("normal3"), theme, variant, scale))
+        return {what for what, _text, _other in frame_layout.check(frame)}
+
+    def word(board: Any, x: float = 20.0, text: str = "ABBA") -> None:
+        board.text(text, x, 24, common.Type(600, 12), grey)
+
+    two = {"run on two colours"}
+    assert kinds(word) == set()
+    assert kinds(lambda board: (board.block(16, 10, 60, 28, red), word(board))) == set()
+    assert kinds(lambda board: (board.block(16, 10, 30, 28, red), word(board))) == two
+    assert kinds(lambda board: (board.block(16, 18, 60, 28, red), word(board))) == two
+    assert kinds(lambda board: (board.rule(16, 18, 60, 19, red), word(board))) == two
+    assert kinds(lambda board: (board.rule(16, 26, 60, 27, red), word(board))) == set()
+    assert kinds(lambda board: (board.cells([(x, 16, x + 6, 22) for x in (18, 26, 34)], 2, red, grey), word(board))) == two
+    assert kinds(lambda board: (board.disc(30, 20, 4, red), word(board))) == two
+    assert kinds(lambda board: (word(board), board.rule(16, 18, 60, 19, red))) == two
+    assert kinds(lambda board: word(board, 90)) == two
+    assert kinds(lambda board: (word(board), word(board, 24))) == {"run on run"}
 
 
 def test_gates_ink_is_recorded_at_the_most_any_variant_draws() -> None:

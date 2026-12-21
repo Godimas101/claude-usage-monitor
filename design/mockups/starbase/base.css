@@ -1,0 +1,80 @@
+/* Shared layout: the approved kit's base sheet, then what its figures did not need. Each variant's sheet styles the same
+   markup (kit.py) and comes after this one and app.css. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0d0d0f; color: #ddd; font-family: "IBM Plex Mono", monospace; }
+
+/* Strips on a taskbar */
+.tb { position: relative; width: 470px; display: flex; align-items: center; padding-left: 14px; }
+.tb.dark { background: #202020; }
+.tb.light { background: #f3f3f3; }
+.tb.h48 { height: 48px; }
+.tb.h30 { height: 30px; }
+.tb .clock { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); text-align: right;
+  font: 400 11px/1.25 "Segoe UI", sans-serif; }
+.tb.dark .clock { color: #fff; } .tb.light .clock { color: #111; }
+.tb.h30 .clock { font-size: 9px; }
+
+/* Dashboard */
+.dash { position: relative; width: 1200px; height: 760px; overflow: hidden; background: var(--bg); color: var(--text); }
+.d-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: auto; gap: 14px; }
+.c-cost { grid-column: span 2; }
+.bars30 { display: flex; align-items: flex-end; gap: 3px; height: 150px; }
+.bars30 i { flex: 1; display: block; }
+.spark { width: 100%; height: 48px; display: block; }
+
+/* ── Not in the approved figures ─────────────────────────────────────────── */
+/* the other taskbar heights: the 32 px plate fits from 36 px up and is scaled below (30 px is the variant's own, .78) */
+.tb.h40 { height: 40px; } .tb.h36 { height: 36px; } .tb.h32 { height: 32px; }
+.tb.h32 .s { transform: scale(.84); transform-origin: left center; }
+.tb.is-short { width: 336px; }
+/* a row with no reading yet has no pace; a strip that holds is marked; nothing here has a colour of its own */
+.is-empty .w-pace, .w-cap { display: none; }
+.s-hold { position: relative; z-index: 2; white-space: nowrap; }
+.h-item + .h-item { margin-top: 8px; }
+.h-info { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
+.h-guard { position: relative; z-index: 2; }
+/* a stale Overview carries the message over its cards, so its window is drawn as tall as its page */
+.dash.is-old { height: calc(760px + var(--msg-h, 30px)); }
+.d-msg { margin-bottom: 10px; }
+/* a dense page is drawn whole: --page-h is the variant's */
+.dash.is-page { height: var(--page-h, 1120px); }
+.board { width: 1200px; padding: 20px; background: var(--bg); color: var(--text); }
+
+/* the two desktops the options are drawn on */
+.desk { display: flex; align-items: flex-start; gap: 24px; padding: 24px; width: max-content; }
+.desk.dark { background: linear-gradient(155deg, #16324f, #27304a 45%, #4a2c4d 75%, #20262f); }
+.desk.light { background: linear-gradient(155deg, #dfe9f2, #f6f2ea 45%, #c9dbe6 75%, #eef0f3); }
+
+/* ── The page round the figures (pg-*) ─────────────────────────────────────
+   Every line is a whole number of px tall, so a figure under it stands on whole pixels. */
+html { scroll-padding-top: 84px; }
+.pg-menu { position: sticky; top: 0; z-index: 99; display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: center; padding: 10px 32px;
+  background: #15151af2; border-bottom: 1px solid #33333c; font: 400 12px/1.5 "IBM Plex Mono", monospace; }
+.pg-menu b { font-weight: 600; color: #f0f0f0; } .pg-menu a { color: #b9c4d0; text-decoration: none; margin-left: 8px; } .pg-menu a:hover { color: #fff; }
+.pg-var { padding: 26px 32px 60px; border-top: 1px solid #33333c; }
+.pg-h1 { font: 600 24px/32px "IBM Plex Mono", monospace; color: #f0f0f0; } .pg-h2 { font: 600 16px/20px "IBM Plex Mono", monospace; color: #f0f0f0; margin: 34px 0 4px; }
+.pg-p { max-width: 900px; font: 400 12px/20px "IBM Plex Mono", monospace; color: #a5a5ad; margin-bottom: 14px; }
+.pg-row { display: flex; flex-wrap: wrap; gap: 22px 28px; align-items: flex-start; }
+.pg-fig { display: block; } .pg-cap { font: 400 11px/16px "IBM Plex Mono", monospace; color: #a5a5ad; margin-bottom: 6px; }
+.pg-shot { display: inline-block; vertical-align: top; background: #0d0d0f; }
+.pg-strips { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 10px; }
+.pg-tray { display: grid; grid-template-columns: repeat(3, max-content); gap: 10px; align-items: center; font: 400 11px/1.4 "IBM Plex Mono", monospace; color: #a5a5ad; }
+.pg-tray div { display: flex; align-items: center; gap: 10px; padding: 8px; } .pg-tray .dark { background: #202020; } .pg-tray .light { background: #f3f3f3; }
+.pg-tray img { display: block; image-rendering: pixelated; }
+.pg-states { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 10px; justify-items: start; align-items: center; }
+.pg-states.is-four { grid-template-columns: repeat(4, 1fr); }
+.pg-states > span { font-size: 10px; color: var(--text-dim); letter-spacing: .06em; }
+.pg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+/* a few figures alone, in a frame of the theme board (build.py, PART) */
+.is-part :is(.pg-menu, .pg-h1, .pg-h2, .pg-p, .pg-cap, .pg-fig:not(.is-asked), .pg-row:not(:has(.is-asked)), .pg-var:not(:has(.is-asked))) { display: none; }
+.is-part body { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.is-part .pg-var { padding: 10px; border: 0; } .is-part .pg-row { gap: 20px; }
+.is-part .pg-tray { grid-template-columns: repeat(2, max-content); } .is-part .pg-tray > :nth-child(3n) { display: none; }
+/* the approved sheets, rebuilt to compare with the approved pictures (check.py) */
+.approved section { padding: 28px 32px; display: inline-block; background: #0d0d0f; }
+.approved #dash { padding: 0; }
+.approved .cap { font: 600 15px/1.2 "IBM Plex Mono", monospace; color: #f0f0f0; letter-spacing: .06em; margin-bottom: 4px; }
+.approved .sub { font: 400 11px/1.4 "IBM Plex Mono", monospace; color: #9a9a9a; margin-bottom: 18px; }
+.approved .lbl { font: 600 10px/1 "IBM Plex Mono", monospace; color: #bdbdbd; letter-spacing: .08em; margin: 0 0 8px; }
+.approved .wgrid { display: grid; grid-template-columns: repeat(2, auto); gap: 22px 34px; }
+.approved .strips { display: grid; gap: 12px; }

@@ -672,14 +672,14 @@ def test_the_widget_half_reads_every_toast_in_the_pseudo_locale(monkeypatch: pyt
 
 
 def test_the_pseudo_locales_format_words_and_the_dev_mark_are_no_english_on_the_widgets() -> None:
-    """#91 gives the pseudo-locale English's formats, so its weekday names and AM/PM are English's, and Gates' age
-    unit "min" (#96): the widget half treats them as formats, as it treats numbers, and takes them out as whole words
+    """#91 gives the pseudo-locale English's formats, so its weekday names and AM/PM are English's, Gates' age
+    unit "min" (#96) and the age's AGO, which Starbase draws as the model writes it (#62): the widget half treats them as formats, as it treats numbers, and takes them out as whole words
     only. The dev instance's "(dev)" is a developer's mark (#93). The dashboard half takes out its own (#98, below)."""
     from usage_monitor import app
 
     days = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     words = english_left.pseudo_format_words()
-    assert set(words) == {*days, *(day.upper() for day in days), "AM", "PM", "min"}
+    assert set(words) == {*days, *(day.upper() for day in days), "AM", "PM", "min", "AGO"}
     names = english_left.widget_names()
     assert english_left.DEV_MARK == app.DEV_MARK.strip() and english_left.DEV_MARK in names
     held = P("guard holding, resumes {clock} (in {countdown})").replace("{clock}", "Fri 9:59 PM").replace(

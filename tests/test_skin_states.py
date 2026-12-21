@@ -1,5 +1,5 @@
 """Tests that every status looks different where a widget has no room for words: the taskbar strip and the
-tray icon, in all three themes (docs/UI_ARCHITECTURE.md, model.LAMP_KINDS).
+tray icon, in every theme (docs/UI_ARCHITECTURE.md, model.LAMP_KINDS).
 
 The states that need telling apart are live, paused, stale (the sign-in is lost, so the user must act),
 offline (no connection, retried by itself) and rate limited (the usage API throttles the monitor, also retried
@@ -128,7 +128,7 @@ def test_the_tray_icon_tells_all_five_states_apart(theme_id, size):
             assert differing_pixels(icons[a], icons[b]) >= least_tray_difference(size), (theme_id, variant.id, a, b)
 
 
-@pytest.mark.parametrize("theme_id", ("nostromo", "night_city"))
+@pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_a_paused_tray_icon_no_longer_reads_as_a_live_one(theme_id):
     for variant in variants_of(theme_id):
         for size in TRAY_SIZES:
@@ -139,15 +139,15 @@ def test_a_paused_tray_icon_no_longer_reads_as_a_live_one(theme_id):
 @pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_a_state_keeps_its_look_whatever_the_numbers_are(theme_id):
     """The mark belongs to the status: a different percent changes the arc or the cells, not which mark it is."""
-    variant = theme_of(theme_id).default_variant
     low, high = dump.sample_model(OFFLINE), dump.sample_model(OFFLINE)
     high = dataclasses.replace(high, rows=[dataclasses.replace(r, percent=88.0) for r in high.rows])
     skin = get_skin(theme_id)
-    for size in (16, 24):
-        a = skin.render_tray_icon(low, theme_of(theme_id), variant, size)
-        b = skin.render_tray_icon(high, theme_of(theme_id), variant, size)
-        assert differing_pixels(a, tray(theme_id, variant, LIVE, size)) >= least_tray_difference(size)
-        assert differing_pixels(b, tray(theme_id, variant, LIVE, size)) >= least_tray_difference(size)
+    for variant in variants_of(theme_id) if theme_id == "starbase" else [theme_of(theme_id).default_variant]:
+        for size in (16, 24):
+            a = skin.render_tray_icon(low, theme_of(theme_id), variant, size)
+            b = skin.render_tray_icon(high, theme_of(theme_id), variant, size)
+            assert differing_pixels(a, tray(theme_id, variant, LIVE, size)) >= least_tray_difference(size), variant.id
+            assert differing_pixels(b, tray(theme_id, variant, LIVE, size)) >= least_tray_difference(size), variant.id
 
 
 # ── Nostromo: the icon on its own plate (item: a light taskbar) ──────────────

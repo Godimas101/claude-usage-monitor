@@ -9,7 +9,10 @@ a floor of the French, Spanish and Turkish letters (FLOOR, until #93's drafts fi
 the skins' own non-ASCII text.
 The chains are the skins' own tables, for every shipped theme, read from the skin that draws it as the widgets pick
 it (skins.get_skin): each face the skin draws with, and its fallback faces (fonts.<role>.fallback in the theme's
-JSON), chosen per character as the engine chooses them. A Windows face this machine lacks is skipped.
+JSON), chosen per character as the engine chooses them. A Windows face this machine lacks is skipped. A variant's own face
+(its face_<role> tokens, #61) is a chain too, whether or not the theme's skin draws with it yet.
+Beside the chains, every bundled file is held to each offered language's letters, with the fallback faces and the lent
+letters the themes declare (a file no chain and no stylesheet uses would go unchecked).
 
 A new face (S3, O3) joins through its theme JSON and its skin's _FACE_ROLES, and must pass here before it ships. A new
 theme or skin is found without an edit here; one whose faces this test cannot read fails it.
@@ -29,10 +32,12 @@ from typing import Any
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
+import antonio_digits
 import font_tables
 from usage_monitor import casing, cldr, formats, i18n, themes
 from usage_monitor.render import engine, glyphs, skins
-from usage_monitor.render.skins import gates, night_city, nostromo
+from usage_monitor.render.skins import gates, night_city, nostromo, starbase
+from usage_monitor.render.skins.starbase import common as starbase_common
 
 FONTS = engine.bundled_font_root()
 BUNDLED = tuple(sorted(FONTS.glob("*/*.ttf")))
@@ -42,7 +47,7 @@ ICONS = gates.ICON_GLYPH + gates.SHIELD_GLYPH
 NOT_A_CHARACTER = "\U0010fffd"                            # mapped by no font: what FreeType draws for a missing one
 
 ASCII = "".join(chr(code) for code in range(0x20, 0x7F))
-SKIN_TEXT = "·…"                                # the skins' own: Gates' middle dot, the ellipsis
+SKIN_TEXT = "·…−"                              # the skins' own: the middle dot, the ellipsis, Starbase's true minus
 # The letters each language needs, until its catalog holds them (the drafts, #104 to #106: the widgets' words are
 # keys since #93 to #96). French and Spanish as plan-92 1.8 lists them, Turkish as its alphabet has them beyond ASCII.
 # Capitals are added by the language's rule.
@@ -209,12 +214,15 @@ def skin_module(theme_id: str) -> ModuleType:
 
 def theme_skins() -> dict[str, tuple[str, ModuleType]]:
     """Every shipped theme's id -> (how its faces are read, the skin module that draws it): "gates" through
-    gates._fonts, "canvas" through the skin's _FACE_ROLES, _faces and the donors. A skin with neither fails here."""
+    gates._fonts, "variants" for Starbase, whose four looks are each set in their variant's own face (variant_chains),
+    "canvas" through the skin's _FACE_ROLES, _faces and the donors. A skin with none of them fails here."""
     found: dict[str, tuple[str, ModuleType]] = {}
     for theme_id in themes.all_themes():
         module = skin_module(theme_id)
         if module is gates:
             found[theme_id] = ("gates", module)
+        elif module is starbase:
+            found[theme_id] = ("variants", module)
         elif hasattr(module, "_FACE_ROLES") and hasattr(module, "_faces"):
             found[theme_id] = ("canvas", module)
         else:
@@ -267,8 +275,22 @@ def gates_chains() -> list[Chain]:
     return list(dict.fromkeys(found))
 
 
+def variant_chains() -> list[Chain]:
+    """The faces of every variant that names its own (extras.variant_tokens' face_<role>, #61), at the weights a theme
+    and Starbase's looks set text in, with the faces that lend it letters: what skins.variant_faces hands a skin."""
+    weights = sorted({400, 600, 700, 800, *starbase_common.WEIGHTS})
+    found: list[Chain] = []
+    for theme_id, theme in themes.all_themes().items():
+        for variant in theme.variants:
+            roles = {f"{variant.id} {role} {weight}": (role, weight) for role in themes.FONT_ROLES
+                     if f"face_{role}" in variant.extras for weight in weights}
+            found += [Chain(theme_id, key, face.path, face.donors)
+                      for key, face in skins.variant_faces(theme, variant, roles).items()]
+    return found
+
+
 def chains() -> list[Chain]:
-    return canvas_chains() + gates_chains()
+    return canvas_chains() + gates_chains() + variant_chains()
 
 
 def text_faces() -> tuple[str, ...]:
@@ -378,6 +400,70 @@ def test_gates_icon_face_has_its_two_icons():
         assert font_tables.has_outline(icons, glyphs.cmap(icons)[ord(ch)]), _label(ch)
 
 
+# ── c3b: every bundled file, by language (#61) ────────────────────────────────
+
+def language_letters(language: str) -> str:
+    """The letters a language's words are written in, both cases by its own rule, and the figures: English's alphabet
+    with the language's own beyond it (FLOOR)."""
+    letters = "".join(chr(code) for code in range(ord("a"), ord("z") + 1)) + FLOOR.get(language, "")
+    return "".join(dict.fromkeys(letters + upper(letters, language) + "0123456789"))
+
+
+def declared_helpers(folder: str) -> tuple[Path, ...]:
+    """The bundled files the themes declare for the characters the family in fonts/<folder> lacks: its fallback
+    families in any theme's fonts block."""
+    found: list[Path] = []
+    for theme in themes.all_themes().values():
+        for spec in theme.fonts.values():
+            if themes._family_key(spec["family"]) == folder:
+                for family in spec.get("fallback", []):
+                    found += (FONTS / themes._family_key(family)).glob("*.ttf")
+    return tuple(found)
+
+
+TEXT_FACES = tuple(path for path in BUNDLED if path.name not in antonio_digits.WEIGHTS)     # those hold digits alone
+
+
+def test_every_offered_language_has_its_letters_here():
+    """A language offered later without its letters in FLOOR would pass every check below unread."""
+    assert set(i18n.LANGUAGES) - {i18n.DEFAULT} <= set(FLOOR)
+
+
+@pytest.mark.parametrize("language", i18n.LANGUAGES)
+@pytest.mark.parametrize("path", TEXT_FACES, ids=lambda path: path.stem)
+def test_every_bundled_face_has_every_offered_languages_letters(path, language):
+    """By character map, not by comparing renders, which a font that maps a private-use code point fools. A letter the
+    file lacks must be in a bundled fallback a theme declares for its family: Share Tech Mono's five Turkish letters are
+    in IBM Plex Mono, where Windows has no Consolas. Which letters those are is pinned."""
+    letters = language_letters(language)
+    missing = [ch for ch in letters if not maps(str(path), ch)]
+    helpers = declared_helpers(path.parent.name)
+    lost = [_label(ch) for ch in missing if not any(maps(str(helper), ch) for helper in helpers)]
+    assert not lost, f"{path.name} has no {', '.join(lost)} and no bundled fallback draws it"
+    gaps = {("ShareTechMono-Regular.ttf", "tr"): set("ğĞşŞİ")}
+    assert set(missing) == gaps.get((path.name, language), set())
+
+
+@pytest.mark.parametrize(("file_name", "weight"), antonio_digits.WEIGHTS.items())
+def test_federations_digits_for_the_page_are_antonios_own_in_equal_cells(file_name, weight):
+    """The faces Starbase's sheet loads for U+30-39 (#66): cut on a dev PC, checked here."""
+    path = antonio_digits.TARGET / file_name
+    if not path.is_file():
+        pytest.skip("not cut yet: python tests/antonio_digits.py, on a PC with fontTools")
+    assert antonio_digits.problems(path, weight) == []
+
+
+def test_the_check_of_the_digit_faces_tells_the_whole_face_from_a_cut():
+    """Antonio itself, taken for a cut: it maps far more than ten digits, and its 1 is not as wide as its 0."""
+    found = antonio_digits.problems(antonio_digits.SOURCE, 700)
+    assert any("not the ten digits alone" in line for line in found) and any(": 1 is " in line for line in found)
+
+
+def test_every_bundled_family_carries_its_licence():
+    for folder in sorted({path.parent for path in BUNDLED}):
+        assert "SIL OPEN FONT LICENSE Version 1.1" in (folder / "OFL.txt").read_text(encoding="utf-8"), folder.name
+
+
 # ── c4: no blank glyphs ───────────────────────────────────────────────────────
 
 def test_no_face_maps_a_character_to_a_blank_glyph():
@@ -396,14 +482,31 @@ def test_no_face_maps_a_character_to_a_blank_glyph():
 
 # ── c5: the faces only the dashboard draws ────────────────────────────────────
 
+_FONT_FACE = re.compile(r"@font-face\s*\{([^}]*)\}")
 _FONT_URL = re.compile(r'url\("/static/fonts/([^"]+\.ttf)"\)')
+_UNICODE_RANGE = re.compile(r"unicode-range:\s*([^;]+);")
+
+
+def _range_characters(rule: str) -> str | None:
+    """The characters an @font-face rule's unicode-range gives its face, or None when it has none."""
+    found = _UNICODE_RANGE.search(rule)
+    if found is None:
+        return None
+    ends = [part.strip().upper().removeprefix("U+").split("-") for part in found.group(1).split(",")]
+    return "".join(chr(code) for end in ends for code in range(int(end[0], 16), int(end[-1], 16) + 1))
+
+
+def sheet_faces() -> list[tuple[Path, str | None]]:
+    """(file, the characters of its unicode-range or None) for every @font-face rule of every stylesheet."""
+    return [((FONTS / url).resolve(), _range_characters(rule)) for css in sorted(WEBUI.glob("**/*.css"))
+            for rule in _FONT_FACE.findall(css.read_text("utf-8")) for url in _FONT_URL.findall(rule)]
 
 
 def dashboard_faces() -> tuple[Path, ...]:
-    """The bundled files the dashboard's @font-face rules load and no widget draws text with."""
+    """The bundled files the dashboard's @font-face rules load and no widget draws text with. A rule with a
+    unicode-range takes only those characters from its file, so it is held to them alone (below)."""
     widget = {Path(path).resolve() for chain in chains() for path in chain.files()}
-    urls = {match for css in sorted(WEBUI.glob("**/*.css")) for match in _FONT_URL.findall(css.read_text("utf-8"))}
-    return tuple(sorted({(FONTS / url).resolve() for url in urls} - widget))
+    return tuple(sorted({path for path, chars in sheet_faces() if chars is None} - widget))
 
 
 def test_the_dashboard_only_faces_lack_nothing_but_the_narrow_space():
@@ -412,6 +515,16 @@ def test_the_dashboard_only_faces_lack_nothing_but_the_narrow_space():
     assert {path.name for path in found} >= {"Michroma-Regular.ttf", "ChakraPetch-Bold.ttf", "Rajdhani-Medium.ttf"}
     failures = [f"{path.name}: {_label(ch)}" for path in found for ch in CORPUS
                 if ch != "\u202f" and not maps(str(path), ch)]
+    assert not failures, "\n".join(failures)
+
+
+def test_a_face_loaded_for_a_range_has_every_character_of_it():
+    """Night City's percent sign, and what Starbase's sheet will load for V and v and for Federation's digits."""
+    ranged = [(path, chars) for path, chars in sheet_faces() if chars is not None]
+    assert ("ChakraPetch-Bold.ttf", "%") in {(path.name, chars) for path, chars in ranged}
+    assert _range_characters("unicode-range: U+56, U+76;") == "Vv"
+    assert _range_characters("unicode-range: U+30-39;") == "0123456789"
+    failures = [f"{path.name}: {_label(ch)}" for path, chars in ranged for ch in chars if not maps(str(path), ch)]
     assert not failures, "\n".join(failures)
 
 
@@ -444,26 +557,15 @@ def test_every_face_key_a_skin_draws_with_is_in_its_face_table():
 # ── c8: every bundled file, and the faces a theme sets at weights (#76) ───────
 #
 # The chains above hold the files a skin draws with today. A theme whose skin is still to come (Overseer until #77) has files
-# no chain reaches yet, such as IBM Plex Sans Condensed Bold, so every bundled file is held here as well: to every character the
-# app prints, with the bundled fallbacks the themes declare for its family. And a number must not move as its digits change, so
-# each theme that names the weights it sets (fonts.<role>.weights) has digits of one width at each of them.
+# no chain reaches yet, such as IBM Plex Sans Condensed Bold, so every bundled file that holds text (TEXT_FACES, c3b) is held
+# here as well: to every character the app prints, with the bundled fallbacks the themes declare for its family
+# (declared_helpers, c3b). And a number must not move as its digits change, so each theme that names the weights it sets
+# (fonts.<role>.weights) has digits of one width at each of them.
 
 TURKISH = "ğĞşŞıİ"
 
 
-def declared_helpers(folder: str) -> tuple[Path, ...]:
-    """The bundled files the themes declare for the characters the family in fonts/<folder> lacks: its fallback families
-    in any theme's fonts block."""
-    found: list[Path] = []
-    for theme in themes.all_themes().values():
-        for spec in theme.fonts.values():
-            if themes._family_key(spec["family"]) == folder:
-                for family in spec.get("fallback", []):
-                    found += (FONTS / themes._family_key(family)).glob("*.ttf")
-    return tuple(found)
-
-
-@pytest.mark.parametrize("path", BUNDLED, ids=lambda path: path.stem)
+@pytest.mark.parametrize("path", TEXT_FACES, ids=lambda path: path.stem)
 def test_every_bundled_face_has_every_character_the_app_prints(path):
     """By character map, as drawn (U+202F as U+00A0). A character the file lacks must be in a bundled fallback a theme declares
     for its family: Share Tech Mono's five Turkish letters are in IBM Plex Mono, where Windows has no Consolas. Which
@@ -475,11 +577,6 @@ def test_every_bundled_face_has_every_character_the_app_prints(path):
     assert not lost, f"{path.name} has no {', '.join(lost)} and no bundled fallback draws it"
     gaps = {"ShareTechMono-Regular.ttf": set("ğĞşŞİ")}
     assert set(missing) == gaps.get(path.name, set())
-
-
-def test_every_bundled_family_carries_its_licence():
-    for folder in sorted({path.parent for path in BUNDLED}):
-        assert "SIL OPEN FONT LICENSE Version 1.1" in (folder / "OFL.txt").read_text(encoding="utf-8"), folder.name
 
 
 def weighted_faces() -> list[tuple[str, str, int, Path]]:

@@ -56,7 +56,8 @@ language's own label, tag and value (g_badge_room). A
 box that shrinks is measured at the size it shrinks to: Night City's fit function and its strip labels'
 STRIP_LABEL_SIZES (``night_city_label``), Nostromo's steps (``nostromo_fit``: the sign-in lines' MESSAGE_STEPS, the
 strip tags' STRIP_TAG_SIZES), and Gates' pill word and strip tags (``gates_fit``: PILL_SIZES; ``gates_tag``: its
-STRIP_TAG_SIZES).
+STRIP_TAG_SIZES). Starbase's looks have their boxes, and what gives way in them, in modules of their own
+(tests/starbase_looks.py); its board lays out true advances, so a run is as wide at every scale.
 
     python tests/budgets.py [--lang ID]     what a language's text would not fit (default: pseudo)
     python tests/budgets.py --limits        every box's and line's limit, as test_budgets.py pins them
@@ -80,8 +81,9 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
-if str(REPO) not in sys.path:
-    sys.path.insert(0, str(REPO))
+for _folder in (REPO / "tests", REPO):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))
 
 from usage_monitor import casing, formats, i18n  # noqa: E402
 from usage_monitor.render import dump, engine  # noqa: E402
@@ -91,7 +93,10 @@ from usage_monitor.render.skins import RenderOptions  # noqa: E402
 from usage_monitor.render.skins import gates as g  # noqa: E402
 from usage_monitor.render.skins import night_city as nc  # noqa: E402
 from usage_monitor.render.skins import nostromo as nos  # noqa: E402
+from usage_monitor.render.skins.starbase import common as sb  # noqa: E402
 from usage_monitor.ui import tray  # noqa: E402
+
+import starbase_looks  # noqa: E402
 
 # The display scales Windows offers up to 200 %, and the scales Nostromo's strip is drawn at on each taskbar height
 # the frame dump draws (a bar shorter than the strip draws it smaller: nostromo.render_taskbar). Night City's and Gates'
@@ -156,8 +161,8 @@ MONEY_ROOM = 9
 # whole number. A "clock" box takes the "day_clock" figures where its template writes English's weekday (_ON_A_DAY).
 _KINDS = ("percent", "clock", "money", "duration", "age", "count")
 _ON_A_DAY = re.compile(r"\b(?:WED|Wed) \{\}")
-CAPITALS = ("nostromo", "night_city")         # the skins that draw their figures in capitals
-WORDED = ("nostromo", "night_city", "gates")   # the skins whose own words are catalog keys (#94, #95, #96)
+CAPITALS = ("nostromo", "night_city", "starbase")          # the skins that draw their figures in capitals
+WORDED = ("nostromo", "night_city", "gates", "starbase")   # the skins whose own words are catalog keys (#94, #95, #96, #62)
 _FITS = ("none", "shrink", "ellipsis", "clip", "drop", "wrap")
 # What a placeholder of a box's key is filled with (Box.fills): a figure the language's FIGURES give (English and the
 # pseudo-locale: the widest shapes the code writes for them, ENGLISH_FILLS, the pseudo-locale's percent with its
@@ -197,6 +202,12 @@ def _gates_ink() -> Any:
     return g.Ink(8, 8, 1.0, g._fonts(_theme("gates")))
 
 
+@lru_cache(maxsize=None)
+def _starbase_board(variant: str) -> Any:
+    theme = _theme("starbase")
+    return sb.Board(1, 1, 1.0, sb.faces_of(theme, theme.variant(variant)))
+
+
 @dataclass(frozen=True)
 class Measure:
     """How a skin measures a run of text in a box, and at which scales. ``how`` names the skin's way; ``args`` its
@@ -205,7 +216,8 @@ class Measure:
     floor), night_city_label (room: the strip label's STRIP_LABEL_SIZES, the width at the first size that fits, else at
     the last), night_city_value (), gates (role, size, weight), gates_fit (role, weight, room, sizes: Gates' pill word
     at the first of gates.PILL_SIZES that fits the room, else at the last), gates_tag (room: a strip tag at the first of
-    gates.STRIP_TAG_SIZES that fits, else at the last: gates._strip_tag), nostromo_tray (), gates_tray (), chars ()."""
+    gates.STRIP_TAG_SIZES that fits, else at the last: gates._strip_tag), starbase (variant, types, room: the width in the
+    first of the types that fits the room, else in the last: common.Board.fit), nostromo_tray (), gates_tray (), chars ()."""
 
     how: str
     args: tuple[Any, ...] = ()
@@ -270,6 +282,10 @@ def _width(m: Measure, text: str, scale: float) -> float:
         ink = _gates_ink()
         face = g._strip_tag(ink, text, m.args[0])
         return ink.advance(text, face or ink.face(ink.fonts.body, g.STRIP_TAG_SIZES[-1], 600))
+    if m.how == "starbase":
+        variant, types, room = m.args
+        widths = [_starbase_board(variant).width_of(text, type_) for type_ in types]
+        return next((width for width in widths if width <= room + 1e-6), widths[-1])
     if m.how == "nostromo_tray":
         # _tray_text: VT323 at 18 device px whatever the icon's scale.
         return engine.load_font(str(nos._faces(_theme("nostromo"))[nos.FONT_VT]), 18.0).getlength(text)
@@ -1949,6 +1965,8 @@ BOXES: tuple[Box, ...] = (
            "words too; the balloon holds BODY_LIMIT", "clip",
            english=(_TOOL_1, _TOOL_N, _WAIT_1, _WAIT_N, f"{_TOOL_1} {_WAIT_1}", f"{_TOOL_1} {_WAIT_N}",
                     f"{_TOOL_N} {_WAIT_1}", f"{_TOOL_N} {_WAIT_N}")),
+    # ── Starbase: each look's own (tests/starbase_<variant>.py) ──
+    *(box for look in starbase_looks.known().values() for box in look.boxes(sys.modules[__name__])),
 )
 BOX: dict[str, Box] = {box.id: box for box in BOXES}
 
@@ -2078,8 +2096,8 @@ def fill_values(box: Box, kind: str, language: str) -> tuple[str, ...]:
     longest figures (a clock box its day clocks too; tight where the box is), cased as its skin draws them; English and
     the pseudo-locale English's widest shapes, the pseudo-locale's percent as it writes it ("100 %", a U+00A0 before
     the sign); the signed points; the name, Claude Code's name in the language's capitals, the command as typed."""
-    if kind == "count":
-        return _POINTS
+    if kind == "count":                 # Starbase signs them with a true minus, as wide as the plus
+        return tuple(points.replace("-", "−") for points in _POINTS) if box.id.startswith("starbase.") else _POINTS
     if kind == "points":
         return ("100",)
     if kind == "number":
@@ -2470,14 +2488,17 @@ def drawn(scales: Sequence[float] = (1.0,), every_variant: bool = True) -> list[
     engine.Canvas.text_layer (Nostromo and Night City) or Gates' Ink.put; a tray number through Pillow's
     ImageDraw.text (Nostromo) or Gates' _text_px, which measures the whole number before Gates draws it glyph by glyph
     with ImageDraw.text, so a tray icon keeps its longest run. Without ``every_variant`` each theme draws its first
-    variant only: the variants differ in colour, not in text. test_budgets.py compares these with the boxes' measures."""
+    variant only: the variants differ in colour, not in text (Starbase's four looks differ in text too, and a run is as wide
+    at every scale there). A Starbase variant that has no look and boxes yet is left out. test_budgets.py compares these
+    with the boxes' measures."""
     from PIL import ImageDraw
 
     found: set[tuple[str, str, str, float, float]] = set()
     now: list[tuple[str, str, int]] = [("", "", 0)]                # the theme and surface being drawn, a tray's size
     tray: list[tuple[str, str, str, float, float]] = []             # the runs one tray icon measured
     real = (engine.Canvas.text_layer, g.Ink.put, g._text_px, ImageDraw.ImageDraw.text, dump._save, dump._contact_sheet,
-            dump.get_skin)
+            dump.get_skin, sb.Board.text)
+    starbase = starbase_looks.known()
 
     def keep(text: Any, scale: float, width: float, tray_only: bool = False) -> None:
         theme, surface, size = now[0]
@@ -2498,6 +2519,11 @@ def drawn(scales: Sequence[float] = (1.0,), every_variant: bool = True) -> list[
         out = real[1](self, text, *args, **kwargs)
         if text:
             keep(text, self.scale, out)
+        return out
+
+    def board(self, text, *args, **kwargs):  # type: ignore[no-untyped-def]
+        out = real[7](self, text, *args, **kwargs)
+        keep(text, self.k, out)
         return out
 
     def text_px(face, text):  # type: ignore[no-untyped-def]
@@ -2524,7 +2550,8 @@ def drawn(scales: Sequence[float] = (1.0,), every_variant: bool = True) -> list[
 
             def render(model, theme, variant, *args, **kwargs):  # type: ignore[no-untyped-def]
                 before = now[0]
-                now[0] = (theme.id, _SURFACES[name], int(args[0]) if name == "render_tray_icon" else 0)
+                surface = "" if theme.id == "starbase" and variant.id not in starbase else _SURFACES[name]
+                now[0] = (theme.id, surface, int(args[0]) if name == "render_tray_icon" else 0)
                 tray.clear()
                 try:
                     return attr(model, theme, variant, *args, **kwargs)
@@ -2535,6 +2562,7 @@ def drawn(scales: Sequence[float] = (1.0,), every_variant: bool = True) -> list[
             return render
 
     engine.Canvas.text_layer, g.Ink.put, g._text_px, ImageDraw.ImageDraw.text = layer, put, text_px, draw
+    sb.Board.text = board
     dump._save = lambda image, path, report: None
     dump._contact_sheet = lambda theme, skin, path, variant_filter=None, **_kwargs: path
     dump.get_skin = lambda theme_id: Told(real[6](theme_id))
@@ -2547,7 +2575,7 @@ def drawn(scales: Sequence[float] = (1.0,), every_variant: bool = True) -> list[
                     dump.dump_frames(folder, [theme_id], variants=[theme.variants[0].id], scales=scales)
     finally:
         (engine.Canvas.text_layer, g.Ink.put, g._text_px, ImageDraw.ImageDraw.text, dump._save, dump._contact_sheet,
-         dump.get_skin) = real
+         dump.get_skin, sb.Board.text) = real
     return sorted(found)
 
 

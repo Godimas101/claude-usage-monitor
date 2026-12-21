@@ -5,12 +5,13 @@ CSS share (docs/UI_ARCHITECTURE.md, "Themes"), and this module is the only reade
 files. Callers get frozen dataclasses. Colour values are lowercase #rrggbb or #rrggbbaa.
 
 Selection (resolve)
-  theme_id       "nostromo" | "night_city" | "gates" | "overseer". An unknown id gives Nostromo.
+  theme_id       "nostromo" | "night_city" | "gates" | "starbase" | "overseer". An unknown id gives Nostromo.
   theme_variant  Nostromo: amber, green, white, red, blue, purple. The two ids retired in 2.2
                  read as the variant that replaced them (extras.retired_variants): cyan as blue,
                  orange as amber.
                  Night City: blackwall, relic, edgerun, mox.
                  Gates: an accent id (system, blue, teal, purple, rose, orange, green).
+                 Starbase: federation, empire, republic, dominion.
                  Overseer: pip, boy, rocket, hotrod, tesla.
   theme_mode     Gates only: "system" (the default), "light" or "dark".
   v1 "theme"     read only while theme_id is unset. migrate_v1() copies it into theme_id and
@@ -43,6 +44,12 @@ Weights follow CSS font-weight matching. A family with a single face (a variable
 that face for every weight. Both folders come from paths.resource_dir(), so frozen builds find
 them too. fallback_paths() finds a role's fallback families (fonts.<role>.fallback) the same way,
 for the widgets' per-character fallback (#92).
+
+A face per variant (#61). A variant whose tokens hold face_display or face_body (extras.variant_tokens)
+is set in that family instead of the fonts block's: variant_face() finds it for the skins, and the page
+gets it in --font-display and --font-body. extras.faces, by family, says how the theme sets a family,
+where its file alone does not: "width" (the width axis of a variable file), "letters_from" (another
+family -> the letters it lends) and "digit_cells" (true: each digit in a cell as wide as the widest).
 """
 from __future__ import annotations
 
@@ -65,7 +72,7 @@ log = get_logger(__name__)
 
 DEFAULT_THEME_ID = "nostromo"
 GATES_ID = "gates"
-_THEME_ORDER = (DEFAULT_THEME_ID, "night_city", GATES_ID, "overseer")
+_THEME_ORDER = (DEFAULT_THEME_ID, "night_city", GATES_ID, "starbase", "overseer")
 # The sixteen colour roles every variant must define (docs/UI_ARCHITECTURE.md, "Themes").
 ROLES: tuple[str, ...] = (
     "bg", "surface", "surface_alt", "border", "border_dim", "text", "text_bright", "text_dim",
@@ -150,6 +157,21 @@ class Variant:
     mode: str | None
     colors: dict[str, str]
     extras: dict[str, str]
+
+
+@dataclass(frozen=True, slots=True)
+class Face:
+    """One typeface at one weight, as a theme sets it for a variant (variant_face).
+
+    axes are (tag, value) pairs for a variable file; a file without an axis keeps its own drawing. lenders are
+    the faces that draw single letters in place of this one, each with those letters. digit_cells: each digit
+    sits centred in a cell as wide as the widest digit, so a number does not move as its digits change.
+    """
+
+    path: Path
+    axes: tuple[tuple[str, float], ...] = ()
+    lenders: tuple[tuple[str, Face], ...] = ()
+    digit_cells: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -251,6 +273,7 @@ def _parse_theme(data: object, stem: str) -> Theme:
     variants = _parse_variants(data.get("variants"), extras, problems)
     if variants:
         _check_retired(extras.get("retired_variants"), {variant.id for variant in variants}, problems)
+    _check_faces(extras.get("faces"), problems)
     if problems:
         raise ThemeError("; ".join(problems))
     return Theme(
@@ -284,6 +307,31 @@ def _is_fallback(value: object, family: str) -> bool:
         return False
     keys = [_family_key(name) for name in value]
     return all(keys) and _family_key(family) not in keys and len(set(keys)) == len(keys)
+
+
+def _check_faces(faces: object, problems: list[str]) -> None:
+    """extras.faces: a family -> how the theme sets it (the module docstring, "A face per variant")."""
+    if faces is None:
+        return
+    if not isinstance(faces, dict):
+        problems.append("extras.faces must be an object")
+        return
+    for family, spec in faces.items():
+        label = f"extras.faces.{family}"
+        if not isinstance(spec, dict):
+            problems.append(f"{label} must be an object")
+            continue
+        unknown = [key for key in spec if key not in ("width", "letters_from", "digit_cells")]
+        if unknown:
+            problems.append(f"{label}: unknown keys {', '.join(unknown)}")
+        width = spec.get("width", 100)
+        if isinstance(width, bool) or not isinstance(width, (int, float)) or width <= 0:
+            problems.append(f"{label}.width must be a number above 0")
+        if not isinstance(spec.get("digit_cells", False), bool):
+            problems.append(f"{label}.digit_cells must be true or false")
+        lent = spec.get("letters_from", {})
+        if not isinstance(lent, dict) or not all(_is_text(letters) for letters in lent.values()):
+            problems.append(f"{label}.letters_from must map a family to the letters it lends")
 
 
 def _parse_variants(
@@ -612,7 +660,8 @@ def css_variables(theme: Theme, variant: Variant) -> dict[str, str]:
     """CSS custom properties for the webui.
 
     One per colour role, then the variant's extra tokens (a colour role of the same name wins),
-    then the font stacks and shape sizes. Underscores become hyphens: surface_alt -> --surface-alt.
+    then the font stacks (in the variant's own faces, where it names them) and shape sizes. Underscores become
+    hyphens: surface_alt -> --surface-alt.
     """
     values: dict[str, str] = {}
     for name, value in variant.colors.items():
@@ -620,7 +669,7 @@ def css_variables(theme: Theme, variant: Variant) -> dict[str, str]:
     for name, value in variant.extras.items():
         values.setdefault(_css_name(name), value)
     for role in FONT_ROLES:
-        values[f"--font-{role}"] = _font_stack(theme, role)
+        values[f"--font-{role}"] = f'"{_role_family(theme, variant, role)}", {_FALLBACK_FONT_STACK[role]}'
     shape = theme.shape
     for css_name, key in (
         ("--radius", "radius"),
@@ -638,8 +687,9 @@ def _css_name(name: str) -> str:
     return "--" + name.replace("_", "-")
 
 
-def _font_stack(theme: Theme, role: str) -> str:
-    return f'"{theme.fonts[role]["family"]}", {_FALLBACK_FONT_STACK[role]}'
+def _role_family(theme: Theme, variant: Variant, role: str) -> str:
+    """The family a role is set in: the variant's own (its face_<role> token), else the theme's."""
+    return variant.extras.get(f"face_{role}") or theme.fonts[role]["family"]
 
 
 def font_path(theme: Theme, role: str, weight: str = "regular") -> Path | None:
@@ -667,6 +717,29 @@ def fallback_paths(theme: Theme, role: str, weight: str = "regular") -> tuple[Pa
             continue
         found.append(path)
     return tuple(found)
+
+
+def variant_face(theme: Theme, variant: Variant, role: str, weight: str | int = "regular") -> Face | None:
+    """The face a variant sets a theme role in, at a weight: its family's file, set as extras.faces says. A face
+    that lends letters is at the same weight. None when the family is found nowhere, and a lender found nowhere is left
+    out; either is logged once."""
+    family = _role_family(theme, variant, role)
+    faces = theme.extras.get("faces") or {}
+
+    def at_weight(name: str, lenders: tuple[tuple[str, Face], ...] = ()) -> Face | None:
+        path = family_font_path(name, weight)
+        if path is None:
+            _warn_once(f"face:{theme.id}:{name}", "theme %s: font %r is not installed", theme.id, name)
+            return None
+        spec = faces.get(name, {})
+        axes = (("wght", float(_weight_number(weight))),)
+        if "width" in spec:
+            axes += (("wdth", float(spec["width"])),)
+        return Face(path, axes, lenders, spec.get("digit_cells", False))
+
+    lent = faces.get(family, {}).get("letters_from", {})
+    return at_weight(family, tuple((letters, face) for name, letters in lent.items()
+                                   if (face := at_weight(name)) is not None))
 
 
 def family_font_path(family: str, weight: str | int = "regular") -> Path | None:
@@ -714,8 +787,9 @@ def _bundled_faces(folder: str) -> tuple[tuple[int, Path], ...]:
 
 
 def _face_weight(stem: str) -> int:
-    """The weight named by the file's suffix: ChakraPetch-SemiBold is 600. Unknown means 400."""
-    return _WEIGHTS.get(stem.rsplit("-", 1)[-1].lower(), 400)
+    """The weight named by the file's suffix: ChakraPetch-SemiBold is 600, and so is TitilliumWeb-SemiBoldItalic (a
+    family set in italic bundles its italic files only). Unknown means 400."""
+    return _WEIGHTS.get(stem.rsplit("-", 1)[-1].lower().removesuffix("italic"), 400)
 
 
 def _weight_number(weight: str | int) -> int:

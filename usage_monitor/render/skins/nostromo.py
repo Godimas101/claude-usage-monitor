@@ -1038,7 +1038,8 @@ class NostromoSkin:
 
     theme_id = "nostromo"
 
-    def floating_size(self, theme: Any, model: WidgetModel, scale: float) -> tuple[int, int]:
+    def floating_size(self, theme: Any, model: WidgetModel, scale: float, variant: Any = None) -> tuple[int, int]:
+        # Every variant has the same size, so the variant is not read
         return round(FLOAT_W * scale), round(_frame_height(model) * scale)
 
     def render_floating(self, model: WidgetModel, theme: Any, variant: Any, scale: float = 1.0,

@@ -1774,8 +1774,8 @@ async function play(view, ms, watch, problems) {
 }
 
 // Each theme's boot: its overlay, and the frame the record keeps of it (the last before it leaves; night_city's at access
-// granted, before its split and collapse).
-const BOOT_OF = { nostromo: "#boot", night_city: ".nc-boot", gates: ".g-boot" };
+// granted, before its split and collapse). Starbase's overlay is for the language trial only (#69): the record has no Starbase.
+const BOOT_OF = { nostromo: "#boot", night_city: ".nc-boot", gates: ".g-boot", starbase: ".sb-boot" };
 const BOOT_KEPT = {
   nostromo: (shots) => shots.filter((s) => !/\bis-done\b/.test(s.cls)).pop(),
   night_city: (shots) => shots.filter((s) => s.granted)[0],
@@ -2006,6 +2006,7 @@ function trialEnglishWords() {
 function trialWorld(look, opts) {
   opts = opts || {};
   const w = world();
+  if (look && !w.themes.some((t) => t.id === look.theme)) { w.themes.push(themeFromFile(look.theme)); }
   if (look) {
     w.state.theme = themeView(w, look);
     Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
@@ -2023,6 +2024,19 @@ function trialWorld(look, opts) {
   Object.defineProperty(w.state, "language_trial", { enumerable: true, configurable: true, get: () => trialViewOf(w) });
   return w;
 }
+
+/* A theme the inputs do not hold (they know the records' three), as /api/themes sends it, read from its theme file. */
+function themeFromFile(id) {
+  const t = JSON.parse(fs.readFileSync(path.join(webui, "..", "themes", id + ".json"), "utf8"));
+  const variants = t.variants.map((v) => ({ id: v.id, name: v.name, accent: v.id, default: !!v.default, mode: v.mode || "dark",
+    colors: { accent: v.colors.accent } }));
+  return { id: t.id, name: t.name, tagline: t.tagline, default_variant: (variants.filter((v) => v.default)[0] || variants[0]).id,
+    assets: { css: true, js: true }, modes: [], variants };
+}
+
+// The looks the language trial's prompt is held in: the records' five and (#69) Starbase's four, whose opening it waits for too.
+const TRIAL_LOOKS = LOOKS.concat(themeFromFile("starbase").variants.map((v) => ({ name: "starbase-" + v.id, theme: "starbase",
+  variant: v.id })));
 
 /* The trial as /api/state carries it (language_trial.LanguageTrial.view). */
 function trialViewOf(w) {
@@ -2128,10 +2142,11 @@ async function trialKeyUp(view, key, pressed) {
   await drain();
 }
 
-/* Whether the look's opening overlay is still drawn (BOOT_OF's element: on, not hidden), as it leaves after the opening. */
+/* Whether the look's opening overlay is still drawn (BOOT_OF's element: on, not hidden), as it leaves after the opening.
+ * Starbase's has no "on" class: it is drawn while it is in the page, and starbase.js takes it out once it has faded. */
 function trialOverlayDrawn(view) {
   const el = view.doc.querySelector(BOOT_OF[view.look.theme]);
-  return !!el && el.isConnected && !el.hidden && el.classList.contains("is-on");
+  return !!el && el.isConnected && !el.hidden && (view.look.theme === "starbase" || el.classList.contains("is-on"));
 }
 
 /* Runs the page on, a frame at a time, until the prompt is open (3 s at most). */
@@ -2144,7 +2159,7 @@ async function trialUntilOpen(view, seen) {
  * (late), nor a second key pressed while the opening's overlay leaves, its keypress once the prompt is open (again). */
 async function trialKeys(problems) {
   const found = {};
-  for (const look of LOOKS) {
+  for (const look of TRIAL_LOOKS) {
     for (const key of ["Enter", " ", "Escape"]) {
       for (const how of ["tap", "held", "late", "again"]) {
         const seen = [];
@@ -2190,7 +2205,7 @@ async function trialKeys(problems) {
 /* With no key: the prompt opens only once the look's opening has ended and its overlay has gone, never while either is up. */
 async function trialAfterOpening(problems) {
   const found = {};
-  for (const look of LOOKS) {
+  for (const look of TRIAL_LOOKS) {
     const seen = [];
     const w = trialWorld(look);
     const view = load(w, look, seen, { motion: true, moving: true });
@@ -2323,7 +2338,7 @@ async function runTrial() {
   // place and forgets the openings first, so the reloaded page plays its opening
   out.reload = {};
   for (const phase of ["reopening", "reverting", "showing"]) {
-    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "other-key": "1" };
+    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "sb-boot-session": "1", "other-key": "1" };
     const { view } = await trialPage({ phase, motion: true, firstFails: true }, problems, (v, w) => {
       v.box.sessionStorage = { getItem: (k) => (k in flags ? flags[k] : null), setItem: (k, s) => { flags[k] = String(s); },
         removeItem: (k) => { delete flags[k]; } };
@@ -2436,7 +2451,7 @@ async function runTrial() {
       counts[name] = heard - was;
     }
     FX.boot.end();
-    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "other-key": "1" };
+    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "sb-boot-session": "1", "other-key": "1" };
     view.box.sessionStorage = { getItem: (k) => (k in flags ? flags[k] : null), setItem() {}, removeItem: (k) => { delete flags[k]; } };
     FX.boot.forget();
     const kept = Object.keys(flags);

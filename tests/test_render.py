@@ -61,7 +61,7 @@ from usage_monitor.render.model import (
     unknown_kind_names,
     worst_severity,
 )
-from usage_monitor.render.skins import RenderOptions, coerce_options, get_skin
+from usage_monitor.render.skins import RenderOptions, coerce_options, get_skin, variant_faces
 from usage_monitor.render.skins import gates as gates_skin
 from usage_monitor.render.skins import night_city as night_city_skin
 from usage_monitor.render.skins import nostromo as nostromo_skin
@@ -974,6 +974,108 @@ def test_a_font_whose_character_map_cannot_be_read_is_drawn_in_its_own_face(tmp_
                 _run_fields(engine._build_run(own, "ğA", 0.0))
     warnings = [record.getMessage() for record in caplog.records if record.name == "usage_monitor.render.glyphs"]
     assert len(warnings) == 2 and all("cannot read the character map" in message for message in warnings)
+
+
+# ── A variant's own face: axes, digit cells and lent letters (#61) ────────────
+
+ANTONIO = str(engine.font_file("antonio/Antonio-Variable.ttf"))
+KUFAM = str(engine.font_file("kufam/Kufam-Variable.ttf"))
+OXANIUM = str(engine.font_file("oxanium/Oxanium-Variable.ttf"))
+MARTIAN = str(engine.font_file("martianmono/MartianMono-Variable.ttf"))
+TITILLIUM = str(engine.font_file("titilliumweb/TitilliumWeb-BoldItalic.ttf"))
+
+
+def test_a_variable_font_is_set_on_the_axes_asked_for_and_a_static_one_stays_as_it_is():
+    """Martian Mono is 0.600 em wide at width 75 and 0.750 at its default, 112.5. Pillow gives that default as 112, a whole
+    number, so the face set on its weight alone is 0.002 em narrower than the face left as it is."""
+    assert engine.load_font(MARTIAN, 1000.0, (("wght", 800.0), ("wdth", 75.0))).getlength("8") == 600.0
+    assert engine.load_font(MARTIAN, 1000.0).getlength("8") == 750.0
+    assert [axis["default"] for axis in engine.load_font(MARTIAN, 1000.0).get_variation_axes()] == [400, 112]
+    assert engine.load_font(MARTIAN, 1000.0, (("wght", 800.0),)).getlength("8") == 748.0
+    light, heavy = (engine._build_run(engine.load_font(KUFAM, 100.0, (("wght", weight),)), "I", 0.0) for weight in (400.0, 800.0))
+    assert heavy[0].histogram()[255] > 1.5 * light[0].histogram()[255]
+    below = engine._build_run(engine.load_font(KUFAM, 100.0, (("wght", 100.0),)), "I", 0.0)     # held to the axis's 400
+    assert _run_fields(below) == _run_fields(light)
+    for size in (22.0, 30.0):
+        assert _run_fields(engine._build_run(engine.load_font(str(PLEX), size, (("wght", 700.0),)), "Ag8", 0.0)) == \
+            _run_fields(engine._build_run(engine.load_font(str(PLEX), size), "Ag8", 0.0))
+
+
+@pytest.mark.parametrize("weight", [500.0, 600.0, 700.0])
+def test_digits_in_equal_cells_keep_a_numbers_width_and_stand_in_the_middle(weight):
+    """Antonio's digits change width from 500 up (at 700 the 0 is 0.493 em and the 1 0.330), so a number moved as it
+    changed. In cells, each is as wide as the widest at that weight, its glyph centred; nothing else moves."""
+    face = engine.Face(ANTONIO, (("wght", weight),), digit_cells=True)
+    font = engine.load_face(face, 120.0)
+    widest = max(font.getlength(digit) for digit in "0123456789")
+    assert font.getlength("1") < widest - 2
+    for tracking in (0.0, 6.0):
+        for digit in "0123456789":
+            mask, pad, ascent, width = engine._run(font, digit, tracking)
+            assert width == pytest.approx(widest + tracking), digit
+            own = engine._build_run(font, digit, tracking)
+            shift = _ink(mask, pad, ascent)[0] - _ink(*own[:3])[0]
+            assert shift == pytest.approx((widest - font.getlength(digit)) / 2, abs=1.0), digit
+        assert engine._run(font, "81%", tracking)[3] == engine._run(font, "11%", tracking)[3]
+        assert _run_fields(engine._run(font, "RST PM", tracking)) == _run_fields(engine._build_run(font, "RST PM", tracking))
+
+
+def test_a_lent_letter_is_drawn_in_the_lenders_face_at_the_runs_weight_and_on_its_baseline():
+    """Empire: Kufam's V reads as U at text sizes, so Oxanium lends V and v (CSS unicode-range U+56, U+76)."""
+    axes = (("wght", 800.0),)
+    kufam, oxanium = engine.load_font(KUFAM, 60.0, axes), engine.load_font(OXANIUM, 60.0, axes)
+    face = engine.Face(KUFAM, axes, (engine.Donor(OXANIUM, frozenset("Vv"), axes=axes),))
+    font = engine.load_face(face, 60.0)
+    for letter in "Vv":
+        assert _ink(*engine._run(font, letter, 0.0)[:3]) == _ink(*engine._build_run(oxanium, letter, 0.0)[:3])
+        assert _ink(*engine._run(font, letter, 0.0)[:3]) != _ink(*engine._build_run(kufam, letter, 0.0)[:3])
+    _, _, _, width = engine._run(font, "LIVE", 0.0)
+    assert width == pytest.approx(sum(kufam.getlength(ch) for ch in "LIE") + oxanium.getlength("V"))
+    assert engine._build_run(engine.load_font(OXANIUM, 60.0), "V", 0.0)[3] != oxanium.getlength("V")    # 200, its default
+
+
+# The face of each Starbase variant's figures at 800, and how wide it draws a glyph, in em: what makes the face its own.
+VALUE_FACES = {
+    "federation": (engine.Face(ANTONIO, (("wght", 800.0),), digit_cells=True), "1", 0.493),        # as wide as its 0
+    "empire": (engine.Face(KUFAM, (("wght", 800.0),), (engine.Donor(OXANIUM, frozenset("Vv"), axes=(("wght", 800.0),)),)),
+               "V", 0.674),                                                                            # Oxanium's V at 800
+    "republic": (engine.Face(TITILLIUM, (("wght", 800.0),)), "8", 0.560),
+    "dominion": (engine.Face(MARTIAN, (("wght", 800.0), ("wdth", 75.0))), "8", 0.600),
+}
+
+
+@pytest.mark.parametrize("variant_id", VALUE_FACES)
+def test_a_canvas_draws_with_the_faces_of_a_variant(variant_id):
+    """What a skin does: Canvas.faces from variant_faces, then font() and text as ever. Each variant's face comes through
+    whole (its file, axes, lent letters and digit cells) and is drawn so. Two weights of one variable file are two runs, and
+    a canvas without the variant's faces is not touched by them."""
+    theme = theme_registry.get_theme("starbase")
+    faces = variant_faces(theme, theme.variant(variant_id), {"value": ("display", "800"), "label": ("body", "semibold"),
+                                                            "data": ("mono", "regular")})
+    assert set(faces) == {"value", "label", "data"}
+    whole, glyph, em = VALUE_FACES[variant_id]
+    assert faces["value"] == whole
+    canvas = engine.Canvas(200, 40, 1.0)
+    canvas.faces = faces
+    value, label = canvas.font("value", 21), canvas.font("label", 21)
+    assert canvas.font_donors(value) == faces["value"].donors
+    assert canvas.advance(glyph, canvas.font("value", 500)) == pytest.approx(em * 500, abs=1)      # large: no hinting to a pixel
+    assert canvas.advance("13%", value) == canvas.advance("98%", value)      # no number moves as its digits change
+    assert _run_fields(engine._run(value, "SESSION", 0.0)) != _run_fields(engine._run(label, "SESSION", 0.0))
+    layer, advance = canvas.text_layer("OVERVIEW", 0, 25, value)
+    assert layer.mask.getbbox() is not None and advance == canvas.advance("OVERVIEW", value)
+    plain = engine.Canvas(200, 40, 1.0)
+    assert plain.font("ibmplexmono/IBMPlexMono-Regular.ttf", 21) is engine.load_font(str(PLEX), 42.0)
+
+
+def test_variant_faces_leaves_out_a_face_found_nowhere_and_adds_a_declared_fallback():
+    night_city = theme_registry.get_theme("night_city")
+    blackwall = night_city.default_variant
+    faces = variant_faces(night_city, blackwall, {"value": ("mono", "regular")})
+    assert [donor.path for donor in faces["value"].donors] == \
+        [str(path) for path in theme_registry.fallback_paths(night_city, "mono")]
+    lost = replace(night_city, fonts={**night_city.fonts, "mono": {"family": "No Such Typeface"}})
+    assert variant_faces(lost, blackwall, {"value": ("mono", "regular")}) == {}
 
 
 # ── The character-map reader refuses a damaged map (#92 review) ───────────────

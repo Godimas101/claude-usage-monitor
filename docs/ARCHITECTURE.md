@@ -614,4 +614,4 @@ in local time; may wrap midnight).
   monitor's language (`--lang=<format tag>`, #98); a language change that changes what is shown reopens the window
   (#115).
 - **Themes:** `themes/<name>.json` (tokens + variants) read by both the Pillow skins and the
-  dashboard CSS. Nostromo (default), Night City, Gates.
+  dashboard CSS. Nostromo (default), Night City, Gates, Starbase, Overseer.
