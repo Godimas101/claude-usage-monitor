@@ -459,9 +459,35 @@ def _starbase() -> dict[str, Any]:
     return found
 
 
-# The skins with a section, and what works their words out. Starbase has none in the record (_starbase says why).
+def _overseer() -> dict[str, Any]:
+    """Overseer's words (#77): what it says (overseer.words.Says, made from the model in its words) and the runs its widget and hover
+    card draw at 1.0, in its first variant (the five differ in colour alone). Its words were in the catalog from the first day, so
+    it has no section in the record; --print shows them before and after a change. Its strip and tray are Nostromo's until #78."""
+    from dataclasses import asdict
+
+    import starbase_looks
+    from usage_monitor.render import dump
+    from usage_monitor.render.skins import get_skin
+    from usage_monitor.render.skins.overseer import words
+
+    theme, skin = dump.load_theme_objects()["overseer"], get_skin("overseer")
+    variant = theme.variants[0]
+    found: dict[str, Any] = {}
+    for name, model in models(_gates_states).items():
+        drawn: dict[str, Any] = {}
+        for surface, draw in (("floating@1", lambda: skin.render_floating(model, theme, variant, 1.0)),
+                              ("tooltip@1", lambda: skin.render_tooltip(model, theme, variant, 1.0))):
+            with starbase_looks.runs() as runs_:
+                draw()
+            drawn[surface] = [[run["text"], round(run["x"], 2), round(run["baseline"], 2), list(run["type"]), run["align"],
+                               round(run["width"], 2)] for run in runs_]
+        found[name] = {"says": asdict(words.read(model, variant.id)), "runs": drawn}
+    return found
+
+
+# The skins with a section, and what works their words out. Starbase and Overseer have none in the record (_starbase says why).
 SKINS: dict[str, Callable[[], dict[str, Any]]] = {"nostromo": _nostromo, "night_city": _night_city, "gates": _gates,
-                                                  "starbase": _starbase}
+                                                  "starbase": _starbase, "overseer": _overseer}
 
 
 # ── Running ───────────────────────────────────────────────────────────────────

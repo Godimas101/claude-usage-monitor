@@ -480,13 +480,14 @@ def dashboard_report_names() -> tuple[str, ...]:
 # ── The widgets ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 def skin_names() -> tuple[str, ...]:
-    """The names the skins draw: Claude Code (the sign-in hints name it) and each scoped model of the sample states,
-    as given and in capitals."""
+    """The names the skins draw: Claude Code (the sign-in hints name it), each scoped model of the sample states and the plan's
+    name the sign-in gives (Overseer's band, #77), as given and in capitals."""
     from usage_monitor.render import dump
 
-    models = {limit.scope_model for name in dump.DUMP_STATE_NAMES
-              for state in [dump.sample_state(name)] if state is not None and state.usage is not None
-              for limit in state.usage.limits if limit.scope_model}
+    states = [state for name in dump.DUMP_STATE_NAMES for state in [dump.sample_state(name)] if state is not None]
+    models = {limit.scope_model for state in states if state.usage is not None for limit in state.usage.limits
+              if limit.scope_model}
+    models |= {state.plan.name for state in states if state.plan.subscription_type}
     return ("Claude Code", "CLAUDE CODE", *sorted(models), *sorted(model.upper() for model in models))
 
 

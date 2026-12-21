@@ -57,7 +57,9 @@ box that shrinks is measured at the size it shrinks to: Night City's fit functio
 STRIP_LABEL_SIZES (``night_city_label``), Nostromo's steps (``nostromo_fit``: the sign-in lines' MESSAGE_STEPS, the
 strip tags' STRIP_TAG_SIZES), and Gates' pill word and strip tags (``gates_fit``: PILL_SIZES; ``gates_tag``: its
 STRIP_TAG_SIZES). Starbase's looks have their boxes, and what gives way in them, in modules of their own
-(tests/starbase_looks.py); its board lays out true advances, so a run is as wide at every scale.
+(tests/starbase_looks.py); its board lays out true advances, so a run is as wide at every scale. Overseer's (#77) are in
+tests/overseer_boxes.py, measured on the same board; its printed label is set at 500 at 100 % and 600 from 125 %, so that box is
+measured at every scale.
 
     python tests/budgets.py [--lang ID]     what a language's text would not fit (default: pseudo)
     python tests/budgets.py --limits        every box's and line's limit, as test_budgets.py pins them
@@ -93,9 +95,11 @@ from usage_monitor.render.skins import RenderOptions  # noqa: E402
 from usage_monitor.render.skins import gates as g  # noqa: E402
 from usage_monitor.render.skins import night_city as nc  # noqa: E402
 from usage_monitor.render.skins import nostromo as nos  # noqa: E402
+from usage_monitor.render.skins.overseer import look as ov  # noqa: E402
 from usage_monitor.render.skins.starbase import common as sb  # noqa: E402
 from usage_monitor.ui import tray  # noqa: E402
 
+import overseer_boxes  # noqa: E402
 import starbase_looks  # noqa: E402
 
 # The display scales Windows offers up to 200 %, and the scales Nostromo's strip is drawn at on each taskbar height
@@ -161,8 +165,8 @@ MONEY_ROOM = 9
 # whole number. A "clock" box takes the "day_clock" figures where its template writes English's weekday (_ON_A_DAY).
 _KINDS = ("percent", "clock", "money", "duration", "age", "count")
 _ON_A_DAY = re.compile(r"\b(?:WED|Wed) \{\}")
-CAPITALS = ("nostromo", "night_city", "starbase")          # the skins that draw their figures in capitals
-WORDED = ("nostromo", "night_city", "gates", "starbase")   # the skins whose own words are catalog keys (#94, #95, #96, #62)
+CAPITALS = ("nostromo", "night_city", "starbase", "overseer")          # the skins that draw their figures in capitals
+WORDED = ("nostromo", "night_city", "gates", "starbase", "overseer")   # the skins whose own words are catalog keys (#94 to #96, #62, #77)
 _FITS = ("none", "shrink", "ellipsis", "clip", "drop", "wrap")
 # What a placeholder of a box's key is filled with (Box.fills): a figure the language's FIGURES give (English and the
 # pseudo-locale: the widest shapes the code writes for them, ENGLISH_FILLS, the pseudo-locale's percent with its
@@ -217,7 +221,9 @@ class Measure:
     the last), night_city_value (), gates (role, size, weight), gates_fit (role, weight, room, sizes: Gates' pill word
     at the first of gates.PILL_SIZES that fits the room, else at the last), gates_tag (room: a strip tag at the first of
     gates.STRIP_TAG_SIZES that fits, else at the last: gates._strip_tag), starbase (variant, types, room: the width in the
-    first of the types that fits the room, else in the last: common.Board.fit), nostromo_tray (), gates_tray (), chars ()."""
+    first of the types that fits the room, else in the last: common.Board.fit), overseer (types, room: the same on Overseer's
+    board), overseer_print (size, room: the printed label, fitted at 100 % and set at the scale's weight), nostromo_tray (),
+    gates_tray (), chars ()."""
 
     how: str
     args: tuple[Any, ...] = ()
@@ -230,6 +236,8 @@ class Measure:
     def scales(self) -> tuple[float, ...]:
         if self.how in ("nostromo", "nostromo_fit"):
             return STRIP_SCALES if self.args[3] == "strip" else SCALES
+        if self.how == "overseer_print":
+            return SCALES
         return (1.0,)
 
     def width(self, text: str, scale: float = 1.0) -> float:
@@ -286,6 +294,15 @@ def _width(m: Measure, text: str, scale: float) -> float:
         variant, types, room = m.args
         widths = [_starbase_board(variant).width_of(text, type_) for type_ in types]
         return next((width for width in widths if width <= room + 1e-6), widths[-1])
+    if m.how == "overseer":
+        types, room = m.args
+        widths = [overseer_boxes.board().width_of(text, type_) for type_ in types]
+        return next((width for width in widths if width <= room + 1e-6), widths[-1])
+    if m.how == "overseer_print":
+        # look.label_text fits the label at 100 % (Plex 500); look._print sets it at the scale's weight (600 from 125 %).
+        size, room = m.args
+        _text, fitted = ov.print_fit(overseer_boxes.board(), (text,), size, room)
+        return overseer_boxes.board().width_of(text, ov._print_type(size, scale)._replace(tracking=fitted.tracking))
     if m.how == "nostromo_tray":
         # _tray_text: VT323 at 18 device px whatever the icon's scale.
         return engine.load_font(str(nos._faces(_theme("nostromo"))[nos.FONT_VT]), 18.0).getlength(text)
@@ -1967,6 +1984,8 @@ BOXES: tuple[Box, ...] = (
                     f"{_TOOL_N} {_WAIT_1}", f"{_TOOL_N} {_WAIT_N}")),
     # ── Starbase: each look's own (tests/starbase_<variant>.py) ──
     *(box for look in starbase_looks.known().values() for box in look.boxes(sys.modules[__name__])),
+    # ── Overseer's (tests/overseer_boxes.py) ──
+    *overseer_boxes.boxes(sys.modules[__name__]),
 )
 BOX: dict[str, Box] = {box.id: box for box in BOXES}
 
@@ -2096,8 +2115,8 @@ def fill_values(box: Box, kind: str, language: str) -> tuple[str, ...]:
     longest figures (a clock box its day clocks too; tight where the box is), cased as its skin draws them; English and
     the pseudo-locale English's widest shapes, the pseudo-locale's percent as it writes it ("100 %", a U+00A0 before
     the sign); the signed points; the name, Claude Code's name in the language's capitals, the command as typed."""
-    if kind == "count":                 # Starbase signs them with a true minus, as wide as the plus
-        return tuple(points.replace("-", "−") for points in _POINTS) if box.id.startswith("starbase.") else _POINTS
+    if kind == "count":                 # Starbase and Overseer sign them with a true minus, as wide as the plus
+        return tuple(points.replace("-", "−") for points in _POINTS) if box.id.startswith(("starbase.", "overseer.")) else _POINTS
     if kind == "points":
         return ("100",)
     if kind == "number":
@@ -2489,8 +2508,8 @@ def drawn(scales: Sequence[float] = (1.0,), every_variant: bool = True) -> list[
     ImageDraw.text (Nostromo) or Gates' _text_px, which measures the whole number before Gates draws it glyph by glyph
     with ImageDraw.text, so a tray icon keeps its longest run. Without ``every_variant`` each theme draws its first
     variant only: the variants differ in colour, not in text (Starbase's four looks differ in text too, and a run is as wide
-    at every scale there). A Starbase variant that has no look and boxes yet is left out. test_budgets.py compares these
-    with the boxes' measures."""
+    at every scale there). A Starbase variant that has no look and boxes yet is left out, and so are Overseer's strip and tray
+    icon, Nostromo's until #78. test_budgets.py compares these with the boxes' measures."""
     from PIL import ImageDraw
 
     found: set[tuple[str, str, str, float, float]] = set()
@@ -2550,7 +2569,8 @@ def drawn(scales: Sequence[float] = (1.0,), every_variant: bool = True) -> list[
 
             def render(model, theme, variant, *args, **kwargs):  # type: ignore[no-untyped-def]
                 before = now[0]
-                surface = "" if theme.id == "starbase" and variant.id not in starbase else _SURFACES[name]
+                surface = ("" if theme.id == "starbase" and variant.id not in starbase       # Nostromo's, which have no boxes here
+                           or theme.id == "overseer" and name in ("render_taskbar", "render_tray_icon") else _SURFACES[name])
                 now[0] = (theme.id, surface, int(args[0]) if name == "render_tray_icon" else 0)
                 tray.clear()
                 try:

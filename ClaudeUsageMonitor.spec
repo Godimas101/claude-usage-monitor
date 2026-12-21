@@ -10,6 +10,8 @@ What the bundle carries besides the code:
   usage_monitor/webui           dashboard HTML/CSS/JS, the theme stylesheets and scripts, and the bundled
                                 OFL fonts, which the dashboard (/static/fonts) and the Pillow skins both read
   usage_monitor/themes/*.json   the theme tokens
+  usage_monitor/render/skins/overseer/parts
+                                the pictures Overseer's case is put together from, with their licence and sources
   usage_monitor/data/pricing.json
   VERSION, usage_monitor.ico
   pywebview                     collect_all('webview') brings its runtime JS and platform modules,
@@ -72,6 +74,7 @@ a = Analysis(
     datas=[
         (os.path.join(PKG, 'webui'), os.path.join('usage_monitor', 'webui')),
         (os.path.join(PKG, 'themes', '*.json'), os.path.join('usage_monitor', 'themes')),
+        (os.path.join(PKG, 'render', 'skins', 'overseer', 'parts'), os.path.join('usage_monitor', 'render', 'skins', 'overseer', 'parts')),
         (os.path.join(PKG, 'data', 'pricing.json'), os.path.join('usage_monitor', 'data')),
         (os.path.join(PROJ, 'VERSION'), '.'),
         (os.path.join(PROJ, 'usage_monitor.ico'), '.'),

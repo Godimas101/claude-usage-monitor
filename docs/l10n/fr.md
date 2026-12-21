@@ -209,6 +209,7 @@ Some boxes cannot hold the natural French word, and the widget is built to give 
 - **The night_city hold chip in fr-FR.** The narrow minute after `ATTENTE` (`23H 59MIN`) needs 99.8 px of 93.4, so the chip gives way to `ATTENTE` alone; beside English-width figures (fr-CA's `23H 59M`, 89.1 px) it fits. Not taken: `ARRÊT`.
 - **The nostromo header's age.** Beside French's longest state words (`Ancien relevé`, `Sans porteuse`, `Avertissement`, 13 letters where English's longest is `LAST KNOWN`) the header leaves its age out at every age: a reviewer question. Shorter state words were not taken.
 - **Federation's hold countdown in fr-FR.** The narrow minute after `ATTENTE` (`ATTENTE 23H 59MIN`) needs 89.4 px of 82 beside the widest end cap, so the title block gives up the minutes (`ATTENTE 23H`), then the time; the hover card shows it whole. Not taken: `ARRÊT`.
+- **Overseer's hold in its band** (#77). `ATTENTE` and the countdown (`ATTENTE 23H 59MIN`, `ATTENTE 6J 23H`) need up to 98.7 px of the GUARD cell's 78, so the plate first sets its letters closer, then says `ATTENTE` alone, as the design has it for French (Chris accepted, #74); the hover card says when work resumes. Not taken: `ARRÊT`.
 
 ## Questions for the reviewer
 
@@ -313,3 +314,12 @@ The four looks say one thing each in their own voice, so some status words diffe
 ### The Overseer theme
 
 76. `settings.theme.tagline.overseer`: "A worn grey instrument case worn on the wrist: textured screens, a needle gauge and a link lamp, in five colours." → "Un boîtier d’instrument gris et usé, porté au poignet : écrans texturés, une jauge à aiguille et un voyant de liaison, en cinq couleurs." `voyant de liaison` is the word Gates' tagline uses for the same lamp. Is `jauge à aiguille` the usual name for a dial with a pointer?
+
+Overseer's widget and hover card have words of their own from the first day (`widget.overseer.*`, #77): drafted from the shipped words of Starbase and Night City for the same things, so most follow the answers given there. Its rooms are measured (`tests/overseer_boxes.py`), and each key's budget note in `en.json` names its box.
+
+77. The band at the foot of the screen: `widget.overseer.band.link`: "LINK" → "LIAISON", `widget.overseer.band.updated`: "UPDATED" → "ACTUALISÉ" (the figures' age, as `Actualisé` elsewhere), `widget.overseer.band.plan`: "PLAN" → "FORFAIT", `widget.overseer.guard.mark`: "GUARD" → "GARDE", and under it `widget.overseer.band.armed`: "ARMED" → "ACTIVE" (agrees with garde). Each is a key over its value. Do they read as labels?
+78. The link's word in the band: `widget.overseer.status.offline`: "NO LINK" → "COUPÉ", `widget.overseer.status.rate_limited`: "WAIT" → "LIMITÉ", `widget.overseer.status.no_credentials`: "NO SIGN-IN" → "DÉCONNECTÉ", `widget.overseer.status.loading`: "READING" → "LECTURE", Night City's and Starbase's short words. The taskbar strip will set STALE, NO LINK and WAIT in a box of 48 px (#78): `OBSOLÈTE` needs more, and the strip grows for French.
+79. `widget.overseer.title.full`: "[PLAN USAGE]" → "[UTILISATION]", printed on the case with its square brackets. English names the plan, French only the usage, as Starbase's title does. Accept?
+80. `widget.overseer.peak.reading`: "PEAK {percent}" → "PIC {percent}": the highest reading, beside the needle gauge. Is `PIC` clear here, or is `MAX` better?
+81. `widget.overseer.legend`: "PACE TICK: TIME ELAPSED" → "REPÈRE : TEMPS ÉCOULÉ": what the tick across each bar stands for, on the hover card. Natural?
+82. `widget.overseer.message.no_login`: "NO SIGN-IN · OPEN THE DASHBOARD" → "AUCUNE CONNEXION TROUVÉE · OUVREZ LE TABLEAU DE BORD" breaks after its dot onto two lines on the widget (one line holds 252 px). Shorter, on one line: `DÉCONNECTÉ · OUVREZ LE TABLEAU DE BORD`. Which reads better?

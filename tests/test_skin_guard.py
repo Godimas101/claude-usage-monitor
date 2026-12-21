@@ -157,11 +157,19 @@ def floating_boxes(theme_id: str, variant: Any, scale: float, model: WidgetModel
                    footer: bool = False) -> list[tuple[int, int, int, int]]:
     """Pixel boxes of a floating frame the guard may change: the header, the rows it holds on and, on the Gates card
     while the status is live, the footer line. A pixel of slack on every side. A Starbase look names its own
-    (tests/starbase_looks.py)."""
+    (tests/starbase_looks.py). Overseer says the guard in its band, at the foot of the main screen, and a hold also lights
+    the lamp under it (alert, dimmed) and the PEAK gauge's faint trefoil, a held row being critical (DESIGN_NOTES.md 3.8): the
+    band comes first, then the rows, then the lamp and the PEAK screen."""
     dx = dy = 0
     drawn_by = starbase_looks.drawn_by(theme_id, variant.id)
     if drawn_by == "starbase":
         found = starbase_looks.facts(variant.id).guard_boxes(rows)
+    elif drawn_by == "overseer":
+        height = get_skin("overseer").floating_size(theme_of(theme_id), model, 1.0, variant)[1]
+        top = 59 + (height - 126 - 45 * len(model.rows))                   # under the message, if any
+        found = [(0, height - 64, 300, height - 31)]
+        found += [(0, top + 45 * i - 1, 300, top + 45 * (i + 1)) for i in rows]
+        found += [(140, height - 20, 160, height - 6), (172, 10, 288, 40)]
     elif drawn_by == "nostromo":
         w, found = nostromo.FLOAT_W, [(0, 0, nostromo.FLOAT_W, 22)]
         found += [(0, nostromo.ROW_TOP + nostromo.ROW_PITCH * i - 5, w, nostromo.ROW_TOP + nostromo.ROW_PITCH * (i + 1) - 3)
@@ -960,13 +968,13 @@ def test_starbase_says_the_guard_in_each_looks_words(look):
 @pytest.mark.parametrize(("theme_id", "which"), ONE)
 def test_the_guard_marks_do_not_blink_the_alive_mark_does_what_it_did(theme_id, which):
     """The holding mark is a state: the blink phase and reduced motion touch the alive mark alone, as before the guard.
-    (Night City's phase is its pulse, and Gates and Starbase have no animation at all.)"""
+    (Night City's phase is its pulse, and Gates, Starbase and Overseer have no animation at all.)"""
     variant = picked(theme_id, which)
     for name in dump.GUARD_STATE_NAMES:
         lit = draw(theme_id, variant, replace_blink(dump.sample_model(name), True), 1.0, "floating")
         dark = draw(theme_id, variant, replace_blink(dump.sample_model(name), False), 1.0, "floating")
         box = changed(lit, dark).getbbox()
-        if theme_id in ("gates", "starbase"):
+        if theme_id in ("gates", "starbase", "overseer"):
             assert box is None, name
         else:
             assert box is not None and box[0] < 30 and box[2] < 34 and box[3] < 26, (theme_id, name, box)

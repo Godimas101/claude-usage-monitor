@@ -595,14 +595,20 @@ def test_the_shadow_margin_may_hang_over_the_screen_edge_but_the_card_may_not():
 @pytest.mark.parametrize("kind", ["floating", "taskbar"])
 @pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_the_tooltip_stands_a_set_gap_off_the_widget_whatever_the_theme(theme_id, kind, dpi):
+    """Where the screen has the room. Overseer's widget and card are the tallest pair (261 and 277 px with three rows, #77): on
+    this 1080 px screen at 200 % they are taller together than the work area, so the card stays inside it, over the widget,
+    as tooltip_origin keeps every card (DESIGN_NOTES.md 2; an open point for Chris)."""
     rig = Rig(kind, theme_id, dpi=dpi)
     rig.widget.show_tooltip()
     assert rig.tooltip.visible
     tip = rig.windows.made[1]
     tip_card = on_screen(card_box(tip.shown), *tip.origin)
     gap = round(8 * dpi / 96)
+    area = rig.plat.areas[0]
     if kind == "taskbar":
         assert rig.window.rect.top - tip_card.bottom == gap          # the strip is the taskbar band
+    elif rig.visible_card().height + gap + tip_card.height > area.height:
+        assert area.top <= tip_card.top and tip_card.bottom <= area.bottom
     else:
         assert abs(rig.visible_card().top - tip_card.bottom - gap) <= 1
     assert abs((tip_card.left + tip_card.right) // 2 - (rig.visible_card().left + rig.visible_card().right) // 2) <= 1

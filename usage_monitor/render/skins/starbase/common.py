@@ -93,16 +93,18 @@ class Look(Protocol):
 
 class Words:
     """The variant's words: catalog keys widget.starbase.<group>.<name>, in capitals in every language. A variant that says
-    one in its own way has a key with its id in it, widget.starbase.<variant>.<group>.<name>, and that one wins."""
+    one in its own way has a key with its id in it, widget.starbase.<variant>.<group>.<name>, and that one wins. ``skin`` is
+    the theme whose keys these are: Overseer's skin words its frames with the same names under widget.overseer."""
 
-    def __init__(self, locale: Locale, variant: str) -> None:
+    def __init__(self, locale: Locale, variant: str, skin: str = "starbase") -> None:
         self.locale = locale
         self.variant = variant
+        self.skin = skin
         self._catalog = i18n.app_catalog(locale.language)
 
     def __call__(self, name: str, /, **values: str) -> str:
-        own = f"widget.starbase.{self.variant}.{name}"
-        key = own if self._catalog.lookup(own) is not None else f"widget.starbase.{name}"
+        own = f"widget.{self.skin}.{self.variant}.{name}"
+        key = own if self._catalog.lookup(own) is not None else f"widget.{self.skin}.{name}"
         return self._catalog.text(key, values)
 
     def capitals(self, text: str) -> str:
@@ -232,9 +234,10 @@ def halves(message: str) -> tuple[str, str] | None:
     return (first + ".", second) if stop else None
 
 
-def read(model: WidgetModel, variant: str, ruler: Board | None = None) -> View:
-    """The model in a variant's words. Old numbers raise no row: while the link is down the guard marks the head alone."""
-    words = Words(model.locale, variant)
+def read(model: WidgetModel, variant: str, ruler: Board | None = None, skin: str = "starbase") -> View:
+    """The model in a variant's words (``skin``: whose keys, see Words). Old numbers raise no row: while the link is down the
+    guard marks the head alone."""
+    words = Words(model.locale, variant, skin)
     guard = model.guard
     holding = guard is not None and guard.holding
     status = model.status.name.lower()

@@ -31,7 +31,7 @@ REPO = Path(__file__).resolve().parent.parent
 # not have yet is here until its frames are recorded.
 CHANGED: dict[str, str] = {
     "starbase/*/*": "a new theme (#60), drawn by its own skin since #62: not in the record yet",
-    "overseer/*/*": "a new theme (#75): Nostromo's skin in its colours until it has its own (#77)",
+    "overseer/*/*": "a new theme (#75), drawn by its own skin since #77 (its strip and tray Nostromo's until #78): not in the record yet",
 }
 # The same for the other languages' record, over "language/theme/variant/state": the frames a change draws otherwise on purpose
 # while the record stays (record the language again rather than list them: tests/frame_digests.py).

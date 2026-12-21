@@ -51,10 +51,19 @@ one reading are drawn one after the other in two sizes, 1 px apart as the approv
 close (_one_figure). Each look has jobs of its own in every language and tag, from the day its module is there
 (tests/starbase_looks.py); a variant without one is drawn by Nostromo's skin, whose jobs hold it.
 
+Overseer (#77) draws what its screens show on the same board, over the case and the screens' texture, which are pictures: so its
+boards are recorded as Starbase's are, a board's picture being what the words stand on (a plate, or nothing over the screen), and
+the case and the texture are left out of it. Its row's figure and sign are two runs 1 px apart (_one_figure). Its five variants
+differ in colour alone (SHARED). A board draws light words heavier (common._gamma), so each run is recorded at the lowest gamma
+its colour's role (look.Tones) takes in any variant (_overseer_gammas), as Gates' are at the lowest any of its text takes: a higher
+gamma only takes ink away, so one variant's jobs hold all five. Its strip is drawn by Nostromo's skin in Overseer's colours and
+letters until #78, which draws it in the case: until then the check leaves it out (surfaces).
+
     python tests/frame_layout.py THEME LANGUAGE [VARIANT]    the findings, as JSON (an empty list when clean)
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import os
@@ -63,7 +72,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -81,8 +90,8 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 INK = 64                        # the coverage (of 255) that counts as ink, as the probes for #94's plan count it
 MIN_GAP = 2.0                   # logical px of air between the ink of two runs on one line
 TOUCH = 1                       # buffer px round an outline's stroke that a run's ink must keep clear of
-THEMES: tuple[str, ...] = ("nostromo", "night_city", "gates", "starbase")
-SHARED = THEMES[:3]             # the themes whose variants share their layouts (layout_of); Starbase's are four looks
+THEMES: tuple[str, ...] = ("nostromo", "night_city", "gates", "starbase", "overseer")
+SHARED = ("nostromo", "night_city", "gates", "overseer")    # the themes whose variants share their layouts (layout_of); Starbase's are four looks
 LANGUAGES: tuple[str, ...] = ("en", "pseudo", "fr", "es", "tr")
 # A format tag drawn as a job of its own, as (language, format tag, clock): the tags whose figures the budgets' rows name
 # (fr-CA's 12-hour day clock in the hover line and the row's reset, es-CO's spaced day in the band's age).
@@ -509,13 +518,15 @@ def _gates_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any]]:
 
 def _starbase_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any]]:
     """The hooks Starbase's boards need, as {(owner, name): (spy, the real one)}: a board's words are kept as ink and never put
-    on its picture, so a finished picture is what they stand on. A board with no words (a ruler) is no frame."""
-    from usage_monitor.render.skins import starbase
+    on its picture, so a finished picture is what they stand on. A board with no words (a ruler) is no frame. Overseer's widget
+    and hover card draw on the same boards (#77)."""
+    from usage_monitor.render.skins import overseer, starbase
     from usage_monitor.render.skins.starbase import common
 
     Skin = starbase.StarbaseSkin
-    real_text, real_lay = common.Board.text, common.Board._lay
+    real_text, real_lay, real_gamma = common.Board.text, common.Board._lay, common._gamma
     live: list[tuple[Any, Frame]] = []
+    widest: list[dict[Any, float] | None] = [None]   # while Overseer draws: its colours' lowest gammas (_overseer_gammas)
 
     def text(self: Any, words: str, *args: Any, **kwargs: Any) -> float:
         made: list[Any] = []
@@ -524,10 +535,13 @@ def _starbase_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any
             made.append((mask, x, y))
 
         common.Board._lay = lay
+        gammas = widest[0]
+        if gammas is not None:
+            common._gamma = lambda color: gammas.get(color, real_gamma(color))
         try:
             width = real_text(self, words, *args, **kwargs)
         finally:
-            common.Board._lay = real_lay
+            common.Board._lay, common._gamma = real_lay, real_gamma
         if made:
             [(mask, x, y)] = made
             target = next((frame for board, frame in live if board is self), None)
@@ -540,12 +554,21 @@ def _starbase_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any
                 target.runs.append(Run(str(words), ink, x, y, (x + box[0], y + box[1], x + box[2], y + box[3])))
         return width
 
-    def finished(name: str) -> tuple[Any, Any]:
-        real = getattr(Skin, name)
+    def finished(name: str, skin: Any = Skin) -> tuple[Any, Any]:
+        real = getattr(skin, name)
 
         def render(self: Any, *args: Any, **kwargs: Any) -> Any:
             live.clear()
-            image = real(self, *args, **kwargs)
+            widest[0] = None if skin is Skin else _overseer_gammas()
+            try:
+                image = real(self, *args, **kwargs)
+            finally:
+                widest[0] = None
+            if skin is not Skin and len(live) > 1:      # Overseer prints its label on a board of its own, as large: one frame
+                first = live[0][1]
+                for _board, frame in live[1:]:
+                    first.runs.extend(frame.runs)
+                del live[1:]
             for board, frame in live:
                 frame.backing = board.image
                 frames.append(frame)
@@ -556,7 +579,29 @@ def _starbase_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any
     grounds = {} if starbase.look_of("empire") is None else {
         (starbase.empire, "_lattice"): (lambda *_args: None, starbase.empire._lattice)}
     return {(common.Board, "text"): (text, real_text), **grounds,
-            **{(Skin, name): finished(name) for name in ("render_floating", "render_taskbar", "render_tooltip")}}
+            **{(Skin, name): finished(name) for name in ("render_floating", "render_taskbar", "render_tooltip")},
+            **{(overseer.OverseerSkin, name): finished(name, overseer.OverseerSkin) for name in ("render_floating", "render_tooltip")}}
+
+
+@functools.lru_cache(maxsize=1)
+def _overseer_gammas() -> dict[Any, float]:
+    """Each colour Overseer's screens put words down in, with the lowest gamma (common._gamma) any variant's colour for the
+    same role takes, live and stale: the most ink any variant draws for that run. Its printed words are in the case's ink, the
+    same in every variant, and keep their own."""
+    from usage_monitor.render import dump
+    from usage_monitor.render.skins.overseer import look
+    from usage_monitor.render.skins.starbase import common
+
+    theme = dump.load_theme_objects()["overseer"]
+    lowest: dict[Any, float] = {}
+    for old in (False, True):
+        sets = [look.Tones.of(look.palette_of(theme, variant), old) for variant in theme.variants]
+        for role in fields(look.Tones):
+            least = min(common._gamma(getattr(tones, role.name)) for tones in sets)
+            for tones in sets:
+                color = getattr(tones, role.name)
+                lowest[color] = min(lowest.get(color, least), least)
+    return lowest
 
 
 def drawn(draw: Callable[[], Any]) -> Frame:
@@ -747,7 +792,7 @@ def surfaces(theme_id: str, model: Any, variant: Any = None, opts: Any = None) -
     """(name, draw) for each surface and scale the check draws ``model`` at: the floating widget and the hover card at
     every display scale Windows offers up to 200 % (budgets.SCALES, 1.75 too), and the strip at every scale a taskbar
     draws it at (strip_draws). With ``opts`` (RenderOptions) only the surfaces that take them, the floating widget and
-    the strip."""
+    the strip. Overseer's strip is Nostromo's until #78, which has its own frame check to come: it is left out."""
     import budgets
     from usage_monitor.render import dump
     from usage_monitor.render.skins import get_skin
@@ -758,6 +803,8 @@ def surfaces(theme_id: str, model: Any, variant: Any = None, opts: Any = None) -
         yield f"floating@{scale:g}", lambda s=scale: skin.render_floating(model, theme, variant, s, opts)
         if opts is None:
             yield f"tooltip@{scale:g}", lambda s=scale: skin.render_tooltip(model, theme, variant, s)
+    if theme_id == "overseer":          # Nostromo's strip in Overseer's faces until #78 draws it in the case: not held here
+        return
     for name, height, scale in strip_draws(theme_id):
         yield name, lambda h=height, s=scale: skin.render_taskbar(model, theme, variant, h, s, opts)
 
@@ -791,11 +838,11 @@ def night_city_states() -> dict[str, Any]:
 def models(language: str, theme_id: str = "nostromo") -> dict[str, Any]:
     """Every state tests/skin_words.py records for ``theme_id`` (the dump's in every show_scoped mode, the edge and
     guard states and the theme's own; for Night City night_city_states), as view models in ``language``'s locale
-    (locale_of). Starbase's are Gates', the widest set."""
+    (locale_of). Starbase's and Overseer's are Gates', the widest set."""
     import skin_words
 
-    states = {"night_city": night_city_states, "gates": skin_words._gates_states,
-              "starbase": skin_words._gates_states}.get(theme_id, skin_words._nostromo_states)
+    states = {"night_city": night_city_states, "gates": skin_words._gates_states, "starbase": skin_words._gates_states,
+              "overseer": skin_words._gates_states}.get(theme_id, skin_words._nostromo_states)
     return skin_words.models(states, locale_of(language))
 
 
@@ -951,8 +998,8 @@ def runs_by_variant(theme_id: str, language: str) -> dict[str, dict[str, list[li
 def jobs() -> list[tuple[str, ...]]:
     """What test_frame_layout.py runs, each in a fresh Python: ("findings", theme, language[, variant]) for Nostromo in
     every language on its first variant, for Night City's NIGHT_CITY_JOBS, for Gates' GATES_JOBS and for each Starbase look in
-    every language and tag, and in the pseudo-locale without its plate, and ("variants", theme, "pseudo") for the themes whose
-    variants share a layout."""
+    every language and tag, and in the pseudo-locale without its plate, for Overseer in every language and tag and in the
+    pseudo-locale without its metal, and ("variants", theme, "pseudo") for the themes whose variants share a layout."""
     from starbase_looks import LANDED
 
     found: list[tuple[str, ...]] = []
@@ -964,6 +1011,9 @@ def jobs() -> list[tuple[str, ...]]:
         elif theme == "starbase":
             found += [("findings", theme, language, variant) for variant in LANDED for language in (*LANGUAGES, *TAGS)]
             found += [("findings", theme, "pseudo", variant + CLEAR) for variant in LANDED]
+        elif theme == "overseer":
+            found += [("findings", theme, language) for language in (*LANGUAGES, *TAGS)]
+            found += [("findings", theme, "pseudo", "pip" + CLEAR)]
         else:
             found += [("findings", theme, language) for language in LANGUAGES]
     return found + [("variants", theme, "pseudo") for theme in SHARED]

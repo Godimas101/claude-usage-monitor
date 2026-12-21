@@ -406,7 +406,8 @@ def test_the_boxes_sized_for_englishs_figures_draw_their_percents_tight(runs, ta
 def test_the_skins_numbers_follow_the_locale_where_they_are_drawn(runs, english_words):
     """Caps, guard readings and shares in French: no run of a French frame writes a percent the English way. (English's
     words around them, so Gates' hover badge is found by its "Cap ": english_words.) Starbase sets its readings and its cap
-    tags tight by its recipe, in all four looks, and its shares and the guard's lines as the language writes them."""
+    tags tight by its recipe, in all four looks, and its shares and the guard's lines as the language writes them. Overseer sets
+    a row's figure and its sign as two runs, and its cap plate tight, as a severity's plate is (DESIGN_NOTES.md 3.11)."""
     fr = loc("fr-FR")
     looks = [(theme_id, variant.id) for theme_id in SKIN_CLASSES
              for variant in (THEMES[theme_id].variants if theme_id == "starbase" else [THEMES[theme_id].variant(None)])]
@@ -418,7 +419,8 @@ def test_the_skins_numbers_follow_the_locale_where_they_are_drawn(runs, english_
                     english = re.search(r"\d%", run["text"])
                     tight_box = (surface == "taskbar" and theme_id != "gates"
                                  or surface == "tooltip" and theme_id == "gates" and run["text"].startswith("Cap ")
-                                 or theme_id == "starbase" and re.fullmatch(r"(CAP )?\d+(,\d)?%", run["text"]))
+                                 or theme_id == "starbase" and re.fullmatch(r"(CAP )?\d+(,\d)?%", run["text"])
+                                 or theme_id == "overseer" and re.fullmatch(r"\w+ \d+%", run["text"]))
                     assert english is None or tight_box, (name, theme_id, variant_id, surface, run["text"])
     held = dump.sample_model("guard_hold_session", locale=fr)
     statement = " ".join(texts(drawn(runs, "nostromo", "tooltip", held)))

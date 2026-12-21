@@ -97,7 +97,9 @@ def test_every_variant_draws_the_first_variants_runs(found: dict[tuple[str, ...]
     runs in the pseudo-locale alone, so each layout it leaves apart is drawn by a findings job in every language and
     tag the check draws (the others are held to those by this result). Gates' variants share one layout, and
     transparent_bg moves none of its runs either; its runs' ink is recorded at the most any variant draws
-    (test_gates_ink_is_recorded_at_the_most_any_variant_draws), so its first variant's jobs hold every variant. Starbase's
+    (test_gates_ink_is_recorded_at_the_most_any_variant_draws), so its first variant's jobs hold every variant. Overseer's
+    five variants share one layout, each run's ink recorded at the lowest gamma its role takes in any variant
+    (frame_layout._overseer_gammas) for the same reason. Starbase's
     variants are four looks, each with jobs of its own (frame_layout.SHARED leaves it out)."""
     runs = found["variants", theme, VARIANTS_IN]
     first: dict[str, Any] = {}

@@ -446,6 +446,12 @@ The four looks say one thing each in their own voice, so some status words diffe
 
 90. `settings.theme.tagline.overseer`: "A worn grey instrument case worn on the wrist: textured screens, a needle gauge and a link lamp, in five colours." → "Bileğe takılan, yıpranmış gri bir cihaz kasası: dokulu ekranlar, ibreli bir gösterge ve bir bağlantı lambası, beş renkte." `bağlantı lambası` follows Gates' tagline (`bağlantı için tek bir lamba`). Is `ibreli gösterge` the usual name for a dial with a pointer?
 
+Overseer's widget and hover card have words of their own from the first day (`widget.overseer.*`, #77): drafted from the shipped words of Starbase and Night City for the same things, so most follow the answers given there. Its rooms are measured (`tests/overseer_boxes.py`), and each key's budget note in `en.json` names its box. In its band, `MOLA 23SA 59DK` needs 82.5 px of the GUARD cell's 78, so the plate first sets its letters closer, then says `MOLA` alone, as the design has it (Chris accepted, #74); the hover card says when work resumes.
+
+91. The band at the foot of the screen: `widget.overseer.band.link`: "LINK" → "BAĞLANTI", `widget.overseer.band.updated`: "UPDATED" → "GÜNCELLENDİ", `widget.overseer.band.plan`: "PLAN" → "PLAN", `widget.overseer.guard.mark`: "GUARD" → "BEKÇİ", and under it `widget.overseer.band.armed`: "ARMED" → "DEVREDE". Each is a key over its value. Do they read as labels?
+92. `widget.overseer.title.full`: "[PLAN USAGE]" → "[KULLANIM]", printed on the case with its square brackets, and `widget.overseer.peak.reading`: "PEAK {percent}" → "ZİRVE {percent}", the highest reading beside the needle gauge. Is `ZİRVE` clear, or is `EN YÜKSEK` better if it fits?
+93. `widget.overseer.legend`: "PACE TICK: TIME ELAPSED" → "ÇİZGİ: GEÇEN SÜRE": what the tick across each bar stands for, on the hover card. Natural?
+
 ## Every key stored in capitals, both forms
 
 Each key's natural-case draft and the capitals the catalog stores, made from it by Turkish's rule outside the placeholders (`i` to `İ`, `ı` to `I`).
@@ -618,3 +624,53 @@ Each key's natural-case draft and the capitals the catalog stores, made from it 
 | `widget.starbase.pace.behind_short` | {points} puan, geride | {points} PUAN, GERİDE |
 | `widget.starbase.pace.points` | {points} puan | {points} PUAN |
 | `widget.starbase.pace.none` | tempo -- | TEMPO -- |
+| `widget.overseer.title.full` | [kullanım] | [KULLANIM] |
+| `widget.overseer.title.short` | [kullanım] | [KULLANIM] |
+| `widget.overseer.peak.reading` | zirve {percent} | ZİRVE {percent} |
+| `widget.overseer.peak.none` | zirve -- | ZİRVE -- |
+| `widget.overseer.status.live` | canlı | CANLI |
+| `widget.overseer.status.paused` | askıda | ASKIDA |
+| `widget.overseer.status.stale` | eski | ESKİ |
+| `widget.overseer.status.offline` | ağ yok | AĞ YOK |
+| `widget.overseer.status.rate_limited` | hız sınırı | HIZ SINIRI |
+| `widget.overseer.status.no_credentials` | giriş yok | GİRİŞ YOK |
+| `widget.overseer.status.loading` | okunuyor | OKUNUYOR |
+| `widget.overseer.message.expired` | giriş süresi doldu · {product} kullanın | GİRİŞ SÜRESİ DOLDU · {product} KULLANIN |
+| `widget.overseer.message.refused` | giriş reddedildi · {product}'da {command} çalıştırın | GİRİŞ REDDEDİLDİ · {product}'DA {command} ÇALIŞTIRIN |
+| `widget.overseer.message.no_login` | giriş bulunamadı · panoyu açın | GİRİŞ BULUNAMADI · PANOYU AÇIN |
+| `widget.overseer.message.offline` | ağ yok · yeniden deneniyor | AĞ YOK · YENİDEN DENENİYOR |
+| `widget.overseer.severity.warning` | dikkat | DİKKAT |
+| `widget.overseer.severity.critical` | kritik | KRİTİK |
+| `widget.overseer.cap.tag` | eşik {percent} | EŞİK {percent} |
+| `widget.overseer.limit.session` | oturum | OTURUM |
+| `widget.overseer.limit.weekly` | haftalık | HAFTALIK |
+| `widget.overseer.limit.scoped` | {name} haftalık | {name} HAFTALIK |
+| `widget.overseer.limit.scoped_short` | {name} 7g | {name} 7G |
+| `widget.overseer.limit.scoped_unnamed` | ayrı haftalık | AYRI HAFTALIK |
+| `widget.overseer.limit.scoped_unnamed_short` | ayrı 7g | AYRI 7G |
+| `widget.overseer.window.session` | 5s | 5S |
+| `widget.overseer.window.weekly` | 7g | 7G |
+| `widget.overseer.share.of` | {percent} pay | {percent} PAY |
+| `widget.overseer.resets.at` | bitiş {clock} | BİTİŞ {clock} |
+| `widget.overseer.resets.none` | bitiş -- | BİTİŞ -- |
+| `widget.overseer.band.link` | bağlantı | BAĞLANTI |
+| `widget.overseer.band.updated` | güncellendi | GÜNCELLENDİ |
+| `widget.overseer.band.plan` | plan | PLAN |
+| `widget.overseer.band.armed` | devrede | DEVREDE |
+| `widget.overseer.guard.mark` | bekçi | BEKÇİ |
+| `widget.overseer.guard.hold` | mola | MOLA |
+| `widget.overseer.guard.hold_for` | mola {countdown} | MOLA {countdown} |
+| `widget.overseer.guard.armed` | bekçi devrede | BEKÇİ DEVREDE |
+| `widget.overseer.guard.holding` | bekçi bekletiyor | BEKÇİ BEKLETİYOR |
+| `widget.overseer.guard.limit` | {name} {percent} | {name} {percent} |
+| `widget.overseer.guard.cap` | (eşik {percent}) | (EŞİK {percent}) |
+| `widget.overseer.guard.resumes` | devam {clock} | DEVAM {clock} |
+| `widget.overseer.guard.resumes_in` | devam {clock} ({countdown} sonra) | DEVAM {clock} ({countdown} SONRA) |
+| `widget.overseer.pace.ahead` | {points} puan, tempodan önde | {points} PUAN, TEMPODAN ÖNDE |
+| `widget.overseer.pace.on` | {points} puan, tempoda | {points} PUAN, TEMPODA |
+| `widget.overseer.pace.behind` | {points} puan, tempodan geride | {points} PUAN, TEMPODAN GERİDE |
+| `widget.overseer.pace.ahead_short` | {points} puan, önde | {points} PUAN, ÖNDE |
+| `widget.overseer.pace.behind_short` | {points} puan, geride | {points} PUAN, GERİDE |
+| `widget.overseer.pace.points` | {points} puan | {points} PUAN |
+| `widget.overseer.pace.none` | tempo -- | TEMPO -- |
+| `widget.overseer.legend` | çizgi: geçen süre | ÇİZGİ: GEÇEN SÜRE |

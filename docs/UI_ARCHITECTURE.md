@@ -191,6 +191,7 @@ icons, links and selection and never draws "normal" bars in the critical red.
                               age_seconds (None exactly when age_text is),
                               stale_reason ("expired" | "refused" | "no_login"; None exactly when stale_message is),
                               locale: Locale     # i18n.ENGLISH unless build_model is given one (#91)
+                              plan: str | None   # the plan's name the sign-in gives ("Max 5x"); None when it names none (#77)
                               .lamp -> "live" | "paused" | "stale" | "offline" | "limited" | "loading"   # LAMP_KINDS
 @dataclass class GuardMark: state ("armed" | "holding"), over_keys (Row keys at or past their caps),
                             caps {key: %}, labels {key: "Fable weekly"}, readings {key: %}, resume_at,
@@ -294,7 +295,9 @@ inside the mark's box, at most 10 × scale px).
 Night City's strip names the state in text on its plate, so it is unchanged. Gates draws `loading` like `offline` (a hollow
 ring) and `no_credentials` like `stale`, which is what the lamp kinds say. Starbase's four looks each have a lamp of their own
 (the drawing recipe's section 2.7: Federation's end cap whole, barred, cut, hollow or bitten; Empire's six triangles; Republic's
-key; Dominion's spine on the strip and the tray). Over a critical reading Dominion's paused icon differs from its live one in
+key; Dominion's spine on the strip and the tray). Overseer's widget and hover card light a lamp in the case's 8 px hole
+(DESIGN_NOTES.md 3.7): live a disc, paused the disc with a 2 px gap, stale and loading a 1.5 px ring, offline the ring with a bar,
+limited a 1 px ring with its lower half lit; its strip and tray are Nostromo's until #78. Over a critical reading Dominion's paused icon differs from its live one in
 the gap in its slot alone, 8 to 24 px, as approved; `tests/test_skin_starbase.py` holds every other pair to the margin above
 at any reading, 100 % too.
 
@@ -337,6 +340,7 @@ lands just past each whole minute of the countdown (`tick_delay_ms`).
 | Night City strip | nothing | the HOLD chip in the status tag |
 | Gates floating | a bare shield in the dim tone, left of the status pill | the shield in a capsule tinted with the alert colour; while the status is LIVE the footer reads "Guard holding · Resumes 6:26 PM (in 2h 14m)" (another status keeps its own footer); a "Cap 95%" badge after each held row's name |
 | Gates strip | nothing | a small filled shield in the alert colour above the lamp |
+| Overseer floating | GUARD over ARMED in the band's third cell, in PLAN's place | the cell says HOLD and the time left on an alert plate (HOLD alone where the countdown has no room); a held row is critical, with a "CAP 95%" plate and a cap tick across its bar; the lamp lights alert at half its opacity, and the PEAK gauge carries the faint trefoil |
 | Hover card | "Guard armed: session 95%, weekly 90%" | "Guard holding: weekly 91% (cap 90%). Resumes Fri 7:12 PM (in 2d 3h)." |
 
 Each skin words the hover card in its own voice: Nostromo in capitals, Night City as "GUARD // HOLDING:", Gates as an
@@ -357,6 +361,8 @@ as its approved mockup words it, and never reads the neutral text. Nostromo: the
 (`widget.night_city.band.expired`; the theme file's `extras.copy` keeps the mockup's English and is no longer read, #95).
 Gates: the footer reads "Hmm, we lost touch. Send Claude Code a message." (`widget.gates.footer.stale` and
 `.stale_step`, #96).
+Overseer: "SIGN-IN EXPIRED · USE CLAUDE CODE" between two brackets above the rows (`widget.overseer.message.*`), broken after
+its dot onto two lines where one does not hold it.
 Starbase: each variant words its own (`widget.starbase.<variant>.message.*`, else the shared `widget.starbase.message.*`),
 "SIGN-IN EXPIRED · USE CLAUDE CODE" in Federation, a look breaking a long one at its dot or its first full stop.
 Each says to use Claude Code, not to open it: Claude Code renews the sign-in only when it sends a request, so
@@ -1914,9 +1920,24 @@ every live colour, the second accent 20 ΔE from warn and alert, the ink 4.5:1 o
 and its edge 3:1 on both taskbars. One rule is accepted, not held: Boy's text is 8.7 ΔE from Nostromo's amber
 (`extras.accepted`). `APPROVED_OVERSEER` there holds every colour to the value Chris approved.
 
+**Overseer's skin (#77)** is a package, `render/skins/overseer/`, drawn by `design/mockups/overseer/DESIGN_NOTES.md` (Chris
+approved it on 2026-12-18): one look in five colours. `case.py` is the approved weathered case, ported from
+`design/mockups/overseer/frame/desktop/frame.py` as it is and put together from the frame's own parts, which ship in `parts/`
+beside it with their licence and sources (`ClaudeUsageMonitor.spec` bundles the folder); a case is cached by size and scale alone,
+the same in every variant. `screen.py` is the screens' seeded texture (recipe T3; text_fx off leaves the fade alone), drawn once per
+size, scale and colour. `words.py` words a frame from its own catalog keys (`widget.overseer.*`, through Starbase's `common.read`
+with `skin="overseer"`), and `look.py` draws the widget (300 x 126 + 45 per row, a message 20 more) and the hover card
+(300 x 100 + 59 per row, the guard's lines 4 + 14 each) in the recipe's order: the screens, the metal, the lamp, what each screen
+shows on a board of its own (laid at 0.75 over a grey screen while the link is not live), and the printed label with the frame's
+wear. Every lamp lights in its reading's plate colour and dims to half while the guard holds. The case has no clear margin
+(`content_insets` is none). transparent_bg leaves the metal out and keeps each screen in a 3 px bezel lip, the lamp in a dark
+housing and the label on a dark backing; reduce_motion changes no frame: nothing moves. The pointer brightens the metal in two
+steps. Its strip and tray icon are Nostromo's, in its colours, until #78. `tests/test_skin_overseer.py` holds it, and the shared
+suites ask it as they find it in `SKIN_CLASSES` (its boxes are in `tests/overseer_boxes.py`).
+
 **A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
 colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight: until
-#77 Overseer's readouts are Azeret Mono at weight 100 and its words IBM Plex Sans Condensed. A
+#78 Overseer's strip and tray readouts are Azeret Mono at weight 100 and its words IBM Plex Sans Condensed. A
 skin whose variants are looks of their own may land a look at a time: until a variant's module is there, Starbase's skin
 hands that variant to Nostromo's in the variant's colours (`starbase.look_of`), and `tests/starbase_looks.py` leaves it out
 of the lists the shared tests take. Without a stylesheet

@@ -71,6 +71,10 @@ Windows' own animation switch. A new effect that does not is a bug.
   Dominion. Dark only, a typeface per variant. Its skin is a package (`render/skins/starbase/`: one
   module per look, `common.py` what they share), drawn by `design/mockups/starbase/DESIGN_NOTES.md`;
   its dashboard sheet is still to come (#66), so the page shows Nostromo's sheet in its colours.
+- **Overseer**: one look in five colours, Pip (default), Boy, Rocket, Hot Rod and Tesla: a weathered grey case with screens set
+  into it, dark only. Its skin is a package (`render/skins/overseer/`: `case.py` the approved case from its `parts/`, `screen.py`
+  the seeded screen texture, `look.py` the widget and the hover card), drawn by `design/mockups/overseer/DESIGN_NOTES.md`. Its strip
+  and tray icon are Nostromo's in its colours until #78, and its dashboard sheet is #80.
 
 ## Branches and releases
 

@@ -142,6 +142,7 @@ SKIN_CLASSES: dict[str, tuple[str, str]] = {
     "night_city": ("night_city", "NightCitySkin"),
     "gates": ("gates", "GatesSkin"),
     "starbase": ("starbase", "StarbaseSkin"),
+    "overseer": ("overseer", "OverseerSkin"),
 }
 
 

@@ -1,0 +1,163 @@
+{
+ "note": "The photo sets build_parts.py cuts the wear from. All are CC0: no credit is needed. Put each file at <folder>/<file>. They are the 2K JPG downloads, unaltered, renamed <id>_<Map>.jpg.",
+ "sets": [
+  {
+   "id": "PaintedMetal004",
+   "title": "Painted Metal 004",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/PaintedMetal004",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://docs.ambientcg.com/license/",
+   "download": "https://ambientcg.com/get?file=PaintedMetal004_2K-JPG.zip",
+   "files": [
+    {
+     "file": "PaintedMetal004/PaintedMetal004_Metalness.jpg",
+     "sha256": "e64dfb24a9da15dac4d1b52b1f20eec7e659d56a1a1957e92656c7e27a511945"
+    }
+   ]
+  },
+  {
+   "id": "Metal021",
+   "title": "Metal 021",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal021",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://docs.ambientcg.com/license/",
+   "download": "https://f003.backblazeb2.com/file/ambientCG-Web/media/surface-preview/Metal021/Metal021_SQ_Color.jpg",
+   "files": [
+    {
+     "file": "Metal021/Metal021_Color.jpg",
+     "sha256": "dace5dd7b7baab51497447b3afca019b249213ed3e1912d22aca56ffa161317c"
+    },
+    {
+     "file": "Metal021/Metal021_Displacement.jpg",
+     "sha256": "5a8ed12f9bf5638d82051976a8841ac24907f1dcb9155fbcaa09696cf30c2c9b"
+    }
+   ]
+  },
+  {
+   "id": "Metal005",
+   "title": "Metal 005",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal005",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://docs.ambientcg.com/license/",
+   "download": "https://f003.backblazeb2.com/file/ambientCG-Web/media/surface-preview/Metal005/Metal005_SQ_Color.jpg",
+   "files": [
+    {
+     "file": "Metal005/Metal005_Displacement.jpg",
+     "sha256": "2bf9bb067418ab2c200301833856c15d91b4d448077ca2c00d371c8cc5ea1679"
+    }
+   ]
+  },
+  {
+   "id": "SurfaceImperfections016",
+   "title": "Surface Imperfections 016",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/SurfaceImperfections016",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://docs.ambientcg.com/license/",
+   "download": "https://f003.backblazeb2.com/file/ambientCG-Web/media/surface-preview/SurfaceImperfections016/SurfaceImperfections016_SQ_Color.jpg",
+   "files": [
+    {
+     "file": "SurfaceImperfections016/SurfaceImperfections016_Opacity.jpg",
+     "sha256": "753ab49475f8ba89b546a488a8f378ddba2c078cf7eee5d017d5d03fc34b32fe"
+    }
+   ]
+  },
+  {
+   "id": "Leaking001",
+   "title": "Leaking 001",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Leaking001",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://docs.ambientcg.com/license/",
+   "download": "https://f003.backblazeb2.com/file/ambientCG-Web/media/surface-preview/Leaking001/Leaking001_SQ_Color.jpg",
+   "files": [
+    {
+     "file": "Leaking001/Leaking001_Opacity.jpg",
+     "sha256": "b07adea0cb0198d62a2a31e60c1f1d9ffc539eda3754254a6110e2e2d6099aba"
+    }
+   ]
+  },
+  {
+   "id": "Rust001",
+   "title": "Rust 001",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Rust001",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://docs.ambientcg.com/license/",
+   "download": "https://f003.backblazeb2.com/file/ambientCG-Web/media/surface-preview/Rust001/Rust001_SQ_Color.jpg",
+   "files": [
+    {
+     "file": "Rust001/Rust001_Opacity.jpg",
+     "sha256": "ce545f7b3ba9395079e8d3d213630180c49b1a8787d1d8acb60f0c41a53f2684"
+    }
+   ]
+  },
+  {
+   "id": "Rust005",
+   "title": "Rust 005",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Rust005",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://docs.ambientcg.com/license/",
+   "download": "https://f003.backblazeb2.com/file/ambientCG-Web/media/surface-preview/Rust005/Rust005_SQ_Color.jpg",
+   "files": [
+    {
+     "file": "Rust005/Rust005_Color.jpg",
+     "sha256": "9271ed57e5536656ab2cd6920b4bdd77db8ee3916df9e0206a050eafc12a1fae"
+    }
+   ]
+  },
+  {
+   "id": "mud_cracked_dry_riverbed_002",
+   "title": "Mud Cracked Dry Riverbed 002",
+   "source": "Poly Haven",
+   "page": "https://polyhaven.com/a/mud_cracked_dry_riverbed_002",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://polyhaven.com/license",
+   "download": "https://polyhaven.com/a/mud_cracked_dry_riverbed_002",
+   "files": [
+    {
+     "file": "mud_cracked_dry_riverbed_002/mud_cracked_dry_riverbed_002_Diffuse.jpg",
+     "sha256": "c72035416915d7990ae9cd6a421c5d33f14ed07893f1fc39f8e485964fc17504"
+    },
+    {
+     "file": "mud_cracked_dry_riverbed_002/mud_cracked_dry_riverbed_002_Displacement.jpg",
+     "sha256": "73469bbe2b0f5da1fc15e0f471af1e525600a675a6433ccc95fbde9ce5834a2b"
+    }
+   ]
+  },
+  {
+   "id": "rusty_metal_04",
+   "title": "Rusty Metal 04",
+   "source": "Poly Haven",
+   "page": "https://polyhaven.com/a/rusty_metal_04",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://polyhaven.com/license",
+   "download": "https://polyhaven.com/a/rusty_metal_04",
+   "files": [
+    {
+     "file": "rusty_metal_04/rusty_metal_04_Diffuse.jpg",
+     "sha256": "dc17baa7c113af0a8db59a7166dbebd1d8bc842e69b1f07b89d9e90531ebbd22"
+    }
+   ]
+  },
+  {
+   "id": "metal_plate_02",
+   "title": "Metal Plate 02",
+   "source": "Poly Haven",
+   "page": "https://polyhaven.com/a/metal_plate_02",
+   "licence": "CC0 1.0 Universal",
+   "licence_page": "https://polyhaven.com/license",
+   "download": "https://polyhaven.com/a/metal_plate_02",
+   "files": [
+    {
+     "file": "metal_plate_02/metal_plate_02_Diffuse.jpg",
+     "sha256": "2bf77bbcf18c862bf1e1501d1953ce9d511e80df6305b46e2f38b788bd37b581"
+    }
+   ]
+  }
+ ]
+}

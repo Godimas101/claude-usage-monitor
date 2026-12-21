@@ -36,7 +36,8 @@ import antonio_digits
 import font_tables
 from usage_monitor import casing, cldr, formats, i18n, themes
 from usage_monitor.render import engine, glyphs, skins
-from usage_monitor.render.skins import gates, night_city, nostromo, starbase
+from usage_monitor.render.skins import gates, night_city, nostromo, overseer, starbase
+from usage_monitor.render.skins.overseer import look as overseer_look
 from usage_monitor.render.skins.starbase import common as starbase_common
 
 FONTS = engine.bundled_font_root()
@@ -215,7 +216,9 @@ def skin_module(theme_id: str) -> ModuleType:
 def theme_skins() -> dict[str, tuple[str, ModuleType]]:
     """Every shipped theme's id -> (how its faces are read, the skin module that draws it): "gates" through
     gates._fonts, "variants" for Starbase, whose four looks are each set in their variant's own face (variant_chains),
-    "canvas" through the skin's _FACE_ROLES, _faces and the donors. A skin with none of them fails here."""
+    "overseer" through its look's FACE_ROLES (overseer_chains; its strip and tray are Nostromo's until #78, so its theme has
+    Nostromo's canvas chains too), "canvas" through the skin's _FACE_ROLES, _faces and the donors. A skin with none of them
+    fails here."""
     found: dict[str, tuple[str, ModuleType]] = {}
     for theme_id in themes.all_themes():
         module = skin_module(theme_id)
@@ -223,6 +226,8 @@ def theme_skins() -> dict[str, tuple[str, ModuleType]]:
             found[theme_id] = ("gates", module)
         elif module is starbase:
             found[theme_id] = ("variants", module)
+        elif module is overseer:
+            found[theme_id] = ("overseer", module)
         elif hasattr(module, "_FACE_ROLES") and hasattr(module, "_faces"):
             found[theme_id] = ("canvas", module)
         else:
@@ -241,7 +246,9 @@ def canvas_chains() -> list[Chain]:
     donors)."""
     found: list[Chain] = []
     for theme_id, (route, module) in theme_skins().items():
-        if route != "canvas":
+        if route == "overseer":                 # its strip and tray icon: Nostromo's, in its faces
+            module = nostromo
+        elif route != "canvas":
             continue
         theme = themes.get_theme(theme_id)
         faces = module._faces(theme)
@@ -289,8 +296,22 @@ def variant_chains() -> list[Chain]:
     return found
 
 
+def overseer_chains() -> list[Chain]:
+    """The faces Overseer's widget and hover card set text in (its look's FACE_ROLES: Plex at 500, 600 and 700, Azeret Mono at
+    500 and 600), with their donors, in every variant: what skins.variant_faces hands the look."""
+    found: list[Chain] = []
+    for theme_id, (route, _module) in theme_skins().items():
+        if route != "overseer":
+            continue
+        theme = themes.get_theme(theme_id)
+        for variant in theme.variants:
+            faces = skins.variant_faces(theme, variant, overseer_look.FACE_ROLES)
+            found += [Chain(theme_id, f"{variant.id} {key}", face.path, face.donors) for key, face in faces.items()]
+    return list(dict.fromkeys(found))
+
+
 def chains() -> list[Chain]:
-    return canvas_chains() + gates_chains() + variant_chains()
+    return canvas_chains() + gates_chains() + variant_chains() + overseer_chains()
 
 
 def text_faces() -> tuple[str, ...]:

@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 import budgets
+import overseer_boxes
 import starbase_looks
 from usage_monitor import cldr, formats, i18n
 from usage_monitor.render import dump, engine
@@ -91,7 +92,7 @@ LIMITS: dict[str, float] = {
     "gates.floating.row_line": 258, "gates.tooltip.row_line": 258, "gates.tooltip.info_line": 258,
     "gates.floating.stale_footer": 258, "gates.floating.refused_footer": 258, "gates.floating.no_login_footer": 258,
     "gates.floating.rate_limited_footer": 258, "gates.floating.pace_footer": 258, "gates.floating.hold_footer": 258,
-} | starbase_looks.limits()
+} | starbase_looks.limits() | overseer_boxes.LIMITS
 
 # Where a box's runs are drawn. The hover cards draw the floating widget's header, band, message and footer with the
 # floating widget's own code and rooms, so a floating box stands on both.
@@ -109,7 +110,7 @@ NOT_DRAWN_WHOLE = frozenset({"nostromo.floating.armed_guard_short", "nostromo.to
                              "night_city.tooltip.info_pace_short", "gates.tooltip.pace_short",
                              "gates.floating.stale_step_alone", "gates.floating.no_login_step_alone",
                              "gates.floating.refused_step_alone", "gates.floating.refused_lead",
-                             "gates.floating.refused_step"}) | starbase_looks.named("NOT_DRAWN")
+                             "gates.floating.refused_step"}) | starbase_looks.named("NOT_DRAWN") | overseer_boxes.NOT_DRAWN
 
 # The dollar is the plain "$" (Chris's decision on #91), and the boxes sized for English's figures (the strips' values,
 # the cap badge on Gates' hover card, the dashboard's cost tiles and big cost figure) draw their percents and dollars
@@ -123,7 +124,7 @@ _MONEY = tuple(f"dashboard.{skin}.cost_{part}" for part in ("tile", "hero")
                for skin in ("nostromo", "night_city", "gates"))
 TIGHT_BOXES = frozenset({"nostromo.strip.value_5h", "nostromo.strip.value_5h_chip", "nostromo.strip.value_7d",
                          "nostromo.strip.value_7d_chip", "night_city.strip.percent", "gates.tooltip.cap_badge",
-                         *_MONEY}) | starbase_looks.named("TIGHT")
+                         *_MONEY}) | starbase_looks.named("TIGHT") | overseer_boxes.TIGHT
 _FR_DAYS = ("LUN.", "MAR.", "MER.", "JEU.", "VEN.", "SAM.", "DIM.")
 # What the budgets report and is kept (critic 7 of #94's plan): a cut that comes from a CLDR format,
 # not from a word, so no draft (#104 to #106) can shorten it, each row saying which format tags write it and why the cut
@@ -371,6 +372,7 @@ ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
 }
 for _language, _cuts in ACCEPTED_CUTS.items():
     _cuts.update(starbase_looks.cuts(_language))        # each Starbase look's, with its reasons, are in its own module
+    _cuts.update(overseer_boxes.CUTS.get(_language, {}))     # and Overseer's in tests/overseer_boxes.py
 
 # Each language's longest tray tooltip in UTF-16 units (#93: "the longest tooltip per language is recorded as the
 # budget"), as `python tests/budgets.py --tooltips` prints them, each with its text. Each draft records its own figure
@@ -912,7 +914,7 @@ def test_every_box_and_line_is_well_formed() -> None:
     ids = [item.id for item in (*budgets.BOXES, *budgets.LINES)]
     assert len(ids) == len(set(ids)) and list(budgets.BOX) == [box.id for box in budgets.BOXES]
     for box in budgets.BOXES:
-        assert re.fullmatch(r"(nostromo|night_city|gates|starbase|dashboard|app)(\.[a-z0-9_]+){2,3}", box.id), box.id
+        assert re.fullmatch(r"(nostromo|night_city|gates|starbase|overseer|dashboard|app)(\.[a-z0-9_]+){2,3}", box.id), box.id
         assert box.fit in budgets._FITS and set(box.kinds) <= set(budgets._KINDS), box.id
         assert box.english and box.why and box.limit > 0, box.id
         assert box.unit == "chars" or box.width("Ag") > 0, box.id
@@ -964,10 +966,10 @@ def test_a_boxs_keys_are_the_words_it_draws() -> None:
             if not any(budgets.key_pattern(_english(key)).fullmatch(lead) for lead in leads):
                 wrong.append((box.id, key))
         for lead in sorted(leads & set(status)):
-            if status[lead] not in box.keys and box.id not in OWN_STATUS_WORDS and not box.id.startswith("starbase."):
+            if status[lead] not in box.keys and box.id not in OWN_STATUS_WORDS and not box.id.startswith(("starbase.", "overseer.")):
                 missing.append((box.id, lead))
     assert wrong == [] and missing == []
-    keyed = {box.id for box in budgets.BOXES if box.keys and box.compose is None and not box.id.startswith("starbase.")}
+    keyed = {box.id for box in budgets.BOXES if box.keys and box.compose is None and not box.id.startswith(("starbase.", "overseer."))}
     assert keyed == {*GATES_WORDED, *NOSTROMO_WORDED, *NIGHT_CITY_WORDED}
     for box_id in OWN_STATUS_WORDS:
         box = budgets.BOX[box_id]
@@ -1125,7 +1127,7 @@ def test_nostromo_passes_its_budgets_in_the_pseudo_locale() -> None:
     nostromo = {box.id for box in budgets.BOXES if box.id.startswith("nostromo.")}
     assert {box.id for box in budgets.BOXES if box.id in nostromo and box.keys and box.compose is None} == \
         NOSTROMO_WORDED
-    assert {box.id for box in budgets.BOXES if not box.words and not box.id.startswith("starbase.")} == (
+    assert {box.id for box in budgets.BOXES if not box.words and not box.id.startswith(("starbase.", "overseer."))} == (
         NOSTROMO_FIGURES | NIGHT_CITY_FIGURES | NIGHT_CITY_AS_WRITTEN | GATES_FIGURES | GATES_AS_WRITTEN)
     assert nostromo == NOSTROMO_WORDED | NOSTROMO_FIGURES | {"nostromo.tooltip.guard_lines"}
 
@@ -1182,7 +1184,7 @@ def test_a_worded_boxs_english_is_its_keys_filled() -> None:
     placeholder standing for any text), or the box's data: a figure alone or a name alone; and each key's English,
     filled, is one of them."""
     english = i18n.load_catalog(i18n.DEFAULT)
-    starbase = {box.id for box in budgets.BOXES if box.id.startswith("starbase.") and box.keys and box.compose is None}
+    starbase = {box.id for box in budgets.BOXES if box.id.startswith(("starbase.", "overseer.")) and box.keys and box.compose is None}
     for box_id in sorted(NOSTROMO_WORDED | NIGHT_CITY_WORDED | GATES_WORDED | starbase):
         box = budgets.BOX[box_id]
         patterns = [budgets.key_pattern(str(english.lookup(key).value)) for key in box.keys]

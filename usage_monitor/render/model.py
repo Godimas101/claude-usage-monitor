@@ -228,6 +228,9 @@ class WidgetModel:
     age_text is. stale_reason is why the user must act: "expired", "refused" (an HTTP 403) or
     "no_login" (STALE_REASONS), None exactly when stale_message is.
 
+    plan is the plan's name as the sign-in gives it ("Max 5x"), a name in every language; None when the sign-in names no
+    subscription or there is no state yet. Overseer's band shows it (#77).
+
     locale is the app's language, format tag and clock (#91; English unless the caller gives one): the
     skins write their numbers, percents and times in it. It is part of the model, so a frame cache keyed
     on the model draws again when it changes.
@@ -244,6 +247,7 @@ class WidgetModel:
     age_seconds: int | None = None
     stale_reason: str | None = None
     locale: Locale = ENGLISH
+    plan: str | None = None
 
     @property
     def lamp(self) -> str:
@@ -319,7 +323,17 @@ def build_model(
         age_seconds=_age_seconds(fetched_at, now) if fetched_at is not None else None,
         stale_reason=reason,
         locale=locale,
+        plan=_plan_name(state),
     )
+
+
+def _plan_name(state: MonitorState | None) -> str | None:
+    """The plan's name, or None when the sign-in names no subscription (its name is then English's "Unknown plan")."""
+    plan = getattr(state, "plan", None)
+    if plan is None or not getattr(plan, "subscription_type", None):
+        return None
+    name = str(getattr(plan, "name", "") or "").strip()
+    return name or None
 
 
 def worst_severity(rows: list[Row]) -> str:
