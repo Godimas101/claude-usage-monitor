@@ -351,7 +351,7 @@ def test_the_shipped_catalogs_pass_the_check() -> None:
 
 
 # #86's brand marks, kept as written in every language: the six the widgets, the tray and the page draw (the code marks
-# them lang="en" whatever a catalog holds), and Overseer's boot name, which nothing draws until #81.
+# them lang="en" whatever a catalog holds), and Overseer's boot name (#81: overseer.js marks it lang="en" translate="no").
 BRAND_MARKS = ("shell.brand.mark", "page.nostromo.boot.mark", "page.night_city.brand", "page.night_city.nav.top",
                "page.night_city.nav.bottom", "tray.tip.lead", "page.overseer.boot.name")
 

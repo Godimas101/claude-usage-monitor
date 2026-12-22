@@ -1233,8 +1233,17 @@
   /* The theme scripts' words (#101): the boots' and the nav decoration's words are the catalog's, read through this, which is
    * here before loadThemeScript adds any theme script. line(key) is tLine's { text, lang } (a script marks an element lang="en"
    * while its text is English on another language's page), product the product's name as written, page the page's language.
-   * Each script reads its keys as literals (WORDS.line("page.<theme id>...")), so the key scan reads them. */
-  window.USAGE_MONITOR_WORDS = { line: tLine, product: APP_NAME, page: I18N.language };
+   * Each script reads its keys as literals (WORDS.line("page.<theme id>...")), so the key scan reads them. #81: english(key) is
+   * the key's English as a line (Overseer's opening plays English's word list where the page's breaks the puzzle's rules), and
+   * version() the monitor's version as the state gives it ("" before the first state). */
+  window.USAGE_MONITOR_WORDS = {
+    line: tLine, product: APP_NAME, page: I18N.language,
+    english: function (key) {
+      var english = I18N.fallback || {};
+      return { text: typeof english[key] === "string" ? english[key] : key, lang: "en" };
+    },
+    version: function () { return S.data && S.data.version ? String(S.data.version) : ""; }
+  };
 
   /* S.update: a line and the release it is about. A click on Install update or Skip this version gives "version" (the banner
    * shows its line too); a check gives "offered" (its words stay out of the banner; see updateLine). */
@@ -5116,8 +5125,9 @@
    * shows what is left and never reverts by itself: Keep, Revert and Esc are the person's. */
   var TRIAL_PHASES = ["showing", "counting"];
   var FOCUS_WAIT_MS = 1000;            // the longest the page waits for allow_focus's answer before it goes on
-  // each look's opening overlay while it is drawn; Starbase's is in the page only then (starbase.js takes it out once faded)
-  var TRIAL_OVERLAYS = "#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot";
+  // each look's opening overlay while it is drawn; Starbase's is in the page only then (starbase.js takes it out once faded), and
+  // Overseer's is "on" from the moment it is up until overseer.js takes it out, 340 ms after its hand-over or a skip (#81)
+  var TRIAL_OVERLAYS = "#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot, .ov-boot.is-on";
   var TRIAL_OVERLAY_MS = 1500;         // the longest the prompt waits for that overlay to leave once the opening ended
   var TRIAL = { id: null, el: null, view: null, answered: null, asking: false, left: null, at: 0, seconds: null, zero: false, timer: 0,
     overlay: null, overlayLate: false };
@@ -5142,7 +5152,7 @@
   }
 
   /* An opening's overlay still drawn. Each look's leaves after its opening ended (mon:boot-done): nostromo's tube collapses
-   * for 700 ms, gates' screen fades for 373, night_city's collapses for 240, starbase's fades for 300; it sits above the
+   * for 700 ms, gates' screen fades for 373, night_city's collapses for 240, starbase's and overseer's fade for 300; it sits above the
    * prompt. Past TRIAL_OVERLAY_MS (overlayLate) one that never went counts as gone, so the prompt cannot wait for ever. */
   function trialOverlayUp() {
     return !TRIAL.overlayLate && Array.prototype.some.call(document.querySelectorAll(TRIAL_OVERLAYS), function (el) {

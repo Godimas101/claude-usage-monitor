@@ -28,7 +28,7 @@ from typing import Any
 import pytest
 
 import added_themes
-from usage_monitor import paths
+from usage_monitor import i18n, paths
 
 WEBUI = paths.resource_dir() / "usage_monitor" / "webui"
 UI_TESTS = os.environ.get("USAGE_MONITOR_UI_TESTS") == "1"
@@ -170,7 +170,7 @@ def test_the_motion_scripts_use_storage_only_for_the_boot_flags_and_guard_it(nam
     for m in re.finditer(r"sessionStorage\.", code):
         assert "try {" in code[max(0, m.start() - 260):m.start()], "storage used outside a try block"
     keys = set(re.findall(r'"([a-z]+-boot-session)"', code))
-    assert keys <= {"nm-boot-session", "nc-boot-session", "g-boot-session", "sb-boot-session"}
+    assert keys <= {"nm-boot-session", "nc-boot-session", "g-boot-session", "sb-boot-session", "ov-boot-session"}
 
 
 @pytest.mark.parametrize("name", MOTION_CSS)
@@ -194,7 +194,8 @@ def test_nothing_in_the_layer_plays_without_the_run_class_a_placeholder_or_an_ov
     """Entrance motion hangs on main.fx-run (or a landing class); the rest is a placeholder, an overlay or a hover (the one-shot
     ones hang on [data-fx-play], which motion.js sets once per entry of the pointer, never on :hover)."""
     allowed = re.compile(r"\.fx-run|\.fx-land|data-fx-pend|data-fx\]|data-fx-play\]|\.fx-t\b|\.nc-boot|\.nc-b-|\.g-boot|\.g-b-|"
-                         r"\.g-ring|\.nm-boot|\.sb-boot|\.sb-b-|:hover|:active|\.is-typing|\.fx-u|\.mon-|\.nm-od-|\.nm-cmp|\.is-")
+                         r"\.g-ring|\.nm-boot|\.sb-boot|\.sb-b-|\.ov-boot|\.ov-b-|:hover|:active|\.is-typing|\.fx-u|\.mon-|\.nm-od-|"
+                         r"\.nm-cmp|\.is-")
     for theme_id in THEME_IDS:
         for rule in CSS[f"themes/{theme_id}.motion.css"]:
             if rule.is_style_rule and re.search(r"(?<![-\w])animation(-name)?\s*:", rule.body):
@@ -585,7 +586,7 @@ def test_only_placeholders_and_the_loading_orbit_loop() -> None:
 
 def test_a_finished_animation_never_holds_a_value_on_page_content() -> None:
     """fill-mode forwards/both would keep an animated value after the entrance; only overlays and the one sweep line may."""
-    allowed = re.compile(r"\.nc-boot|\.nc-b-|\.g-boot|\.g-b-|\.sb-boot|\.sb-b-|\.nm-card-in::after")
+    allowed = re.compile(r"\.nc-boot|\.nc-b-|\.g-boot|\.g-b-|\.sb-boot|\.sb-b-|\.ov-boot|\.ov-b-|\.nm-card-in::after")
     for theme_id in THEME_IDS:
         for rule in CSS[f"themes/{theme_id}.motion.css"]:
             if rule.is_style_rule and re.search(r"\b(forwards|both)\b", rule.body):
@@ -808,6 +809,181 @@ def test_the_starbase_opening_flashes_once_and_can_be_skipped() -> None:
         assert f"var({token})" in css, token
 
 
+# ── The Overseer opening: the terminal hack (#81) ────────────────────────────────────────────────────────────────────
+
+OVERSEER_KEYS = {name: f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "denied", "in_place", "accepted",
+                                                                     "words", "answer", "guesses")}
+
+
+def overseer_hack() -> dict[str, Any]:
+    """overseer.js's OH and HACK as numbers: the timeline, the dump's base, width, tries and the word slots."""
+    code = strip_js_comments(read("themes/overseer.js"))
+    oh = re.search(r"var OH = \{(.*?)\};", code, re.S).group(1)
+    timeline = {k: json.loads(v) for k, v in re.findall(r"(\w+): (\[[\d, ]+\]|[\d.]+)", oh)}
+    hack = re.search(r"var HACK = \{(.*?)\n  \};", code, re.S).group(1)
+    slots = json.loads(re.search(r"slots: (\[\[.*?\]\])", hack, re.S).group(1))
+    numbers = {k: int(v, 0) for k, v in re.findall(r"\b(base|width|tries|rows|shortRows|tallAt|guesses): (0x[0-9A-F]+|\d+)", hack)}
+    junk = json.loads('"' + re.search(r'junk: "((?:[^"\\]|\\.)*)"', hack).group(1) + '"')
+    return {"OH": timeline, "slots": slots, "junk": junk, **numbers}
+
+
+def hack_list_breaks(words: list[str], code: str, guesses: list[str], slots: list[list[int]], width: int, junk: str) -> list[str]:
+    """What breaks the puzzle's rules in a list (the catalog's notes, and overseer.js's listFits at run time)."""
+    found = []
+    if len(words) != len(slots) or len(set(words)) != len(words):
+        found.append("not eleven distinct words")
+    if len({len(word) for word in words}) != 1:
+        found.append("words of more than one length")
+    found += [f"{word} runs past its row ({slot[2]} + {len(word)} > {width})" for word, slot in zip(words, slots) if slot[2] + len(word) > width]
+    found += [f"{word} is not letters" for word in words if any(c.isspace() or c.isdigit() or c in junk for c in word)]
+    if code not in words or len(guesses) != 3 or any(guess not in words for guess in guesses):
+        found.append("the code or a guess is not a word of the list")
+    elif guesses[-1] != code or code in guesses[:-1]:
+        found.append("the last guess is not the code, or an earlier one is")
+    return found
+
+
+def test_the_overseer_hack_guesses_three_words_and_ends_on_code_accepted() -> None:
+    """#81 (the guide's 7.1; the demo's OH, HACK, inPlace() and P.ov.buildHack): the timeline is OH, the screen on over 200 ms,
+    the header from 200 ms at 3.5 ms a step and 30 ms a line, a row every 12 ms, the guesses at 900, 1200 and 1500 ms typed 20 ms
+    a letter and entered 200 ms in, the hand-over at 2150 ms with a 300 ms fade, and the overlay removed at 2490 ms (the fade's
+    end and 40 ms); a click, Esc, Enter or Space skips to the fade (a resize too: the dump was laid out for the window). The
+    dump is seeded (no Math.random), from 0xC1A0, 12 a row, of 30 symbols, four tries; every word slot's row is under 11 and
+    fits six letters. The words are the catalog's keys, never English in the script: a miss logs denied and in_place filled
+    from inPlace(), the code logs accepted, last, and nothing says ACCESS GRANTED (Night City's). What it plays is
+    test_the_overseer_opening_plays_once_hands_over_and_can_be_skipped."""
+    hack = overseer_hack()
+    assert hack["OH"] == {"on": 200, "print": 200, "perChar": 3.5, "lineGap": 30, "rowStep": 12, "guess": [900, 1200, 1500], "key": 20,
+                          "enter": 200, "handover": 2150, "fade": 300, "removed": 2490}
+    assert hack["OH"]["removed"] == hack["OH"]["handover"] + hack["OH"]["fade"] + 40
+    assert (hack["base"], hack["width"], hack["tries"], hack["rows"], hack["shortRows"], hack["tallAt"]) == (0xC1A0, 12, 4, 16, 11, 560)
+    assert hack["junk"] == "!@#$%^&*()-_=+[]{}<>|\\;:'\",./?" and len(set(hack["junk"])) == 30
+    assert hack["slots"] == [[0, 1, 3], [0, 3, 5], [0, 5, 1], [0, 7, 4], [0, 9, 2], [1, 0, 5], [1, 2, 0], [1, 4, 6], [1, 6, 2], [1, 8, 4], [1, 10, 1]]
+    assert all(row < 11 and place + 6 <= 12 for _, row, place in hack["slots"])
+    source = read("themes/overseer.js")
+    code = strip_js_comments(source)
+    assert "Math.random" not in code and "function hash(n)" in code and "FAILSAFE_MS = OH.removed + 500" in code
+    for key in ('"click"', '"Escape"', '"Enter"', '" "', '"resize"'):
+        assert key in code, key
+    for key in OVERSEER_KEYS.values():
+        assert f'word("{key}"' in code, key
+    assert re.search(r'word\("page\.overseer\.boot\.in_place", \{ n: inPlace\(g, list\.code\), len: g\.length \}\)', code)
+    right = re.search(r"if \(right\) \{(.*?)\} else \{(.*?)\n        \}", code, re.S)
+    assert right and "accepted.text" in right.group(1) and "denied.text" in right.group(2) and "count.text" in right.group(2)
+    assert "ACCESS GRANTED" not in source.upper() and "page.night_city" not in code
+    english = json.loads(read("i18n/en.json"))
+    words = {w for key in OVERSEER_KEYS.values() for w in re.findall(r"[A-Z]{3,}", english[key])} - {"CLAUDE", "USAGE", "MONITOR"}
+    assert words and not [w for w in words if re.search(rf"\b{w}\b", code)], "the script holds English words, not keys"
+    assert english[OVERSEER_KEYS["accepted"]] == "CODE ACCEPTED"
+    places = [sum(a == b for a, b in zip(guess, english[OVERSEER_KEYS["answer"]])) for guess in english[OVERSEER_KEYS["guesses"]].split()]
+    assert places == [1, 4, 6]                                     # TOKENS 1/6, DIGITS 4/6, LIMITS the code
+    css = strip_css_comments(read("themes/overseer.motion.css"))
+    assert re.search(r"\.ov-boot\.is-leave \{ animation: ovx-out var\(--ov-fade\) ease both;", css)
+    assert re.search(r"\.ov-b-scr \{[^}]*animation: ovx-on var\(--ov-on\) ease-out both;", css)
+    boot = [r for r in CSS["themes/overseer.motion.css"] if r.header in ("@keyframes ovx-on", "@keyframes ovx-out")]
+    assert len(boot) == 2 and all(set(re.findall(r"([a-z-]+)\s*:", r.body)) == {"opacity"} for r in boot)
+    # one steady cursor: no animation on it, never hidden; the word in inverse video; colours from tokens only
+    cursor = [r for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".ov-cur" in r.header]
+    assert cursor and not any(re.search(r"animation|visibility|opacity", r.body) for r in cursor)
+    assert re.search(r"\.ov-h-w\.is-sel \{ background: var\(--text\); color: var\(--bg\); \}", css)
+
+
+def test_the_overseer_opening_plays_once_hands_over_and_can_be_skipped(engine: dict[str, Any]) -> None:
+    """#81, on the small page with motion.js and overseer.js and the catalog's words, the clock moved a frame at a time: the
+    overlay is up at once (aria-hidden, the curtain gone, the entrance parked), the screen in the mockup grid's place (the page
+    has no layout here) with 16 rows; the header types from 200 ms, 3.5 ms a letter, and is printed by 604 ms, the rows show from 646 ms and all 16 by 826 ms, the
+    input line at 838 ms; TOKENS turns inverse at 900 ms, logs DENIED and 1/6 IN PLACE at 1100 ms and spends a box; DIGITS
+    4/6 at 1400; LIMITS logs CODE ACCEPTED, last, at 1700 and spends none; the hand-over at 2150 sets the flag and starts the
+    fade, and the overlay is gone by 2500. A variant change does not play it again. A click, Esc, Enter, Space or a resize
+    during the first guess goes to the fade at once (the print stops), the overlay gone 340 ms later; another key does
+    nothing. Reduce motion coming on mid-play, or during the fade, and a theme change take the overlay away at once and set
+    the flag; under reduced motion none plays and the flag is set; once seen, none plays."""
+    b = engine["overseerBoot"]
+    built = b["built"]
+    assert built["up"] and built["on"] and built["hidden"] == "true" and built["active"] is True
+    assert built["curtainBefore"] == "overseer" and built["curtain"] is None and built["flag"] is None
+    assert built["times"] == ["200ms", "300ms"] and built["lip"] == ["18.00px", "84.00px", "1148.00px", "579.00px"] and built["screenH"] == "573"
+    assert built["rows"] == 16 and built["addresses"] == ["0xC1A0 ", "0xC254 ", "0xC260 ", "0xC314 "]   # the guide's columns at 16 rows
+    english = json.loads(read("i18n/en.json"))
+    assert built["words"] == english[OVERSEER_KEYS["words"]].split(" ")
+    assert all(len(row) == 12 for row in built["dump"]) and built["dump"][1] == "!.{TOKENS&]="     # left column, row 1, place 3
+    assert not re.search(r"[A-Za-z0-9]", re.sub("|".join(built["words"]), "", "".join(built["dump"])))
+    at = b["at"]
+    name = english[OVERSEER_KEYS["name"]].replace("{version}", "2.4.0") + " \u00b7 " + english[OVERSEER_KEYS["rights"]]
+    assert at["199"]["printed"][0] == "" and at["212"]["printed"][0] == "CLA"      # 203.5, 207 and 210.5 ms
+    assert at["604"]["printed"] == [name, english[OVERSEER_KEYS["code"]], "", english[OVERSEER_KEYS["tries"]], ""]
+    assert [at[t]["shown"] for t in ("634", "646", "826")] == [0, 1, 16]
+    assert at["826"]["log"] == [[">", "ov-h-in off", None]] and at["838"]["log"] == [[">", "ov-h-in", None]]
+    assert at["900"]["sel"] == ["TOKENS"] and at["1000"]["log"][-1][0] == ">TOKEN"
+    assert [line[0] for line in at["1101"]["log"]] == [">TOKENS", ">DENIED", ">1/6 IN PLACE", ">"] and at["1101"]["boxes"] == 3
+    assert at["1101"]["sel"] == [] and at["1195"]["boxes"] == 3
+    assert [line[0] for line in at["1401"]["log"][3:]] == [">DIGITS", ">DENIED", ">4/6 IN PLACE", ">"] and at["1401"]["boxes"] == 2
+    assert at["1612"]["sel"] == ["LIMITS"] and at["1612"]["log"][-1][0] == ">LIMIT"
+    assert at["1701"]["log"][-3:] == [[">LIMITS", "", None], [">CODE ACCEPTED", "ov-h-ok", None], [">", "ov-h-in", None]]
+    assert at["1701"]["boxes"] == 2 and at["2140"] == dict(at["1701"], printed=at["2140"]["printed"])
+    assert at["2140"]["flag"] is None and at["2140"]["active"] is True and not at["2140"]["leaving"]
+    assert b["handover"]["leaving"] and b["handover"]["flag"] == "1" and b["handover"]["active"] is False
+    assert b["beforeRemoved"]["up"] and not b["removed"]["up"] and not b["variantChange"]["up"]
+    for way in ("click", "Escape", "Enter", " ", "resize"):
+        skip = b["skips"][way]
+        assert skip["at"]["leaving"] and skip["at"]["flag"] == "1" and skip["at"]["active"] is False, way
+        assert skip["typing"]["log"] == [[">TOKEN", "ov-h-in", None]], way             # the print stopped where it was
+        assert skip["later"]["up"] and not skip["gone"]["up"], way
+    assert not b["skips"]["a"]["at"]["leaving"] and b["skips"]["a"]["gone"]["up"]
+    for state in (b["reducedMidPlay"], b["reducedLeaving"], b["themeMidPlay"]):
+        assert not state["up"] and state["flag"] == "1" and state["active"] is False
+    assert b["reduced"]["up"] is False and b["reduced"]["flag"] == "1" and b["reduced"]["curtainBefore"] is None
+    assert b["seen"]["up"] is False and b["seen"]["curtainBefore"] == "overseer" and b["seen"]["curtain"] is None
+
+
+def test_a_language_plays_its_own_hack_list_or_englishs_marked_as_english(engine: dict[str, Any]) -> None:
+    """#81: on a French page whose list keeps the rules, the dump holds French's words, unmarked, and the code logs French's
+    accepted line; a list that breaks them (a word longer than the rest, a word twice, words too long for their slots, the code
+    guessed first, a code that is no guess's last, the pseudo-locale's bracketed list) gives way to English's three, each
+    word in the dump and each guess in the log marked lang="en", while the labels stay the page's. The name and version are a
+    brand mark (lang="en" translate="no")."""
+    lists = engine["overseerBoot"]["lists"]
+    french = json.loads(read("i18n/fr.json"))
+    english = json.loads(read("i18n/en.json"))
+    assert lists["french"]["words"] == [[w, None] for w in french[OVERSEER_KEYS["words"]].split(" ")]
+    assert lists["french"]["log"][-2:] == [[">" + french[OVERSEER_KEYS["accepted"]], "ov-h-ok", None], [">", "ov-h-in", None]]
+    for name in ("long", "twice", "wide", "codeFirst", "notCode", "pseudo"):
+        assert lists[name]["words"] == [[w, "en"] for w in english[OVERSEER_KEYS["words"]].split(" ")], name
+        assert lists[name]["log"][-3] == [">" + english[OVERSEER_KEYS["answer"]], "", "en"], name
+        assert lists[name]["log"][-2] == [">" + french[OVERSEER_KEYS["accepted"]], "ov-h-ok", None], name
+    for found in lists.values():
+        assert found["head"][:2] == [["CLAUDE USAGE MONITOR V", "en", "no"], ["2.4.0", "en", "no"]]
+        assert found["head"][3] == [french[OVERSEER_KEYS["rights"]], None, None]
+
+
+def test_every_languages_print_ends_by_the_first_guess(engine: dict[str, Any]) -> None:
+    """#81 (the guide's 7.1, proposed and built): the header and the dump are printed, the input line shown, by 900 ms in every
+    language, before the first guess: English's 81 steps of 3.5 ms end at 837.5 ms (shown on the first frame after it); a
+    header too long for that types with a shorter step, as Spanish's 99 steps do, so its print still ends by 900."""
+    ends = engine["overseerBoot"]["printEnd"]
+    assert set(ends) == {"en", "fr", "es", "tr"}
+    for lang, end in ends.items():
+        assert end["shown"] is not None and end["shown"] <= 900, (lang, end["shown"])
+        assert end["printed"] == end["head"] and end["sel"] in ([], ["MODELO"]), lang    # the whole header; Spanish's ends at 900, as its first guess starts
+    assert 838 <= ends["en"]["shown"] <= 840 and ends["es"]["shown"] > ends["en"]["shown"]
+
+
+@pytest.mark.parametrize("language", [*i18n.LANGUAGES, i18n.PSEUDO])
+def test_every_languages_hack_list_fits_the_dumps_slots(language: str) -> None:
+    """#81 (the guide's 7.1, proposed and built): each language's list for Overseer's opening, as its catalog gives it, takes
+    HACK's word slots in order, the n-th word the n-th slot, and fits: eleven distinct words of one length, each of letters
+    only and inside its row (its slot's place plus its length at most 12), the code and three guesses among them, the last
+    guess the code and the first two not (hack_list_breaks, overseer.js's listFits). The pseudo-locale's longer, bracketed
+    list breaks them, so it plays English's (test_a_language_plays_its_own_hack_list_or_englishs_marked_as_english)."""
+    hack = overseer_hack()
+    catalog = i18n.load_catalog(language).own() if language == i18n.PSEUDO else json.loads(read(f"i18n/{language}.json"))
+    breaks = hack_list_breaks(catalog[OVERSEER_KEYS["words"]].split(" "), catalog[OVERSEER_KEYS["answer"]],
+                              catalog[OVERSEER_KEYS["guesses"]].split(" "), hack["slots"], hack["width"], hack["junk"])
+    assert bool(breaks) is (language == i18n.PSEUDO), breaks
+    if language == i18n.PSEUDO:
+        assert any("not letters" in b or "eleven" in b for b in breaks), breaks
+
+
 # ── Budgets and the stagger ───────────────────────────────────────────────────────
 
 def test_the_entrances_end_inside_their_budgets() -> None:
@@ -815,6 +991,12 @@ def test_the_entrances_end_inside_their_budgets() -> None:
     assert re.search(r"total: 940", read("themes/night_city.js"))
     assert re.search(r"total: 940", read("themes/gates.js"))
     assert re.search(r"total: 1000", read("themes/starbase.js"))           # Starbase: Republic's 1.0 s; the other three end by 0.94 s
+    # Overseer (#81): the cards fade in together and the bars fill over 300 ms; a heat map's wipe ends by 400 ms
+    assert re.search(r"c0: 0, step: 0, total: 400, landMs: 400, barMs: 300,", read("themes/overseer.js"))
+    css = strip_css_comments(read("themes/overseer.motion.css"))
+    assert re.search(r"\.fx-run :is\(\.nm-head, \.nm-toolbar, \.nm-card\) \{ animation: ovx-in 300ms ease-out backwards; \}", css)
+    assert re.search(r"animation: ovx-grow 300ms ease-out var\(--fx-c0, 0ms\) backwards;", css)
+    assert "animation: ovx-wipe calc(var(--gk-l, 40) * 1ms) linear calc(var(--fx-c0, 0ms) + var(--gk-d, 0) * 1ms) backwards;" in css
     assert re.search(r"var STAGGER_MAX = 8;", read("motion.js"))
 
 
@@ -825,7 +1007,7 @@ def test_the_loading_states_are_styled_by_every_theme_for_every_kind_of_slot() -
             assert f'[data-fx-pend="{kind}"]' in css, (theme_id, kind)
 
 
-HEAT_WIPE = {"nostromo": "nmx-draw", "night_city": "ncx-reveal", "gates": "gx-reveal", "starbase": "sbx-wipe"}
+HEAT_WIPE = {"nostromo": "nmx-draw", "night_city": "ncx-reveal", "gates": "gx-reveal", "starbase": "sbx-wipe", "overseer": "ovx-wipe"}
 
 
 @pytest.mark.parametrize("theme_id", THEME_IDS)
@@ -943,6 +1125,7 @@ class El {
   }
   get firstChild() { return this.childNodes[0] || null; }
   get nextSibling() { return sibling(this); }
+  set textContent(v) { this.childNodes.slice().forEach((n) => { n.parentNode = null; }); this.childNodes = []; if (String(v)) { this.appendChild(new TextNode(String(v))); } }
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
   get className() { return Array.from(this._cls).join(" "); }
   set className(v) { this._cls = new Set(String(v).split(/\s+/).filter(Boolean)); }
@@ -1363,7 +1546,7 @@ function director(w) {
   const w = world();
   const b = w.FX.boot;
   const first = { gates: b.due("gates"), night_city: b.due("night_city"), nostromo: b.due("nostromo"), starbase: b.due("starbase"),
-    unknown: b.due("windows") };
+    overseer: b.due("overseer"), unknown: b.due("windows") };
   b.mark("gates");
   const after = { gates: b.due("gates"), night_city: b.due("night_city"), keys: Object.keys(w.store).sort() };
   const w2 = world({ blockedStorage: true });
@@ -1445,6 +1628,154 @@ function starbaseWorld(opts) {
   out.starbaseBoot = {
     built, beforeHandover, handover, beforeRemoved, removed, variantChange, skips,
     reducedMidPlay: reducedMidPlay.state(), themeMidPlay: themeMidPlay.state(),
+    reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
+    seen: Object.assign(seen.state(), { curtainBefore: seen.curtain })
+  };
+}
+
+// the Overseer opening (#81): motion.js and overseer.js on the small page with the catalog's words (a page's own list in its
+// language, English's beside it), the clock moved by hand; the page has no layout here, so the screen takes the mockup grid
+const EN = JSON.parse(fs.readFileSync(path.join(webui, "i18n", "en.json"), "utf8"));
+const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (m, k) => (values && k in values ? String(values[k]) : m));
+function overseerWorld(opts) {
+  opts = opts || {};
+  const w = world(Object.assign({ theme: "overseer", screen: true }, opts));
+  w.curtain = w.root.getAttribute("data-fx-boot");
+  if (opts.seen) { w.store["ov-boot-session"] = "1"; }
+  const own = opts.own || {};
+  const page = opts.page || "en";
+  w.sandbox.USAGE_MONITOR_WORDS = {
+    page, product: "Claude Usage Monitor", version: () => "2.4.0",
+    line: (key, values) => (key in own ? { text: fill(own[key], values), lang: page } : { text: fill(EN[key], values), lang: "en" }),
+    english: (key) => ({ text: EN[key], lang: "en" })
+  };
+  vm.runInContext(fs.readFileSync(path.join(webui, "themes", "overseer.js"), "utf8"), w.sandbox, { filename: "overseer.js" });
+  w.hooks = w.sandbox.USAGE_MONITOR_THEME_FX.overseer;
+  w.screen = w.sandbox.document.getElementById("screen");
+  w.overlay = () => w.screen.childNodes.filter((n) => n.nodeType === 1 && n.classList.contains("ov-boot"))[0] || null;
+  w.key = (key) => (w.listeners.keydown || []).slice().forEach((fn) => fn({ type: "keydown", key }));
+  const find = (root, cls) => {
+    const found = [];
+    const walk = (n) => { if (n.nodeType === 1) { if (n.classList.contains(cls)) { found.push(n); } n.childNodes.forEach(walk); } };
+    if (root) { walk(root); }
+    return found;
+  };
+  w.find = find;
+  const printed = (n) => (n.nodeType === 3 ? n.nodeValue : n.classList.contains("off") ? "" : n.childNodes.map(printed).join(""));
+  w.state = () => {
+    const ov = w.overlay();
+    const log = find(ov, "ov-h-log")[0];
+    return { up: !!ov, on: !!ov && ov.classList.contains("is-on"), leaving: !!ov && ov.classList.contains("is-leave"),
+      flag: w.store["ov-boot-session"] || null, active: w.FX.boot.active, curtain: w.root.getAttribute("data-fx-boot"),
+      head: find(ov, "ov-h-ln").map((l) => l.textContent), printed: find(ov, "ov-h-ln").map(printed), shown: find(ov, "ov-h-row").filter((r) => !r.classList.contains("off")).length / 2,
+      log: log ? log.children.map((l) => [l.textContent, l.className, l.getAttribute("lang")]) : null,
+      sel: find(ov, "is-sel").map((e) => e.textContent), boxes: ov ? find(ov, "ov-h-tries")[0].children.filter((i) => !i.classList.contains("gone")).length : null };
+  };
+  return w;
+}
+{
+  const played = overseerWorld();
+  played.hooks.start();
+  const ov = played.overlay();
+  const lip = ov.children[0];
+  const rows = played.find(ov, "ov-h-row");
+  const built = Object.assign(played.state(), {
+    curtainBefore: played.curtain, hidden: ov.getAttribute("aria-hidden"), times: [ov.style.vars["--ov-on"], ov.style.vars["--ov-fade"]],
+    lip: ["left", "top", "width", "height"].map((k) => lip.style.vars[k]), screenH: lip.children[0].style.vars["--ov-h"],
+    rows: rows.length / 2, addresses: [rows[0], rows[15], rows[16], rows[31]].map((r) => r.children[0].textContent),
+    dump: rows.map((r) => r.textContent.slice(7)), words: played.find(ov, "ov-h-w").map((e) => e.textContent)
+  });
+  const at = {};
+  for (const t of [199, 212, 604, 634, 646, 826, 838, 900, 1000, 1101, 1195, 1401, 1500, 1612, 1701, 2140]) {
+    played.advance(t);
+    at[t] = played.state();
+  }
+  played.advance(2160);
+  const handover = played.state();
+  played.advance(2480);
+  const beforeRemoved = played.state();
+  played.advance(2500);
+  const removed = played.state();
+  played.hooks.start();                                      // app.js calls start() again for a variant change
+  const variantChange = played.state();
+  const skips = {};
+  for (const way of ["click", "Escape", "Enter", " ", "resize", "a"]) {
+    const w = overseerWorld();
+    w.hooks.start();
+    w.advance(1000);                                         // the first guess is being typed
+    const o = w.overlay();
+    if (way === "click") { (o._ls.click || []).slice().forEach((fn) => fn({ type: "click" })); }
+    else if (way === "resize") { w.fireWindow("resize"); }
+    else { w.key(way); }
+    const at = w.state();
+    w.advance(1200);                                         // the second guess would have started
+    const typing = w.state();
+    w.advance(1000 + 330);
+    const later = w.state();
+    w.advance(1000 + 350);
+    skips[way] = { at, typing, later, gone: w.state() };
+  }
+  const reducedMidPlay = overseerWorld();
+  reducedMidPlay.hooks.start();
+  reducedMidPlay.advance(600);
+  reducedMidPlay.reducedPref = true;
+  reducedMidPlay.mediaListeners.forEach((fn) => fn({ matches: true }));
+  const reducedLeaving = overseerWorld();
+  reducedLeaving.hooks.start();
+  reducedLeaving.advance(2200);
+  reducedLeaving.reducedPref = true;
+  reducedLeaving.mediaListeners.forEach((fn) => fn({ matches: true }));
+  const themeMidPlay = overseerWorld();
+  themeMidPlay.hooks.start();
+  themeMidPlay.advance(600);
+  themeMidPlay.root.setAttribute("data-theme", "gates");
+  themeMidPlay.observers.forEach((o) => o.cb([]));
+  const reduced = overseerWorld({ reducedPref: true });
+  reduced.hooks.start();
+  const seen = overseerWorld({ seen: true });
+  seen.hooks.start();
+  // a page in another language: its own list where it keeps the rules; English's, marked lang="en", where it does not
+  const FR = JSON.parse(fs.readFileSync(path.join(webui, "i18n", "fr.json"), "utf8"));
+  const frOwn = {};
+  Object.keys(FR).filter((k) => k.indexOf("page.overseer.boot.") === 0).forEach((k) => { frOwn[k] = FR[k]; });
+  const lists = {};
+  const bad = {
+    french: {}, long: { "page.overseer.boot.words": FR["page.overseer.boot.words"].replace("BUDGET", "BUDGETS") },
+    twice: { "page.overseer.boot.words": FR["page.overseer.boot.words"].replace("QUOTAS", "BUDGET") },
+    wide: { "page.overseer.boot.words": "ABCDEFG HIJKLMN OPQRSTU VWXYZAB CDEFGHI JKLMNOP QRSTUVW XYZABCD EFGHIJK LMNOPQR STUVWXY",
+            "page.overseer.boot.answer": "STUVWXY", "page.overseer.boot.guesses": "ABCDEFG HIJKLMN STUVWXY" },
+    codeFirst: { "page.overseer.boot.guesses": "MODÈLE MODULE MODÈLE" },
+    notCode: { "page.overseer.boot.answer": "BUDGET" },
+    pseudo: { "page.overseer.boot.words": "[ŤŐĶĔŃŜ ßÛĎĞĔŤ one two]", "page.overseer.boot.answer": "[ĹÎМÎŤŜ]", "page.overseer.boot.guesses": "[ŤŐĶĔŃŜ]" }
+  };
+  for (const name of Object.keys(bad)) {
+    const w = overseerWorld({ page: "fr", own: Object.assign({}, frOwn, bad[name]) });
+    w.hooks.start();
+    w.advance(2100);
+    const ov = w.overlay();
+    lists[name] = { words: w.find(ov, "ov-h-w").map((e) => [e.textContent, e.getAttribute("lang")]), log: w.state().log,
+      head: w.find(ov, "ov-h-ln")[0].children.map((c) => [c.textContent, c.getAttribute("lang"), c.getAttribute("translate")]) };
+  }
+  // every language's print ends by the first guess (900 ms): a header too long for English's 3.5 ms a step types faster
+  const printEnd = {};
+  for (const lang of ["en", "fr", "es", "tr"]) {
+    const CAT = JSON.parse(fs.readFileSync(path.join(webui, "i18n", lang + ".json"), "utf8"));
+    const mine = {};
+    Object.keys(CAT).filter((k) => k.indexOf("page.overseer.boot.") === 0).forEach((k) => { mine[k] = CAT[k]; });
+    const w = overseerWorld({ page: lang, own: lang === "en" ? {} : mine });
+    w.hooks.start();
+    let shown = null;
+    for (let t = 600; t <= 900 && shown === null; t += 2) {
+      w.advance(t);
+      const st = w.state();
+      if (st.log && st.log[st.log.length - 1][1] === "ov-h-in") { shown = t; }
+    }
+    const st = w.state();
+    printEnd[lang] = { shown, printed: st.printed, head: st.head, sel: st.sel };
+  }
+  out.overseerBoot = {
+    built, at, handover, beforeRemoved, removed, variantChange, skips, lists, printEnd,
+    reducedMidPlay: reducedMidPlay.state(), reducedLeaving: reducedLeaving.state(), themeMidPlay: themeMidPlay.state(),
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain })
   };
@@ -1768,6 +2099,13 @@ def test_the_starbase_opening_needs_the_engine_and_plays_nothing_without_it(them
 
 
 @ui_only
+@ui_only
+def test_the_overseer_opening_needs_the_engine_and_plays_nothing_without_it(theme_scripts: dict[str, Any]) -> None:
+    """#81: the hack hands the page over through FX.boot, so with no motion.js overseer.js puts no overlay in the window and
+    keeps no flag, through start() run again and the theme leaving and coming back, and nothing throws."""
+    assert theme_scripts["overseerNoEngine"] == {"overlays": 0, "flags": [], "observers": 1, "thrown": []}
+
+
 @pytest.mark.parametrize("name", SCRIPTS)
 def test_the_motion_scripts_parse(name: str) -> None:
     run = subprocess.run([node_binary(), "--check", str(WEBUI / name)], capture_output=True, text=True, timeout=60,
@@ -1957,7 +2295,7 @@ def test_a_heat_map_is_told_its_column_count_once_and_its_cells_are_left_alone(e
 @ui_only
 def test_a_boot_plays_once_per_session_per_theme_and_never_under_reduced_motion(engine: dict[str, Any]) -> None:
     b = engine["boots"]
-    assert b["first"] == {"gates": True, "night_city": True, "nostromo": True, "starbase": True, "unknown": False}
+    assert b["first"] == {"gates": True, "night_city": True, "nostromo": True, "starbase": True, "overseer": True, "unknown": False}
     assert b["after"] == {"gates": False, "night_city": True, "keys": ["g-boot-session"]}
     assert b["blocked"] == {"due": True, "threw": False}                # blocked storage: the boot plays again, nothing throws
     assert b["reduced"] is False
@@ -2087,6 +2425,10 @@ BOOT_LOOKS = [{"name": "nostromo", "theme": "nostromo", "variant": "amber"},
               {"name": "gates-dark", "theme": "gates", "variant": "blue-dark"},
               {"name": "gates-light", "theme": "gates", "variant": "blue-light"}]
 BOOT_OVERLAYS = {"nostromo": "#boot", "night_city": ".nc-boot", "gates": ".g-boot"}
+# The boots added since that record (#81: Overseer's hack), whose English is new: a record of their own, made by
+# tests/page_words.js --record-boots-added from the code that brought them
+BOOTS_ADDED_FILE = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots_added.json"
+BOOTS_ADDED: dict[str, Any] = json.loads(BOOTS_ADDED_FILE.read_text(encoding="utf-8"))
 NOSTROMO_LOG = ("CLAUDE USAGE MONITOR  //  ONBOARD COMPUTER  REV 2\n\n"
                 "> LINK ESTABLISHED ................. OK\n"
                 "> READING SESSION LOG .............. OK\n"
@@ -2164,6 +2506,64 @@ def test_the_boots_read_as_todays_english(boots_now: dict[str, Any]) -> None:
                    for look, then in BOOTS_RECORD["boots"].items()
                    for field in sorted(set(then) | set(boots_now["boots"][look])) if then.get(field) != boots_now["boots"][look].get(field)]
     assert not differences, f"{len(differences)} fields differ:\n" + "\n".join(differences[:10])
+
+
+def test_the_added_boots_record_is_whole() -> None:
+    """#81: Overseer's hack has a record of its own (its English is new, so the boots record of #101 cannot hold it): the
+    frame kept once the code is accepted, before the fade, 1712 ms in (the first frame after 1700), the overlay gone at 2490 ms
+    (the hand-over at 2150, a 300 ms fade and 40 ms), the first frame at once; its text the catalog's English: the name and
+    version, the rights line, the prompt, TRIES LEFT, the dump's eleven words, the log of three guesses and CODE ACCEPTED last,
+    with no ACCESS GRANTED."""
+    record = BOOTS_ADDED
+    assert record["_about"][0].startswith("The English of the boots added since") and "Never re-recorded" in record["_about"][0]
+    assert record["looks"] == [{"name": "overseer", "theme": "overseer", "variant": "pip"}] and list(record["boots"]) == ["overseer"]
+    boot = record["boots"]["overseer"]
+    assert (boot["theme"], boot["overlay"], boot["ms"], boot["gone"], boot["first"]) == ("overseer", ".ov-boot", 1712, 2490, 0)
+    assert boot["attrs"] == [] and boot["markup"].startswith('<div class="ov-boot is-on" aria-hidden="true">')
+    english = json.loads(read("i18n/en.json"))
+    word = lambda name: english[f"page.overseer.boot.{name}"]                                        # noqa: E731
+    assert boot["text"].startswith(word("name").replace("{version}", "2.3.0") + " \u00b7 " + word("rights") + word("code") + word("tries"))
+    assert all(w in boot["text"] for w in word("words").split(" ")) and "ACCESS GRANTED" not in boot["text"]
+    log = ">TOKENS>" + word("denied") + ">1/6 IN PLACE>DIGITS>" + word("denied") + ">4/6 IN PLACE>LIMITS>" + word("accepted") + ">"
+    assert boot["text"].endswith(log)
+    assert boot["markup"].count('class="ov-h-row"') == 32 and '<span class="ov-h-w is-sel">LIMITS</span>' in boot["markup"]
+
+
+@ui_only
+def test_the_added_boots_read_as_their_record(boots_now: dict[str, Any]) -> None:
+    """#81: Overseer's hack as the page plays it now reads as its record has it, byte for byte (the frame kept, its text,
+    attributes and markup as drawn, when the overlay went, its frames)."""
+    assert boots_now["problems"] == [] and list(boots_now["added"]) == list(BOOTS_ADDED["boots"])
+    for look, then in BOOTS_ADDED["boots"].items():
+        now = boots_now["added"][look]
+        assert {k: v for k, v in now.items() if v != then.get(k)} == {}, look
+
+
+@ui_only
+def test_the_overseer_boot_marks_english_on_another_page_and_shows_none_in_the_pseudo_locale(
+        boots_elsewhere: dict[str, dict[str, Any]]) -> None:
+    """#81 (#101's rules): on a Turkish page whose catalog has none of the boot's words, every word element is marked lang="en"
+    (the name and version a brand mark, translate="no" too) and the boot reads as English's record, with no dotted İ; in the
+    pseudo-locale the labels are the pseudo-locale's, its bracketed list breaks the puzzle's rules so English's list plays,
+    every word of it marked lang="en", and the scan finds no English left (an element marked as English is not the page's)."""
+    import english_left
+
+    tr = boots_elsewhere["tr"]["added"]["overseer"]
+    then = BOOTS_ADDED["boots"]["overseer"]
+    assert (tr["text"], tr["ms"], tr["gone"]) == (then["text"], then["ms"], then["gone"]) and "\u0130" not in tr["text"]
+    assert '<span class="ov-h-tb" lang="en" translate="no"><span>CLAUDE USAGE MONITOR V</span>' in tr["markup"]
+    english = json.loads(read("i18n/en.json"))
+    for name in ("rights", "code", "tries"):
+        assert f'<span lang="en"><span>{english["page.overseer.boot." + name]}</span>' in tr["markup"], name
+    for w in english["page.overseer.boot.words"].split(" "):
+        assert re.search(rf'<span class="ov-h-w( is-sel)?" lang="en">{w}</span>', tr["markup"]), w
+    assert tr["markup"].count('<div lang="en">&gt;') == 7 and '<div class="ov-h-ok" lang="en">&gt;CODE ACCEPTED</div>' in tr["markup"]
+    pseudo = boots_elsewhere["pseudo"]["added"]["overseer"]
+    assert boots_elsewhere["pseudo"]["problems"] == []
+    assert i18n_pseudo("page.overseer.boot.code") in pseudo["text"] and i18n_pseudo("page.overseer.boot.accepted") in pseudo["text"]
+    for w in english["page.overseer.boot.words"].split(" "):
+        assert re.search(rf'<span class="ov-h-w( is-sel)?" lang="en">{w}</span>', pseudo["markup"]), w
+    assert english_left.html_english(pseudo["markup"], "pseudo", (english_left.PRODUCT,)) == set()
 
 
 # ── The boots' words on another language's page (#101) ────────────────────────────────────────────────────────────────

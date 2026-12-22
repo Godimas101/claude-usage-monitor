@@ -1,0 +1,108 @@
+/* Overseer motion (#81): calm, the same in all five colours (the style guide's section 7). Nothing loops, nothing blinks and
+   nothing moves once the page is in.
+     entrance   the page head and the cards fade in together over 300 ms (overseer.js: c0 0, step 0); each bar fills once
+                from the left over 300 ms, its lit cells opened as the engine's decelerate curve passes them (barMs 300: --gk-d
+                and --gk-l); a stacked bar grows from the left over 300 ms; a heat map comes in as one wipe, 4 ms a column and
+                400 ms at most, so fx-run stays for 400 ms (and 40)
+     arrival    a figure whose data has just come fades in over 150 ms; a bar, a stacked bar or a heat map plays its fill from
+                its own start (.fx-land: --fx-c0 is 0)
+     waiting    still placeholders in the track's colour
+     hover      a screen's lines brighten one step over 120 ms, in two steps as the widget's screens do, and hold while the
+                pointer stays: a card's outline and its head's rule and tick (border_dim to border), a tab's word and number,
+                a button's frame and word, a stat tile's frame. The grey metal (the case, the keys, the knob) does not change.
+                Nothing moves, so the looks read :hover as well as [data-fx-hot] (motion.js), and a card redrawn under a resting
+                pointer keeps its look with no transition (fx-quiet). Only where a pointer can hover.
+     opening    the terminal hack (the guide's 7.1; the numbers are OH's in overseer.js): grey metal with one screen in the big
+                screen's place, the screen fading on over 200 ms, the overlay fading out over 300 ms at the hand-over. Its
+                keyframes animate opacity alone; the print changes text, not a property. Its screen's texture is overseer.css's,
+                as every screen's is.
+   Reduced motion stops all of it: overseer.css and motion.css end with the rule that takes every animation and transition away.
+   Colours come only from the theme's tokens: the variant's roles (--text, --text-bright, --text-dim, --bg, --border ...) and the
+   case's greys that overseer.css sets from overseer.json's extras.chrome (--ov-frame, --ov-frame-hi, --ov-frame-lo, --ov-bezel). */
+
+/* ── entrance: the head and the cards fade in together; the bars fill from the left ───────────────────────────────────── */
+html[data-theme="overseer"] .fx-run :is(.nm-head, .nm-toolbar, .nm-card) { animation: ovx-in 300ms ease-out backwards; }
+html[data-theme="overseer"] :is(.fx-run .nm-cells, .nm-cells.fx-land, .fx-run .nm-ratio, .nm-ratio.fx-land) i:is(.on, .part) {
+  animation: ovx-wipe calc(var(--gk-l, 40) * 1ms) linear calc(var(--fx-c0, 0ms) + var(--gk-d, 0) * 1ms) backwards;
+}
+html[data-theme="overseer"] :is(.fx-run, .fx-land) .mon-seg { transform-box: fill-box; transform-origin: 0 50%; animation: ovx-grow 300ms ease-out var(--fx-c0, 0ms) backwards; }
+/* the heat maps come in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms): one animation for
+   the whole map, not one per cell */
+html[data-theme="overseer"] :is(.fx-run, .fx-land) :is(.mon-calendar, .mon-matrix) { animation: ovx-wipe min(var(--fx-cn, 1) * 4ms, 400ms) steps(var(--fx-cn, 1), end) var(--fx-c0, 0ms) backwards; }
+@keyframes ovx-in { from { opacity: 0; } }
+@keyframes ovx-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ovx-grow { from { transform: scaleX(0); } }
+
+/* ── arrival: a figure whose data has just come wears .fx-land for a moment (overseer.js) and fades in over 150 ms ───── */
+html[data-theme="overseer"] #main :is(.nm-big, .nm-stat-v, .nm-mrow .v, .nm-kv b, .nm-cmp-n).fx-land { animation: ovx-in 150ms ease-out backwards; }
+
+/* ── placeholders: still, in the variant's track colour. overseer.css draws a waiting figure and a line of words as a dark block
+   where they will be; a bar shows its empty track, a chart faint rules, a waiting rail nothing (its time would be the
+   placeholder's). ── */
+html[data-theme="overseer"] :is([data-fx-pend="num"], [data-fx-pend="text"]) { color: transparent; }
+html[data-theme="overseer"] :is(.nm-cells, .nm-ratio)[data-fx-pend="bar"] { background: var(--track); }
+html[data-theme="overseer"] [data-fx-pend="rail"] { visibility: hidden; }
+html[data-theme="overseer"] .nm-chart-host[data-fx-pend="chart"] { min-height: 60px; }
+html[data-theme="overseer"] .nm-chart-host[data-fx-pend="chart"]::before {
+  content: ""; position: absolute; inset: 6px 0; pointer-events: none;
+  background: repeating-linear-gradient(180deg, var(--track) 0 1px, transparent 1px 22px);
+}
+html[data-theme="overseer"] svg.mon-spark[data-fx-pend="chart"] { opacity: .45; }
+
+/* ── hover: a screen's lines one step brighter, 120 ms in two steps, held while the pointer stays; the metal unchanged ──── */
+html[data-theme="overseer"] .nm-card { transition: border-color 120ms steps(2, end); }
+html[data-theme="overseer"] .nm-card > .nm-card-in > .nm-card-t::before,
+html[data-theme="overseer"] .nm-card > .nm-card-in > .nm-card-t::after { transition: background-color 120ms steps(2, end); }
+html[data-theme="overseer"] .nm-menu a { transition: color 120ms steps(2, end); }
+html[data-theme="overseer"] .nm-menu a i { transition: color 120ms steps(2, end); }
+html[data-theme="overseer"] :is(.nm-stat, #main .nm-btn) { transition: border-color 120ms steps(2, end), color 120ms steps(2, end); }
+html[data-theme="overseer"] .nm-main.fx-quiet :is(.nm-card, .nm-stat, .nm-btn),
+html[data-theme="overseer"] .nm-main.fx-quiet .nm-card > .nm-card-in > .nm-card-t::before,
+html[data-theme="overseer"] .nm-main.fx-quiet .nm-card > .nm-card-in > .nm-card-t::after { transition: none; }
+@media (hover: hover) {
+  /* (a card whose numbers are being refreshed keeps its brighter outline, text) */
+  html[data-theme="overseer"] .nm-card:not([data-updating]):is(:hover, [data-fx-hot]) { border-color: var(--border); }
+  html[data-theme="overseer"] .nm-card:is(:hover, [data-fx-hot]) > .nm-card-in > .nm-card-t::before,
+  html[data-theme="overseer"] .nm-card:is(:hover, [data-fx-hot]) > .nm-card-in > .nm-card-t::after { background-color: var(--border); }
+  html[data-theme="overseer"] .nm-menu a:is(:hover, [data-fx-hot]) { color: var(--text-bright); }
+  html[data-theme="overseer"] .nm-menu a:is(:hover, [data-fx-hot]) i { color: var(--text); }
+  html[data-theme="overseer"] .nm-menu a.on:is(:hover, [data-fx-hot]) i { color: var(--text-bright); }
+  html[data-theme="overseer"] .nm-stat:is(:hover, [data-fx-hot]) { border-color: var(--border-dim); }
+  html[data-theme="overseer"] #main .nm-btn:not(.solid):not(:disabled):is(:hover, [data-fx-hot]) { border-color: var(--text); color: var(--text-bright); }
+}
+
+/* ── the opening: the terminal hack. The overlay is the window's grey metal (frame, its 26 px corners and 1 px bevel); the lip
+   (bezel, 3 px) and the screen sit where the big screen is, placed in px by overseer.js. Until the overlay is up, the curtain
+   (motion.css) shows the case as it is. ── */
+html[data-theme="overseer"] .ov-boot { position: absolute; inset: 0; z-index: 90; overflow: hidden; cursor: default; border-radius: 26px;
+  background: var(--ov-frame); box-shadow: inset 1px 1px 0 var(--ov-frame-hi), inset -1px -1px 0 var(--ov-frame-lo); }
+html[data-theme="overseer"] .ov-boot.is-leave { animation: ovx-out var(--ov-fade) ease both; pointer-events: none; }
+html[data-theme="overseer"] .ov-b-lip { position: absolute; padding: 3px; border-radius: 17px; background: var(--ov-bezel); }
+/* the screen: its texture (the variant's plateau, T3, scan lines 8 px apart) is overseer.css's; it fades on over 200 ms */
+html[data-theme="overseer"] .ov-b-scr { position: absolute; inset: 3px; border-radius: 14px; --ov-p: 8; animation: ovx-on var(--ov-on) ease-out both; }
+/* the text: Azeret Mono 500 on one fixed grid of lines, 16 px on 24 px lines inset 14 and 18 px; 12 px on 17 px lines inset 10
+   and 12 px in a window 900 px wide or less. Stored in capitals, so never cased here; nothing wraps, nothing reflows. */
+html[data-theme="overseer"] .ov-h { --hf: 16px; --hl: 24px; position: absolute; inset: 14px 18px; overflow: hidden;
+  font: 500 var(--hf)/var(--hl) var(--ov-num); letter-spacing: .02em; color: var(--text); white-space: pre; text-transform: none; }
+html[data-theme="overseer"] :is(.ov-h-ln, .ov-h-row, .ov-h-log > div) { height: var(--hl); flex: none; }
+html[data-theme="overseer"] .ov-h .off { visibility: hidden; }
+html[data-theme="overseer"] .ov-h-tb { color: var(--text-bright); }
+html[data-theme="overseer"] .ov-h-body { display: flex; gap: 2.5ch; }
+html[data-theme="overseer"] :is(.ov-h-col, .ov-h-log) { display: flex; flex-direction: column; }
+html[data-theme="overseer"] .ov-h-a { color: var(--text-dim); }
+/* the word being guessed, in inverse video: one word at a time */
+html[data-theme="overseer"] .ov-h-w.is-sel { background: var(--text); color: var(--bg); }
+html[data-theme="overseer"] .ov-h-log { flex: 1; min-width: 0; justify-content: flex-end; overflow: hidden; }
+html[data-theme="overseer"] .ov-h-ok { color: var(--text-bright); }
+/* the four boxes, .62em x 1em, .5em apart; a spent box is hidden, not taken out */
+html[data-theme="overseer"] .ov-h-tries i { display: inline-block; width: .62em; height: 1em; margin-left: .5em; vertical-align: -.14em; background: var(--text); }
+html[data-theme="overseer"] .ov-h-tries i.gone { visibility: hidden; }
+/* one steady block cursor (.6em x 1em): it never blinks and is never hidden; it takes no width, so no line reflows */
+html[data-theme="overseer"] .ov-cur { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: -.14em; }
+html[data-theme="overseer"] .ov-cur::before { content: ""; position: absolute; left: 0; top: 0; width: .6em; height: 1em; background: var(--text); }
+@media (max-width: 900px) {
+  html[data-theme="overseer"] .ov-h { --hf: 12px; --hl: 17px; inset: 10px 12px; }
+}
+@keyframes ovx-on { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ovx-out { from { opacity: 1; } to { opacity: 0; } }
+

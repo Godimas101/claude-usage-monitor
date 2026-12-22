@@ -279,6 +279,23 @@ for (const theme of THEMES) {
   out.starbaseNoEngine = { overlays: screen.children.length, flags: Object.keys(w.store), observers: watching.length, thrown: w.thrown.slice() };
 }
 
+// Overseer's opening needs the engine as Starbase's does (#81): with none, start() puts no overlay in the window and keeps no
+// flag, however often it runs, and the theme leaving and coming back changes nothing
+{
+  const ov = run("overseer", {});
+  const w = ov.w;
+  const screen = w.sandbox.document.getElementById("screen");
+  const watching = w.observers.filter((o) => o.watching === w.root);
+  w.thrown.length = 0;
+  for (const to of ["gates", "overseer"]) {
+    w.root.setAttribute("data-theme", to);
+    watching.forEach((o) => attempt(w, o.cb, []));
+  }
+  attempt(w, ov.hooks.start);
+  w.settle();
+  out.overseerNoEngine = { overlays: screen.children.length, flags: Object.keys(w.store), observers: watching.length, thrown: w.thrown.slice() };
+}
+
 // Gates sets the percent sign of a big figure smaller (splitPercent), on the side the page's language writes it, with its
 // space (#91). The figure is a page's text node that changed, as the observer hears of it.
 {

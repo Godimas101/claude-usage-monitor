@@ -52,7 +52,13 @@
  *                                                            text node is drawn in its own language's capitals (drawnMarkup)
  *   node tests/page_words.js <webui folder> --record-boots   writes tests/fixtures/page_words_english_boots.json from them, on
  *                                                            the code at 923f04d (a copy of it: git archive), refused once it
- *                                                            exists
+ *                                                            exists. --boots also plays the looks added since (#81: Overseer's
+ *                                                            hack, ADDED_BOOTS), beside the record's, as "added"
+ *   node tests/page_words.js <webui folder> --record-boots-added
+ *                                                            writes tests/fixtures/page_words_english_boots_added.json: the
+ *                                                            added looks' boots in English (#81: Overseer's words are new, so
+ *                                                            the record is its own, made from the code that brought them),
+ *                                                            refused once it exists
  *   node tests/page_words.js <webui folder> --gates-tips     prints Gates' chart tooltips (#101): every tooltip target of the
  *                                                            pages with charts, hovered, in both Gates looks (runGatesTips)
  *   node tests/page_words.js <webui folder> --record-gates-tips
@@ -115,6 +121,7 @@ const RECORD_PYTHON = PYTHON_FLAG === "--record-python";
 const PYTHON_ANSWERS = PYTHON_FLAG ? process.argv[process.argv.indexOf(PYTHON_FLAG) + 1] : null;
 const BOOTS = process.argv.includes("--boots");
 const RECORD_BOOTS = process.argv.includes("--record-boots");
+const RECORD_BOOTS_ADDED = process.argv.includes("--record-boots-added");
 const BOOT_PAGE = process.argv.includes("--catalog") ? JSON.parse(fs.readFileSync(process.argv[process.argv.indexOf("--catalog") + 1], "utf8")) : null;
 const GATES_TIPS = process.argv.includes("--gates-tips");
 const RECORD_GATES_TIPS = process.argv.includes("--record-gates-tips");
@@ -126,6 +133,7 @@ const FORMS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_forms
 const UPDATE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_update.json");
 const PYTHON_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_python.json");
 const BOOTS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_boots.json");
+const BOOTS_ADDED_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_boots_added.json");
 const GATES_TIPS_FIXTURE = path.join(__dirname, "fixtures", "gates_tips_english.json");
 const INPUTS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "page_words_inputs.json"), "utf8"));
 const NOW = Date.parse(INPUTS.now);
@@ -1774,13 +1782,17 @@ async function play(view, ms, watch, problems) {
 }
 
 // Each theme's boot: its overlay, and the frame the record keeps of it (the last before it leaves; night_city's at access
-// granted, before its split and collapse). Starbase's overlay is for the language trial only (#69): the record has no Starbase.
-const BOOT_OF = { nostromo: "#boot", night_city: ".nc-boot", gates: ".g-boot", starbase: ".sb-boot" };
+// granted, before its split and collapse; overseer's once its code is accepted, before its fade). Starbase's overlay is for
+// the language trial only (#69): the record has no Starbase.
+const BOOT_OF = { nostromo: "#boot", night_city: ".nc-boot", gates: ".g-boot", starbase: ".sb-boot", overseer: ".ov-boot" };
 const BOOT_KEPT = {
   nostromo: (shots) => shots.filter((s) => !/\bis-done\b/.test(s.cls)).pop(),
   night_city: (shots) => shots.filter((s) => s.granted)[0],
   gates: (shots) => shots.filter((s) => !/\bis-out\b/.test(s.cls)).pop(),
+  overseer: (shots) => shots.filter((s) => !/\bis-leave\b/.test(s.cls)).pop(),
 };
+// The looks whose boots came after the record (#81): played beside it, held to a record of their own (BOOTS_ADDED_FIXTURE).
+const ADDED_BOOTS = [{ name: "overseer", theme: "overseer", variant: "pip" }];
 const TYPED_STEPS = [1, 2, 67, 134, 135];         // nostromo's typed frames the record keeps (135 steps in English)
 const BOOT_PLAY_MS = 5000;
 
@@ -1791,9 +1803,11 @@ const BOOT_PLAY_MS = 5000;
  * done) and their count, and night_city's nav decoration (#nc-deco, which its script adds with the theme). */
 async function runBoots(page) {
   const boots = {};
+  const added = {};
   const problems = [];
-  for (const look of LOOKS) {
+  for (const look of LOOKS.concat(ADDED_BOOTS)) {
     const w = world();
+    if (!w.themes.some((t) => t.id === look.theme)) { w.themes.push(themeFromFile(look.theme)); }
     w.state.theme = themeView(w, look);
     Object.assign(w.state.settings, { theme_id: look.theme, theme_variant: look.variant });
     const seen = [];
@@ -1833,10 +1847,15 @@ async function runBoots(page) {
       const deco = view.doc.getElementById("nc-deco");
       if (deco) { boot.deco = drawn(view, deco); } else { seen.push("no nav decoration"); }
     }
-    boots[look.name] = boot;
+    if (look.theme === "overseer") {
+      // the opening's timeline as it played: each shot's moment and what the log and the header showed then
+      boot.shots = shots.length;
+      boot.first = shots.length ? shots[0].ms : null;
+    }
+    (ADDED_BOOTS.indexOf(look) >= 0 ? added : boots)[look.name] = boot;
     seen.forEach((p) => problems.push(look.name + ": " + p));
   }
-  return { boots, problems };
+  return { boots, added, problems };
 }
 
 function formatBoots(record) {
@@ -2034,9 +2053,10 @@ function themeFromFile(id) {
     assets: { css: true, js: true }, modes: [], variants };
 }
 
-// The looks the language trial's prompt is held in: the records' five and (#69) Starbase's four, whose opening it waits for too.
+// The looks the language trial's prompt is held in: the records' five, (#69) Starbase's four and (#81) Overseer's Pip (its
+// opening is the same in all five colours), whose openings it waits for too.
 const TRIAL_LOOKS = LOOKS.concat(themeFromFile("starbase").variants.map((v) => ({ name: "starbase-" + v.id, theme: "starbase",
-  variant: v.id })));
+  variant: v.id })), [{ name: "overseer-pip", theme: "overseer", variant: "pip" }]);
 
 /* The trial as /api/state carries it (language_trial.LanguageTrial.view). */
 function trialViewOf(w) {
@@ -2338,7 +2358,8 @@ async function runTrial() {
   // place and forgets the openings first, so the reloaded page plays its opening
   out.reload = {};
   for (const phase of ["reopening", "reverting", "showing"]) {
-    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "sb-boot-session": "1", "other-key": "1" };
+    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "sb-boot-session": "1", "ov-boot-session": "1",
+      "other-key": "1" };
     const { view } = await trialPage({ phase, motion: true, firstFails: true }, problems, (v, w) => {
       v.box.sessionStorage = { getItem: (k) => (k in flags ? flags[k] : null), setItem: (k, s) => { flags[k] = String(s); },
         removeItem: (k) => { delete flags[k]; } };
@@ -2451,7 +2472,8 @@ async function runTrial() {
       counts[name] = heard - was;
     }
     FX.boot.end();
-    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "sb-boot-session": "1", "other-key": "1" };
+    const flags = { "nm-boot-session": "1", "nc-boot-session": "1", "g-boot-session": "1", "sb-boot-session": "1", "ov-boot-session": "1",
+      "other-key": "1" };
     view.box.sessionStorage = { getItem: (k) => (k in flags ? flags[k] : null), setItem() {}, removeItem: (k) => { delete flags[k]; } };
     FX.boot.forget();
     const kept = Object.keys(flags);
@@ -2504,7 +2526,7 @@ async function main() {
     if (BOOT_PAGE && RECORD_BOOTS) {
       throw new Error("--record-boots records English: no --catalog");
     }
-    const { boots, problems } = await runBoots(BOOT_PAGE);
+    const { boots, added, problems } = await runBoots(BOOT_PAGE);
     const record = {
       _about: ["The boots' English before #101 moved their words into the catalog: each look's boot as drawn, nostromo's typed " +
         "log, night_city's jack-in and gates' loading screen, and night_city's nav decoration. tests/page_words.js " +
@@ -2527,7 +2549,28 @@ async function main() {
       process.stdout.write(JSON.stringify({ recorded: BOOTS_FIXTURE, looks: Object.keys(boots).length }) + "\n");
       return;
     }
-    process.stdout.write(JSON.stringify({ ...record, problems }));
+    process.stdout.write(JSON.stringify({ ...record, added, problems }));
+    return;
+  }
+  if (RECORD_BOOTS_ADDED) {
+    if (fs.existsSync(BOOTS_ADDED_FIXTURE)) {
+      throw new Error(BOOTS_ADDED_FIXTURE + " exists: the record is made once, from the code that brought the boots");
+    }
+    const { added, problems } = await runBoots(null);
+    if (problems.length) {
+      throw new Error("the page met problems; nothing recorded:\n" + problems.slice(0, 20).join("\n"));
+    }
+    const record = {
+      _about: ["The English of the boots added since the boots record (#81: Overseer's terminal hack), whose words are new, so " +
+        "they have a record of their own. tests/page_words.js --record-boots-added on the code that brought them, with TZ=UTC: " +
+        "a fresh live page with motion.js and the look's theme script, motion not reduced, no session storage, the clock moved " +
+        "a frame (16 ms) at a time, the page at the inputs' version. Each look: its boot's theme and overlay, the frame kept " +
+        "(overseer's once its code is accepted, before its fade: ms since the page opened, text and attributes as drawn, markup " +
+        "with each text node as drawn), when the overlay went, how many frames changed it and the first. Never re-recorded."],
+      looks: ADDED_BOOTS, boots: added,
+    };
+    fs.writeFileSync(BOOTS_ADDED_FIXTURE, formatBoots(record));
+    process.stdout.write(JSON.stringify({ recorded: BOOTS_ADDED_FIXTURE, looks: Object.keys(added).length }) + "\n");
     return;
   }
   if (GATES_TIPS || RECORD_GATES_TIPS) {

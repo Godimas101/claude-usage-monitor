@@ -909,8 +909,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   hold the English from before the change ("Test tools").
 - **The looks' own words (#101).** The boots, `gates`' loading line, `night_city`'s sidebar decoration and the ten words the
   stylesheets draw with CSS `content` are catalog keys, `page.<theme id>.*` (42: `nostromo` 9, `night_city` 22, `gates` 1,
-  and the 10 `page.overseer.boot.*` keys of #81's boot, unused until #81 draws it, their notes giving the word list's
-  rules; a test holds the list to them now). Stored in natural case: the boots take their capitals from CSS (`#boot-text`
+  and the 10 `page.overseer.boot.*` keys of #81's boot, their notes giving the word list's rules; tests hold every
+  language's list to them). Stored in natural case: the boots take their capitals from CSS (`#boot-text`
   in `nostromo.css`; `.nc-b-log`, `.nc-b-rev`, `.nc-b-lab` and the granted plate and tag in `night_city.motion.css`).
   `app.js` publishes the words before it loads a theme script, `window.USAGE_MONITOR_WORDS` (`line(key)` gives `{text,
   lang}` as `tLine` does, `product`, `page`); a theme script reads it as it reads `FX` and writes each word as text
@@ -2796,6 +2796,27 @@ has alike (`mascot`, `mascot_eye`, `mascot_glow`). A skip takes the streak and t
 flash, and each part's own style is where its animation ends, so reduced motion cutting the animations leaves only still
 stars. The curtain is painted in `surface`, so Dominion's wall never shows first. If the mascot (Anthropic's character)
 cannot ship, `CRAFT = "glyph"` in `starbase.js` flies the header's gauge glyph instead; nothing else changes.
+
+**Overseer (#81)** (`overseer.js`, `overseer.motion.css`) is calm, the same in all five colours (the style guide's 7): the
+page head and the cards fade in together over 300 ms (`c0` and `step` 0), each bar fills once from the left over 300 ms (the
+engine's `barMs` timing, the cells wiped as the decelerate curve passes them), a stacked bar grows from the left, and nothing
+moves after that; `total` is 400 for the heat maps' wipe. An arriving figure fades in over 150 ms. The hover is a held look
+on the screens only: a card's outline and its head's rule and tick step from `border_dim` to `border`, a tab's word to
+`text_bright`, in two steps over 120 ms; the grey metal (the case, the keys, the knob) has no motion rule (a key's face keeps
+frame.css's own `brightness(1.12)`).
+
+Its opening is the terminal hack (`OH` and `HACK` in `overseer.js`; `.ov-boot`, `.ov-b-*`, `.ov-h*` and `ovx-on`/`ovx-out`
+in the sheet): grey metal with one screen where the big screen is, measured on the page laid out under the curtain (the
+mockup grid when there is no layout); a seeded memory dump from `0xC1A0`, 16 rows (11 when the screen is under 560 px
+tall); the header typed from 200 ms at 3.5 ms a step (faster when a language's header would not end by 900 ms); guesses at
+900, 1200 and 1500 ms; a miss logs DENIED and the letters in place, worked out by `inPlace()`; the code logs CODE ACCEPTED;
+the hand-over at 2150 ms, a 300 ms fade, gone at 2490 (and at 2990 whatever happens). Its keyframes animate opacity only, and
+its one cursor never blinks. The words are the ten `page.overseer.boot.*` keys, stored in capitals and never cased; a list
+that breaks the puzzle's rules (`listFits`) gives way to English's, read through `USAGE_MONITOR_WORDS.english` and marked
+`lang="en"`. Where the app's window makes the screen shorter than the guide's smallest, its lines close up once, before
+anything shows, until every row fits. A click, Esc, Enter, Space or a resize skips to the fade. The screen's texture is
+`overseer.css`'s. `tests/fixtures/page_words_english_boots_added.json` holds its English (its words are new, so the boots
+record of #101 cannot), made by `tests/page_words.js --record-boots-added`.
 
 In every theme a heat map comes in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms, from
 `--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo, Night City and Starbase and on the decelerate curve with a

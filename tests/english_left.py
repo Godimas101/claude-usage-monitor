@@ -806,7 +806,7 @@ def theme_words_english(folder: Path) -> dict[str, str]:
     if boots["problems"] or not boots["boots"]:
         raise RuntimeError(f"the boots met problems: {boots['problems'][:20]}")
     names = (PRODUCT, *DASHBOARD_MARKS, *boot_noise())
-    for look, boot in boots["boots"].items():
+    for look, boot in [*boots["boots"].items(), *boots.get("added", {}).items()]:       # #81: the boots added since the record
         for part, markup in (("boot", boot["markup"]), ("decoration", boot.get("deco", {}).get("markup", ""))):
             for text in html_english(markup, i18n.PSEUDO, names):
                 found.setdefault(text, f"{part}/{look}")

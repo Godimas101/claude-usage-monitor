@@ -5923,6 +5923,9 @@ UPDATE_LINES_RECORD = Path(__file__).resolve().parent / "fixtures" / "update_lin
 LOOKS_98 = {"nostromo": "nostromo/amber", "night_city": "night_city/blackwall", "edgerun": "night_city/edgerun",
             "gates-dark": "gates/blue-dark", "gates-light": "gates/blue-light"}
 CAPS_LOOKS = frozenset({"nostromo", "night_city", "edgerun"})       # the looks that set these words in capitals by CSS
+# The looks the boots' words tests hold (#101), with the looks whose boots came after the records (#81: Overseer's hack, held to
+# a record of its own); every other test keeps the records' five
+WORDS_LOOKS = {**LOOKS_98, "overseer": "overseer/pip"}
 OVERFLOW_SIZES = [[1200, 780], [1060, 640], [720, 480]]              # outer sizes; at 1060 Gates' nav column is 232 px
 DEFAULT_SIZE = "1200x780"                                            # the default window
 # Outside English, the designed cuts (#98's owner question 1, decided on #98): where a row keeps one line by design a look may
@@ -5989,7 +5992,7 @@ def held_server(folder: Path, monkeypatch: pytest.MonkeyPatch, look: str, lang: 
     """The dev server's ``scenario`` (normal by default) in ``look`` and ``lang`` at NOW, serving held_webui's copy."""
     webui_copy = held_webui(folder, catch_boot=catch_boot, words=words)
     monkeypatch.setattr(server_mod, "default_webui_dir", lambda: webui_copy)
-    return devserver.make_server(scenario, 0, settings_dir=folder / "dev", theme=LOOKS_98[look], lang=lang,
+    return devserver.make_server(scenario, 0, settings_dir=folder / "dev", theme=WORDS_LOOKS[look], lang=lang,
                                  clock=lambda: NOW, **options)
 
 
@@ -8902,6 +8905,7 @@ def test_settings_status_line_stays_in_view_in_the_real_web_view(tmp_path: Path,
 # ── #101: the boots, the CSS words and Gates' tooltips (real web view) ────────────
 
 BOOTS_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots.json"
+BOOTS_ADDED_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots_added.json"      # #81: Overseer's
 CSS_WORDS_RECORD = Path(__file__).resolve().parent / "fixtures" / "css_words_english.json"
 WORD_TOLERANCE = 0.5                                                 # px a word may run past its room (page_probe.js's)
 # The CSS words a look draws in the words tests' views (page_checks.js' WORD_HOSTS' names): the critical scenario's cards (a
@@ -8917,18 +8921,23 @@ FRENCH_TEST_WORDS = {"page.night_city.chip.warn": "Limite proche", "page.night_c
 CAPS_DATE_WORD = re.compile(r"\b(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|MON|TUE|WED|THU|FRI|SAT|SUN)\b")
 
 
-def boot_problems(look: str, lang: str, caught: dict[str, Any] | None) -> list[str]:
+# The boots whose words follow the window (#81: Overseer's dump has 16 rows on a tall big screen, 11 on a short one): held to
+# their record in the default window only, where it was made.
+SIZED_BOOTS = frozenset({"overseer"})
+
+
+def boot_problems(look: str, lang: str, caught: dict[str, Any] | None, size: list[int] | None = None) -> list[str]:
     """What bootCaught() found wrong with ``look``'s boot: none caught (a boot the page did not play under reduced motion is
     the caller's to leave out, boots_played), another theme's, a word element run past its room, outside English night_city's
     heading and link name written long (the frame's stress) on one line or past their room, or the heading not written long,
-    and in English its words as drawn not the boots record's."""
+    and in English its words as drawn not the boots record's (a boot of SIZED_BOOTS only in the default window)."""
     if not caught or not caught.get("installed"):
         return ["the boot catcher did not run"]
     frame = caught.get("frame")
     if not frame:
         return [f"no boot was caught (one began: {caught.get('began')}, reduced motion: {caught.get('reduced')})"]
     problems = []
-    if frame["theme"] != LOOKS_98[look].split("/")[0]:
+    if frame["theme"] != WORDS_LOOKS[look].split("/")[0]:
         problems.append(f"the boot caught is {frame['theme']}'s")
     if not frame["words"]:
         problems.append("no word element of the boot was measured")
@@ -8940,8 +8949,9 @@ def boot_problems(look: str, lang: str, caught: dict[str, Any] | None) -> list[s
                      f"inside it)" for w in stress if w["lines"] < 2 or w["past"] > WORD_TOLERANCE]
         if frame["theme"] == "night_city" and not any(w["sel"] == ".nc-b-title" for w in stress):
             problems.append("the boot's heading was not written long")
-    if lang == "en":
-        want = json.loads(BOOTS_RECORD.read_text(encoding="utf-8"))["boots"][look]["text"]
+    if lang == "en" and (look not in SIZED_BOOTS or size in (None, OVERFLOW_SIZES[0])):
+        boots = {**json.loads(BOOTS_RECORD.read_text(encoding="utf-8"))["boots"], **json.loads(BOOTS_ADDED_RECORD.read_text(encoding="utf-8"))["boots"]}
+        want = boots[look]["text"]
         if frame["text"] != want:
             problems.append(f"the boot reads {frame['text'][:200]!r}, the record {want[:200]!r}")
     return problems
@@ -8962,7 +8972,7 @@ def words_problems(look: str, lang: str, results: list[dict[str, Any]]) -> list[
     for result in results:
         where = f"{result['page']} {'%dx%d' % tuple(result['size'])}"
         if result["page"] == "boot":
-            problems += [f"{where}: {p}" for p in boot_problems(look, lang, result["caught"])]
+            problems += [f"{where}: {p}" for p in boot_problems(look, lang, result["caught"], result["size"])]
             continue
         if not result["settled"]:
             problems.append(f"{where}: the page did not settle")
@@ -9078,6 +9088,11 @@ def test_the_words_judges_find_what_they_should() -> None:
     every = [host(word) for word in sorted(WORDS_SEEN["night_city"])]
     drawn = [{"drawn": w["drawn"], "case": w["case"]} for w in record]
     assert words_problems("night_city", "en", [boot(), page(every, drawn)]) == []
+    hack = json.loads(BOOTS_ADDED_RECORD.read_text(encoding="utf-8"))["boots"]["overseer"]["text"]             # #81
+    assert words_problems("overseer", "en", [boot(theme="overseer", text=hack, stress=[])]) == []
+    assert len(words_problems("overseer", "en", [boot(theme="overseer", text=hack.replace("CODE ACCEPTED", "ACCESS GRANTED"), stress=[])])) == 1
+    short = boot(theme="overseer", text=hack[:400], stress=[])                       # 11 rows in a short window: its own dump
+    assert words_problems("overseer", "en", [dict(short, size=[720, 480])]) == [] and len(words_problems("overseer", "en", [short])) == 1
     assert words_problems("night_city", "fr", [boot(text="other"), page(every)]) == []      # English's record is English's
     found = words_problems("night_city", "en", [boot(text="JACKING IN"), page(every, drawn)])
     assert len(found) == 1 and "the record" in found[0], found
@@ -9150,7 +9165,7 @@ def test_the_words_tests_serve_the_catcher_and_the_test_words(tmp_path: Path, mo
 
 
 @ui_only
-@pytest.mark.parametrize("look", list(LOOKS_98))
+@pytest.mark.parametrize("look", list(WORDS_LOOKS))
 def test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                               look: str) -> None:
     """#101 moved the boots' words and the ten CSS content words into the catalog (natural case, capitals from each look's
@@ -9179,7 +9194,7 @@ def test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view(tmp
 
 @ui_only
 @pytest.mark.parametrize("lang", PAGE_LANGS)
-@pytest.mark.parametrize("look", list(LOOKS_98))
+@pytest.mark.parametrize("look", list(WORDS_LOOKS))
 def test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                                         look: str, lang: str) -> None:
     """#101: outside English the boots' lines wrap and their words may be longer, and the CSS words are the language's (or

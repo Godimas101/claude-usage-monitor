@@ -1869,7 +1869,8 @@ function wordHosts(hosts) {
 /* #101: the boots. Runs before the page's own scripts (an init script in the stand-in; a script of its own, before formats.js,
  * in the real-web-view test's copy of the page) and keeps each look's boot at the frame tests/fixtures/
  * page_words_english_boots.json keeps: nostromo's once its log is typed (when #boot takes is-done), night_city's at access
- * granted (when .nc-b-grant takes is-on), gates' before it leaves (when .g-boot takes is-out). The frame (bootCaught()):
+ * granted (when .nc-b-grant takes is-on), gates' before it leaves (when .g-boot takes is-out), and (#81) overseer's once its
+ * code is accepted (page_words_english_boots_added.json). The frame (bootCaught()):
  * {theme, text: each text node as drawn (its element's computed text-transform), words: each word element of the boot with
  * its words as drawn, its language, how many lines its words take and how far they run past their room (the box that cuts
  * them, else the boot's panel, else the window): [{sel, text, lang, lines, past}], stress: outside English, each element
@@ -1884,7 +1885,10 @@ function catchBoot() {
     ["night_city", ".nc-boot", function (o) { var g = o.querySelector(".nc-b-grant"); return !!g && g.classList.contains("is-on"); }, ".nc-b-pan",
       [".nc-b-head .nc-b-plate", ".nc-b-title", ".nc-b-rev", ".nc-b-log .ln", ".nc-b-side .mh", ".nc-b-lab", ".nc-b-grant .nc-b-plate", ".nc-b-grant .tag"],
       [".nc-b-title", ".nc-b-rev"]],
-    ["gates", ".g-boot", function (o) { return o.classList.contains("is-out"); }, ".g-boot", [".g-b-title", ".g-b-status"], []]
+    ["gates", ".g-boot", function (o) { return o.classList.contains("is-out"); }, ".g-boot", [".g-b-title", ".g-b-status"], []],
+    // #81: overseer's once its code is accepted (the log's last line, .ov-h-ok), before its fade; its lines never wrap (they are
+    // laid out once, whole), so it has no stress list: each header part, dump word and log line is measured in its room
+    ["overseer", ".ov-boot", function (o) { return !!o.querySelector(".ov-h-ok"); }, ".ov-h", [".ov-h-ln > span", ".ov-h-w", ".ov-h-log > div"], []]
   ];
   // twenty words of eight letters: far wider than any boot's panel, each word narrower than its line
   var LONG = new Array(21).join(" Wxyzabcd");
@@ -2277,7 +2281,7 @@ var TRIAL_STRESS = new Array(11).join("Wwwwwwwwww ").trim();
 function trialChecks(stress) {
   var root = document.getElementById("language-trial");
   var fx = window.USAGE_MONITOR_FX;
-  var overlay = Array.prototype.some.call(document.querySelectorAll("#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot"), function (el) {
+  var overlay = Array.prototype.some.call(document.querySelectorAll("#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot, .ov-boot.is-on"), function (el) {
     return !el.hidden && el.getClientRects().length > 0;
   });
   var bootUp = document.documentElement.hasAttribute("data-fx-boot") || !!(fx && fx.boot && fx.boot.active) || overlay;

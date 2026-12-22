@@ -413,6 +413,8 @@ const LOOK = {
   edgerun: { settings: { theme_id: 'night_city', theme_variant: 'edgerun' }, caps: true },
   'gates-dark': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'dark' }, caps: false },
   'gates-light': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'light' }, caps: false },
+  // #81: Overseer's Pip, for its boot in the words step (--looks overseer --steps words); the other steps' records know it not
+  overseer: { settings: { theme_id: 'overseer', theme_variant: 'pip' }, caps: true },
 };
 
 // English's own overflows, as English draws them today, each with the owner's decision that keeps it (owner), as Chris made
@@ -2249,7 +2251,7 @@ async function costRoutes(page, lang, billing) {
 // skipBoot the looks' openings count as played this session (motion.js's flags), so with motion the page enters at once.
 const COST_WATCH = (skipBoot) => {
   if (skipBoot) {
-    try { ['nm-boot-session', 'nc-boot-session', 'g-boot-session', 'sb-boot-session'].forEach((key) => window.sessionStorage.setItem(key, '1')); } catch (e) { /* none */ }
+    try { ['nm-boot-session', 'nc-boot-session', 'g-boot-session', 'sb-boot-session', 'ov-boot-session'].forEach((key) => window.sessionStorage.setItem(key, '1')); } catch (e) { /* none */ }
   }
   window.__costFrames = [];
   const tick = () => {
@@ -3792,7 +3794,8 @@ async function pythonRecordLook(browser, server, look) {
 
 // English's boots and CSS words as the code at 923f04d drew them (tests/page_words.js --record-boots and tests/css_case.js
 // --record-words made them on the small DOM; tests/test_motion.py and tests/test_webui.py hold the code to them there).
-const BOOTS_RECORD = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_words_english_boots.json'), 'utf8')).boots;
+const BOOTS_RECORD = Object.assign(JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_words_english_boots.json'), 'utf8')).boots,
+  JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_words_english_boots_added.json'), 'utf8')).boots);   // #81: Overseer's
 const CSS_WORDS = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'css_words_english.json'), 'utf8')).words;
 const WORD_TOLERANCE = 0.5;                  // px a word may run past its room (a rounding of the browser's)
 // The CSS words each look draws (by WORD_HOSTS' names), which the step must find drawn somewhere in its views.
@@ -3802,6 +3805,9 @@ WORDS_DRAWN.edgerun = WORDS_DRAWN.night_city;
 // some view of each page must read one with its note (metaRows()), and the boots whose heading is written long outside
 // English (catchBoot's stress).
 const NOTE_ROWS = ['night_city', 'edgerun'];
+// The boots whose words follow the window (#81: Overseer's dump has 16 rows on a tall big screen, 11 on a short one): read as
+// their record in the default window only, where it was made.
+const SIZED_BOOTS = ['overseer'];
 
 /* A look's boot in a language at a size: the page opened afresh with motion (a new session: the boot is due) and catchBoot()
  * before the page's scripts; its kept frame (bootCaught()). Every word element of the boot inside its room (WORD_TOLERANCE),
@@ -3818,7 +3824,7 @@ async function bootView(browser, server, lang, look, size) {
       fail(`${where}: no boot was caught (began: ${caught.began}, reduced motion: ${caught.reduced})`);
     } else {
       if (frame.theme !== LOOK[look].settings.theme_id) { fail(`${where}: the boot caught is ${frame.theme}'s`); }
-      if (lang === 'en' && frame.text !== BOOTS_RECORD[look].text) {
+      if (lang === 'en' && frame.text !== BOOTS_RECORD[look].text && (SIZED_BOOTS.indexOf(look) < 0 || sizeName(size) === sizeName(SIZES[0]))) {
         fail(`${where}: the boot reads ${JSON.stringify(frame.text).slice(0, 300)}, the record ${JSON.stringify(BOOTS_RECORD[look].text).slice(0, 300)}`);
       }
       if (!frame.words.length) { fail(`${where}: no word element of the boot was measured`); }

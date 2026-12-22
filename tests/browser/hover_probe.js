@@ -8,8 +8,8 @@
 //   NODE_PATH=<folder with node_modules/playwright> node tests/browser/hover_probe.js [options]
 //
 //   --repo <dir>        the checkout to run (default: this one)
-//   --themes a,b        the looks: nostromo,night_city,gates and Starbase's four (starbase-federation, starbase-empire,
-//                       starbase-republic, starbase-dominion) by default
+//   --themes a,b        the looks: nostromo,night_city,gates, Starbase's four (starbase-federation, starbase-empire,
+//                       starbase-republic, starbase-dominion) and Overseer's Pip (overseer, #81) by default
 //   --sides a,b         entry sides for the "Cache and thinking" card: left,right,top,bottom and edge-left,... (1 px inside an edge)
 //   --pages a,b         pages whose cards, tiles and buttons are entered once each (default: all seven; "none" skips them)
 //   --hold <ms>         how long the pointer rests after an entry (default 2000)
@@ -30,8 +30,10 @@
 //      it): nothing plays again.
 // Exit code 1 and "VERDICT: FAIL" when anything plays twice. What counts as one start of a hover effect: an animation start of
 // the themes' hover animations (ncx-jit, ncx-tear, ncx-fringe, ncx-nav, nmx-settle), for Gates a transition of transform on
-// the element itself (its lift), and for Starbase a transition of filter or background-color in the card (the part each variant
-// brightens: the header bar, the red band, the outer outline, the spine). Every other animation and transition start is listed
+// the element itself (its lift), for Starbase a transition of filter or background-color in the card (the part each variant
+// brightens: the header bar, the red band, the outer outline, the spine), and for Overseer a transition of a colour in the card
+// (its outline and its head's rule and tick, one step brighter). A start on a pseudo-element is counted on its element and
+// pseudo-element (::before and ::after are two). Every other animation and transition start is listed
 // ("all ...") but judged only for flicker: a transition that runs twice on one element while the pointer rests means the element
 // moves off the pointer and back.
 'use strict';
@@ -48,7 +50,7 @@ const OUT = opt('out', '');
 const HOLD = +opt('hold', '2000');
 const REST_S = +opt('rest', '12');
 const REDUCED = args.includes('--reduced');
-const THEMES = opt('themes', 'nostromo,night_city,gates,starbase-federation,starbase-empire,starbase-republic,starbase-dominion').split(',');
+const THEMES = opt('themes', 'nostromo,night_city,gates,starbase-federation,starbase-empire,starbase-republic,starbase-dominion,overseer').split(',');
 const SIDES = opt('sides', 'left,right,top,bottom,edge-left,edge-right,edge-top,edge-bottom').split(',');
 const PAGES = opt('pages', 'overview,limits,cost,efficiency,history,settings,about').split(',').filter(p => p !== 'none');
 const APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-hover-'));
@@ -62,11 +64,11 @@ const THEME_SETTINGS = {
   'starbase-empire': { theme_id: 'starbase', theme_variant: 'empire' },
   'starbase-republic': { theme_id: 'starbase', theme_variant: 'republic' },
   'starbase-dominion': { theme_id: 'starbase', theme_variant: 'dominion' },
-  overseer: { theme_id: 'overseer', theme_variant: 'pip' },        // #80's sheet; its hover is #81's (--themes overseer)
+  overseer: { theme_id: 'overseer', theme_variant: 'pip' },        // #81: a screen's lines brighten, the metal does not
 };
 // A look whose hover is a held look that eases in (a transition), not a one-shot: a pointer that comes straight back finds it
 // easing out and eases it in again.
-const HELD = (theme) => theme === 'gates' || theme.startsWith('starbase');
+const HELD = (theme) => theme === 'gates' || theme.startsWith('starbase') || theme === 'overseer';
 
 // What a page has that motion.js calls a hover target: [selector, how many of each to enter, on which pages]
 const KINDS = [
@@ -113,7 +115,7 @@ const INSTRUMENT = `
   const record = (kind, name, e) => {
     if (!window.__fx.on) return;
     const w = window.__fx.watch;
-    window.__fx.starts.push({ kind, name, target: describe(e.target), card: cardOf(e.target), inside: !w || w.contains(e.target), t: Math.round(performance.now()) });
+    window.__fx.starts.push({ kind, name, target: describe(e.target) + (e.pseudoElement || ''), card: cardOf(e.target), inside: !w || w.contains(e.target), t: Math.round(performance.now()) });
   };
   document.addEventListener('animationstart', (e) => record('animation', e.animationName, e), true);
   document.addEventListener('transitionrun', (e) => record('transition', e.propertyName, e), true);
@@ -181,6 +183,9 @@ const hoverStarts = (starts, cardId) => starts.filter(s => s.kind === 'animation
 // animations; Gates' lift is a transition of transform on the element itself; Starbase's brightening a transition of filter or
 // background-color on the part of the card it lights (a pseudo-element's counts on its card).
 function effectStarts(starts, theme, cardId) {
+  if (theme === 'overseer') {
+    return starts.filter(s => s.kind === 'transition' && /color$/.test(s.name) && (cardId ? s.card === cardId : s.inside));
+  }
   if (theme.startsWith('starbase')) {
     return starts.filter(s => s.kind === 'transition' && (s.name === 'filter' || s.name === 'background-color') &&
       (cardId ? s.card === cardId : s.inside));

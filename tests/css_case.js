@@ -18,7 +18,7 @@ const DOM = require("./mini_dom.js");
 const AS_DRAWN_FALSE = new Set(["hover", "focus", "focus-visible", "focus-within", "active", "empty"]);  // never true of these texts as drawn
 // The motion sheets in index.html's order; tests/test_webui.py holds the list to the page's links, so a new theme's is not missed.
 const SHEETS = (theme) => ["themes/" + theme + ".css", "motion.css", "themes/nostromo.motion.css", "themes/night_city.motion.css",
-  "themes/gates.motion.css", "themes/starbase.motion.css"];
+  "themes/gates.motion.css", "themes/starbase.motion.css", "themes/overseer.motion.css"];
 // The elements the browser's own sheet resets to text-transform: none (they do not inherit their parent's case).
 const UA_RESET = new Set(["button", "input", "select", "textarea"]);
 

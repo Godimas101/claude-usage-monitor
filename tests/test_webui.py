@@ -2567,9 +2567,10 @@ def test_a_language_change_reloads_the_page_once(checks: dict[str, Any]) -> None
 # words) to the page's language and answering POST /api/language/trial as language_trial.py does.
 TRIAL_JS = Path(__file__).resolve().parent / "page_words.js"
 from test_motion import css_rules as motion_css_rules  # noqa: E402  (T35 reads the prompt's rules whole)
-# the records' five looks, and Starbase's four (#69): its opening's overlay fades for 300 ms, and the prompt waits for it too
+# the records' five looks, and Starbase's four (#69): its opening's overlay fades for 300 ms, and the prompt waits for it too;
+# Overseer's Pip (#81): its hack is the same in all five colours, and its overlay fades for 300 ms too
 TRIAL_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light",
-               *(f"starbase-{v.id}" for v in themes.get_theme("starbase").variants)]
+               *(f"starbase-{v.id}" for v in themes.get_theme("starbase").variants), "overseer-pip"]
 TRIAL_SHEET_RULES = {"nostromo": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
                      "night_city": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
                      "gates": ".nm-trial-actions .nm-btn { height: auto; min-height: 32px; padding-block: 4px; white-space: normal; }",
@@ -2634,12 +2635,15 @@ def test_the_prompt_waits_for_every_looks_opening_overlay() -> None:
     """#69: app.js's TRIAL_OVERLAYS names each look's opening overlay while it is drawn (Starbase's has no "on" class: it is in
     the page only while drawn), one for each theme that has an opening (motion.js's BOOT_KEYS), so a new theme's opening
     cannot open the prompt under its fading overlay; page_checks.js's trial reading, which the real web view and the stand-in
-    run, reads the same list."""
+    run, reads the same list. #81: Overseer's (.ov-boot) is "on" until overseer.js takes it out, 340 ms after its hand-over
+    or a skip, inside TRIAL_OVERLAY_MS."""
     overlays = re.search(r'var TRIAL_OVERLAYS = "([^"]+)";', APP).group(1)
-    assert overlays == "#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot"
+    assert overlays == "#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot, .ov-boot.is-on"
     booted = set(re.findall(r'(\w+): "[\w-]+-boot-session"', read("motion.js")))
-    # Overseer's script is #80's start hook alone: its boot, and its BOOT_KEYS entry with it, are #81's
-    assert booted == set(added_themes.with_file(".js")) - {"overseer"} == {"nostromo", "night_city", "gates", "starbase"}
+    assert booted == set(added_themes.with_file(".js")) == {"nostromo", "night_city", "gates", "starbase", "overseer"}
+    overseer = read("themes/overseer.js")
+    fade, removed = (int(re.search(rf"\b{k}: (\d+)", overseer).group(1)) for k in ("fade", "removed"))
+    assert "hideTimer = window.setTimeout(hide, OH.fade + 40);" in overseer and fade + 40 <= 1500 and removed == 2490
     checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
     assert f'document.querySelectorAll("{overlays}")' in checks_js
 
@@ -2703,7 +2707,7 @@ def test_a_trial_page_waits_for_its_window_to_close(trial_page: dict[str, Any]) 
     (reopening, reverting); with no window to reopen (showing: a browser, the dev server) it reloads once, and forgets every
     opening's flag first (only those), so the reloaded page plays its opening."""
     reload = trial_page["reload"]
-    flags = ["g-boot-session", "nc-boot-session", "nm-boot-session", "other-key", "sb-boot-session"]        # sorted; #69: Starbase's too
+    flags = ["g-boot-session", "nc-boot-session", "nm-boot-session", "other-key", "ov-boot-session", "sb-boot-session"]   # sorted; #69, #81
     assert reload["reopening"] == {"reloads": 0, "flags": flags} and reload["reverting"] == {"reloads": 0, "flags": flags}
     assert reload["showing"] == {"reloads": 1, "flags": ["other-key"]}
 
@@ -9471,22 +9475,23 @@ def test_every_key_the_theme_scripts_and_the_words_sheet_read_is_in_english() ->
         theme_word_keys('word("page." + part)')
 
 
-# overseer's 10 boot keys (#81's boot, owner on #101, 2026-12-04): in en.json now so the translations take them in one pass, read
-# by nothing until #81 builds overseer's boot. #81 takes them out of this allowance as its boot reads them.
+# overseer's 10 boot keys (#81's boot, owner on #101, 2026-12-04): in en.json from #101 so the translations took them in one
+# pass. #81's boot reads every one, so the allowance of keys read by nothing (UNREAD_PAGE_KEYS) is empty.
 OVERSEER_BOOT_KEYS = tuple(f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "denied", "in_place",
                                                                      "accepted", "words", "answer", "guesses"))
+UNREAD_PAGE_KEYS: tuple[str, ...] = ()
 
 
-def test_every_page_word_key_is_read_but_overseers_boot_keys_until_81() -> None:
+def test_every_page_word_key_is_read() -> None:
     """#101: each key of a theme's own words (page.<theme id>.*) is read: by app.js (a literal key), by a theme script
-    (theme_word_keys) or by the words sheet (i18n.PAGE_CSS_WORDS). overseer's boot keys are the one allowance (#81's, read by
-    nothing until #81 builds the boot): none of them is read yet, so #81 takes each out of OVERSEER_BOOT_KEYS as it reads it."""
+    (theme_word_keys) or by the words sheet (i18n.PAGE_CSS_WORDS). overseer's boot keys were the one allowance until #81 built
+    the boot; overseer.js reads all ten now, and no key is left unread."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     page_keys = {key for key in english if key.startswith("page.")}
     app_keys = {key for _, key, _ in i18n_calls(strip_comments(APP_CODE))}
     read_keys = app_keys | set(i18n.PAGE_CSS_WORDS) | {key for source in THEME_JS.values() for key in theme_word_keys(source)}
-    assert page_keys - read_keys == set(OVERSEER_BOOT_KEYS)
-    assert not set(OVERSEER_BOOT_KEYS) & read_keys
+    assert page_keys - read_keys == set(UNREAD_PAGE_KEYS) == set()
+    assert set(OVERSEER_BOOT_KEYS) <= set(theme_word_keys(THEME_JS["overseer"]))
 
 
 @pytest.mark.parametrize("language", i18n.LANGUAGES)
@@ -9522,6 +9527,8 @@ def test_overseers_boot_words_follow_their_list_rules(language: str) -> None:
 # The words today's boots and the nav decoration draw (#101's boots record), each run of words of a text node as drawn: the marks
 # between them (a line's "> ", its leader dots, the line ends) taken out, and night_city's matrix noise and counts, no words.
 BOOTS_RECORD_101 = json.loads((FIXTURES_DIR / "page_words_english_boots.json").read_text(encoding="utf-8"))
+# the boots added since (#81: Overseer's hack), whose English is new: a record of their own (tests/page_words.js --record-boots-added)
+BOOTS_ADDED_RECORD = json.loads((FIXTURES_DIR / "page_words_english_boots_added.json").read_text(encoding="utf-8"))
 MATRIX_NOISE = {"BD", "E9", "1C", "55", "FF", "7A", "A1", "00"}
 # Theme-script literals that read like one of those words but are code (#100's FORMS_LITERALS_KEPT pattern), with the reason
 BOOT_LITERALS_KEPT = {("gates", "ok"): "gates.js: a chip's tone id (data-tone), not a word",
@@ -9531,7 +9538,7 @@ BOOT_LITERALS_KEPT = {("gates", "ok"): "gates.js: a chip's tone id (data-tone), 
 def drawn_phrases() -> set[str]:
     """The boots record's words as drawn and the CSS words record's words, each run with its spaces made single."""
     phrases = set()
-    for boot in BOOTS_RECORD_101["boots"].values():
+    for boot in [*BOOTS_RECORD_101["boots"].values(), *BOOTS_ADDED_RECORD["boots"].values()]:
         for markup in (boot["markup"], boot.get("deco", {}).get("markup", "")):
             for text in re.findall(r">([^<]+)<", markup):
                 for line in unescape(text).split("\n"):
@@ -9549,6 +9556,7 @@ def test_the_boots_take_their_words_from_the_catalog() -> None:
     (BOOT_LITERALS_KEPT, each with its reason)."""
     phrases = {phrase.casefold(): phrase for phrase in drawn_phrases()}
     assert {"getting your usage ready", "jacking in", "link established", "code matrix", "awaiting data"} <= set(phrases)
+    assert {"access code required", "tries left", "independent · unofficial", "tokens", "limits"} <= set(phrases)     # #81: Overseer's
     left = []
     for theme_id, source in THEME_JS.items():
         for literal in js_literals(strip_comments(source)):
