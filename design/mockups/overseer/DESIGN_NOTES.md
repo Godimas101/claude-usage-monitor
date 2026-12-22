@@ -166,9 +166,9 @@ Overview to it.
 |---|---|---|---|---|
 | Live | LIVE, and the thumb when every limit is normal | none | a 6 px disc in `ok`; in `warn` or `alert` while the reading shows a warning or a critical plate (below) | their colours |
 | Paused | PAUSED | none | the disc with a 2 px gap down its middle, in the colour live would have | their colours |
-| Stale | STALE | SIGN-IN EXPIRED · USE CLAUDE CODE | a hollow ring, 1.5 px, `stale` | grey |
+| Stale | STALE | SIGN-IN EXPIRED · USE CLAUDE CODE | a hollow ring, `stale`: 1 device px at 1x, 2 at 2x (the CSS's 1.5 px border as Chromium draws it; the skin uses the hairline rule) | grey |
 | Sign-in refused | STALE | SIGN-IN REFUSED · RUN /login IN CLAUDE CODE | the ring | grey |
-| No link | NO LINK | NO LINK · RETRYING | the ring with a 1.5 px bar across its lower half | grey |
+| No link | NO LINK | NO LINK · RETRYING | the ring with a bar across its lower half, x 2 to 7 and y 4 to 6 of the 8 px hole (2 rows at 1x) | grey |
 | Rate limited | WAIT | none | a 1 px ring, its lower half lit | grey |
 | No sign-in | NO SIGN-IN | NO SIGN-IN · OPEN THE DASHBOARD | the ring | none |
 | Loading | READING | none | the ring | none |
@@ -260,7 +260,7 @@ times the size (within 0.75 px of what Chromium draws).
 | Strip slot (10.2) | the box, 48 at every height, less 0.5 for the measure: a plate's mark, 2 px and word with 3 px at each side; a word in the outline with 5 (the 1 px line and 4) | NO LINK 54.5, then WARN 47.0 | ATTENTION 76.0 (fr), HIZ SINIRI 68.8 (tr), OBSOLETO 66.0 (es) | 1. tracking .06 to 0; 2. 10 px; 3. the plate grows for that language by what its widest word still lacks, and the box with it: 18, 9 and 10 px (fr, es, tr) at every height, a box of 66, 57 and 58. A word that fits keeps its size. In English, NO LINK takes step 2 |
 | Message (8) | 252 a line | 250.8, SIGN-IN REFUSED · RUN /login IN CLAUDE CODE | 360.4 (tr), 328.0 (fr), 291.7 (es) | 1. two lines, broken after the dot (the widget grows 36, not 20); the widest half is 251.2 (tr); 2. tracking .05 to 0; 3. cut with `…`. No draft needs 2 or 3 |
 | Band, the LINK value (7) | 75.7 | NO SIGN-IN 60.8 | EN VIVO and the thumb 66.7 (es) | the thumb goes, then tracking .04 to 0. No draft needs either |
-| Band, the guard's hold | 79.7: the plate takes 4 px of the cell's padding | HOLD 2H 14M 77.2 | ATTENTE 2H 14M 95.5 (fr), ESPERA 2H 14M 89.8 (es) | 1. tracking .04 to 0; 2. the countdown goes: HOLD alone, as the hover card says when it resumes |
+| Band, the guard's hold | the plate 80, its words 72: the plate takes 4 px of the cell's padding and pads its words 4 px each side (unlike the other rows, the widths here are the whole plate's) | HOLD 2H 14M, plate 77.2 | ATTENTE 2H 14M plate 95.5 (fr), ESPERA 2H 14M plate 89.8 (es), MOLA 2SA 14DK plate 84.5 at tracking 0 (tr) | 1. tracking .04 to 0; 2. the countdown goes: HOLD alone, as the hover card says when it resumes |
 | A row's plate and reset (8) | 212.2: the row less `100%` (47.8) and 8 px | CAP 100% and RST WED 11:59 PM, 173.4 | AVERTISSEMENT and RAZ WED 11:59 PM, 205.4 (fr; the clock in English) | 1. the reset goes, as the hover card always has it; 2. the plate's tracking .06 to 0. The plate never goes |
 | A row's label | 212.2 | FABLE WEEKLY 88.8 | FABLE HEBDOMADAIRE 133.2 (fr) | tracking .08 to 0, then cut with `…` |
 | Hover card, pace line (9) | 268, 10 between pace and share | 184.3 | 143.8 (es) | the share goes: the widget shows it |
@@ -762,7 +762,8 @@ round the same day (14.2), and followed it up the same day (14.3); what his answ
 - **No approved picture** of the case yet for the hover card, the strip's thin steel edge and the pressed keys (frame README).
 - **Other languages.** Chris accepted the way they give way (14.1, answer 3). The rooms (3.11) were sized with draft words borrowed from
   the shipped catalogs; the real ones come with #76. With the drafts, French widens the strip by 18 px, and the hold's countdown would go
-  in French and Spanish. Shorter words for the slot are the other way, for the translators to weigh against a wider strip.
+  in French and Spanish, and in Turkish too (MOLA 2SA 14DK needs an 84.5 px plate of the 80; found when the skin was built, #77).
+  Shorter words for the slot are the other way, for the translators to weigh against a wider strip.
 - **The guide's open items** that these figures do not settle: the trefoil's proportions against ISO 361 (item 31), the stale grey
   (34), the switch's word and place (8), and the stale plateau as a checked colour (24: it is in `extras.screen_texture`, unchecked;
   the figures' check reads it on the page, and finds the grey screen's brightest pixel). The thumb on the tray (32) is settled: no

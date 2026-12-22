@@ -153,8 +153,9 @@ def boxes(b: Any) -> tuple[Any, ...]:
             "every language", "ellipsis", english=("MAX 5X", "MAX 20X", "PRO", "--"), words=False),
         box("floating", "band_armed", (look.VALUE, look.VALUE.at(tracking=0.0)), cell, "the GUARD cell", "ellipsis",
             english=("ARMED",), keys=keys("band.armed")),
-        box("floating", "band_hold", (look.HOLD, look.HOLD.at(tracking=0.0)), cell + 2, "the GUARD cell: the plate takes 4 px of "
-            "its padding; the countdown goes first", "drop", english=kit.HELD + ("HOLD",),
+        box("floating", "band_hold", (look.HOLD, look.HOLD.at(tracking=0.0)), look.HOLD_ROOM - 2 * look.HOLD_PAD, "the GUARD "
+            "cell's plate: the cell's 76 and the 4 px of its padding the plate takes (80, DESIGN_NOTES.md 3.11), less the plate's "
+            "4 px at each side; the letter-spacing, then the countdown goes", "drop", english=kit.HELD + ("HOLD",),
             keys=keys("guard.hold_for", "guard.hold"), fills=kit.COUNTDOWN),
         box("tooltip", "pace", (look.SECOND,), look.TEXT_W, "the line under a row, LEFT to RIGHT; a scoped limit's share goes "
             "first", "drop", kinds=("count",), templates=("{} PTS, AHEAD OF PACE",), keys=PACE_KEYS, fills=kit.POINTS,
@@ -178,20 +179,21 @@ LIMITS: dict[str, float] = {
     "overseer.floating.row_reset": 130.655, "overseer.floating.row_share": 212.207, "overseer.floating.row_value": 38.994,
     "overseer.floating.row_sign": 7.799, "overseer.tooltip.row_value": 51.992, "overseer.floating.band_key": 76.0,
     "overseer.floating.band_link": 76.0, "overseer.floating.band_age": 76.0, "overseer.floating.band_plan": 76.0,
-    "overseer.floating.band_armed": 76.0, "overseer.floating.band_hold": 78.0, "overseer.tooltip.pace": 268,
+    "overseer.floating.band_armed": 76.0, "overseer.floating.band_hold": 72.0, "overseer.tooltip.pace": 268,
     "overseer.tooltip.pace_short": 268, "overseer.tooltip.guard_lead": 268, "overseer.tooltip.guard_lines": 268,
     "overseer.tooltip.legend": 260,
 }
 TIGHT = frozenset({"overseer.floating.row_chip"})
 NOT_DRAWN: frozenset[str] = frozenset()
-_HOLD = ("the GUARD cell holds 78 px: the hold's longest countdowns (CLDR's units) leave the letter-spacing, then the time, "
-         "and the plate says {word} alone, as DESIGN_NOTES.md 3.11 has it and Chris accepted (14.1, answer 3); the hover card "
-         "says when work resumes")
+_HOLD = ("the GUARD cell's plate holds 80 px, its words 72: the hold's longest countdowns (CLDR's units) leave the letter-spacing, "
+         "then the time, and the plate says {word} alone, as DESIGN_NOTES.md 3.11 has it and Chris accepted (14.1, answer 3); the "
+         "hover card says when work resumes")
 CUTS: dict[str, dict[tuple[str, str], str]] = {
     "fr": {("overseer.floating.band_hold", text): _HOLD.format(word="ATTENTE")
            for text in ("ATTENTE 23H 59MIN", "ATTENTE 23H 59M", "ATTENTE 6J 23H")},
     "es": {("overseer.floating.band_hold", text): _HOLD.format(word="ESPERA")
-           for text in ("ESPERA 23H 59MIN", "ESPERA 23 H 59 MIN", "ESPERA 6DD. 23H", "ESPERA 6 DÍAS 23 H")},
+           for text in ("ESPERA 23H 59MIN", "ESPERA 23 H 59 MIN", "ESPERA 6DD. 23H", "ESPERA 6 DÍAS 23 H", "ESPERA 6D. 23H",
+                        "ESPERA 6D 23H")},
     "tr": {("overseer.floating.band_hold", "MOLA 23SA 59DK"): _HOLD.format(word="MOLA")},
 }
 

@@ -4,8 +4,11 @@ Overseer has: its sizes, the case and its parts, the screens' texture, the lamp,
 options, its words and its draw time. Its strip and tray icon are Nostromo's until #78."""
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
+import math
+import re
 import statistics
 import sys
 import time
@@ -20,10 +23,20 @@ from PIL import Image, ImageChops
 
 from usage_monitor import i18n
 from usage_monitor.render import dump
-from usage_monitor.render.model import NO_INSETS, SURFACE_FLOATING, SURFACE_TASKBAR, SURFACE_TOOLTIP, HoverPlay
+from usage_monitor.render.model import (
+    LAMP_LOADING,
+    LAMP_OFFLINE,
+    LAMP_STALE,
+    NO_INSETS,
+    SURFACE_FLOATING,
+    SURFACE_TASKBAR,
+    SURFACE_TOOLTIP,
+    HoverPlay,
+)
 from usage_monitor.render.skins import RenderOptions, get_skin
 from usage_monitor.render.skins.overseer import OverseerSkin, case, look, screen
 from usage_monitor.render.skins.starbase.common import Board
+from usage_monitor.themes import colour
 
 REPO = Path(__file__).resolve().parent.parent
 DESIGN = REPO / "design" / "mockups" / "overseer"
@@ -328,6 +341,46 @@ def test_a_hold_dims_a_live_lamp_to_half_and_leaves_an_old_one_as_it_is(variant:
     assert "HOLD 2H 14M" in words(lambda: widget(old, variant))
 
 
+def _lamp_light(image: Image.Image, frame: case.Frame, grey: tuple[int, int, int]) -> list[list[float]]:
+    """How much of each px of the lamp's hole the lamp lights: 0 the bare hole, 1 the stale grey (the green channel)."""
+    black = Image.new("RGBA", image.size, (0, 0, 0, 255))
+    drawn, bare = Image.alpha_composite(black, image), Image.alpha_composite(black, frame.image)
+    hole = frame.lamp
+    return [[(drawn.getpixel((x, y))[1] - bare.getpixel((x, y))[1]) / (grey[1] - bare.getpixel((x, y))[1])
+             for x in range(hole.x0, hole.x1)] for y in range(hole.y0, hole.y1)]
+
+
+@pytest.mark.parametrize("scale", (1.0, 1.25, 1.5, 2.0))
+def test_a_lamp_that_is_not_live_is_the_approved_ring_and_bar_on_whole_device_px(scale: float) -> None:
+    """The approved figures (Chromium) draw the recipe's 1.5 px ring at 1 px, a border's width floored: 1 device px at 100 %, 2 at
+    200 %; and the offline bar snapped to (2, 4)..(7, 6) of the 8 px hole: 2 solid rows at 100 %, 4 at 200 %. The skin sets the
+    ring on the device's grid as every hairline (1, 1, 2 and 2 device px at 100, 125, 150 and 200 %) and the bar's edges on whole
+    device px: stale, no sign-in, loading and offline alike, on the widget and the hover card."""
+    grey = rgb("stale")
+    k, ring = scale, max(1, math.floor(scale + 0.5))
+    edge = lambda value: math.floor(value * k + 0.5)                                    # noqa: E731
+    for state in ("stale3", "no_credentials", "loading", "offline3"):
+        shown = model(state)
+        for image, frame in ((widget(shown, scale=scale), case.widget_frame(300, round(widget(shown).height), scale)),
+                             (card(shown, scale=scale), case.hover_frame(300, round(card(shown).height), scale))):
+            light = _lamp_light(image, frame, grey)
+            side = len(light)
+            outer = side / 2 - k                                        # lit 1 px inside the hole
+            if shown.lamp != LAMP_OFFLINE:
+                assert shown.lamp in (LAMP_STALE, LAMP_LOADING)
+                ink = sum(map(sum, light))
+                assert abs(ink - math.pi * (outer ** 2 - (outer - ring) ** 2)) <= 1.5, (state, scale, ink)
+                if scale in (1.0, 2.0):                                 # the hole's middle row crosses the ring once each side
+                    middle = light[side // 2]
+                    assert sum(value >= 0.5 for value in middle[:side // 2]) == ring, (state, scale, middle)
+            else:
+                x0, y0, x1, y1 = (edge(value) for value in look.LAMP_BAR)
+                assert all(light[y][x] >= 0.97 for y in range(y0, y1) for x in range(x0, x1)), (scale, light)
+                for y in (y0 - 1, y1):                                  # the rows just over and under it are the ring's alone
+                    assert not all(light[y][x] >= 0.97 for x in range(x0 + 1, x1 - 1)), (scale, y)
+    assert (edge(look.LAMP_BAR[3]) - edge(look.LAMP_BAR[1])) == (2 if scale == 1.0 else 4 if scale == 2.0 else 3)
+
+
 def test_the_lamps_shapes_tell_the_links_apart() -> None:
     """live a disc, paused a disc with a gap, stale a ring, offline a ring with a bar, limited half lit."""
     shapes = {state: widget(state).crop((146, 261 - 17, 154, 261 - 9)).tobytes() for state in
@@ -385,6 +438,33 @@ def test_the_guard_in_the_band_and_on_the_rows() -> None:
     assert any(run["text"] == "SESSION 95% · WEEKLY 90%" for run in seen)
 
 
+# What the hold's plate says in each language: the session's hold and the weekly one.
+HOLDS = {"en": ("HOLD 2H 14M", "HOLD 2D 3H"), "fr": ("ATTENTE", "ATTENTE"), "es": ("ESPERA", "ESPERA 2D 3H"),
+         "tr": ("MOLA", "MOLA 2G 3SA")}
+
+
+@pytest.mark.parametrize("language", sorted(HOLDS))
+def test_the_hold_plate_keeps_to_the_guard_cell_as_the_approved_band_lays_it_out(language: str) -> None:
+    """overseer.css sets the plate 4 px into the GUARD cell's left padding (margin -4px, padding 0 4px) and the cell's content
+    is 76 px (201 to 277): the approved figure lays HOLD 2H 14M out from x 197 to 274.1. So the plate holds 80 px, its words 72
+    (DESIGN_NOTES.md 3.11's 79.7 is the same room, measured by Pillow; its 77.2, 95.5 and 89.8 are plates, padding and all). The
+    letter-spacing goes, then the countdown, as the design drops it for French and Spanish; a countdown that fits stays."""
+    locale = i18n.Locale(setting="system", language=language, system="en", format=language, clock=24, offered=("en",))
+    alert, ink = rgb("alert"), rgb("plate_ink")
+    for state, said in zip(("guard_hold_session", "guard_hold_weekly"), HOLDS[language]):
+        shown = model(state) if language == "en" else dump.sample_model(state, locale=locale)
+        with runs() as seen:
+            image = widget(shown)
+        held = [run for run in seen if run["color"] == ink and run["x"] == 201]
+        assert [run["text"] for run in held] == [said], (state, held)
+        width = Board(1, 1, 1.0, look.faces_of(THEME, THEME.variant("pip"))).width_of(said, held[0]["type"])
+        assert width + 2 * look.HOLD_PAD <= look.HOLD_ROOM + 1e-6
+        row = image.height - 27 - 5 - 31 + 16                                           # the plate's top row
+        plate = [x for x in range(180, 300) if image.getpixel((x, row))[:3] == alert]
+        assert plate[0] == 197 and plate[-1] < 277 and len(plate) == plate[-1] - 196, (state, plate[0], plate[-1])
+    assert look.HOLD_ROOM == 80 and look.HOLD_PAD == 4
+
+
 # ── The hover card (9) ────────────────────────────────────────────────────────
 
 def test_the_card_has_the_exact_percent_the_reset_and_the_pace_on_every_row() -> None:
@@ -407,16 +487,76 @@ def test_the_card_ignores_the_options_and_has_no_pointer_response() -> None:
 
 # ── The pointer, the strip and the tray ───────────────────────────────────────
 
-def test_the_metal_brightens_in_two_steps_and_the_screens_do_not_change() -> None:
-    base = widget("normal3", scale=1.5)
-    play = SKIN.hover_frames(base, SURFACE_FLOATING, 1.5, RenderOptions())
-    assert isinstance(play, HoverPlay) and play.hold and len(play.frames) == 2 and play.leave == play.frames[:1]
-    frame = case.widget_frame(300, 261, 1.5)
-    box = frame.screens["main"]
-    inner = (box.x0 + 12, box.y0 + 12, box.x1 - 12, box.y1 - 12)
+def _mean(image: Image.Image, box: case.Box) -> float:
+    return sum(sum(pixel[:3]) for pixel in image.crop(box.xy).getdata()) / (box.size[0] * box.size[1])
+
+
+@pytest.mark.parametrize("clear", (False, True))
+@pytest.mark.parametrize(("variant", "state"), (("pip", "normal3"), ("pip", "stale3"), ("boy", "normal3"), ("boy", "stale3")))
+def test_the_screens_brighten_in_two_steps_and_the_metal_does_not(variant: str, state: str, clear: bool) -> None:
+    """The style guide (7): while the pointer is on the widget its screens brighten, the main screen and PEAK, in two frames 60 ms
+    apart (over 120 ms), the last held while the pointer stays and the first played on the way out; each plateau rises 10 % and
+    its words one step. Not a px outside the screens changes: the metal, the lamp and the label stay. With the metal gone
+    (transparent_bg) the screens still brighten, so the play is never a still frame."""
+    opts = RenderOptions(transparent_bg=clear)
+    base = widget(state, variant, 1.5, transparent_bg=clear)
+    play = SKIN.hover_frames(base, SURFACE_FLOATING, 1.5, opts)
+    assert isinstance(play, HoverPlay) and play.hold and play.delays_ms == (60, 0)
+    assert play.leave == play.frames[:1] and play.leave_ms == 60
+    frame = case.widget_frame(300, round(base.height / 1.5), 1.5)
+    screens = Image.new("L", base.size, 255)
+    for box in frame.screens.values():
+        screens.paste(0, box.xy)
+    before = {name: _mean(base, box) for name, box in frame.screens.items()}
     for step in play.frames:
-        assert step.size == base.size and step.crop(inner).tobytes() == base.crop(inner).tobytes()
-        assert step.getpixel((3, 200))[:3] != base.getpixel((3, 200))[:3]
+        assert step.size == base.size
+        assert ImageChops.multiply(ImageChops.difference(step, base).convert("L"), screens).getbbox() is None
+        now = {name: _mean(step, box) for name, box in frame.screens.items()}
+        assert all(now[name] > before[name] for name in before), (now, before)
+        before = now
+
+
+def test_at_the_full_step_the_words_are_one_step_up_and_the_plateau_ten_percent() -> None:
+    """Pip's text_dim (the reset) takes text's colour and text (the percent) text_bright's; Boy's text_dim and text are one
+    colour, so both take text_bright; text_bright (PEAK) stays. The old words of a screen that is not live are laid whole. The
+    plateau's colour is 1.1 times its own."""
+    for variant in ("pip", "boy"):
+        base = widget("normal3", variant)
+        with runs() as seen:
+            SKIN.hover_frames(base, SURFACE_FLOATING, 1.0, RenderOptions())
+        colours = {run["text"]: run["color"] for run in seen[len(seen) // 2:]}          # the second frame's words
+        assert colours["13"] == rgb("text_bright", variant) and colours["PEAK 13%"] == rgb("text_bright", variant)
+        assert colours["RST 7:39 PM"] == (rgb("text", variant) if variant == "pip" else rgb("text_bright", variant))
+    pal = look.palette_of(THEME, THEME.variant("pip"))
+    assert look.risen(pal.screen_plateau, 1.0)[:3] == tuple(min(255, math.floor(v * 1.1 + 0.5)) for v in pal.screen_plateau[:3])
+    assert look.fade_of(True, 0.0) == look.FADE and look.fade_of(True, 1.0) == 1.0 and look.fade_of(False, 0.5) == 1.0
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_every_word_keeps_its_floor_while_the_screens_brighten(variant: str) -> None:
+    """At each step of the response every word role, moved up its step, keeps 4.5:1 on its screen's brightest point risen with
+    the plateau (screen_hi, which bounds the drawn texture's); and the old words, laid at the step's fade over the grey screen's
+    brightest point risen too (#404141, DESIGN_NOTES.md 3.7), keep it as well."""
+    pal = look.palette_of(THEME, THEME.variant(variant))
+
+    def hexed(color: Any) -> str:
+        return "#%02x%02x%02x" % tuple(color[:3])
+    for hover in (0.0, *look.HOVER_STEPS):
+        tones = look.Tones.of(pal, False, hover)
+        high = hexed(look.risen(pal.screen_hi, hover))
+        for role in ("text", "text_bright", "text_dim"):
+            assert colour.contrast_ratio(hexed(getattr(tones, role)), high) >= 4.5, (hover, role)
+        grey = look.risen((0x40, 0x41, 0x41, 255), hover)
+        fade = look.fade_of(True, hover)
+        laid = tuple(math.floor(g + (s - g) * fade + 0.5) for g, s in zip(grey[:3], pal.stale[:3]))
+        assert colour.contrast_ratio(hexed(laid), hexed(grey)) >= 4.5, (hover, laid)
+
+
+def test_reduce_motion_never_plays() -> None:
+    """The widgets never start a response under reduce_motion; the skin answers none either."""
+    base = widget("normal3")
+    assert SKIN.hover_frames(base, SURFACE_FLOATING, 1.0, RenderOptions(reduce_motion=True)) is None
+    assert SKIN.hover_frames(widget("normal3", reduce_motion=True), SURFACE_FLOATING, 1.0, None) is None
 
 
 def test_the_strip_and_the_tray_are_nostromos_until_78() -> None:
@@ -447,6 +587,43 @@ def test_a_draft_language_draws_its_own_words(language: str, stale: str) -> None
     locale = i18n.Locale(setting="system", language=language, system="en", format=language, clock=24, offered=("en",))
     drawn = words(lambda: widget(dump.sample_model("stale3", locale=locale)))
     assert stale in drawn and "STALE" not in drawn
+
+
+# ── Colours ───────────────────────────────────────────────────────────────────
+
+# case.py's greys: the approved frame builder's own, line for line (test_the_case_is_the_approved_frame_pixel_for_pixel), two of
+# them the chrome tokens (test_the_cases_two_shared_greys_are_the_chrome_tokens). Nothing else in the skin writes a colour.
+CASE_GREYS = {(10, 9, 8), (239, 239, 235), (16, 14, 12), (139, 137, 131), (124, 122, 117), (110, 108, 104), (27, 25, 23),
+              (52, 51, 49), (84, 72, 54), (36, 31, 27), (144, 142, 136), (160, 158, 150), (18, 16, 14)}
+_DRAWS = {"paste", "new", "block", "rule", "polygon", "polygons", "disc", "text", "ellipse", "rectangle", "line", "point"}
+
+
+def _colour_literals(path: Path) -> list[Any]:
+    """The colours a module writes out: a hex colour anywhere in it, and a tuple of three or four ints (0 to 255) given a Color
+    annotation or handed to a drawing call (Pillow's, or the Board's)."""
+    source = path.read_text(encoding="utf-8")
+    found: list[Any] = re.findall(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\b|#[0-9a-fA-F]{3}\b", source)
+
+    def colour_of(node: Any) -> tuple[int, ...] | None:
+        if isinstance(node, ast.Tuple) and len(node.elts) in (3, 4) and all(
+                isinstance(e, ast.Constant) and type(e.value) is int and 0 <= e.value <= 255 for e in node.elts):
+            return tuple(e.value for e in node.elts)
+        return None
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.AnnAssign) and node.value is not None and "Color" in ast.unparse(node.annotation):
+            found += [value for value in (colour_of(node.value),) if value]
+        elif isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) in _DRAWS:
+            found += [value for value in map(colour_of, [*node.args, *(k.value for k in node.keywords)]) if value]
+    return found
+
+
+def test_the_skin_writes_no_colour_but_the_cases_greys() -> None:
+    """Every colour comes from the variant's tokens (palette_of): look.py, screen.py, words.py and the package write none. case.py
+    keeps the approved frame's greys, and only those."""
+    folder = Path(look.__file__).parent
+    for name in ("look.py", "screen.py", "words.py", "__init__.py"):
+        assert _colour_literals(folder / name) == [], name
+    assert set(_colour_literals(folder / "case.py")) == CASE_GREYS
 
 
 # ── Speed ─────────────────────────────────────────────────────────────────────

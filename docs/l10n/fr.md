@@ -209,7 +209,7 @@ Some boxes cannot hold the natural French word, and the widget is built to give 
 - **The night_city hold chip in fr-FR.** The narrow minute after `ATTENTE` (`23H 59MIN`) needs 99.8 px of 93.4, so the chip gives way to `ATTENTE` alone; beside English-width figures (fr-CA's `23H 59M`, 89.1 px) it fits. Not taken: `ARRÊT`.
 - **The nostromo header's age.** Beside French's longest state words (`Ancien relevé`, `Sans porteuse`, `Avertissement`, 13 letters where English's longest is `LAST KNOWN`) the header leaves its age out at every age: a reviewer question. Shorter state words were not taken.
 - **Federation's hold countdown in fr-FR.** The narrow minute after `ATTENTE` (`ATTENTE 23H 59MIN`) needs 89.4 px of 82 beside the widest end cap, so the title block gives up the minutes (`ATTENTE 23H`), then the time; the hover card shows it whole. Not taken: `ARRÊT`.
-- **Overseer's hold in its band** (#77). `ATTENTE` and the countdown (`ATTENTE 23H 59MIN`, `ATTENTE 6J 23H`) need up to 98.7 px of the GUARD cell's 78, so the plate first sets its letters closer, then says `ATTENTE` alone, as the design has it for French (Chris accepted, #74); the hover card says when work resumes. Not taken: `ARRÊT`.
+- **Overseer's hold in its band** (#77). `ATTENTE` and the countdown (`ATTENTE 23H 59MIN`, `ATTENTE 6J 23H`) need up to 98.7 px of the 72 the GUARD cell's plate leaves its words (the plate holds 80), so the plate first sets its letters closer, then says `ATTENTE` alone, as the design has it for French (Chris accepted, #74); the hover card says when work resumes. Not taken: `ARRÊT`.
 
 ## Questions for the reviewer
 

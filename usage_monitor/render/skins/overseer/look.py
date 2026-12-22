@@ -10,6 +10,8 @@ A surface is drawn in the recipe's order (3.2):
        link is not live (3.7) so the texture shows through
     5. the printed label, with the frame's wear
 
+While the pointer is on the widget it is drawn again with its screens brighter (HOVER_RISE): the metal, the lamp and the label stay.
+
 Numbers are logical px from the surface's top left corner, as the recipe gives them; a row's ``top`` is its own top. Every level
 and upright edge lands on whole device px (common.Board); the words sit on the baselines Chromium gives the approved figures'
 CSS line boxes (_baseline). Colours come from the variant's tokens alone (Palette, Tones).
@@ -121,10 +123,12 @@ class Tones:
     plate_ink: Color
 
     @classmethod
-    def of(cls, pal: Palette, old: bool) -> Tones:
+    def of(cls, pal: Palette, old: bool, hover: float = 0.0) -> Tones:
+        """``hover``: how far the pointer's response has gone (HOVER_STEPS); a live screen's text is that far up its step."""
         if not old:
-            return cls(pal.text, pal.text_bright, pal.text_dim, pal.accent, pal.ok, pal.warn, pal.alert, pal.border, pal.border_dim,
-                       pal.track, pal.plate_ink)
+            text_dim, text, text_bright = _text_step(pal, hover)
+            return cls(text, text_bright, text_dim, pal.accent, pal.ok, pal.warn, pal.alert, pal.border, pal.border_dim, pal.track,
+                       pal.plate_ink)
         grey = pal.stale
         return cls(grey, grey, grey, grey, grey, grey, grey, grey, _into_black(grey, 0.55), _into_black(grey, 0.12), pal.plate_ink)
 
@@ -137,9 +141,45 @@ def _into_black(color: Color, part: float) -> Color:
     return (math.floor(color[0] * part + 0.5), math.floor(color[1] * part + 0.5), math.floor(color[2] * part + 0.5), 255)
 
 
+def _toward(color: Color, other: Color, part: float) -> Color:
+    """``color`` moved ``part`` of the way to ``other``, channel by channel."""
+    return tuple(math.floor(a + (b - a) * part + 0.5) for a, b in zip(color[:3], other[:3])) + (255,)  # type: ignore[return-value]
+
+
 FADE = 0.75                     # what is on a screen that is not live is laid over it at this opacity (3.7)
 HELD = 0.5                      # a live or paused lamp while the guard holds (3.8)
 LAMP_TONE = {SEVERITY_WARNING: "warn", SEVERITY_CRITICAL: "alert"}
+
+# The pointer on the widget (the style guide, 7): the screens brighten, the metal does not. Each screen's plateau rises 10 %
+# (its colour times 1.1, the texture with it), and its words one step: a live screen's text_dim, text and text_bright each move
+# to the next brighter colour of that ladder (text_dim to text, or to text_bright where the two are one colour; text to
+# text_bright; text_bright stays), and the words of a screen that is not live, laid at FADE, are laid whole. HOVER_STEPS are how
+# far each frame has gone, HOVER_STEP_MS apart: two frames over 120 ms, the last held while the pointer stays. Every word keeps
+# 4.5:1 on its screen's risen brightest point (test_skin_overseer.py).
+HOVER_RISE = 0.10
+HOVER_STEPS = (0.5, 1.0)
+HOVER_STEP_MS = 60
+
+
+def _text_step(pal: Palette, hover: float) -> tuple[Color, Color, Color]:
+    """text_dim, text and text_bright, each ``hover`` of the way to the next brighter colour of that ladder (HOVER_RISE's note)."""
+    ladder = (pal.text_dim, pal.text, pal.text_bright)
+    if not hover:
+        return ladder
+    up = [next((higher for higher in ladder[index + 1:] if higher[:3] != tone[:3]), tone) for index, tone in enumerate(ladder)]
+    return _toward(ladder[0], up[0], hover), _toward(ladder[1], up[1], hover), _toward(ladder[2], up[2], hover)
+
+
+def risen(plateau: Color, hover: float) -> Color:
+    """A screen's plateau ``hover`` of the way up its rise (HOVER_RISE)."""
+    lift = 1 + HOVER_RISE * hover
+    return tuple(min(255, math.floor(v * lift + 0.5)) for v in plateau[:3]) + (255,)  # type: ignore[return-value]
+
+
+def fade_of(old: bool, hover: float) -> float:
+    """The opacity a screen's contents are laid at: FADE while the link is not live, rising to whole with the pointer's
+    response; whole while it is."""
+    return FADE + (1 - FADE) * hover if old else 1.0
 
 
 # ── The Ask ───────────────────────────────────────────────────────────────────
@@ -152,14 +192,10 @@ class Ask:
     faces: Mapping[int, engine.Face]
     scale: float
     opts: RenderOptions = RenderOptions()
-    lift: float = 0.0                   # how much brighter the metal is while the pointer is on it (HOVER_LIFTS)
+    hover: float = 0.0                  # how far the pointer's response has gone: 0 none, 1 all of it (HOVER_STEPS)
 
     def board(self, width: float, height: float) -> Board:
         return Board(width, height, self.scale, self.faces)
-
-
-HOVER_LIFTS = (0.08, 0.16)              # the metal brightens toward chrome.frame_hi in two steps while the pointer stays
-HOVER_STEP_MS = 60
 
 
 # ── Sizes (DESIGN_NOTES.md 2, 8, 9) ───────────────────────────────────────────
@@ -178,6 +214,11 @@ LEGEND_H, LEGEND_GAP = 12, 4
 BAND_H, BAND_IN, BAND_LIFT, BAND_RADIUS = 31, 6, 5, 5
 GAP = 8                                 # between a row's label or plate line and its percent
 MESSAGE_ROOM = TEXT_W - 2 * (BRACKET + MSG_PAD)     # 252
+# The guard's HOLD plate in the band's GUARD cell (overseer.css .w-guard.is-holding: margin-left -4px, padding 0 4px): it takes
+# HOLD_PAD of the cell's left padding and ends at the cell's content edge, so the plate has the cell's 76 and 4, HOLD_ROOM (3.11's
+# 79.7, which is Pillow's 75.7 and 4; the approved figures lay the cell out at 76), and its words that less its own padding, 72.
+HOLD_PAD = 4
+HOLD_ROOM = (TEXT_W - 2 - 38) / 3 + HOLD_PAD       # 80
 
 
 def message_lines(says: Says, ruler: Board) -> tuple[str, ...]:
@@ -564,12 +605,12 @@ def _band(board: Board, ask: Ask, tones: Tones, bottom: float) -> None:
     if view.holding:
         options = [(view.holds[0], HOLD), (view.holds[0], HOLD.at(tracking=0.0)), (view.holds[-1], HOLD),
                    (view.holds[-1], HOLD.at(tracking=0.0))]
-        room = right - left + 4
-        text, type_ = next(((text, type_) for text, type_ in options if board.fits(text, type_, room - 4)), options[-1])
-        text = board.cut(text, type_, room - 4)
+        room = right - left - HOLD_PAD          # HOLD_ROOM less the plate's padding at each side: 72 for its words
+        text, type_ = next(((text, type_) for text, type_ in options if board.fits(text, type_, room)), options[-1])
+        text = board.cut(text, type_, room)
         type_, base = board.seat(text, type_, value_base, top + 16, top + 29)
         width = board.width_of(text, type_)
-        board.block(left - 4, top + 16, left + width + 4, top + 29, tones.alert)
+        board.block(left - HOLD_PAD, top + 16, left + width + HOLD_PAD, top + 29, tones.alert)
         board.text(text, left, base, type_, tones.plate_ink)
     else:
         value = ask.says.armed if view.armed else ask.says.plan
@@ -580,7 +621,7 @@ def _band(board: Board, ask: Ask, tones: Tones, bottom: float) -> None:
 def _main(board: Board, ask: Ask, form: _Form, height: float) -> None:
     """What the main screen shows: the message, the rows, the hover card's guard lines and legend, the band."""
     says, view = ask.says, ask.says.view
-    tones = Tones.of(ask.pal, view.old)
+    tones = Tones.of(ask.pal, view.old, ask.hover)
     lines = message_lines(says, board)
     top = form.screen_top + PAD_TOP
     if lines:
@@ -613,7 +654,7 @@ def _main(board: Board, ask: Ask, form: _Form, height: float) -> None:
 def _peak(board: Board, ask: Ask) -> None:
     """The small screen: the needle gauge and the highest reading (8)."""
     says = ask.says
-    tones = Tones.of(ask.pal, says.view.old)
+    tones = Tones.of(ask.pal, says.view.old, ask.hover)
     ghost = says.worst == SEVERITY_CRITICAL and not says.view.old       # the trefoil means critical and nothing else
     gauge(board, 178, 13, 34, 24, tones, says.peak_percent, ghost, ask.pal)
     text, type_ = board.fit(288 - 6 - 216, (says.peak,), (PEAK, PEAK.at(tracking=0.0)))
@@ -629,10 +670,16 @@ def lamp_tone(says: Says) -> str | None:
     return LAMP_TONE[plate] if plate and says.view.lamp in (LAMP_LIVE, LAMP_PAUSED) else None
 
 
+LAMP_BAR = (2, 4, 7, 6)                 # the offline bar in the 8 px hole, as Chromium sets the recipe's (1.5, 4.25)..(6.5, 5.75)
+
+
 def _lamp_mask(kind: str, side: int, k: float) -> Image.Image:
     """The lamp's shape in its hole of ``side`` device px: lit 1 px inside it (7). live a disc; paused the disc with a 2 px gap
-    down its middle; offline the 1.5 px ring with a bar across its lower half; limited a 1 px ring, its lower half lit; stale,
-    no sign-in and loading the 1.5 px ring."""
+    down its middle; limited a ring, its lower half lit; stale, no sign-in and loading the ring; offline the ring with a bar across
+    its lower half. As the approved figures draw them: Chromium sets the recipe's 1.5 px ring at 1 px (it floors a border to
+    whole px) and snaps the bar to whole px, LAMP_BAR. Here the ring is that px on the device's grid, as every hairline
+    (Board.hair: 1, 1, 2 and 2 device px at 100, 125, 150 and 200 %), and the bar's edges land on whole device px (2 rows at
+    100 %, 4 at 200 %)."""
     big = 8
     n = side * big
     mask = Image.new("L", (n, n), 0)
@@ -645,7 +692,7 @@ def _lamp_mask(kind: str, side: int, k: float) -> Image.Image:
             mid = n / 2
             draw.rectangle((mid - 1 * k * big, 0, mid + 1 * k * big - 1, n), fill=0)
     else:
-        ring = (1.0 if kind == LAMP_LIMITED else 1.5) * k * big
+        ring = max(1, math.floor(k + 0.5)) * big
         draw.ellipse(box, fill=255)
         draw.ellipse((box[0] + ring, box[1] + ring, box[2] - ring, box[3] - ring), fill=0)
         if kind == LAMP_LIMITED:
@@ -654,7 +701,8 @@ def _lamp_mask(kind: str, side: int, k: float) -> Image.Image:
             ImageDraw.Draw(half).rectangle((0, 0, n, n / 2 - 1), fill=0)
             mask = ImageChops.lighter(mask, half)
         elif kind == LAMP_OFFLINE:
-            ImageDraw.Draw(mask).rectangle((1.5 * k * big, 4.25 * k * big, n - 1.5 * k * big - 1, 5.75 * k * big - 1), fill=255)
+            x0, y0, x1, y1 = (math.floor(v * k + 0.5) * big for v in LAMP_BAR)
+            draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=255)
     return mask.reduce(big)
 
 
@@ -736,12 +784,12 @@ def _print(image: Image.Image, frame: case.Frame, ask: Ask, size: float, room: f
 # ── Putting a surface together ───────────────────────────────────────────────
 
 def _texture(image: Image.Image, box: case.Box, ask: Ask, pitch: float, clear: bool) -> None:
-    """A screen's plain textured rectangle, 1 px under the metal on every side (3.2). With the metal gone, rounded and in a 3 px
-    lip of the bezel (3.10)."""
+    """A screen's plain textured rectangle, 1 px under the metal on every side (3.2), its plateau risen as far as the pointer's
+    response has gone. With the metal gone, rounded and in a 3 px lip of the bezel (3.10)."""
     k = ask.scale
     bleed = max(1, math.floor(k + 0.5))
     x0, y0, x1, y1 = box.x0 - bleed, box.y0 - bleed, box.x1 + bleed, box.y1 + bleed
-    plateau = screen.stale_plateau(ask.pal.stale) if ask.says.view.old else ask.pal.screen_plateau
+    plateau = risen(screen.stale_plateau(ask.pal.stale) if ask.says.view.old else ask.pal.screen_plateau, ask.hover)
     tile = screen.screen(x1 - x0, y1 - y0, screen.FADE * (box.y1 - box.y0), pitch * k, plateau, ask.opts.text_fx)
     if not clear:
         image.paste(tile, (x0, y0))
@@ -753,23 +801,14 @@ def _texture(image: Image.Image, box: case.Box, ask: Ask, pitch: float, clear: b
     image.paste(ask.pal.bezel[:3], (box.x0 - lip, box.y0 - lip), outer)
 
 
-@functools.lru_cache(maxsize=16)
-def _lit_metal(frame: case.Frame, toward: Color, lift: float) -> Image.Image:
-    """The metal brighter while the pointer is on it: its colour moved ``lift`` of the way to ``toward``, its shape kept."""
-    metal = frame.image
-    lit = Image.blend(metal.convert("RGB"), Image.new("RGB", metal.size, toward[:3]), lift).convert("RGBA")
-    lit.putalpha(metal.getchannel("A"))
-    return lit
-
-
-def _lay_contents(image: Image.Image, contents: Image.Image, frame: case.Frame, names: Sequence[str], old: bool) -> None:
-    """What the screens show, clipped to their holes, at FADE while the link is not live."""
+def _lay_contents(image: Image.Image, contents: Image.Image, frame: case.Frame, names: Sequence[str], fade: float) -> None:
+    """What the screens show, clipped to their holes, at ``fade`` (fade_of: FADE while the link is not live)."""
     for name in names:
         box = frame.screens[name]
         part = contents.crop(box.xy)
         alpha = ImageChops.multiply(part.getchannel("A"), case.rounded(*box.size, box.radius))
-        if old:
-            alpha = alpha.point([math.floor(v * FADE + 0.5) for v in range(256)])
+        if fade < 1:
+            alpha = alpha.point([math.floor(v * fade + 0.5) for v in range(256)])
         part.putalpha(alpha)
         image.alpha_composite(part, (box.x0, box.y0))
 
@@ -788,12 +827,12 @@ def floating(ask: Ask) -> Image.Image:
     for name, pitch in (("peak", 2), ("main", 3)):
         _texture(image, frame.screens[name], ask, pitch, clear)
     if not clear:
-        image.alpha_composite(_lit_metal(frame, ask.pal.frame_hi, ask.lift) if ask.lift else frame.image)
+        image.alpha_composite(frame.image)
     _lamp(image, frame, ask)
     board = ask.board(width, height)
     _peak(board, ask)
     _main(board, ask, WIDGET, height)
-    _lay_contents(image, board.image, frame, ("peak", "main"), says.view.old)
+    _lay_contents(image, board.image, frame, ("peak", "main"), fade_of(says.view.old, ask.hover))
     room = (frame.label.x1 - frame.label.x0) / ask.scale if frame.label else 103
     _print(image, frame, ask, PRINT_SIZE, room, WIDGET_LABEL, (0, 0), clear)
     return image
@@ -801,7 +840,7 @@ def floating(ask: Ask) -> Image.Image:
 
 def card(ask: Ask) -> Image.Image:
     """The hover card: 300 x (100 + 59 per row), plus a message and the guard's lines (9). It ignores the options."""
-    ask = replace(ask, opts=RenderOptions(), lift=0.0)
+    ask = replace(ask, opts=RenderOptions(), hover=0.0)
     width, height = card_size(ask.says)
     frame = case.hover_frame(WIDTH, int(height), ask.scale)
     image = Image.new("RGBA", frame.size, engine.TRANSPARENT)
@@ -810,10 +849,11 @@ def card(ask: Ask) -> Image.Image:
     _lamp(image, frame, ask)
     board = ask.board(width, height)
     _main(board, ask, CARD, height)
-    _lay_contents(image, board.image, frame, ("main",), ask.says.view.old)
+    _lay_contents(image, board.image, frame, ("main",), fade_of(ask.says.view.old, 0.0))
     _print(image, frame, ask, CARD_PRINT_SIZE, 162, CARD_LABEL, (80, 12), False)
     return image
 
 
-__all__ = ["Ask", "CARD", "FACE_ROLES", "HOVER_LIFTS", "HOVER_STEP_MS", "Tones", "WIDGET", "card", "card_size", "faces_of", "floating",
-           "gauge", "guard_lines", "lamp_tone", "label_text", "message_lines", "palette_of", "print_fit", "trefoil", "widget_size"]
+__all__ = ["Ask", "CARD", "FACE_ROLES", "HOLD_PAD", "HOLD_ROOM", "HOVER_RISE", "HOVER_STEPS", "HOVER_STEP_MS", "LAMP_BAR", "Tones",
+           "WIDGET", "card", "card_size", "fade_of", "faces_of", "floating", "gauge", "guard_lines", "lamp_tone", "label_text",
+           "message_lines", "palette_of", "print_fit", "risen", "trefoil", "widget_size"]

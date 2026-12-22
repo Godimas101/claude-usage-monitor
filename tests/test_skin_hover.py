@@ -595,9 +595,11 @@ def test_the_shadow_margin_may_hang_over_the_screen_edge_but_the_card_may_not():
 @pytest.mark.parametrize("kind", ["floating", "taskbar"])
 @pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_the_tooltip_stands_a_set_gap_off_the_widget_whatever_the_theme(theme_id, kind, dpi):
-    """Where the screen has the room. Overseer's widget and card are the tallest pair (261 and 277 px with three rows, #77): on
-    this 1080 px screen at 200 % they are taller together than the work area, so the card stays inside it, over the widget,
-    as tooltip_origin keeps every card (DESIGN_NOTES.md 2; an open point for Chris)."""
+    """Where the screen has the room. Where it has not, tooltip_origin keeps the card inside the work area, over the widget.
+    Overseer's widget and card are the tallest pair (261 and 277 px with three rows, #77). On a 1920 x 1080 screen they are
+    taller together than the work area, so the card covers the widget: at 200 % with three rows or more, at 175 % with three
+    rows on a hold or with four, at 150 % with four rows on a hold. Starbase's Republic and Dominion overlap the same way; this
+    test draws each theme's default variant only. It is an open point for Chris."""
     rig = Rig(kind, theme_id, dpi=dpi)
     rig.widget.show_tooltip()
     assert rig.tooltip.visible

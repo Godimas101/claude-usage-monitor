@@ -296,8 +296,8 @@ Night City's strip names the state in text on its plate, so it is unchanged. Gat
 ring) and `no_credentials` like `stale`, which is what the lamp kinds say. Starbase's four looks each have a lamp of their own
 (the drawing recipe's section 2.7: Federation's end cap whole, barred, cut, hollow or bitten; Empire's six triangles; Republic's
 key; Dominion's spine on the strip and the tray). Overseer's widget and hover card light a lamp in the case's 8 px hole
-(DESIGN_NOTES.md 3.7): live a disc, paused the disc with a 2 px gap, stale and loading a 1.5 px ring, offline the ring with a bar,
-limited a 1 px ring with its lower half lit; its strip and tray are Nostromo's until #78. Over a critical reading Dominion's paused icon differs from its live one in
+(DESIGN_NOTES.md 3.7): live a disc, paused the disc with a 2 px gap, stale and loading a ring, offline the ring with a bar,
+limited the ring with its lower half lit (the ring as the approved figures draw the recipe's 1.5 px: 1 px, on whole device px); its strip and tray are Nostromo's until #78. Over a critical reading Dominion's paused icon differs from its live one in
 the gap in its slot alone, 8 to 24 px, as approved; `tests/test_skin_starbase.py` holds every other pair to the margin above
 at any reading, 100 % too.
 
@@ -1931,8 +1931,8 @@ with `skin="overseer"`), and `look.py` draws the widget (300 x 126 + 45 per row,
 shows on a board of its own (laid at 0.75 over a grey screen while the link is not live), and the printed label with the frame's
 wear. Every lamp lights in its reading's plate colour and dims to half while the guard holds. The case has no clear margin
 (`content_insets` is none). transparent_bg leaves the metal out and keeps each screen in a 3 px bezel lip, the lamp in a dark
-housing and the label on a dark backing; reduce_motion changes no frame: nothing moves. The pointer brightens the metal in two
-steps. Its strip and tray icon are Nostromo's, in its colours, until #78. `tests/test_skin_overseer.py` holds it, and the shared
+housing and the label on a dark backing; reduce_motion changes no frame: nothing moves. The pointer brightens the screens, not the
+metal (`look.HOVER_RISE`): each plateau rises 10 % and its words one step, in two frames 60 ms apart, held; never under reduce_motion. Its strip and tray icon are Nostromo's, in its colours, until #78. `tests/test_skin_overseer.py` holds it, and the shared
 suites ask it as they find it in `SKIN_CLASSES` (its boxes are in `tests/overseer_boxes.py`).
 
 **A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its

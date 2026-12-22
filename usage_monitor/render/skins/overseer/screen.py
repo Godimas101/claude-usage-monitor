@@ -54,7 +54,7 @@ def hash_u(x: int, y: int, seed: int) -> float:
 
 
 def stale_plateau(stale: Color) -> Color:
-    """The plateau of a screen that is not live: the stale grey 18 % into black (#252626 for #cfd1d3)."""
+    """The plateau of a screen that is not live: the stale grey 18 % into black (37, 38, 38 for the five's grey)."""
     return (round(stale[0] * STALE_DEPTH), round(stale[1] * STALE_DEPTH), round(stale[2] * STALE_DEPTH), 255)
 
 

@@ -11,8 +11,8 @@ The recipe is design/mockups/overseer/DESIGN_NOTES.md, which Chris approved on 2
 The variants differ in colour alone, so the five share one look and one size. The taskbar strip and the tray icon are not drawn
 here yet (#78): they are Nostromo's, in Overseer's colours, as a theme without a skin of its own is drawn.
 
-A frame carries what it was drawn from in ``Image.info`` (ASKED): the hover frames are the same drawing asked for again with a
-brighter metal, so they cover what it covered. A picture that does not carry it was drawn by Nostromo's skin (the strip), so it
+A frame carries what it was drawn from in ``Image.info`` (ASKED): the hover frames are the same drawing asked for again with
+brighter screens, so they cover what it covered. A picture that does not carry it was drawn by Nostromo's skin (the strip), so it
 gets Nostromo's response.
 """
 from __future__ import annotations
@@ -69,14 +69,18 @@ class OverseerSkin:
 
     def hover_frames(self, frame: Image.Image, surface: str, scale: float,
                      opts: RenderOptions | Mapping[str, Any] | None = None) -> HoverPlay | None:
-        """The metal brightens in two steps while the pointer is on the widget, stays so, and goes back by the first step. Nothing
-        moves and nothing on the screens changes. The hover card has no response; the strip has Nostromo's."""
+        """The screens brighten in two steps while the pointer is on the widget (look.HOVER_RISE: each plateau 10 % up, its words
+        one step), stay so, and go back by the first step; the metal, the lamp and the label do not change, and nothing moves. With
+        the metal gone (transparent_bg) the screens still brighten. Never under reduce_motion. The hover card has no response; the
+        strip has Nostromo's."""
         if surface not in (SURFACE_FLOATING, SURFACE_TASKBAR):
             return None
         asked = frame.info.get(ASKED)
         if not isinstance(asked, Ask):
             return get_skin(None).hover_frames(frame, surface, scale, opts)
-        steps = tuple(_drawn(replace(asked, lift=lift)) for lift in look.HOVER_LIFTS)
+        if coerce_options(opts).reduce_motion or asked.opts.reduce_motion:
+            return None
+        steps = tuple(_drawn(replace(asked, hover=hover)) for hover in look.HOVER_STEPS)
         delays = (look.HOVER_STEP_MS,) * (len(steps) - 1) + (0,)
         return HoverPlay(frames=steps, delays_ms=delays, hold=True, leave=steps[:1], leave_ms=look.HOVER_STEP_MS)
 

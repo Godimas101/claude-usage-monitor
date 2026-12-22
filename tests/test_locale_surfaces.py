@@ -403,6 +403,13 @@ def test_the_boxes_sized_for_englishs_figures_draw_their_percents_tight(runs, ta
         assert spaced == "100\u00a0%"
 
 
+# Overseer's cap plate, the one run of it set tight (DESIGN_NOTES.md 3.11): its word in English (english_words stands it in) or in
+# French, and a whole percent. The peak's reading and a share keep the language's space.
+OVERSEER_CAP_PLATE = re.compile("|".join(
+    re.escape(json.loads((i18n.CATALOG_DIR / f"{language}.json").read_text(encoding="utf-8"))["widget.overseer.cap.tag"])
+    .replace(re.escape("{percent}"), r"\d+%") for language in ("en", "fr")))
+
+
 def test_the_skins_numbers_follow_the_locale_where_they_are_drawn(runs, english_words):
     """Caps, guard readings and shares in French: no run of a French frame writes a percent the English way. (English's
     words around them, so Gates' hover badge is found by its "Cap ": english_words.) Starbase sets its readings and its cap
@@ -420,7 +427,7 @@ def test_the_skins_numbers_follow_the_locale_where_they_are_drawn(runs, english_
                     tight_box = (surface == "taskbar" and theme_id != "gates"
                                  or surface == "tooltip" and theme_id == "gates" and run["text"].startswith("Cap ")
                                  or theme_id == "starbase" and re.fullmatch(r"(CAP )?\d+(,\d)?%", run["text"])
-                                 or theme_id == "overseer" and re.fullmatch(r"\w+ \d+%", run["text"]))
+                                 or theme_id == "overseer" and OVERSEER_CAP_PLATE.fullmatch(run["text"]))
                     assert english is None or tight_box, (name, theme_id, variant_id, surface, run["text"])
     held = dump.sample_model("guard_hold_session", locale=fr)
     statement = " ".join(texts(drawn(runs, "nostromo", "tooltip", held)))
