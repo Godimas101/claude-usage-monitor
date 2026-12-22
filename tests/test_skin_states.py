@@ -138,11 +138,13 @@ def test_a_paused_tray_icon_no_longer_reads_as_a_live_one(theme_id):
 
 @pytest.mark.parametrize("theme_id", THEME_IDS)
 def test_a_state_keeps_its_look_whatever_the_numbers_are(theme_id):
-    """The mark belongs to the status: a different percent changes the arc or the cells, not which mark it is."""
+    """The mark belongs to the status: a different percent changes the arc or the cells, not which mark it is. Starbase's
+    variants are four looks, and Overseer's five differ in colour alone, which these pixel counts hang on: every variant of
+    both."""
     low, high = dump.sample_model(OFFLINE), dump.sample_model(OFFLINE)
     high = dataclasses.replace(high, rows=[dataclasses.replace(r, percent=88.0) for r in high.rows])
     skin = get_skin(theme_id)
-    for variant in variants_of(theme_id) if theme_id == "starbase" else [theme_of(theme_id).default_variant]:
+    for variant in variants_of(theme_id) if theme_id in ("starbase", "overseer") else [theme_of(theme_id).default_variant]:
         for size in (16, 24):
             a = skin.render_tray_icon(low, theme_of(theme_id), variant, size)
             b = skin.render_tray_icon(high, theme_of(theme_id), variant, size)

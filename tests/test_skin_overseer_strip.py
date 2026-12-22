@@ -2,14 +2,18 @@
 design/mockups/overseer/DESIGN_NOTES.md sections 10 and 11. The places are the approved figures' (final.html, as the browser lays
 them out and paints them, at 1x and 2x), and the strip is held to what design/mockups/overseer/check.py holds the mockups to: one
 slot box per height and language in every state, what it holds in its middle, the lamp from the one plate rule, the states apart.
-The tray icon is held to the mockup kit's own drawing (kit.tray_icon), pixel for pixel. The shared suites (test_skin_states.py,
-test_skin_hover.py, test_skin_guard.py, the budgets and the frame check) draw the strip and the tray too."""
+The tray icon is held to the mockup kit's own drawing (kit.tray_icon), pixel for pixel, and to the figures section 11 gives for it
+on a dark and a light taskbar. The options on the strip (3.10) and the strip's and the tray's draw times are held here too (#79).
+The shared suites (test_skin_states.py, test_skin_hover.py, test_skin_guard.py, the budgets and the frame check) draw the strip
+and the tray too, and tests/test_skin_overseer.py holds what every surface shares."""
 from __future__ import annotations
 
 import importlib
 import itertools
 import math
+import statistics
 import sys
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -26,6 +30,7 @@ from usage_monitor.render.skins import RenderOptions, get_skin
 from usage_monitor.render.skins.overseer import ASKED, Asked, case, look, strip, tray
 from usage_monitor.render.skins.overseer.words import read
 from usage_monitor.render.skins.starbase.common import Board
+from usage_monitor.themes import colour
 
 REPO = Path(__file__).resolve().parent.parent
 DESIGN = REPO / "design" / "mockups" / "overseer"
@@ -619,3 +624,160 @@ def test_the_tray_draws_in_its_rim_its_plate_its_tone_and_the_tones_unlit_mix_al
             seen = {pixel[:3] for pixel in icon(state, size, variant).getdata() if pixel[3]}
             assert seen <= allowed, (state, size, seen - allowed)
             assert pal["bg"] in seen and (pal["alert"] if critical else case.STEEL_LIT) in seen, (state, size)
+
+
+# ── The options on the strip (3.10) ──────────────────────────────────────────
+
+# The approved places at 100 % (DESIGN_NOTES.md 10.1): the screen's box at each height, from the strip's top left corner.
+SCREEN = {48: (9, 11, 285, 37), 40: (9, 7, 285, 33), 36: (9, 6, 285, 30), 32: (7, 5, 248, 26), 30: (7, 5, 248, 24)}
+OPTION_STATES = ("normal3", "critical", "stale3", "offline", "guard_hold_session", "paused3", "loading")
+
+
+@contextmanager
+def contents() -> Iterator[list[tuple[bytes, float]]]:
+    """What the strip lays over its screen (look._lay_contents), as it was drawn on its board, and the opacity it is laid at."""
+    seen: list[tuple[bytes, float]] = []
+    real = look._lay_contents
+
+    def spy(image: Image.Image, drawn: Image.Image, frame: Any, names: Any, fade: float) -> None:
+        seen.append((drawn.tobytes(), fade))
+        real(image, drawn, frame, names, fade)
+
+    look._lay_contents = spy  # type: ignore[assignment]
+    try:
+        yield seen
+    finally:
+        look._lay_contents = real  # type: ignore[assignment]
+
+
+def _scan_rows(image: Image.Image, x: int, y0: int, y1: int) -> float:
+    """How much the screen's brightness jumps from row to row down a column: the scan lines (6)."""
+    column = [sum(image.getpixel((x, y))[:3]) for y in range(y0, y1)]
+    return sum(abs(a - 2 * b + c) for a, b, c in zip(column, column[1:], column[2:])) / len(column)
+
+
+@pytest.mark.parametrize("scale", (1.0, 2.0))
+@pytest.mark.parametrize("bar", (48, 30))
+def test_text_fx_off_takes_the_strips_grain_and_scan_lines_and_nothing_else(bar: int, scale: float) -> None:
+    """3.10, as on the widget: off, the screen loses its grain and scan lines (recipe T1: the fade at its edges stays), and not a
+    px outside the screen changes (the metal, the lamp); what the screen shows is the same board laid at the same fade. In
+    every state, on both sizes of the strip."""
+    k = int(scale)
+    x0, y0, x1, y1 = (value * k for value in SCREEN[bar])
+    for state in OPTION_STATES:
+        with contents() as on_board:
+            on = bar_of(state, bar, scale)
+        with contents() as off_board:
+            off = bar_of(state, bar, scale, text_fx=False)
+        assert on_board == off_board, state
+        moved = ImageChops.difference(on, off).convert("RGB").getbbox()
+        assert moved is not None and moved[0] >= x0 and moved[2] <= x1, (state, moved)
+        lower = 1 if bar < 36 and k == 2 else 0          # 10.2: at 200 % the 27 and 25 px plates stand half a px lower
+        assert moved[1] >= y0 and moved[3] <= y1 + lower, (state, moved)
+    paused = bar_of("paused3", bar, scale), bar_of("paused3", bar, scale, text_fx=False)       # the slot is empty: bare screen
+    middle = (231 + 24 if bar >= 36 else 195 + 24) * k
+    rows = (SCREEN[bar][1] + 2) * k, (SCREEN[bar][3] - 2) * k
+    assert _scan_rows(paused[0], middle, *rows) > 10 * _scan_rows(paused[1], middle, *rows)
+
+
+@pytest.mark.parametrize("scale", (1.0, 2.0))
+@pytest.mark.parametrize("bar", (48, 30))
+def test_transparent_bg_takes_the_strips_metal_and_leaves_a_lip_a_housing_and_the_screen(bar: int, scale: float) -> None:
+    """3.10 on the strip: the metal goes; the screen keeps a 3 px bezel lip round it, the lamp a bezel housing 2 px round its hole
+    (10.1's places); the screen itself, what it shows, every word and the size stay. reduce_motion changes nothing at all."""
+    k = int(scale)
+    x0, y0, x1, y1 = SCREEN[bar]
+    hole_x = LAMP_HOLE[bar][0]
+    middle = (y0 + y1) // 2 * k
+    for state in OPTION_STATES:
+        solid = bar_of(state, bar, scale)
+        with spied() as seen_solid, contents() as board_solid:
+            bar_of(state, bar, scale)
+        with spied() as seen_clear, contents() as board_clear:
+            clear = bar_of(state, bar, scale, transparent_bg=True)
+        assert clear.size == solid.size and seen_clear["text"] == seen_solid["text"] and board_clear == board_solid, state
+        bezel = rgb("bezel")
+        assert solid.getpixel((2 * k, middle))[3] == 255 and clear.getpixel((2 * k, middle))[3] == 0, state      # the metal
+        for x in (x0 - 1, x0 - 3, x1, x1 + 2, hole_x - 1):                         # the lip at each end; the housing
+            assert clear.getpixel((x * k, middle)) == (*bezel, 255), (state, x)
+        for x in (x0 - 4, x1 + 3, hole_x - 3):                                     # past them, the desktop
+            assert clear.getpixel((x * k, middle))[3] == 0, (state, x)
+        inside = ((x0 + 6) * k, (y0 + 1) * k, (x1 - 6) * k, (y1 - 1) * k)          # the screen, its rounded corners aside
+        assert clear.crop(inside).tobytes() == solid.crop(inside).tobytes(), state
+        assert bar_of(state, bar, scale, reduce_motion=True).tobytes() == solid.tobytes(), state
+
+
+# ── The tray on a dark and a light taskbar (11) ───────────────────────────────
+
+DARK_BAR, LIGHT_BAR = "#202020", "#f3f3f3"
+
+
+def _hexed(rgb_: tuple[int, ...]) -> str:
+    return "#%02x%02x%02x" % tuple(rgb_[:3])
+
+
+def _ratio(a: tuple[int, ...], b: tuple[int, ...] | str) -> float:
+    return colour.contrast_ratio(_hexed(a), b if isinstance(b, str) else _hexed(b))
+
+
+def test_the_tray_reads_on_both_taskbars() -> None:
+    """11: the icon carries its own plate. Its 1 px rim is the strip's steel, 4.66:1 on a dark taskbar and 3.15:1 on a light one,
+    or alert for a critical reading, 12.86:1 on a dark one; on a light one (1.14:1) the dark plate inside it outlines the icon,
+    17.95:1 or more. So every icon, in every colour, state and size, has its rim and that plate px just inside it on each side.
+    Over the five colours and ok, warn, alert and stale the lit bolt stands 3.67 to 5.15:1 off its unlit part, the unlit part
+    2.08 to 3.21:1 off the plate (an empty bolt still shows), the pause bars 7.62 to 16.09:1 on the plate and the hourglass 13.01
+    to 13.32:1: the section's own figures, to the hundredth."""
+    steel = case.STEEL_LIT
+    assert (round(_ratio(steel, DARK_BAR), 2), round(_ratio(steel, LIGHT_BAR), 2)) == (4.66, 3.15)
+    lit, unlit, bars, glass, alert, plate = [], [], [], [], [], []
+    held = replace(model("paused3"), rows=[replace(model("paused3").rows[0], percent=93.0, severity="critical"),
+                                            *model("paused3").rows[1:]])
+    for variant in VARIANTS:
+        pal = {name: rgb(name, variant) for name in ("bg", "ok", "warn", "alert", "stale")}
+        alert.append(_ratio(pal["alert"], DARK_BAR))
+        plate.append(_ratio(pal["bg"], LIGHT_BAR))
+        for tone in ("ok", "warn", "alert", "stale"):
+            mixed = tuple(round(a * 0.4 + b * 0.6) for a, b in zip(pal[tone], pal["bg"]))      # 40 % over bg, as CSS color-mix
+            lit.append(_ratio(pal[tone], mixed))
+            unlit.append(_ratio(mixed, pal["bg"]))
+        bars += [_ratio(pal[tone], pal["bg"]) for tone in ("ok", "warn", "alert")]
+        glass.append(_ratio(pal["stale"], pal["bg"]))
+        for shown in ("normal3", "warning", "critical", "paused3", held, "stale3", "offline3", "rate_limited3", "loading"):
+            critical = shown in ("critical", held)
+            rim = pal["alert"] if critical else steel
+            for size in TRAY_SIZES:
+                image = icon(shown, size, variant)
+                half = size // 2
+                for line in ([image.getpixel((x, half)) for x in range(size)], [image.getpixel((half, y)) for y in range(size)]):
+                    for side in (line, line[::-1]):
+                        first = next(index for index, pixel in enumerate(side) if pixel[3])
+                        assert side[first][:3] == rim and side[first + 1][:3] == pal["bg"], (variant, shown, size)
+    assert round(min(alert), 2) == 12.86 and round(min(plate), 2) == 17.95
+    assert (round(min(lit), 2), round(max(lit), 2), round(min(unlit), 2), round(max(unlit), 2)) == (3.67, 5.15, 2.08, 3.21)
+    assert (round(min(bars), 2), round(max(bars), 2), round(min(glass), 2), round(max(glass), 2)) == (7.62, 16.09, 13.01, 13.32)
+
+
+# ── Speed ─────────────────────────────────────────────────────────────────────
+
+def _readings() -> list[Any]:
+    """normal3 with five session readings: a strip and an icon whose numbers changed."""
+    base = model("normal3")
+    return [replace(base, rows=[replace(base.rows[0], percent=float(p)), *base.rows[1:]]) for p in (38, 41, 47, 52, 58)]
+
+
+def test_a_strip_and_a_tray_icon_are_drawn_fast_enough() -> None:
+    """Loose. On the target machine (2026-12-22, the median of warm draws) the strip takes 0.8 ms at 100 % and 1.4 at 200 %, its
+    first draw at a scale (its own plate and the screen's texture) under 0.09 s; the tray icon 0.5 ms at 16 px, 1.8 at 32 px (the
+    tray at 200 %) and about 7 at 64 px, the largest the tests ask for."""
+    shown = _readings()
+    start = time.perf_counter()
+    bar_of(shown[0], 52, 1.75)
+    assert time.perf_counter() - start < 0.2
+    for draw, bound in ((lambda each: bar_of(each, 48, 1.5), 0.02), (lambda each: icon(each, 32), 0.015),
+                        (lambda each: icon(each, 64), 0.05)):
+        took = []
+        for each in (*shown, *shown):
+            start = time.perf_counter()
+            draw(each)
+            took.append(time.perf_counter() - start)
+        assert statistics.median(took) < bound, (bound, took)

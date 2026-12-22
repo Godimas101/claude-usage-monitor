@@ -262,7 +262,7 @@ times the size (within 0.75 px of what Chromium draws).
 | Band, the LINK value (7) | 75.7; the thumb beside it needs 26 px from the wider of LINK and its word to the divider (14 of ink and 6 each side), so that word may be 56 | NO SIGN-IN 60.8; with the thumb, LINK 26.0 | with the thumb, BAĞLANTI 54.7 (tr), LIAISON 45.2 (fr), EN VIVO 42.7 (es), the catalogs' words | the thumb goes, then tracking .04 to 0. No language needs either: Turkish leaves the thumb 6.67 px each side |
 | Band, the guard's hold | the plate 80, its words 72: the plate takes 4 px of the cell's padding and pads its words 4 px each side (unlike the other rows, the widths here are the whole plate's) | HOLD 2H 14M, plate 77.2 | ATTENTE 2H 14M plate 95.5 (fr), ESPERA 2H 14M plate 89.8 (es), MOLA 2SA 14DK plate 84.5 at tracking 0 (tr) | 1. tracking .04 to 0; 2. the countdown goes: HOLD alone, as the hover card says when it resumes |
 | A row's plate and reset (8) | 212.2: the row less `100%` (47.8) and 8 px | CAP 100% and RST WED 11:59 PM, 173.4 | AVERTISSEMENT and RAZ WED 11:59 PM, 205.4 (fr; the clock in English) | 1. the reset goes, as the hover card always has it; 2. the plate's tracking .06 to 0. The plate never goes |
-| A row's label | 212.2 | FABLE WEEKLY 88.8 | FABLE HEBDOMADAIRE 133.2 (fr) | tracking .08 to 0, then cut with `…` |
+| A row's label | 212.2 | FABLE WEEKLY 88.8 | FABLE HEBDOMADAIRE 133.2 (fr) | 1. the label's shorter forms at full tracking (FABLE 7D, then FABLE; as built in the skin, which tries every form before it tightens); 2. tracking .08 to 0; 3. cut with `…`. No language reaches step 1 |
 | Hover card, pace line (9) | 268, 10 between pace and share | 184.3 | 143.8 (es) | the share goes: the widget shows it |
 | Hover card, the guard's lines (9) | 268 a line | 2 lines | 2 lines (424.1 px in French) | wrap between facts; each line more adds 14 px |
 | Strip keys | the word, in its brackets | 5H 17.8, 7D 17.4 | 7J 15.6, 5S 16.3, 7G 17.6 | nothing: no draft is wider than 5H |
@@ -337,6 +337,9 @@ numbers. Every value comes from an integer hash of (x, y, seed): no random modul
 - **Legibility** is measured against each screen's brightest point, `screen_hi`, not its average (13). `check.py` measures it again on the
   figures: every word against what lies behind its own ink.
 - **Cache** a screen's texture once per variant, size, scale and state (live or stale), as the guide's 9.2 says.
+- **Measured** (#79, 2026-12-22, the target machine): the grain's tile is hashed once per process (about 70 ms); a new screen then
+  takes 1 to 9 ms at 100 % (up to 21 at 200 %), a cached one under a microsecond. Warm frames at 100 / 200 %: the widget 3.3 / 6.7
+  ms, the hover card 3.1 / 6.2, the strip 0.8 / 1.4, the tray 0.5 / 1.8.
 
 ## 7. The marks
 

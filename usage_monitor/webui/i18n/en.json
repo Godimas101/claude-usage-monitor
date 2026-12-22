@@ -3074,7 +3074,7 @@
   "_note.widget.overseer.guard.cap": "Overseer's hover card, the guard's lines while holding: the cap the limit is over, after its reading. In capitals.",
   "widget.overseer.guard.cap": "(CAP {percent})",
   "_budget.widget.overseer.guard.cap": "268 px (overseer.tooltip.guard_lines, wrap)",
-  "_note.widget.overseer.guard.resumes": "Overseer's hover card, the guard's lines while holding: when work can start again, where the countdown is not known. {clock} is the time, or a weekday and a time. In capitals.",
+  "_note.widget.overseer.guard.resumes": "Overseer's guard: when work can start again, without the time left. Not drawn today: the hover card always has the countdown and draws guard.resumes_in, but the shared reading code asks for this form too, so it must exist. {clock} is the time, or a weekday and a time. In capitals.",
   "widget.overseer.guard.resumes": "RESUMES {clock}",
   "_note.widget.overseer.guard.resumes_in": "Overseer's hover card, the guard's lines while holding: when work can start again and how long until then (IN 2H 14M). In capitals.",
   "widget.overseer.guard.resumes_in": "RESUMES {clock} (IN {countdown})",

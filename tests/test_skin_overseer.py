@@ -2,25 +2,36 @@
 design/mockups/overseer/DESIGN_NOTES.md. The shared suites draw it too, as they find it in SKIN_CLASSES; here is what only
 Overseer has: its sizes, the case and its parts, the screens' texture, the lamp, the trefoil, the fade of what is not live, the
 options, its words and its draw time. Its strip, tray icon, the strip's pointer response and the alive mark (#78) are held in
-tests/test_skin_overseer_strip.py."""
+tests/test_skin_overseer_strip.py, and what gives way in a long language in tests/test_skin_overseer_fit.py.
+
+What every surface shares (#79) is held here, as Starbase's suite holds it for its looks: real alpha in every state at every
+scale, the same picture for the same ask (in this process and in a fresh one), every flat colour the variant's own, every word
+4.5:1 on what it is drawn on, a severity told by its shape when the three colours are one, and the screen texture as the design's
+seeded recipe."""
 from __future__ import annotations
 
 import ast
+import functools
+import hashlib
+import importlib
 import importlib.util
 import json
 import math
+import os
 import re
 import statistics
+import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageFilter
 
 from usage_monitor import i18n
 from usage_monitor.render import dump
@@ -34,6 +45,7 @@ from usage_monitor.render.model import (
     HoverPlay,
 )
 from usage_monitor.render.skins import RenderOptions, get_skin
+from usage_monitor.render.skins import overseer as overseer_skin
 from usage_monitor.render.skins.overseer import OverseerSkin, case, look, screen
 from usage_monitor.render.skins.starbase.common import Board
 from usage_monitor.themes import colour
@@ -96,6 +108,23 @@ def words(draw: Any) -> list[str]:
 
 def widget_height(rows: int, message: bool) -> int:
     return 126 + 45 * rows + (20 if message else 0)
+
+
+ALL_SCALES = (1.0, 1.25, 1.5, 1.75, 2.0)        # every display scale Windows offers up to 200 %
+
+
+def strip_of(state: Any, variant: str = "pip", bar: int = 48, scale: float = 1.0, **options: Any) -> Image.Image:
+    shown = model(state) if isinstance(state, str) else state
+    return SKIN.render_taskbar(shown, THEME, THEME.variant(variant), round(bar * scale), scale, RenderOptions(**options))
+
+
+def surfaces(shown: Any, variant: str = "pip", scale: float = 1.0, **options: Any) -> dict[str, Callable[[], Image.Image]]:
+    """Each desktop surface's draw, by name: the widget, the hover card (it takes no options) and the strip on a taskbar 48, 32
+    and 30 px tall."""
+    found: dict[str, Callable[[], Image.Image]] = {"widget": lambda: widget(shown, variant, scale, **options)}
+    if not options:
+        found["card"] = lambda: card(shown, variant, scale)
+    return found | {f"strip{bar}": functools.partial(strip_of, shown, variant, bar, scale, **options) for bar in (48, 32, 30)}
 
 
 # ── Sizes ─────────────────────────────────────────────────────────────────────
@@ -304,6 +333,51 @@ def test_a_severity_is_a_colour_a_word_and_a_shape() -> None:
     assert image.getpixel((18, 59 + 31))[:3] == alert and image.getpixel((17, 59 + 32))[:3] == rgb("track")    # the double border
     assert image.getpixel((14, 59 + 8))[:3] == alert                                                          # the label's plate
     assert image.getpixel((60, 59 + 37))[:3] == alert                                                         # the fill
+
+
+def _roles(pixels: list[tuple[int, ...]], start: int, names: dict[tuple[int, int, int], str]) -> list[tuple[str, int, int]]:
+    """The runs of the named colours along a line of pixels, from ``start``: (name, first, past the last)."""
+    found: list[tuple[str, int, int]] = []
+    for at, pixel in enumerate(pixels, start):
+        name = names.get(pixel[:3])
+        if name and found and found[-1][0] == name and found[-1][2] == at:
+            found[-1] = (name, found[-1][1], at + 1)
+        elif name:
+            found.append((name, at, at + 1))
+    return found
+
+
+# A critical bar of the widget and the hover card (3.6, 8, 9): 12 px from the row's top + 31 (the card's + 45), in a 3 px double
+# border, 1 px line, 1 px gap, 1 px line; so 6 px inside it. Down a column through its empty end and through its fill, from the
+# row's top: alert and track as the recipe stacks them.
+CRITICAL_EMPTY = [("alert", 0, 1), ("track", 1, 2), ("alert", 2, 3), ("track", 3, 9), ("alert", 9, 10), ("track", 10, 11),
+                  ("alert", 11, 12)]
+CRITICAL_FILLED = [("alert", 0, 1), ("track", 1, 2), ("alert", 2, 10), ("track", 10, 11), ("alert", 11, 12)]
+
+
+@pytest.mark.parametrize("scale", SCALES)
+@pytest.mark.parametrize("surface", ("widget", "card"))
+def test_a_critical_bar_is_twelve_px_in_a_double_border_on_the_widget_and_the_card(surface: str, scale: float) -> None:
+    """3.6: the critical bar is 12 px, a 3 px double border in alert, where a normal one is 10 px in a 1 px border; its row keeps
+    its 45 px (59 on the card), the bar taking the 2 px from the room under it (2). 8 and 9: from the row's top + 31 on the widget,
+    + 45 on the hover card, 59 and 33 px down: the session's row of the critical sample (93 %), at 1x and 2x on whole px."""
+    k = int(scale)
+    image = widget("critical", scale=scale) if surface == "widget" else card("critical", scale=scale)
+    top = (59 + 31 if surface == "widget" else 33 + 45) * k
+    names = {rgb("alert"): "alert", rgb("track"): "track"}
+    window = range(top - k, top + 14 * k)                    # from the row under the plate to the room under the bar
+
+    def clear_of_ticks(xs: range) -> int:
+        """The first column of ``xs`` that no pace or cap tick crosses."""
+        return next(x for x in xs if all(image.getpixel((x, y))[:3] not in (rgb("text_bright"), rgb("plate_ink")) for y in window))
+    empty, filled = clear_of_ticks(range(270 * k, 283 * k)), clear_of_ticks(range(40 * k, 200 * k))
+    for x, want in ((empty, CRITICAL_EMPTY), (filled, CRITICAL_FILLED)):
+        column = [image.getpixel((x, y)) for y in window]
+        assert _roles(column, window.start, names) == [(name, top + a * k, top + b * k) for name, a, b in want], (x, column)
+    normal = widget("normal3", scale=scale) if surface == "widget" else card("normal3", scale=scale)
+    column = [normal.getpixel((30 * k, y)) for y in window]                      # 13 %: filled to x 51
+    assert _roles(column, window.start, {rgb("border"): "border", rgb("accent"): "fill"}) == [
+        ("border", top, top + k), ("fill", top + k, top + 9 * k), ("border", top + 9 * k, top + 10 * k)]
 
 
 # ── The lamp (3.7, 3.8) ───────────────────────────────────────────────────────
@@ -726,3 +800,484 @@ def test_a_frame_is_drawn_fast_enough() -> None:
         widget(each, scale=1.5)
         took.append(time.perf_counter() - start)
     assert statistics.median(took) < 0.06
+
+
+def test_a_hover_card_is_drawn_fast_enough() -> None:
+    """The card is drawn when the pointer rests on a widget, once per visit. Loose: on the target machine (2026-12-22) a warm card
+    takes about 3 ms at 100 % and 6 at 200 %, and its first draw at a scale (its own case and a taller screen's texture) about
+    0.11 s, with the grain's tile hashed in that process for the first time."""
+    shown = [replace(model("normal3"), rows=[replace(model("normal3").rows[0], percent=float(p)), *model("normal3").rows[1:]])
+             for p in (38, 41, 47, 52, 58)]
+    start = time.perf_counter()
+    card(shown[0], scale=1.75)
+    assert time.perf_counter() - start < 0.2
+    took = []
+    for each in (*shown, *shown):
+        start = time.perf_counter()
+        card(each, scale=1.5)
+        took.append(time.perf_counter() - start)
+    assert statistics.median(took) < 0.06
+
+
+# ── Every surface, every state, every scale (#79) ─────────────────────────────
+
+def _stray(image: Image.Image, floor: int = 255, reach: int = 2) -> tuple[int, int, int, int] | None:
+    """The box of the px under ``floor`` opacity (but not clear) that stand further than ``reach`` px from the desktop: from a
+    clear px or the picture's edge. A hole in the case, or a colour that was not laid down whole. None when there is none."""
+    alpha = image.getchannel("A")
+    clear = Image.new("L", (image.width + 2, image.height + 2), 255)
+    clear.paste(alpha.point(lambda value: 255 if value == 0 else 0), (1, 1))
+    for _step in range(reach):
+        clear = clear.filter(ImageFilter.MaxFilter(3))
+    near = clear.crop((1, 1, image.width + 1, image.height + 1))
+    thin = alpha.point(lambda value: 255 if 0 < value < floor else 0)
+    return ImageChops.subtract(thin, near).getbbox()
+
+
+@pytest.mark.parametrize("scale", ALL_SCALES)
+def test_every_state_is_drawn_with_real_alpha_and_the_same_ask_draws_the_same_picture(scale: float) -> None:
+    """Every state, on the widget, the hover card and the strip at 48, 32 and 30 px: RGBA, clear and opaque px both, and a
+    half-clear px only on the outline, within 2 px of the desktop (the case's rounded corners), never a hole. With the metal
+    gone (transparent_bg, 3.10) the screens stand in their lips and the lamp in its housing, and what is left round them is
+    clear: nothing under 250 of 255 stands away from it (at 125 % each screen's corner px inside its lip is 254). The widget and
+    the strip drawn again from the same model are the same bytes: the texture is seeded (6), and nothing reads a clock."""
+    for state in STATES:
+        shown = model(state)
+        drawn = {name: (draw, 255) for name, draw in surfaces(shown, scale=scale).items()}
+        drawn |= {f"clear {name}": (draw, 250) for name, draw in surfaces(shown, scale=scale, transparent_bg=True).items()
+                  if name in ("widget", "strip48")}
+        for name, (draw, floor) in drawn.items():
+            image = draw()
+            assert image.mode == "RGBA" and image.getchannel("A").getextrema() == (0, 255), (state, name)
+            assert _stray(image, floor) is None, (state, name, _stray(image, floor))
+            if name in ("widget", "strip48"):
+                assert draw().tobytes() == image.tobytes(), (state, name)
+
+
+@contextmanager
+def _contents() -> Iterator[list[Image.Image]]:
+    """What each surface lays over its screens (look._lay_contents: the widget's, the hover card's and the strip's), as it was
+    drawn on its board: before it is clipped to the holes and faded."""
+    seen: list[Image.Image] = []
+    real = look._lay_contents
+
+    def spy(image: Image.Image, contents: Image.Image, frame: Any, names: Any, fade: float) -> None:
+        seen.append(contents.copy())
+        real(image, contents, frame, names, fade)
+
+    look._lay_contents = spy  # type: ignore[assignment]
+    try:
+        yield seen
+    finally:
+        look._lay_contents = real  # type: ignore[assignment]
+
+
+def _flat_colours(image: Image.Image) -> set[tuple[int, ...]]:
+    """The opaque colours of every px that is as all eight round it: what smoothing mixes at an edge is no flat colour."""
+    spread = None
+    for band in image.split():
+        step = ImageChops.difference(band.filter(ImageFilter.MaxFilter(3)), band.filter(ImageFilter.MinFilter(3)))
+        spread = step if spread is None else ImageChops.lighter(spread, step)
+    assert spread is not None
+    keep = ImageChops.multiply(spread.point(lambda value: 255 if value == 0 else 0),
+                               image.getchannel("A").point(lambda value: 255 if value == 255 else 0))
+    flat = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    flat.paste(image, (0, 0), keep)
+    return {color[:3] for _count, color in flat.getcolors(image.width * image.height) or () if color[3] == 255}
+
+
+def _hex(text: str) -> tuple[int, int, int]:
+    return int(text[1:3], 16), int(text[3:5], 16), int(text[5:7], 16)
+
+
+def _own_colours(variant: str) -> set[tuple[int, ...]]:
+    """What may be drawn flat on a screen (DESIGN_NOTES.md 1, 3.4): the variant's sixteen roles and its plate_ink, from the theme
+    file, and what a grey screen's border_dim and track are, the stale grey 55 % and 12 % into black (overseer.css: color-mix
+    in srgb, rounded as palette.mix rounds it)."""
+    found = THEME.variant(variant)
+    roles = {_hex(value) for value in found.colors.values() if len(value) == 7}
+    stale = _hex(found.colors["stale"])
+    return roles | {_hex(found.extras["plate_ink"])} | {tuple(round(value * part) for value in stale) for part in (0.55, 0.12)}
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_every_flat_colour_on_a_screen_is_the_variants_own(variant: str) -> None:
+    """In every state, on the widget, the hover card and the strip at 48 and 30 px: what the screens show (the rows, plates, bars,
+    marks, band and words, before the fade) is drawn in the variant's own colours alone. The case's greys, the texture and the
+    fade are pictures, held by the tests of the case and the texture."""
+    own = _own_colours(variant)
+    for state in STATES:
+        for name, draw in surfaces(model(state), variant).items():
+            if name == "strip32":
+                continue                                            # the small strip's size, as at 30 px
+            with _contents() as boards:
+                draw()
+            assert boards, (state, name)
+            for board in boards:
+                assert _flat_colours(board) <= own, (state, name, sorted(_flat_colours(board) - own))
+
+
+@contextmanager
+def _inked(laid: bool) -> Iterator[list[tuple[str, tuple[int, ...], Image.Image, int, int]]]:
+    """Every run a frame puts on a board, as (its text, its colour, its ink's coverage, and where that lies in device px), laid as
+    the skin lays it, or not laid at all (``laid`` False: the frame without its words, what they are drawn on)."""
+    seen: list[tuple[str, tuple[int, ...], Image.Image, int, int]] = []
+    real_text, real_lay = Board.text, Board._lay
+
+    def text(self: Any, words: str, *args: Any, **kwargs: Any) -> float:
+        made: list[tuple[Image.Image, int, int]] = []
+
+        def lay(board: Any, mask: Image.Image, x: int, y: int, color: Any) -> None:
+            made.append((mask, x, y))
+            if laid:
+                real_lay(board, mask, x, y, color)
+
+        Board._lay = lay  # type: ignore[method-assign]
+        try:
+            width = real_text(self, words, *args, **kwargs)
+        finally:
+            Board._lay = real_lay  # type: ignore[method-assign]
+        color = args[3] if len(args) > 3 else kwargs["color"]
+        seen.extend((words, tuple(color[:3]), mask, x, y) for mask, x, y in made)
+        return width
+
+    Board.text = text  # type: ignore[method-assign]
+    try:
+        yield seen
+    finally:
+        Board.text = real_text  # type: ignore[method-assign]
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _luminance(rgb: tuple[int, ...]) -> float:
+    return colour.relative_luminance("#%02x%02x%02x" % rgb[:3])
+
+
+def _ratio(a: tuple[int, ...], b: tuple[int, ...]) -> float:
+    one, two = _luminance(a[:3]), _luminance(b[:3])
+    return (max(one, two) + 0.05) / (min(one, two) + 0.05)
+
+
+def _weakest(draw: Callable[[], Image.Image]) -> list[tuple[str, float]]:
+    """Each run of a frame, with the least contrast its ink has with what lies behind it (check.py's measure, DESIGN_NOTES.md 3.7
+    and 13): the frame drawn with its words and without them, compared where each run's ink is whole (or, in a run with no px
+    whole, its most inked px, the colour worked back to whole coverage). So a word on a plate is measured against the plate, on a
+    bare screen against the texture under it, a faded one as it is laid over the grey screen, and the printed label against the
+    metal."""
+    with _inked(True) as runs_:
+        full = draw()
+    with _inked(False) as again:
+        bare = draw()
+    assert [run[0] for run in runs_] == [run[0] for run in again]
+    lit, under = full.load(), bare.load()
+    found = []
+    for text, _color, mask, x, y in runs_:
+        cover = mask.load()
+        most = min(250, max(mask.getdata()))
+        least = math.inf
+        for j in range(mask.height):
+            for i in range(mask.width):
+                m = cover[i, j]
+                px, py = x + i, y + j
+                if m < most or not (0 <= px < full.width and 0 <= py < full.height):
+                    continue
+                behind = under[px, py]
+                word = tuple(min(255, max(0, round(b + (f - b) * 255 / m))) for f, b in zip(lit[px, py][:3], behind[:3]))
+                least = min(least, _ratio(word, behind))
+        found.append((text, least))
+    return found
+
+
+@pytest.mark.parametrize("hover", (0.0, 1.0))
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_every_word_reads_on_what_it_is_drawn_on(variant: str, hover: float, monkeypatch: pytest.MonkeyPatch) -> None:
+    """WCAG AA for every run in every state, the large digits too (DESIGN_NOTES.md 3.6, 3.7, 13): 4.5 to 1 against the px under
+    its own ink, on the widget, the hover card and the strip at 48 and 30 px, with the metal and without it (transparent_bg), and
+    at the pointer's full step (look.HOVER_STEPS: the screens 10 % brighter, the words a step up, the old words laid whole). The
+    hover card has no pointer response: it is drawn as it is."""
+    real = overseer_skin._ask
+    monkeypatch.setattr(overseer_skin, "_ask", lambda *args: replace(real(*args), hover=hover))
+    weak = []
+    for state in STATES:
+        shown = model(state)
+        bare = surfaces(shown, variant, transparent_bg=True)
+        drawn = surfaces(shown, variant) | {f"clear {name}": bare[name] for name in ("widget", "strip48")}
+        for name, draw in drawn.items():
+            if name == "strip32" or hover and name == "card":
+                continue                    # the small strip's size is drawn at 30 px; the card has no response
+            weak += [(state, name, text, round(ratio, 3)) for text, ratio in _weakest(draw) if not ratio >= 4.5]
+    assert weak == []
+
+
+def _one_colour(variant: str) -> Any:
+    """The variant with ok, warn and alert all its accent: what is left to tell a severity by is its shape."""
+    found = THEME.variant(variant)
+    plain = found.colors["accent"]
+    return replace(found, colors={**found.colors, "ok": plain, "warn": plain, "alert": plain})
+
+
+def _levels(level: str) -> Any:
+    """normal3 with its two first rows at 60 % in ``level``: the same numbers, another severity."""
+    base = model("normal3")
+    return replace(base, rows=[*(replace(row, percent=60.0, severity=level) for row in base.rows[:2]), *base.rows[2:]])
+
+
+def _changed(a: Image.Image, b: Image.Image) -> int:
+    assert a.size == b.size
+    mask = None
+    for band in ImageChops.difference(a, b).split():
+        moved = band.point(lambda value: 255 if value else 0)
+        mask = moved if mask is None else ImageChops.lighter(mask, moved)
+    assert mask is not None
+    return mask.histogram()[255]
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_a_severity_is_a_shape_as_well_as_a_colour(variant: str) -> None:
+    """3.6: always a word and a shape besides the colour. With one colour for ok, warn and alert and no words at all, normal,
+    warning and critical still differ by 50 px or more on the widget, the hover card and the strip at 48 and 30 px (the plates
+    and their marks, the slot's thumb or plate, the critical bar's double border, the faint trefoil). The tray has no word and no
+    mark for warning: Chris kept warning on the tray by colour alone (14.2, answer 4), so there the two are one picture, and only
+    critical's rim (11) tells it, by max(8, size² / 32) px at least, as tests/test_skin_states.py counts them."""
+    one = _one_colour(variant)
+    shown = [_levels(level) for level in ("normal", "warning", "critical")]
+    draws = {"widget": lambda each: SKIN.render_floating(each, THEME, one, 1.0),
+             "card": lambda each: SKIN.render_tooltip(each, THEME, one, 1.0),
+             "strip48": lambda each: SKIN.render_taskbar(each, THEME, one, 48, 1.0),
+             "strip30": lambda each: SKIN.render_taskbar(each, THEME, one, 30, 1.0)}
+    for name, draw in draws.items():
+        with _inked(False):
+            normal, warning, critical = (draw(each) for each in shown)
+        for a, b, pair in ((normal, warning, "normal/warning"), (normal, critical, "normal/critical"),
+                           (warning, critical, "warning/critical")):
+            assert _changed(a, b) >= 50, (name, pair, _changed(a, b))
+    for size in (16, 20, 24, 32):
+        normal, warning, critical = (SKIN.render_tray_icon(each, THEME, one, size) for each in shown)
+        assert normal.tobytes() == warning.tobytes(), size
+        assert min(_changed(normal, critical), _changed(warning, critical)) >= max(8, size * size // 32), size
+
+
+# ── The kit's rules, on every model (#79) ─────────────────────────────────────
+
+@functools.lru_cache(maxsize=1)
+def _kit() -> Any:
+    """The approved mockups' kit (design/mockups/overseer/kit.py), with its samples (kit.samples)."""
+    return _design_module("kit")
+
+
+def _swept(kit: Any) -> dict[str, Any]:
+    """Every sample state, and what the samples draw one at a time: ties for the highest reading, paused readings in warning
+    and critical, the guard holding while paused and while the link is down, four rows, tenths, every limit at 100 %."""
+    found = {state: model(state) for state in STATES}
+    found |= {name: kit.samples.model(name) for name in ("paused_warning", "paused_critical", "four_rows", "tenths", "worst")}
+    base, held = model("normal3"), model("guard_hold_session").guard
+    found["tie_first"] = replace(base, rows=[replace(base.rows[0], percent=52.0), *base.rows[1:]])
+    found["tie_later"] = replace(base, rows=[base.rows[0], replace(base.rows[1], percent=60.0), replace(base.rows[2], percent=60.0)])
+    found["paused_held"] = replace(model("paused3"), guard=held)
+    found["stale_held"] = replace(model("stale3"), guard=held)
+    return found
+
+
+@contextmanager
+def _marks() -> Iterator[dict[str, list[Any]]]:
+    """Every shape and box a frame puts on its boards: (points or box, colour)."""
+    seen: dict[str, list[Any]] = {"polygons": [], "block": []}
+    real_polygons, real_block = Board.polygons, Board.block
+
+    def polygons(self: Any, shapes: Any, color: Any) -> None:
+        seen["polygons"].append(([list(shape) for shape in shapes], tuple(color[:3]) if color else None))
+        real_polygons(self, shapes, color)
+
+    def block(self: Any, x0: float, y0: float, x1: float, y1: float, color: Any, radii: Any = 0.0) -> None:
+        seen["block"].append(((x0, y0, x1, y1), tuple(color[:3]) if color else None))
+        real_block(self, x0, y0, x1, y1, color, radii)
+
+    Board.polygons, Board.block = polygons, block  # type: ignore[method-assign]
+    try:
+        yield seen
+    finally:
+        Board.polygons, Board.block = real_polygons, real_block  # type: ignore[method-assign]
+
+
+def test_the_widget_and_the_card_follow_the_kits_rules_on_every_model() -> None:
+    """The rules the approved figures are drawn by (design/mockups/overseer/kit.py), asked of the skin on models the samples do
+    not draw one by one: the thumb stands beside LIVE only when every limit is normal on a live link (kit.band); the inverted
+    label is the highest reading's, a tie going to the first row (kit.selected, 7); the widget marks a cap on a held row and the
+    hover card on every watched row while the link is up (kit.widget_row); a live or paused lamp lights in its reading's plate
+    colour (kit.reading_plate, lamp_tone, 3.7); and the PEAK needle points at the highest reading, from the gauge's centre to
+    r - 4 at -135° + 270° x p / 100, drawn 0.48 of its size at 178, 13 (7, 8)."""
+    kit = _kit()
+    k = 0.48                                                                # the gauge's 64 x 50 box drawn 34 x 24
+    ox, oy = 178 + (34 - 64 * k) / 2, 13 + (24 - 50 * k) / 2
+    hub = (ox + 32 * k, oy + 28 * k)
+    tones = {None: "ok", "is-warn": "warn", "is-alert": "alert"}
+    for name, shown in _swept(kit).items():
+        live = not shown.stale and kit.samples.status_key(shown) == "live"
+        thumb = live and kit.worst(shown) == "normal"
+        watched = [row for row in shown.rows if shown.guard and not shown.stale and row.percent is not None
+                   and shown.guard.caps.get(row.key)]
+        for surface in ("widget", "card"):
+            with _marks() as seen, runs() as found:
+                image = widget(shown) if surface == "widget" else card(shown)
+            thumbs = [shapes for shapes, color in seen["polygons"] if len(shapes) == 2 and color == rgb("ok")]
+            assert len(thumbs) == (1 if thumb else 0), (name, surface)
+            labels = [run for run in found if run["x"] == look.LEFT and run["type"].weight == look.P600
+                      and run["type"].tracking in (look.LABEL.tracking, 0.0)]          # a row's name, not a guard line
+            assert len(labels) == len(shown.rows), (name, surface)
+            inverted = [index for index, run in enumerate(labels) if run["color"] == rgb("plate_ink")]
+            assert inverted == ([] if kit.selected(shown) is None else [kit.selected(shown)]), (name, surface)
+            caps = [box for box, color in seen["block"] if color == rgb("plate_ink") and box[2] - box[0] == 4]
+            marked = watched if surface == "card" else [row for row in watched if kit.over_cap(shown, row)]
+            assert len(caps) == len(marked), (name, surface, len(caps))
+            if shown.lamp in ("live", "paused") and not (shown.guard and shown.guard.holding):
+                tone = tones[kit.lamp_tone(shown.lamp, kit.reading_plate(shown))]
+                assert _lamp(image, top=surface == "card") == rgb(tone), (name, surface)
+            if surface == "widget":
+                peak = max((row.percent for row in shown.rows if row.percent is not None), default=None)
+                ink = rgb("stale") if shown.stale else rgb("text_bright")              # 3.4: a grey screen's every role
+                needles = [shape for shapes, color in seen["polygons"] if color == ink and len(shapes) == 1
+                           for shape in shapes if len(shape) == 4 and min(math.dist(point, hub) for point in shape) < 0.6]
+                if peak is None:
+                    assert needles == [], name
+                    continue
+                [needle] = needles
+                tip = ((needle[1][0] + needle[2][0]) / 2, (needle[1][1] + needle[2][1]) / 2)
+                angle = math.radians(-135 + 270 * max(0.0, min(100.0, peak)) / 100)
+                want = (hub[0] + 19 * k * math.sin(angle), hub[1] - 19 * k * math.cos(angle))
+                assert math.dist(tip, want) < 0.01, (name, tip, want)
+
+
+# ── What the source holds ─────────────────────────────────────────────────────
+
+def _quoted(node: ast.AST) -> bool:
+    """A string written in the source, alone or in a tuple or list of them."""
+    if isinstance(node, (ast.Tuple, ast.List)):
+        return any(_quoted(item) for item in node.elts)
+    return isinstance(node, (ast.Constant, ast.JoinedStr)) and isinstance(getattr(node, "value", ""), str)
+
+
+def test_the_skin_hands_no_quoted_word_to_what_draws_or_measures_a_run() -> None:
+    """Every word comes from the catalog (words.py reads it): no string written in look.py, strip.py or the package is handed to
+    what draws or fits a run (text, seated, seat, fit, fits, cut). A space or a ruler's "0000" measured by width_of is not a
+    run."""
+    measured = {"text": 0, "seated": 0, "seat": 0, "fits": 0, "cut": 0, "fit": 1}       # the method, and where its run is
+    folder = Path(look.__file__).parent
+    for path in sorted(folder.glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in measured:
+                at = measured[node.func.attr]
+                assert not (len(node.args) > at and _quoted(node.args[at])), (path.name, node.lineno)
+    sample, plain = (ast.parse(text, mode="eval").body for text in ("('LIVE', x)", "(x, y)"))
+    assert _quoted(sample) and not _quoted(plain)
+
+
+def test_every_word_of_the_theme_stands_in_a_box() -> None:
+    """Every widget.overseer key is a key of one of the width budgets (tests/overseer_boxes.py), so its translators are told its
+    room, but guard.resumes: the shared view (starbase.common.read) makes it beside guard.resumes_in, and the hover card draws
+    the first, with its countdown (look.guard_lines); with no countdown there is no resume line at all."""
+    import budgets
+
+    boxed = {key for box in budgets.BOXES if box.id.startswith("overseer.") for key in box.keys}
+    own = {key for key in i18n.load_catalog("en").own() if key.startswith("widget.overseer.")}
+    assert own - boxed == {"widget.overseer.guard.resumes"} and boxed <= own
+
+
+# ── The texture is the design's, and the same bytes in any process (6) ───────
+
+def _design_module(name: str) -> Any:
+    """A module of design/mockups/overseer (texture.py), imported as check.py imports it, leaving no bytecode there and none of
+    the design folder's modules behind."""
+    before = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(DESIGN))
+    try:
+        return importlib.import_module(name)
+    finally:
+        sys.path.remove(str(DESIGN))
+        sys.dont_write_bytecode = before
+        for loaded, module in list(sys.modules.items()):
+            where = getattr(module, "__file__", None)
+            if where and Path(where).resolve().is_relative_to(DESIGN):
+                del sys.modules[loaded]
+
+
+def _deviation(a: Image.Image, b: Image.Image) -> int:
+    """The largest difference of one channel between two pictures of one size."""
+    return max(high for _low, high in ImageChops.difference(a.convert("RGB"), b.convert("RGB")).getextrema())
+
+
+def test_the_screen_is_the_designs_seeded_recipe_to_a_level() -> None:
+    """Section 6: recipe T3 at the 75 % level (T1, the fade and the light alone, with text_fx off), seed 20261120, from an integer
+    hash of (x, y, seed). The skin draws it from whole images rather than pixel by pixel, and every channel of every px is
+    the design's own texture.py's to one level of 255, in two colours and on a grey screen (#252626, 3.4), at the PEAK screen's
+    size and pitch and at a main screen's. The bound is sharp: the design's texture drawn from the next seed is several levels
+    off. (Wider than the grain's 256 px tile, the skin lays its tile again, as the dashboard's stylesheet does.)"""
+    texture = _design_module("texture")
+    assert screen.SEED == texture.SEED == 20261120
+    grey = screen.stale_plateau(look.palette_of(THEME, THEME.variant("pip")).stale)
+    assert grey[:3] == (0x25, 0x26, 0x26)
+    plateaus = [look.palette_of(THEME, THEME.variant(variant)).screen_plateau for variant in ("pip", "hotrod")] + [grey]
+    for width, height, pitch in ((116, 30, 2), (200, 120, 3)):
+        for plateau in plateaus:
+            for fx, recipe in ((True, "T3"), (False, "T1")):
+                theirs = texture.render(recipe, 1.0, "#000000", width, height, dpr=1.0, pitch_css=pitch, base=plateau[:3])
+                mine = screen.screen(width, height, screen.FADE * height, pitch, plateau, fx)
+                assert _deviation(mine, theirs) <= 1, (width, height, plateau, recipe, _deviation(mine, theirs))
+    other = texture.render("T3", 1.0, "#000000", 116, 30, dpr=1.0, pitch_css=2, base=plateaus[1][:3], seed=texture.SEED + 1)
+    assert _deviation(screen.screen(116, 30, screen.FADE * 30, 2, plateaus[1], True), other) >= 4
+
+
+def _digest(image: Image.Image) -> str:
+    return hashlib.sha256(f"{image.mode} {image.size};".encode("ascii") + image.tobytes()).hexdigest()[:24]
+
+
+def digests() -> dict[str, str]:
+    """The digests of what a fresh process draws (run_digests), as the golden record's are worked out (tests/frame_digests.py):
+    every surface in a few states in Pip at 100 and 200 %, with each option; the widget and the strip in the other four colours;
+    and the bare textures. "free/" ones hold no clock, so they are the same whatever the time zone is."""
+    found: dict[str, str] = {}
+    for width, height, pitch, fx in ((282, 181, 3, True), (118, 32, 2, True), (278, 28, 2, False)):
+        for name in ("pip", "boy"):
+            plateau = look.palette_of(THEME, THEME.variant(name)).screen_plateau
+            texture = screen.screen(width, height, 0.11 * height, pitch, plateau, fx)
+            found[f"free/texture/{name}/{width}x{height}/{fx}"] = _digest(texture)
+    for state in ("normal3", "critical", "stale3", "guard_hold_session", "paused3", "loading"):
+        shown = model(state)
+        for scale in (1.0, 2.0):
+            for name, draw in surfaces(shown, "pip", scale).items():
+                found[f"{'free/' if name.startswith('strip') else ''}{state}/pip/{scale}/{name}"] = _digest(draw())
+            for option in ("transparent_bg", "text_fx"):
+                drawn = widget(shown, "pip", scale, **{option: option != "text_fx"})       # the metal gone; the texture off
+                found[f"{state}/pip/{scale}/widget/{option}"] = _digest(drawn)
+            found[f"free/{state}/pip/{scale}/strip48/clear"] = _digest(strip_of(shown, "pip", 48, scale, transparent_bg=True))
+        for size in (16, 32):
+            found[f"free/{state}/pip/tray{size}"] = _digest(SKIN.render_tray_icon(shown, THEME, THEME.variant("pip"), size))
+        for variant in VARIANTS[1:]:
+            found[f"{state}/{variant}/1.0/widget"] = _digest(widget(shown, variant))
+            found[f"free/{state}/{variant}/1.0/strip30"] = _digest(strip_of(shown, variant, 30))
+    return found
+
+
+def run_digests(seed: str) -> dict[str, str]:
+    """digests() worked out in a fresh Python, its hash seed ``seed`` and its time zone pinned, as the golden record's are."""
+    env = {**os.environ, "TZ": "UTC0", "PYTHONHASHSEED": seed,
+           "PYTHONPATH": os.pathsep.join((str(REPO), str(REPO / "tests")))}
+    done = subprocess.run([sys.executable, "-c", "import json, test_skin_overseer as t; print(json.dumps(t.digests()))"],
+                          cwd=REPO, env=env, capture_output=True, encoding="utf-8", timeout=600, check=False,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert done.returncode == 0, done.stderr[-3000:]
+    return json.loads(done.stdout)
+
+
+def test_every_surface_draws_the_same_bytes_in_a_fresh_process() -> None:
+    """#79: the golden digests are worked out in a fresh Python (tests/frame_digests.py), so what the skin draws must not hang on
+    the process: two fresh ones with different hash seeds draw every surface, option and colour asked of them to the same bytes,
+    and the frames that hold no clock (the textures, the strip, the tray) are the bytes this process draws too, after every
+    other test has warmed its caches."""
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        one, two = pool.map(run_digests, ("1", "2"))
+    assert one == two
+    here = digests()
+    assert {key: value for key, value in here.items() if key.startswith("free/")} == \
+        {key: value for key, value in one.items() if key.startswith("free/")}
+    assert len(one) == len(here) > 150

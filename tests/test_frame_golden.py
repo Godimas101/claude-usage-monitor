@@ -91,3 +91,22 @@ def test_the_record_is_of_a_release_with_the_time_zone_pinned(frames):
     assert drawn == set(themes.all_themes())
     assert {key.split("/")[1] for key in record["frames"]} == {key.split("/")[0] for key in json.loads(RECORD.read_text(encoding="utf-8"))["frames"]}
     assert len(now) > 15 * len(L10N_LANGUAGES) * len(drawn)            # every language, theme and state, not a share
+
+
+# What a theme the record does not have yet adds once the record is taken again (#65, #79): every variant in every sample state
+# in English, Starbase's 4 x 17 and Overseer's 5 x 17; its first variant's 17 in each other language.
+NOT_RECORDED_YET = {"starbase": 68, "overseer": 85}
+
+
+def test_a_theme_not_in_the_record_yet_adds_every_variant_and_state(frames):
+    """So the exact count above holds for the right reason: the frames it adds for a theme are all of that theme's, and all in
+    CHANGED."""
+    record, now, changed = frames
+    at = 1 if "refs" in record else 0                                   # the theme's place in a key: fr/overseer/pip/normal3
+    recorded = {key.split("/")[at] for key in record["frames"]}
+    for theme, count in NOT_RECORDED_YET.items():
+        if theme in recorded:
+            continue                                                    # taken again after a tag: the record has it now
+        keys = [key for key in now if key.split("/")[at] == theme]
+        assert len(keys) == (17 * len(L10N_LANGUAGES) if at else count), (theme, len(keys))
+        assert all(any(fnmatch.fnmatchcase(key, pattern) for pattern in changed) for key in keys), theme
