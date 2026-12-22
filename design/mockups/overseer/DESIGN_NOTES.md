@@ -514,6 +514,24 @@ One row, centred: 6 px padding (5 at 32 and 30 px), then `[5H]` 3 px, the value 
 
 A 2 px double border cannot be drawn on whole pixels: Chromium drew it as a solid 2 px frame, and a Pillow skin could not follow it either.
 
+**Built in the skin (#78).** `usage_monitor/render/skins/overseer/strip.py` draws the strip from these numbers, laid out as the
+browser lays the figures out (a key's and a value's width in fractions of a px).
+
+- **Whole px.** Chromium paints each box of the figures (the brackets, the bars and their fills, the slot, the triangle and the
+  trefoil) from whole CSS px, half up, at 2x as at 1x, and the words keep their fractions; their baselines are on whole CSS px
+  too (the small key's 12 px line box stands at 9.5 and is set from 10). The skin does the same, as it puts the thumb beside LIVE
+  (7). Measured against the figures, every state at all five heights on both taskbars in Pip and Boy: the brackets, the bars'
+  outlines and the WARN plates are the figures' to the pixel at 1x and 2x; the fills and the thumb 98.8 %, the CRIT plates and
+  the critical borders 99.7 %; every run's ink within half a px of the figures' in Pip.
+- **The small plates at 200 %.** `frame.py` stands the 27 and 25 px plates (the 32 and 30 px taskbars) half a px lower at 200 %
+  than at 100 % (5 device px over them, not 4), and the figures lay the screen's row out from 100 %'s places, so at 2x the row
+  stands half a px over the middle of the hole there. The skin keeps the figures' row.
+- **Under 30 px** a taskbar draws the 30 px strip at a smaller scale, so nothing is cut off.
+- **A key** has the room the row leaves it with the slot's least gap: 18.41 px at 48, 40 and 36 px, 15.71 at 32 and 30 (5H takes
+  17.8). A longer one closes its letters, then is cut; only the pseudo-locale needs either.
+- **The pointer** brightens the screen as on the widget (look.HOVER_STEPS); the metal and the lamp stay. **The lamp is steady**:
+  nothing reads the model's blink (the guide's 7).
+
 ## 11. Tray icon
 
 A lightning bolt that fills with the session percent (Chris, 2026-12-18: the disc of candidate A was too plain, the thumb of
@@ -601,6 +619,13 @@ live icon), 228 pairs fail, at every size.
 **The figure** (`<id>-tray`) shows every state at its sample's percent (13 %; warning 78, critical 93, no reading none), and paused with
 the warning and the critical reading (78 and 93 %, in their colours: the pause icon shows no percent), each under the live one, at 16,
 20, 24 and 32 px, on a dark and a light taskbar, at 1x and at 8x.
+
+**Built in the skin (#78).** `usage_monitor/render/skins/overseer/tray.py` holds the kit's tables, and
+`tests/test_skin_overseer_strip.py` holds every icon of `check.py`'s sweep, and every row of the figure drawn from the app's own
+sample model, to `kit.tray_icon`, pixel for pixel, in all five colours. The link is the model's status (no sign-in and loading are
+no reading); the severity is the session row's own, so the tray marks no hold. A size the app does not ask for keeps the next
+smaller drawing in the middle of a plate of its own size; past 32 px each px of the 32 px drawing, the strike's included, is a
+square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
 
 ## 12. Dashboard
 

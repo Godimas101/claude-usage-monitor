@@ -1,7 +1,8 @@
 """Overseer's own skin (#77): the floating widget and the hover card in the weathered case, by
 design/mockups/overseer/DESIGN_NOTES.md. The shared suites draw it too, as they find it in SKIN_CLASSES; here is what only
 Overseer has: its sizes, the case and its parts, the screens' texture, the lamp, the trefoil, the fade of what is not live, the
-options, its words and its draw time. Its strip and tray icon are Nostromo's until #78."""
+options, its words and its draw time. Its strip, tray icon, the strip's pointer response and the alive mark (#78) are held in
+tests/test_skin_overseer_strip.py."""
 from __future__ import annotations
 
 import ast
@@ -29,7 +30,6 @@ from usage_monitor.render.model import (
     LAMP_STALE,
     NO_INSETS,
     SURFACE_FLOATING,
-    SURFACE_TASKBAR,
     SURFACE_TOOLTIP,
     HoverPlay,
 )
@@ -653,23 +653,13 @@ def test_reduce_motion_never_plays() -> None:
     assert SKIN.hover_frames(widget("normal3", reduce_motion=True), SURFACE_FLOATING, 1.0, None) is None
 
 
-def test_the_strip_and_the_tray_are_nostromos_until_78() -> None:
-    """In Overseer's colours, as a theme without a skin of its own is drawn."""
-    nostromo = get_skin("nostromo")
-    shown, variant = model("warning"), THEME.variant("boy")
-    assert SKIN.render_taskbar(shown, THEME, variant, 48, 1.0).tobytes() == \
-        nostromo.render_taskbar(shown, THEME, variant, 48, 1.0).tobytes()
-    assert SKIN.render_tray_icon(shown, THEME, variant, 24).tobytes() == nostromo.render_tray_icon(shown, THEME, variant, 24).tobytes()
-    assert SKIN.content_insets(SURFACE_TASKBAR, THEME, shown, 1.0) == NO_INSETS
-
-
 # ── Words ─────────────────────────────────────────────────────────────────────
 
 def test_every_word_is_a_catalog_key_with_a_note_in_every_language() -> None:
     catalogs = {language: json.loads((i18n.CATALOG_DIR / f"{language}.json").read_text(encoding="utf-8"))
                 for language in ("en", "fr", "es", "tr")}
     keys = [key for key in catalogs["en"] if key.startswith("widget.overseer.")]
-    assert len(keys) == 50
+    assert len(keys) == 52                      # #77's 50, and the strip's short severities (#78)
     for key in keys:
         assert catalogs["en"].get(f"_note.{key}"), key
         for language in ("fr", "es", "tr"):
@@ -712,10 +702,10 @@ def _colour_literals(path: Path) -> list[Any]:
 
 
 def test_the_skin_writes_no_colour_but_the_cases_greys() -> None:
-    """Every colour comes from the variant's tokens (palette_of): look.py, screen.py, words.py and the package write none. case.py
-    keeps the approved frame's greys, and only those."""
+    """Every colour comes from the variant's tokens (palette_of): look.py, screen.py, words.py, strip.py, tray.py and the package
+    write none. case.py keeps the approved frame's greys, and only those (the tray's rim is its STEEL_LIT, by name)."""
     folder = Path(look.__file__).parent
-    for name in ("look.py", "screen.py", "words.py", "__init__.py"):
+    for name in ("look.py", "screen.py", "words.py", "strip.py", "tray.py", "__init__.py"):
         assert _colour_literals(folder / name) == [], name
     assert set(_colour_literals(folder / "case.py")) == CASE_GREYS
 

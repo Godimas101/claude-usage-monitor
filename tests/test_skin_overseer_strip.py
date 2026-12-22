@@ -1,0 +1,621 @@
+"""Overseer's taskbar strip, its tray icon, the strip's pointer response and the alive mark (#78), by
+design/mockups/overseer/DESIGN_NOTES.md sections 10 and 11. The places are the approved figures' (final.html, as the browser lays
+them out and paints them, at 1x and 2x), and the strip is held to what design/mockups/overseer/check.py holds the mockups to: one
+slot box per height and language in every state, what it holds in its middle, the lamp from the one plate rule, the states apart.
+The tray icon is held to the mockup kit's own drawing (kit.tray_icon), pixel for pixel. The shared suites (test_skin_states.py,
+test_skin_hover.py, test_skin_guard.py, the budgets and the frame check) draw the strip and the tray too."""
+from __future__ import annotations
+
+import importlib
+import itertools
+import math
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from PIL import Image, ImageChops
+
+from usage_monitor import i18n
+from usage_monitor.render import dump
+from usage_monitor.render.model import SURFACE_TASKBAR, HoverPlay, severity_for
+from usage_monitor.render.skins import RenderOptions, get_skin
+from usage_monitor.render.skins.overseer import ASKED, Asked, case, look, strip, tray
+from usage_monitor.render.skins.overseer.words import read
+from usage_monitor.render.skins.starbase.common import Board
+
+REPO = Path(__file__).resolve().parent.parent
+DESIGN = REPO / "design" / "mockups" / "overseer"
+THEME = dump.load_theme_objects()["overseer"]
+SKIN = get_skin("overseer")
+VARIANTS = tuple(variant.id for variant in THEME.variants)
+BARS = (48, 40, 36, 32, 30)
+SCALES = (1.0, 1.25, 1.5, 1.75, 2.0)
+TRAY_SIZES = (16, 20, 24, 32)
+# The approved figures' places at 100 %, from the strip's top left corner (DESIGN_NOTES.md 10.1, 10.2): the plate's top, the
+# slot's top, and the lamp's hole.
+PLATE_TOP = {48: 8, 40: 4, 36: 3, 32: 2, 30: 2}
+SLOT_TOP = {48: 16, 40: 12, 36: 10, 32: 7, 30: 6}
+LAMP_HOLE = {48: (294, 20), 40: (294, 16), 36: (294, 14), 32: (255, 12), 30: (255, 11)}
+WIDTHS = {"en": (308, 268), "fr": (326, 286), "es": (317, 277), "tr": (318, 278)}     # at 48, 40, 36 px; at 32, 30 px
+
+
+def model(state: str, language: str = "en") -> Any:
+    if language == "en":
+        return dump.sample_model(state)
+    return dump.sample_model(state, locale=i18n.dev_locale(language))
+
+
+def bar_of(shown: Any, bar: int = 48, scale: float = 1.0, variant: str = "pip", **options: Any) -> Image.Image:
+    shown = model(shown) if isinstance(shown, str) else shown
+    return SKIN.render_taskbar(shown, THEME, THEME.variant(variant), round(bar * scale), scale, RenderOptions(**options))
+
+
+def icon(shown: Any, size: int, variant: str = "pip") -> Image.Image:
+    shown = model(shown) if isinstance(shown, str) else shown
+    return SKIN.render_tray_icon(shown, THEME, THEME.variant(variant), size)
+
+
+def rgb(name: str, variant: str = "pip") -> tuple[int, int, int]:
+    return getattr(look.palette_of(THEME, THEME.variant(variant)), name)[:3]
+
+
+@contextmanager
+def spied() -> Iterator[dict[str, list[Any]]]:
+    """Every run of words, block, rule and set of shapes a frame draws on its boards, in logical px."""
+    seen: dict[str, list[Any]] = {"text": [], "block": [], "rule": [], "polygons": []}
+    real = {name: getattr(Board, name) for name in seen}
+
+    def text(self: Any, words: str, x: float, baseline: float, type_: Any, color: Any, align: str = "left") -> float:
+        width = real["text"](self, words, x, baseline, type_, color, align)
+        seen["text"].append({"text": words, "x": x - (width if align == "right" else 0), "width": width, "baseline": baseline,
+                             "type": type_, "color": color[:3]})
+        return width
+
+    def block(self: Any, x0: float, y0: float, x1: float, y1: float, color: Any, radii: Any = 0.0) -> None:
+        seen["block"].append(((x0, y0, x1, y1), None if color is None else color[:3]))
+        return real["block"](self, x0, y0, x1, y1, color, radii)
+
+    def rule(self: Any, x0: float, y0: float, x1: float, y1: float, color: Any) -> None:
+        seen["rule"].append(((x0, y0, x1, y1), color[:3]))
+        return real["rule"](self, x0, y0, x1, y1, color)
+
+    def polygons(self: Any, shapes: Any, color: Any) -> None:
+        seen["polygons"].append(([list(shape) for shape in shapes], color[:3]))
+        return real["polygons"](self, shapes, color)
+
+    for name, spy in (("text", text), ("block", block), ("rule", rule), ("polygons", polygons)):
+        setattr(Board, name, spy)
+    try:
+        yield seen
+    finally:
+        for name, method in real.items():
+            setattr(Board, name, method)
+
+
+def differing(a: Image.Image, b: Image.Image) -> int:
+    """Pixels that differ in colour or coverage, as tests/test_skin_states.py counts them."""
+    assert a.size == b.size
+    mask = None
+    for band in ImageChops.difference(a.convert("RGBA"), b.convert("RGBA")).split():
+        changed = band.point(lambda v: 255 if v else 0)
+        mask = changed if mask is None else ImageChops.lighter(mask, changed)
+    return sum(1 for v in mask.getdata() if v)
+
+
+def runs_of(image: Image.Image, y: int, colour: tuple[int, int, int], x0: int = 0) -> list[tuple[int, int]]:
+    """The runs of ``colour`` along row ``y``, as (first, past the last) px."""
+    found, start = [], None
+    for x in range(x0, image.width + 1):
+        hit = x < image.width and image.getpixel((x, y))[:3] == colour
+        if hit and start is None:
+            start = x
+        elif not hit and start is not None:
+            found.append((start, x))
+            start = None
+    return found
+
+
+# ── The plate: as tall as the taskbar, one width per height and language ─────
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_the_strip_is_the_taskbar_band_one_width_per_height_whatever_it_shows(scale: float) -> None:
+    """The picture is as tall as the taskbar, the plate never taller; 308 px wide at 48, 40 and 36 px and 268 at 32 and 30, in
+    every state (DESIGN_NOTES.md 2): the clock beside it never moves."""
+    for bar in BARS:
+        height = round(bar * scale)
+        widths = set()
+        for state in dump.DUMP_STATE_NAMES:
+            image = bar_of(state, bar, scale)
+            box = image.getchannel("A").getbbox()
+            assert image.height == height and box is not None and box[3] - box[1] < height, (state, bar)
+            widths.add(image.width)
+        drawn_at = min(scale, height / strip.LOWEST_BAR)          # 30 px at 175 % is a 52 px taskbar: the strip a little smaller
+        assert widths == {case._px(308 if bar >= 36 else 268, drawn_at)}, (bar, scale, widths)
+
+
+def test_a_lower_taskbar_draws_the_30_px_strip_smaller_and_cuts_nothing() -> None:
+    """Under 30 logical px the strip is drawn at a smaller scale, as Starbase's is: as tall as the taskbar, the plate whole."""
+    for height in (20, 24, 28, 29):
+        image = bar_of("critical", 30, height / 30)
+        alpha = image.getchannel("A")
+        assert image.height == height and alpha.getbbox()[1] > 0 and alpha.getbbox()[3] < height, height
+
+
+@pytest.mark.parametrize("language", sorted(WIDTHS))
+def test_a_language_widens_the_plate_once_by_what_its_widest_slot_word_lacks(language: str) -> None:
+    """3.11: the slot word gives way (its letter-spacing, then 10 px), then the plate grows for the language by what its widest
+    word still lacks, and the box with it, in every state: 326 / 286 px in French, 317 / 277 Spanish, 318 / 278 Turkish."""
+    for bar, width in zip((48, 30), WIDTHS[language]):
+        sizes = {bar_of(model(state, language), bar).width for state in ("normal3", "warning", "critical", "stale", "offline",
+                                                                          "rate_limited", "paused", "loading")}
+        assert sizes == {width}, (language, bar, sizes)
+    assert strip.growth(says_of(model("normal3", language))) == WIDTHS[language][0] - 308
+
+
+def says_of(shown: Any) -> Any:
+    """What a frame says, as the skin reads it."""
+    return read(shown, "pip", Board(1, 1, 1.0, look.faces_of(THEME, THEME.variant("pip"))))
+
+
+# ── The screen's row (10.2) ───────────────────────────────────────────────────
+
+# The approved figure normal3 at 36 px, as the browser paints it: the brackets (text_bright), the bars' outline (border) on the
+# bar's top row and the session's fill (accent), from the strip's left, at 1x; at 2x the same from whole CSS px, doubled.
+ROW_36 = {"brackets": [(15, 17), (41, 43), (122, 124), (148, 150)], "bars": [(90, 114), (197, 221)], "fill": [(91, 94)]}
+
+
+@pytest.mark.parametrize("scale", (1.0, 2.0))
+def test_the_row_stands_where_the_approved_figure_paints_it(scale: float) -> None:
+    """Every box from whole CSS px, the words keeping their fractions: Chromium paints the figures so at 1x and at 2x."""
+    k = int(scale)
+    image = bar_of("normal3", 36, scale)
+    bracket_row, bar_row, fill_row = (15 * k, 14 * k, 18 * k)
+    assert runs_of(image, bracket_row, rgb("text_bright")) == [(a * k, b * k) for a, b in ROW_36["brackets"]]
+    assert runs_of(image, bar_row, rgb("border")) == [(a * k, b * k) for a, b in ROW_36["bars"]]
+    assert runs_of(image, fill_row, rgb("accent"), 90 * k)[0] == tuple(v * k for v in ROW_36["fill"][0])
+
+
+# The approved figure critical at 36 and 30 px at 1x, as the browser paints it (the session's bar, 93 %): the alert and track runs
+# down a column through its empty end and along a row through its middle, from the strip's top left corner. DESIGN_NOTES.md 10.2:
+# 12 px (11 at 32 and 30 px) in a 3 px double border, 1 px line, 1 px gap, 1 px line, so the fill keeps 6 px (5); at 2x the same
+# from whole CSS px, doubled.
+CRITICAL_BAR = {
+    36: {"column": (110, [("alert", 12, 13), ("track", 13, 14), ("alert", 14, 15), ("track", 15, 21), ("alert", 21, 22),
+                          ("track", 22, 23), ("alert", 23, 24)]),
+         "row": (18, [("alert", 90, 91), ("track", 91, 92), ("alert", 92, 110), ("track", 110, 111), ("alert", 111, 112),
+                      ("track", 112, 113), ("alert", 113, 114)])},
+    30: {"column": (93, [("alert", 9, 10), ("track", 10, 11), ("alert", 11, 12), ("track", 12, 17), ("alert", 17, 18),
+                         ("track", 18, 19), ("alert", 19, 20)]),
+         "row": (14, [("alert", 77, 78), ("track", 78, 79), ("alert", 79, 93), ("track", 93, 94), ("alert", 94, 95),
+                      ("track", 95, 96), ("alert", 96, 97)])},
+}
+
+
+def _roles(pixels: list[tuple[int, ...]], start: int) -> list[tuple[str, int, int]]:
+    """The runs of alert and of track along a line of pixels, from ``start``."""
+    names = {rgb("alert"): "alert", rgb("track"): "track"}
+    found: list[tuple[str, int, int]] = []
+    for at, pixel in enumerate(pixels, start):
+        name = names.get(pixel[:3])
+        if name and found and found[-1][0] == name and found[-1][2] == at:
+            found[-1] = (name, found[-1][1], at + 1)
+        elif name:
+            found.append((name, at, at + 1))
+    return found
+
+
+@pytest.mark.parametrize("scale", (1.0, 2.0))
+@pytest.mark.parametrize("bar", sorted(CRITICAL_BAR))
+def test_the_critical_bar_is_the_approved_double_border_round_a_fill_that_keeps_its_height(bar: int, scale: float) -> None:
+    """The critical bar as the approved figure paints it: 12 px (11) tall, its border 1 px line, 1 px gap, 1 px line, the fill
+    6 px (5) as the normal bar's, at 1x and 2x."""
+    k = int(scale)
+    image = bar_of("critical", bar, scale)
+    x, down = CRITICAL_BAR[bar]["column"]
+    y, across = CRITICAL_BAR[bar]["row"]
+    column = [image.getpixel((x * k, row)) for row in range(image.height)]
+    line = [image.getpixel((col, y * k)) for col in range(60 * k, 120 * k)]
+    assert _roles(column, 0) == [(name, a * k, b * k) for name, a, b in down]
+    assert _roles(line, 60 * k) == [(name, a * k, b * k) for name, a, b in across]
+
+
+def _slot_boxes(shown: Any, bar: int, scale: float = 1.0) -> list[tuple[float, float, float, float]]:
+    """The slot's box as the frame draws it: a plate's block, the outline's four rules, or the thumb's 16 px box."""
+    with spied() as seen:
+        bar_of(shown, bar, scale)
+    plates = [xy for xy, colour in seen["block"] if colour in (rgb("warn"), rgb("alert")) and xy[3] - xy[1] == 16]
+    lines = [xy for xy, colour in seen["rule"] if colour == rgb("stale")]
+    thumbs = [shape for shapes, colour in seen["polygons"] if len(shapes) == 2 for shape in shapes]
+    found = plates
+    if lines:
+        found.append((min(x for x, *_ in lines), min(y for _x, y, *_ in lines), max(x for *_x, x, _y in lines),
+                      max(y for *_r, y in lines)))
+    if thumbs:
+        xs, ys = [x for shape in thumbs for x, _y in shape], [y for shape in thumbs for _x, y in shape]
+        middle = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+        found.append((middle[0] - 24, middle[1] - 8, middle[0] + 24, middle[1] + 8))
+    return found
+
+
+@pytest.mark.parametrize("bar", BARS)
+def test_the_slot_is_one_box_in_every_state_and_the_thumb_stands_in_its_middle(bar: int) -> None:
+    """48 x 16 px at x 231..279 (195..243 at 32 and 30 px), its top the screen's + 5 (48, 40), + 4 (36), 2 (32) and 1 (30) px,
+    the same box for the thumb, WARN, CRIT and the link's word in its outline; the thumb's middle the box's (10.2)."""
+    left = 231 if bar >= 36 else 195
+    want = (left, SLOT_TOP[bar], left + 48, SLOT_TOP[bar] + 16)
+    for state in ("normal3", "warning", "critical", "guard_hold_session", "stale", "offline", "rate_limited", "stale3"):
+        assert _slot_boxes(state, bar) == [want], (state, bar)
+    for state in ("paused3", "loading", "no_credentials"):                  # paused and normal, and no reading: the box is empty
+        assert _slot_boxes(state, bar) == [], state
+
+
+@pytest.mark.parametrize("language", ("fr", "es", "tr"))
+def test_in_another_language_the_box_widens_by_what_the_plate_grew_and_keeps_its_right_edge(language: str) -> None:
+    """66, 57 and 58 px with the drafts, its right edge where English's is, in every state of the language."""
+    grow = WIDTHS[language][0] - 308
+    for bar in (48, 30):
+        right = (279 if bar == 48 else 243) + grow
+        for state in ("warning", "critical", "stale", "offline", "rate_limited"):
+            boxes = _slot_boxes(model(state, language), bar)
+            assert boxes == [(right - 48 - grow, SLOT_TOP[bar], right, SLOT_TOP[bar] + 16)], (language, state, bar, boxes)
+
+
+def _slot_word(seen: dict[str, list[Any]]) -> dict[str, Any]:
+    return next(run for run in seen["text"] if run["x"] > 190)
+
+
+@pytest.mark.parametrize("bar", (48, 30))
+def test_a_word_or_a_plates_mark_and_word_stand_in_the_middle_of_the_box(bar: int) -> None:
+    """Their ink, the letter-spacing after the last letter left out, within 0.5 px of the box's middle across (check.py's
+    measure; the figures' farthest is 0.35 px, WARN), and WARN, CRIT, STALE and WAIT set at 11 px, .06; NO LINK gives way to 10 px
+    with no letter-spacing (3.11)."""
+    middle = (231 if bar >= 36 else 195) + 24
+    expected = {"warning": ("WARN", 11, 0.06), "critical": ("CRIT", 11, 0.06), "stale": ("STALE", 11, 0.06),
+                "offline": ("NO LINK", 10, 0.0), "rate_limited": ("WAIT", 11, 0.06)}
+    for state, (word, size, tracking) in expected.items():
+        with spied() as seen:
+            bar_of(state, bar)
+        run = _slot_word(seen)
+        assert (run["text"], run["type"].size, run["type"].tracking) == (word, size, tracking), state
+        end = run["x"] + run["width"] - tracking * size
+        start = run["x"]
+        if state in strip.MARKS:
+            marks = [shape for shapes, colour in seen["polygons"] if colour == rgb("plate_ink") for shape in shapes]
+            start = min(x for shape in marks for x, _y in shape)
+        assert abs((start + end) / 2 - middle) <= 0.5, (state, start, end)
+
+
+def test_the_plates_are_ink_on_warn_and_alert_and_the_trefoil_means_critical_alone() -> None:
+    """WARN after a triangle on a warn plate, CRIT after the trefoil on an alert plate, in plate_ink; no plate when every limit is
+    normal; the guard's hold raises its row to critical, so CRIT (3.6, 3.8)."""
+    for state, plate, word, shapes in (("warning", "warn", "WARN", 1), ("critical", "alert", "CRIT", 4),
+                                       ("guard_hold_session", "alert", "CRIT", 4)):
+        with spied() as seen:
+            image = bar_of(state)
+        run = _slot_word(seen)
+        assert run["text"] == word and run["color"] == rgb("plate_ink"), state
+        assert image.getpixel((233, 17))[:3] == rgb(plate), state
+        inked = [len(found) for found, colour in seen["polygons"] if colour == rgb("plate_ink")]
+        assert inked == [shapes], (state, inked)
+    for state in ("normal3", "paused3", "stale3", "offline3", "rate_limited3"):
+        with spied() as seen:
+            bar_of(state)
+        assert not [found for found, colour in seen["polygons"] if len(found) == 4], state
+
+
+@pytest.mark.parametrize("state", ("stale", "offline", "rate_limited", "stale3", "offline3", "rate_limited3"))
+def test_old_readings_say_the_links_word_in_the_outline_and_fade(state: str) -> None:
+    """The box's 1 px outline in stale, the band's word centred in it (STALE, NO LINK, WAIT), the last reading kept in grey,
+    and the screen's contents laid at 0.75 (3.7): a bracket is no longer the stale grey itself."""
+    with spied() as seen:
+        image = bar_of(state)
+    word = {"stale": "STALE", "offline": "NO LINK", "rate_limited": "WAIT"}[state.rstrip("3")]
+    assert _slot_word(seen)["text"] == word and _slot_word(seen)["color"] == rgb("stale")
+    assert {run["color"] for run in seen["text"]} == {rgb("stale")}
+    bracket = image.getpixel((16, 20))[:3]
+    assert bracket != rgb("stale") and all(0.7 * s <= b <= s for s, b in zip(rgb("stale"), bracket)), bracket
+
+
+def test_paused_keeps_its_colours_and_does_not_fade_and_no_reading_shows_dashes() -> None:
+    """Paused keeps every colour whole (3.7); with no reading at all the values say -- and the bars are empty."""
+    assert bar_of("paused3").getpixel((16, 20))[:3] == rgb("text_bright")
+    with spied() as seen:
+        bar_of("loading")
+    assert [run["text"] for run in seen["text"]] == ["5H", "--", "7D", "--"]
+
+
+@pytest.mark.parametrize("language", ("en", "fr", "es", "tr", i18n.PSEUDO))
+def test_every_status_word_and_a_three_digit_percent_fit(language: str) -> None:
+    """100% fills its cell four digits wide and no more; the slot keeps its least gap after the week's bar (8 px, 6 at 32 and
+    30); no slot word is cut in any language, the pseudo-locale too: the plate grows instead (3.11)."""
+    full = replace(model("critical", language), rows=[replace(row, percent=100.0) for row in model("critical", language).rows])
+    for bar in BARS:
+        size = strip.size_of(bar)
+        with spied() as seen:
+            bar_of(full, bar)
+        ruler = Board(1, 1, 1.0, look.faces_of(THEME, THEME.variant("pip")))
+        values = [run for run in seen["text"] if run["type"] == size.value]
+        assert len(values) == 2 and all(run["width"] <= strip.cell(size, ruler) + 1e-6 for run in values), (bar, values)
+        bars = sorted(xy for xy, colour in seen["block"] if colour == rgb("alert") and xy[3] - xy[1] == size.bar[2])
+        slot = [xy for xy, colour in seen["block"] if colour == rgb("alert") and xy[3] - xy[1] == 16]
+        assert slot and slot[0][0] - bars[-1][2] >= size.gap - 0.5, (bar, bars, slot)
+        for state in ("warning", "critical", "stale", "offline", "rate_limited"):
+            with spied() as seen:
+                bar_of(model(state, language), bar)
+            said = dict(says_of(model(state, language)).slot)
+            assert _slot_word(seen)["text"] == said[state], (language, state, bar)
+
+
+# ── The lamp (3.7, 3.8, 10.2) ─────────────────────────────────────────────────
+
+def _lamp(image: Image.Image, bar: int, x: int = 2) -> tuple[int, int, int]:
+    hole_x, hole_y = LAMP_HOLE[bar]
+    return image.getpixel((hole_x + x, hole_y + 4))[:3]
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+@pytest.mark.parametrize("bar", (48, 32))
+def test_the_lamp_lights_from_the_one_plate_rule(variant: str, bar: int) -> None:
+    """ok with no plate, warn with WARN, alert with CRIT (Says.plate, the rule the slot's plate follows); paused keeps its
+    shape in the same colours; the guard's hold leaves a live lamp's colour at half its opacity; a lamp that is not live keeps
+    its stale look, hold or not."""
+    paused_warning = replace(model("paused3"), rows=[replace(model("paused3").rows[0], percent=80.0, severity="warning"),
+                                                     *model("paused3").rows[1:]])
+    for shown, tone in (("normal3", "ok"), ("warning", "warn"), ("critical", "alert"), ("paused3", "ok"),
+                        (paused_warning, "warn"), ("guard_armed", "ok")):
+        assert _lamp(bar_of(shown, bar, variant=variant), bar) == rgb(tone, variant), shown
+    held = _lamp(bar_of("guard_hold_session", bar, variant=variant), bar)
+    assert held != rgb("alert", variant) and all(abs(h - a / 2) <= 14 for h, a in zip(held, rgb("alert", variant))), held
+    old = replace(model("stale3"), guard=model("guard_hold_session").guard)
+    assert bar_of(old, bar, variant=variant).tobytes() == bar_of("stale3", bar, variant=variant).tobytes()
+
+
+@pytest.mark.parametrize("variant", ("pip", "rocket"))
+def test_a_hold_dims_a_paused_lamp_too(variant: str) -> None:
+    """3.8: "Only a live or paused lamp dims". Paused with the guard holding on the session: the held row is critical, so the
+    lamp lights alert (paused's disc with its gap) at half its opacity, on the strip and the widget; the slot shows CRIT."""
+    held = replace(model("paused3"), guard=model("guard_hold_session").guard)
+    alert = rgb("alert", variant)
+    for bar in (48, 32):
+        with spied() as seen:
+            image = bar_of(held, bar, variant=variant)
+        lit = _lamp(image, bar)
+        assert lit != alert and all(abs(h - a / 2) <= 14 for h, a in zip(lit, alert)), (bar, lit)
+        assert _lamp(image, bar, 4) != lit                                         # the gap down the middle: paused's shape
+        assert _slot_word(seen)["text"] == "CRIT"
+    widget = SKIN.render_floating(held, THEME, THEME.variant(variant), 1.0, None)
+    middle = widget.getpixel((148, widget.height - 14))[:3]
+    assert middle != alert and all(abs(h - a / 2) <= 14 for h, a in zip(middle, alert)), middle
+
+
+@pytest.mark.parametrize("scale", (1.0, 2.0))
+def test_the_strips_link_states_differ_at_every_height(scale: float) -> None:
+    """check.py's rule on the figures, the app's (docs/UI_ARCHITECTURE.md, Lamp kinds): stale, no link and rate limited apart,
+    and paused apart from live and from each of them, by 16 x scale² pixels at least, at all five heights, in every colour."""
+    states = ("normal3", "paused", "stale", "offline", "rate_limited")
+    pairs = [*itertools.combinations(states[2:], 2), *(("paused", other) for other in ("normal3", *states[2:]))]
+    for variant in VARIANTS:
+        for bar in BARS:
+            drawn = {state: bar_of(state, bar, scale, variant) for state in states}
+            for a, b in pairs:
+                assert differing(drawn[a], drawn[b]) >= 16 * scale * scale, (variant, bar, a, b)
+
+
+# ── Odd numbers ───────────────────────────────────────────────────────────────
+
+def _with_percent(percent: float | None) -> Any:
+    base = model("normal3")
+    return replace(base, rows=[replace(row, percent=percent) for row in base.rows])
+
+
+def test_odd_numbers_are_drawn_too() -> None:
+    """No rows, one row, no reading, not a number, over 100 and under 0, as Starbase's and Night City's tests have them: drawn
+    on the strip and the tray, and a number that is not finite is no reading, "--" and an empty bar on the strip and an unlit
+    bolt on the tray, as on the widget (common.read)."""
+    base = model("normal3")
+    for rows in ([], list(base.rows[:1])):
+        shown = replace(base, rows=rows)
+        assert bar_of(shown).size == bar_of("normal3").size
+        assert icon(shown, 16).size == (16, 16)
+    missing = {size: icon(_with_percent(None), size).tobytes() for size in TRAY_SIZES}
+    full = {size: icon(_with_percent(100.0), size).tobytes() for size in TRAY_SIZES}
+    for percent, text in ((None, "--"), (math.nan, "--"), (math.inf, "--"), (-3.0, "0%"), (412.0, "412%"), (99.6, "100%")):
+        shown = _with_percent(percent)
+        for bar in (48, 30):
+            with spied() as seen:
+                image = bar_of(shown, bar)
+            assert image.size == bar_of("normal3", bar).size
+            values = [run["text"] for run in seen["text"] if run["type"] == strip.size_of(bar).value]
+            assert values == [text, text], (percent, bar, values)
+        for size in TRAY_SIZES:
+            drawn = icon(shown, size).tobytes()
+            if percent is None or not math.isfinite(percent) or percent < 0:
+                assert drawn == missing[size], (percent, size)
+            elif percent > 100:
+                assert drawn == full[size], (percent, size)
+
+
+# ── The pointer (7) ───────────────────────────────────────────────────────────
+
+def _mean(image: Image.Image, box: case.Box) -> float:
+    return sum(sum(pixel[:3]) for pixel in image.crop(box.xy).getdata()) / (box.size[0] * box.size[1])
+
+
+@pytest.mark.parametrize("clear", (False, True))
+@pytest.mark.parametrize(("bar", "scale"), ((48, 1.0), (32, 1.5), (40, 2.0)))
+@pytest.mark.parametrize("state", ("normal3", "critical", "stale3"))
+def test_the_strips_screen_brightens_in_two_steps_and_the_metal_does_not(state: str, bar: int, scale: float, clear: bool) -> None:
+    """The widget's rule (look.HOVER_STEPS): two frames 60 ms apart, the last held while the pointer stays, the first played on
+    the way out; the screen's plateau rises 10 % and its words one step; not a px outside the screen changes (the metal, the
+    lamp). Each frame carries what it was drawn from, so it is drawn again from the same ask."""
+    base = bar_of(state, bar, scale, transparent_bg=clear)
+    asked = base.info[ASKED]
+    assert isinstance(asked, Asked) and asked.height_px == round(bar * scale)
+    play = SKIN.hover_frames(base, SURFACE_TASKBAR, scale, RenderOptions(transparent_bg=clear))
+    assert isinstance(play, HoverPlay) and play.hold and play.delays_ms == (60, 0) and play.leave == play.frames[:1]
+    width = strip.width(asked.ask.says, round(bar * scale) / scale)
+    hole = case.strip_frame(width, int(round(bar * scale) / scale + 1e-6), scale).screens["main"]
+    outside = Image.new("L", base.size, 255)
+    outside.paste(0, hole.xy)
+    before = _mean(base, hole)
+    for frame in play.frames:
+        assert frame.size == base.size and isinstance(frame.info[ASKED], Asked)
+        assert ImageChops.multiply(ImageChops.difference(frame, base).convert("L"), outside).getbbox() is None
+        assert _mean(frame, hole) > before
+        before = _mean(frame, hole)
+        covered = base.getchannel("A").point(lambda v: 255 if v else 0)
+        assert ImageChops.subtract(covered, frame.getchannel("A").point(lambda v: 255 if v else 0)).getbbox() is None
+
+
+def test_the_strip_never_answers_under_reduce_motion() -> None:
+    base = bar_of("normal3")
+    assert SKIN.hover_frames(base, SURFACE_TASKBAR, 1.0, RenderOptions(reduce_motion=True)) is None
+    assert SKIN.hover_frames(bar_of("normal3", reduce_motion=True), SURFACE_TASKBAR, 1.0, None) is None
+    assert SKIN.hover_frames(Image.new("RGBA", base.size), SURFACE_TASKBAR, 1.0, None) is None     # not Overseer's frame
+
+
+# ── The alive mark: steady ───────────────────────────────────────────────────
+
+@pytest.mark.parametrize("state", ("normal3", "critical", "paused3", "stale3", "offline3", "guard_hold_session"))
+def test_the_alive_mark_is_steady(state: str) -> None:
+    """The style guide: "The alive LED is steady", "No blink or pulse anywhere, including critical". The model's blink_on, the
+    animation phase and reduce_motion change no Overseer frame (the widget, the hover card, the strip, the tray), and the theme
+    names no blink, so the app never runs the blinker for it."""
+    from usage_monitor.app import blink_cycle
+
+    lit, dark = replace(model(state), blink_on=True), replace(model(state), blink_on=False)
+    variant = THEME.variant("pip")
+    for draw in (lambda shown, **o: SKIN.render_floating(shown, THEME, variant, 1.0, RenderOptions(**o)),
+                 lambda shown, **o: bar_of(shown, 48, 1.0, **o)):
+        base = draw(lit).tobytes()
+        assert draw(dark).tobytes() == base and draw(lit, phase=0.5).tobytes() == base
+        assert draw(lit, reduce_motion=True).tobytes() == base
+    assert SKIN.render_tooltip(dark, THEME, variant, 1.0).tobytes() == SKIN.render_tooltip(lit, THEME, variant, 1.0).tobytes()
+    assert icon(dark, 24).tobytes() == icon(lit, 24).tobytes()
+    assert blink_cycle(THEME) is None
+
+
+# ── The tray icon (11) ────────────────────────────────────────────────────────
+
+@pytest.fixture(scope="module")
+def kit() -> Any:
+    """The approved mockups' kit (design/mockups/overseer/kit.py), imported as check.py imports it, leaving no bytecode there
+    and none of the design folder's modules behind (the standard library's it loaded stay)."""
+    before = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(DESIGN))
+    try:
+        found = importlib.import_module("kit")
+        samples = importlib.import_module("samples")
+    finally:
+        sys.path.remove(str(DESIGN))
+        sys.dont_write_bytecode = before
+        for name, module in list(sys.modules.items()):
+            where = getattr(module, "__file__", None)
+            if where and Path(where).resolve().is_relative_to(DESIGN):
+                del sys.modules[name]
+    return found, samples
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_the_tray_is_the_approved_bolt_pixel_for_pixel(variant: str, kit: Any) -> None:
+    """Every link at 0, 1, 13, 50, 78, 93 and 100 %, live and paused in each severity a reading can have, at 16, 20, 24 and 32 px:
+    the kit's icon to the pixel (check.py's sweep). And every row of the approved tray figure, drawn from the app's own sample
+    model through the skin."""
+    kit_module, samples = kit
+    pal = look.palette_of(THEME, THEME.variant(variant))
+    for size in TRAY_SIZES:
+        for link in ("live", "paused", "stale", "offline", "limited", "no_reading"):
+            for percent in (0, 1, 13, 50, 78, 93, 100):
+                for severity in (("normal", "warning", "critical") if link in tray.READING_LINKS else (severity_for(None, percent),)):
+                    want = kit_module.tray_icon(variant, link, size, percent, severity).convert("RGBA").tobytes()
+                    assert tray.icon(pal, link, size, percent, severity).tobytes() == want, (link, size, percent, severity)
+        for state, name in samples.TRAY_STATES.items():
+            want = kit_module.tray_icon(variant, state, size).convert("RGBA").tobytes()
+            assert icon(samples.model(name), size, variant).tobytes() == want, (state, size)
+
+
+def _lit_rows(image: Image.Image, colour: tuple[int, int, int]) -> int:
+    return sum(1 for y in range(image.height) if any(image.getpixel((x, y))[:3] == colour for x in range(image.width)))
+
+
+def test_the_bolt_fills_in_whole_rows_and_paused_is_the_pause_icon() -> None:
+    """13, 78 and 93 % light 2, 9 and 11 rows of 12 at 16 px; 2, 11, 13 of 14 at 20; 3, 16, 19 of 20 at 24; 3, 19, 22 of 24 at 32;
+    the bolt is 34, 50, 94 and 132 px; the pause icon 60, 96, 180 and 308, wholly lit, the same at any percent (11)."""
+    pal = look.palette_of(THEME, THEME.variant("pip"))
+    rows = {16: (2, 9, 11, 12), 20: (2, 11, 13, 14), 24: (3, 16, 19, 20), 32: (3, 19, 22, 24)}
+    pixels = {16: (34, 60), 20: (50, 96), 24: (94, 180), 32: (132, 308)}
+    for size in TRAY_SIZES:
+        lit = [_lit_rows(tray.icon(pal, "live", size, percent, "normal"), rgb("ok")) for percent in (13, 78, 93, 100)]
+        assert lit == list(rows[size]), (size, lit)
+        assert sum(row.count("#") for row in tray.BOLT[size]) == pixels[size][0]
+        paused = [tray.icon(pal, "paused", size, percent, "warning") for percent in (0, 50, 100)]
+        assert paused[0].tobytes() == paused[1].tobytes() == paused[2].tobytes()
+        assert sum(1 for pixel in paused[0].getdata() if pixel[:3] == rgb("warn")) == pixels[size][1]
+
+
+def test_critical_turns_the_rim_alert_live_or_paused_and_not_live_wins() -> None:
+    """The plate's 1 px rim is the strip's steel (case.STEEL_LIT), alert for a critical reading, live or paused; an old 93 % is
+    a grey bolt in a steel rim (11)."""
+    for shown, rim in (("normal3", case.STEEL_LIT), ("critical", rgb("alert")), ("stale3", case.STEEL_LIT)):
+        assert icon(shown, 16).getpixel((0, 8))[:3] == rim, shown
+    paused = replace(model("paused3"), rows=[replace(model("paused3").rows[0], percent=93.0, severity="critical"),
+                                             *model("paused3").rows[1:]])
+    assert icon(paused, 16).getpixel((0, 8))[:3] == rgb("alert")
+    old = replace(model("stale3"), rows=[replace(model("stale3").rows[0], percent=93.0, severity="critical"),
+                                         *model("stale3").rows[1:]])
+    image = icon(old, 32)
+    assert image.getpixel((0, 16))[:3] == case.STEEL_LIT and rgb("alert") not in {pixel[:3] for pixel in image.getdata()}
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_the_trays_link_states_differ_at_any_reading(variant: str) -> None:
+    """Any two of the five link states at any two of check.py's readings differ by max(8, size² / 32) pixels; the closest pair,
+    stale and no link at 78 %, by 11, 17, 34 and 45 at 16, 20, 24 and 32 px (11)."""
+    pal = look.palette_of(THEME, THEME.variant(variant))
+    for size, closest in zip(TRAY_SIZES, (11, 17, 34, 45)):
+        drawn = {}
+        for link in ("live", "paused", "stale", "offline", "limited"):
+            for percent in (0, 1, 13, 50, 78, 93, 100):
+                for severity in (("normal", "warning", "critical") if link in tray.READING_LINKS else (severity_for(None, percent),)):
+                    drawn[link, percent, severity] = tray.icon(pal, link, size, percent, severity).tobytes()
+        least = min(sum(p != q for p, q in zip(itertools.batched(drawn[a], 4), itertools.batched(drawn[b], 4)))
+                    for a, b in itertools.combinations(drawn, 2) if a[0] != b[0])
+        assert least == closest and least >= max(8, size * size // 32), (size, least)
+
+
+def test_every_tray_size_is_a_square_of_whole_pixels_and_small_ones_are_refused() -> None:
+    """The app asks for 16, 20, 24 and 32 px; any size from 8 px is a square, alpha 0 or 255. Under 8 it is refused, as by the
+    other skins."""
+    for size in (8, 12, 15, 16, 18, 20, 22, 24, 28, 32, 40, 48, 64):
+        image = icon("rate_limited", size)
+        assert image.size == (size, size) and image.mode == "RGBA" and set(image.getchannel("A").getdata()) <= {0, 255}, size
+    for state in ("normal3", "critical", "paused", "stale", "offline", "rate_limited", "loading"):     # the strike too
+        assert icon(state, 64).tobytes() == icon(state, 32).resize((64, 64), Image.Resampling.NEAREST).tobytes(), state
+    with pytest.raises(ValueError):
+        icon("normal3", 7)
+
+
+@pytest.mark.parametrize("variant", VARIANTS)
+def test_the_tray_draws_in_its_rim_its_plate_its_tone_and_the_tones_unlit_mix_alone(variant: str) -> None:
+    """No word, no trefoil, no other colour (3.6, 11): every opaque px of an icon is the rim (the strip's steel, or alert when the
+    reading is critical, live or paused), bg, the state's tone (ok, warn, alert for live and paused; stale for the rest) or that
+    tone 40 % over bg (CSS color-mix, rounded half to even as kit.py's tray.mix does). The colours come from the palette here,
+    not from tray.py."""
+    pal = {name: rgb(name, variant) for name in ("bg", "ok", "warn", "alert", "stale")}
+
+    def unlit(tone: tuple[int, int, int]) -> tuple[int, ...]:
+        return tuple(round(a * 0.4 + b * 0.6) for a, b in zip(tone, pal["bg"]))
+    cases = {"normal3": "ok", "warning": "warn", "critical": "alert", "paused3": "ok", "stale3": "stale", "offline3": "stale",
+             "rate_limited3": "stale", "loading": "stale"}
+    for state, tone in cases.items():
+        critical = state == "critical"
+        allowed = {pal["bg"], pal[tone], unlit(pal[tone]), pal["alert"] if critical else case.STEEL_LIT}
+        for size in TRAY_SIZES:
+            seen = {pixel[:3] for pixel in icon(state, size, variant).getdata() if pixel[3]}
+            assert seen <= allowed, (state, size, seen - allowed)
+            assert pal["bg"] in seen and (pal["alert"] if critical else case.STEEL_LIT) in seen, (state, size)

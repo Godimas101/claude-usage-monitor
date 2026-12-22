@@ -1537,6 +1537,8 @@
   "widget.overseer.message.offline": "SIN RED · REINTENTANDO",
   "widget.overseer.severity.warning": "AVISO",
   "widget.overseer.severity.critical": "CRÍTICO",
+  "widget.overseer.severity.warning_short": "AVISO",
+  "widget.overseer.severity.critical_short": "CRÍTICO",
   "widget.overseer.cap.tag": "TOPE {percent}",
   "widget.overseer.limit.session": "SESIÓN",
   "widget.overseer.limit.weekly": "SEMANAL",

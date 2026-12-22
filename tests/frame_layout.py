@@ -56,8 +56,8 @@ boards are recorded as Starbase's are, a board's picture being what the words st
 the case and the texture are left out of it. Its row's figure and sign are two runs 1 px apart (_one_figure). Its five variants
 differ in colour alone (SHARED). A board draws light words heavier (common._gamma), so each run is recorded at the lowest gamma
 its colour's role (look.Tones) takes in any variant (_overseer_gammas), as Gates' are at the lowest any of its text takes: a higher
-gamma only takes ink away, so one variant's jobs hold all five. Its strip is drawn by Nostromo's skin in Overseer's colours and
-letters until #78, which draws it in the case: until then the check leaves it out (surfaces).
+gamma only takes ink away, so one variant's jobs hold all five. Its strip (#78) is drawn on the same boards, at each of its five
+taskbar heights at every display scale (strip_draws).
 
     python tests/frame_layout.py THEME LANGUAGE [VARIANT]    the findings, as JSON (an empty list when clean)
 """
@@ -518,8 +518,8 @@ def _gates_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any]]:
 
 def _starbase_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any]]:
     """The hooks Starbase's boards need, as {(owner, name): (spy, the real one)}: a board's words are kept as ink and never put
-    on its picture, so a finished picture is what they stand on. A board with no words (a ruler) is no frame. Overseer's widget
-    and hover card draw on the same boards (#77)."""
+    on its picture, so a finished picture is what they stand on. A board with no words (a ruler) is no frame. Overseer's widget,
+    hover card (#77) and strip (#78) draw on the same boards."""
     from usage_monitor.render.skins import overseer, starbase
     from usage_monitor.render.skins.starbase import common
 
@@ -580,7 +580,8 @@ def _starbase_spies(frames: list[Frame]) -> dict[tuple[Any, str], tuple[Any, Any
         (starbase.empire, "_lattice"): (lambda *_args: None, starbase.empire._lattice)}
     return {(common.Board, "text"): (text, real_text), **grounds,
             **{(Skin, name): finished(name) for name in ("render_floating", "render_taskbar", "render_tooltip")},
-            **{(overseer.OverseerSkin, name): finished(name, overseer.OverseerSkin) for name in ("render_floating", "render_tooltip")}}
+            **{(overseer.OverseerSkin, name): finished(name, overseer.OverseerSkin)
+               for name in ("render_floating", "render_taskbar", "render_tooltip")}}
 
 
 @functools.lru_cache(maxsize=1)
@@ -753,7 +754,7 @@ def strip_draws(theme_id: str) -> list[tuple[str, int, float]]:
     at each display scale (budgets.SCALES), one per scale the skin settles on (night_city.render_taskbar shrinks the
     strip to the bar less STRIP_MARGIN a side, and centres it in a taller one); Gates' the same way, one per draw scale
     and plate its _strip_fit settles on (24 layouts: plates of 30, 34 and 40 px); Starbase's at each of its sizes
-    (common.STRIP_SIZES) at each display scale."""
+    (common.STRIP_SIZES) at each display scale; Overseer's at each of the five taskbar heights at each display scale."""
     import budgets
     from usage_monitor.render import dump
 
@@ -762,6 +763,9 @@ def strip_draws(theme_id: str) -> list[tuple[str, int, float]]:
 
         return [(f"strip@{scale:g}/{size}", round(size * scale), scale) for scale in budgets.SCALES
                 for size in common.STRIP_SIZES]
+    if theme_id == "overseer":
+        return [(f"strip@{scale:g}/{bar}", round(bar * scale), scale) for scale in budgets.SCALES
+                for bar in dump.TASKBAR_HEIGHTS_AT_1X]
     if theme_id == "gates":
         from usage_monitor.render.skins import gates
 
@@ -792,7 +796,7 @@ def surfaces(theme_id: str, model: Any, variant: Any = None, opts: Any = None) -
     """(name, draw) for each surface and scale the check draws ``model`` at: the floating widget and the hover card at
     every display scale Windows offers up to 200 % (budgets.SCALES, 1.75 too), and the strip at every scale a taskbar
     draws it at (strip_draws). With ``opts`` (RenderOptions) only the surfaces that take them, the floating widget and
-    the strip. Overseer's strip is Nostromo's until #78, which has its own frame check to come: it is left out."""
+    the strip."""
     import budgets
     from usage_monitor.render import dump
     from usage_monitor.render.skins import get_skin
@@ -803,8 +807,6 @@ def surfaces(theme_id: str, model: Any, variant: Any = None, opts: Any = None) -
         yield f"floating@{scale:g}", lambda s=scale: skin.render_floating(model, theme, variant, s, opts)
         if opts is None:
             yield f"tooltip@{scale:g}", lambda s=scale: skin.render_tooltip(model, theme, variant, s)
-    if theme_id == "overseer":          # Nostromo's strip in Overseer's faces until #78 draws it in the case: not held here
-        return
     for name, height, scale in strip_draws(theme_id):
         yield name, lambda h=height, s=scale: skin.render_taskbar(model, theme, variant, h, s, opts)
 

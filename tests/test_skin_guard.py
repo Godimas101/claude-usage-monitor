@@ -360,14 +360,21 @@ def test_a_stale_frame_is_drawn_flat_so_the_guard_marks_its_header_and_no_row(th
 @pytest.mark.parametrize("scale", (1.0, 1.5, 2.0))
 @pytest.mark.parametrize(("theme_id", "which"), TWO)
 def test_armed_leaves_the_strip_alone_and_holding_marks_it(theme_id, which, scale):
-    """The strip has no room for [GUARD] or a countdown: armed is nothing, in every skin, and holding is a compact mark."""
+    """The strip has no room for [GUARD] or a countdown: armed is nothing, in every skin, and holding is a compact mark.
+    Overseer's mark is its lamp at half its opacity, and only a live or paused lamp dims: with the link down its lamp keeps the
+    stale look and the strip shows no hold (design/mockups/overseer/DESIGN_NOTES.md 3.8; Chris, 2026-12-18, 14.3: no bar and
+    no word on the strip)."""
     variant = picked(theme_id, which)
     for name in WITH_DATA:
+        lamp_only = theme_id == "overseer" and dump.sample_model(name).stale
         for bar in (40, 48, 60):
             plain = draw(theme_id, variant, dump.sample_model(name), scale, "taskbar", None, bar)
             armed = draw(theme_id, variant, guarded(name, "armed"), scale, "taskbar", None, bar)
             held = draw(theme_id, variant, guarded(name, "holding"), scale, "taskbar", None, bar)
             assert armed.tobytes() == plain.tobytes(), (theme_id, variant.id, name, bar)
+            if lamp_only:
+                assert held.tobytes() == plain.tobytes(), (variant.id, name, bar)
+                continue
             assert held.size == plain.size and changed(plain, held).getbbox() is not None, (variant.id, name, bar)
 
 

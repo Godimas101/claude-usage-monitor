@@ -216,9 +216,8 @@ def skin_module(theme_id: str) -> ModuleType:
 def theme_skins() -> dict[str, tuple[str, ModuleType]]:
     """Every shipped theme's id -> (how its faces are read, the skin module that draws it): "gates" through
     gates._fonts, "variants" for Starbase, whose four looks are each set in their variant's own face (variant_chains),
-    "overseer" through its look's FACE_ROLES (overseer_chains; its strip and tray are Nostromo's until #78, so its theme has
-    Nostromo's canvas chains too), "canvas" through the skin's _FACE_ROLES, _faces and the donors. A skin with none of them
-    fails here."""
+    "overseer" through its look's FACE_ROLES (overseer_chains: its widget, hover card and strip; its tray icon draws no
+    letters), "canvas" through the skin's _FACE_ROLES, _faces and the donors. A skin with none of them fails here."""
     found: dict[str, tuple[str, ModuleType]] = {}
     for theme_id in themes.all_themes():
         module = skin_module(theme_id)
@@ -246,9 +245,7 @@ def canvas_chains() -> list[Chain]:
     donors)."""
     found: list[Chain] = []
     for theme_id, (route, module) in theme_skins().items():
-        if route == "overseer":                 # its strip and tray icon: Nostromo's, in its faces
-            module = nostromo
-        elif route != "canvas":
+        if route != "canvas":
             continue
         theme = themes.get_theme(theme_id)
         faces = module._faces(theme)
@@ -297,8 +294,8 @@ def variant_chains() -> list[Chain]:
 
 
 def overseer_chains() -> list[Chain]:
-    """The faces Overseer's widget and hover card set text in (its look's FACE_ROLES: Plex at 500, 600 and 700, Azeret Mono at
-    500 and 600), with their donors, in every variant: what skins.variant_faces hands the look."""
+    """The faces Overseer's widget, hover card and strip set text in (its look's FACE_ROLES: Plex at 500, 600 and 700, Azeret
+    Mono at 500 and 600), with their donors, in every variant: what skins.variant_faces hands the look."""
     found: list[Chain] = []
     for theme_id, (route, _module) in theme_skins().items():
         if route != "overseer":

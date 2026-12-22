@@ -297,7 +297,10 @@ ring) and `no_credentials` like `stale`, which is what the lamp kinds say. Starb
 (the drawing recipe's section 2.7: Federation's end cap whole, barred, cut, hollow or bitten; Empire's six triangles; Republic's
 key; Dominion's spine on the strip and the tray). Overseer's widget and hover card light a lamp in the case's 8 px hole
 (DESIGN_NOTES.md 3.7): live a disc, paused the disc with a 2 px gap, stale and loading a ring, offline the ring with a bar,
-limited the ring with its lower half lit (the ring as the approved figures draw the recipe's 1.5 px: 1 px, on whole device px); its strip and tray are Nostromo's until #78. Over a critical reading Dominion's paused icon differs from its live one in
+limited the ring with its lower half lit (the ring as the approved figures draw the recipe's 1.5 px: 1 px, on whole device px); its
+strip lights the same lamp in its right cap and says stale, no link and rate limited in its slot as well (STALE, NO LINK, WAIT in
+an outline), since the 8 px lamp alone tells them apart by 4 to 10 px; its tray's bolt is grey for all three, struck through for no
+link and with an hourglass for rate limited, and paused is a pause icon in the reading's colour (#78). Over a critical reading Dominion's paused icon differs from its live one in
 the gap in its slot alone, 8 to 24 px, as approved; `tests/test_skin_starbase.py` holds every other pair to the margin above
 at any reading, 100 % too.
 
@@ -1932,12 +1935,15 @@ shows on a board of its own (laid at 0.75 over a grey screen while the link is n
 wear. Every lamp lights in its reading's plate colour and dims to half while the guard holds. The case has no clear margin
 (`content_insets` is none). transparent_bg leaves the metal out and keeps each screen in a 3 px bezel lip, the lamp in a dark
 housing and the label on a dark backing; reduce_motion changes no frame: nothing moves. The pointer brightens the screens, not the
-metal (`look.HOVER_RISE`): each plateau rises 10 % and its words one step, in two frames 60 ms apart, held; never under reduce_motion. Its strip and tray icon are Nostromo's, in its colours, until #78. `tests/test_skin_overseer.py` holds it, and the shared
+metal (`look.HOVER_RISE`): each plateau rises 10 % and its words one step, in two frames 60 ms apart, held; never under reduce_motion.
+`strip.py` draws the strip (#78) in the case's strip plate, one width per taskbar height and language whatever it shows (308 px at
+48, 40 and 36, 268 at 32 and 30 in English; a language whose widest slot word does not fit the 48 px slot widens it once), and the
+pointer brightens its screen as the widget's. `tray.py` draws the tray's bolt by hand at 16, 20, 24 and 32 px. The lamp is steady:
+nothing reads `blink_on`. `tests/test_skin_overseer.py` and `tests/test_skin_overseer_strip.py` hold it, and the shared
 suites ask it as they find it in `SKIN_CLASSES` (its boxes are in `tests/overseer_boxes.py`).
 
 **A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
-colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight: until
-#78 Overseer's strip and tray readouts are Azeret Mono at weight 100 and its words IBM Plex Sans Condensed. A
+colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight. A
 skin whose variants are looks of their own may land a look at a time: until a variant's module is there, Starbase's skin
 hands that variant to Nostromo's in the variant's colours (`starbase.look_of`), and `tests/starbase_looks.py` leaves it out
 of the lists the shared tests take. Without a stylesheet

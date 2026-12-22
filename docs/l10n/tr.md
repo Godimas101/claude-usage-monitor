@@ -451,6 +451,7 @@ Overseer's widget and hover card have words of their own from the first day (`wi
 91. The band at the foot of the screen: `widget.overseer.band.link`: "LINK" → "BAĞLANTI", `widget.overseer.band.updated`: "UPDATED" → "GÜNCELLENDİ", `widget.overseer.band.plan`: "PLAN" → "PLAN", `widget.overseer.guard.mark`: "GUARD" → "BEKÇİ", and under it `widget.overseer.band.armed`: "ARMED" → "DEVREDE". Each is a key over its value. Do they read as labels? (`BAĞLANTI`, 54.7 px, is the widest LINK key of the four languages: the thumb beside it and `CANLI` keeps 6.7 px each side. A word over 56 px would drop the thumb.)
 92. `widget.overseer.title.full`: "[PLAN USAGE]" → "[KULLANIM]", printed on the case with its square brackets, and `widget.overseer.peak.reading`: "PEAK {percent}" → "ZİRVE {percent}", the highest reading beside the needle gauge. Is `ZİRVE` clear, or is `EN YÜKSEK` better if it fits?
 93. `widget.overseer.legend`: "PACE TICK: TIME ELAPSED" → "ÇİZGİ: GEÇEN SÜRE": what the tick across each bar stands for, on the hover card. Natural?
+94. The taskbar strip's slot (#78): `widget.overseer.severity.warning_short`: "WARN" → "DİKKAT" and `widget.overseer.severity.critical_short`: "CRIT" → "KRİTİK", on an orange or a yellow plate after its mark. The slot is 48 px in English; these and `HIZ SINIRI` need more, so the strip is 10 px wider in Turkish in every state (318 px on the tall taskbars, 278 on the short ones). Is a shorter form usual on a small plate?
 
 ## Every key stored in capitals, both forms
 
@@ -641,6 +642,8 @@ Each key's natural-case draft and the capitals the catalog stores, made from it 
 | `widget.overseer.message.offline` | ağ yok · yeniden deneniyor | AĞ YOK · YENİDEN DENENİYOR |
 | `widget.overseer.severity.warning` | dikkat | DİKKAT |
 | `widget.overseer.severity.critical` | kritik | KRİTİK |
+| `widget.overseer.severity.warning_short` | dikkat | DİKKAT |
+| `widget.overseer.severity.critical_short` | kritik | KRİTİK |
 | `widget.overseer.cap.tag` | eşik {percent} | EŞİK {percent} |
 | `widget.overseer.limit.session` | oturum | OTURUM |
 | `widget.overseer.limit.weekly` | haftalık | HAFTALIK |

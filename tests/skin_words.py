@@ -462,7 +462,7 @@ def _starbase() -> dict[str, Any]:
 def _overseer() -> dict[str, Any]:
     """Overseer's words (#77): what it says (overseer.words.Says, made from the model in its words) and the runs its widget and hover
     card draw at 1.0, in its first variant (the five differ in colour alone). Its words were in the catalog from the first day, so
-    it has no section in the record; --print shows them before and after a change. Its strip and tray are Nostromo's until #78."""
+    it has no section in the record; --print shows them before and after a change. Its strip's words (#78) are the same catalog's."""
     from dataclasses import asdict
 
     import starbase_looks

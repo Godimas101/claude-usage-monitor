@@ -2,7 +2,9 @@
 marks stand, and the width budget of every run it draws on the floating widget and the hover card. A room is worked out from the
 look's constants (usage_monitor/render/skins/overseer/look.py, by design/mockups/overseer/DESIGN_NOTES.md 3.11) and, where a wider
 neighbour takes from it, from the English beside it. Each gives way as the look says: the widths here are the types' own, through
-common.Board. The strip and the tray icon are Nostromo's until #78, so they have no boxes here (budgets.drawn leaves their runs out).
+common.Board. The strip (#78) has its keys, its values and its slot's words (usage_monitor/render/skins/overseer/strip.py, by
+DESIGN_NOTES.md 10 and 3.11): a slot word past its room closes its letters, then is set at 10 px, then widens the strip for its
+language, so it is never cut ("grow"). The tray icon draws no words.
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ import widget_words
 from starbase_looks import COUNTDOWNS, ages
 from usage_monitor.render import dump
 from usage_monitor.render.model import STALE_REFUSED, GuardMark
-from usage_monitor.render.skins.overseer import look
+from usage_monitor.render.skins.overseer import look, strip
 from usage_monitor.render.skins.overseer.words import Says, read
 from usage_monitor.render.skins.starbase.common import Board
 
@@ -169,7 +171,44 @@ def boxes(b: Any) -> tuple[Any, ...]:
             keys=GUARD_LINE_KEYS, compose=guard_rests),
         box("tooltip", "legend", (look.LEGEND,), look.TEXT_W - 8, "beside the 2 px tick and 6 px", "ellipsis",
             english=("PACE TICK: TIME ELAPSED",), keys=keys("legend")),
+        *strip_boxes(b),
     )
+
+
+# The slot's rooms (DESIGN_NOTES.md 10.2, 3.11): the 48 px box less the measure's half px, less a plate's 3 px at each side, its
+# mark and 2 px, or the outline's 5 px at each side. Past it the word closes its letters, then is set at 10 px, then the plate
+# widens for the language by what it still lacks (strip.growth): never cut.
+_SLOT = strip.SLOT_BOX - strip.SLOT_MARGIN
+_GROWS = ("{room:g} px ({box}, grow): past it the letters close up, then the word is set at 10 px, then the taskbar strip widens "
+          "for the language by what it still lacks; never cut")
+
+
+def strip_boxes(b: Any) -> tuple[Any, ...]:
+    """The strip's runs: each key in its brackets and each value in its cell, at the large size (48, 40, 36 px) and the small
+    (32, 30), and the slot's words."""
+    _wide, box = box_maker(b)
+    found = []
+    for size, tail, heights in ((strip.LARGE, "", "48, 40 and 36"), (strip.SMALL, "_small", "32 and 30")):
+        found += [
+            box("strip", f"window_key{tail}", (size.key, size.key.at(tracking=0.0)), strip.key_room(size, board()),
+                f"at {heights} px: what the row leaves each key once the slot keeps its least gap", "ellipsis",
+                english=("5H", "7D"), keys=keys("window.session", "window.weekly")),
+            box("strip", f"value{tail}", (size.value,), strip.cell(size, board()), f"at {heights} px: a cell four digits wide; "
+                "100% fills it", "none", kinds=("percent",), english=("--", "2%", "13%", "100%"), tight=True, words=False),
+        ]
+    rooms = {"warning": _SLOT - 2 * strip.SLOT_PAD["plate"] - strip.MARKS["warning"] - strip.MARK_GAP,
+             "critical": _SLOT - 2 * strip.SLOT_PAD["plate"] - strip.MARKS["critical"] - strip.MARK_GAP,
+             "link": _SLOT - 2 * strip.SLOT_PAD["outline"]}
+    for part, kind, english, names in (("slot_warning", "warning", ("WARN",), ("severity.warning_short",)),
+                                       ("slot_critical", "critical", ("CRIT",), ("severity.critical_short",)),
+                                       ("slot_link", "link", ("STALE", "NO LINK", "WAIT"),
+                                        ("status.stale", "status.offline", "status.rate_limited"))):
+        room = round(rooms[kind], 3)
+        found.append(box("strip", part, strip.steps(kind if kind != "link" else "stale"), room,
+                         "the slot's 48 px box less the half px of the measure and the pads: "
+                         + ("a plate's 3 px at each side, its mark and 2 px" if kind != "link" else "the outline's 5 px at each side"),
+                         "grow", english=english, keys=keys(*names), note=_GROWS.format(room=room, box=f"overseer.strip.{part}")))
+    return tuple(found)
 
 
 # As ``python tests/budgets.py --limits`` prints them: a room that moves shows here.
@@ -181,19 +220,29 @@ LIMITS: dict[str, float] = {
     "overseer.floating.band_link": 76.0, "overseer.floating.band_age": 76.0, "overseer.floating.band_plan": 76.0,
     "overseer.floating.band_armed": 76.0, "overseer.floating.band_hold": 72.0, "overseer.tooltip.pace": 268,
     "overseer.tooltip.pace_short": 268, "overseer.tooltip.guard_lead": 268, "overseer.tooltip.guard_lines": 268,
-    "overseer.tooltip.legend": 260,
+    "overseer.tooltip.legend": 260, "overseer.strip.window_key": 18.406, "overseer.strip.value": 41.594,
+    "overseer.strip.window_key_small": 15.705, "overseer.strip.value_small": 33.795, "overseer.strip.slot_warning": 33.5,
+    "overseer.strip.slot_critical": 29.5, "overseer.strip.slot_link": 37.5,
 }
-TIGHT = frozenset({"overseer.floating.row_chip"})
+TIGHT = frozenset({"overseer.floating.row_chip", "overseer.strip.value", "overseer.strip.value_small"})
 NOT_DRAWN: frozenset[str] = frozenset()
 _HOLD = ("the GUARD cell's plate holds 80 px, its words 72: the hold's longest countdowns (CLDR's units) leave the letter-spacing, "
          "then the time, and the plate says {word} alone, as DESIGN_NOTES.md 3.11 has it and Chris accepted (14.1, answer 3); the "
          "hover card says when work resumes")
+_WIDER = ("a slot word wider than the English box at 10 px: the strip widens for the language by what its widest slot word lacks "
+          "({plates}), in every state, as DESIGN_NOTES.md 3.11 has it and Chris accepted (14.1, answer 3); the word is never cut")
 CUTS: dict[str, dict[tuple[str, str], str]] = {
-    "fr": {("overseer.floating.band_hold", text): _HOLD.format(word="ATTENTE")
-           for text in ("ATTENTE 23H 59MIN", "ATTENTE 23H 59M", "ATTENTE 6J 23H")},
-    "es": {("overseer.floating.band_hold", text): _HOLD.format(word="ESPERA")
-           for text in ("ESPERA 23H 59MIN", "ESPERA 23 H 59 MIN", "ESPERA 6DD. 23H", "ESPERA 6 DÍAS 23 H", "ESPERA 6D. 23H",
-                        "ESPERA 6D 23H")},
-    "tr": {("overseer.floating.band_hold", "MOLA 23SA 59DK"): _HOLD.format(word="MOLA")},
+    "fr": {**{("overseer.floating.band_hold", text): _HOLD.format(word="ATTENTE")
+              for text in ("ATTENTE 23H 59MIN", "ATTENTE 23H 59M", "ATTENTE 6J 23H")},
+           **{(f"overseer.strip.{part}", word): _WIDER.format(plates="326 and 286 px in French")
+              for part, word in (("slot_warning", "ATTENTION"), ("slot_critical", "CRITIQUE"), ("slot_link", "OBSOLÈTE"))}},
+    "es": {**{("overseer.floating.band_hold", text): _HOLD.format(word="ESPERA")
+              for text in ("ESPERA 23H 59MIN", "ESPERA 23 H 59 MIN", "ESPERA 6DD. 23H", "ESPERA 6 DÍAS 23 H", "ESPERA 6D. 23H",
+                           "ESPERA 6D 23H")},
+           **{(f"overseer.strip.{part}", word): _WIDER.format(plates="317 and 277 px in Spanish")
+              for part, word in (("slot_critical", "CRÍTICO"), ("slot_link", "OBSOLETO"), ("slot_link", "LIMITADA"))}},
+    "tr": {("overseer.floating.band_hold", "MOLA 23SA 59DK"): _HOLD.format(word="MOLA"),
+           **{(f"overseer.strip.{part}", word): _WIDER.format(plates="318 and 278 px in Turkish")
+              for part, word in (("slot_warning", "DİKKAT"), ("slot_critical", "KRİTİK"), ("slot_link", "HIZ SINIRI"))}},
 }
 

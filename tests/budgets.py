@@ -59,7 +59,8 @@ strip tags' STRIP_TAG_SIZES), and Gates' pill word and strip tags (``gates_fit``
 STRIP_TAG_SIZES). Starbase's looks have their boxes, and what gives way in them, in modules of their own
 (tests/starbase_looks.py); its board lays out true advances, so a run is as wide at every scale. Overseer's (#77) are in
 tests/overseer_boxes.py, measured on the same board; its printed label is set at 500 at 100 % and 600 from 125 %, so that box is
-measured at every scale.
+measured at every scale. Its strip's slot words never give way by a cut: past their room the strip widens for the language
+(``grow``, #78).
 
     python tests/budgets.py [--lang ID]     what a language's text would not fit (default: pseudo)
     python tests/budgets.py --limits        every box's and line's limit, as test_budgets.py pins them
@@ -167,7 +168,7 @@ _KINDS = ("percent", "clock", "money", "duration", "age", "count")
 _ON_A_DAY = re.compile(r"\b(?:WED|Wed) \{\}")
 CAPITALS = ("nostromo", "night_city", "starbase", "overseer")          # the skins that draw their figures in capitals
 WORDED = ("nostromo", "night_city", "gates", "starbase", "overseer")   # the skins whose own words are catalog keys (#94 to #96, #62, #77)
-_FITS = ("none", "shrink", "ellipsis", "clip", "drop", "wrap")
+_FITS = ("none", "shrink", "ellipsis", "clip", "drop", "wrap", "grow")
 # What a placeholder of a box's key is filled with (Box.fills): a figure the language's FIGURES give (English and the
 # pseudo-locale: the widest shapes the code writes for them, ENGLISH_FILLS, the pseudo-locale's percent with its
 # U+00A0), the signed points, the points without a sign (Gates' "by 100 pts"), a cap's number (a whole one or a tenth,
@@ -340,7 +341,8 @@ class Box:
     measure: Measure
     limit: float                    # the room, in the measure's unit
     why: str                        # how the limit follows from the skin
-    fit: str                        # none | shrink | ellipsis | clip | drop (left out) | wrap
+    fit: str                        # none | shrink | ellipsis | clip | drop (left out) | wrap | grow (its room widens for
+                                    # the language: Overseer's strip slot, #78)
     english: tuple[str, ...]        # every English text the skin can put there
     kinds: tuple[str, ...] = ()     # the figures it holds
     templates: tuple[str, ...] = ("{}",)    # how a figure sits in its text
@@ -2508,8 +2510,8 @@ def drawn(scales: Sequence[float] = (1.0,), every_variant: bool = True) -> list[
     ImageDraw.text (Nostromo) or Gates' _text_px, which measures the whole number before Gates draws it glyph by glyph
     with ImageDraw.text, so a tray icon keeps its longest run. Without ``every_variant`` each theme draws its first
     variant only: the variants differ in colour, not in text (Starbase's four looks differ in text too, and a run is as wide
-    at every scale there). A Starbase variant that has no look and boxes yet is left out, and so are Overseer's strip and tray
-    icon, Nostromo's until #78. test_budgets.py compares these with the boxes' measures."""
+    at every scale there). A Starbase variant that has no look and boxes yet is left out. Overseer's tray icon draws no words.
+    test_budgets.py compares these with the boxes' measures."""
     from PIL import ImageDraw
 
     found: set[tuple[str, str, str, float, float]] = set()
@@ -2570,7 +2572,7 @@ def drawn(scales: Sequence[float] = (1.0,), every_variant: bool = True) -> list[
             def render(model, theme, variant, *args, **kwargs):  # type: ignore[no-untyped-def]
                 before = now[0]
                 surface = ("" if theme.id == "starbase" and variant.id not in starbase       # Nostromo's, which have no boxes here
-                           or theme.id == "overseer" and name in ("render_taskbar", "render_tray_icon") else _SURFACES[name])
+                           else _SURFACES[name])
                 now[0] = (theme.id, surface, int(args[0]) if name == "render_tray_icon" else 0)
                 tray.clear()
                 try:

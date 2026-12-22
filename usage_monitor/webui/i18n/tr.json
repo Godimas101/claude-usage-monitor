@@ -1481,6 +1481,8 @@
   "widget.overseer.message.offline": "AĞ YOK · YENİDEN DENENİYOR",
   "widget.overseer.severity.warning": "DİKKAT",
   "widget.overseer.severity.critical": "KRİTİK",
+  "widget.overseer.severity.warning_short": "DİKKAT",
+  "widget.overseer.severity.critical_short": "KRİTİK",
   "widget.overseer.cap.tag": "EŞİK {percent}",
   "widget.overseer.limit.session": "OTURUM",
   "widget.overseer.limit.weekly": "HAFTALIK",

@@ -1537,6 +1537,8 @@
   "widget.overseer.message.offline": "COUPÉ · NOUVEL ESSAI",
   "widget.overseer.severity.warning": "ATTENTION",
   "widget.overseer.severity.critical": "CRITIQUE",
+  "widget.overseer.severity.warning_short": "ATTENTION",
+  "widget.overseer.severity.critical_short": "CRITIQUE",
   "widget.overseer.cap.tag": "SEUIL {percent}",
   "widget.overseer.limit.session": "SESSION",
   "widget.overseer.limit.weekly": "HEBDOMADAIRE",

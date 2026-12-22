@@ -2,8 +2,8 @@
 
 The rows, the link's word, the message and the guard's words are Starbase's View (skins/starbase/common.read), made with
 Overseer's own catalog keys, widget.overseer.<group>.<name> (common.Words with skin="overseer"). Says adds what only Overseer
-shows: the PEAK screen's reading, the band's keys, the plan's name and the hover card's legend. The drawing (look.py) never reads
-the model, the catalog or a clock itself.
+shows: the PEAK screen's reading, the band's keys, the plan's name, the hover card's legend and the strip's slot words. The
+drawing (look.py, strip.py, tray.py) never reads the model, the catalog or a clock itself.
 """
 from __future__ import annotations
 
@@ -14,6 +14,10 @@ from usage_monitor.render.model import SEVERITY_CRITICAL, SEVERITY_NORMAL, SEVER
 from usage_monitor.render.skins.starbase.common import NO_READING, Board, View, Words, read as read_view
 
 SKIN = "overseer"
+# The strip's slot (DESIGN_NOTES.md 10.2): a severity's short word on its plate, or the link's word while the readings are old.
+# The link's words are the band's (status.*); the short severities are the strip's own.
+SLOT_KINDS = ("warning", "critical", "stale", "offline", "rate_limited")
+_SLOT_KEYS = ("severity.warning_short", "severity.critical_short", "status.stale", "status.offline", "status.rate_limited")
 _RANK = (SEVERITY_NORMAL, SEVERITY_WARNING, SEVERITY_CRITICAL)
 
 
@@ -27,6 +31,7 @@ class Says:
     armed: str                  # the GUARD cell's value while armed: ARMED
     plan: str                   # the plan's name in the language's capitals, or "--"
     legend: str                 # the hover card's: PACE TICK: TIME ELAPSED
+    slot: tuple[tuple[str, str], ...]   # the strip's slot words by kind (SLOT_KINDS): WARN, CRIT; STALE, NO LINK, WAIT
     ruler: Board | None = field(default=None, compare=False, repr=False)   # a board to measure words on (sizes)
 
     @property
@@ -65,7 +70,8 @@ def read(model: WidgetModel, variant: str, ruler: Board | None = None) -> Says:
         peak_text = words("peak.reading", percent=words.percent(str(max(0, int(peak + 0.5))), tight=False))
     plan = casing.upper(model.plan, model.locale.language) if model.plan else NO_READING
     return Says(view=view, peak=peak_text, peak_percent=peak, keys=(words("band.link"), words("band.updated"), words("band.plan")),
-                armed=words("band.armed"), plan=plan, legend=words("legend"), ruler=ruler)
+                armed=words("band.armed"), plan=plan, legend=words("legend"),
+                slot=tuple((kind, words(key)) for kind, key in zip(SLOT_KINDS, _SLOT_KEYS)), ruler=ruler)
 
 
-__all__ = ["SKIN", "Says", "read"]
+__all__ = ["SKIN", "SLOT_KINDS", "Says", "read"]
