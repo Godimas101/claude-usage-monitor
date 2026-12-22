@@ -415,6 +415,100 @@ def test_the_links_words_and_messages(state: str, link: str) -> None:
     assert "SIGN-IN REFUSED · RUN /login IN CLAUDE CODE" in words(lambda: widget(build_model(refused, dump.SAMPLE_NOW)))
 
 
+# ── The thumb (7) ─────────────────────────────────────────────────────────────
+
+def _thumb_and_words(draw: Any) -> tuple[tuple[float, float, float, float], list[dict[str, Any]]]:
+    """The thumb's ink box a frame draws, in logical px (its two shapes, the cuff and the fist: no other mark has two), and every
+    run of words."""
+    shapes: list[Any] = []
+    real = Board.polygons
+
+    def spy(self: Any, found: Any, color: Any) -> None:
+        if len(found) == 2:
+            shapes.extend(found)
+        return real(self, found, color)
+
+    Board.polygons = spy  # type: ignore[method-assign]
+    try:
+        with runs() as seen:
+            draw()
+    finally:
+        Board.polygons = real  # type: ignore[method-assign]
+    assert shapes, "no thumb"
+    xs, ys = [x for shape in shapes for x, _y in shape], [y for shape in shapes for _x, y in shape]
+    return (min(xs), min(ys), max(xs), max(ys)), seen
+
+
+def _words_end(seen: list[dict[str, Any]], key: str, word: str) -> float:
+    """Where the wider of the LINK cell's key and word ends, the spacing after its last letter with it (as the browser lays it)."""
+    ruler = Board(1, 1, 1.0, look.faces_of(THEME, THEME.variant("pip")))
+    return max(run["x"] + ruler.width_of(run["text"], run["type"]) for run in seen if run["text"] in (key, word) and run["x"] == 23)
+
+
+DIVIDER = 105            # the LINK cell's right edge: the band from 16, its 1 px line, the cell's 6 + 76 + 6 px
+
+
+@pytest.mark.parametrize("scale", SCALES)
+@pytest.mark.parametrize("surface", ("widget", "card"))
+def test_the_thumb_stands_in_the_middle_of_the_link_cells_empty_room(surface: str, scale: float) -> None:
+    """Chris, 2026-12-21: the thumb stood on LIVE's line, along the bottom of the cell and 9 px from the word; it is centred in the
+    room the words leave. Across, from the end of LINK (the wider word, 23 + 26.02 = 49.02) to the divider (105): middle 77.01,
+    its box 69..85, its ink 70..84, 20.98 px from the word and 21 from the divider. Down, in the band's 31 px box: middle 15.5
+    under its top, its box 8 under it on whole logical px, half up, as Chromium paints the approved figure at 1x and at 2x: its
+    ink 9..23 under the band's top, 8 px under the band's inner line and 7 over the lower one. The same place in the widget and
+    the hover card, at 1x and 2x, with edges on whole device px."""
+    draw, foot, height = (widget, 27, 261) if surface == "widget" else (card, 11, 277)
+    ok = rgb("ok")
+    box, seen = _thumb_and_words(lambda: draw("normal3", scale=scale))
+    image = draw("normal3", scale=scale)
+    assert image.height == height * scale
+    top = height - foot - 5 - 31                                                        # the band's box: top .. top + 31
+    assert box == (70, top + 9, 84, top + 23)
+    end = _words_end(seen, "LINK", "LIVE")
+    assert end == pytest.approx(49.02, abs=0.01)
+    middle, down = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    assert abs(middle - (end + DIVIDER) / 2) <= 0.5 and abs(down - (top + top + 31) / 2) <= 0.5
+    assert box[0] - end >= look.THUMB_GAP and DIVIDER - box[2] >= look.THUMB_GAP
+    assert abs((box[0] - end) - (DIVIDER - box[2])) < 0.5
+    # its edges on whole device px: the cuff's left column and the fist's right one lit whole, the next columns not; the thumb's
+    # tip in the first lit row, the cuff and the fist down to the last
+    k = int(scale)
+    lit = lambda x, y: image.getpixel((x, y))[:3] == ok                               # noqa: E731
+    row = (top + 18) * k
+    assert lit(70 * k, row) and not lit(70 * k - 1, row)
+    assert lit(84 * k - 1, row) and not lit(84 * k, row)
+    assert lit(77 * k, (top + 9) * k) and not lit(77 * k, (top + 9) * k - 1)
+    assert lit(75 * k, (top + 23) * k - 1) and not lit(75 * k, (top + 23) * k)
+
+
+# The thumb's ink across in each language's LINK cell: LIAISON (45.24), EN VIVO (42.70) and BAĞLANTI (54.65), the widest, which
+# leaves 27.35 px to the divider, 6.67 px each side of the ink.
+THUMB_INK_LEFT = {"en": 70, "fr": 80, "es": 78, "tr": 84}
+
+
+@pytest.mark.parametrize("language", sorted(THUMB_INK_LEFT))
+def test_every_language_keeps_the_thumb_in_the_middle_of_its_room(language: str) -> None:
+    """The catalogs' words for LINK and LIVE all leave the thumb room with its 6 px each side (3.11), so it stands in every
+    language, in the middle of the room the wider word leaves (within the half px of putting it on whole px)."""
+    locale = i18n.Locale(setting="system", language=language, system="en", format=language, clock=24, offered=("en",))
+    shown = model("normal3") if language == "en" else dump.sample_model("normal3", locale=locale)
+    catalog = json.loads((REPO / "usage_monitor" / "webui" / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+    box, seen = _thumb_and_words(lambda: widget(shown))
+    end = _words_end(seen, catalog["widget.overseer.band.link"], catalog["widget.overseer.status.live"])
+    assert box[0] == THUMB_INK_LEFT[language] and box[2] - box[0] == look.THUMB_INK
+    assert abs((box[0] + box[2]) / 2 - (end + DIVIDER) / 2) <= 0.5
+    assert min(box[0] - end, DIVIDER - box[2]) >= look.THUMB_GAP - 0.5
+
+
+def test_the_thumb_goes_when_its_room_cannot_hold_it_with_its_gap() -> None:
+    """3.11: the thumb needs its 14 px of ink and 6 px at each side, 26 px from the words' end to the divider, so the wider of
+    LINK and LIVE may be 56 px in the band's cell (its room starts 6 px in, 82 px from the divider). Under that it goes; at it,
+    it stands in the middle (the band from 198 to 229: its box 7.5 under the top, put on 8)."""
+    assert look.thumb_at(DIVIDER - 26, DIVIDER, 198, 229) == (84, 206)
+    assert look.thumb_at(DIVIDER - 25.99, DIVIDER, 198, 229) is None
+    assert (look.THUMB_SIZE, look.THUMB_INK, look.THUMB_GAP) == (16, 14, 6)
+
+
 # ── The guard (3.8) ───────────────────────────────────────────────────────────
 
 def test_the_guard_in_the_band_and_on_the_rows() -> None:

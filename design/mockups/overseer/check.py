@@ -7,7 +7,8 @@
 Every required figure exists; no text is cut, wraps where it must not, or lies on other text (measured in the browser); the widgets,
 hover cards and strips say what their model says, at the sizes DESIGN_NOTES.md gives (the strips of the languages board too), and the
 strip's slot is one box in every state, on whole pixels, with the thumb, the word, or a plate's mark and word in its middle (across,
-within half a pixel); every text stands out from what is behind it
+within half a pixel); the thumb beside LIVE stands in the middle of the room its words leave in its cell, with room at each side;
+every text stands out from what is behind it
 (4.5:1, 3:1 from 24 px), a faded one composited as the browser draws it; the palette's 239 rules hold (check_palette.py), and its
 screen_hi is the brightest point the screens draw; the trefoil marks critical alone; each row of the tray figure is its sample's
 link at its sample's reading, to the pixel, and the tray's states differ enough at any reading, and so do the strip's (the app's
@@ -495,6 +496,41 @@ def words(vid: str, audit: dict) -> tuple[list[str], list[str]]:
     return bad, left_out
 
 
+THUMB_SLACK = 0.5                              # px: the thumb's box from the middle of its room (Chromium paints it on whole px)
+THUMB_LEAST: list[tuple[float, str]] = []      # the least gap beside a thumb, for the notes
+
+
+def thumbs(vid: str, audit: dict) -> list[str]:
+    """The thumb beside LIVE in a framed cell, the band's LINK cell and the dashboard's two LINK screens (Chris, 2026-12-21): its
+    middle is the middle of the room its words leave, from their end to the cell's right edge, and of the band's or the screen's
+    height, within THUMB_SLACK; that room holds its ink and kit.THUMB_GAP at each side (DESIGN_NOTES.md 7). A widget or hover
+    card has it in its band exactly when its model is live and every limit normal."""
+    bad = []
+    for fig, found in audit["figures"].items():
+        for seen in found.get("thumbs", []):
+            x, y, w, h = seen["thumb"]
+            across = x + w / 2 - (seen["end"] + seen["edge"]) / 2
+            down = y + h / 2 - (seen["top"] + seen["foot"]) / 2
+            if abs(across) > THUMB_SLACK or abs(down) > THUMB_SLACK:
+                bad.append(f"#{fig}: the thumb in .{seen['cell']} stands {across:+.2f}, {down:+.2f} px from the middle of its room")
+            gap = (seen["edge"] - seen["end"] - kit.THUMB_INK) / 2
+            if gap < kit.THUMB_GAP:
+                bad.append(f"#{fig}: the thumb in .{seen['cell']} has {gap:.2f} px at each side, under {kit.THUMB_GAP}")
+            if not THUMB_LEAST or gap < THUMB_LEAST[0][0]:
+                THUMB_LEAST[:] = [(gap, f"#{fig} .{seen['cell'].split()[-1]}")]
+    cases = [(f"{vid}-widget-{build.slug(name)}", name) for name in samples.WIDGET_STATES]
+    cases += [(f"{vid}-hover-{build.slug(name)}", name) for name in samples.HOVER_STATES]
+    for fig, name in cases:
+        if fig not in audit["figures"]:
+            continue
+        model = samples.model(name)
+        want = int(not model.stale and samples.status_key(model) == "live" and kit.worst(model) == "normal")
+        got = sum(1 for seen in audit["figures"][fig].get("thumbs", []) if "is-link" in seen["cell"])
+        if got != want:
+            bad.append(f"#{fig}: {got} thumbs in the band, not {want}")
+    return bad
+
+
 # ── The frame ────────────────────────────────────────────────────────────────
 
 def frame_unchanged(audit: dict) -> tuple[list[str], list[str]]:
@@ -538,6 +574,7 @@ def check(vid: str, folder: Path, show: int) -> bool:
     unchanged, compared = frame_unchanged(audit)
     results = [("every figure is there", [f"#{fig} is missing" for fig in build.required(vid) if fig not in have] + audit["problems"]),
                ("no text is cut", cut), ("no text lies on other text", laid), ("the words, numbers and sizes are the model's", wrong),
+               ("the thumb stands in the middle of the room its words leave", thumbs(vid, audit)),
                ("every text stands out from what is behind it", faint), ("the palette's rules hold", check_palette.failures() + too_bright),
                ("the trefoil marks critical alone", trefoils(vid)),
                ("the tray's states differ", trays(vid)), ("the strip's link states differ", strips_apart(vid, page, folder)),
@@ -549,6 +586,9 @@ def check(vid: str, folder: Path, show: int) -> bool:
                                                                               for size, (pixels, pair) in sorted(TRAY_SAME.items())))
     notes.append("the slot's word, or mark and word, farthest from its middle across: "
                  + "; ".join(f"{lang} {off:+.2f} px ({where})" for lang, (off, where) in sorted(SLOT_WORST.items())))
+    if THUMB_LEAST:
+        notes.append(f"the least room beside a thumb: {THUMB_LEAST[0][0]:.2f} px at each side ({THUMB_LEAST[0][1]})")
+    THUMB_LEAST.clear()
     notes.append("the lamps held to their plates: " + "; ".join(
         f"{surface} " + ", ".join(f"{LAMP_SEEN[surface, tone]} {tone}" for tone in (*TONES, "stale") if LAMP_SEEN[surface, tone])
         for surface in ("strip", "widget", "hover", "dashboard")))

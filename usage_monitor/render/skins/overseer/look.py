@@ -308,6 +308,22 @@ def _placed(shapes: Sequence[Sequence[Point]], x: float, y: float, size: float, 
     return [[(x + px * s, y + py * s) for px, py in shape] for shape in shapes]
 
 
+# The thumb beside LIVE (7; Chris, 2026-12-21): its 16 px box (14 px of ink, 1 px in from each side) centred in the room the words
+# leave in their cell, from the wider word's end to the cell's right edge, and in the band's height. It needs its ink and
+# THUMB_GAP at each side, the cell's own padding; with less room it goes (3.11).
+THUMB_SIZE, THUMB_INK, THUMB_GAP = 16, 14, 6
+
+
+def thumb_at(end: float, edge: float, top: float, foot: float) -> Point | None:
+    """The thumb's box (left, top) in logical px: its middle on the middle of the room from the words' ``end`` to the cell's right
+    ``edge``, and of ``top`` to ``foot``, then on whole logical px, half up, as Chromium paints the approved figures (so at most
+    0.5 px from the middle, and in the same place at every scale). None when the room is under its ink and THUMB_GAP at each
+    side: the thumb goes."""
+    if edge - end < THUMB_INK + 2 * THUMB_GAP - 1e-6:
+        return None
+    return (math.floor((end + edge - THUMB_SIZE) / 2 + 0.5 + 1e-6), math.floor((top + foot - THUMB_SIZE) / 2 + 0.5 + 1e-6))
+
+
 # ── The needle gauge (7) ──────────────────────────────────────────────────────
 
 GAUGE_BOX = (64, 50)                    # its drawing's units; the widget draws it 34 x 24 at (178, 13)
@@ -586,16 +602,18 @@ def _band(board: Board, ask: Ask, tones: Tones, bottom: float) -> None:
             board.rule(edges[index], top + line, edges[index] + line, bottom - line, tones.border_dim)
         cells.append((left + 6, edges[index + 1] - 6))
     keys = (says.keys[0], says.keys[1], view.guard if view.armed or view.holding else says.keys[2])
+    ends = []
     for (left, right), key in zip(cells, keys):
         text, type_ = board.fit(right - left, (key,), (KEY, KEY.at(tracking=0.0)))
-        board.text(text, left, key_base, type_, tones.text_dim)
-    # LINK: the link's word, and the thumb 8 px after it when every limit is normal
+        ends.append(left + board.text(text, left, key_base, type_, tones.text_dim))
+    # LINK: the link's word; and the thumb when every limit is normal, in the middle of the room LINK and the word leave, from
+    # the wider one's end to the divider, and of the band (thumb_at)
     left, right = cells[0]
-    thumb = says.thumb and board.width_of(view.word, VALUE) + 8 + 15 <= right - left + 1e-6
     word, type_ = board.fit(right - left, (view.word,), (VALUE, VALUE.at(tracking=0.0)))
-    end = left + board.text(word, left, value_base, type_, tones.text)
-    if thumb:
-        board.polygons(_placed(THUMB, end + 8, top + 17 - 3, 16), tones.ok)
+    end = max(ends[0], left + board.text(word, left, value_base, type_, tones.text))
+    place = thumb_at(end, edges[1], top, bottom) if says.thumb else None
+    if place is not None:
+        board.polygons(_placed(THUMB, *place, THUMB_SIZE), tones.ok)
     # UPDATED: the age
     left, right = cells[1]
     age, type_ = board.fit(right - left, (view.age or NO_READING,), (VALUE, VALUE.at(tracking=0.0)))
@@ -854,6 +872,7 @@ def card(ask: Ask) -> Image.Image:
     return image
 
 
-__all__ = ["Ask", "CARD", "FACE_ROLES", "HOLD_PAD", "HOLD_ROOM", "HOVER_RISE", "HOVER_STEPS", "HOVER_STEP_MS", "LAMP_BAR", "Tones",
-           "WIDGET", "card", "card_size", "fade_of", "faces_of", "floating", "gauge", "guard_lines", "lamp_tone", "label_text",
-           "message_lines", "palette_of", "print_fit", "risen", "trefoil", "widget_size"]
+__all__ = ["Ask", "CARD", "FACE_ROLES", "HOLD_PAD", "HOLD_ROOM", "HOVER_RISE", "HOVER_STEPS", "HOVER_STEP_MS", "LAMP_BAR",
+           "THUMB_GAP", "THUMB_INK", "THUMB_SIZE", "Tones", "WIDGET", "card", "card_size", "fade_of", "faces_of", "floating", "gauge",
+           "guard_lines", "lamp_tone", "label_text", "message_lines", "palette_of", "print_fit", "risen", "thumb_at", "trefoil",
+           "widget_size"]

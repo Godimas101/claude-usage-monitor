@@ -145,8 +145,8 @@ def boxes(b: Any) -> tuple[Any, ...]:
         box("floating", "band_key", (look.KEY, look.KEY.at(tracking=0.0)), cell, "a band cell, 6 px in from each side",
             "ellipsis", english=("LINK", "UPDATED", "PLAN", "GUARD"),
             keys=keys("band.link", "band.updated", "band.plan", "guard.mark")),
-        box("floating", "band_link", (look.VALUE, look.VALUE.at(tracking=0.0)), cell, "the LINK cell; the thumb after LIVE goes "
-            "first", "ellipsis", english=STATUS, keys=STATUS_KEYS),
+        box("floating", "band_link", (look.VALUE, look.VALUE.at(tracking=0.0)), cell, "the LINK cell; the thumb in the room "
+            "beside it goes first", "ellipsis", english=STATUS, keys=STATUS_KEYS),
         box("floating", "band_age", (look.VALUE, look.VALUE.at(tracking=0.0)), cell, "the UPDATED cell", "ellipsis",
             kinds=("age",), templates=("{} AGO",), english=("--", *kit.AGED), words=False, compose=lambda language: ["--", *ages(language)]),
         box("floating", "band_plan", (look.VALUE, look.VALUE.at(tracking=0.0)), cell, "the PLAN cell: the plan's name, a name in "

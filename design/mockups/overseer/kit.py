@@ -7,7 +7,8 @@ of the metal are the ones frame.py draws, at 1x and 2x (build.py writes them to 
 
 Classes:
   widget     .w .w-<worst severity or stale> .st-<status> .is-stale .is-armed .is-holding; .w-peak, .w-main (screens);
-             .w-row .sev-<severity> .sel .is-over .is-empty; .w-band (LINK, UPDATED, PLAN or GUARD); .lamp .lamp-<kind> .is-warn
+             .w-row .sev-<severity> .sel .is-over .is-empty; .w-band (LINK, UPDATED, PLAN or GUARD;
+             .cell.is-link holds LINK, its word and the thumb); .lamp .lamp-<kind> .is-warn
              .is-alert (a live or paused lamp lit in its reading's plate colour: plate_of, lamp_tone) .is-holding (the same lamp
              at half its opacity while the guard holds)
   hover      .w.is-hover with .h-row (a row and its .h-info), .h-guard, .h-legend
@@ -109,6 +110,12 @@ SLOT_PAD = {"plate": 3, "outline": 5}  # the least room from the box's edge: to 
 SLOT_STEPS = ((11, 0.06, ""), (11, 0.0, "is-t0"), (10, 0.0, "is-10"))
 SLOT_KINDS = ("warning", "critical", "stale", "offline", "rate_limited")
 SLOT_MARGIN = 0.5                     # Pillow measures these words up to 0.15 px narrower than Chromium draws them
+# The thumb beside LIVE (DESIGN_NOTES.md 7): centred in the room the words leave in their cell or screen, from the end of the wider
+# word to the cell's right edge (the divider, or the screen's edge), and in the cell's height. It needs its 14 px of ink and
+# THUMB_GAP at each side of it, the cell's own padding, the least room a word keeps from a divider; with less, it goes (3.11).
+THUMB_INK, THUMB_GAP = 14, 6
+BAND_CELL = (MAIN_TEXT - 2 - (12 + 13 + 13)) / 3      # 76: a band cell's content (less the band's lines, the padding, 2 dividers)
+BAND_THUMB_ROOM = BAND_CELL + 6                       # 82: from the words' start to the divider, the cell's right padding with it
 
 
 def cls(*names: object) -> str:
@@ -406,11 +413,20 @@ def widget_row(model: WidgetModel, row: Row, index: int, *, hover: bool = False)
             f'<em class="w-pace"></em>{cap_mark}</span></div>')
 
 
+def band_thumb(key: str, value: str) -> bool:
+    """Whether the thumb stands in the LINK cell beside these words: the room from the wider word's end to the divider holds its
+    ink and THUMB_GAP at each side (26 px: the wider word up to 56). Every language's words do (DESIGN_NOTES.md 3.11)."""
+    words = max(text_width(key, tracking=0.06), text_width(value, tracking=0.04))
+    return BAND_THUMB_ROOM - words >= THUMB_INK + 2 * THUMB_GAP
+
+
 def band(model: WidgetModel, lang: str = "en") -> str:
-    """LINK, UPDATED and PLAN; while the guard is on, GUARD takes PLAN's place."""
+    """LINK, UPDATED and PLAN; while the guard is on, GUARD takes PLAN's place. The thumb, when every limit is normal, stands in
+    the LINK cell's second column, centred in the room its words leave (overseer.css .w-band .is-link)."""
     words = WORDS["band"]
     all_normal = not model.stale and samples.status_key(model) == "live" and worst(model) == "normal"
-    link = f'<b class="w-status">{escape(status_word(model, lang))}{thumb() if all_normal else ""}</b>'
+    word = status_word(model, lang)
+    link = f'<b class="w-status">{escape(word)}</b>{thumb() if all_normal and band_thumb(words["link"], word) else ""}'
     guard = guard_word(model)
     if guard is None:
         third = f'<span class="k">{words["plan"]}</span><b class="w-plan">{WORDS["plan"]}</b>'
@@ -418,7 +434,7 @@ def band(model: WidgetModel, lang: str = "en") -> str:
         third = f'<span class="k">{words["guard"]}</span><b class="w-guard is-holding">{escape(guard)}</b>'
     else:
         third = f'<span class="k">{words["guard"]}</span><b class="w-guard">{escape(guard)}</b>'
-    return (f'<div class="w-band"><div class="cell"><span class="k">{words["link"]}</span>{link}</div>'
+    return (f'<div class="w-band"><div class="cell is-link"><span class="k">{words["link"]}</span>{link}</div>'
             f'<div class="cell"><span class="k">{words["updated"]}</span><b class="w-age">{escape(model.age_text or "--")}</b></div>'
             f'<div class="cell">{third}</div></div>')
 
@@ -876,7 +892,8 @@ def shell(variant_id: str, page: str, main: str, *, status: str = "live", age: s
                     for k, (cap, value, sev) in enumerate(zip(("5H", "7D", "FABLE 7D"), gauges, severities)))
     nav = ('<i class="ico"></i>' + "".join(f'<a class="{"on" if name == page else ""}"><b>{i:02d}</b><span>{escape(name)}</span></a>'
                                           for i, name in enumerate(NAV, 1)) + '<i class="ico"></i>')
-    cells = [("LINK", f'<b class="live">{word}{thumb() if all_normal else ""}</b>'), ("UPDATED", f"<b>{age} AGO</b>"),
+    mark = thumb() if all_normal else ""          # beside the word, centred in the room it leaves on its screen (overseer.css)
+    cells = [("LINK", f'<b class="live">{word}</b>{mark}'), ("UPDATED", f"<b>{age} AGO</b>"),
              ("SOURCES", "<b>4,210 OK</b>"), ("UNPRICED", "<b>0</b>")]
     health = "".join(f'<div class="fcell"><span class="pr fk os-print" style="{WEAR[f"f{k}"]}">{name}</span>'
                      f'<span class="lip os-cell"><span class="scr t3 scr-cell">{value}</span></span></div>' for k, (name, value) in enumerate(cells))
@@ -888,7 +905,7 @@ def shell(variant_id: str, page: str, main: str, *, status: str = "live", age: s
             f'<span class="pr d-name os-print os-print-dim" style="{WEAR["app"]}">{WORDS["app"]}</span></div>'
             f'<div class="d-gauges os-gap">{dials}</div><div class="d-status">'
             f'<div class="d-linkgrp"><span class="pr os-print" style="{WEAR["link"]}">LINK</span><i class="{cls("led os-lamp", led)}"></i>'
-            f'<span class="lip os-link"><span class="scr t3 scr-link"><b class="d-linkw">{word}{thumb() if all_normal else ""}</b></span></span></div>'
+            f'<span class="lip os-link"><span class="scr t3 scr-link"><b class="d-linkw">{word}</b>{mark}</span></span></div>'
             f'<div class="d-agegrp"><span class="pr os-print" style="{WEAR["age"]}">DATA AGE</span><span class="lip os-age"><span class="scr t3 scr-age">'
             f'<b class="d-agev">{age}</b></span></span></div><button class="key os-refresh" type="button"><span>REFRESH</span></button></div></header>'
             f'<span class="lip d-lip os-main"><span class="scr t3 scr-dash"><nav class="d-nav">{nav}</nav><main class="d-main os-scroll">{main}</main></span></span>'

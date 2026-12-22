@@ -121,7 +121,14 @@
 .w-band .cell + .cell { border-left: 1px solid var(--border-dim); }
 .w-band .k { height: 11px; font: 600 11px/11px var(--txt); letter-spacing: .06em; color: var(--text-dim); white-space: nowrap; }
 .w-band b { display: flex; align-items: center; height: 11px; font: 600 11px/11px var(--txt); letter-spacing: .04em; color: var(--text); white-space: nowrap; }
-.w-band .thumb { margin: -3px 0 -2px 8px; }        /* the thumb's ink starts 1 px into its box: 9 px from the word */
+/* LINK: the key and the word in a column as wide as the wider of them; the thumb in a second column that reaches from their end
+   to the divider (its -6px margin takes it over the cell's right padding), centred in it across and in the band's height down
+   (DESIGN_NOTES 7: Chromium paints it on whole px, half up, as the skin does). kit.band_thumb leaves it out when that room is
+   under its 14 px of ink and 6 px each side */
+.w-band .cell.is-link { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: 11px 11px; align-content: center;
+  gap: 3px 0; }
+.w-band .is-link > :not(.thumb) { grid-column: 1; }
+.w-band .thumb { grid-column: 2; grid-row: 1 / -1; place-self: center; margin-right: -6px; }
 .w-guard.is-holding { align-self: flex-start; height: 13px; margin: -1px 0 -1px -4px; padding: 0 4px; background: var(--alert); color: var(--plate-ink); font-weight: 700; }
 
 /* the hover card: each row has a line for its pace (and a scoped limit's share), then the guard's lines and the legend */
@@ -215,7 +222,7 @@
 .dg { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 72px; }
 .d-status { display: flex; align-items: center; gap: 14px; }
 .d-linkgrp, .d-agegrp { display: flex; align-items: center; gap: 7px; }
-.d-linkw { display: flex; align-items: center; gap: 9px; font: 600 13px/1 var(--txt); letter-spacing: .1em; color: var(--text); white-space: nowrap; }
+.d-linkw { display: flex; align-items: center; font: 600 13px/1 var(--txt); letter-spacing: .1em; color: var(--text); white-space: nowrap; }
 .d-agev { font: 600 12px/1 var(--num); color: var(--text); }
 .dash .key { font: 600 11px/1 var(--txt); letter-spacing: .08em; }
 .d-lip { display: flex; min-height: 0; }
@@ -313,10 +320,13 @@
 .band { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .band-h { width: 112px; flex: none; font: 600 11px/1.1 var(--txt); letter-spacing: .12em; }
 .fcell { flex: 1; min-width: 0; max-width: 260px; display: flex; flex-direction: column; gap: 3px; }
-.fcell b { display: flex; align-items: center; gap: 5px; font: 600 13px/1 var(--num); color: var(--text); white-space: nowrap; }
+.fcell b { display: flex; align-items: center; font: 600 13px/1 var(--num); color: var(--text); white-space: nowrap; }
 .fcell b.live { font: 600 13px/1 var(--txt); letter-spacing: .08em; color: var(--ok); }
 .is-old .fcell b.live { color: var(--stale); }
-.fcell .thumb { margin: -4px 0 -4px 3px; }      /* 8 px of gap and 1 px into its box: 9 px from the word */
+/* the LINK screens, the header's and the LINK health cell: the word, and the thumb centred in the room it leaves, from its end to
+   the screen's edge (its -8px margin takes it over the screen's right padding), and in the screen's height (DESIGN_NOTES 7) */
+.dash :is(.scr-link, .scr-cell):has(> .thumb) { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; }
+.dash :is(.scr-link, .scr-cell) > .thumb { justify-self: center; margin-right: -8px; }
 .switch { display: flex; align-items: center; gap: 10px; flex: none; }
 .knob-wrap svg { display: block; }
 .sw-txt { display: flex; flex-direction: column; gap: 5px; }

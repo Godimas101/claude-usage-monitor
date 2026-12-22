@@ -133,11 +133,21 @@ const audit = () => {
       values: [...s.querySelectorAll('.s-v')].map((e) => e.textContent.trim()), mark: s.querySelector('.s-slot').textContent.trim() || (s.querySelector('.s-slot .thumb') ? 'thumb' : ''),
       slot: place(s.querySelector('.s-slot'), s), thumb: s.querySelector('.s-slot .thumb') ? place(s.querySelector('.s-slot .thumb'), s) : null,
       held: held(s.querySelector('.s-slot'), s) }));
+    // the thumb beside LIVE in a framed cell (the band's LINK cell, the dashboard's two LINK screens), from the figure's top left
+    // corner: its box; where the words beside it end (their advance, the spacing after the last letter with it); the cell's right
+    // edge (the divider, or the screen's edge); and the top and foot it is centred between (the band's box, or the screen)
+    const thumbs = [...fig.querySelectorAll('.thumb')].filter((t) => !t.closest('.s-slot') && visible(t)).map((t) => {
+      const cell = t.closest('.cell, .scr'), frame = (t.closest('.w-band') || cell).getBoundingClientRect(), r = t.getBoundingClientRect();
+      const range = document.createRange();
+      const end = Math.max(...[...cell.querySelectorAll('.k, b')].map((e) => { range.selectNodeContents(e); return range.getBoundingClientRect().right; }));
+      return { cell: cell.className, thumb: [r.left - zero.left, r.top - zero.top, r.width, r.height], end: end - zero.left,
+        edge: cell.getBoundingClientRect().right - zero.left, top: frame.top - zero.top, foot: frame.bottom - zero.top };
+    });
     const metal = [...fig.querySelectorAll('img.metal')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => ({ name: e.dataset.metal, loaded: e.complete && e.naturalWidth > 0, w: e.offsetWidth, h: e.offsetHeight }));
     const narrow = [];
     const main = fig.querySelector('.d-main');
     const spill = main ? main.scrollHeight - main.clientHeight : 0;          // a page taller than its window
-    out[fig.id] = { size: [fig.offsetWidth, fig.offsetHeight], overlaps, widgets, strips, lamps, metal, narrow, spill,
+    out[fig.id] = { size: [fig.offsetWidth, fig.offsetHeight], overlaps, widgets, strips, lamps, thumbs, metal, narrow, spill,
       texts: texts.map((t) => ({ words: t.words, part: t.part, colour: t.colour, size: t.size, weight: t.weight, over: t.over, clipped: t.clipped, lines: t.lines, single: t.single,
         fade: t.fade, plate: t.plate, plateau: t.plateau,
         box: [t.ink.l - zero.left, t.ink.t - zero.top, t.ink.r - zero.left, t.ink.b - zero.top] })) };

@@ -259,7 +259,7 @@ times the size (within 0.75 px of what Chromium draws).
 |---|---|---|---|---|
 | Strip slot (10.2) | the box, 48 at every height, less 0.5 for the measure: a plate's mark, 2 px and word with 3 px at each side; a word in the outline with 5 (the 1 px line and 4) | NO LINK 54.5, then WARN 47.0 | ATTENTION 76.0 (fr), HIZ SINIRI 68.8 (tr), OBSOLETO 66.0 (es) | 1. tracking .06 to 0; 2. 10 px; 3. the plate grows for that language by what its widest word still lacks, and the box with it: 18, 9 and 10 px (fr, es, tr) at every height, a box of 66, 57 and 58. A word that fits keeps its size. In English, NO LINK takes step 2 |
 | Message (8) | 252 a line | 250.8, SIGN-IN REFUSED · RUN /login IN CLAUDE CODE | 360.4 (tr), 328.0 (fr), 291.7 (es) | 1. two lines, broken after the dot (the widget grows 36, not 20); the widest half is 251.2 (tr); 2. tracking .05 to 0; 3. cut with `…`. No draft needs 2 or 3 |
-| Band, the LINK value (7) | 75.7 | NO SIGN-IN 60.8 | EN VIVO and the thumb 66.7 (es) | the thumb goes, then tracking .04 to 0. No draft needs either |
+| Band, the LINK value (7) | 75.7; the thumb beside it needs 26 px from the wider of LINK and its word to the divider (14 of ink and 6 each side), so that word may be 56 | NO SIGN-IN 60.8; with the thumb, LINK 26.0 | with the thumb, BAĞLANTI 54.7 (tr), LIAISON 45.2 (fr), EN VIVO 42.7 (es), the catalogs' words | the thumb goes, then tracking .04 to 0. No language needs either: Turkish leaves the thumb 6.67 px each side |
 | Band, the guard's hold | the plate 80, its words 72: the plate takes 4 px of the cell's padding and pads its words 4 px each side (unlike the other rows, the widths here are the whole plate's) | HOLD 2H 14M, plate 77.2 | ATTENTE 2H 14M plate 95.5 (fr), ESPERA 2H 14M plate 89.8 (es), MOLA 2SA 14DK plate 84.5 at tracking 0 (tr) | 1. tracking .04 to 0; 2. the countdown goes: HOLD alone, as the hover card says when it resumes |
 | A row's plate and reset (8) | 212.2: the row less `100%` (47.8) and 8 px | CAP 100% and RST WED 11:59 PM, 173.4 | AVERTISSEMENT and RAZ WED 11:59 PM, 205.4 (fr; the clock in English) | 1. the reset goes, as the hover card always has it; 2. the plate's tracking .06 to 0. The plate never goes |
 | A row's label | 212.2 | FABLE WEEKLY 88.8 | FABLE HEBDOMADAIRE 133.2 (fr) | tracking .08 to 0, then cut with `…` |
@@ -382,9 +382,35 @@ reading's plate (3.7).
   thumb's three notches vanished and its outline read as a letter L or b). Every level and upright edge lies on a multiple of 1.5 units, a whole pixel at 16 px
   at 1x and 2x, so only the thumb's slant and the cut corners are smoothed. Its ink spans 1.5..22.5 on both axes: 14 x 14 px at 16 px,
   centred in its box (the first one's spanned 6..20 across, 0.5 px right of the middle).
-- The thumb is 16 px, in `ok`. It marks "every limit normal" and stands only beside LIVE and in the strip's slot: 8 px after LIVE in the
-  band's LINK cell, 9 px after it on the dashboard's LINK screen, 3 + 5 px in the LINK health cell (its ink starts 1 px into its box, so
-  9 or 10 px from the word, as before), and centred in the slot's box (10.2). It is never drawn under 16 px, and never on the tray.
+- The thumb is 16 px, in `ok`. It marks "every limit normal" and stands only beside LIVE and in the strip's slot. It is never drawn
+  under 16 px, and never on the tray. In the strip's slot it is centred in the slot's box (10.2).
+- **Beside LIVE it is centred in the empty room of its cell** (Chris, 2026-12-21: it stood along the bottom of the cell, 9 px after
+  LIVE, too close to the words). Across: in the room from the end of the cell's words to the cell's right edge. The words' end is
+  where the wider of them ends, its letter-spacing after the last letter included, as the browser lays it out. Down: in the middle
+  of the cell's height. Its 16 px box (its ink 14 x 14, 1 px in from each side) is centred there, then put on whole logical px, half
+  up. That is where Chromium paints the approved figures, at 1x and at 2x, so it is at most 0.5 px from the middle, and the skin
+  puts it in the same place at every scale (`look.thumb_at`). Where it stands:
+  - **The band's LINK cell** (the widget and the hover card). Across, from the end of LINK (in English the wider word: 23 + 26.02 =
+    49.02 from the widget's left) to the divider at 105. Down, in the band's 31 px box. The middle is 77.01 across and 15.5 under the
+    band's top. So the box is `69..85` and 8 px under the band's top, and its ink `70..84` and 9..23 under it. The ink is 20.98 px
+    from the word and 21 from the divider, with 8 px of screen above it under the band's top line and 7 below it. At 2x it is the
+    same place in device px (ink 140..168), not half a logical px higher: Chromium puts it on a whole CSS px there too. Its markup
+    is a third child of the cell, after the key and the word: the cell is a grid of two columns, the words' and the thumb's. The
+    thumb's column reaches over the cell's right padding (`margin-right: -6px`).
+  - **The dashboard's LINK health cell** (`.fcell`'s screen, 22 px tall), from LIVE's end to the screen's right edge. In the
+    1200 px figures the screen is `142..253.5`, LIVE ends at 180, and the box is at 208.75, painted at 209 (ink 210..224; it was
+    189..203, 9 px after the word). Down it is 3 px into the screen, exactly in the middle.
+  - **The dashboard header's LINK screen** (128 x 26), from LIVE's end to its edge. The screen is `799.8..927.8`, LIVE ends at
+    838.8, and the box is at 875.3, painted at 875 (ink 876..890; it was 849..863), 5 px down. This screen holds one line, so the
+    thumb was already centred down. But its ink stood 10 px after LIVE with 64 px of the screen empty after it, the same thing Chris
+    pointed at, so it moved too. The two dashboard screens are grids as the band's cell is. The thumb's column reaches over their
+    8 px right padding.
+- **It needs its ink and 6 px at each side**, the cell's own padding: no word comes nearer a divider than that. In the band's cell
+  that room is 26 px, so the thumb stands while the wider of LINK and LIVE is at most 56 px (the cell's 76, the 6 px of padding
+  after it, less 26). With less room it goes (3.11). The gap is measured before the box is put on whole px, so it can be 0.5 px less
+  on one side. Every language's catalog words leave it room. The narrowest is Turkish: BAĞLANTI 54.65 leaves 27.35, 6.67 each
+  side, and the ink is drawn at 84..98, 6.35 and 7 px from the word and the divider. `check.py` holds every thumb of the figures
+  to the middle of its room and its gap, and `tests/test_skin_overseer.py` holds the skin's.
 
 ## 8. Floating widget
 
@@ -657,7 +683,8 @@ grey screen, `PEAK 13%` at 4.545:1 (#abadae on #404141, all five); on the old ca
 ## 14. Decided here
 
 What the guide left open or did not cover, and what these mockups chose. Chris reviewed them on 2026-12-18 (14.1), and the second
-round the same day (14.2), and followed it up the same day (14.3); what his answers did not settle is still his to keep or change.
+round the same day (14.2), and followed it up the same day (14.3). On 2026-12-21 he answered the skin's QA (14.4). What his answers
+did not settle is still his to keep or change.
 
 1. **The widget does not grow when critical** (2). The guide's 263 px critical widget is 261.
 2. **The strip keeps one width per height and language** (2, 3.11, 10), with one slot for one mark: the thumb, WARN, CRIT, or the link's
@@ -700,6 +727,10 @@ round the same day (14.2), and followed it up the same day (14.3); what his answ
 20. **Every lamp lights in its reading's plate colour** (3.7, 10.2; 14.3): `warn` with a warning plate, `alert` with a critical one,
     the widget's, the hover card's, the strip's and the dashboard's, from the one rule that picks the strip's plate (`plate_of`).
     Before, a live lamp was `ok` whatever the reading.
+21. **The thumb beside LIVE is centred in its cell's empty room** (7; 14.4). Chris named the widget's band; the same rule moves it in
+    the hover card's band, the dashboard's LINK health cell and the header's LINK screen. The header was one line already, but its
+    thumb stood just after LIVE with most of the screen empty. The least room beside it is the cell's padding, 6 px each side (3.11).
+    Before, its ink stood 9 or 10 px after the word.
 
 ### 14.1 Chris's answers, 2026-12-18
 
@@ -739,8 +770,18 @@ round the same day (14.2), and followed it up the same day (14.3); what his answ
 | 4 | Every other lamp: the widget's, the hover card's, the dashboard's | let's make sure all the lamps match up | every lamp lights as the strip's, from the one rule that picks the strip's plate (`plate_of`): `warn` with a warning plate, `alert` with a critical one, `ok` with none; paused keeps its shape; not live is as it was; `check.py` holds every lamp to its own surface's plates and the lamps of one reading to one another (3.7; 14, item 20) |
 | 5 | The guard's hold on the strip: an `alert` bar across the lamp, which now merged with the yellow lamp | the bar makes no sense on the metal frame; keep the lamp matching the CRIT plate, and drop its opacity by 50 % on a hold instead | no bar; on a hold every lamp (strip, widget, hover card) keeps its colour at half its opacity (3.8) |
 
+### 14.4 Chris's answers to the skin's QA, 2026-12-21
+
+| # | The question | Answer | What changed |
+|---|---|---|---|
+| 1 | The pointer response: the widget's screens brighten in two steps while the pointer is on it | OK. And the thumb: it should be centred in the empty space in its frame; it stood along the bottom of the cell, too close to LINK and LIVE | the thumb is centred in the room the words leave in their cell, across and down (7); in the widget's and the hover card's band, the dashboard's LINK health cell and its header's LINK screen (14, item 21); `check.py` holds the figures to it, `tests/test_skin_overseer.py` the skin |
+| 2 | The hover card covering the widget at high scaling on a 1080p screen (their two heights together are more than the work area) | fine as it is | settled; nothing to change |
+| 3 | Every printed word translated, the title included | yes | settled; nothing to change: the skin prints the catalog's words, `[PLAN USAGE]` with them (3.9) |
+
 ## 15. Left open
 
+- **For Chris to look at:** the thumb in the middle of its cell's empty room (7; 14.4, answer 1), and the header's LINK screen, which
+  moved by the same rule though he named only the widget (14, item 21).
 - **Approved by Chris on 2026-12-18:** the pause icon that replaces the bolt while paused (11), every lamp in its reading's plate
   colour (3.7) and the hold dimming the lamp (3.8), all from his follow-up (14.3); and C3 as drawn by hand at each size (11: at 16 and
   32 px the rasterisation he compared, at 20 one pixel more, at 24 a row more at each point).

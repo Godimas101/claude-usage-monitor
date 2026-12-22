@@ -599,7 +599,7 @@ def test_the_tooltip_stands_a_set_gap_off_the_widget_whatever_the_theme(theme_id
     Overseer's widget and card are the tallest pair (261 and 277 px with three rows, #77). On a 1920 x 1080 screen they are
     taller together than the work area, so the card covers the widget: at 200 % with three rows or more, at 175 % with three
     rows on a hold or with four, at 150 % with four rows on a hold. Starbase's Republic and Dominion overlap the same way; this
-    test draws each theme's default variant only. It is an open point for Chris."""
+    test draws each theme's default variant only. Chris: fine as it is (DESIGN_NOTES.md 14.4, answer 2)."""
     rig = Rig(kind, theme_id, dpi=dpi)
     rig.widget.show_tooltip()
     assert rig.tooltip.visible
