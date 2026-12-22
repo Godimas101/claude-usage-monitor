@@ -62,6 +62,7 @@ const THEME_SETTINGS = {
   'starbase-empire': { theme_id: 'starbase', theme_variant: 'empire' },
   'starbase-republic': { theme_id: 'starbase', theme_variant: 'republic' },
   'starbase-dominion': { theme_id: 'starbase', theme_variant: 'dominion' },
+  overseer: { theme_id: 'overseer', theme_variant: 'pip' },        // #80's sheet; its hover is #81's (--themes overseer)
 };
 // A look whose hover is a held look that eases in (a transition), not a one-shot: a pointer that comes straight back finds it
 // easing out and eases it in again.

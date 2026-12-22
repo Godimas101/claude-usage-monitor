@@ -41,6 +41,15 @@
  *             link is offline) in every look. Starbase (#66) says the widget's status word in #uplink-text, in the variant's
  *             words (widget.starbase.*), and marks the usage guard: #screen[data-guard=armed|holding] and span#guard-mark
  *             after #data-age, its words as its own text (GUARD; HOLD and the time left), there only while the guard is on.
+ *             Overseer (#80) prints its header on the metal of its case: while it is the look the header also holds
+ *             b.nm-brand-k (the brand's big word, page.overseer.brand) first in .nm-brand, div.nm-gap[aria-hidden] after
+ *             .nm-brand (a span each for the session, the week and a scoped limit: b.nm-gauge[data-sev] > the needle gauge's
+ *             svg, and i, the window's caption), and span.nm-lbl[data-lbl=link|age] before #uplink and #data-age (LINK and
+ *             DATA AGE, printed; #data-age then holds the age alone); #uplink-text and the health box's link row say the
+ *             widget's status word; #screen carries data-plate (none, warning, critical: the worst severity plate of
+ *             every limit, while the readings are live or paused). A printed word that is one demo.css measured (USAGE,
+ *             FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries data-ov-fade, its one fainter letter. None of it in any
+ *             other look.
  * Page        .nm-head > h1.nm-h1 (+ .nm-cur) + p.nm-sub, the catalog's heading.<page>.*, each the element's own text (a
  *             theme's entrance types it), lang="en" on the element while it is English on another language's page;
  *             .nm-msg is a status banner (role=status);
@@ -82,7 +91,7 @@
  *             while it is English: sevWord) + the body. .is-real marks the one card of real money. A limit's card is
  *             [data-card^="limit-"] (limit-session, limit-weekly, limit-scoped[-<n>], limit-none), and [data-limit] once it has
  *             a reading. In Starbase a warned or critical limit card's title is followed by span.nm-sev (no .nm-sr), the
- *             widget's severity word in the variant's words (#66).
+ *             widget's severity word in the variant's words (#66), and so in Overseer (#80; widget.overseer.severity.*).
  * Values      .nm-big (sizes .h .m .s), .nm-big-row, .nm-row2 (.is-base), .nm-facts, .nm-chip (.solid
  *             .is-ok .is-warn .is-crit; [data-tone=ok|warn|alert|acc|neutral]), .nm-verdict, .nm-note, .nm-disc (a disclaimer), .nm-lede,
  *             .nm-story (a sentence), .nm-kv-grid (.is-one) > .nm-kv > span + b, .nm-kpi (.is-row) > .nm-kl,
@@ -1363,6 +1372,18 @@
     return STARBASE_VARIANTS.indexOf(variant) >= 0 ? variant : STARBASE_VARIANTS[0];
   }
 
+  /* The page's Overseer variant (#80), "" in any other look. One look in five colours: the variant changes the palette only, so
+   * the page writes the same markup in all five. A variant the page does not know reads as the default, pip. */
+  var OVERSEER_VARIANTS = ["pip", "boy", "rocket", "hotrod", "tesla"];
+  function overseerLook() {
+    var root = document.documentElement;
+    if (root.getAttribute("data-theme") !== "overseer") {
+      return "";
+    }
+    var variant = root.getAttribute("data-variant");
+    return OVERSEER_VARIANTS.indexOf(variant) >= 0 ? variant : OVERSEER_VARIANTS[0];
+  }
+
   /* #101: the case of the text the page writes in code. Gates shows it as written: the formats' natural case (English's names
    * as "Wed", "Oct"), the catalog's words as stored, names as given. The other looks write the page's capitals, as before.
    * Attributes (aria-label, title, a chart item's label) keep the page's capitals in every look (FMT, FMT.upper; an attr
@@ -1449,6 +1470,9 @@
 
   /* The health box's link row: "Live" for a live link (Gates' own word is the header's), else the header's words. */
   function healthLinkLine(code) {
+    if (overseerLook()) {
+      return overseerWord("status." + linkStatus(code));        // #80: the LINK cell says the header's word (LIVE, STALE ...)
+    }
     return code === "live" && !gatesLook() ? tLine("nav.health.live") : linkLine(code);
   }
 
@@ -1521,6 +1545,33 @@
     return (own || words[""])(value);
   }
 
+  // Overseer's words on the page (#80): the widget's own (widget.overseer.*, as its skin says them: the header's link word, a
+  // limit card's severity plate, the gauges' captions and the printed LINK), and the dashboard's own two (page.overseer.*: the
+  // brand and DATA AGE). Stored in capitals in every language. One literal key a line, so the catalog check reads them all.
+  var OVERSEER_WORDS = {
+    "status.live": function () { return tLine("widget.overseer.status.live"); },
+    "status.stale": function () { return tLine("widget.overseer.status.stale"); },
+    "status.offline": function () { return tLine("widget.overseer.status.offline"); },
+    "status.paused": function () { return tLine("widget.overseer.status.paused"); },
+    "status.rate_limited": function () { return tLine("widget.overseer.status.rate_limited"); },
+    "status.no_credentials": function () { return tLine("widget.overseer.status.no_credentials"); },
+    "status.loading": function () { return tLine("widget.overseer.status.loading"); },
+    "severity.warning": function () { return tLine("widget.overseer.severity.warning"); },
+    "severity.critical": function () { return tLine("widget.overseer.severity.critical"); },
+    "brand": function () { return tLine("page.overseer.brand"); },
+    "age": function () { return tLine("page.overseer.age"); },
+    "link": function () { return tLine("widget.overseer.band.link"); },
+    "gauge.session": function () { return tLine("widget.overseer.window.session"); },
+    "gauge.weekly": function () { return tLine("widget.overseer.window.weekly"); },
+    "gauge.scoped": function (name) { return tLine("widget.overseer.limit.scoped_short", { name: name }); },
+    "gauge.scoped_unnamed": function () { return tLine("widget.overseer.limit.scoped_unnamed_short"); }
+  };
+
+  /* An Overseer word (a line, as tLine gives it); value fills the one placeholder a word may have (a scoped limit's name). */
+  function overseerWord(name, value) {
+    return OVERSEER_WORDS[name](value);
+  }
+
   /* The link's state as the header's #uplink says it in data-status, in every look (nothing in the three shipped looks styles
    * it; a Starbase variant draws its lamp by it, DESIGN_NOTES 2.7): the monitor's status code (STATUS), the page's own "lost"
    * (its link to the monitor gone) as offline, and a code the page does not know as loading, as linkLine reads it. */
@@ -1531,12 +1582,18 @@
   /* The header's link words: in Starbase the widget's status word in the variant's words (the health box keeps its own row
    * words, healthLinkLine, and the status line its heading, linkLine); in every other look linkLine's. */
   function headerLinkLine(code) {
+    if (overseerLook()) {
+      return overseerWord("status." + linkStatus(code));        // #80: the widget's word on the LINK screen (LIVE, STALE ...)
+    }
     return starbaseLook() ? starbaseWord("status." + linkStatus(code)) : linkLine(code);
   }
 
   /* The header's data age (an age from fmtAge, or null): "Data age 12 s", or in Gates "Updated 12 s ago". The unit is the
    * sentence's (#91: CLDR's in other languages); the capitals are the theme's. */
   function ageLine(age) {
+    if (overseerLook()) {
+      return bareLine(ageWords(age, AGE_UNIT));       // #80: DATA AGE is printed on the metal; its screen holds the age alone
+    }
     if (age === null) {
       return gatesLook() ? tLine("page.gates.age_none") : tLine("header.age_none");
     }
@@ -2275,11 +2332,12 @@
    * in any other look (their words stay where limitCard and pacingCard put sevWord's). It is the card's own text, read in its
    * place after the title, so it is not in the card's name too (cardName says the meta and the pace chip outside English). */
   function starbaseSevWord(limit) {
-    if (!starbaseLook()) {
+    if (!starbaseLook() && !overseerLook()) {
       return "";
     }
     var severity = severityOf(limit);
-    var word = severity === "critical" ? starbaseWord("severity.critical") : severity === "warning" ? starbaseWord("severity.warning") : null;
+    var said = overseerLook() ? overseerWord : starbaseWord;          // #80: Overseer's plate says the widget's word (WARNING, CRITICAL)
+    var word = severity === "critical" ? said("severity.critical") : severity === "warning" ? said("severity.warning") : null;
     return word ? '<span class="nm-sev"' + lineAttrs(word) + ">" + esc(word.text) + "</span>" : "";
   }
 
@@ -2288,7 +2346,7 @@
    * so a variant can set it smaller and in a colour of its own (#66); its text is the same. Every other look: the text alone. */
   function pctHtml(text) {
     var html = esc(text);
-    return starbaseLook() ? html.replace("%", "<small>%</small>") : html;
+    return starbaseLook() || overseerLook() ? html.replace("%", "<small>%</small>") : html;
   }
 
   /* The name (aria-label) of an Overview card with a meta: the card's own name, and outside English the meta's whole text with
@@ -2331,7 +2389,7 @@
     var diff = p.diff === null ? tLine("limit.diff.no_reset") : PACE_DIFF[chip.code](pacePoints(p.diff));
     var pace = tLine("limit.pace.line", { used: fmtPct(pct), elapsed: p.elapsed === null ? "--" : fmtPct(p.elapsed * 100) });
     var pending = tLine("limit.forecast.more_readings");
-    var starbase = starbaseLook();
+    var starbase = starbaseLook() || overseerLook();       // a look that shows its severity word (.nm-sev) says it there
     return '<section class="nm-card' + (opts.wide ? " wide" : "") + sevClass(limit) + '" data-limit="' + esc(limit.kind) + '"' +
       (I18N.language !== "en" ? ' aria-label="' + esc(cardName(limitTag(limit, true).text, opts.meta, chip)) + '"' : "") + ">" +
       '<div class="nm-card-in">' +
@@ -3761,7 +3819,8 @@
     }
     rows.push([tLine("limits.fact.label.severity"), SEVERITY_WORDS[severityOf(limit)]()]);
     if (limit.locked_reason) {
-      rows.push([tLine("limits.fact.label.locked"), limit.locked_reason]);       // the usage API's own text
+      // the usage API's own text (in Overseer marked as data, so it keeps its case among the capitals: #80)
+      rows.push([tLine("limits.fact.label.locked"), limit.locked_reason, null, null, overseerLook() ? "nm-data" : null]);
     }
     if (limit.dollars) {
       rows.push([tLine("limits.fact.label.used"), fmtUsd(limit.dollars.used)], [tLine("limits.fact.label.limit"), fmtUsd(limit.dollars.limit)]);
@@ -3793,7 +3852,7 @@
       chart = '<p class="nm-empty">' + tHtml("limits.chart.no_data") + "</p>";
     }
     var hold = waiting ? ' data-pending=""' : "";
-    var starbase = starbaseLook();
+    var starbase = starbaseLook() || overseerLook();
     var body = '<div class="nm-big-row"><div class="nm-big">' + pctHtml(fmtPct(pct)) + '</div><div class="nm-verdict">' +
       (said.chip ? '<span class="nm-chip solid' + said.tone + '" data-tone="' + said.toneId + '"' + hold + lineLangAttr(said.chipLang) + ">" + esc(said.chip) + "</span>" : "") + "</div></div>" +
       '<p class="nm-story"' + hold + lineLangAttr(said.lang) + ">" + esc(said.text) + "</p>" +
@@ -7991,6 +8050,7 @@
       screen.classList.toggle("is-stale", linkDown || stale && s.status !== "paused");
     }
     renderGuardMark();
+    renderOverseerHead(linkDown ? "lost" : code);
     renderAge();
     renderHealth();
     var refresh = document.getElementById("refresh");
@@ -8019,6 +8079,7 @@
    * the words, and the state they say (#uplink's data-status): the link's mark stays as the shell has it until a state or a
    * failed poll says how the link is. */
   function renderFirstChrome() {
+    renderOverseerHead("loading");
     writeLine(document.getElementById("uplink-text"), headerLinkLine("loading"));
     var up = document.getElementById("uplink");
     if (up) {
@@ -8095,6 +8156,147 @@
     }
   }
 
+  /* Overseer's header (#80; DESIGN_NOTES 12 and frame/dashboard/frame.css, "Markup the header needs"): while the look is
+   * Overseer the header carries the brand's big word (b.nm-brand-k, USAGE) before the product's name, the three needle gauges
+   * on their small screens between the brand and the link (div.nm-gap > span > b.nm-gauge + i, the window's caption printed
+   * under it), and LINK and DATA AGE printed on the metal (span.nm-lbl before #uplink and #data-age, whose screen then holds
+   * the age alone: ageLine). #screen carries data-plate, the worst severity plate of every limit (not only the three the gauges
+   * show) while the readings are live or paused ("warning", "critical"; "none" when every limit is normal), so the LINK lamp
+   * lights in that plate's colour and the thumb stands beside LIVE only when every limit is normal (DESIGN_NOTES 3.7, kit.py
+   * plate_of); none while they are old. Before the first reading the row holds three empty gauges, so it does not move when
+   * the reading comes.
+   * In every other look none of this is there: the look's leaving takes it all away. */
+  var OV_GAUGE_SCALE = null;
+  function overseerScale() {
+    if (OV_GAUGE_SCALE) {
+      return OV_GAUGE_SCALE;
+    }
+    // the scale of DESIGN_NOTES 7, the same in every gauge: in a 64 x 50 box, centre (32, 28), radius 23; 0 at -135 degrees
+    var at = function (r, deg) {
+      var a = deg * Math.PI / 180;
+      return (32 + r * Math.sin(a)).toFixed(1) + "," + (28 - r * Math.cos(a)).toFixed(1);
+    };
+    var arc = function (cls, p0, p1) {
+      var a0 = overseerAngle(p0), a1 = overseerAngle(p1);
+      return '<path class="' + cls + '" d="M' + at(23, a0) + " A23,23 0 " + (a1 - a0 > 180 ? 1 : 0) + " 1 " + at(23, a1) + '"/>';
+    };
+    var tick = function (cls, p, r0, r1) {
+      var a = overseerAngle(p), from = at(r0, a).split(","), to = at(r1, a).split(",");
+      return '<line class="' + cls + '" x1="' + from[0] + '" y1="' + from[1] + '" x2="' + to[0] + '" y2="' + to[1] + '"/>';
+    };
+    OV_GAUGE_SCALE = arc("ov-g-track", 0, 100) + arc("ov-g-warn", 70, 90) + arc("ov-g-alert", 90, 100) +
+      [0, 25, 50, 75, 100].map(function (p) { return tick("ov-g-tick", p, 16, 19); }).join("") +
+      [70, 90].map(function (p) { return tick("ov-g-zone", p, 14, 21); }).join("");
+    return OV_GAUGE_SCALE;
+  }
+
+  function overseerAngle(percent) {
+    return -135 + 270 * Math.max(0, Math.min(100, percent)) / 100;
+  }
+
+  /* A gauge's drawing: the scale, the needle at the reading (none before there is one) and the hub. */
+  function overseerGauge(percent) {
+    var needle = "";
+    if (percent !== null) {
+      var a = overseerAngle(percent) * Math.PI / 180;
+      needle = '<line class="ov-g-needle" x1="32" y1="28" x2="' + (32 + 19 * Math.sin(a)).toFixed(1) + '" y2="' + (28 - 19 * Math.cos(a)).toFixed(1) + '"/>';
+    }
+    return '<svg viewBox="0 0 64 50" aria-hidden="true" focusable="false">' + overseerScale() + needle + '<circle class="ov-g-hub" cx="32" cy="28" r="3"/></svg>';
+  }
+
+  /* The one fainter letter of a printed word (DESIGN_NOTES 4): frame/dashboard/demo.css measured where it lies in these English
+   * words, so a word is marked (data-ov-fade, which the sheet reads) only while it is one of them. Any other word, in any
+   * language, has no numbers and so no fainter letter. */
+  var OV_FADE_WORDS = { usage: "USAGE", "fable-7d": "FABLE 7D", "data-age": "DATA AGE", "data-health": "DATA HEALTH", sources: "SOURCES" };
+  function overseerFadeOf(text, id) {
+    return FMT.upper(String(text || "").trim(), "en") === OV_FADE_WORDS[id] ? id : "";     // the words are English's, cased as English is
+  }
+
+  function overseerFade(el, id) {
+    var fade = el ? overseerFadeOf(el.textContent, id) : "";
+    if (el && fade && el.getAttribute("data-ov-fade") !== fade) {
+      el.setAttribute("data-ov-fade", fade);
+    } else if (el && !fade && el.getAttribute("data-ov-fade") !== null) {
+      el.removeAttribute("data-ov-fade");
+    }
+  }
+
+  /* The same mark written into markup (the health box's), in Overseer only: " data-ov-fade=..." or "". */
+  function overseerFadeAttr(line, id) {
+    var fade = overseerLook() ? overseerFadeOf(line.text, id) : "";
+    return fade ? ' data-ov-fade="' + fade + '"' : "";
+  }
+
+  /* Write a line into an element only when it says something else, so a tick rewrites nothing. */
+  function sayOnce(el, line) {
+    if (el && (el.textContent !== line.text || (el.getAttribute("lang") || "") !== (line.lang && line.lang !== I18N.language ? line.lang : ""))) {
+      writeLine(el, line);
+    }
+  }
+
+  function renderOverseerHead(code) {
+    var bar = document.querySelector(".nm-bar");
+    var screen = document.getElementById("screen");
+    var brand = bar ? bar.querySelector(".nm-brand") : null;
+    var up = document.getElementById("uplink");
+    var age = document.getElementById("data-age");
+    var made = bar ? bar.querySelectorAll(".nm-brand-k, .nm-gap, .nm-lbl") : [];
+    if (!overseerLook() || !brand || !up || !age) {
+      Array.prototype.forEach.call(made, function (el) { el.parentNode.removeChild(el); });
+      if (screen && screen.getAttribute("data-plate") !== null) {
+        screen.removeAttribute("data-plate");
+      }
+      return;
+    }
+    if (!made.length) {
+      brand.insertAdjacentHTML("afterbegin", '<b class="nm-brand-k"></b>');
+      brand.insertAdjacentHTML("afterend", '<div class="nm-gap" aria-hidden="true"></div>');
+      up.insertAdjacentHTML("beforebegin", '<span class="nm-lbl" data-lbl="link"></span>');
+      age.insertAdjacentHTML("beforebegin", '<span class="nm-lbl" data-lbl="age"></span>');
+    }
+    sayOnce(bar.querySelector(".nm-brand-k"), overseerWord("brand"));
+    sayOnce(bar.querySelector('.nm-lbl[data-lbl="link"]'), overseerWord("link"));
+    sayOnce(bar.querySelector('.nm-lbl[data-lbl="age"]'), overseerWord("age"));
+    overseerFade(bar.querySelector(".nm-brand-k"), "usage");
+    overseerFade(bar.querySelector('.nm-lbl[data-lbl="age"]'), "data-age");
+    var status = linkStatus(code);
+    var old = status !== "live" && status !== "paused";
+    var slots = [{ limit: limitOf("session"), word: overseerWord("gauge.session") }, { limit: limitOf("weekly_all"), word: overseerWord("gauge.weekly") }];
+    var scoped = scopedLimits()[0];
+    if (scoped) {
+      var scope = scoped.scope_model || scoped.scope_surface || "";
+      slots.push({ limit: scoped, word: scope && !scoped.placeholder ? overseerWord("gauge.scoped", FMT.upper(scope)) : overseerWord("gauge.scoped_unnamed") });
+    } else if (!usage()) {
+      slots.push({ limit: null, word: overseerWord("gauge.scoped_unnamed") });    // before the first reading: the row keeps its three places
+    }
+    var reading = function (limit) {
+      return limit && !limit.placeholder && num(limit.percent) !== null ? severityOf(limit) : "normal";
+    };
+    var gauges = slots.map(function (slot) {
+      var severity = reading(slot.limit);
+      var fade = slots.indexOf(slot) === 2 && overseerFadeOf(slot.word.text, "fable-7d") ? ' data-ov-fade="fable-7d"' : "";
+      return '<span><b class="nm-gauge"' + (severity !== "normal" && !old ? ' data-sev="' + severity + '"' : "") + ">" +
+        overseerGauge(slot.limit && !slot.limit.placeholder ? num(slot.limit.percent) : null) +
+        "</b><i" + lineAttrs(slot.word) + fade + ">" + esc(slot.word.text) + "</i></span>";
+    }).join("");
+    var gap = bar.querySelector(".nm-gap");
+    if (gap.getAttribute("data-sig") !== gauges) {
+      gap.setAttribute("data-sig", gauges);
+      gap.innerHTML = gauges;
+    }
+    // the plate, the lamp and the thumb take the worst reading of every limit, as the Limits page and the widget's plate do, not
+    // only the three the gauges show (DESIGN_NOTES 3.7: no lamp disagrees with another lamp or with the plates)
+    var worst = limits().map(reading).reduce(function (a, b) {
+      return a === "critical" || b === "critical" ? "critical" : a === "warning" || b === "warning" ? "warning" : "normal";
+    }, "normal");
+    var plate = old || !usage() ? "" : worst === "normal" ? "none" : worst;
+    if (plate && screen) {
+      screen.setAttribute("data-plate", plate);
+    } else if (screen && screen.getAttribute("data-plate") !== null) {
+      screen.removeAttribute("data-plate");
+    }
+  }
+
   /* Rebuilt only when its content changes, so the alive dot keeps its blink across the 1 s ticks. */
   function renderHealth() {
     var box = document.getElementById("health");
@@ -8109,16 +8311,18 @@
         : tLine("nav.health.files", { count: fmtInt(ingest.files_total) }))
       : bareLine("--");
     var unpriced = s && s.unpriced_models ? s.unpriced_models.length : 0;
-    var link = S.linkOk === false ? linkLine("lost") : (s ? healthLinkLine(s.status) : bareLine("--"));
+    // a lost link: the look's words for it (in Overseer the widget's, the header's word; #80)
+    var link = S.linkOk === false ? (overseerLook() ? healthLinkLine("lost") : linkLine("lost")) : (s ? healthLinkLine(s.status) : bareLine("--"));
     var live = S.linkOk !== false && !!(s && s.status === "live");
-    var signature = [link.text, link.lang, sources.text, sources.lang, unpriced, live, gatesLook()].join("|");   // the look picks words too
+    var signature = [link.text, link.lang, sources.text, sources.lang, unpriced, live, gatesLook()].join("|") +    // the look picks words too
+      (overseerLook() ? "|overseer" : "");             // (#80: and Overseer's; the other looks' markup is as it was)
     if (box.getAttribute("data-sig") !== signature) {
       box.setAttribute("data-sig", signature);
-      box.innerHTML = '<div class="nm-kick">' + tHtml("nav.health.title") + "</div>" +
+      box.innerHTML = '<div class="nm-kick"' + overseerFadeAttr(tLine("nav.health.title"), "data-health") + ">" + tHtml("nav.health.title") + "</div>" +
         '<div class="nm-kv"><span>' + tHtml("nav.health.link") + '</span><b class="' + (live ? "ok" : "is-down") + '"' + lineLangAttr(link.lang) + '><i class="nm-alive' +
         (live ? "" : " is-off") + '"></i>' + esc(link.text) + "</b></div>" +
         '<div class="nm-kv"><span>' + tHtml("nav.health.updated") + '</span><b data-updated="1">--</b></div>' +
-        '<div class="nm-kv"><span>' + tHtml("nav.health.sources") + "</span><b" + lineLangAttr(sources.lang) + ">" + esc(sources.text) + "</b></div>" +
+        '<div class="nm-kv"><span' + overseerFadeAttr(tLine("nav.health.sources"), "sources") + ">" + tHtml("nav.health.sources") + "</span><b" + lineLangAttr(sources.lang) + ">" + esc(sources.text) + "</b></div>" +
         '<div class="nm-kv"><span>' + tHtml("nav.health.unpriced") + "</span><b>" + esc(String(unpriced)) + "</b></div>";
     }
     renderAge();
@@ -8149,7 +8353,9 @@
       }
     });
     var active = theme ? accentOf(theme.variant) : "";
-    var full = theme && theme.id === "nostromo";          // Nostromo's six phosphors fit by name, two to a row
+    // Nostromo's six phosphors fit by name, two to a row; Overseer's five keys carry their names (#80: PIP, BOY, ROCKET, HOT ROD,
+    // TESLA, each in the 76 px a 92 px key leaves its word: guide 4.8, 5.5)
+    var full = theme && (theme.id === "nostromo" || theme.id === "overseer");
     var html = accents.slice(0, 8).map(function (a) {
       // the button is marked lang="en" while its tooltip, or Gates' letters on it, are English on another language's page;
       // Nostromo's names are its own (accentLabel), English names cased by English's rule

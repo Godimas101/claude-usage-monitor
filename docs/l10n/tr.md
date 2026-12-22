@@ -452,6 +452,7 @@ Overseer's widget and hover card have words of their own from the first day (`wi
 92. `widget.overseer.title.full`: "[PLAN USAGE]" → "[KULLANIM]", printed on the case with its square brackets, and `widget.overseer.peak.reading`: "PEAK {percent}" → "ZİRVE {percent}", the highest reading beside the needle gauge. Is `ZİRVE` clear, or is `EN YÜKSEK` better if it fits?
 93. `widget.overseer.legend`: "PACE TICK: TIME ELAPSED" → "ÇİZGİ: GEÇEN SÜRE": what the tick across each bar stands for, on the hover card. Natural?
 94. The taskbar strip's slot (#78): `widget.overseer.severity.warning_short`: "WARN" → "DİKKAT" and `widget.overseer.severity.critical_short`: "CRIT" → "KRİTİK", on an orange or a yellow plate after its mark. The slot is 48 px in English; these and `HIZ SINIRI` need more, so the strip is 10 px wider in Turkish in every state (318 px on the tall taskbars, 278 on the short ones). Is a shorter form usual on a small plate?
+95. The dashboard's header (#80), printed on the metal of the case: `page.overseer.brand`: "USAGE" → "KULLANIM", the brand in large letters (24 px, about 200 px of room) over the product's name, and `page.overseer.age`: "DATA AGE" → "VERİ YAŞI", the label before the small screen that shows how old the figures are, on one line with `BAĞLANTI` and the Refresh key. Do they read as labels, and is the second short enough for one line?
 
 ## Every key stored in capitals, both forms
 

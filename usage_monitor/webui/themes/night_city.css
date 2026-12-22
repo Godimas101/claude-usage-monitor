@@ -391,6 +391,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 /* outside English, a chip word that is English standing in is silent (its alt text, i18n.page_css): app.js says it in an
    element of its own marked lang="en" (.nm-sr.nm-sev, which the other looks hide), as this look's English says it (#101) */
 .nm-card.is-warn > .nm-card-in > .nm-card-t > .nm-sev, .nm-card.is-crit > .nm-card-in > .nm-card-t > .nm-sev { display: block; }
+/* Overseer's header parts (#80: the brand's big word, the gauges, the printed LINK and DATA AGE): app.js writes them only while
+   the look is Overseer, so this look never has them */
+.nm-brand-k, .nm-gap, .nm-gauge, .nm-lbl { display: none; }
 .nm-card-t > .nm-tag, .nm-card-t > .nm-ttl { order: 1; }
 .nm-card-t > .nm-meta-t { order: 3; }
 .nm-card-t > .nm-chip, .nm-card-t > .nm-seg { order: 3; margin-left: auto; }

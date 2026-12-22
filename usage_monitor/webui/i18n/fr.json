@@ -119,6 +119,8 @@
   "page.overseer.boot.words": "JETONS BUDGET QUOTAS LIMITE CRÉDIT VALEUR MODULE DÉLAIS RYTHME CYCLES MODÈLE",
   "page.overseer.boot.answer": "MODÈLE",
   "page.overseer.boot.guesses": "BUDGET MODULE MODÈLE",
+  "page.overseer.brand": "UTILISATION",
+  "page.overseer.age": "ÂGE DES DONNÉES",
   "overview.burn.unit": "Jetons / min",
   "banner.stats.unavailable_title": "Statistiques indisponibles",
   "banner.stats.old_title": "Statistiques obsolètes",

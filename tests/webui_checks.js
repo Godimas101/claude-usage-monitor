@@ -4314,6 +4314,147 @@ async function refreshStale() {
   out.starbaseHooks = R;
 }
 
+// ── Overseer's hooks (#80): what the page writes for Overseer's sheet to draw, driven through renderChrome as the page does it.
+// The header in each link state (the LINK screen's word, #uplink's data-status and class, #screen's is-stale and data-plate,
+// the health box's LINK cell word, the gauges); the plate taken over every limit, not only the three the gauges show; the
+// header before the first reading; the colour keys' words; the one fainter letter's marks; and none of it in another look.
+{
+  const catalogOf = (language) => {
+    const data = JSON.parse(fs.readFileSync(path.join(webui, "i18n", language + ".json"), "utf8"));
+    return Object.fromEntries(Object.entries(data).filter(([key]) => !key.startsWith("_")));
+  };
+  const metaOf = (locale) => (sel) => (sel === 'meta[name="monitor-locale"]'
+    ? { getAttribute: (k) => (k === "content" ? JSON.stringify(locale) : null) } : null);
+  const pageIn = (language, format, strings) => (language === "en" ? load() : load(
+    metaOf({ setting: language, language, system: language, format, clock: 24, offered: ["en", language] }),
+    strings === undefined ? {} : { MonitorI18n: { language, strings, fallback: EN_CATALOG.fallback } }));
+  const at = (ms) => new Date(Date.now() + ms).toISOString();
+  const limit = (kind, percent, severity, extra) => Object.assign({ kind, label: kind.toUpperCase(), percent, severity,
+    resets_at: at(3 * 3600000), window_seconds: kind === "session" ? 18000 : 604800 }, extra || {});
+  const FABLE = { scope_model: "Fable", allowance_pct: 50, used_pct_of_weekly: 3 };
+  const OPUS = { scope_model: "Opus", allowance_pct: 50, used_pct_of_weekly: 40 };
+  const usageOf = (limits) => ({ fetched_at: at(-12000), limits, breakdown: [], spend: null });
+  const stateOf = (status, usage) => ({ status, updated_at: at(-12000), usage, ingest: { running: false, files_done: 1, files_total: 1 },
+    unpriced_models: [], windows: {}, burn: null });
+  // the page's header as a small tree: .nm-bar holds .nm-brand, #uplink and #data-age, and what renderOverseerHead adds to it
+  const header = (page) => {
+    const els = page.elements;
+    const doc = page.box.document;
+    for (const id of ["uplink", "uplink-dot", "uplink-text", "data-age", "refresh", "health"]) { els[id] = element(id); }
+    const screen = element("screen");
+    const classes = new Set();
+    screen.classList = { toggle: (c, on) => { if (on) { classes.add(c); } else { classes.delete(c); } }, add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c), contains: (c) => classes.has(c) };
+    els.screen = screen;
+    const made = [];
+    const bar = element("bar");
+    const brand = element("brand");
+    const adds = (html) => {
+      const m = /^<(\w+) class="([^"]*)"(?: data-lbl="([^"]*)")?/.exec(html);
+      const el = element(m[1]);
+      el.className = m[2];
+      if (m[3]) { el.setAttribute("data-lbl", m[3]); }
+      el.parentNode = { removeChild: (child) => { made.splice(made.indexOf(child), 1); } };
+      made.push(el);
+    };
+    for (const el of [brand, els.uplink, els["data-age"]]) { el.insertAdjacentHTML = (_where, html) => adds(html); }
+    const one = (sel) => {
+      if (sel === ".nm-brand") { return brand; }
+      const lbl = /^\.nm-lbl\[data-lbl="(\w+)"\]$/.exec(sel);
+      return made.filter((el) => (lbl ? el.className === "nm-lbl" && el.getAttribute("data-lbl") === lbl[1] : el.className === sel.slice(1)))[0] || null;
+    };
+    bar.querySelector = one;
+    bar.querySelectorAll = () => made.slice();
+    const query = doc.querySelector;
+    doc.querySelector = (sel) => (sel === ".nm-bar" ? bar : query(sel));
+    return { els, screen, classes, made, part: one };
+  };
+  const lookAs = (page, theme, variant) => {
+    page.box.document.documentElement.setAttribute("data-theme", theme);
+    page.box.document.documentElement.setAttribute("data-variant", variant);
+  };
+  const healthWord = (html) => ((/<b class="(?:ok|is-down)"(?: lang="[^"]*")?><i[^>]*><\/i>([^<]*)<\/b>/.exec(html) || [])[1] || null);
+  // one reading of the header: [the LINK screen's word, data-status, #uplink's class, #screen is-stale, data-plate, the health
+  // cell's word, each gauge's data-sev ("" for none)]
+  const read = (h) => {
+    const gap = h.part(".nm-gap");
+    return [h.els["uplink-text"].textContent, h.els.uplink.getAttribute("data-status"), h.els.uplink.className, h.classes.has("is-stale"),
+      h.screen.getAttribute("data-plate"), healthWord(h.els.health.innerHTML),
+      gap ? [...gap.innerHTML.matchAll(/<b class="nm-gauge"(?: data-sev="(\w+)")?>/g)].map((m) => m[1] || "") : null];
+  };
+  const show = (page, h, code, limits) => {
+    const P = page.api;
+    Object.assign(P.S, { data: null, stats: {}, settings: {}, linkOk: code === "lost" ? false : null });
+    P.S.data = { state: stateOf(code === "lost" ? "live" : code, usageOf(limits)), model_names: {} };
+    P.renderChrome();
+    return read(h);
+  };
+  const R = { states: {}, worst: {}, words: {}, keys: {}, fade: {}, first: null, gone: null };
+  // the link states with the session at a warning, the week and Fable normal, and Opus (a second scoped limit) critical
+  const page = load();
+  const h = header(page);
+  lookAs(page, "overseer", "pip");
+  const MIXED = [limit("session", 75, "warning"), limit("weekly_all", 20, "normal"), limit("weekly_scoped", 6, "normal", FABLE),
+    limit("weekly_scoped", 95, "critical", OPUS)];
+  for (const code of ["live", "paused", "stale", "offline", "rate_limited", "no_credentials", "loading", "lost"]) {
+    R.states[code] = show(page, h, code, MIXED);
+  }
+  // the plate over every limit: all normal; a second scoped limit at a warning, or critical, that no gauge shows; no limits
+  const NORMAL = [limit("session", 10, "normal"), limit("weekly_all", 20, "normal"), limit("weekly_scoped", 6, "normal", FABLE)];
+  R.worst.normal = show(page, h, "live", NORMAL);
+  R.worst.secondWarning = show(page, h, "live", NORMAL.concat([limit("weekly_scoped", 82, "warning", OPUS)]));
+  R.worst.secondCritical = show(page, h, "live", NORMAL.concat([limit("weekly_scoped", 95, "critical", OPUS)]));
+  R.worst.pausedSecondCritical = show(page, h, "paused", NORMAL.concat([limit("weekly_scoped", 95, "critical", OPUS)]));
+  R.worst.none = show(page, h, "live", []);
+  // the fainter letter's marks in English: the brand's word, DATA AGE, the Fable gauge's caption, DATA HEALTH and SOURCES
+  const marks = (pg, hh) => ({ made: hh.made.map((el) => [el.className, el.textContent, el.getAttribute("data-ov-fade")]),
+    captions: [...hh.part(".nm-gap").innerHTML.matchAll(/<i[^>]*?(?: data-ov-fade="([^"]*)")?>([^<]*)<\/i>/g)].map((m) => [m[2], m[1] || ""]),
+    health: [...pg.elements.health.innerHTML.matchAll(/<(div class="nm-kick"|span)(?: data-ov-fade="([^"]*)")?>([^<]*)</g)].map((m) => [m[3], m[2] || ""]) });
+  show(page, h, "live", NORMAL);
+  R.fade.en = marks(page, h);
+  // the header before the first reading: three empty gauges, so the row does not move when the reading comes
+  Object.assign(page.api.S, { data: null, linkOk: null });
+  page.api.renderFirstChrome();
+  R.first = read(h);
+  // the look's leaving takes it all away
+  lookAs(page, "nostromo", "amber");
+  page.api.renderChrome();
+  R.gone = { made: h.made.length, plate: h.screen.getAttribute("data-plate"), health: page.elements.health.innerHTML.includes("data-ov-fade") };
+  // the words in other languages: the pseudo-locale (its catalog made as i18n.pseudo_catalog makes it) has no fainter letter;
+  // French says the lost link's one word in both places, and its SOURCES is the English word, so it keeps its fainter letter
+  const PSEUDO_LETTERS = { a: "á", c: "ç", e: "é", g: "ğ", i: "ı", n: "ñ", o: "ö", s: "ş", u: "ü", y: "ý",
+    A: "Á", C: "Ç", E: "É", G: "Ğ", I: "İ", N: "Ñ", O: "Ö", S: "Ş", U: "Ü", Y: "Ý" };
+  const pseudoText = (text) => {
+    const parts = String(text).split(/(\{[^{}]*\})/);
+    const letters = parts.filter((_, i) => i % 2 === 0).join("").length;
+    const pad = Array.from({ length: Math.ceil(letters * 0.4) }, (_, i) => "ıİğşéñ"[i % 6]).join("");
+    return "[" + parts.map((part, i) => (i % 2 ? part : [...part].map((ch) => PSEUDO_LETTERS[ch] || ch).join(""))).join("") + (pad ? " " + pad : "") + "]";
+  };
+  const PSEUDO = Object.fromEntries(Object.entries(EN_CATALOG.fallback).map(([key, value]) => [key, value && typeof value === "object"
+    ? Object.fromEntries(Object.entries(value).map(([form, text]) => [form, pseudoText(text)])) : pseudoText(value)]));
+  for (const [name, pg] of [["pseudo", pageIn("pseudo", "en-US", PSEUDO)], ["fr", pageIn("fr", "fr-FR", catalogOf("fr"))]]) {
+    const hh = header(pg);
+    lookAs(pg, "overseer", "boy");
+    R.words[name] = { live: show(pg, hh, "live", NORMAL), lost: show(pg, hh, "lost", NORMAL) };
+    show(pg, hh, "live", NORMAL);
+    R.fade[name] = marks(pg, hh);
+  }
+  // the colour keys: the five names in full, as the guide and every figure have them (#80), and Nostromo's as they were
+  const OVERSEER_FILE = JSON.parse(fs.readFileSync(path.join(webui, "..", "themes", "overseer.json"), "utf8"));
+  const overseerMeta = { id: "overseer", modes: [], variants: OVERSEER_FILE.variants.map((v) => ({ id: v.id, name: v.name, accent: v.id, mode: "dark",
+    colors: {} })) };
+  for (const [name, meta, variant] of [["overseer", overseerMeta, "rocket"], ["nostromo", nostromoMeta, "blue"]]) {
+    const pg = load();
+    pg.elements.variants = element("variants");
+    pg.elements["phos-label"] = element("phos-label");
+    pg.api.S.themes = [meta];
+    pg.api.S.data = { theme: { id: meta.id, variant } };
+    pg.api.renderVariants();
+    R.keys[name] = [...pg.elements.variants.innerHTML.matchAll(/<button [^>]*class="(on|)"[^>]*>([^<]*)<\/button>/g)].map((m) => [m[2], m[1]]);
+  }
+  out.overseerHooks = R;
+}
+
 // The charts redrawn when a web font of the look arrives (#108): a chart sizes its label columns by its words as measured when
 // it was drawn, so one drawn before the font came is built again and replaced where it comes out otherwise; a chart drawn
 // already is left alone by any other pass.

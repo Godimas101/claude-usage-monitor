@@ -1942,6 +1942,27 @@ pointer brightens its screen as the widget's. `tray.py` draws the tray's bolt by
 nothing reads `blink_on`. `tests/test_skin_overseer.py` and `tests/test_skin_overseer_strip.py` hold it, and the shared
 suites ask it as they find it in `SKIN_CLASSES` (its boxes are in `tests/overseer_boxes.py`).
 
+**Overseer's dashboard hooks (#80).** Overseer prints its header on the metal of its case
+(`design/mockups/overseer/frame/dashboard/frame.css`, "Markup the header needs"), so `app.js` writes, while the look is
+Overseer (`overseerLook()`):
+the brand's big word `b.nm-brand-k` (`page.overseer.brand`, USAGE) first in `.nm-brand`; `div.nm-gap[aria-hidden]` after
+the brand, three needle gauges for the session, the week and the first scoped limit (`b.nm-gauge[data-sev]` over its
+caption `i`, the widget's window words), three empty ones before the first reading so the row does not move; and the
+printed `span.nm-lbl[data-lbl=link|age]` before `#uplink` and `#data-age` (LINK, and DATA AGE, `page.overseer.age`), the
+age's screen then holding the age alone (`ageLine`). The LINK screen and the health box's LINK cell say the widget's
+status word (`OVERSEER_WORDS`, `widget.overseer.*`; the page's lost link is the offline word in both). `#screen` carries
+`data-plate` (none, warning, critical), the worst severity of every limit while the readings are live or paused, which
+lights the lamp in that plate's colour and lets the thumb stand beside LIVE only when every limit is normal; the lamp's
+shape follows `#uplink[data-status]` alone (a paused link is `is-down` too). A printed word that is one of the five
+`frame/dashboard/demo.css` measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries `data-ov-fade`, its one
+fainter letter, whatever the page's language, and no other word does: the sheet may hold no `:lang()` rule before its
+Outside English block. Limit cards take Starbase's severity plate (`span.nm-sev`, the widget's word) and the percent sign
+as `.nm-big > small`; the colour keys carry the colours' names in full, as Nostromo's do. The look's leaving takes the
+header's parts and the plate away; the other sheets hide the classes. `tests/test_webui.py` holds the hooks by driving
+`renderChrome` (`webui_checks.js`, `overseerHooks`) and what the sheet draws in each state through a small cascade
+(`tests/css_cascade.py`): the lamp in every link state, the stale cards' chart colours, the health screens, the error
+line's contrast, Limits' capitals and the tall-window cap.
+
 **A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
 colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight. A
 skin whose variants are looks of their own may land a look at a time: until a variant's module is there, Starbase's skin
@@ -2483,11 +2504,11 @@ default browser instead, and the exit code says so (below).
   English to the catalog after this, kept it, the hooks in `syncUpdate` and `settingsClick` (its `install-update` branch
   calls `installUpdateFromSettings`, which calls `installUpdate`), #58's functions byte for byte and
   `settings.update.progress.*`.
-  The Starbase (#66, #67) and Overseer (#80) sheets will need `.nm-uprog` rules: the column and its wrapping chips, the
-  steps told apart by `[data-step]` with next at the theme's disabled opacity, `.nm-uprog .nm-story:empty { min-height:
-  1lh; }`, a stalled and a failed bar, a failed step that differs from a stalled one by more than its fill where the warn
-  and alert tones are close, and, if their placeholder bar moves, a rule in their motion sheet that holds it still under
-  `.nm-uprog.is-warn`. `tests/browser/update_probe.js` (Playwright,
+  The Starbase (#66, #67) and Overseer (#80) sheets have `.nm-uprog` rules of their own, as every later sheet needs: the
+  column and its wrapping chips, the steps told apart by `[data-step]` with next at the theme's disabled opacity,
+  `.nm-uprog .nm-story:empty { min-height: 1lh; }`, a stalled and a failed bar, a failed step that differs from a stalled
+  one by more than its fill where the warn and alert tones are close, and, if their placeholder bar moves, a rule in their
+  motion sheet that holds it still under `.nm-uprog.is-warn` (Overseer's motion sheet is #81's). `tests/browser/update_probe.js` (Playwright,
   not part of pytest) checks it in a real browser in every look, with and without reduced motion, and shoots every state;
   its step 5 (#97, `--said-only` runs it alone) clicks each update button with every answer and reads the line, the six
   buttons, the row and the banner's heading as shown (English's capitals in Nostromo, Night City and Edgerun, as stored

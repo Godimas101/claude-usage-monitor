@@ -100,6 +100,7 @@ _CONTENT_TYPES = {
     ".txt": "text/plain; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".webp": "image/webp",              # Overseer's case (#80): the parts of its metal frame, webui/themes/overseer/parts
     ".ico": "image/x-icon",
     ".ttf": "font/ttf",
     ".otf": "font/otf",

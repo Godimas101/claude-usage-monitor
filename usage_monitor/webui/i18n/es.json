@@ -119,6 +119,8 @@
   "page.overseer.boot.words": "TOKENS CUOTAS LÍMITE PRECIO MODELO GASTOS CICLOS ALERTA SEMANA TIEMPO COSTOS",
   "page.overseer.boot.answer": "COSTOS",
   "page.overseer.boot.guesses": "MODELO GASTOS COSTOS",
+  "page.overseer.brand": "USO",
+  "page.overseer.age": "ANTIGÜEDAD",
   "overview.burn.unit": "Tokens / min",
   "banner.stats.unavailable_title": "Estadísticas no disponibles",
   "banner.stats.old_title": "Estadísticas obsoletas",

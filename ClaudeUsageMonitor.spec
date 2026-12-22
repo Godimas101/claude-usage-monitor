@@ -8,7 +8,9 @@ packages the whole folder), so there is no extraction race and startup is faster
 
 What the bundle carries besides the code:
   usage_monitor/webui           dashboard HTML/CSS/JS, the theme stylesheets and scripts, and the bundled
-                                OFL fonts, which the dashboard (/static/fonts) and the Pillow skins both read
+                                OFL fonts, which the dashboard (/static/fonts) and the Pillow skins both read;
+                                with them themes/overseer: the WebP parts of Overseer's dashboard case and its
+                                screens' grain tile, with their licence and sources (#80)
   usage_monitor/themes/*.json   the theme tokens
   usage_monitor/render/skins/overseer/parts
                                 the pictures Overseer's case is put together from, with their licence and sources

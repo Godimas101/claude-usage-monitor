@@ -692,6 +692,9 @@ COST_ROOM_RULES = {
                  (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
                  (":root:not(:lang(en)) .nm-cost .nm-hero", "flex-wrap: wrap; row-gap: 8px;"),
                  (":root:not(:lang(en)) .nm-cost .nm-plan", "flex: 1 1 0; min-width: min-content;")],
+    # #80: Overseer's plan block is under the big figure in every language, so only the tiles take room outside English
+    "overseer": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
+                 (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;")],
 }
 COST_ENGLISH_RULES = {
     "nostromo": [".nm-hero { display: flex; align-items: flex-end; gap: 20px; min-width: 0; }",
@@ -711,6 +714,9 @@ COST_ENGLISH_RULES = {
                  ".nm-plan { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; min-width: 0; }",
                  ".nm-tiles { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; "
                  "padding-top: 10px; border-top: 1px solid var(--sb-rule); }"],
+    "overseer": [".nm-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }",
+                 ".nm-plan { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 2px 0 2px; }",
+                 ".nm-tiles { margin-top: auto; display: flex; gap: 22px; padding-top: 6px; border-top: 1px solid var(--border-dim); }"],
 }
 
 
@@ -2567,7 +2573,8 @@ TRIAL_LOOKS = ["nostromo", "night_city", "edgerun", "gates-dark", "gates-light",
 TRIAL_SHEET_RULES = {"nostromo": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
                      "night_city": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
                      "gates": ".nm-trial-actions .nm-btn { height: auto; min-height: 32px; padding-block: 4px; white-space: normal; }",
-                     "starbase": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }"}
+                     "starbase": ".nm-trial-actions .nm-btn { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; }",
+                     "overseer": ".nm-trial-actions .nm-btn { height: auto; min-height: 24px; padding-block: 4px; white-space: normal; }"}
 
 
 @pytest.fixture(scope="module")
@@ -2631,7 +2638,8 @@ def test_the_prompt_waits_for_every_looks_opening_overlay() -> None:
     overlays = re.search(r'var TRIAL_OVERLAYS = "([^"]+)";', APP).group(1)
     assert overlays == "#boot.is-on, .g-boot.is-on, .nc-boot.is-on, .sb-boot"
     booted = set(re.findall(r'(\w+): "[\w-]+-boot-session"', read("motion.js")))
-    assert booted == set(added_themes.with_file(".js")) == {"nostromo", "night_city", "gates", "starbase"}
+    # Overseer's script is #80's start hook alone: its boot, and its BOOT_KEYS entry with it, are #81's
+    assert booted == set(added_themes.with_file(".js")) - {"overseer"} == {"nostromo", "night_city", "gates", "starbase"}
     checks_js = (Path(__file__).resolve().parent / "browser" / "page_checks.js").read_text(encoding="utf-8")
     assert f'document.querySelectorAll("{overlays}")' in checks_js
 
@@ -6626,7 +6634,7 @@ def css_rule_body(css: str, selector: str, media: str | None = None) -> tuple[in
 # six characters (measured against the dev server's "41,911", "216.2M", "$8,842": nostromo's and gates' figures are
 # monospaced, night_city's are not; #66: starbase's four faces' figures measure 5.2 to 6.1 of their 0's widths there, in
 # English and French, Dominion's monospaced ones 6)
-ODOMETER_PENDING_FIGURE = {"nostromo": "6ch", "night_city": "5ch", "gates": "6ch", "starbase": "6ch"}
+ODOMETER_PENDING_FIGURE = {"nostromo": "6ch", "night_city": "5ch", "gates": "6ch", "starbase": "6ch", "overseer": "6ch"}
 
 
 def test_the_odometer_row_rules_hold_in_every_sheet() -> None:
@@ -8308,7 +8316,7 @@ def test_the_new_capitals_come_from_css_on_the_statistics_pages(checks: dict[str
     rules = [line for theme in THEME_IDS for line in THEME_CSS[theme].splitlines()
              if re.search(r"nm-closed|nm-none|nm-data|data-card=\"(?:windows|pipeline)\"\] \.nm-(?:table|kv)", line) and "text-transform" in line
              and 'data-card="guard"' not in line]                # #100's guard rule names nm-data too: its own test holds it
-    assert len(rules) == 7, rules                       # Nostromo's three, Night City's three, Gates' one
+    assert len(rules) == 11, rules      # Nostromo's three, Night City's three, Gates' one, Overseer's four (#80: Limits' facts too)
     assert not any(re.search(r":(?!not\()[a-z-]+", line.split("{")[0]) for line in rules), rules     # classes, attributes and :not() alone
 
 
@@ -9576,6 +9584,310 @@ def test_a_severity_chip_that_is_english_on_another_page_is_said_in_english(chec
     for theme_id in ("nostromo", "gates"):
         rules = [(selectors, body) for selectors, body in sheet_rules(THEME_CSS[theme_id]) if any("nm-sev" in s for s in selectors)]
         assert rules == [([".nm-sev"], " display: none; ")], (theme_id, rules)
+
+
+# ── Overseer's dashboard (#80) ──────────────────────────────────────────────────────────────────────────────────────
+
+import overseer_frame  # noqa: E402  (the frame's presses as the app guards them)
+
+OVERSEER_DESIGN = paths.resource_dir() / "design" / "mockups" / "overseer"
+OVERSEER_THEME = themes.get_theme("overseer")
+
+
+def test_overseers_sheet_holds_the_approved_frame_as_it_is() -> None:
+    """#80: the window's metal is design/mockups/overseer/frame/dashboard/frame.css, which Chris approved (DESIGN_NOTES 12):
+    overseer.css holds it whole, its rules unchanged but the keys' press (tests/overseer_frame.py: behind the reduced-motion
+    guards, #120), with its parts' paths made the app's (/static/themes/overseer/parts), and every part it names is in the
+    webui, byte for byte the approved part."""
+    frame = (OVERSEER_DESIGN / "frame" / "dashboard" / "frame.css").read_text(encoding="utf-8")
+    served = frame.replace('url("../parts/', 'url("/static/themes/overseer/parts/')
+    for old, new in overseer_frame.PRESSES:            # the keys' press behind the reduced-motion guards (#120), and nothing else
+        assert served.count(old) == 1
+        served = served.replace(old, new)
+    assert served != frame and served in THEME_CSS["overseer"]
+    named = set(re.findall(r'url\("/static/themes/overseer/parts/([a-z0-9-]+\.webp)"\)', THEME_CSS["overseer"]))
+    shipped = {path.name for path in (WEBUI / "themes" / "overseer" / "parts").iterdir()}
+    assert len(named) == 115 and named == shipped
+    for name in named:
+        assert (WEBUI / "themes" / "overseer" / "parts" / name).read_bytes() == (OVERSEER_DESIGN / "frame" / "parts" / name).read_bytes(), name
+    # the screens' grain and mottle, the tile texture.py writes (DESIGN_NOTES 6), and the parts' licence and sources beside them
+    assert (WEBUI / "themes" / "overseer" / "noise-grain.png").read_bytes() == (OVERSEER_DESIGN / "frame" / "dashboard" / "noise-grain.png").read_bytes()
+    for name in ("LICENSE-TEXTURES.md", "SOURCES.json"):
+        assert (WEBUI / "themes" / "overseer" / name).read_bytes() == (OVERSEER_DESIGN / "frame" / name).read_bytes(), name
+
+
+def test_overseers_case_greys_are_the_theme_files_chrome() -> None:
+    """#80: every colour the look draws is a token. The case's greys are not the server's (one set for all five variants, in
+    overseer.json's extras.chrome), so the sheet carries them as --ov-<name>, each the theme file's value, and the variants'
+    own fades of what is not live are palette.py's (DESIGN_NOTES 3.7: .93 Pip, .85 Hot Rod, .75 the other three)."""
+    css = THEME_CSS["overseer"]
+    chrome = {name: value for name, value in OVERSEER_THEME.extras["chrome"].items() if name != "note"}
+    assert len(chrome) == 10
+    for name, value in chrome.items():
+        assert re.search(rf"--ov-{name.replace('_', '-')}: {value};", css), name
+    assert re.search(r":root \{[^}]*--ov-fade-old: \.75;[^}]*--ov-fade-card: \.75;", css)
+    assert ':root[data-variant="pip"] { --ov-fade-card: .93; }' in css and ':root[data-variant="hotrod"] { --ov-fade-card: .85; }' in css
+    assert [v.id for v in OVERSEER_THEME.variants] == ["pip", "boy", "rocket", "hotrod", "tesla"]
+    assert re.search(r'var OVERSEER_VARIANTS = \["pip", "boy", "rocket", "hotrod", "tesla"\];', APP)
+
+
+def test_overseers_words_on_the_page_are_the_catalogs() -> None:
+    """#80: the header's words are the catalog's: the widget's own (widget.overseer.*, as its skin says them) and the
+    dashboard's two (page.overseer.brand, USAGE; page.overseer.age, DATA AGE), each with its note in English and drafted in
+    French, Spanish and Turkish; the age's screen holds the age alone in this look."""
+    table = APP[APP.index("  var OVERSEER_WORDS = {"):APP.index("  function overseerWord(")]
+    keys = re.findall(r'tLine\("([a-z0-9_.]+)"', table)
+    assert len(keys) == 16 and all(key in ENGLISH_CATALOG for key in keys)
+    assert {key for key in keys if key.startswith("page.")} == {"page.overseer.brand", "page.overseer.age"}
+    for key in ("page.overseer.brand", "page.overseer.age"):
+        assert ENGLISH_CATALOG[f"_note.{key}"].startswith("Overseer's dashboard (#80)")
+        for language in ("fr", "es", "tr"):
+            said = json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8"))[key]
+            assert said and said == said.upper() and said != ENGLISH_CATALOG[key], (language, key)
+    assert 'return bareLine(ageWords(age, AGE_UNIT));' in function_body(APP_CODE, "ageLine")
+
+
+def test_overseers_header_parts_are_written_only_in_its_look() -> None:
+    """#80: app.js writes the header's new parts (the brand's word, the three gauges, LINK and DATA AGE on the metal) only while
+    the look is Overseer, and takes them away when it leaves; every other sheet hides their classes, so no other look shows
+    them, and #screen's data-plate, which lights Overseer's lamp, goes with them."""
+    head = function_body(APP_CODE, "renderOverseerHead")
+    assert "if (!overseerLook() || !brand || !up || !age) {" in head and 'screen.removeAttribute("data-plate")' in head
+    for name in ("nm-brand-k", "nm-gap", "nm-gauge", "nm-lbl"):
+        assert name in head
+        for theme_id in set(THEME_IDS) - {"overseer"}:
+            assert ".nm-brand-k, .nm-gap, .nm-gauge, .nm-lbl { display: none; }" in THEME_CSS[theme_id], theme_id
+    assert "renderOverseerHead(linkDown ? \"lost\" : code);" in function_body(APP_CODE, "renderChrome")
+    assert 'renderOverseerHead("loading");' in function_body(APP_CODE, "renderFirstChrome")
+
+
+def test_overseers_marks_are_the_designs() -> None:
+    """#80: the trefoil (critical and nothing else) and the thumb (every limit normal) are the design's own shapes (marks.py),
+    drawn as masks in the look's colours; the trefoil stands only on a critical gauge and a critical plate, the thumb only
+    beside LIVE with every limit normal (DESIGN_NOTES 3.6, 7)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("overseer_marks", OVERSEER_DESIGN / "marks.py")
+    marks = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(marks)
+    css = THEME_CSS["overseer"]
+    assert marks.svg_path(marks.trefoil_polys(12, 12, 11.5)) in css and marks.svg_path(marks.thumb_polys(0, 0, 24)) in css
+    uses = re.findall(r"([^{}\n]+)\{[^}]*var\(--ov-(trefoil|thumb)\)", strip_comments(css))
+    assert {mark for _, mark in uses} == {"trefoil", "thumb"}
+    for selector, mark in uses:
+        assert ("critical" in selector or "is-crit" in selector) if mark == "trefoil" else '[data-plate="none"]' in selector, selector
+
+
+# What Overseer's sheet draws, asked of a cascade (tests/css_cascade.py) as a browser works it out, in the states the page puts
+# its elements in (#80's review: B1 to B7, D2, D3, D5). The server's colours stand in as words, so a value says where it came from.
+import css_cascade  # noqa: E402
+from css_cascade import node as css_node  # noqa: E402
+
+OV_VARS = {"--ok": "OK", "--warn": "WARN", "--alert": "ALERT", "--stale": "STALE", "--accent": "ACCENT", "--text": "TEXT",
+           "--text-bright": "BRIGHT", "--text-dim": "DIM", "--border": "BORDER", "--border-dim": "BDIM", "--track": "TRACK"}
+OV_LIVE = ("live", "paused")
+
+
+def ov_sheet(width: int = 1200, height: int = 760, lang: str = "en", root_vars: dict[str, str] | None = None) -> css_cascade.Sheet:
+    return css_cascade.Sheet(THEME_CSS["overseer"], root_vars or OV_VARS, width, height, page_lang=lang)
+
+
+def ov_screen(status: str = "live", plate: str | None = None) -> list[css_cascade.Node]:
+    """The page down to #screen as app.js leaves it in a link state: is-stale unless live or paused (renderChrome),
+    data-plate only then (renderOverseerHead)."""
+    return [css_node("html", data_theme="overseer", data_variant="pip"), css_node("body"),
+            css_node("div#screen.nm-screen" + ("" if status in OV_LIVE else ".is-stale"), **({"data_plate": plate} if plate else {}))]
+
+
+def ov_lamp(sheet: css_cascade.Sheet, status: str, plate: str | None = None) -> dict[str, str | None]:
+    """The LINK lamp (#uplink-dot's ::after) in a link state: #uplink as renderChrome marks it (data-status, and is-down while
+    the link is not live: paused too), the dot is-off then."""
+    down = "" if status == "live" else ".is-down"
+    path = ov_screen(status, plate) + [css_node("div.nm-content"), css_node("header.nm-bar"), css_node("div.nm-bar-r"),
+                                       css_node("span#uplink.nm-uplink" + down, data_status=status),
+                                       css_node("i#uplink-dot.nm-alive" + (".is-off" if down else ""))]
+    return {prop: sheet.value(path, prop, "::after") for prop in ("background", "border-width", "border-style", "border-color", "inset")}
+
+
+def test_overseers_lamp_takes_each_link_states_shape() -> None:
+    """#80 (review B1, B2, D5; DESIGN_NOTES 3.7): the LINK lamp, 9 px across in the frame's ring in every state. Live, a disc in
+    ok, or in warn or alert with the reading's plate; paused, the same disc with a 2 px gap down its middle, in the colour live
+    would have (paused is "is-down" too, and keeps every colour); stale, no sign-in and reading, the hollow ring in stale;
+    no link (and the page's own lost link, data-status offline) the ring with a bar across its lower half; rate limited a 1 px
+    ring, its lower half lit. Nothing else in the sheet may draw over the state's own shape."""
+    sheet = ov_sheet()
+    frame_ring = {"border-width": "1px", "border-style": "solid", "border-color": "#090909", "inset": "7.5px"}
+    ring = {"background": "transparent", "border-width": "2px", "border-style": "solid", "border-color": "STALE", "inset": "7.5px"}
+    split = "linear-gradient(90deg, {0} 0 calc(50% - 1px), transparent 0 calc(50% + 1px), {0} 0)"
+    for plate, lit in (("none", "OK"), ("warning", "WARN"), ("critical", "ALERT")):
+        assert ov_lamp(sheet, "live", plate) == {"background": lit, **frame_ring}, plate
+        assert ov_lamp(sheet, "paused", plate) == {"background": split.format(lit), **frame_ring}, plate
+    for status in ("stale", "no_credentials", "loading"):
+        assert ov_lamp(sheet, status) == ring, status
+    assert ov_lamp(sheet, "offline") == {**ring, "background": "linear-gradient(transparent 50%, STALE 50% 80%, transparent 80%)"}
+    assert ov_lamp(sheet, "rate_limited") == {**ring, "border-width": "1px", "background": "linear-gradient(transparent 50%, STALE 50%)"}
+
+
+def test_overseers_old_cards_draw_their_charts_in_the_stale_grey() -> None:
+    """#80 (review B5; DESIGN_NOTES 12): on a page whose readings are not live, the limit cards are grey, their charts too:
+    the --chart-* colours the charts draw with are pointed at the grey again on those cards (a custom property is inherited
+    as it was worked out on .nm-screen, so re-pointing --accent alone leaves them live, as Starbase's stale cards found). A
+    live page's cards, and a card of what the PC counted on a stale page, keep the live colours."""
+    def card(status: str, grid: str, **card_attrs: str) -> list[css_cascade.Node]:
+        return ov_screen(status) + [css_node("div.nm-content"), css_node("div.nm-app"), css_node("main#main.nm-main"),
+                                    css_node("div." + grid), css_node("section.nm-card", **card_attrs), css_node("div.nm-card-in"),
+                                    css_node("div.nm-chart-host")]
+    sheet = ov_sheet()
+    grey = {"--chart-mark": "STALE", "--chart-mark-2": "STALE", "--chart-hot": "STALE", "--chart-line": "STALE", "--chart-text": "STALE",
+            "--chart-text-strong": "STALE", "--chart-limit": "STALE", "--chart-track": "color-mix(in srgb, STALE 12%, #000)",
+            "--chart-grid": "color-mix(in srgb, STALE 55%, #000)"}
+    live = {"--chart-mark": "ACCENT", "--chart-mark-2": "BDIM", "--chart-hot": "BRIGHT", "--chart-line": "ACCENT", "--chart-text": "DIM",
+            "--chart-text-strong": "BRIGHT", "--chart-limit": "ALERT", "--chart-track": "TRACK", "--chart-grid": "BDIM"}
+    for path in (card("stale", "nm-pgrid", data_limit="session"), card("offline", "nm-grid", data_card="limit-weekly")):
+        assert {name: sheet.value(path, name) for name in grey} == grey
+    for path in (card("live", "nm-pgrid", data_limit="session"), card("stale", "nm-grid", data_card="cost")):
+        assert {name: sheet.value(path, name) for name in live} == live
+
+
+def test_overseers_health_screens_keep_their_collars_and_give_way_outside_english() -> None:
+    """#80 (review B4, B7): a DATA HEALTH screen's collar, soot and mud are drawn round it (frame.css: the cell's ::before and
+    ::after, outside its box), so nothing clips the cell. Outside English the printed labels wrap over their screens at every
+    width, and a cell that still finds no room before the knob gives way as a whole: the row wraps and its second line lies
+    under the case, 40 px below the footer's 58, each cell as tall as the row so the first line stands where one line did.
+    English keeps its one row as approved."""
+    def cell(lang: str) -> list[css_cascade.Node]:
+        return [css_node("html", lang=lang), css_node("body"), css_node("div#screen.nm-screen"), css_node("div.nm-content"),
+                css_node("div.nm-app"), css_node("nav.nm-nav"), css_node("div#health.nm-health"), css_node("div.nm-kv")]
+    english, french = ov_sheet(lang="en"), ov_sheet(lang="fr")
+    screen = cell("en") + [css_node("b")]
+    assert english.value(screen, "overflow") is None and english.value(screen, "content", "::before") == '""'
+    assert english.value(screen, "content", "::after") == '""'
+    assert english.value(cell("en")[:-1], "flex-wrap") is None and english.value(cell("en"), "min-width") == "max-content"
+    row = cell("fr")[:-1]
+    assert (french.value(row, "flex-wrap"), french.value(row, "align-content"), french.value(row, "row-gap"), french.value(row, "height")) == (
+        "wrap", "flex-start", "40px", "58px")
+    assert (french.value(cell("fr"), "min-width"), french.value(cell("fr"), "height"), french.value(cell("fr"), "justify-content")) == (
+        "min-content", "58px", "center")
+    assert french.value(cell("fr") + [css_node("span")], "white-space") == "normal"
+
+
+def test_overseers_error_line_reads_at_4_5_to_1_in_every_colour() -> None:
+    """#80 (review B6; DESIGN_NOTES 3.6): small words in warn fall under 4.5:1 on two screens, so a status line that says an
+    error is in the screen's bright words, 4.5:1 or more on screen_hi in all five colours, and warn marks it as a rule beside
+    it (as .nm-err and .nm-error do), not in its letters."""
+    for variant in OVERSEER_THEME.variants:
+        tokens = themes.css_variables(OVERSEER_THEME, variant)
+        sheet = ov_sheet(root_vars=tokens)
+        line = ov_screen() + [css_node("div.nm-content"), css_node("div.nm-app"), css_node("main#main.nm-main"),
+                              css_node("p.nm-status.is-err")]
+        said = sheet.value(line, "color")
+        assert colour.contrast_ratio(said, tokens["--screen-hi"]) >= 4.5, (variant.id, said)
+        assert sheet.value(line, "border-left") == f"2px solid {tokens['--warn']}", variant.id
+
+
+def test_overseers_limits_facts_are_in_capitals() -> None:
+    """#80 (review D2; guide 3.3): on Limits a card's facts, labels and status words, are in capitals as every label of the
+    look is, beside the page's own capitals; the usage service's own words for a locked limit (marked .nm-data in Overseer)
+    keep their case, and a facts grid on another page keeps its own."""
+    sheet = ov_sheet()
+    def fact(*leaf: css_cascade.Node, limit: bool = True) -> list[css_cascade.Node]:
+        card = css_node("section.nm-card", **({"data_limit": "session"} if limit else {"data_card": "about"}))
+        return ov_screen() + [css_node("main#main.nm-main"), css_node("div.nm-pgrid"), card, css_node("div.nm-card-in"),
+                              css_node("div.nm-kv-grid"), css_node("div.nm-kv"), *leaf]
+    assert sheet.value(fact(css_node("span")), "text-transform") == "uppercase"
+    assert sheet.value(fact(css_node("b")), "text-transform") == "uppercase"
+    assert sheet.value(fact(css_node("b.nm-data")), "text-transform") is None
+    assert sheet.value(fact(css_node("span"), limit=False), "text-transform") is None
+    assert 'rows.push([tLine("limits.fact.label.locked"), limit.locked_reason, null, null, overseerLook() ? "nm-data" : null]);' in APP
+
+
+def test_overseers_tall_window_cap_holds_wherever_the_overview_has_three_columns() -> None:
+    """#80 (review D3): a tall window does not hand its height to the Overview's cards wherever they stand in three columns,
+    from 1001 px wide: the grid stops at 640 px, as tall as the figures' between 760 and 915 px tall; at 1000 px and under
+    the cards are one column and the grid is not capped."""
+    grid = ov_screen() + [css_node("div.nm-content"), css_node("div.nm-app"), css_node("main#main.nm-main"), css_node("div.nm-grid")]
+    for width in (1001, 1044, 1060, 1099, 1184, 1920):
+        assert ov_sheet(width, 1340).value(grid, "max-height") == "640px", width
+        assert ov_sheet(width, 800).value(grid, "max-height") == "calc(100vh - 275px)", width
+    assert ov_sheet(1000, 1340).value(grid, "max-height") == "none"
+
+
+OV_STATUS_WORDS = {"live": "LIVE", "paused": "PAUSED", "stale": "STALE", "offline": "NO LINK", "rate_limited": "WAIT",
+                   "no_credentials": "NO SIGN-IN", "loading": "READING"}
+
+
+@ui_only
+def test_overseers_header_follows_each_link_state(checks: dict[str, Any]) -> None:
+    """#80 (review T1, N2): renderChrome in each link state, in Overseer. The LINK screen and the health box's LINK cell say
+    the widget's one word for the state (the page's own lost link is no link, its word in both places, in French too);
+    #uplink carries the state in data-status and is "is-down" unless live; #screen is stale (grey) unless live or paused,
+    and carries data-plate only while the readings are live or paused; the gauges mark their own readings' severity only
+    then. The look's leaving takes the header's parts, the plate and the fainter letter's marks away."""
+    for code, word in OV_STATUS_WORDS.items():
+        assert ENGLISH_CATALOG[f"widget.overseer.status.{code}"] == word
+    got = checks["overseerHooks"]
+    for code in ("live", "paused", "stale", "offline", "rate_limited", "no_credentials", "loading", "lost"):
+        status = "offline" if code == "lost" else code
+        live = code in OV_LIVE
+        assert got["states"][code] == [OV_STATUS_WORDS[status], status, "nm-uplink" + ("" if code == "live" else " is-down"), not live,
+                                       "critical" if live else None, OV_STATUS_WORDS[status],
+                                       ["warning", "", ""] if live else ["", "", ""]], code
+    french = json.loads((WEBUI / "i18n" / "fr.json").read_text(encoding="utf-8"))
+    lost = got["words"]["fr"]["lost"]
+    assert lost[0] == lost[5] == french["widget.overseer.status.offline"] and lost[1] == "offline"
+    assert got["gone"] == {"made": 0, "plate": None, "health": False}
+
+
+@ui_only
+def test_overseers_plate_takes_the_worst_of_every_limit(checks: dict[str, Any]) -> None:
+    """#80 (review B3; DESIGN_NOTES 3.7: no lamp disagrees with another lamp or with the plates): the plate that lights the
+    lamp and lets the thumb stand is the worst severity of every limit, as the Limits page and the widget's plate read them,
+    not only the three the gauges show: a second scoped limit at a warning or critical sets it, paused too, while the
+    gauges show their own three readings. With every limit normal, or none, it is "none"."""
+    worst = checks["overseerHooks"]["worst"]
+    assert [worst[name][4] for name in ("normal", "secondWarning", "secondCritical", "pausedSecondCritical", "none")] == [
+        "none", "warning", "critical", "critical", "none"]
+    assert all(worst[name][6] == ["", "", ""] for name in ("normal", "secondWarning", "secondCritical", "pausedSecondCritical"))
+    assert worst["none"][6] == ["", ""]
+
+
+@ui_only
+def test_overseers_header_keeps_three_places_before_the_first_reading(checks: dict[str, Any]) -> None:
+    """#80 (review N5): before the first reading the gauges' row holds three empty gauges (the session, the week and a
+    scoped limit's place), so the centred row does not move when the reading comes; the link reads loading."""
+    first = checks["overseerHooks"]["first"]
+    assert first[:2] == [OV_STATUS_WORDS["loading"], "loading"] and first[6] == ["", "", ""]
+
+
+@ui_only
+def test_overseers_colour_keys_carry_the_colours_names(checks: dict[str, Any]) -> None:
+    """#80 (review D1; guide 4.8, 5.5, 5.6 and every approved figure): Overseer's five colour keys carry the colours' names in
+    full, PIP, BOY, ROCKET, HOT ROD, TESLA (the theme file's names in capitals; a 92 px key leaves its word 76 px), the chosen
+    one marked on; Nostromo's phosphors are named as they were."""
+    keys = checks["overseerHooks"]["keys"]
+    assert keys["overseer"] == [["PIP", ""], ["BOY", ""], ["ROCKET", "on"], ["HOT ROD", ""], ["TESLA", ""]]
+    assert [name for name, _ in keys["overseer"]] == [v.name.upper() for v in OVERSEER_THEME.variants]
+    assert [name for name, _ in keys["nostromo"]] == ["RAY TUBE", "TERMINAL", "STATIC", "ALERT", "CRYO", "PLASMA"]
+
+
+@ui_only
+def test_overseers_fainter_letter_marks_only_the_measured_words(checks: dict[str, Any]) -> None:
+    """#80 (review D4; DESIGN_NOTES 4): the printed words keep the one fainter letter frame/dashboard/demo.css measured for
+    USAGE, FABLE 7D, DATA AGE, DATA HEALTH and SOURCES. app.js marks a word (data-ov-fade, whose numbers the sheet holds)
+    only while it is one of those words, in whatever language's page: none in the pseudo-locale, and in French only its
+    SOURCES, the same word. No :lang rule is needed (none may stand before the Outside English block)."""
+    fade = checks["overseerHooks"]["fade"]
+    assert fade["en"]["made"] == [["nm-brand-k", "USAGE", "usage"], ["nm-gap", "", None], ["nm-lbl", "LINK", None],
+                                  ["nm-lbl", "DATA AGE", "data-age"]]
+    assert fade["en"]["captions"] == [["5H", ""], ["7D", ""], ["FABLE 7D", "fable-7d"]]
+    assert fade["en"]["health"] == [["Data health", "data-health"], ["Link", ""], ["Updated", ""], ["Sources", "sources"], ["Unpriced", ""]]
+    pseudo = fade["pseudo"]
+    assert [m[2] for m in pseudo["made"]] == [None] * 4 and {m[1] for m in pseudo["captions"] + pseudo["health"]} == {""}
+    assert [m[1] for m in fade["fr"]["health"]] == ["", "", "", "sources", ""] and [m[2] for m in fade["fr"]["made"]] == [None] * 4
+    css = THEME_CSS["overseer"]
+    for fade_id, numbers in (("usage", "--fade: 57px; --fade-w: 18px; --fade-ink: .88;"), ("fable-7d", "--fade: 6px; --fade-w: 7px; --fade-ink: .86;"),
+                             ("data-age", "--fade: 38.5px; --fade-w: 7.5px; --fade-ink: .88;"),
+                             ("data-health", "--fade: 57px; --fade-w: 5.5px; --fade-ink: .88;"), ("sources", "--fade: 30px; --fade-w: 7px; --fade-ink: .86;")):
+        assert f'[data-ov-fade="{fade_id}"] {{ {numbers}' in css, fade_id
 
 
 # ── Gates' case without gates.js (#101, b2) ───────────────────────────────────────────────────────────────────────

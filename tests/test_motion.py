@@ -393,13 +393,17 @@ MOTION_MOVES = [
     ("themes/gates.motion.css", MOVING, f"{GATES_MOVING} :is(.nm-btn, .nm-refresh):active", "transform: scale(.97)"),
     ("themes/gates.motion.css", MOVING, f"{GATES_MOVING} .nm-sw button:active", "transform: scale(.94)"),
     ("themes/nostromo.motion.css", HOVERING, f"{NOSTROMO_MOVING} .nm-menu a:is(:hover, [data-fx-hot])", "transform: translateX(1px)"),
+    # #80: Overseer's case (frame.css): a key's press moves its word 2 px down, the chosen key's kept at its 3 px
+    ("themes/overseer.css", MOVING, 'html:not([data-reduce-motion="1"]) :is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button):active:not(:disabled)',
+     "padding-top: 2px"),
+    ("themes/overseer.css", MOVING, 'html:not([data-reduce-motion="1"]) :is(.os-keys, .nm-sw) button.on:active:not(:disabled)', "padding-top: 3px"),
 ]
 
 
 def test_with_motion_the_pointer_moves_what_it_always_did() -> None:
     """With motion each look moves exactly what it moved before #120 (which only put the moves behind the guards): in gates
     the card's 2 px lift, the stat tile's 1 px, the menu link's 2 px nudge, the swatch's growth, the presses, the switch's knob
-    growing from 12 to 14 px; in nostromo the menu link's 1 px nudge. A hover move only where a pointer can hover, and the
+    growing from 12 to 14 px; in nostromo the menu link's 1 px nudge. In overseer (#80) a key's press, its word 2 px down. A hover move only where a pointer can hover, and the
     presses after the hover moves: both have the same specificity, so a press still wins over a lift."""
     found = [(name, " ".join(rule.ancestors), selector, "; ".join(f"{p}: {v}" for p, v in declarations(rule.body)))
              for name, selector, rule in pointer_moves(page_sheets())]

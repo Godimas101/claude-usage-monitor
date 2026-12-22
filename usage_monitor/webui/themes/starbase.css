@@ -257,6 +257,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
    limit card's own severity word (app.js's starbaseSevWord: .nm-sev alone, right after the title, the widget's word in the
    variant's words) is shown: a plate in the severity's colour, which each variant redraws */
 .nm-sev { display: none; }
+/* Overseer's header parts (#80: the brand's big word, the gauges, the printed LINK and DATA AGE): app.js writes them only while
+   the look is Overseer, so this look never has them */
+.nm-brand-k, .nm-gap, .nm-gauge, .nm-lbl { display: none; }
 .nm-card-t > .nm-sev:not(.nm-sr) { display: block; flex: none; height: 18px; padding: 0 8px; background: var(--sb-warn); color: var(--sb-ink);
   font: var(--sb-fx) var(--sb-wb) 11px/18px var(--sb-f-text); letter-spacing: .06em; white-space: nowrap; }
 .nm-card.is-crit > .nm-card-in > .nm-card-t > .nm-sev:not(.nm-sr) { background: var(--sb-alert); }

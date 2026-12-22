@@ -79,7 +79,7 @@ const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 
 const REPO = path.resolve(opt('repo', path.join(__dirname, '..', '..')));
 const OUT = path.resolve(opt('out', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-probe-')));
 const DATA = path.resolve(opt('data', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-data-')));
-const LOOKS = opt('looks', 'nostromo,night_city,edgerun,gates-dark,gates-light').split(',').filter((l) => l && l !== 'none');
+const LOOKS = opt('looks', 'nostromo,night_city,edgerun,gates-dark,gates-light,overseer').split(',').filter((l) => l && l !== 'none');
 const LANGS = opt('langs', 'fr,es,tr,pseudo').split(',').filter((l) => l && l !== 'none');
 const NARROW = +opt('narrow', '640');
 const SKIP_LIVE = args.includes('--skip-live');
@@ -98,6 +98,7 @@ const LOOK = {
   edgerun: { settings: { theme_id: 'night_city', theme_variant: 'edgerun' }, caps: true },
   'gates-dark': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'dark' }, caps: false },
   'gates-light': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'light' }, caps: false },
+  overseer: { settings: { theme_id: 'overseer', theme_variant: 'pip' }, caps: true },       // #80: one look in five colours
 };
 
 // The records the probe answers, shaped as GET /api/update/status answers them; all made up. 4.2 of 21.0 MB of 9.9.9.
@@ -139,6 +140,7 @@ const VARIANTS = [
   ...['amber', 'green', 'white', 'red', 'blue', 'purple'].map((v) => ({ name: 'nostromo-' + v, settings: { theme_id: 'nostromo', theme_variant: v } })),
   ...['blackwall', 'relic', 'edgerun', 'mox'].map((v) => ({ name: 'night_city-' + v, settings: { theme_id: 'night_city', theme_variant: v } })),
   ...['dark', 'light'].map((m) => ({ name: 'gates-blue-' + m, settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: m } })),
+  ...['pip', 'boy', 'rocket', 'hotrod', 'tesla'].map((v) => ({ name: 'overseer-' + v, settings: { theme_id: 'overseer', theme_variant: v } })),
 ];
 const NEXT_TOLERANCE = 0.15;
 const SHOWN = opt('states', '') ? opt('states', '').split(',').filter((s) => s && s !== 'none') : ALL_STATES;
@@ -586,7 +588,7 @@ const READ_SAID = () => {
   return out;
 };
 
-const SENTENCE_CAPS = { nostromo: true, night_city: false, edgerun: false, 'gates-dark': false, 'gates-light': false };
+const SENTENCE_CAPS = { nostromo: true, night_city: false, edgerun: false, 'gates-dark': false, 'gates-light': false, overseer: false };
 
 // A text as the look shows it in English: capitals (Nostromo, Night City) or as stored (Gates).
 function judgeText(where, item, want, caps) {

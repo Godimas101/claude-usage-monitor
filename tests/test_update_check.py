@@ -3870,14 +3870,23 @@ def test_the_bundle_holds_the_dashboard_the_fonts_the_themes_and_the_prices(spec
     shipped = sorted(path.stem for path in (ROOT / "usage_monitor" / "themes").glob("*.json"))
     assert {"nostromo", "night_city", "gates", "starbase", "overseer"} <= set(shipped)
     sheeted = [theme for theme in shipped if (ROOT / "usage_monitor" / "webui" / "themes" / f"{theme}.css").is_file()]
+    # a sheet's motion sheet comes with its motion: Overseer's (#80's sheet, #81's motion) is #81's, which takes it off this list
+    motion_to_come = {"overseer"}
     expected = {
         "usage_monitor/webui/index.html", "usage_monitor/webui/app.js", "usage_monitor/webui/charts.js",
         "usage_monitor/webui/formats.js", "usage_monitor/webui/motion.js", "usage_monitor/webui/motion.css",
         "usage_monitor/data/pricing.json",
         *(f"usage_monitor/themes/{theme}.json" for theme in shipped),
-        *(f"usage_monitor/webui/themes/{theme}{ext}" for theme in sheeted for ext in (".css", ".js", ".motion.css")),
+        *(f"usage_monitor/webui/themes/{theme}{ext}" for theme in sheeted for ext in (".css", ".js", ".motion.css")
+          if not (ext == ".motion.css" and theme in motion_to_come)),
     }
+    assert {theme for theme in motion_to_come if (ROOT / "usage_monitor" / "webui" / "themes" / f"{theme}.motion.css").is_file()} == set()
     assert expected <= bundled, sorted(expected - bundled)
+    # #80: Overseer's dashboard case, the parts its sheet names (/static/themes/overseer/...), ride in the webui folder
+    case = ROOT / "usage_monitor" / "webui" / "themes" / "overseer"
+    parts = {path.relative_to(ROOT).as_posix() for path in case.rglob("*") if path.is_file()}
+    assert len(parts) >= 115 + 3 and parts <= bundled
+    assert {"usage_monitor/webui/themes/overseer/noise-grain.png", "usage_monitor/webui/themes/overseer/LICENSE-TEXTURES.md"} <= parts
     fonts = ROOT / "usage_monitor" / "webui" / "fonts"
     faces = {path.relative_to(ROOT).as_posix() for path in fonts.glob("*/*.ttf")}
     assert len(faces) > 10 and faces <= bundled

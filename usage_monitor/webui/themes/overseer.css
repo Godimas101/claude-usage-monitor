@@ -1,0 +1,1464 @@
+/* Overseer theme for the dashboard webui (#80): one weathered grey case for all five colours (Pip, Boy, Rocket, Hot Rod, Tesla),
+   and screens set into it. The variants change the palette only, so every rule here serves all five. The recipe is
+   design/mockups/overseer/DESIGN_NOTES.md, section 12 (with 3.x, 4 to 6 and 14.x), and the approved figures of final.html
+   (Overview normal, severity and sign-in expired, History, in every colour).
+
+   The sheet has four parts:
+     1. the faces, the theme file's chrome greys (extras.chrome: one set for all five) and the aliases the look reads;
+     2. the frame: design/mockups/overseer/frame/dashboard/frame.css as Chris approved it, its rules unchanged, its parts served
+        from /static/themes/overseer/parts (tests/test_webui.py holds the two to each other);
+     3. the look: the shell in the case (header, one big screen with the tab row and the page, the footer), the seeded screen
+        texture on every screen, the cards and controls of every page, the states, the window sizes;
+     4. the rules for a page whose language is not English.
+   Colours come from the theme's tokens: the variant's roles the server sets on :root (--text, --accent, --plate-ink,
+   --screen-plateau ...), and the case's greys below, which are overseer.json's extras.chrome. The metal is pictures, the
+   same in all five; the only colour on it is the lamp's and the knob's lit tick (the variant's --ok).
+
+   app.js writes what the shared markup lacks while the look is Overseer (renderOverseerHead): the brand's big word
+   (b.nm-brand-k), the three gauges (div.nm-gap > span > b.nm-gauge + i), LINK and DATA AGE printed on the metal (span.nm-lbl),
+   #screen[data-plate] (the reading's worst severity plate while it is live or paused: none, warning, critical), a limit
+   card's severity plate (span.nm-sev) and a percent's sign (.nm-big > small). Motion and the boot are #81's. */
+
+/* ── 1. faces, the case's greys, aliases ─────────────────────────────────────────────────────────────────────────────── */
+@font-face { font-family: "Azeret Mono"; src: url("/static/fonts/azeretmono/AzeretMono-wght.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "IBM Plex Sans Condensed"; src: url("/static/fonts/ibmplexsanscondensed/IBMPlexSansCondensed-Medium.ttf") format("truetype"); font-weight: 500; font-display: block; }
+@font-face { font-family: "IBM Plex Sans Condensed"; src: url("/static/fonts/ibmplexsanscondensed/IBMPlexSansCondensed-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
+@font-face { font-family: "IBM Plex Sans Condensed"; src: url("/static/fonts/ibmplexsanscondensed/IBMPlexSansCondensed-Bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
+
+:root {
+  color-scheme: dark;
+  /* the case's greys: overseer.json extras.chrome, one set for all five (tests/test_webui.py holds them to the file) */
+  --ov-frame: #3a3a3a;
+  --ov-frame-hi: #9f9f9f;
+  --ov-frame-lo: #1c1c1c;
+  --ov-seam: #222222;
+  --ov-bezel: #090909;
+  --ov-inside: #0a0908;
+  --ov-print: #efefeb;
+  --ov-print-dim: #cacac6;
+  --ov-led-off: #2c2c2c;
+  --ov-key: #454545;
+  /* the faces: Azeret for numbers and the brand, Plex Condensed for words */
+  --ov-num: var(--font-display, "Azeret Mono", Consolas, monospace);
+  --ov-txt: var(--font-body, "IBM Plex Sans Condensed", "Arial Narrow", sans-serif);
+  /* a screen that is not live: the stale grey 18% into black (DESIGN_NOTES 3.4) */
+  --ov-stale-plateau: color-mix(in srgb, var(--stale, #cfd1d3) 18%, #000);
+  /* what is not live fades (DESIGN_NOTES 3.7): a grey screen's contents to .75; the old cards, on the live main screen, to the
+     lowest opacity that keeps their words at 4.5:1 (palette.py fade_card: .93 Pip, .85 Hot Rod, .75 the other three) */
+  --ov-fade-old: .75;
+  --ov-fade-card: .75;
+  /* the marks, drawn once as masks the look colours (design/mockups/overseer/marks.py): the trefoil (critical and nothing
+     else), the thumb (every limit normal), and the knob's five ticks on their arc from -120 to +120 degrees, and one of them */
+  --ov-trefoil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.00,9.70 L12.30,9.72 L12.60,9.78 L12.88,9.88 L13.15,10.01 L13.40,10.18 L13.63,10.37 L13.82,10.60 L13.99,10.85 L14.12,11.12 L14.22,11.40 L14.28,11.70 L14.30,12.00 L14.28,12.30 L14.22,12.60 L14.12,12.88 L13.99,13.15 L13.82,13.40 L13.63,13.63 L13.40,13.82 L13.15,13.99 L12.88,14.12 L12.60,14.22 L12.30,14.28 L12.00,14.30 L11.70,14.28 L11.40,14.22 L11.12,14.12 L10.85,13.99 L10.60,13.82 L10.37,13.63 L10.18,13.40 L10.01,13.15 L9.88,12.88 L9.78,12.60 L9.72,12.30 L9.70,12.00 L9.72,11.70 L9.78,11.40 L9.88,11.12 L10.01,10.85 L10.18,10.60 L10.37,10.37 L10.60,10.18 L10.85,10.01 L11.12,9.88 L11.40,9.78 L11.70,9.72ZM17.75,21.96 L17.31,22.20 L16.86,22.42 L16.40,22.62 L15.93,22.81 L15.46,22.97 L14.98,23.11 L14.49,23.23 L14.00,23.33 L13.50,23.40 L13.00,23.46 L12.50,23.49 L12.00,23.50 L11.50,23.49 L11.00,23.46 L10.50,23.40 L10.00,23.33 L9.51,23.23 L9.02,23.11 L8.54,22.97 L8.07,22.81 L7.60,22.62 L7.14,22.42 L6.69,22.20 L6.25,21.96 L9.12,16.98 L9.34,17.10 L9.57,17.21 L9.80,17.31 L10.03,17.40 L10.27,17.48 L10.51,17.55 L10.76,17.61 L11.00,17.66 L11.25,17.70 L11.50,17.73 L11.75,17.74 L12.00,17.75 L12.25,17.74 L12.50,17.73 L12.75,17.70 L13.00,17.66 L13.24,17.61 L13.49,17.55 L13.73,17.48 L13.97,17.40 L14.20,17.31 L14.43,17.21 L14.66,17.10 L14.88,16.98ZM17.75,2.04 L18.18,2.30 L18.60,2.58 L19.00,2.88 L19.39,3.19 L19.77,3.52 L20.13,3.87 L20.48,4.23 L20.81,4.61 L21.12,5.00 L21.42,5.40 L21.70,5.82 L21.96,6.25 L22.20,6.69 L22.42,7.14 L22.62,7.60 L22.81,8.07 L22.97,8.54 L23.11,9.02 L23.23,9.51 L23.33,10.00 L23.40,10.50 L23.46,11.00 L23.49,11.50 L23.50,12.00 L17.75,12.00 L17.74,11.75 L17.73,11.50 L17.70,11.25 L17.66,11.00 L17.61,10.76 L17.55,10.51 L17.48,10.27 L17.40,10.03 L17.31,9.80 L17.21,9.57 L17.10,9.34 L16.98,9.12 L16.85,8.91 L16.71,8.70 L16.56,8.50 L16.40,8.30 L16.24,8.12 L16.07,7.93 L15.88,7.76 L15.70,7.60 L15.50,7.44 L15.30,7.29 L15.09,7.15 L14.88,7.02ZM0.50,12.00 L0.51,11.50 L0.54,11.00 L0.60,10.50 L0.67,10.00 L0.77,9.51 L0.89,9.02 L1.03,8.54 L1.19,8.07 L1.38,7.60 L1.58,7.14 L1.80,6.69 L2.04,6.25 L2.30,5.82 L2.58,5.40 L2.88,5.00 L3.19,4.61 L3.52,4.23 L3.87,3.87 L4.23,3.52 L4.61,3.19 L5.00,2.88 L5.40,2.58 L5.82,2.30 L6.25,2.04 L9.12,7.02 L8.91,7.15 L8.70,7.29 L8.50,7.44 L8.30,7.60 L8.12,7.76 L7.93,7.93 L7.76,8.12 L7.60,8.30 L7.44,8.50 L7.29,8.70 L7.15,8.91 L7.02,9.12 L6.90,9.34 L6.79,9.57 L6.69,9.80 L6.60,10.03 L6.52,10.27 L6.45,10.51 L6.39,10.76 L6.34,11.00 L6.30,11.25 L6.27,11.50 L6.26,11.75 L6.25,12.00Z'/%3E%3C/svg%3E");
+  --ov-thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1.50,12.00 L6.00,12.00 L6.00,22.50 L1.50,22.50ZM7.50,12.00 L10.50,3.00 L12.00,1.50 L14.25,1.50 L15.75,3.00 L15.00,10.50 L21.00,10.50 L22.50,12.00 L22.50,21.00 L21.00,22.50 L9.00,22.50 L7.50,21.00Z'/%3E%3C/svg%3E");
+  --ov-ticks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cline x1='7.01' y1='27.50' x2='3.98' y2='29.25'/%3E%3Cline x1='7.01' y1='12.50' x2='3.98' y2='10.75'/%3E%3Cline x1='20.00' y1='5.00' x2='20.00' y2='1.50'/%3E%3Cline x1='32.99' y1='12.50' x2='36.02' y2='10.75'/%3E%3Cline x1='32.99' y1='27.50' x2='36.02' y2='29.25'/%3E%3C/svg%3E");
+  --ov-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cline x1='20' y1='5' x2='20' y2='1.5'/%3E%3C/svg%3E");
+  /* charts.js reads this one in script: 0 draws solid bars, no pips */
+  --chart-pips: 0;
+}
+:root[data-variant="pip"] { --ov-fade-card: .93; }
+:root[data-variant="hotrod"] { --ov-fade-card: .85; }
+
+/* ── 2. the frame: design/mockups/overseer/frame/dashboard/frame.css, as approved. Only its parts' paths are the app's ──── */
+/* Overseer: the frame of the dashboard, a weathered instrument case. CSS only: no script, no filter on the metal, no animation.
+
+   One grey frame for all five colours. The only colour in this file is var(--ok), on the lamps.
+   The parts are ../parts/*.webp, drawn at 200%, with the light baked in from the top left: never mirror or turn one.
+
+   Every rule names two things: the hook class of the mock-up (.os-...) and the app's own element.
+
+     part                               mock-up        app (webui/index.html, app.js)
+     case: plate, edges, screws, seam   .os-case       .nm-screen            ::before, ::after
+     collar of the main screen          .os-main       .nm-app               ::before, ::after
+     mud on the header's seam           .os-bar        .nm-bar               ::before
+     marks on the bare header           .os-gap        .nm-gap   (new)       ::before
+     three round gauges                 .os-gauge      .nm-gauge (new)       ::after
+     LINK screen and its lamp           .os-link       .nm-uplink, .nm-alive ::before, ::after; ::before
+     DATA AGE screen                    .os-age        #data-age             ::before, ::after
+     REFRESH key                        .os-refresh    .nm-refresh           ::before, ::after
+     DATA HEALTH screens                .os-cell       .nm-health .nm-kv b   ::before, ::after
+     colour keys                        .os-keys       .nm-sw button         ::before, ::after
+     knob                               .os-knob       .nm-phos              ::before
+     printed words                      .os-print      .nm-brand, .nm-lbl (new), .nm-gap i, the .nm-kick and .nm-kv span of the footer
+
+   Markup the header needs. Today the app writes one line, "Data age 12 s", into #data-age, and it prints no word LINK. In the
+   approved header the label is printed on the metal and only the value lights up on the screen:
+     <div class="nm-brand"><b class="nm-tag">USAGE</b>Claude Usage Monitor</div>
+     <div class="nm-gap"><span><b class="nm-gauge"></b><i>5H</i></span> (three of them) </div>
+     <span class="nm-lbl">LINK</span>      <span class="nm-uplink"> (as it is) </span>
+     <span class="nm-lbl">DATA AGE</span>  <span id="data-age">12 S</span>
+   The words come from the string catalog; the age is one sentence there today, so it becomes two: the label and the value.
+
+   Files. The local server must send .webp as image/webp. The case is 115 pictures: load the plate, the corners and the edges of
+   the case before the page is shown, or the metal appears piece by piece.
+
+   No part of the frame: .nm-content, .nm-nav, .nm-menu, .nm-main (.os-scroll, only a line for its layer) and all that is in it, .nm-tip, .nm-boot, .nm-scan, .nm-vig.
+
+   :where() keeps a rule as weak as one class, so a later rule for one element wins over the rule for all of them.
+
+   Sizes the parts need: header 78 px high, main screen 19 px from the sides, 85 from the top and 79 from the bottom,
+   a gauge 66 x 54, LINK and DATA AGE 32 high, REFRESH and the colour keys 92 x 30, a health screen 28 high. */
+
+/* ---------- Lists written by build_css.py from ../parts.json: do not edit them here ---------- */
+:root {
+  /* BEGIN parts */
+  --os-plate: url("/static/themes/overseer/parts/plate.webp");
+  --os-head-light: url("/static/themes/overseer/parts/head-light.webp");
+  --os-case-tl: url("/static/themes/overseer/parts/case-tl.webp");
+  --os-case-tr: url("/static/themes/overseer/parts/case-tr.webp");
+  --os-case-bl: url("/static/themes/overseer/parts/case-bl.webp");
+  --os-case-br: url("/static/themes/overseer/parts/case-br.webp");
+  --os-case-top: url("/static/themes/overseer/parts/case-top.webp");
+  --os-case-bottom: url("/static/themes/overseer/parts/case-bottom.webp");
+  --os-case-left: url("/static/themes/overseer/parts/case-left.webp");
+  --os-case-right: url("/static/themes/overseer/parts/case-right.webp");
+  --os-loss-top-a: url("/static/themes/overseer/parts/loss-top-a.webp");
+  --os-loss-top-b: url("/static/themes/overseer/parts/loss-top-b.webp");
+  --os-loss-top-c: url("/static/themes/overseer/parts/loss-top-c.webp");
+  --os-loss-top-d: url("/static/themes/overseer/parts/loss-top-d.webp");
+  --os-loss-left-a: url("/static/themes/overseer/parts/loss-left-a.webp");
+  --os-loss-left-b: url("/static/themes/overseer/parts/loss-left-b.webp");
+  --os-loss-left-c: url("/static/themes/overseer/parts/loss-left-c.webp");
+  --os-loss-right-a: url("/static/themes/overseer/parts/loss-right-a.webp");
+  --os-loss-right-b: url("/static/themes/overseer/parts/loss-right-b.webp");
+  --os-loss-right-c: url("/static/themes/overseer/parts/loss-right-c.webp");
+  --os-loss-bottom-a: url("/static/themes/overseer/parts/loss-bottom-a.webp");
+  --os-loss-bottom-b: url("/static/themes/overseer/parts/loss-bottom-b.webp");
+  --os-loss-bottom-c: url("/static/themes/overseer/parts/loss-bottom-c.webp");
+  --os-seam-head: url("/static/themes/overseer/parts/seam-head.webp");
+  --os-ledge-a: url("/static/themes/overseer/parts/ledge-a.webp");
+  --os-ledge-b: url("/static/themes/overseer/parts/ledge-b.webp");
+  --os-ledge-c: url("/static/themes/overseer/parts/ledge-c.webp");
+  --os-mud-foot-a: url("/static/themes/overseer/parts/mud-foot-a.webp");
+  --os-mud-foot-b: url("/static/themes/overseer/parts/mud-foot-b.webp");
+  --os-main-tl: url("/static/themes/overseer/parts/main-tl.webp");
+  --os-main-tr: url("/static/themes/overseer/parts/main-tr.webp");
+  --os-main-bl: url("/static/themes/overseer/parts/main-bl.webp");
+  --os-main-br: url("/static/themes/overseer/parts/main-br.webp");
+  --os-main-top: url("/static/themes/overseer/parts/main-top.webp");
+  --os-main-bottom: url("/static/themes/overseer/parts/main-bottom.webp");
+  --os-main-left: url("/static/themes/overseer/parts/main-left.webp");
+  --os-main-right: url("/static/themes/overseer/parts/main-right.webp");
+  --os-bite-top-a: url("/static/themes/overseer/parts/bite-top-a.webp");
+  --os-bite-top-b: url("/static/themes/overseer/parts/bite-top-b.webp");
+  --os-bite-top-c: url("/static/themes/overseer/parts/bite-top-c.webp");
+  --os-bite-bottom-a: url("/static/themes/overseer/parts/bite-bottom-a.webp");
+  --os-bite-bottom-b: url("/static/themes/overseer/parts/bite-bottom-b.webp");
+  --os-bite-left-a: url("/static/themes/overseer/parts/bite-left-a.webp");
+  --os-bite-right-a: url("/static/themes/overseer/parts/bite-right-a.webp");
+  --os-bite-right-b: url("/static/themes/overseer/parts/bite-right-b.webp");
+  --os-gauge-a: url("/static/themes/overseer/parts/gauge-a.webp");
+  --os-gauge-b: url("/static/themes/overseer/parts/gauge-b.webp");
+  --os-gauge-c: url("/static/themes/overseer/parts/gauge-c.webp");
+  --os-link-left: url("/static/themes/overseer/parts/link-left.webp");
+  --os-link-right: url("/static/themes/overseer/parts/link-right.webp");
+  --os-age-left: url("/static/themes/overseer/parts/age-left.webp");
+  --os-age-right: url("/static/themes/overseer/parts/age-right.webp");
+  --os-readout-mid: url("/static/themes/overseer/parts/readout-mid.webp");
+  --os-cell-a-left: url("/static/themes/overseer/parts/cell-a-left.webp");
+  --os-cell-a-right: url("/static/themes/overseer/parts/cell-a-right.webp");
+  --os-cell-b-left: url("/static/themes/overseer/parts/cell-b-left.webp");
+  --os-cell-b-right: url("/static/themes/overseer/parts/cell-b-right.webp");
+  --os-cell-c-left: url("/static/themes/overseer/parts/cell-c-left.webp");
+  --os-cell-c-right: url("/static/themes/overseer/parts/cell-c-right.webp");
+  --os-cell-mid: url("/static/themes/overseer/parts/cell-mid.webp");
+  --os-key-refresh-ring: url("/static/themes/overseer/parts/key-refresh-ring.webp");
+  --os-key-refresh: url("/static/themes/overseer/parts/key-refresh.webp");
+  --os-key-refresh-pressed: url("/static/themes/overseer/parts/key-refresh-pressed.webp");
+  --os-key-pip-ring: url("/static/themes/overseer/parts/key-pip-ring.webp");
+  --os-key-pip: url("/static/themes/overseer/parts/key-pip.webp");
+  --os-key-pip-pressed: url("/static/themes/overseer/parts/key-pip-pressed.webp");
+  --os-key-boy-ring: url("/static/themes/overseer/parts/key-boy-ring.webp");
+  --os-key-boy: url("/static/themes/overseer/parts/key-boy.webp");
+  --os-key-boy-pressed: url("/static/themes/overseer/parts/key-boy-pressed.webp");
+  --os-key-rocket-ring: url("/static/themes/overseer/parts/key-rocket-ring.webp");
+  --os-key-rocket: url("/static/themes/overseer/parts/key-rocket.webp");
+  --os-key-rocket-pressed: url("/static/themes/overseer/parts/key-rocket-pressed.webp");
+  --os-key-hotrod-ring: url("/static/themes/overseer/parts/key-hotrod-ring.webp");
+  --os-key-hotrod: url("/static/themes/overseer/parts/key-hotrod.webp");
+  --os-key-hotrod-pressed: url("/static/themes/overseer/parts/key-hotrod-pressed.webp");
+  --os-key-tesla-ring: url("/static/themes/overseer/parts/key-tesla-ring.webp");
+  --os-key-tesla: url("/static/themes/overseer/parts/key-tesla.webp");
+  --os-key-tesla-pressed: url("/static/themes/overseer/parts/key-tesla-pressed.webp");
+  --os-knob: url("/static/themes/overseer/parts/knob.webp");
+  --os-screw-tl: url("/static/themes/overseer/parts/screw-tl.webp");
+  --os-screw-tr: url("/static/themes/overseer/parts/screw-tr.webp");
+  --os-screw-bl: url("/static/themes/overseer/parts/screw-bl.webp");
+  --os-screw-br: url("/static/themes/overseer/parts/screw-br.webp");
+  --os-lamp: url("/static/themes/overseer/parts/lamp.webp");
+  --os-gouge: url("/static/themes/overseer/parts/gouge.webp");
+  --os-scuff: url("/static/themes/overseer/parts/scuff.webp");
+  --os-flake-a: url("/static/themes/overseer/parts/flake-a.webp");
+  --os-flake-b: url("/static/themes/overseer/parts/flake-b.webp");
+  --os-flake-c: url("/static/themes/overseer/parts/flake-c.webp");
+  --os-flake-d: url("/static/themes/overseer/parts/flake-d.webp");
+  --os-crumbs-a: url("/static/themes/overseer/parts/crumbs-a.webp");
+  --os-crumbs-b: url("/static/themes/overseer/parts/crumbs-b.webp");
+  --os-rub-a: url("/static/themes/overseer/parts/rub-a.webp");
+  --os-rub-b: url("/static/themes/overseer/parts/rub-b.webp");
+  --os-rub-c: url("/static/themes/overseer/parts/rub-c.webp");
+  --os-twin: url("/static/themes/overseer/parts/twin.webp");
+  --os-smear: url("/static/themes/overseer/parts/smear.webp");
+  --os-hair-a: url("/static/themes/overseer/parts/hair-a.webp");
+  --os-hair-b: url("/static/themes/overseer/parts/hair-b.webp");
+  --os-hair-c: url("/static/themes/overseer/parts/hair-c.webp");
+  --os-hair-d: url("/static/themes/overseer/parts/hair-d.webp");
+  --os-drag: url("/static/themes/overseer/parts/drag.webp");
+  --os-run-a: url("/static/themes/overseer/parts/run-a.webp");
+  --os-run-b: url("/static/themes/overseer/parts/run-b.webp");
+  --os-run-c: url("/static/themes/overseer/parts/run-c.webp");
+  --os-run-left: url("/static/themes/overseer/parts/run-left.webp");
+  --os-run-right: url("/static/themes/overseer/parts/run-right.webp");
+  --os-dark-left: url("/static/themes/overseer/parts/dark-left.webp");
+  --os-dark-right: url("/static/themes/overseer/parts/dark-right.webp");
+  --os-soot-link: url("/static/themes/overseer/parts/soot-link.webp");
+  --os-soot-age: url("/static/themes/overseer/parts/soot-age.webp");
+  --os-soot-refresh: url("/static/themes/overseer/parts/soot-refresh.webp");
+  --os-soot-cell-a: url("/static/themes/overseer/parts/soot-cell-a.webp");
+  --os-soot-cell-b: url("/static/themes/overseer/parts/soot-cell-b.webp");
+  --os-print-wear: url("/static/themes/overseer/parts/print-wear.webp");
+  /* END parts */
+  /* BEGIN losses */
+  --os-losses:
+    var(--os-run-a) calc(200px + clamp(0px, (414px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(256px + clamp(0px, (426px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(634px + clamp(0px, (850px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(1172px + clamp(0px, (1386px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(1228px + clamp(0px, (1398px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(1626px + clamp(0px, (1842px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(1888px + clamp(0px, (2102px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(1944px + clamp(0px, (2114px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(2286px + clamp(0px, (2502px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(2860px + clamp(0px, (3074px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(2916px + clamp(0px, (3086px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(3278px + clamp(0px, (3494px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(3544px + clamp(0px, (3758px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(3600px + clamp(0px, (3770px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-run-b) calc(3974px + clamp(0px, (4190px - 100%) * 1e5, 9999px)) 4px / 20px 46px no-repeat border-box,
+    var(--os-run-a) calc(4516px + clamp(0px, (4730px - 100%) * 1e5, 9999px)) 0px / 24px 68px no-repeat border-box,
+    var(--os-run-c) calc(4572px + clamp(0px, (4742px - 100%) * 1e5, 9999px)) 4px / 12px 30px no-repeat border-box,
+    var(--os-loss-top-a) calc(184px + clamp(0px, (310px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-b) calc(452px + clamp(0px, (578px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(552px + clamp(0px, (678px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-d) calc(880px + clamp(0px, (1006px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-b) calc(1056px + clamp(0px, (1182px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-a) calc(1156px + clamp(0px, (1282px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-d) calc(1424px + clamp(0px, (1550px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(1544px + clamp(0px, (1670px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-a) calc(1872px + clamp(0px, (1998px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-b) calc(2104px + clamp(0px, (2230px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(2204px + clamp(0px, (2330px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-d) calc(2536px + clamp(0px, (2662px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-b) calc(2656px + clamp(0px, (2782px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-a) calc(2844px + clamp(0px, (2970px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-d) calc(3076px + clamp(0px, (3202px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(3196px + clamp(0px, (3322px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-a) calc(3528px + clamp(0px, (3654px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-b) calc(3704px + clamp(0px, (3830px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-c) calc(3892px + clamp(0px, (4018px - 100%) * 1e5, 9999px)) 0 / 192px 24px no-repeat border-box,
+    var(--os-loss-top-d) calc(4188px + clamp(0px, (4314px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-loss-top-b) calc(4308px + clamp(0px, (4434px - 100%) * 1e5, 9999px)) 0 / 52px 12px no-repeat border-box,
+    var(--os-loss-top-a) calc(4500px + clamp(0px, (4626px - 100%) * 1e5, 9999px)) 0 / 128px 20px no-repeat border-box,
+    var(--os-loss-top-d) calc(4676px + clamp(0px, (4802px - 100%) * 1e5, 9999px)) 0 / 72px 12px no-repeat border-box,
+    var(--os-run-right) calc(100% - 2px) calc(218px + clamp(0px, (340px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-rub-b) calc(100% - 2px) calc(338px + clamp(0px, (440px - 100%) * 1e5, 9999px)) / 14px 28px no-repeat border-box,
+    var(--os-twin) calc(100% - 0px) calc(470px + clamp(0px, (592px - 100%) * 1e5, 9999px)) / 18px 32px no-repeat border-box,
+    var(--os-run-right) calc(100% - 2px) calc(1240px + clamp(0px, (1362px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-run-right) calc(100% - 2px) calc(1814px + clamp(0px, (1936px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-loss-right-a) 100% calc(136px + clamp(0px, (280px - 100%) * 1e5, 9999px)) / 20px 188px no-repeat border-box,
+    var(--os-loss-right-b) 100% calc(412px + clamp(0px, (556px - 100%) * 1e5, 9999px)) / 12px 68px no-repeat border-box,
+    var(--os-loss-right-c) 100% calc(532px + clamp(0px, (676px - 100%) * 1e5, 9999px)) / 16px 84px no-repeat border-box,
+    var(--os-loss-right-b) 100% calc(734px + clamp(0px, (878px - 100%) * 1e5, 9999px)) / 12px 68px no-repeat border-box,
+    var(--os-loss-right-c) 100% calc(846px + clamp(0px, (990px - 100%) * 1e5, 9999px)) / 16px 84px no-repeat border-box,
+    var(--os-loss-right-b) 100% calc(1020px + clamp(0px, (1164px - 100%) * 1e5, 9999px)) / 12px 68px no-repeat border-box,
+    var(--os-loss-right-a) 100% calc(1158px + clamp(0px, (1302px - 100%) * 1e5, 9999px)) / 20px 188px no-repeat border-box,
+    var(--os-loss-right-c) 100% calc(1476px + clamp(0px, (1620px - 100%) * 1e5, 9999px)) / 16px 84px no-repeat border-box,
+    var(--os-loss-right-b) 100% calc(1576px + clamp(0px, (1720px - 100%) * 1e5, 9999px)) / 12px 68px no-repeat border-box,
+    var(--os-loss-right-a) 100% calc(1732px + clamp(0px, (1876px - 100%) * 1e5, 9999px)) / 20px 188px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(356px + clamp(0px, (546px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(584px + clamp(0px, (774px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(632px + clamp(0px, (822px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(860px + clamp(0px, (1050px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(1090px + clamp(0px, (1280px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(1302px + clamp(0px, (1492px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(1530px + clamp(0px, (1720px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(1578px + clamp(0px, (1768px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(1850px + clamp(0px, (2040px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(2068px + clamp(0px, (2258px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(2212px + clamp(0px, (2402px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(2408px + clamp(0px, (2598px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(2568px + clamp(0px, (2758px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(2796px + clamp(0px, (2986px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(3014px + clamp(0px, (3204px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(3158px + clamp(0px, (3348px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(3398px + clamp(0px, (3588px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(3546px + clamp(0px, (3736px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(3706px + clamp(0px, (3896px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(3892px + clamp(0px, (4082px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-loss-bottom-b) calc(4148px + clamp(0px, (4338px - 100%) * 1e5, 9999px)) 100% / 96px 16px no-repeat border-box,
+    var(--os-loss-bottom-a) calc(4344px + clamp(0px, (4534px - 100%) * 1e5, 9999px)) 100% / 128px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(4492px + clamp(0px, (4682px - 100%) * 1e5, 9999px)) 100% / 28px 20px no-repeat border-box,
+    var(--os-loss-bottom-c) calc(4652px + clamp(0px, (4842px - 100%) * 1e5, 9999px)) 100% / 140px 20px no-repeat border-box,
+    var(--os-rub-a) 2px calc(182px + clamp(0px, (422px - 100%) * 1e5, 9999px)) / 14px 28px no-repeat border-box,
+    var(--os-run-left) 2px calc(288px + clamp(0px, (510px - 100%) * 1e5, 9999px)) / 16px 100px no-repeat border-box,
+    var(--os-flake-d) 0px calc(374px + clamp(0px, (590px - 100%) * 1e5, 9999px)) / 18px 20px no-repeat border-box,
+    var(--os-run-left) 2px calc(1080px + clamp(0px, (1302px - 100%) * 1e5, 9999px)) / 16px 100px no-repeat border-box,
+    var(--os-run-left) 2px calc(1744px + clamp(0px, (1966px - 100%) * 1e5, 9999px)) / 16px 100px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(152px + clamp(0px, (402px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-b) 0 calc(232px + clamp(0px, (482px - 100%) * 1e5, 9999px)) / 20px 128px no-repeat border-box,
+    var(--os-loss-left-c) 0 calc(424px + clamp(0px, (674px - 100%) * 1e5, 9999px)) / 12px 84px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(548px + clamp(0px, (798px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-c) 0 calc(692px + clamp(0px, (942px - 100%) * 1e5, 9999px)) / 12px 84px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(804px + clamp(0px, (1054px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-b) 0 calc(1024px + clamp(0px, (1274px - 100%) * 1e5, 9999px)) / 20px 128px no-repeat border-box,
+    var(--os-loss-left-c) 0 calc(1206px + clamp(0px, (1456px - 100%) * 1e5, 9999px)) / 12px 84px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(1400px + clamp(0px, (1650px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-c) 0 calc(1460px + clamp(0px, (1710px - 100%) * 1e5, 9999px)) / 12px 84px no-repeat border-box,
+    var(--os-loss-left-a) 0 calc(1576px + clamp(0px, (1826px - 100%) * 1e5, 9999px)) / 12px 48px no-repeat border-box,
+    var(--os-loss-left-b) 0 calc(1688px + clamp(0px, (1938px - 100%) * 1e5, 9999px)) / 20px 128px no-repeat border-box,
+    var(--os-ledge-c) calc(890px + clamp(0px, (1310px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 160px 20px no-repeat border-box,
+    var(--os-ledge-b) calc(1390px + clamp(0px, (1810px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 196px 20px no-repeat border-box,
+    var(--os-ledge-a) calc(1716px + clamp(0px, (2136px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 336px 22px no-repeat border-box,
+    var(--os-ledge-c) calc(2462px + clamp(0px, (2882px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 160px 20px no-repeat border-box,
+    var(--os-ledge-a) calc(2882px + clamp(0px, (3302px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 336px 22px no-repeat border-box,
+    var(--os-ledge-b) calc(3308px + clamp(0px, (3728px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 196px 20px no-repeat border-box,
+    var(--os-ledge-c) calc(3884px + clamp(0px, (4304px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 160px 20px no-repeat border-box,
+    var(--os-ledge-b) calc(4234px + clamp(0px, (4654px - 100%) * 1e5, 9999px)) calc(100% + 8px) / 196px 20px no-repeat border-box;
+  /* END losses */
+  /* BEGIN gap marks */
+  --os-gap-marks:
+    var(--os-gouge) calc(33px + clamp(0px, (162px - 50%) * 1e5, 9999px)) 8px / 144px 56px no-repeat border-box,
+    var(--os-hair-d) calc(9px + clamp(0px, (122px - 50%) * 1e5, 9999px)) 22px / 32px 24px no-repeat border-box,
+    var(--os-ledge-b) calc(230px + clamp(0px, (445px - 50%) * 1e5, 9999px)) 62px / 196px 20px no-repeat border-box,
+    var(--os-hair-b) calc(352px + clamp(0px, (493px - 50%) * 1e5, 9999px)) 10px / 48px 36px no-repeat border-box,
+    var(--os-flake-b) calc(475px + clamp(0px, (604px - 50%) * 1e5, 9999px)) 26px / 24px 18px no-repeat border-box,
+    var(--os-ledge-a) calc(512px + clamp(0px, (797px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-smear) calc(565px + clamp(0px, (704px - 50%) * 1e5, 9999px)) 34px / 44px 28px no-repeat border-box,
+    var(--os-flake-d) calc(750px + clamp(0px, (876px - 50%) * 1e5, 9999px)) 20px / 18px 20px no-repeat border-box,
+    var(--os-hair-c) calc(802px + clamp(0px, (947px - 50%) * 1e5, 9999px)) 40px / 56px 14px no-repeat border-box,
+    var(--os-flake-c) calc(965px + clamp(0px, (1094px - 50%) * 1e5, 9999px)) 14px / 24px 18px no-repeat border-box,
+    var(--os-ledge-c) calc(965px + clamp(0px, (1162px - 50%) * 1e5, 9999px)) 62px / 160px 20px no-repeat border-box,
+    var(--os-crumbs-a) calc(1045px + clamp(0px, (1176px - 50%) * 1e5, 9999px)) 30px / 28px 28px no-repeat border-box,
+    var(--os-hair-a) calc(1190px + clamp(0px, (1335px - 50%) * 1e5, 9999px)) 20px / 56px 40px no-repeat border-box,
+    var(--os-ledge-a) calc(1240px + clamp(0px, (1525px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-rub-c) calc(1402px + clamp(0px, (1529px - 50%) * 1e5, 9999px)) 44px / 20px 12px no-repeat border-box,
+    var(--os-hair-b) calc(1670px + clamp(0px, (1811px - 50%) * 1e5, 9999px)) 30px / 48px 36px no-repeat border-box,
+    var(--os-ledge-b) calc(1720px + clamp(0px, (1935px - 50%) * 1e5, 9999px)) 62px / 196px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(1910px + clamp(0px, (2041px - 50%) * 1e5, 9999px)) 12px / 28px 20px no-repeat border-box,
+    var(--os-ledge-c) calc(2045px + clamp(0px, (2242px - 50%) * 1e5, 9999px)) 62px / 160px 20px no-repeat border-box,
+    var(--os-hair-c) calc(2140px + clamp(0px, (2285px - 50%) * 1e5, 9999px)) 24px / 56px 14px no-repeat border-box,
+    var(--os-flake-a) calc(50% - 131px + clamp(0px, (179px - 50%) * 1e5, 9999px)) 57px / 20px 16px no-repeat border-box,
+    var(--os-ledge-a) calc(50% - 93px + clamp(0px, (81px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-scuff) calc(50% + 169px + clamp(0px, (165px - 50%) * 1e5, 9999px)) 20px / 56px 48px no-repeat border-box,
+    var(--os-hair-a) calc(50% + 243px + clamp(0px, (233px - 50%) * 1e5, 9999px)) 24px / 56px 40px no-repeat border-box,
+    var(--os-ledge-c) calc(50% + 362px + clamp(0px, (370px - 50%) * 1e5, 9999px)) 62px / 160px 20px no-repeat border-box,
+    var(--os-hair-d) calc(50% + 438px + clamp(0px, (446px - 50%) * 1e5, 9999px)) 44px / 32px 24px no-repeat border-box,
+    var(--os-flake-a) calc(50% + 500px + clamp(0px, (508px - 50%) * 1e5, 9999px)) 34px / 20px 16px no-repeat border-box,
+    var(--os-ledge-a) calc(50% + 693px + clamp(0px, (701px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-twin) calc(50% + 625px + clamp(0px, (633px - 50%) * 1e5, 9999px)) 14px / 18px 32px no-repeat border-box,
+    var(--os-crumbs-a) calc(50% + 749px + clamp(0px, (757px - 50%) * 1e5, 9999px)) 14px / 28px 28px no-repeat border-box,
+    var(--os-hair-c) calc(50% + 849px + clamp(0px, (857px - 50%) * 1e5, 9999px)) 18px / 56px 14px no-repeat border-box,
+    var(--os-ledge-b) calc(50% + 1080px + clamp(0px, (1088px - 50%) * 1e5, 9999px)) 62px / 196px 20px no-repeat border-box,
+    var(--os-hair-b) calc(50% + 1086px + clamp(0px, (1094px - 50%) * 1e5, 9999px)) 38px / 48px 36px no-repeat border-box,
+    var(--os-crumbs-b) calc(50% + 1154px + clamp(0px, (1162px - 50%) * 1e5, 9999px)) 50px / 28px 20px no-repeat border-box,
+    var(--os-flake-d) calc(50% + 1243px + clamp(0px, (1251px - 50%) * 1e5, 9999px)) 36px / 18px 20px no-repeat border-box,
+    var(--os-ledge-c) calc(50% + 1390px + clamp(0px, (1398px - 50%) * 1e5, 9999px)) 62px / 160px 20px no-repeat border-box,
+    var(--os-smear) calc(50% + 1502px + clamp(0px, (1510px - 50%) * 1e5, 9999px)) 8px / 44px 28px no-repeat border-box,
+    var(--os-ledge-a) calc(50% + 1768px + clamp(0px, (1776px - 50%) * 1e5, 9999px)) 60px / 336px 22px no-repeat border-box,
+    var(--os-hair-a) calc(50% + 1713px + clamp(0px, (1721px - 50%) * 1e5, 9999px)) 30px / 56px 40px no-repeat border-box,
+    var(--os-hair-d) calc(50% + 1966px + clamp(0px, (1974px - 50%) * 1e5, 9999px)) 16px / 32px 24px no-repeat border-box,
+    var(--os-ledge-b) calc(50% + 2168px + clamp(0px, (2176px - 50%) * 1e5, 9999px)) 62px / 196px 20px no-repeat border-box,
+    var(--os-rub-c) calc(50% + 2170px + clamp(0px, (2178px - 50%) * 1e5, 9999px)) 40px / 20px 12px no-repeat border-box;
+  /* END gap marks */
+  /* BEGIN foot marks */
+  --os-foot-marks:
+    var(--os-flake-a) calc(1236px + clamp(0px, (1248px - 100%) * 1e5, 9999px)) 18px / 20px 16px no-repeat border-box,
+    var(--os-hair-c) calc(1318px + clamp(0px, (1330px - 100%) * 1e5, 9999px)) 33px / 56px 14px no-repeat border-box,
+    var(--os-ledge-c) calc(1352px + clamp(0px, (1364px - 100%) * 1e5, 9999px)) 43px / 160px 20px no-repeat border-box,
+    var(--os-crumbs-a) calc(1496px + clamp(0px, (1508px - 100%) * 1e5, 9999px)) 10px / 28px 28px no-repeat border-box,
+    var(--os-hair-b) calc(1640px + clamp(0px, (1652px - 100%) * 1e5, 9999px)) 12px / 48px 36px no-repeat border-box,
+    var(--os-ledge-a) calc(1684px + clamp(0px, (1696px - 100%) * 1e5, 9999px)) 41px / 336px 22px no-repeat border-box,
+    var(--os-rub-c) calc(1806px + clamp(0px, (1818px - 100%) * 1e5, 9999px)) 22px / 20px 12px no-repeat border-box,
+    var(--os-flake-c) calc(1985px + clamp(0px, (1997px - 100%) * 1e5, 9999px)) 26px / 24px 18px no-repeat border-box,
+    var(--os-hair-a) calc(2120px + clamp(0px, (2132px - 100%) * 1e5, 9999px)) 8px / 56px 40px no-repeat border-box,
+    var(--os-ledge-b) calc(2196px + clamp(0px, (2208px - 100%) * 1e5, 9999px)) 43px / 196px 20px no-repeat border-box,
+    var(--os-flake-d) calc(2318px + clamp(0px, (2330px - 100%) * 1e5, 9999px)) 14px / 18px 20px no-repeat border-box,
+    var(--os-crumbs-b) calc(2475px + clamp(0px, (2487px - 100%) * 1e5, 9999px)) 18px / 28px 20px no-repeat border-box,
+    var(--os-ledge-c) calc(2590px + clamp(0px, (2602px - 100%) * 1e5, 9999px)) 43px / 160px 20px no-repeat border-box,
+    var(--os-hair-d) calc(2745px + clamp(0px, (2757px - 100%) * 1e5, 9999px)) 20px / 32px 24px no-repeat border-box,
+    var(--os-flake-b) calc(2890px + clamp(0px, (2902px - 100%) * 1e5, 9999px)) 12px / 24px 18px no-repeat border-box,
+    var(--os-ledge-a) calc(2985px + clamp(0px, (2997px - 100%) * 1e5, 9999px)) 41px / 336px 22px no-repeat border-box,
+    var(--os-hair-c) calc(3130px + clamp(0px, (3142px - 100%) * 1e5, 9999px)) 18px / 56px 14px no-repeat border-box,
+    var(--os-flake-a) calc(3290px + clamp(0px, (3302px - 100%) * 1e5, 9999px)) 24px / 20px 16px no-repeat border-box;
+  /* END foot marks */
+  /* BEGIN bites */
+  --os-bites:
+    var(--os-bite-top-a) calc(153px + clamp(0px, (237px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(553px + clamp(0px, (637px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(977px + clamp(0px, (1061px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(1157px + clamp(0px, (1241px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(1354px + clamp(0px, (1438px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(1842px + clamp(0px, (1926px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(2110px + clamp(0px, (2194px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(2358px + clamp(0px, (2442px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(2643px + clamp(0px, (2727px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(2975px + clamp(0px, (3059px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(3311px + clamp(0px, (3395px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(3647px + clamp(0px, (3731px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(3776px + clamp(0px, (3860px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-top-b) calc(4176px + clamp(0px, (4260px - 100%) * 1e5, 9999px)) 0 / 216px 16px no-repeat border-box,
+    var(--os-bite-top-c) calc(4600px + clamp(0px, (4684px - 100%) * 1e5, 9999px)) 0 / 60px 16px no-repeat border-box,
+    var(--os-bite-top-a) calc(4780px + clamp(0px, (4864px - 100%) * 1e5, 9999px)) 0 / 128px 16px no-repeat border-box,
+    var(--os-bite-right-a) 100% calc(67px + clamp(0px, (169px - 100%) * 1e5, 9999px)) / 16px 92px no-repeat border-box,
+    var(--os-bite-right-b) 100% calc(327px + clamp(0px, (429px - 100%) * 1e5, 9999px)) / 16px 160px no-repeat border-box,
+    var(--os-bite-right-a) 100% calc(627px + clamp(0px, (729px - 100%) * 1e5, 9999px)) / 16px 92px no-repeat border-box,
+    var(--os-bite-right-b) 100% calc(702px + clamp(0px, (804px - 100%) * 1e5, 9999px)) / 16px 160px no-repeat border-box,
+    var(--os-bite-right-a) 100% calc(1030px + clamp(0px, (1132px - 100%) * 1e5, 9999px)) / 16px 92px no-repeat border-box,
+    var(--os-bite-right-b) 100% calc(1262px + clamp(0px, (1364px - 100%) * 1e5, 9999px)) / 16px 160px no-repeat border-box,
+    var(--os-bite-right-a) 100% calc(1405px + clamp(0px, (1507px - 100%) * 1e5, 9999px)) / 16px 92px no-repeat border-box,
+    var(--os-bite-right-b) 100% calc(1665px + clamp(0px, (1767px - 100%) * 1e5, 9999px)) / 16px 160px no-repeat border-box,
+    var(--os-bite-bottom-a) calc(421px + clamp(0px, (505px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 208px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(905px + clamp(0px, (989px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-bottom-a) calc(1139px + clamp(0px, (1223px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 208px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(1817px + clamp(0px, (1901px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(2281px + clamp(0px, (2365px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-bottom-a) calc(2975px + clamp(0px, (3059px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 208px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(3473px + clamp(0px, (3557px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-bottom-a) calc(4077px + clamp(0px, (4161px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 208px 16px no-repeat border-box,
+    var(--os-bite-bottom-b) calc(4622px + clamp(0px, (4706px - 100%) * 1e5, 9999px)) calc(100% - 18px) / 84px 16px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(171px + clamp(0px, (273px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(489px + clamp(0px, (591px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(704px + clamp(0px, (806px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(1022px + clamp(0px, (1124px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(1237px + clamp(0px, (1339px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(1555px + clamp(0px, (1657px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box,
+    var(--os-bite-left-a) 0 calc(1770px + clamp(0px, (1872px - 100%) * 1e5, 9999px)) / 16px 128px no-repeat border-box;
+  /* END bites */
+  --os-inside: #0a0908;            /* the hollow behind a screen: it shows at the corners of a rounder screen */
+  --os-ink: rgb(239 239 235 / .9);
+  --os-ink-dim: #cacac6;
+  --os-print-weight: 600;          /* of every printed word and key word */
+}
+/* at 100% a letter is drawn heavier than at 200%: a lighter face in brighter ink keeps the same weight and stays crisp */
+@media (max-resolution: 1.2dppx) { :root { --os-ink: rgb(239 239 235 / .95); --os-print-weight: 500; } }
+
+/* ---------- The case ----------
+   Two sheets under everything else. A repeating edge must stop under the corners, so each sheet's transparent border and
+   padding mark out two boxes, and the edge is clipped to one of them: lengths of border and padding = the corner's size - 10. */
+:is(.os-case, .nm-screen) { isolation: isolate; background: var(--os-inside); color: var(--os-ink); }
+:is(.os-case, .nm-screen)::before, :is(.os-case, .nm-screen)::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; box-sizing: border-box; border: 0 solid transparent;
+  border-radius: 26px; pointer-events: none; }
+/* below: the plate, the light on the header, the left and right edges */
+:is(.os-case, .nm-screen)::before {
+  border-width: 110px 0 190px; padding: 20px 0 40px;
+  background:
+    var(--os-case-right) 100% 0 / 20px 512px repeat-y padding-box,
+    var(--os-case-left) 0 0 / 20px 512px repeat-y content-box,
+    var(--os-head-light) 0 0 / 4px 78px repeat-x border-box,
+    var(--os-plate) 0 0 / 1024px 256px repeat border-box; }
+/* above: screws, dirt on the sides, the header's seam, the losses, a bed of mud next to each lower corner (a narrow window has
+   room for one), the corners, the top and bottom edges */
+:is(.os-case, .nm-screen)::after {
+  border-width: 0 126px; padding: 0 64px 0 104px;
+  background:
+    var(--os-screw-tl) 4.5px 3.5px / 20px 40px no-repeat border-box,
+    var(--os-screw-tr) calc(100% - 4.5px) 3.5px / 20px 40px no-repeat border-box,
+    var(--os-screw-bl) 0 calc(100% - 31px) / 20px 40px no-repeat border-box,
+    var(--os-screw-br) 100% calc(100% - 31px) / 20px 40px no-repeat border-box,
+    var(--os-dark-left) 0 92px / 12px 156px no-repeat border-box,
+    var(--os-dark-right) calc(100% - 2px) 106px / 12px 136px no-repeat border-box,
+    var(--os-seam-head) 0 62px / 800px 28px repeat-x border-box,
+    var(--os-losses),
+    var(--os-mud-foot-a) 232px 100% / 330px 36px no-repeat border-box,
+    var(--os-mud-foot-b) calc(100% - 190px + clamp(0px, (752px - 100%) * 1e5, 9999px)) 100% / 250px 36px no-repeat border-box,
+    var(--os-case-tl) 0 0 / 136px 140px no-repeat border-box,
+    var(--os-case-tr) 100% 0 / 136px 120px no-repeat border-box,
+    var(--os-case-bl) 0 100% / 240px 240px no-repeat border-box,
+    var(--os-case-br) 100% 100% / 200px 200px no-repeat border-box,
+    var(--os-case-top) 0 0 / 640px 24px repeat-x padding-box,
+    var(--os-case-bottom) 0 100% / 720px 48px repeat-x content-box; }
+
+/* ---------- Nothing here is drawn again while the page moves ----------
+   The page inside the main screen scrolls on a layer of its own, and so do the keys, which change when the pointer is on them.
+   Without these two lines a scroll at 100% draws the whole window again, metal included. */
+:is(.os-scroll, .nm-main) { will-change: scroll-position; }
+:is(.os-refresh, .nm-refresh, .os-keys, .nm-sw) { will-change: transform; }
+
+/* ---------- A screen's box ----------
+   The element is the rim's outer box. Its 3 px border is the rim: the collar's picture covers it, the screen fills the rest. */
+:is(.os-main, .os-gauge, .os-link, .os-age, .os-cell, .nm-app, .nm-gauge, .nm-uplink, [id="data-age"], :where(.nm-health .nm-kv) b) {
+  position: relative; isolation: isolate; box-sizing: border-box; border: 3px solid transparent; border-radius: 9px;
+  background-color: var(--os-inside); background-clip: padding-box; }
+:is(.os-main, .os-gauge, .os-link, .os-age, .os-cell, .nm-app, .nm-gauge, .nm-uplink, [id="data-age"], :where(.nm-health .nm-kv) b)::before,
+:is(.os-main, .os-gauge, .os-link, .os-age, .os-cell, .nm-app, .nm-gauge, .nm-uplink, [id="data-age"], :where(.nm-health .nm-kv) b)::after {
+  position: absolute; z-index: -1; box-sizing: border-box; border: 0 solid transparent; pointer-events: none; }
+
+/* the main screen: left and right edges below; bites, corners, top and bottom edges above. 12 px outside the box */
+:is(.os-main, .nm-app)::before {
+  content: ""; inset: -15px -15px -19px; border-width: 74px 0 78px;
+  background:
+    var(--os-main-left) 0 0 / 20px 448px repeat-y padding-box,
+    var(--os-main-right) 100% 0 / 20px 448px repeat-y padding-box; }
+:is(.os-main, .nm-app)::after {
+  content: ""; inset: -15px -15px -33px; border-width: 0 74px;
+  background:
+    var(--os-rub-c) 105px calc(100% - 15px) / 20px 12px no-repeat border-box,
+    var(--os-smear) calc(100% - 43px) calc(100% - 1px) / 44px 28px no-repeat border-box,
+    var(--os-bites),
+    var(--os-main-tl) 0 0 / 84px 84px no-repeat border-box,
+    var(--os-main-tr) 100% 0 / 84px 84px no-repeat border-box,
+    var(--os-main-bl) 0 calc(100% - 14px) / 84px 88px no-repeat border-box,
+    var(--os-main-br) 100% calc(100% - 14px) / 84px 88px no-repeat border-box,
+    var(--os-main-top) 0 0 / 560px 20px repeat-x padding-box,
+    var(--os-main-bottom) 0 calc(100% - 14px) / 560px 24px repeat-x padding-box; }
+/* ---------- The header ----------
+   Mud on the ledge of its seam, left and right. The header lies above the main screen, so the mud lies on the collar's rim.
+   --os-bar-x and --os-bar-y: how far the element lies from the window's left, right and top. */
+:is(.os-bar, .nm-bar) { position: relative; z-index: 1; }
+:is(.os-bar, .nm-bar)::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--os-bar-y, 13px)) calc(-1 * var(--os-bar-x, 19px)) auto; height: 82px; pointer-events: none;
+  background:
+    var(--os-ledge-b) 88px 62px / 196px 20px no-repeat,
+    var(--os-ledge-c) calc(100% - 132px) 62px / 160px 20px no-repeat; }
+
+/* ---------- The bare header ----------
+   The stretch of metal between the brand and the LINK screen, with the gauges in its middle. The marks hang on its ends and its
+   middle, so they follow the words in any language; each goes away as a whole when there is no room for it.
+   --os-gap-top: how far the element's top lies below the window's. */
+:is(.os-gap, .nm-gap) { position: relative; }
+:is(.os-gap, .nm-gap)::before {
+  content: ""; position: absolute; top: calc(-1 * var(--os-gap-top, 8px)); height: 82px; left: -60px; right: -20px; pointer-events: none;
+  background: var(--os-gap-marks); }
+
+/* ---------- The small screens ---------- */
+:is(.os-gauge, .nm-gauge)::after { content: ""; inset: -11px -15px -15px; background: var(--gauge) 0 0 / 90px 74px no-repeat; }
+:is(.os-gauge, .nm-gauge) { --gauge: var(--os-gauge-a); }
+:nth-child(3n + 2) > :is(.os-gauge, .nm-gauge) { --gauge: var(--os-gauge-b); }
+:nth-child(3n) > :is(.os-gauge, .nm-gauge) { --gauge: var(--os-gauge-c); }
+
+/* LINK and DATA AGE: marks on the plate below, the collar (right end, left end, middle) and the soot it has shed above */
+:is(.os-link, .nm-uplink)::before {
+  content: ""; inset: -29px -60px -23px -18px;
+  background:
+    var(--os-crumbs-a) 0 0 / 28px 28px no-repeat,
+    var(--os-hair-b) 100% 8px / 48px 36px no-repeat,
+    var(--os-flake-b) calc(100% - 8px) 58px / 24px 18px no-repeat,
+    var(--os-hair-c) 38px 64px / 56px 14px no-repeat; }
+:is(.os-link, .nm-uplink)::after {
+  content: ""; inset: -15px -13px -31px; border-width: 0 46px 0 54px;
+  background:
+    var(--os-soot-link) 9px 43px / 140px 28px no-repeat border-box,
+    var(--os-link-right) 100% 0 / 52px 56px no-repeat border-box,
+    var(--os-link-left) 0 0 / 60px 56px no-repeat border-box,
+    var(--os-readout-mid) 0 0 / 192px 56px repeat-x padding-box; }
+:is(.os-age, [id="data-age"])::before {
+  content: ""; inset: -29px -3px -3px; background: var(--os-flake-c) 41px 6px / 24px 18px no-repeat; }
+:is(.os-age, [id="data-age"])::after {
+  content: ""; inset: -15px -13px -31px; border-width: 0 46px 0 34px;
+  background:
+    var(--os-soot-age) 15px 43px / 56px 20px no-repeat border-box,
+    var(--os-age-right) 100% 0 / 52px 56px no-repeat border-box,
+    var(--os-age-left) 0 0 / 40px 56px no-repeat border-box,
+    var(--os-readout-mid) 0 0 / 192px 56px repeat-x padding-box; }
+
+/* the lamp: the element is the ring, its ::after is the lamp, 9 px across */
+:is(.os-lamp, .nm-uplink .nm-alive) { position: relative; z-index: 1; display: block; flex: none; width: 24px; height: 24px; margin: -7.5px; border: 0; border-radius: 0;
+  background: var(--os-lamp) 0 0 / 24px 24px no-repeat; }
+:is(.os-lamp, .nm-uplink .nm-alive)::after { content: ""; position: absolute; inset: 7.5px; border: 1px solid #090909; border-radius: 50%; background: var(--ok); }
+
+/* DATA HEALTH: three sets of ends, a, b, c, a, so neighbours differ. The first child is the printed heading.
+   Mud has piled up below the first three, from the collar down to the footer's seam: a strip of its own, so it never lies on
+   a screen. It starts softly, so it laps onto the collar.
+   A screen is at most 260 px long (the layout's max-width). In a wide window the metal behind the last one is bare, and the marks
+   of --os-foot-marks lie on it: a sheet from 71 px above the window's bottom, as long as the element, which must reach to the knob. */
+:is(.os-cells, .nm-health) { isolation: isolate; }
+:is(.os-cells, .nm-health)::before {
+  content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 71px; pointer-events: none; background: var(--os-foot-marks); }
+.os-cells { position: relative; }
+:is(.os-cell, :where(.nm-health .nm-kv) b)::before {
+  content: ""; inset: -15px -11px -16px; border-width: var(--ends);
+  background:
+    var(--soot),
+    var(--right) 100% 0 / auto 52px no-repeat border-box,
+    var(--left) 0 0 / auto 52px no-repeat border-box,
+    var(--os-cell-mid) 0 0 / 192px 52px repeat-x padding-box; }
+:is(.os-cell, :where(.nm-health .nm-kv) b)::after {
+  content: ""; inset: auto -11px -17px; height: 13px; background: var(--mud); mask-image: linear-gradient(#0000, #000 2px); }
+:is(.os-cells, .nm-health) > :nth-child(3n + 2) { --left: var(--os-cell-a-left); --right: var(--os-cell-a-right); --ends: 0 46px 0 38px; --soot: none; --mud: none; }
+:is(.os-cells, .nm-health) > :nth-child(3n) { --left: var(--os-cell-b-left); --right: var(--os-cell-b-right); --ends: 0 38px 0 50px; --soot: none; --mud: none; }
+:is(.os-cells, .nm-health) > :nth-child(3n + 1) { --left: var(--os-cell-c-left); --right: var(--os-cell-c-right); --ends: 0 38px 0 50px; --soot: none; --mud: none; }
+:is(.os-cells, .nm-health) > :nth-child(2) { --soot: var(--os-soot-cell-a) 25px 39px / 66px 14px no-repeat border-box;
+  --mud: var(--os-ledge-a) -40px -10.5px / 336px 22px no-repeat; }
+:is(.os-cells, .nm-health) > :nth-child(3) { --mud: var(--os-ledge-b) -34px -8.5px / 196px 20px no-repeat; }
+:is(.os-cells, .nm-health) > :nth-child(4) { --mud: var(--os-ledge-c) -44px -8.5px / 160px 20px no-repeat; }
+:is(.os-cells, .nm-health) > :nth-child(5) { --soot: var(--os-soot-cell-b) 35px 39px / 60px 14px no-repeat border-box; }
+
+/* ---------- The keys ----------
+   92 x 30, a word of up to 76 px. The rings lie under all the faces (a ring reaches under the next key), so ring and face
+   are two sheets below the word, in the order of the whole row. */
+:is(.os-refresh, .nm-refresh, .os-keys, .nm-sw) { isolation: isolate; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button) {
+  position: relative; box-sizing: border-box; width: 92px; height: 30px; padding: 0 8px; border: 0; border-radius: 5px; background: none;
+  color: rgb(239 239 235 / .95); font-weight: var(--os-print-weight); text-align: center; white-space: nowrap; cursor: pointer; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::before, :is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::after {
+  content: ""; position: absolute; pointer-events: none; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::before { z-index: -2; inset: -8px; background: var(--ring) 0 0 / 108px 46px no-repeat; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::after { z-index: -1; inset: 0; border-radius: 5px;
+  background: var(--face) 0 0 / 92px 30px no-repeat, var(--down) 0 0 / 0 0 no-repeat; }   /* --down at size 0: it is loaded before the first press */
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button):hover:not(:disabled)::after { filter: brightness(1.12); }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button):active:not(:disabled)::after { filter: none; background-image: var(--down), none; }
+:is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button):disabled { color: rgb(239 239 235 / .5); cursor: default; }
+:is(.os-refresh, .nm-refresh)::before {
+  inset: -12px -12px -20px;
+  background:
+    var(--os-soot-refresh) 29px 40px / 68px 20px no-repeat,
+    var(--os-key-refresh-ring) 0 0 / 116px 54px no-repeat,
+    var(--os-drag) 39px 41px / 56px 20px no-repeat; }
+:is(.os-refresh, .nm-refresh) { --face: var(--os-key-refresh); --down: var(--os-key-refresh-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="pip"] { --ring: var(--os-key-pip-ring); --face: var(--os-key-pip); --down: var(--os-key-pip-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="boy"] { --ring: var(--os-key-boy-ring); --face: var(--os-key-boy); --down: var(--os-key-boy-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="rocket"] { --ring: var(--os-key-rocket-ring); --face: var(--os-key-rocket); --down: var(--os-key-rocket-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="hotrod"] { --ring: var(--os-key-hotrod-ring); --face: var(--os-key-hotrod); --down: var(--os-key-hotrod-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="tesla"] { --ring: var(--os-key-tesla-ring); --face: var(--os-key-tesla); --down: var(--os-key-tesla-pressed); }
+/* the chosen key stays pushed in, deeper than a press: painted metal does not glow. The black gap above it is the slot it sank into. */
+:is(.os-keys, .nm-sw) button.on { padding-top: 3px; }
+:is(.os-keys, .nm-sw) button.on::after {
+  inset: 2px 1.5px 0; filter: brightness(.86); background-image: var(--down), none; background-size: 100% 100%, 0 0;
+  box-shadow: 0 -2px 0 1px #060605, inset 0 5px 5px -2px rgb(0 0 0 / .85), inset 4px 0 4px -2px rgb(0 0 0 / .6), inset 0 -1px 0 rgb(255 255 255 / .1); }
+:is(.os-keys, .nm-sw) button.on:is(:hover, :active):not(:disabled)::after { filter: brightness(.86); background-image: var(--down), none; }
+/* (the app) a press moves the word down, the chosen key's 3 px kept: only with motion, behind both guards (#120) */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="1"]) :is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button):active:not(:disabled) { padding-top: 2px; }
+  html:not([data-reduce-motion="1"]) :is(.os-keys, .nm-sw) button.on:active:not(:disabled) { padding-top: 3px; }
+}
+
+/* ---------- The knob: the dial, the disc and the mud below it. The ticks and the pointer are the app's ----------
+   --os-knob-x and --os-knob-y: the knob's centre inside the element. */
+:is(.os-knob, .nm-phos) { isolation: isolate; }
+:is(.os-knob, .nm-phos)::before {
+  content: ""; position: absolute; z-index: -1; left: calc(var(--os-knob-x, 22px) - 80px); top: calc(var(--os-knob-y, 22px) - 32px); width: 160px; height: 68px; pointer-events: none;
+  background:
+    var(--os-ledge-c) 10px 46px / 160px 20px no-repeat,
+    var(--os-knob) 48px 0 / 64px 68px no-repeat; }
+.os-knob { position: relative; }
+
+/* ---------- Print ----------
+   Ink with a little wear (89% to 98.5% of it is left), and one letter in a group a bit fainter: --fade is where that letter
+   starts, --fade-w how wide it is, --fade-ink how much of it is left. --wear moves the pattern, so no two words wear alike. */
+:is(.os-print, .nm-brand, .nm-lbl, :where(.nm-gap) i, :where(.nm-health, .nm-phos) .nm-kick, :where(.nm-health .nm-kv) span) {
+  position: relative; z-index: 1; color: var(--ink, var(--os-ink)); font-weight: var(--os-print-weight); font-style: normal;
+  mask-image: var(--os-print-wear), linear-gradient(90deg, #000 var(--fade, 100%), rgb(0 0 0 / var(--fade-ink, 1)) 0 calc(var(--fade, 100%) + var(--fade-w, 7px)), #000 0);
+  mask-size: 512px 64px, 100% 100%; mask-position: var(--wear, 0 0), 0 0; mask-composite: intersect; }
+.os-print-dim { --ink: var(--os-ink-dim); }
+
+/* ---------- Windows contrast themes: no metal, plain lines ---------- */
+@media (forced-colors: active) {
+  :is(.os-case, .nm-screen, .os-bar, .nm-bar, .os-gap, .nm-gap, .os-cells, .nm-health, .os-main, .nm-app, .os-gauge, .nm-gauge, .os-link, .nm-uplink, .os-age, [id="data-age"], .os-cell, :where(.nm-health .nm-kv) b, .os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button, .os-knob, .nm-phos)::before,
+  :is(.os-case, .nm-screen, .os-main, .nm-app, .os-gauge, .nm-gauge, .os-link, .nm-uplink, .os-age, [id="data-age"], .os-cell, :where(.nm-health .nm-kv) b, .os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button)::after { content: none; }
+  :is(.os-main, .os-gauge, .os-link, .os-age, .os-cell, .nm-app, .nm-gauge, .nm-uplink, [id="data-age"], :where(.nm-health .nm-kv) b) { border: 1px solid CanvasText; padding: 2px; }
+  :is(.os-refresh, .nm-refresh, :where(.os-keys, .nm-sw) button) { border: 1px solid ButtonText; }
+  :is(.os-keys, .nm-sw) button.on { border: 3px solid Highlight; }
+  :is(.os-print, .nm-brand, .nm-lbl, :where(.nm-gap) i, :where(.nm-health, .nm-phos) .nm-kick, :where(.nm-health .nm-kv) span) { mask-image: none; }
+}
+
+
+/* ── 3. the look ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ov-inside); color: var(--text); font-family: var(--ov-txt); }
+button, input, select { font: inherit; color: inherit; }
+a { color: inherit; }
+ol, ul { margin: 0; padding: 0; }
+h1, h2, h3, p, figure, dl, dd { margin: 0; }
+/* focus: a 2 px ring, 2 px out, in the accent on a screen and in the lit tone on the metal (the guide's 6.4) */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.nm-refresh, .nm-sw button):focus-visible { outline-color: var(--ok); }
+
+/* ── the window: the case (frame) round a grid of the header, one big screen and the footer (DESIGN_NOTES 12: rows of 64 px,
+   the rest and 58 px, 8 px apart, 13 px from the top and the bottom and 19 from the sides) ── */
+.nm-screen {
+  position: fixed; inset: 0; overflow: hidden; min-width: 700px; font: 500 12px/1.25 var(--ov-txt);
+  --chart-mark: var(--accent);
+  --chart-mark-2: var(--border-dim);
+  --chart-hot: var(--text-bright);
+  --chart-line: var(--accent);
+  --chart-text: var(--text-dim);
+  --chart-text-strong: var(--text-bright);
+  --chart-track: var(--track);
+  --chart-grid: var(--border-dim);
+  --chart-limit: var(--alert);
+}
+.nm-content { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 13px 19px 79px; }
+.nm-scan, .nm-vig, .nm-brand svg, .nm-brand em, .nm-nav > .nm-kick, .nm-cur, .nm-hazard { display: none; }
+
+/* ── the seeded screen texture on every screen (DESIGN_NOTES 6: T3 at 75%; the CSS of the kit's .scr). The element is the rim's
+   outer box (frame.css): its 3 px border is the collar's, the screen fills the padding box. --ov-h is the screen's height and
+   --ov-p its scan pitch, in CSS px. A screen that is not live is grey: its plateau the stale plateau, its light the grey. ── */
+:is(.nm-app, .nm-gauge, .nm-uplink, #data-age, .nm-health .nm-kv b) {
+  --ov-hue: var(--text); --ov-plateau: var(--screen-plateau); --ov-fade: calc(var(--ov-h, 26) * .11px);
+  background:
+    radial-gradient(circle at 56% 36%, color-mix(in srgb, var(--ov-hue) 6%, transparent), transparent 55%) padding-box,
+    linear-gradient(90deg, rgb(0 0 0 / .95), rgb(0 0 0 / .8) calc(var(--ov-fade) * .25), rgb(0 0 0 / .475) calc(var(--ov-fade) * .5),
+      rgb(0 0 0 / .148) calc(var(--ov-fade) * .75), transparent var(--ov-fade) calc(100% - var(--ov-fade)),
+      rgb(0 0 0 / .148) calc(100% - var(--ov-fade) * .75), rgb(0 0 0 / .475) calc(100% - var(--ov-fade) * .5),
+      rgb(0 0 0 / .8) calc(100% - var(--ov-fade) * .25), rgb(0 0 0 / .95)) padding-box,
+    linear-gradient(rgb(0 0 0 / .95), rgb(0 0 0 / .8) calc(var(--ov-fade) * .25), rgb(0 0 0 / .475) calc(var(--ov-fade) * .5),
+      rgb(0 0 0 / .148) calc(var(--ov-fade) * .75), transparent var(--ov-fade) calc(100% - var(--ov-fade)),
+      rgb(0 0 0 / .148) calc(100% - var(--ov-fade) * .75), rgb(0 0 0 / .475) calc(100% - var(--ov-fade) * .5),
+      rgb(0 0 0 / .8) calc(100% - var(--ov-fade) * .25), rgb(0 0 0 / .95)) padding-box,
+    url("/static/themes/overseer/noise-grain.png") 0 0 / 256px 256px padding-box,
+    repeating-linear-gradient(rgb(0 0 0 / .18) 0 calc(var(--ov-p, 2) * .35px), transparent calc(var(--ov-p, 2) * .35px) calc(var(--ov-p, 2) * 1px)) padding-box,
+    var(--ov-plateau);
+  background-clip: padding-box;
+}
+/* the main screen: 14 px corners on its 3 px rim, the hollow of the case showing past them (DESIGN_NOTES 5); its fade follows
+   the window's height (0.11 of the screen's), its scan lines 8 px apart */
+.nm-app {
+  --ov-p: 8; --ov-fade: clamp(40px, (100vh - 170px) * .11, 96px);
+  background:
+    radial-gradient(circle at 100% 100%, transparent 13.5px, var(--ov-inside) 14px) 0 0 / 14px 14px no-repeat padding-box,
+    radial-gradient(circle at 0 100%, transparent 13.5px, var(--ov-inside) 14px) 100% 0 / 14px 14px no-repeat padding-box,
+    radial-gradient(circle at 100% 0, transparent 13.5px, var(--ov-inside) 14px) 0 100% / 14px 14px no-repeat padding-box,
+    radial-gradient(circle at 0 0, transparent 13.5px, var(--ov-inside) 14px) 100% 100% / 14px 14px no-repeat padding-box,
+    radial-gradient(circle at 56% 36%, color-mix(in srgb, var(--ov-hue) 6%, transparent), transparent 55%) padding-box,
+    linear-gradient(90deg, rgb(0 0 0 / .95), rgb(0 0 0 / .8) calc(var(--ov-fade) * .25), rgb(0 0 0 / .475) calc(var(--ov-fade) * .5),
+      rgb(0 0 0 / .148) calc(var(--ov-fade) * .75), transparent var(--ov-fade) calc(100% - var(--ov-fade)),
+      rgb(0 0 0 / .148) calc(100% - var(--ov-fade) * .75), rgb(0 0 0 / .475) calc(100% - var(--ov-fade) * .5),
+      rgb(0 0 0 / .8) calc(100% - var(--ov-fade) * .25), rgb(0 0 0 / .95)) padding-box,
+    linear-gradient(rgb(0 0 0 / .95), rgb(0 0 0 / .8) calc(var(--ov-fade) * .25), rgb(0 0 0 / .475) calc(var(--ov-fade) * .5),
+      rgb(0 0 0 / .148) calc(var(--ov-fade) * .75), transparent var(--ov-fade) calc(100% - var(--ov-fade)),
+      rgb(0 0 0 / .148) calc(100% - var(--ov-fade) * .75), rgb(0 0 0 / .475) calc(100% - var(--ov-fade) * .5),
+      rgb(0 0 0 / .8) calc(100% - var(--ov-fade) * .25), rgb(0 0 0 / .95)) padding-box,
+    url("/static/themes/overseer/noise-grain.png") 0 0 / 256px 256px padding-box,
+    repeating-linear-gradient(rgb(0 0 0 / .18) 0 2.8px, transparent 2.8px 8px) padding-box,
+    var(--ov-plateau);
+  background-clip: padding-box;
+}
+.nm-gauge { --ov-h: 48; }
+.nm-uplink, #data-age { --ov-h: 26; }
+.nm-health .nm-kv b { --ov-h: 22; }
+
+/* ── the header: 64 px of metal; the brand printed, the gauges in the middle, LINK, DATA AGE and REFRESH at the right ── */
+.nm-bar { flex: none; display: flex; align-items: center; height: 64px; margin-bottom: 8px; padding: 0 4px 6px; }
+.nm-brand { flex: none; min-width: 200px; margin-right: 20px; --ink: var(--os-ink-dim); font: var(--os-print-weight) 11px/1 var(--ov-txt);
+  letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; --wear: -210px -20px; }
+.nm-brand-k { display: block; margin-bottom: 6px; color: color-mix(in srgb, var(--ov-print) 92%, transparent); font: var(--os-print-weight) 24px/1 var(--ov-num); letter-spacing: .14em; }
+.nm-gap { flex: 1; display: flex; justify-content: center; gap: 12px; min-width: 0; height: 68px; --os-gap-top: 8px; }
+.nm-gap > span { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 72px; }
+.nm-gap i, .nm-lbl { font: var(--os-print-weight) 11px/1.1 var(--ov-txt); letter-spacing: .08em; white-space: nowrap; }
+.nm-gap > span:nth-child(1) i { --wear: -60px -9px; }
+.nm-gap > span:nth-child(2) i { --wear: -130px -31px; }
+.nm-gap > span:nth-child(3) i { --wear: -300px -14px; }
+/* the one fainter letter of each printed group (DESIGN_NOTES 4; frame/dashboard/demo.css): where it starts, how wide it is and how
+   much of its ink is left. Measured for the English words, so app.js marks a word with data-ov-fade only while it is that word
+   (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES); another word has no numbers, and none */
+[data-ov-fade="usage"] { --fade: 57px; --fade-w: 18px; --fade-ink: .88;
+  mask-image: linear-gradient(90deg, #000 var(--fade), rgb(0 0 0 / var(--fade-ink)) 0 calc(var(--fade) + var(--fade-w)), #000 0); }
+[data-ov-fade="fable-7d"] { --fade: 6px; --fade-w: 7px; --fade-ink: .86; }
+[data-ov-fade="data-age"] { --fade: 38.5px; --fade-w: 7.5px; --fade-ink: .88; }
+[data-ov-fade="data-health"] { --fade: 57px; --fade-w: 5.5px; --fade-ink: .88; }
+[data-ov-fade="sources"] { --fade: 30px; --fade-w: 7px; --fade-ink: .86; }
+@media (forced-colors: active) { [data-ov-fade] { mask-image: none; } }
+.nm-gauge { flex: none; display: flex; align-items: center; justify-content: center; width: 66px; height: 54px; }
+.nm-gauge > svg { display: block; width: 52px; height: 40px; overflow: visible; }
+.ov-g-track, .ov-g-warn, .ov-g-alert { fill: none; stroke-width: 3; }
+.ov-g-track { stroke: var(--border-dim); }
+.ov-g-warn { stroke: var(--warn); }
+.ov-g-alert { stroke: var(--alert); }
+.ov-g-tick { stroke: var(--text-dim); stroke-width: 1.5; }
+.ov-g-zone { stroke: var(--text-bright); stroke-width: 1.5; }
+.ov-g-needle { stroke: var(--text-bright); stroke-width: 2; }
+.ov-g-hub { fill: var(--text-bright); }
+/* the faint trefoil on the face of a gauge whose reading is critical, and only then (DESIGN_NOTES 3.6, 7) */
+.nm-gauge::before { content: none; }
+.nm-gauge[data-sev="critical"]::before {
+  content: ""; left: 22.4px; top: 19.1px; width: 15.3px; height: 15.3px; z-index: -1; background: var(--alert); opacity: .16;
+  -webkit-mask: var(--ov-trefoil) center / contain no-repeat; mask: var(--ov-trefoil) center / contain no-repeat; }
+.nm-bar-r { flex: none; display: flex; align-items: center; margin-left: 20px; white-space: nowrap; }
+.nm-lbl { margin-right: 7px; }
+.nm-lbl[data-lbl="link"] { --wear: -410px -40px; }
+.nm-lbl[data-lbl="age"] { --wear: -95px -44px; }
+* + .nm-lbl, .nm-refresh { margin-left: 14px; }
+.nm-uplink, #data-age { display: flex; align-items: center; height: 32px; padding: 0 8px; white-space: nowrap; color: var(--text); }
+.nm-uplink { min-width: 134px; margin-left: 16px; font: 600 13px/1 var(--ov-txt); letter-spacing: .1em; text-transform: uppercase; }
+#uplink-text { flex: 1; min-width: 0; display: grid; grid-template-columns: max-content minmax(18px, 1fr); align-items: center; }
+#data-age { min-width: 66px; justify-content: flex-end; padding: 0 9px; font: 600 12px/1 var(--ov-num); letter-spacing: 0; text-transform: uppercase; }
+.nm-refresh { font: var(--os-print-weight) 11px/1 var(--ov-txt); letter-spacing: .08em; text-transform: uppercase; }
+/* the lamp sits on the metal at the left of its screen, in the frame's ring */
+.nm-uplink .nm-alive { position: absolute; left: -26.5px; top: 1px; margin: 0; }
+/* lit as every lamp is (DESIGN_NOTES 3.7): ok; warn or alert with the reading's plate; paused the disc with a 2 px gap down its
+   middle, in the colour live would have; not live the stale shapes, 9 px across as the frame's lamp is (the ring; no link: the
+   ring with a bar across its lower half; rate limited: a 1 px ring, its lower half lit). The shape goes by data-status alone:
+   a paused link is "is-down" too, and the page's lost link is data-status "offline" */
+.nm-uplink { --ov-lit: var(--ok); }
+#screen[data-plate="warning"] .nm-uplink { --ov-lit: var(--warn); }
+#screen[data-plate="critical"] .nm-uplink { --ov-lit: var(--alert); }
+.nm-uplink .nm-alive::after { background: var(--ov-lit); }
+.nm-uplink[data-status="paused"] .nm-alive::after { background: linear-gradient(90deg, var(--ov-lit) 0 calc(50% - 1px), transparent 0 calc(50% + 1px), var(--ov-lit) 0); }
+.nm-uplink:is([data-status="stale"], [data-status="offline"], [data-status="rate_limited"], [data-status="no_credentials"], [data-status="loading"]) .nm-alive::after {
+  background: transparent; border: 2px solid var(--stale); }
+.nm-uplink[data-status="offline"] .nm-alive::after { background: linear-gradient(transparent 50%, var(--stale) 50% 80%, transparent 80%); }
+.nm-uplink[data-status="rate_limited"] .nm-alive::after { inset: 7.5px; border-width: 1px; background: linear-gradient(transparent 50%, var(--stale) 50%); }
+/* the thumb beside LIVE, centred in the room the word leaves on its screen (DESIGN_NOTES 7, 14.4): only live with every limit
+   normal; its column reaches over the screen's right padding */
+#screen[data-plate="none"] .nm-uplink[data-status="live"] #uplink-text::after {
+  content: ""; justify-self: center; width: 16px; height: 16px; margin-right: -8px; background: var(--ok);
+  -webkit-mask: var(--ov-thumb) center / 16px 16px no-repeat; mask: var(--ov-thumb) center / 16px 16px no-repeat; }
+
+/* ── the big screen: the tab row and the page (DESIGN_NOTES 12) ── */
+.nm-app { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.nm-nav { flex: none; display: block; }
+.nm-menu { list-style: none; display: flex; justify-content: space-between; align-items: stretch; height: 37px; padding: 0 16px;
+  border-bottom: 1px solid var(--border); }
+.nm-menu::before, .nm-menu::after { content: ""; align-self: center; flex: none; width: 14px; height: 14px; border: 1px solid var(--border); }
+.nm-menu li { display: flex; }
+.nm-menu a { position: relative; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; text-decoration: none;
+  font: 600 12px/1 var(--ov-txt); letter-spacing: .08em; color: var(--text); text-transform: uppercase; white-space: nowrap; }
+.nm-menu a i { font: 500 11px/1 var(--ov-num); font-style: normal; color: var(--text-dim); }
+.nm-menu a:hover { color: var(--text-bright); }
+.nm-menu a.on { color: var(--text-bright); }
+.nm-menu a.on i { color: var(--text-bright); }
+.nm-menu a.on::before, .nm-menu a.on::after { content: ""; position: absolute; top: 6px; bottom: 0; width: 0; }
+.nm-menu a.on::before { left: 0; border-left: 1px solid var(--text-bright); }
+.nm-menu a.on::after { right: 0; border-right: 1px solid var(--text-bright); }
+.nm-menu a:focus-visible { outline-offset: -2px; }
+.nm-main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: auto;
+  padding: 10px 16px 12px; scrollbar-width: thin; scrollbar-color: var(--border-dim) transparent; }
+.nm-main:focus { outline: none; }
+
+/* ── the footer: DATA HEALTH (printed heading, four printed labels over their small screens), then the knob, ACCENT and the
+   five keys. Both sit in .nm-nav and are placed below the big screen, 8 px under it, 58 px tall ── */
+.nm-health, .nm-phos { position: absolute; top: calc(100% + 11px); height: 58px; }
+.nm-health { left: 0; right: 545px; display: flex; align-items: center; gap: 8px; }
+.nm-health > .nm-kick { flex: none; width: 112px; font: var(--os-print-weight) 11px/1.1 var(--ov-txt); letter-spacing: .12em; text-transform: uppercase;
+  --wear: -340px -28px; }
+.nm-health .nm-kv { flex: 1 1 0; min-width: max-content; max-width: 260px; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch;
+  gap: 3px; padding: 0; border: 0; }
+.nm-health .nm-kv span { font: var(--os-print-weight) 11px/1.1 var(--ov-txt); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.nm-health .nm-kv:nth-child(2) span { --wear: -20px -50px; }
+.nm-health .nm-kv:nth-child(3) span { --wear: -160px -5px; }
+.nm-health .nm-kv:nth-child(4) span { --wear: -250px -36px; }
+.nm-health .nm-kv:nth-child(5) span { --wear: -440px -17px; }
+.nm-health .nm-kv b { display: flex; align-items: center; height: 28px; padding: 0 8px; font: 600 13px/1 var(--ov-num);
+  color: var(--text); text-transform: uppercase; white-space: nowrap; }
+.nm-kv b.ok, .nm-kv b.is-down { display: flex; align-items: center; gap: 6px; }
+.nm-health .nm-kv b:is(.ok, .is-down) { display: grid; grid-template-columns: max-content minmax(18px, 1fr); font: 600 13px/1 var(--ov-txt); letter-spacing: .08em; }
+.nm-health .nm-kv b.ok { color: var(--ok); }
+/* the LINK cell's dot becomes the thumb, in the room after LIVE, only while every limit is normal */
+.nm-health .nm-alive { display: none; }
+#screen[data-plate="none"] .nm-health .nm-kv b.ok > .nm-alive {
+  display: block; grid-column: 2; grid-row: 1; justify-self: center; width: 16px; height: 16px; margin-right: -8px; background: var(--ok);
+  -webkit-mask: var(--ov-thumb) center / 16px 16px no-repeat; mask: var(--ov-thumb) center / 16px 16px no-repeat; }
+.nm-phos { right: -3px; width: 534px; padding: 5.5px 0 0 54px; --os-knob-x: 22px; --os-knob-y: 30px; }
+.nm-phos > .nm-kick { height: 12px; margin-bottom: 5px; font: var(--os-print-weight) 11px/1.1 var(--ov-txt); letter-spacing: .12em; text-transform: uppercase;
+  --wear: -380px -52px; }
+.nm-sw { display: flex; gap: 5px; }
+.nm-sw button { font: var(--os-print-weight) 11px/1 var(--ov-txt); letter-spacing: .08em; text-transform: uppercase; }
+.nm-sw button.on { font-weight: 600; }
+/* the knob: its pointer turns to the chosen key, 60 degrees a key from -120; five ticks round the dial in frame_hi, the one it
+   points at in the colour's lit tone, ok (DESIGN_NOTES 4; Rocket's accent is under 3:1 on the metal). The ticks are drawn
+   about the dial's centre, (22, 30) in .nm-phos, which is (-32, 7.5) from the keys' row */
+.nm-phos { --turn: -30deg; }
+.nm-phos:has(.nm-sw button:nth-child(2).on) { --turn: 30deg; }
+.nm-phos:has(.nm-sw button:nth-child(3).on) { --turn: 90deg; }
+.nm-phos:has(.nm-sw button:nth-child(4).on) { --turn: 150deg; }
+.nm-phos:has(.nm-sw button:nth-child(5).on) { --turn: 210deg; }
+.nm-phos::after { content: ""; position: absolute; left: 12.1px; top: 28.6px; width: 9.9px; height: 2.8px; border-radius: 2px; background: var(--ov-print);
+  transform-origin: 100% 50%; transform: rotate(var(--turn)); }
+.nm-sw::before, .nm-sw::after { content: ""; position: absolute; left: -54px; top: -14.5px; width: 44px; height: 44px; pointer-events: none; }
+.nm-sw::before { background: var(--ov-frame-hi); -webkit-mask: var(--ov-ticks) 0 0 / 44px 44px no-repeat; mask: var(--ov-ticks) 0 0 / 44px 44px no-repeat; }
+.nm-sw:has(button.on)::after { background: var(--ok); transform: rotate(calc(var(--turn) - 90deg));
+  -webkit-mask: var(--ov-tick) 0 0 / 44px 44px no-repeat; mask: var(--ov-tick) 0 0 / 44px 44px no-repeat; }
+
+/* ── the page head: the title, a rule to the edge, the sentence (DESIGN_NOTES 7, rules with gaps) ── */
+.nm-head { flex: none; display: flex; align-items: flex-end; gap: 12px; min-width: 0; }
+.nm-head::after { content: ""; order: 2; flex: 1 1 24px; height: 1px; margin-bottom: 4px; background: var(--border-dim); }
+.nm-h1 { order: 0; font: 600 24px/1 var(--ov-num); letter-spacing: .14em; color: var(--text-bright); white-space: nowrap; text-transform: uppercase; }
+.nm-sub { order: 3; min-width: 0; font: 500 12px/1.2 var(--ov-txt); color: var(--text-dim); text-align: right; }
+.nm-msg { flex: none; display: flex; align-items: center; gap: 8px; align-self: flex-start; max-width: 100%; min-height: 20px; padding: 2px 6px;
+  border: solid var(--text-bright); border-width: 0 2px; font: 600 12px/16px var(--ov-txt); letter-spacing: .05em; color: var(--text-bright); text-transform: uppercase; }
+.nm-msg b { font-weight: 700; }
+
+/* ── the Overview: the guide's eight cards, 10 px apart, in three columns; its rows share its height as the figures' 125 / 212
+   / 126 px do at 1200 x 760, and the grid is as tall as theirs there (the window's height less 275 px), so a taller window
+   gives its cards a little more and the rest stays screen (the tall-window cap below) ── */
+.nm-grid { flex: 1 1 0; min-height: 0; max-height: calc(100vh - 275px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(auto, 125fr) minmax(auto, 212fr) minmax(auto, 126fr); gap: 10px; }
+.nm-card { position: relative; min-width: 0; min-height: 0; padding: 8px 10px 9px; border: 1px solid var(--border-dim); background: none; }
+.nm-card.wide { grid-column: span 2; }
+/* an Overview card is at least as tall as what it holds: its row grows, and the page scrolls before anything is cut */
+.nm-grid > .nm-card { min-height: auto; }
+.nm-grid > .nm-card > .nm-card-in > * { flex-shrink: 0; }
+.nm-card-in { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+/* a card head: a 9 x 9 square, 8 px, the title, 8 px, a rule to the meta, 8 px, the meta, 8 px, an end tick 3 x 7 */
+.nm-card-t { display: flex; align-items: center; gap: 8px; min-height: 11px; padding-left: 17px;
+  background: linear-gradient(var(--text-dim), var(--text-dim)) 0 calc(50% - 4px) / 9px 1px no-repeat,
+    linear-gradient(var(--text-dim), var(--text-dim)) 0 calc(50% + 4px) / 9px 1px no-repeat,
+    linear-gradient(var(--text-dim), var(--text-dim)) 0 50% / 1px 9px no-repeat,
+    linear-gradient(var(--text-dim), var(--text-dim)) 8px 50% / 1px 9px no-repeat; }
+.nm-card-t::before { content: ""; order: 1; flex: 1 1 8px; height: 1px; background: var(--border-dim); }
+.nm-card-t::after { content: ""; order: 4; flex: none; width: 3px; height: 7px; background: var(--border-dim); }
+.nm-tag, .nm-ttl { order: 0; font: 600 11px/11px var(--ov-txt); letter-spacing: .1em; color: var(--text-bright); text-transform: uppercase; white-space: nowrap; }
+.nm-meta-t { order: 2; font: 500 11px/11px var(--ov-txt); letter-spacing: .06em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
+.nm-card-t > :is(.nm-seg, .nm-chip, .nm-btn, .nm-pill) { order: 3; }
+.nm-row2 { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; min-height: 0; }
+.nm-row2.is-base { align-items: flex-end; }
+.nm-big { font: 600 40px/.9 var(--ov-num); color: var(--text); white-space: nowrap; }
+.nm-big > small { font-size: 18px; margin-left: 2px; }
+.nm-big.h { font-size: 46px; }
+.nm-big.m { font-size: 30px; }
+.nm-big.s { font-size: 15px; line-height: 1; }
+.nm-facts { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right;
+  font: 500 11px/1.3 var(--ov-txt); letter-spacing: .04em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
+.nm-facts b { font-weight: 600; }
+/* a limit card: the chips at the right (the reset, the time left), the severity plate at their top; the bar with its pace tick
+   under the figure, then the usage line with the pace beside it, then the forecast */
+[data-limit] .nm-facts > span:not(.nm-chip) { display: block; height: 14px; padding: 0 8px; border: 1px solid var(--border);
+  font: 600 11px/12px var(--ov-txt); letter-spacing: .06em; color: var(--text); }
+[data-limit] .nm-facts > span b { font-weight: 600; }
+[data-limit] .nm-facts > .nm-chip { display: none; }
+.nm-remain { display: none; }
+.nm-remain .l { text-transform: uppercase; }
+.nm-grid > [data-limit] > .nm-card-in > .nm-cells { order: 2; height: 12px; margin-top: 2px; }
+.nm-grid > [data-limit] > .nm-card-in > .nm-rail { order: 2; height: 20px; margin: -21px 0 -4px; }
+.nm-grid > [data-limit] > .nm-card-in > .nm-pace { order: 3; }
+.nm-pace { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; font: 500 11px/1.3 var(--ov-txt);
+  color: var(--text); text-transform: uppercase; white-space: nowrap; }
+.nm-pace > span:first-child { min-width: 0; }
+.nm-pace > b { justify-self: end; padding: 0 5px; border: 1px solid var(--border-dim); font: 600 11px/1.25 var(--ov-txt); letter-spacing: .06em; color: var(--text-bright); }
+.nm-pace .fc { grid-column: 1 / -1; font-weight: 500; }
+.nm-pace .fc b { font-weight: 600; }
+/* bars: one solid fill from the left in a 1 px outlined track (no cells, DESIGN_NOTES 3.5) */
+.nm-cells { display: flex; gap: 0; height: 10px; flex: none; border: 1px solid var(--border); background: var(--track); }
+.nm-cells i { flex: 1 1 0; display: block; background: none; }
+.nm-cells i.on { background: var(--accent); }
+.nm-cells i.part { background: linear-gradient(90deg, var(--accent) var(--f, 0%), transparent var(--f, 0%)); }
+.nm-cells.hot i.on { background: var(--alert); }
+.nm-cells.hot i.part { background: linear-gradient(90deg, var(--alert) var(--f, 0%), transparent var(--f, 0%)); }
+.nm-cells.tall { height: 14px; }
+/* the pace tick: 2 px of text_bright at the elapsed share, 3 px over and under the bar (DESIGN_NOTES 3.5) */
+.nm-rail { position: relative; height: 9px; flex: none; }
+.nm-rail::before, .nm-rail i { display: none; }
+.nm-rail b { position: absolute; left: calc(var(--t, 0%) - 1px); top: 0; bottom: 0; width: 2px; background: var(--text-bright); }
+.nm-ratio { display: flex; gap: 0; height: 12px; flex: none; border: 1px solid var(--border); background: var(--track); }
+.nm-ratio i { flex: 1 1 0; display: block; background: none; }
+.nm-ratio i + i { box-shadow: inset 1px 0 var(--border); }
+.nm-ratio i.on { background: var(--accent); }
+.nm-ratio i.part { background: linear-gradient(90deg, var(--accent) var(--f, 0%), transparent var(--f, 0%)); }
+/* severity (DESIGN_NOTES 3.6): a word and a shape besides the colour. The figure in warn or alert, the bar's fill too; the
+   critical bar 14 px in a 3 px double border, its tick 3 px over and 2 under at the card's places */
+.nm-card.is-warn .nm-row2 > .nm-big, .nm-card.is-warn .nm-big-row > .nm-big { color: var(--warn); }
+.nm-card.is-crit .nm-row2 > .nm-big, .nm-card.is-crit .nm-big-row > .nm-big { color: var(--alert); }
+.nm-card.is-warn > .nm-card-in > .nm-cells i.on { background: var(--warn); }
+.nm-card.is-warn > .nm-card-in > .nm-cells i.part { background: linear-gradient(90deg, var(--warn) var(--f, 0%), transparent var(--f, 0%)); }
+.nm-card.is-crit > .nm-card-in > .nm-cells { height: 14px; border: 3px double var(--alert); }
+.nm-card.is-crit > .nm-card-in > .nm-cells i.on { background: var(--alert); }
+.nm-card.is-crit > .nm-card-in > .nm-cells i.part { background: linear-gradient(90deg, var(--alert) var(--f, 0%), transparent var(--f, 0%)); }
+.nm-grid > .nm-card.is-crit > .nm-card-in > .nm-rail { height: 22px; margin-top: -24px; margin-bottom: -4px; }
+/* the plate: the widget's word on warn or alert, in the plate's ink, with its mark (a triangle 6 x 5; the trefoil 10 px).
+   On an Overview limit card it stands at the top of the chips, which make room for it */
+.nm-sev { order: 0; display: inline-flex; align-items: center; gap: 4px; height: 14px; padding: 0 8px 0 5px; font: 700 11px/14px var(--ov-txt);
+  letter-spacing: .06em; color: var(--plate-ink); white-space: nowrap; }
+.nm-card.is-warn .nm-sev { background: var(--warn); }
+.nm-card.is-crit .nm-sev { background: var(--alert); }
+.nm-sev::before { content: ""; flex: none; }
+.nm-card.is-warn .nm-sev::before { width: 0; height: 0; border: solid transparent; border-width: 0 3px 5px; border-bottom-color: var(--plate-ink); }
+.nm-card.is-crit .nm-sev::before { width: 10px; height: 10px; background: var(--plate-ink);
+  -webkit-mask: var(--ov-trefoil) center / contain no-repeat; mask: var(--ov-trefoil) center / contain no-repeat; }
+.nm-sev.nm-sr { display: none; }
+.nm-grid > [data-limit] .nm-sev { position: absolute; right: 0; top: 16px; }
+.nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-row2 > .nm-facts { padding-top: 18px; }
+
+/* the cost card: the money, the plan's multiple between brackets with its words, the months, the notes, today and 7 days under
+   a rule; the daily chart at the right, outlined columns with today filled (DESIGN_NOTES 12) */
+.nm-cost { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; }
+.nm-cost-l { display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; }
+.nm-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.nm-hero > .nm-big.h { font-size: clamp(34px, calc((100cqw) / (.62 * var(--n, 4))), 46px); }
+.nm-plan { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 2px 0 2px; }
+.nm-plan > .nm-big.m { padding: 4px 6px; border: solid var(--text-bright); border-width: 0 2px; font-size: 16px; line-height: 1; color: var(--text-bright); }
+.nm-plan .nm-facts { align-items: flex-start; gap: 0; text-align: left; white-space: normal; font: 600 11px/1.3 var(--ov-txt); letter-spacing: .06em; color: var(--text); }
+.nm-plan .nm-facts > span + span { font-weight: 500; color: var(--text-dim); }
+.nm-tiles { margin-top: auto; display: flex; gap: 22px; padding-top: 6px; border-top: 1px solid var(--border-dim); }
+.nm-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nm-tile small { font: 600 11px/1 var(--ov-txt); letter-spacing: .08em; color: var(--text-dim); text-transform: uppercase; }
+.nm-tile .nm-big { font-size: 20px; line-height: 1; }
+.nm-cost-r { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nm-chart { position: relative; flex: 1; min-height: 104px; display: flex; align-items: flex-end; }
+.nm-chart-host { width: 100%; min-width: 0; }
+.nm-daily { --chart-daily-h: 128; --chart-daily-gutter: 0; }
+.nm-daily .mon-track { fill: none; }
+.nm-pending { width: 100%; align-self: center; padding: 10px; border: 1px dashed var(--border-dim); text-align: center;
+  font: 600 11px/1.5 var(--ov-txt); letter-spacing: .1em; color: var(--text-dim); text-transform: uppercase; }
+/* a note is a sentence, in its own case (the guide's 3.3); the cost card's cell note is a label, in capitals, as drawn */
+.nm-note { font: 500 11px/1.3 var(--ov-txt); letter-spacing: .02em; color: var(--text-dim); }
+.nm-cost-l > .nm-note:not(.nm-disc) { letter-spacing: .04em; text-transform: uppercase; }
+.nm-disc { text-transform: none; letter-spacing: 0; margin-top: 0; }
+.nm-lede { font: 500 12px/1.45 var(--ov-txt); color: var(--text-dim); }
+/* cache and thinking: a label, a 30 px figure, a meter; what caching saved at the foot */
+.nm-kpi { display: flex; flex-direction: column; gap: 3px; }
+.nm-kl { font: 600 11px/1 var(--ov-txt); letter-spacing: .08em; color: var(--text-dim); text-transform: uppercase; }
+.nm-kpi > .nm-cells { margin: 3px 60px 3px 0; }
+.nm-kpi.is-row { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.nm-kpi.is-row .nm-kl { font-weight: 500; color: var(--text); }
+.nm-kpi.is-row .nm-big.s { color: var(--text); }
+/* the model mix and the week's split: a label, the bar, the share; the top model inverted whole, its bar in the plate's ink */
+.nm-mix { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.nm-mrow { display: grid; grid-template-columns: 88px minmax(0, 1fr) 52px; align-items: center; gap: 8px; height: 14px; }
+.nm-mrow .k { font: 600 11px/1 var(--ov-txt); letter-spacing: .06em; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.nm-mrow .v { font: 600 12px/1 var(--ov-num); color: var(--text); text-align: right; white-space: nowrap; }
+.nm-mrow .nm-cells { height: 10px; }
+.nm-card[data-card="models"] .nm-mix > .nm-mrow:first-child { height: 18px; margin: 0 -4px; padding: 2px 4px; background: var(--accent); }
+.nm-card[data-card="models"] .nm-mix > .nm-mrow:first-child :is(.k, .v) { color: var(--plate-ink); }
+.nm-card[data-card="models"] .nm-mix > .nm-mrow:first-child .nm-cells { border-color: var(--plate-ink); background: transparent; }
+.nm-card[data-card="models"] .nm-mix > .nm-mrow:first-child .nm-cells i.on { background: var(--plate-ink); }
+.nm-card[data-card="models"] .nm-mix > .nm-mrow:first-child .nm-cells i.part { background: linear-gradient(90deg, var(--plate-ink) var(--f, 0%), transparent var(--f, 0%)); }
+/* the burn rate: its word a tag in the head, the figure, the rate at the right, the trace in the accent */
+.nm-card[data-card="burn"] .nm-row2 > .nm-facts { gap: 0; font: 500 11px/1.3 var(--ov-txt); color: var(--text-dim); }
+.mon-spark, .mon-stack, .mon-ring, .mon-heat { display: block; }
+.mon-spark { width: 100%; height: 52px; overflow: visible; }
+.mon-stack { width: 100%; height: 14px; }
+.mon-heat { width: 100%; height: auto; }
+
+/* ── the other pages: a 12-column grid ── */
+.nm-pgrid { flex: none; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.nm-pgrid > .nm-card { grid-column: span 6; min-height: 0; }
+.nm-pgrid > .span-3 { grid-column: span 3; }
+.nm-pgrid > .span-4 { grid-column: span 4; }
+.nm-pgrid > .span-5 { grid-column: span 5; }
+.nm-pgrid > .span-6 { grid-column: span 6; }
+.nm-pgrid > .span-7 { grid-column: span 7; }
+.nm-pgrid > .span-8 { grid-column: span 8; }
+.nm-pgrid > .wide, .nm-pgrid > .nm-card.wide { grid-column: 1 / -1; }
+.nm-pgrid .nm-card-in { height: auto; min-height: 100%; gap: 8px; }
+.nm-pgrid .nm-card-t, .nm-grid .nm-card-t:has(> .nm-meta-t), .nm-chart-t { flex-wrap: wrap; row-gap: 2px; }
+.nm-big-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.nm-colstack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.nm-colstack > .nm-card { flex: 1 1 auto; grid-column: auto; }
+
+/* tables: a heading row over a rule, rows under faint rules; today's row inverted */
+.nm-table-wrap { overflow-x: auto; }
+.nm-table { width: 100%; border-collapse: collapse; font: 500 11px/1.2 var(--ov-txt); color: var(--text); }
+.nm-table th { padding: 4px 6px 5px; border-bottom: 1px solid var(--border-dim); text-align: left; font: 600 11px/1.2 var(--ov-txt);
+  letter-spacing: .06em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
+.nm-table td { padding: 6px; border-bottom: 1px solid color-mix(in srgb, var(--border-dim) 45%, transparent); white-space: nowrap; }
+.nm-table th.r, .nm-table td.r { text-align: right; }
+.nm-table td.r, .nm-table td.v { font: 600 11px/1 var(--ov-num); }
+.nm-table td.v { color: var(--text); }
+.nm-table td.lead { font-weight: 600; letter-spacing: .04em; color: var(--text); }
+.nm-table tbody th { padding: 6px; border-bottom: 1px solid color-mix(in srgb, var(--border-dim) 45%, transparent); font: 600 11px/1.2 var(--ov-txt);
+  letter-spacing: .04em; color: var(--text); text-transform: none; }
+.nm-table caption { text-align: left; }
+.nm-table.nm-fixed { table-layout: fixed; }
+.nm-table.nm-fixed .c-rank { width: 30px; }
+.nm-table.nm-fixed .c-folder { width: 24%; }
+.nm-table.nm-fixed .c-num { width: 104px; }
+.nm-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-table td.nm-trunc { max-width: 0; }
+.nm-table tr.is-today :is(td, th) { background: var(--accent); color: var(--plate-ink); }
+.nm-card[data-card="windows"] .nm-table td.lead, .nm-card[data-card="windows"] .nm-table td.nm-closed { text-transform: uppercase; }
+.nm-card[data-card="pipeline"] .nm-kv span, .nm-card[data-card="pipeline"] .nm-kv b:not(.nm-data) { text-transform: uppercase; }
+.nm-card[data-card="guard"] .nm-kv span:not(.nm-data), .nm-card[data-card="guard"] .nm-kv b:not(.nm-data) { text-transform: uppercase; }
+.nm-authors span, .nm-authors b { text-transform: uppercase; }
+.nm-tokens { table-layout: fixed; }
+.nm-tokens tbody th { width: 56%; white-space: normal; }
+.nm-stack { display: flex; height: 14px; gap: 2px; }
+.nm-stack i { display: block; height: 100%; background: var(--accent); }
+.nm-stack i.alt { background: var(--border-dim); }
+.nm-stack i.dim { background: var(--track); }
+.nm-stack-wrap { margin: 4px 0 10px; }
+.nm-legend { display: flex; flex-direction: column; gap: 6px; }
+.nm-legend .nm-mrow { grid-template-columns: 170px minmax(0, 1fr) 64px; }
+.nm-kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+.nm-kv-grid.is-one { grid-template-columns: minmax(0, 1fr); }
+.nm-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--border-dim) 45%, transparent);
+  font: 600 11px/1.2 var(--ov-txt); letter-spacing: .06em; color: var(--text-dim); }
+.nm-kv:last-child { border-bottom: 0; }
+.nm-kv b { font: 600 13px/1.1 var(--ov-num); color: var(--text); text-align: right; }
+/* Limits' facts: labels and status words in capitals, as every label is (guide 3.3); the usage service's own words for a locked
+   limit (app.js marks them .nm-data) keep their case */
+.nm-card[data-limit] .nm-kv span, .nm-card[data-limit] .nm-kv b:not(.nm-data) { text-transform: uppercase; }
+.nm-kv b.nm-data { font-family: var(--ov-txt); font-size: 12px; overflow-wrap: anywhere; }
+.nm-authors { margin-top: 6px; }
+.nm-tier { margin-top: 8px; }
+.nm-mode-k { margin-right: 6px; }
+.nm-pill { display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border: 1px solid var(--border-dim); font: 600 11px/1 var(--ov-txt);
+  letter-spacing: .06em; color: var(--text-bright); text-transform: uppercase; }
+.nm-path { text-transform: none; letter-spacing: .02em; color: var(--text); overflow-wrap: anywhere; }
+.nm-why { white-space: normal; }
+.nm-line, .nm-hbars, .nm-calendar, .nm-matrix { width: 100%; min-width: 0; }
+.nm-line { margin: 2px 0; }
+
+/* chips: an outline for a neutral fact; solid in the tone's colour; a warning or a critical plate in the plate's ink */
+.nm-chip { display: inline-block; height: 14px; padding: 0 8px; border: 1px solid var(--border); font: 600 11px/12px var(--ov-txt); letter-spacing: .06em;
+  color: var(--text); text-transform: uppercase; white-space: nowrap; }
+.nm-chip.solid { background: var(--accent); border-color: var(--accent); color: var(--plate-ink); }
+.nm-chip.is-ok { color: var(--ok); }
+.nm-chip.is-warn { background: var(--warn); border-color: var(--warn); color: var(--plate-ink); font-weight: 700; }
+.nm-chip.is-crit { background: var(--alert); border-color: var(--alert); color: var(--plate-ink); font-weight: 700; }
+.nm-chip[data-tone="neutral"] { color: var(--text-dim); border-color: var(--border-dim); }
+.nm-verdict { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; }
+.nm-story { font: 500 12px/1.45 var(--ov-txt); color: var(--text-dim); }
+.nm-meter { display: flex; flex-direction: column; gap: 6px; }
+.nm-meter .nm-mrow { grid-template-columns: 112px minmax(0, 1fr) 48px; }
+
+/* stat tiles: a figure and its one-line explanation (in the tooltip on hover or focus) */
+.nm-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px 12px; align-content: start; }
+.nm-stats.is-quad { grid-template-columns: repeat(auto-fit, minmax(max(124px, calc((100% - 36px) / 4)), 1fr)); }
+.nm-stat { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 6px 6px; margin: -4px -6px -6px; container-type: inline-size;
+  border: 1px solid transparent; cursor: default; }
+.nm-stat:hover, .nm-stat:focus-visible { border-color: var(--border-dim); outline: none; }
+.nm-stat:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.nm-stat.is-wide { grid-column: 1 / -1; }
+.nm-stat.is-block { display: block; }
+.nm-stat-k { font: 600 11px/1.2 var(--ov-txt); letter-spacing: .08em; color: var(--text-dim); text-transform: uppercase; }
+.nm-stat-v { font: 600 22px/1 var(--ov-num); color: var(--text); overflow-wrap: anywhere; }
+.nm-stat-v.is-big { font-size: 34px; line-height: .95; }
+.nm-stat-v:not(.is-text) { font-size: clamp(13px, calc(100cqw / (.72 * var(--n, 6))), 22px); white-space: nowrap; }
+.nm-stat-v.is-big:not(.is-text) { font-size: clamp(12px, calc(100cqw / (.72 * var(--n, 5))), 34px); }
+.nm-stat-v.is-text { font-size: 18px; line-height: 1.1; }
+.nm-stat-s { font: 500 11px/1.3 var(--ov-txt); color: var(--text-dim); }
+.nm-stat .nm-cells { margin-top: 4px; }
+.nm-stat.is-block .nm-stat-k { margin-bottom: 6px; }
+.nm-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* the one tooltip: a small screen of its own, over the page */
+.nm-tip { position: fixed; z-index: 60; max-width: 340px; padding: 7px 10px; border: 1px solid var(--border); background: var(--bg);
+  box-shadow: 0 0 0 3px var(--ov-bezel); color: var(--text-bright); font: 500 12px/1.45 var(--ov-txt); }
+
+/* toolbar, callouts, errors */
+.nm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 10px; border: 1px solid var(--border-dim); }
+.nm-toolbar-k { font: 600 11px/1 var(--ov-txt); letter-spacing: .1em; color: var(--text-bright); text-transform: uppercase; }
+.nm-toolbar-n { margin-left: auto; font: 500 11px/1.4 var(--ov-txt); color: var(--text-dim); }
+.nm-card-t .nm-seg button { height: 16px; padding: 0 7px; font-size: 10px; line-height: 14px; }
+.nm-callout { padding: 8px 10px; border: solid var(--border-dim); border-width: 0 0 0 2px; font: 500 12px/1.45 var(--ov-txt); color: var(--text-dim); }
+.nm-callout b { color: var(--text-bright); font-weight: 600; margin-right: 4px; }
+.nm-callout.is-warn { border-left-color: var(--warn); }
+.nm-error { padding: 6px 10px; border: solid var(--warn); border-width: 0 2px; font: 600 12px/1.45 var(--ov-txt); color: var(--text-bright); }
+.nm-err { padding: 4px 8px; border: solid var(--warn); border-width: 0 2px; font: 600 11px/1.4 var(--ov-txt); letter-spacing: .04em; color: var(--text-bright); }
+.nm-card.is-real { border-color: var(--border); }
+.nm-card.is-real .nm-ttl { color: var(--text-bright); }
+.nm-card a { color: var(--text-bright); text-underline-offset: 3px; }
+.nm-empty { font: 600 12px/1.5 var(--ov-txt); letter-spacing: .06em; color: var(--text-dim); text-transform: uppercase; }
+.nm-hero-big { font: 600 64px/.9 var(--ov-num); color: var(--text); }
+
+/* History: the odometer and the comparison */
+.nm-odo-row { display: grid; grid-template-columns: minmax(min-content, 1.7fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+.nm-odo-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.nm-odo { display: flex; align-items: center; gap: 3px; font: 600 46px/1 var(--ov-num); color: var(--text); flex-wrap: nowrap; max-width: 100%; }
+/* #122: room for twelve digits, their three group signs and the gaps between them, so the column holds still when the total lands */
+.nm-odo { min-width: calc(12 * .64em + 3 * .3em + 14 * 3px); }
+.nm-od-d { position: relative; display: block; flex: none; width: .64em; height: 1.1em; overflow: hidden; border: 1px solid var(--border-dim); }
+.nm-od-d .strip { display: flex; flex-direction: column; transform: translateY(calc(var(--d, 0) * -1.1em)); }
+.nm-od-d .strip i { display: block; flex: none; height: 1.1em; line-height: 1.1em; text-align: center; font-style: normal; }
+.nm-od-sep { display: block; flex: none; align-self: flex-end; width: .3em; text-align: center; color: var(--text-dim); }
+@media (max-width: 1100px) {
+  .nm-odo-row:has(.nm-od-d:nth-child(13 of .nm-od-d)) { grid-template-columns: minmax(0, 1fr); }
+  .nm-odo-row:has(.nm-od-d:nth-child(13 of .nm-od-d)) > .nm-compare { border-left: 0; padding-left: 0; }
+}
+.nm-odo-facts { display: flex; flex-wrap: wrap; gap: 6px 20px; font: 600 11px/1.3 var(--ov-txt); letter-spacing: .08em; color: var(--text-dim); text-transform: uppercase; }
+.nm-odo-facts b { font: 600 15px/1 var(--ov-num); color: var(--text); margin-right: 3px; }
+.nm-compare { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-left: 24px; border-left: 1px solid var(--border-dim); }
+.nm-cmp-body { display: flex; flex-direction: column; gap: 6px; }
+.nm-cmp-n { font: 600 40px/.95 var(--ov-num); color: var(--text); overflow-wrap: anywhere; }
+.nm-cmp-u { font: 600 12px/1.3 var(--ov-txt); letter-spacing: .1em; color: var(--text-bright); text-transform: uppercase; }
+.nm-cmp-t { font: 500 12px/1.45 var(--ov-txt); color: var(--text-dim); }
+.nm-dots { display: flex; gap: 8px; }
+.nm-dots button { width: 12px; height: 12px; padding: 0; cursor: pointer; background: transparent; border: 1px solid var(--border-dim); }
+.nm-dots button:hover { border-color: var(--text); }
+.nm-dots button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+
+/* ── controls: segments and buttons are outlined on the screen, the chosen one a lit plate (the History figure's segments) ── */
+.nm-seg { display: inline-flex; gap: 4px; }
+.nm-seg button, .nm-btn { height: 24px; padding: 0 10px; cursor: pointer; background: transparent; color: var(--text); border: 1px solid var(--border-dim);
+  font: 600 11px/1 var(--ov-txt); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.nm-seg button:hover, .nm-btn:hover { border-color: var(--text); color: var(--text-bright); }
+.nm-seg button.on { background: var(--accent); border-color: var(--accent); color: var(--plate-ink); }
+.nm-btn.solid { background: var(--accent); border-color: var(--accent); color: var(--plate-ink); }
+.nm-btn.solid:hover { background: var(--text-bright); border-color: var(--text-bright); color: var(--plate-ink); }
+.nm-btn:disabled, .nm-btn[aria-disabled="true"], .nm-seg button:disabled { opacity: .5; cursor: default; }
+.nm-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* a status line is a status word's line: in capitals, as the chips are (the guide's 3.3) */
+.nm-status { min-height: 14px; font: 500 11px/1.4 var(--ov-txt); letter-spacing: .04em; color: var(--text-dim); text-transform: uppercase; }
+/* an error is said in the screen's bright words and marked by a rule in warn: small words in warn fall under 4.5:1 on two
+   screens (DESIGN_NOTES 3.6), so warn is the mark, as .nm-err's and .nm-error's rules are */
+.nm-status.is-err { color: var(--text-bright); }
+.nm-status.is-err:not(:empty) { padding-left: 8px; border-left: 2px solid var(--warn); }
+.nm-set { display: flex; flex-direction: column; gap: 0; }
+.nm-row-set { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-dim) 45%, transparent); }
+.nm-row-set:last-child { border-bottom: 0; }
+.nm-row-set .t { font: 600 12px/1.2 var(--ov-txt); letter-spacing: .06em; color: var(--text); text-transform: uppercase; }
+.nm-row-set .d { display: block; margin-top: 3px; font: 500 11px/1.4 var(--ov-txt); color: var(--text-dim); }
+.nm-row-set.is-stack { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.nm-row-set.is-stack > .nm-quiet { justify-content: flex-start; }
+.nm-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.nm-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.nm-toggle .box { position: relative; flex: none; width: 40px; height: 18px; border: 1px solid var(--border-dim); background: var(--track); }
+.nm-toggle .box::after { content: ""; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; background: var(--border-dim); }
+.nm-toggle input:checked + .box { border-color: var(--border); }
+.nm-toggle input:checked + .box::after { left: 25px; background: var(--accent); }
+.nm-toggle input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nm-toggle .lbl { min-width: 26px; font: 600 11px/1 var(--ov-txt); letter-spacing: .08em; color: var(--text-dim); }
+.nm-toggle input:checked ~ .lbl { color: var(--text); }
+.nm-toggle .lbl { text-transform: uppercase; }
+.nm-select, .nm-input { height: 26px; min-width: 150px; padding: 0 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border-dim);
+  font: 600 12px/1 var(--ov-txt); letter-spacing: .04em; }
+.nm-select option { background: var(--bg); color: var(--text); }
+.nm-input { width: 110px; min-width: 0; text-align: right; font: 600 14px/1 var(--ov-num); }
+.nm-select:focus-visible, .nm-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nm-input[aria-invalid="true"], .nm-select[aria-invalid="true"] { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
+.nm-input:disabled, .nm-select:disabled { opacity: .5; cursor: default; }
+.nm-toggle input:disabled ~ .box, .nm-toggle input:disabled ~ .lbl { opacity: .5; }
+.nm-set > .nm-err { margin: 4px 0 8px; }
+.nm-levels { display: flex; flex-direction: column; gap: 8px; }
+.nm-chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 26px; align-items: center; }
+.nm-tchip { display: inline-flex; align-items: stretch; border: 1px solid var(--border-dim); }
+.nm-tchip b { padding: 3px 8px 2px; font: 600 14px/18px var(--ov-num); color: var(--text); }
+.nm-tchip button { width: 24px; cursor: pointer; background: transparent; color: var(--text-dim); border: 0; border-left: 1px solid var(--border-dim); font: 600 14px/1 var(--ov-txt); }
+.nm-tchip button:hover:not(:disabled) { background: var(--accent); color: var(--plate-ink); }
+.nm-tchip button:disabled { cursor: default; opacity: .5; }
+.nm-addlevel { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.nm-addlevel .nm-input { width: 90px; }
+.nm-quiet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.nm-quiet-to { font: 600 11px/1 var(--ov-txt); letter-spacing: .08em; color: var(--text-dim); text-transform: uppercase; }
+/* quiet hours: the field is as wide as the time the locale writes into it needs, never under 150 px */
+.nm-input.is-time { width: auto; min-width: 150px; padding: 0 6px 0 10px; font-size: 14px; text-align: center; color-scheme: dark; }
+/* Settings' status line stays in view while it shows (#123): a bar pinned to the foot of the page, an opaque band */
+.nm-main { --pin-b: 12px; }
+#set-status:not(:empty) { position: sticky; bottom: calc(-1 * var(--pin-b)); flex: none; margin: -6px 0 calc(-1 * var(--pin-b)); padding: 6px 0 var(--pin-b);
+  background: var(--screen-plateau); box-shadow: 0 -1px 0 var(--border-dim); }
+.nm-main:has(> #set-status:not(:empty)) { scroll-padding-bottom: calc(var(--pin-h, 0px) + 8px); }
+/* the theme picker: a card a theme, its swatches */
+.nm-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nm-theme { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; text-align: left; cursor: pointer; background: transparent;
+  border: 1px solid var(--border-dim); color: var(--text); }
+.nm-theme:hover { border-color: var(--text); }
+.nm-theme[aria-pressed="true"] { border-color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--text-bright); }
+.nm-theme b { font: 600 12px/1.2 var(--ov-num); letter-spacing: .08em; text-transform: uppercase; }
+.nm-theme small { font: 500 11px/1.35 var(--ov-txt); color: var(--text-dim); }
+.nm-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.nm-swatches i { display: block; height: 10px; border: 1px solid var(--border-dim); }
+.nm-variants { display: flex; flex-wrap: wrap; gap: 6px; }
+.nm-links { display: flex; flex-direction: column; gap: 6px; }
+.nm-links a { font: 600 12px/1.3 var(--ov-txt); letter-spacing: .04em; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-dim);
+  text-underline-offset: 3px; cursor: pointer; }
+.nm-links a:hover { color: var(--text-bright); }
+.nm-supp { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; list-style: none; }
+.nm-supp li { font: 500 12px/1.5 var(--ov-txt); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nm-supp li.nm-none { text-transform: uppercase; }
+
+/* the boot: Overseer's is #81's; until then the overlay is never shown */
+.nm-boot { display: none; position: absolute; inset: 0; z-index: 70; }
+.nm-boot.is-on { display: none; }
+#boot-text { text-transform: uppercase; }
+.nm-boot-cur { display: inline-block; width: .55em; height: .9em; background: var(--text); }
+
+/* ── placeholders: a card whose numbers have not arrived keeps its shape; a figure is a dark block until it lands ── */
+[data-pending]:is(.nm-big, .nm-stat-v, .nm-stat-s, .nm-kv b, .nm-facts > span, .nm-pace > span, .nm-pace > b, .nm-pace > .fc, .nm-story,
+  .nm-cmp-n, .nm-cmp-u, .nm-cmp-t, .nm-note, .nm-empty, .nm-meta-t, .nm-chip, .nm-odo-facts b, .nm-toolbar-n) { background: var(--track); color: transparent;
+  width: fit-content; max-width: 100%; }
+.nm-mrow .v[data-pending] { background: var(--track); color: transparent; justify-self: end; }
+.nm-facts > [data-pending] { margin-left: auto; }
+.nm-table td[data-pending] { background: linear-gradient(var(--track), var(--track)) left center / 70% 10px no-repeat; color: transparent; }
+.nm-table td.r[data-pending] { background-position: right center; background-size: 55% 10px; }
+.nm-odo[data-pending] { opacity: .55; }
+.nm-odo-facts b[data-pending] { display: inline-block; min-width: 6ch; }
+.nm-odo-facts > span:last-child b[data-pending] { min-width: 3ch; }
+/* the numbers on screen are being refreshed and it is taking a while: the card's outline brightens */
+.nm-card[data-updating] { border-color: var(--text); }
+
+/* ── the update banner: a bracketed plate across the top of the page; a running update (#58, #114) under its line ── */
+.nm-update { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px 10px;
+  border: solid var(--text-bright); border-width: 0 2px; }
+.nm-update-t { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; font: 500 11px/1.4 var(--ov-txt); color: var(--text-dim); }
+.nm-update-t b { font: 600 12px/1.3 var(--ov-txt); letter-spacing: .06em; color: var(--text-bright); text-transform: uppercase; }
+.nm-update .nm-actions { justify-content: flex-end; }
+.nm-update > .nm-status { flex: 1 0 100%; min-height: 0; }
+.nm-update > .nm-status:empty { display: none; }
+.nm-update > .nm-uprog { flex: 1 0 100%; margin-top: 0; }
+/* the update's steps (#58): done a settled plate, now the outlined chip, next dimmed as a disabled control is; a stall the warn
+   plate, a failure the alert plate with the warning mark before its word, so the two differ by more than their fill. The bar
+   holds still: a stall turns it warn, a failure alert (.hot) */
+.nm-uprog { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.nm-uprog .nm-verdict { flex-wrap: wrap; padding-bottom: 0; }
+.nm-uprog .nm-chip[data-step="done"] { background: var(--track); border-color: var(--border-dim); color: var(--text); }
+.nm-uprog .nm-chip[data-step="now"] { border-color: var(--text-bright); color: var(--text-bright); }
+.nm-uprog .nm-chip[data-step="next"] { border-color: var(--border-dim); color: var(--text-dim); opacity: .5; }
+.nm-uprog .nm-chip.is-crit::before { content: "\26A0\FE0E "; }
+.nm-uprog .nm-story:empty { min-height: 1lh; }
+.nm-uprog.is-warn .nm-cells i.on { background: var(--warn); }
+.nm-uprog.is-warn .nm-cells i.part { background: linear-gradient(90deg, var(--warn) var(--f, 0%), transparent var(--f, 0%)); }
+
+/* the language prompt (#115): a small screen over the page; its buttons grow to two lines */
+.nm-trial { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--ov-inside) 80%, transparent); }
+.nm-trial-box { width: min(560px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px;
+  background: var(--screen-plateau); border: 1px solid var(--border); box-shadow: 0 0 0 3px var(--ov-bezel); }
+.nm-trial-t { margin: 0; font: 600 12px/1.3 var(--ov-txt); letter-spacing: .08em; color: var(--text-bright); text-transform: uppercase; }
+.nm-trial-d { margin: 4px 0 0; font: 500 11px/1.4 var(--ov-txt); color: var(--text-dim); }
+.nm-trial-half + .nm-trial-half { padding-top: 10px; border-top: 1px solid var(--border-dim); }
+.nm-trial-half + .nm-trial-half .nm-trial-t { font-size: 11px; color: var(--text); }
+.nm-trial-half + .nm-trial-half .nm-trial-d { font-size: 10px; }
+.nm-trial-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.nm-trial-actions .nm-btn > span { display: block; }
+.nm-trial-actions .nm-btn > span + span { font-size: 10px; line-height: 1.2; }
+.nm-trial-actions .nm-btn { height: auto; min-height: 24px; padding-block: 4px; white-space: normal; }
+
+/* the sign-in help: the bracketed message grown into a panel, for a missing or an expired sign-in */
+.nm-help { flex-direction: column; align-items: flex-start; align-self: stretch; gap: 6px; padding: 8px 12px; font: 500 12px/1.45 var(--ov-txt);
+  letter-spacing: 0; text-transform: none; color: var(--text); }
+.nm-help > b { margin: 0; font: 600 12px/1.3 var(--ov-txt); letter-spacing: .06em; text-transform: uppercase; color: var(--text-bright); }
+.nm-help p, .nm-help ol { max-width: 90ch; }
+.nm-help ol { padding-left: 2.1em; }
+.nm-help li { padding-left: 2px; margin: 3px 0; }
+.nm-help li::marker { color: var(--text-bright); font-weight: 600; }
+.nm-help code { padding: 1px 4px; border: 1px solid var(--border-dim); color: var(--text-bright); font: 500 12px/1.45 var(--ov-num); }
+.nm-cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 2px; }
+.nm-cmd code { padding: 3px 8px; }
+.nm-help .nm-status { min-height: 0; color: var(--text-bright); }
+/* while the readings are old the message is in the stale grey between its brackets, and does not fade (DESIGN_NOTES 12) */
+.nm-screen.is-stale .nm-main > .nm-msg { border-color: var(--stale); }
+.nm-screen.is-stale .nm-main > .nm-msg > b { color: var(--stale); }
+
+/* ── charts (charts.js sets the colours through classes and the --chart-* variables above): the History figure's grammar ── */
+.mon-t { font-family: var(--ov-txt); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
+.mon-cell, .mon-pip, .mon-track, .mon-mark, .mon-mark-2, .mon-hot { shape-rendering: crispEdges; }
+.mon-cell.mon-l1 { fill: color-mix(in srgb, var(--accent) 30%, var(--track)); fill-opacity: 1; }
+.mon-cell.mon-l2 { fill: color-mix(in srgb, var(--accent) 55%, var(--track)); fill-opacity: 1; }
+.mon-cell.mon-l3 { fill: color-mix(in srgb, var(--accent) 78%, var(--track)); fill-opacity: 1; }
+.mon-cell.mon-l4 { fill: var(--accent); fill-opacity: 1; }
+.nm-daily .mon-mark { fill: none; stroke: var(--accent); stroke-width: 1; }
+.nm-daily .mon-hot { fill: var(--accent); }
+.mon-now { stroke: var(--text-bright); stroke-width: 1; stroke-dasharray: 3 3; }
+.mon-line { stroke-width: 1.5; }
+.mon-ring-focus { stroke-width: 1; }
+
+/* ── what is not live (DESIGN_NOTES 3.7, 12): only what the usage service said goes grey, and there all of it does: the gauges,
+   the LINK and DATA AGE screens, the health cells LINK and UPDATED (their contents laid at .75), the limit cards, the week's
+   split and the credits (faded to --ov-fade-card, on the live main screen). What the PC counted keeps its colours. Paused keeps
+   every colour. ── */
+.nm-screen.is-stale :is(.nm-gauge, .nm-uplink, #data-age, .nm-health .nm-kv:nth-child(-n+3) b),
+.nm-screen.is-stale .nm-main :is([data-card^="limit-"], [data-limit], [data-card="surfaces"], [data-card="credits"]) {
+  --text: var(--stale); --text-bright: var(--stale); --text-dim: var(--stale); --accent: var(--stale); --ok: var(--stale);
+  --border: var(--stale); --border-dim: color-mix(in srgb, var(--stale) 55%, #000); --warn: var(--stale); --alert: var(--stale);
+  --track: color-mix(in srgb, var(--stale) 12%, #000);
+  /* the charts' colours too: .nm-screen set them from the live colours, and a custom property is inherited as it was worked out
+     there, so they are pointed at the grey again here (as Starbase's stale cards do) */
+  --chart-mark: var(--stale); --chart-mark-2: var(--stale); --chart-hot: var(--stale); --chart-line: var(--stale);
+  --chart-text: var(--stale); --chart-text-strong: var(--stale); --chart-limit: var(--stale);
+  --chart-track: var(--track); --chart-grid: var(--border-dim); }
+.nm-screen.is-stale :is(.nm-gauge, .nm-uplink, #data-age, .nm-health .nm-kv:nth-child(-n+3) b) { --ov-plateau: var(--ov-stale-plateau); --ov-hue: var(--stale); }
+.nm-screen.is-stale .nm-gauge > svg, .nm-screen.is-stale #uplink-text { opacity: var(--ov-fade-old); }
+.nm-screen.is-stale :is(#data-age, .nm-health .nm-kv:nth-child(-n+3) b) { color: color-mix(in srgb, var(--stale) 75%, transparent); }
+.nm-screen.is-stale .nm-main :is([data-card^="limit-"], [data-limit], [data-card="surfaces"], [data-card="credits"]) { opacity: var(--ov-fade-card); }
+
+/* ── short windows: the default window is about 741 px tall inside its frame; the page's padding and gaps tighten there ── */
+@media (max-height: 759px) {
+  .nm-main { padding-top: 8px; padding-bottom: 10px; gap: 6px; }
+  .nm-main { --pin-b: 10px; }
+  .nm-grid { max-height: none; }
+}
+/* a tall window does not hand its extra height to the Overview's cards: the grid stops growing, the rest stays screen. From
+   1100 px wide as in every look, and in this one from 1001 px, where its three columns start */
+@media (min-width: 1100px) {
+  .nm-grid { max-height: 640px; }
+}
+@media (min-width: 1001px) and (max-width: 1100px) {
+  .nm-grid { max-height: 640px; }
+}
+/* under 915 px tall the grid is as tall as the figures' (the window less 275 px), which is under the cap */
+@media (min-width: 1001px) and (min-height: 760px) and (max-height: 915px) {
+  .nm-grid { max-height: calc(100vh - 275px); }
+}
+
+/* ── narrow windows ── */
+@media (max-width: 1200px) {
+  .nm-pgrid > .span-3, .nm-pgrid > .span-4 { grid-column: span 6; }
+  .nm-pgrid > .span-5, .nm-pgrid > .span-7, .nm-pgrid > .span-8 { grid-column: 1 / -1; }
+}
+@media (max-width: 1119px) {
+  .nm-health > .nm-kick { width: min-content; min-width: 52px; max-width: 112px; margin-top: -14px; white-space: normal; }
+  .nm-health .nm-kv b { padding: 0 6px; font-size: 12px; }
+  /* a printed label longer than its screen wraps over it (two lines fit the footer); the cells keep their values' widths */
+  .nm-health .nm-kv { min-width: min-content; }
+  .nm-health .nm-kv span { white-space: normal; }
+  .nm-menu a { padding: 0 8px; }
+}
+@media (max-width: 1100px) {
+  .nm-gap { gap: 0; }
+}
+@media (max-width: 1000px) {
+  /* the gauges and the DATA HEALTH screens give way; the header's LINK and DATA AGE, the knob and the keys stay */
+  .nm-gap, .nm-health { display: none; }
+  .nm-bar-r { margin-left: auto; }
+  .nm-menu { padding: 0 10px; }
+  .nm-menu a i { display: none; }
+  .nm-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; max-height: none; }
+  .nm-card.wide { grid-column: auto; }
+  .nm-cost { grid-template-columns: minmax(0, 1fr); flex: none; }
+  .nm-pgrid, .nm-themes, .nm-kv-grid { grid-template-columns: minmax(0, 1fr); }
+  .nm-pgrid > * { grid-column: 1 / -1 !important; }
+  .nm-head { flex-wrap: wrap; }
+  .nm-sub { text-align: left; }
+  .nm-odo-row { grid-template-columns: minmax(0, 1fr); }
+  .nm-compare { border-left: 0; padding-left: 0; }
+}
+@media (max-width: 800px) {
+  .nm-brand { min-width: 0; margin-right: 12px; font-size: 10px; letter-spacing: .08em; }
+  .nm-brand-k { font-size: 18px; letter-spacing: .08em; }
+  .nm-uplink { min-width: 118px; }
+  .nm-menu { padding: 0 4px; }
+  .nm-menu::before, .nm-menu::after { display: none; }
+  .nm-menu a { padding: 0 6px; letter-spacing: .04em; }
+}
+@media (max-width: 720px) {
+  .nm-menu a { padding: 0 4px; font-size: 11px; }
+}
+
+/* reduced motion: nothing here moves, and nothing may */
+html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[data-reduce-motion="1"] *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Outside English (#98, owner question 1): part 4 of this sheet, a page whose language is not English. As the owner decided on #98, a line longer than its room wraps and its box grows;
+   nothing shrinks and nothing is cut. Each rule holds only on a page whose language is not English, so English keeps its
+   one-line layout. */
+:root:not(:lang(en)) .nm-card-t { flex-wrap: wrap; row-gap: 2px; }
+:root:not(:lang(en)) :is(.nm-tag, .nm-ttl, .nm-meta-t) { white-space: normal; overflow-wrap: break-word; }
+:root:not(:lang(en)) :is(.nm-pace, .nm-pace > *) { white-space: normal; overflow-wrap: anywhere; }
+/* a nav tab too long for its row wraps, and its tab grows with its two lines; the link's words wrap on their screen */
+:root:not(:lang(en)) .nm-menu a { height: auto; min-height: 36px; white-space: normal; }
+:root:not(:lang(en)) .nm-uplink { white-space: normal; }
+/* DATA HEALTH's printed labels wrap over their screens at every width (two lines fit the footer), so the cells keep only their
+   values' widths. A cell that still finds no room before the knob gives way as a whole, the last first (as the gauges and the
+   health screens give way in a small window): the row wraps, and its second line lies below the window, under the case. A
+   cell is as tall as the row, so the first line stands where the one line did */
+:root:not(:lang(en)) .nm-health { flex-wrap: wrap; align-content: flex-start; row-gap: 40px; }
+:root:not(:lang(en)) .nm-health .nm-kv { min-width: min-content; height: 58px; justify-content: center; }
+:root:not(:lang(en)) .nm-health .nm-kv span { white-space: normal; }
+:root:not(:lang(en)) .nm-pace { grid-template-columns: minmax(0, 1fr); }
+:root:not(:lang(en)) .nm-pace > b { justify-self: start; }
+:root:not(:lang(en)) .nm-row2 > .nm-facts { min-width: 0; max-width: 60%; white-space: normal; overflow-wrap: break-word; }
+:root:not(:lang(en)) [data-limit] .nm-facts > span:not(.nm-chip) { height: auto; min-height: 14px; }
+:root:not(:lang(en)) .nm-row2 > .nm-facts b { white-space: nowrap; }
+:root:not(:lang(en)) .nm-tiles { display: flex; flex-wrap: wrap; row-gap: 8px; }
+:root:not(:lang(en)) .nm-tile { flex: 1 1 0; min-width: min-content; }
+:root:not(:lang(en)) .nm-sub { white-space: normal; }
+:root:not(:lang(en)) :is(.nm-callout, .nm-error) { overflow-wrap: break-word; }
+:root:not(:lang(en)) .nm-table thead th { white-space: normal; overflow-wrap: break-word; }
+:root:not(:lang(en)) .nm-card[data-card="windows"] .nm-table td.lead { white-space: normal; overflow-wrap: break-word; }
+:root:not(:lang(en)) :is(.nm-cmp-t, .nm-cmp-u) { overflow-wrap: break-word; }
+:root:not(:lang(en)) .nm-card:is([data-card="threads"], [data-card="haiku"]) .nm-stat:not(.is-wide) .nm-stat-s { min-height: 2lh; }
+:root:not(:lang(en)) :is(.nm-row-set .d, .nm-lede, .nm-disc) { overflow-wrap: break-word; }
+:root:not(:lang(en)) .nm-theme small { overflow-wrap: break-word; }
+:root:not(:lang(en)) .nm-help :is(p, ol) { max-width: min(90ch, 100%); overflow-wrap: break-word; }
+:root:not(:lang(en)) .nm-meter { display: grid; grid-template-columns: fit-content(50%) minmax(96px, 1fr) 48px; gap: 6px 8px; }
+:root:not(:lang(en)) .nm-meter .nm-mrow { grid-column: 1 / -1; grid-template-columns: subgrid; height: auto; min-height: 14px; }
+:root:not(:lang(en)) .nm-meter .nm-mrow .k { min-width: 112px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.2; }
+:root:not(:lang(en)) .nm-mrow .k { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.15; }
+:root:not(:lang(en)) .nm-mrow { height: auto; min-height: 14px; }
+@media (min-width: 1001px) {
+  :root:not(:lang(en)) .nm-grid > .nm-card { min-height: auto; }
+}
+:root:lang(tr) .nm-odo-facts b[data-pending] { min-width: calc(6ch + .12em); }

@@ -231,6 +231,8 @@ def webui(tmp_path: Path) -> Path:
     (root / "themes" / "nostromo.css").write_text("body{}", encoding="utf-8")
     (root / "fonts" / "vt323.ttf").write_bytes(b"\x00\x01\x00\x00fake")
     (root / "fonts" / "OFL.txt").write_text("licence", encoding="utf-8")
+    (root / "themes" / "overseer" / "parts").mkdir(parents=True)
+    (root / "themes" / "overseer" / "parts" / "plate.webp").write_bytes(b"RIFF\x04\x00\x00\x00WEBPfake")
     (tmp_path / "secret.txt").write_text("outside the webui", encoding="utf-8")
     return root
 
@@ -1092,6 +1094,7 @@ def test_a_server_that_never_started_still_stops_the_trials_timers(webui: Path, 
     ("/static/themes/nostromo.css", "text/css"),
     ("/static/fonts/vt323.ttf", "font/ttf"),
     ("/static/fonts/OFL.txt", "text/plain"),
+    ("/static/themes/overseer/parts/plate.webp", "image/webp"),     # #80: Overseer's frame is WebP parts
 ])
 def test_static_files_get_the_right_content_type(make_server: Any, path: str, ctype: str) -> None:
     server, _ = make_server()
@@ -1099,6 +1102,14 @@ def test_static_files_get_the_right_content_type(make_server: Any, path: str, ct
     assert status == 200
     assert headers["content-type"].startswith(ctype)
     assert body
+
+
+def test_the_overseer_frames_parts_are_served_as_webp_from_the_webui() -> None:
+    """#80: the dashboard's case is WebP parts under webui/themes/overseer/parts, which the sheet names by /static/ paths; the
+    server sends them as image/webp (with nosniff, a part sent as anything else would not draw), as the real webui has them."""
+    assert server_mod._CONTENT_TYPES[".webp"] == "image/webp"
+    parts = sorted((server_mod.default_webui_dir() / "themes" / "overseer" / "parts").glob("*.webp"))
+    assert len(parts) == 115 and all(part.read_bytes()[8:12] == b"WEBP" for part in parts)
 
 
 def test_fonts_are_cached_but_webui_files_revalidate(make_server: Any) -> None:
