@@ -158,8 +158,8 @@ def floating_boxes(theme_id: str, variant: Any, scale: float, model: WidgetModel
     """Pixel boxes of a floating frame the guard may change: the header, the rows it holds on and, on the Gates card
     while the status is live, the footer line. A pixel of slack on every side. A Starbase look names its own
     (tests/starbase_looks.py). Overseer says the guard in its band, at the foot of the main screen, and a hold also lights
-    the lamp under it (alert, dimmed) and the PEAK gauge's faint trefoil, a held row being critical (DESIGN_NOTES.md 3.8): the
-    band comes first, then the rows, then the lamp and the PEAK screen."""
+    the lamp under it (alert, dimmed), a held row being critical (DESIGN_NOTES.md 3.8); the PEAK screen shows no severity
+    (#131), so a hold leaves it as it was: the band comes first, then the rows, then the lamp."""
     dx = dy = 0
     drawn_by = starbase_looks.drawn_by(theme_id, variant.id)
     if drawn_by == "starbase":
@@ -169,7 +169,7 @@ def floating_boxes(theme_id: str, variant: Any, scale: float, model: WidgetModel
         top = 59 + (height - 126 - 45 * len(model.rows))                   # under the message, if any
         found = [(0, height - 64, 300, height - 31)]
         found += [(0, top + 45 * i - 1, 300, top + 45 * (i + 1)) for i in rows]
-        found += [(140, height - 20, 160, height - 6), (172, 10, 288, 40)]
+        found.append((140, height - 20, 160, height - 6))
     elif drawn_by == "nostromo":
         w, found = nostromo.FLOAT_W, [(0, 0, nostromo.FLOAT_W, 22)]
         found += [(0, nostromo.ROW_TOP + nostromo.ROW_PITCH * i - 5, w, nostromo.ROW_TOP + nostromo.ROW_PITCH * (i + 1) - 3)

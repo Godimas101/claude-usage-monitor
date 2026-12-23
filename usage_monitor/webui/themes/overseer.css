@@ -779,11 +779,6 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
    overseer.motion.css's */
 .ov-g-needle { stroke: var(--text-bright); stroke-width: 2; transform-origin: 32px 28px; transform: rotate(var(--ov-a)); }
 .ov-g-hub { fill: var(--text-bright); }
-/* the faint trefoil on the face of a gauge whose reading is critical, and only then (DESIGN_NOTES 3.6, 7) */
-.nm-gauge::before { content: none; }
-.nm-gauge[data-sev="critical"]::before {
-  content: ""; left: 22.4px; top: 19.1px; width: 15.3px; height: 15.3px; z-index: -1; background: var(--alert); opacity: .16;
-  -webkit-mask: var(--ov-trefoil) center / contain no-repeat; mask: var(--ov-trefoil) center / contain no-repeat; }
 .nm-bar-r { flex: none; display: flex; align-items: center; margin-left: 20px; white-space: nowrap; }
 .nm-lbl { margin-right: 7px; }
 .nm-lbl[data-lbl="link"] { --wear: -410px -40px; }

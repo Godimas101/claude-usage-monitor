@@ -9943,18 +9943,17 @@ def test_overseers_header_parts_are_written_only_in_its_look() -> None:
 
 def test_overseers_marks_are_the_designs() -> None:
     """#80: the trefoil (critical and nothing else) and the thumb (every limit normal) are the design's own shapes (marks.py),
-    drawn as masks in the look's colours; the trefoil stands only on a critical gauge and a critical plate, the thumb only
-    beside LIVE with every limit normal (DESIGN_NOTES 3.6, 7)."""
+    drawn as masks in the look's colours; the trefoil stands only on a critical limit card's plate, never on a gauge's face
+    (Chris, 2026-12-23, #131), and the thumb only beside LIVE with every limit normal (DESIGN_NOTES 3.6, 7)."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("overseer_marks", OVERSEER_DESIGN / "marks.py")
     marks = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(marks)
     css = THEME_CSS["overseer"]
     assert marks.svg_path(marks.trefoil_polys(12, 12, 11.5)) in css and marks.svg_path(marks.thumb_polys(0, 0, 24)) in css
-    uses = re.findall(r"([^{}\n]+)\{[^}]*var\(--ov-(trefoil|thumb)\)", strip_comments(css))
-    assert {mark for _, mark in uses} == {"trefoil", "thumb"}
-    for selector, mark in uses:
-        assert ("critical" in selector or "is-crit" in selector) if mark == "trefoil" else '[data-plate="none"]' in selector, selector
+    uses = {mark: [selectors for selectors, body in sheet_rules(css) if f"var(--ov-{mark})" in body] for mark in ("trefoil", "thumb")}
+    assert uses["trefoil"] == [[".nm-card.is-crit .nm-sev::before"]], uses["trefoil"]     # the plate is its one use in the sheet
+    assert uses["thumb"] and all('[data-plate="none"]' in selector for selectors in uses["thumb"] for selector in selectors), uses
 
 
 # What Overseer's sheet draws, asked of a cascade (tests/css_cascade.py) as a browser works it out, in the states the page puts
@@ -10157,6 +10156,23 @@ def test_overseers_screens_each_fade_over_their_own_height() -> None:
         opening = ov_screen() + [css_node("div.ov-boot.is-on"), css_node("div.ov-b-lip"), css_node("div.ov-b-scr")]
         assert sheet.declared(opening, len(opening) - 1).get("--ov-fade") == "calc(var(--ov-h, 26) * .11px)"
         assert len(ov_layers(sheet, opening)) == 6 and ov_layers(sheet, opening)[-1] == plateau
+
+
+def test_overseers_gauges_bear_no_mark_and_the_plate_keeps_its_trefoil() -> None:
+    """#131 (Chris, 2026-12-23), asked of the cascade: a header gauge's face bears no mark of its reading, as the widget's PEAK
+    gauge bears none. Whatever severity app.js gives a gauge (data-sev), live or paused, its ::before has no content, so no box
+    is drawn there. A critical limit card's plate keeps its trefoil, 10 px in the plate's ink, held or not."""
+    sheet = ov_sheet(root_vars={**OV_VARS, "--plate-ink": "INK"})
+    for status in OV_LIVE:
+        for sev in ("", "warning", "critical"):
+            gauge = ov_screens(status)["gauge"][:-1] + [css_node("b.nm-gauge", **({"data_sev": sev} if sev else {}))]
+            assert sheet.value(gauge, "content", "::before") in (None, "none"), (status, sev)
+    for held in (False, True):
+        plate = held_title("overseer", "en", held) + [css_node("span.nm-sev")]
+        mark = sheet.declared(plate, len(plate) - 1, "::before")
+        assert (sheet.value(plate, "content", "::before"), mark.get("width"), mark.get("height")) == ('""', "10px", "10px"), held
+        assert sheet.value(plate, "background", "::before") == "INK", held
+        assert mark.get("mask") == mark.get("-webkit-mask") == "var(--ov-trefoil) center / contain no-repeat", held
 
 
 OV_STATUS_WORDS = {"live": "LIVE", "paused": "PAUSED", "stale": "STALE", "offline": "NO LINK", "rate_limited": "WAIT",

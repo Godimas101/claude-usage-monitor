@@ -302,23 +302,30 @@ def _polygons(draw: Any) -> list[tuple[int, tuple[int, ...]]]:
     return seen
 
 
-def _trefoils(state: str, variant: str = "pip") -> tuple[int, int]:
-    """(the trefoils on plates, the faint ones on the gauge) a widget draws."""
-    ink, alert = look.palette_of(THEME, THEME.variant(variant)).plate_ink, rgb("alert", variant)
-    drawn = _polygons(lambda: widget(state, variant))
-    return (sum(1 for count, color in drawn if count == 4 and color == tuple(ink)),
-            sum(1 for count, color in drawn if count == 4 and color[:3] == alert and color[3] == 41))
+def _trefoils(state: Any, variant: str = "pip", surface: str = "widget") -> tuple[int, int]:
+    """(the trefoils on plates, in the plates' ink; every other trefoil, in any colour) a widget or a hover card draws. The
+    trefoil is the one shape a surface draws as four (its disc and its three blades)."""
+    ink = tuple(look.palette_of(THEME, THEME.variant(variant)).plate_ink)
+    drawn = _polygons(lambda: widget(state, variant) if surface == "widget" else card(state, variant))
+    trefoils = [color for count, color in drawn if count == 4]
+    on_plates = sum(1 for color in trefoils if color == ink)
+    return on_plates, len(trefoils) - on_plates
 
 
 @pytest.mark.parametrize("variant", VARIANTS)
 def test_the_trefoil_means_critical_and_nothing_else(variant: str) -> None:
-    """It stands on a critical or a cap plate, and faint on the PEAK gauge only while a reading is critical and live (Chris,
-    2026-12-18). Never in warning, never on an old reading."""
-    assert _trefoils("critical", variant) == (1, 1)
-    assert _trefoils("guard_hold_session", variant) == (1, 1)
+    """It stands on a critical or a cap plate and nowhere else: never in warning, and never on the PEAK gauge's face, in any
+    state or model the kit's rules are asked on (Chris, 2026-12-23, #131: the gauge's faint one came off; the plates and the
+    lamp say critical). The widget's plate and the hover card's keep theirs, paused too."""
+    assert _trefoils("critical", variant) == (1, 0)
+    assert _trefoils("guard_hold_session", variant) == (1, 0)
     assert _trefoils("warning", variant) == (0, 0)
-    for state in ("normal3", "paused3", "stale3", "offline3", "rate_limited3", "guard_armed", "no_credentials", "loading"):
-        assert _trefoils(state, variant)[1] == 0, state
+    assert _trefoils("critical", variant, "card") == _trefoils("guard_hold_session", variant, "card") == (1, 0)
+    swept = _swept(_kit())
+    assert _trefoils(swept["paused_critical"], variant) == _trefoils(swept["paused_critical"], variant, "card") == (1, 0)
+    for name, shown in swept.items():
+        for surface in ("widget", "card"):
+            assert _trefoils(shown, variant, surface)[1] == 0, (name, surface)
 
 
 def test_a_severity_is_a_colour_a_word_and_a_shape() -> None:
@@ -1037,9 +1044,10 @@ def _changed(a: Image.Image, b: Image.Image) -> int:
 def test_a_severity_is_a_shape_as_well_as_a_colour(variant: str) -> None:
     """3.6: always a word and a shape besides the colour. With one colour for ok, warn and alert and no words at all, normal,
     warning and critical still differ by 50 px or more on the widget, the hover card and the strip at 48 and 30 px (the plates
-    and their marks, the slot's thumb or plate, the critical bar's double border, the faint trefoil). The tray has no word and no
-    mark for warning: Chris kept warning on the tray by colour alone (14.2, answer 4), so there the two are one picture, and only
-    critical's rim (11) tells it, by max(8, size² / 32) px at least, as tests/test_skin_states.py counts them."""
+    and their marks, the slot's thumb or plate, the critical bar's double border; the PEAK gauge marks none, #131). The tray
+    has no word and no mark for warning: Chris kept warning on the tray by colour alone (14.2, answer 4), so there the two are
+    one picture, and only critical's rim (11) tells it, by max(8, size² / 32) px at least, as tests/test_skin_states.py counts
+    them."""
     one = _one_colour(variant)
     shown = [_levels(level) for level in ("normal", "warning", "critical")]
     draws = {"widget": lambda each: SKIN.render_floating(each, THEME, one, 1.0),

@@ -350,10 +350,10 @@ def _stroke(p0: Point, p1: Point, width: float) -> list[Point]:
     return [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]
 
 
-def gauge(board: Board, x: float, y: float, width: float, height: float, tones: Tones, value: float | None, ghost: bool,
-          pal: Palette) -> None:
+def gauge(board: Board, x: float, y: float, width: float, height: float, tones: Tones, value: float | None) -> None:
     """The needle gauge in a box (scaled to fit and centred, as an SVG's viewBox is): the track arc, the warning and critical
-    arcs, the faint trefoil when critical, the ticks, the needle and its hub. No reading, no needle."""
+    arcs, the ticks, the needle and its hub. No reading, no needle. Its face marks no severity: the plates and the lamp say it
+    (Chris, 2026-12-23)."""
     s = min(width / GAUGE_BOX[0], height / GAUGE_BOX[1])
     ox, oy = x + (width - GAUGE_BOX[0] * s) / 2, y + (height - GAUGE_BOX[1] * s) / 2
 
@@ -363,9 +363,6 @@ def gauge(board: Board, x: float, y: float, width: float, height: float, tones: 
     board.polygon(put(_arc(-135, 135, GAUGE_R, 3)), tones.border_dim)
     board.polygon(put(_arc(_angle(70), _angle(90), GAUGE_R, 3)), tones.warn)
     board.polygon(put(_arc(_angle(90), _angle(100), GAUGE_R, 3)), tones.alert)
-    if ghost:
-        faint = (*pal.alert[:3], math.floor(255 * 0.16 + 0.5))
-        board.polygons([put(shape) for shape in _placed(trefoil(), 22.6, 18.6, 18.8)], faint)
     for percent in (0, 25, 50, 75, 100):
         board.polygon(put(_stroke(_at(cx, cy, GAUGE_R - 7, _angle(percent)), _at(cx, cy, GAUGE_R - 4, _angle(percent)), 1.5)),
                       tones.text_dim)
@@ -673,8 +670,7 @@ def _peak(board: Board, ask: Ask) -> None:
     """The small screen: the needle gauge and the highest reading (8)."""
     says = ask.says
     tones = Tones.of(ask.pal, says.view.old, ask.hover)
-    ghost = says.worst == SEVERITY_CRITICAL and not says.view.old       # the trefoil means critical and nothing else
-    gauge(board, 178, 13, 34, 24, tones, says.peak_percent, ghost, ask.pal)
+    gauge(board, 178, 13, 34, 24, tones, says.peak_percent)
     text, type_ = board.fit(288 - 6 - 216, (says.peak,), (PEAK, PEAK.at(tracking=0.0)))
     board.text(text, 216, _baseline(board, 10 + (30 - 11) / 2, 11, type_), type_, tones.text_bright)
 

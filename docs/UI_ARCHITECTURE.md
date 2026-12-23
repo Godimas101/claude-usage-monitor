@@ -343,7 +343,7 @@ lands just past each whole minute of the countdown (`tick_delay_ms`).
 | Night City strip | nothing | the HOLD chip in the status tag |
 | Gates floating | a bare shield in the dim tone, left of the status pill | the shield in a capsule tinted with the alert colour; while the status is LIVE the footer reads "Guard holding · Resumes 6:26 PM (in 2h 14m)" (another status keeps its own footer); a "Cap 95%" badge after each held row's name |
 | Gates strip | nothing | a small filled shield in the alert colour above the lamp |
-| Overseer floating | GUARD over ARMED in the band's third cell, in PLAN's place | the cell says HOLD and the time left on an alert plate (HOLD alone where the countdown has no room); a held row is critical, with a "CAP 95%" plate and a cap tick across its bar; the lamp lights alert at half its opacity, and the PEAK gauge carries the faint trefoil |
+| Overseer floating | GUARD over ARMED in the band's third cell, in PLAN's place | the cell says HOLD and the time left on an alert plate (HOLD alone where the countdown has no room); a held row is critical, with a "CAP 95%" plate and a cap tick across its bar; the lamp lights alert at half its opacity |
 | Hover card | "Guard armed: session 95%, weekly 90%" | "Guard holding: weekly 91% (cap 90%). Resumes Fri 7:12 PM (in 2d 3h)." |
 
 Each skin words the hover card in its own voice: Nostromo in capitals, Night City as "GUARD // HOLDING:", Gates as an
