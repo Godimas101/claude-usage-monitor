@@ -2720,10 +2720,10 @@ Republic fade in over 150 ms. Placeholders hold still, in the variant's `track`.
 the part each variant lights brightens (Federation's header bar, Empire's red band, Republic's outer outline, Dominion's
 spine and inner rail).
 
-Its opening (`ST` in `starbase.js`; `.sb-boot`, `.sb-b-*` and `sbx-*` in the sheet): the header's gauge glyph flies in over
+Its opening (`ST` in `starbase.js`; `.sb-boot`, `.sb-b-*` and `sbx-*` in the sheet): the app's gauge glyph flies in over
 a starfield, glows, stretches into a streak and snaps away in one flash (1240 to 1400 ms); the hand-over at 1560 ms, a 300 ms
-fade, gone at 1900. What flies is the page's own glyph (`.nm-brand svg`, cloned as Gates clones it), so the opening and the
-header never differ: one copy in `accent` and a lit copy in `text_bright` that fades in as it glows. A variant changes only
+fade, gone at 1900. What flies is the page's own glyph (`.nm-brand svg`, cloned as Gates clones it, so it never drifts from the
+markup; Starbase's header hides it in every variant, so the opening is the only place it shows): one copy in `accent` and a lit copy in `text_bright` that fades in as it glows. A variant changes only
 its colours.
 A skip takes the streak and the flash away first, so it never sets off a flash, and each part's own style is where its
 animation ends, so reduced motion cutting the animations leaves only still stars. The curtain is painted in `surface`, so
