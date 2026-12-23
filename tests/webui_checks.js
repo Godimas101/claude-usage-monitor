@@ -4516,6 +4516,51 @@ async function refreshStale() {
   };
   R.held = { live: guarded("live", "holding"), paused: guarded("paused", "holding"), stale: guarded("stale", "holding"),
     lost: guarded("lost", "holding"), armed: guarded("live", "armed"), other: guarded("live", "holding", "OPUS WEEKLY") };
+  // #130: the LINK lamp at half while the guard holds (DESIGN_NOTES 3.8), the hold read as the limit cards read it (heldOf):
+  // #uplink carries data-held, which the sheet reads, while the guard holds on a limit of the reading, live or paused (the week,
+  // and a second scoped limit no gauge shows, as much as the session); never while the readings are old (every status that is
+  // not live or paused, and the page's lost link), armed, off or with no guard block, or on a hold on a limit the reading does
+  // not have (no card is held then). One page, step by step, so that a hold that ends, or a link that goes, is seen to take it
+  // away and a hold that comes back to bring it again; then the look's leaving, a hold in every other look, and the return.
+  // Each step: [#uplink's data-status, its data-held (null for none), #screen's data-plate]
+  {
+    const pg = load();
+    const hh = header(pg);
+    lookAs(pg, "overseer", "boy");
+    const holding = (name, label) => ({ state: "holding", over: [{ name, label, percent: 13, cap: 10, resets_at: null }],
+      resume_at: null, policy: { enabled: true, session_cap: 10, weekly_cap: 10, scoped_cap: 10 } });
+    const SESSION = holding("session", "session");
+    const OFF = { state: "off", over: [], resume_at: null, policy: { enabled: false } };
+    const WITH_OPUS = HELD_NORMAL.concat([limit("weekly_scoped", 13, "normal", OPUS)]);
+    const lampAt = (code, guard, limits) => {
+      const P = pg.api;
+      Object.assign(P.S, { data: null, stats: {}, settings: {}, linkOk: code === "lost" ? false : null });
+      P.S.data = { state: Object.assign(stateOf(code === "lost" ? "live" : code, usageOf(limits || HELD_NORMAL)),
+        guard === null ? {} : { guard }), model_names: {} };
+      P.renderChrome();
+      return [hh.els.uplink.getAttribute("data-status"), hh.els.uplink.getAttribute("data-held"), hh.screen.getAttribute("data-plate")];
+    };
+    const STEPS = [
+      ["held", "live", SESSION], ["armed", "live", guardBlock("armed")], ["again", "live", SESSION], ["off", "live", OFF],
+      ["again2", "live", SESSION], ["none", "live", null], ["paused", "paused", SESSION], ["pausedArmed", "paused", guardBlock("armed")],
+      ["pausedAgain", "paused", SESSION], ["stale", "stale", SESSION], ["back", "live", SESSION], ["offline", "offline", SESSION],
+      ["back2", "live", SESSION], ["rate_limited", "rate_limited", SESSION], ["back3", "live", SESSION],
+      ["no_credentials", "no_credentials", SESSION], ["back4", "live", SESSION], ["loading", "loading", SESSION],
+      ["back5", "live", SESSION], ["lost", "lost", SESSION], ["back6", "live", SESSION],
+      ["weekly", "live", holding("weekly", "weekly")], ["scoped", "live", holding("WEEKLY_SCOPED", "Opus weekly"), WITH_OPUS],
+      ["other", "live", holding("OPUS WEEKLY", "OPUS WEEKLY")], ["last", "live", SESSION],
+    ];
+    const L = { steps: {}, looks: {} };
+    for (const [name, code, guard, limits] of STEPS) {
+      L.steps[name] = lampAt(code, guard, limits);
+    }
+    for (const [theme, variant] of [["nostromo", "amber"], ["night_city", "blackwall"], ["gates", "blue-dark"], ["starbase", "federation"],
+      ["starbase", "empire"], ["starbase", "republic"], ["starbase", "dominion"], ["overseer", "pip"]]) {
+      lookAs(pg, theme, variant);
+      L.looks[theme === "starbase" ? variant : theme] = lampAt("live", SESSION);
+    }
+    R.lamp = L;
+  }
   // the fainter letter's marks in English: the brand's word, DATA AGE, the Fable gauge's caption, DATA HEALTH and SOURCES
   const marks = (pg, hh) => ({ made: hh.made.map((el) => [el.className, el.textContent, el.getAttribute("data-ov-fade")]),
     captions: [...hh.part(".nm-gap").innerHTML.matchAll(/<i[^>]*?(?: data-ov-fade="([^"]*)")?>([^<]*)<\/i>/g)].map((m) => [m[2], m[1] || ""]),

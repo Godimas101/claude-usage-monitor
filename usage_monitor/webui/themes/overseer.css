@@ -17,8 +17,8 @@
    app.js writes what the shared markup lacks while the look is Overseer (renderOverseerHead): the brand's big word
    (b.nm-brand-k), the three gauges (div.nm-gap > span > b.nm-gauge + i; the gauge's --ov-a is its needle's turn, #127), LINK
    and DATA AGE printed on the metal (span.nm-lbl), #screen[data-plate] (the reading's worst severity plate while it is live or
-   paused: none, warning, critical), a limit card's severity plate (span.nm-sev) and a percent's sign (.nm-big > small). Motion
-   and the opening are overseer.motion.css's and overseer.js's (#81). */
+   paused: none, warning, critical), #uplink[data-held] (the usage guard holds on a limit, #130), a limit card's severity plate
+   (span.nm-sev) and a percent's sign (.nm-big > small). Motion and the opening are overseer.motion.css's and overseer.js's (#81). */
 
 /* ── 1. faces, the case's greys, aliases ─────────────────────────────────────────────────────────────────────────────── */
 @font-face { font-family: "Azeret Mono"; src: url("/static/fonts/azeretmono/AzeretMono-wght.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
@@ -804,6 +804,10 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   background: transparent; border: 2px solid var(--stale); }
 .nm-uplink[data-status="offline"] .nm-alive::after { background: linear-gradient(transparent 50%, var(--stale) 50% 80%, transparent 80%); }
 .nm-uplink[data-status="rate_limited"] .nm-alive::after { inset: 7.5px; border-width: 1px; background: linear-gradient(transparent 50%, var(--stale) 50%); }
+/* the guard's hold (DESIGN_NOTES 3.8, #130): a live or paused lamp keeps its shape and colour at half its opacity, as the
+   widget's, the hover card's and the strip's do (the skin's look.HELD). app.js puts data-held on #uplink while the guard holds
+   on a limit, read as the limit cards read it (heldOf); a lamp that is not live keeps its stale look whatever it carries */
+.nm-uplink[data-held]:is([data-status="live"], [data-status="paused"]) .nm-alive::after { opacity: .5; }
 /* the thumb beside LIVE, centred in the room the word leaves on its screen (DESIGN_NOTES 7, 14.4): only live with every limit
    normal; its column reaches over the screen's right padding */
 #screen[data-plate="none"] .nm-uplink[data-status="live"] #uplink-text::after {

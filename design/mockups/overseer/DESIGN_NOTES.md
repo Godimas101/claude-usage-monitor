@@ -223,12 +223,16 @@ Overview to it.
   critical whatever its severity; its word is the cap, `☢ CAP 95%`, on the `alert` plate, and a 2 px `alert` tick with a 1 px `plate_ink`
   edge stands across its bar at the cap. The hover card says which limits and when it resumes, in two lines; GUARD HOLDING in `alert`.
 - **The hover card** marks every watched bar at its cap while the link is up.
-- **Every lamp** (the strip's, the widget's and the hover card's) marks a hold by keeping its colour at half its opacity: a held row
-  is critical, so the lamp lights in `alert` (3.7), dimmed to 0.5. No bar and no word on the strip: a bar across the lamp made no sense
-  on the metal, and a word would make the strip wider (Chris, 2026-12-18, 14.3). Only a live or paused lamp dims (the gate that lights
-  it in its plate's colour, `lamp_tone`): with the link down the band still says HOLD, but the lamp keeps its stale look (3.7). The held
-  yellow paints `#887b07` over the lamp's dark hole, 4.41:1, over the 3:1 floor for graphics. `check.py` holds every lamp's opacity:
-  half for a live or paused lamp whose reading's guard holds, full for every other.
+- **Every lamp** (the strip's, the widget's, the hover card's and the dashboard's LINK lamp) marks a hold by keeping its colour at half
+  its opacity: a held row is critical, so the lamp lights in `alert` (3.7), dimmed to 0.5. No bar and no word on the strip: a bar across
+  the lamp made no sense on the metal, and a word would make the strip wider (Chris, 2026-12-18, 14.3). Only a live or paused lamp dims
+  (the gate that lights it in its plate's colour, `lamp_tone`): with the link down the band still says HOLD, but the lamp keeps its
+  stale look (3.7). The held yellow paints `#887b07` over the lamp's dark hole, 4.41:1, over the 3:1 floor for graphics. `check.py`
+  holds every lamp's opacity: half for a live or paused lamp whose reading's guard holds, full for every other.
+- **The dashboard's LINK lamp** reads the hold as the dashboard's limit cards do (#128, `app.js` `heldOf`): the page has the guard's
+  block, not the widgets' model, so the lamp dims while the guard holds on a limit of the reading that is live or paused, and never
+  on old numbers. It stayed at full from #80 until #130: Chris asked for every lamp to match (14.3), and on 2026-12-22 for this one
+  in v2.4. No figure draws the dashboard in a hold, so `tests/test_webui.py` holds this lamp, the sheet's half and the page's mark.
 - **While the link is down** no row is raised: its numbers are old. The band still says HOLD.
 
 ### 3.9 Words
@@ -741,7 +745,7 @@ the strip's (14.5). What his answers did not settle is still his to keep or chan
    After the review the slot is one box, 48 x 16 in English, the same in every state (10.2).
 3. **The hover card** (9): the guide only proposed it. Rows with the exact percent and a pace line, the guard's lines, the pace legend and the band.
 4. **Where the guard shows** (3.8): the band's third cell on the widget, a plate in the hold; the CAP plate and the cap tick on a held row; every
-   live lamp (strip, widget, hover card) dimmed to half its opacity (14.3; at first a bar across the strip's lamp). The guide put GUARD in the hover card's title; the title is printed metal here, so the word went onto the screen.
+   live lamp (strip, widget, hover card, and the dashboard's LINK lamp since #130) dimmed to half its opacity (14.3; at first a bar across the strip's lamp). The guide put GUARD in the hover card's title; the title is printed metal here, so the word went onto the screen.
 5. **Words** for sign-in refused and no link, which the guide did not have (3.7). The rest are the guide's 6.2.
 6. **Not live turns every screen grey** (3.4, 3.7): the guide drew only stale; offline, rate limited, no sign-in and loading follow it. Paused keeps its colours.
    After the review the grey screen's contents also fade, to 0.75.

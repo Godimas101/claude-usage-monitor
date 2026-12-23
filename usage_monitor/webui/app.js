@@ -50,7 +50,9 @@
  *             span.nm-lbl[data-lbl=link|age] before #uplink and #data-age (LINK and DATA AGE, printed; #data-age then holds
  *             the age alone); #uplink-text and the health box's link row say the widget's status word; #screen carries
  *             data-plate (none, warning, critical: the worst severity plate of every limit, while the readings are live or
- *             paused; a limit the usage guard holds on counts as critical, #128, and so does its gauge's data-sev). A printed
+ *             paused; a limit the usage guard holds on counts as critical, #128, and so does its gauge's data-sev); #uplink
+ *             carries data-held while the guard holds on a limit as the limit cards read it (heldOf, never on old readings),
+ *             and the sheet lays a live or paused lamp at half its opacity then (#130). A printed
  *             word that is one demo.css measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries data-ov-fade, its
  *             one fainter letter. None of it in any other look.
  *             The colour switch is .nm-phos > #phos-label (its word) + #variants.nm-sw > button[data-accent] (.on and
@@ -8365,8 +8367,10 @@
    * the age alone: ageLine). #screen carries data-plate, the worst severity plate of every limit (not only the three the gauges
    * show) while the readings are live or paused ("warning", "critical"; "none" when every limit is normal), so the LINK lamp
    * lights in that plate's colour and the thumb stands beside LIVE only when every limit is normal (DESIGN_NOTES 3.7, kit.py
-   * plate_of); none while they are old. Before the first reading the row holds three empty gauges, so it does not move when
-   * the reading comes.
+   * plate_of); none while they are old. #uplink carries data-held while the usage guard holds on a limit, read as the limit
+   * cards read it (heldOf, so never while the readings are old), and the sheet lays a live or paused lamp at half its opacity
+   * then, as the widget's, the hover card's and the strip's lamps are on a hold (DESIGN_NOTES 3.8, #130). Before the first
+   * reading the row holds three empty gauges, so it does not move when the reading comes.
    * A needle turns to a new reading (#127): it is drawn upright and the sheet turns it by its gauge's --ov-a (overseerTurn).
    * The row is written again only when its shape changes, the markup less data-sev, --ov-a and .fx-rise (a needle that comes
    * or goes, a caption, its fainter letter, a gauge more or less), and a rewritten row stands every needle at its reading. A
@@ -8457,6 +8461,9 @@
       if (screen && screen.getAttribute("data-plate") !== null) {
         screen.removeAttribute("data-plate");
       }
+      if (up && up.getAttribute("data-held") !== null) {
+        up.removeAttribute("data-held");
+      }
       return;
     }
     if (!made.length) {
@@ -8524,6 +8531,15 @@
       screen.setAttribute("data-plate", plate);
     } else if (screen && screen.getAttribute("data-plate") !== null) {
       screen.removeAttribute("data-plate");
+    }
+    // the guard's hold lays the lamp at half its opacity, as it does every other lamp (DESIGN_NOTES 3.8, #130): read as the limit
+    // cards read it, a limit of the reading the guard holds on (heldOf: never while the readings are old, so the stale shapes
+    // keep their full look); the lamp's shape and colour are the sheet's, from data-status and the plate above
+    var held = limits().some(function (limit) { return heldOf(limit) !== null; });
+    if (held && up.getAttribute("data-held") === null) {
+      up.setAttribute("data-held", "");
+    } else if (!held && up.getAttribute("data-held") !== null) {
+      up.removeAttribute("data-held");
     }
   }
 

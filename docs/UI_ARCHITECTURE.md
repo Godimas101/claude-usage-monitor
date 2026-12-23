@@ -376,12 +376,13 @@ Nostromo's outlined CAP 95% and Gates' alert Cap 95% badge with the language's o
 no cap, as on their widgets), Night City's chip CAP 95, a bare number, or HOLD, in its critical chip's place (the chip's CSS
 word gives way, and the screen-reader word `sevWord` writes for it is left out: the cap says it); Starbase's and Overseer's
 sheets hide `.nm-cap`. Gates' widget raises no row while paused (its `_dim`); the page keeps the one rule. Overseer's LINK
-lamp on the page keeps its full brightness during a hold, where the widgets' lamps dim to half; #130 is to dim it too,
-reading the hold with `heldOf`, as the cards do. Nothing else of the card changes: its figure, chips and facts (the API's
-severity among them), the Overview's hazard band, Starbase's header mark, and no cap mark on its bars (the widgets' and
-hover cards' alone). `tests/test_webui.py` holds the page to the skins on every state a widget can be asked about
-(`tests/held_cards.py`, drawn by `tests/held_cards_checks.js`), and the two that only the page is told (its own lost link, a
-status the monitor never sends) to the card drawn with no guard block.
+lamp on the page reads the hold the same way (#130): while `heldOf` finds a limit of the reading the guard holds on,
+`#uplink` carries `data-held`, and the sheet lays a live or paused lamp at half its opacity, as the widgets' lamps are on a
+hold; old readings hold no card, so a lamp that is not live keeps its stale look. Nothing else of the card changes: its
+figure, chips and facts (the API's severity among them), the Overview's hazard band, Starbase's header mark, and no cap
+mark on its bars (the widgets' and hover cards' alone). `tests/test_webui.py` holds the page to the skins on every state a
+widget can be asked about (`tests/held_cards.py`, drawn by `tests/held_cards_checks.js`), and the two that only the page is
+told (its own lost link, a status the monitor never sends) to the card drawn with no guard block.
 
 Sign-in copy. `WidgetModel.stale_reason` says why the user must act (`expired`, `refused`, `no_login`), and
 `stale_message` is its neutral wording ("LOGIN EXPIRED - USE CLAUDE CODE", `widget.stale.*` in the model's language
@@ -1991,18 +1992,20 @@ status word (`OVERSEER_WORDS`, `widget.overseer.*`; the page's lost link is the 
 `data-plate` (none, warning, critical), the worst severity of every limit while the readings are live or paused (a limit
 the usage guard holds on is critical there, and so is its gauge, #128), which
 lights the lamp in that plate's colour and lets the thumb stand beside LIVE only when every limit is normal; the lamp's
-shape follows `#uplink[data-status]` alone (a paused link is `is-down` too). A printed word that is one of the five
-`frame/dashboard/demo.css` measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries `data-ov-fade`, its one
+shape follows `#uplink[data-status]` alone (a paused link is `is-down` too). `#uplink` carries `data-held` while the usage
+guard holds on a limit as the limit cards read it (`heldOf`, #128: never on old readings), and the sheet lays a live or
+paused lamp at half its opacity then, as every lamp is on a hold (#130; DESIGN_NOTES 3.8). A printed word that is one of
+the five `frame/dashboard/demo.css` measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries `data-ov-fade`, its one
 fainter letter, whatever the page's language, and no other word does: the sheet may hold no `:lang()` rule before its
 Outside English block. Limit cards take Starbase's severity plate (`span.nm-sev`, the widget's word; on a card the usage
 guard holds on, the cap it reached, `widget.overseer.cap.tag`, or HOLD: #128) and the percent sign
 as `.nm-big > small`; the colour keys carry the colours' names in full, as Nostromo's do. The look's leaving takes the
-header's parts and the plate away; the other sheets hide the classes. `tests/test_webui.py` holds the hooks by driving
-`renderChrome` (`webui_checks.js`, `overseerHooks`: its gauges' row makes its gauges from the markup it is given and counts
-its writes, so the turns in place and the rewrites are held, #127, and `playEnterIfDue` for the rise) and what the sheet draws
-in each state through a small cascade (`tests/css_cascade.py`): the lamp in every link state, the stale cards' chart colours,
-the health screens, the error line's contrast, Limits' capitals, the tall-window cap and each screen's texture (#133);
-`tests/test_motion.py` asks the same cascade for the needle's turn and rise.
+header's parts, the plate and `data-held` away; the other sheets hide the classes. `tests/test_webui.py` holds the hooks by
+driving `renderChrome` (`webui_checks.js`, `overseerHooks`: its gauges' row makes its gauges from the markup it is given and
+counts its writes, so the turns in place and the rewrites are held, #127, and `playEnterIfDue` for the rise) and what the
+sheet draws in each state through a small cascade (`tests/css_cascade.py`): the lamp in every link state and at half on a
+hold (#130), the stale cards' chart colours, the health screens, the error line's contrast, Limits' capitals, the
+tall-window cap and each screen's texture (#133); `tests/test_motion.py` asks the same cascade for the needle's turn and rise.
 
 **Overseer's screens (#133).** Every screen wears `overseer.css`'s seeded texture (DESIGN_NOTES 6: recipe T3, a fade to
 black over 0.11 of the screen's height). The small screens (the gauges, LINK, DATA AGE, the DATA HEALTH cells) and the

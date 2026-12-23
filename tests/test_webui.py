@@ -9977,13 +9977,19 @@ def ov_screen(status: str = "live", plate: str | None = None, variant: str = "pi
             css_node("div#screen.nm-screen" + ("" if status in OV_LIVE else ".is-stale"), **({"data_plate": plate} if plate else {}))]
 
 
-def ov_lamp(sheet: css_cascade.Sheet, status: str, plate: str | None = None) -> dict[str, str | None]:
-    """The LINK lamp (#uplink-dot's ::after) in a link state: #uplink as renderChrome marks it (data-status, and is-down while
-    the link is not live: paused too), the dot is-off then."""
+def ov_lamp_path(status: str, plate: str | None = None, held: bool = False) -> list[css_cascade.Node]:
+    """The LINK lamp's element (#uplink-dot) in a link state: #uplink as renderChrome marks it (data-status, and is-down while
+    the link is not live: paused too), the dot is-off then; and data-held while the usage guard holds on a limit (#130, as
+    renderOverseerHead marks it)."""
     down = "" if status == "live" else ".is-down"
-    path = ov_screen(status, plate) + [css_node("div.nm-content"), css_node("header.nm-bar"), css_node("div.nm-bar-r"),
-                                       css_node("span#uplink.nm-uplink" + down, data_status=status),
+    return ov_screen(status, plate) + [css_node("div.nm-content"), css_node("header.nm-bar"), css_node("div.nm-bar-r"),
+                                       css_node("span#uplink.nm-uplink" + down, data_status=status, **({"data_held": ""} if held else {})),
                                        css_node("i#uplink-dot.nm-alive" + (".is-off" if down else ""))]
+
+
+def ov_lamp(sheet: css_cascade.Sheet, status: str, plate: str | None = None, held: bool = False) -> dict[str, str | None]:
+    """The LINK lamp (#uplink-dot's ::after) in a link state, its shape and colour (ov_lamp_path)."""
+    path = ov_lamp_path(status, plate, held)
     return {prop: sheet.value(path, prop, "::after") for prop in ("background", "border-width", "border-style", "border-color", "inset")}
 
 
@@ -10004,6 +10010,32 @@ def test_overseers_lamp_takes_each_link_states_shape() -> None:
         assert ov_lamp(sheet, status) == ring, status
     assert ov_lamp(sheet, "offline") == {**ring, "background": "linear-gradient(transparent 50%, STALE 50% 80%, transparent 80%)"}
     assert ov_lamp(sheet, "rate_limited") == {**ring, "border-width": "1px", "background": "linear-gradient(transparent 50%, STALE 50%)"}
+
+
+from usage_monitor.render.skins.overseer import look as overseer_look  # noqa: E402  (HELD: the widgets' lamp on a hold)
+
+OV_LINK_STATES = ("live", "paused", "stale", "offline", "rate_limited", "no_credentials", "loading")
+
+
+def test_overseers_lamp_is_at_half_while_the_guard_holds() -> None:
+    """#130 (DESIGN_NOTES 3.8: every lamp marks a hold by keeping its colour at half its opacity): with #uplink[data-held], which
+    renderOverseerHead writes while the usage guard holds on a limit, a live or paused LINK lamp is laid at the widgets' own half
+    (the skin's look.HELD), in each plate's colour, its shape and colour as without the hold; the ring it sits in, on the metal,
+    stays at full. Only a live or paused lamp dims: a lamp that is not live keeps its stale look, at full, whatever #uplink
+    carries. Without the mark every lamp is at full, so the lamp is at full again when the hold ends."""
+    sheet = ov_sheet()
+    for status in OV_LINK_STATES:
+        for plate in ("none", "warning", "critical") if status in OV_LIVE else (None,):
+            for held in (False, True):
+                where = (status, plate, held)
+                path = ov_lamp_path(status, plate, held)
+                lit = sheet.value(path, "opacity", "::after")
+                if held and status in OV_LIVE:
+                    assert lit is not None and float(lit) == overseer_look.HELD == 0.5, where
+                else:
+                    assert lit is None, where
+                assert ov_lamp(sheet, status, plate, held) == ov_lamp(sheet, status, plate), where
+                assert sheet.value(path, "opacity") is None and sheet.value(path, "opacity", "::before") is None, where
 
 
 def test_overseers_old_cards_draw_their_charts_in_the_stale_grey() -> None:
@@ -10938,6 +10970,35 @@ def test_overseers_header_takes_a_hold_as_critical(checks: dict[str, Any]) -> No
         assert (held[name][4], held[name][6]) == ("none", ["", "", ""]), name
 
 
+@ui_only
+def test_overseers_lamp_dims_while_the_guard_holds(checks: dict[str, Any]) -> None:
+    """#130 (DESIGN_NOTES 3.8: every lamp marks a hold, and all of them match): renderChrome marks #uplink with data-held, which lays
+    the LINK lamp at half (the sheet's test above), exactly while the guard holds on a limit as the limit cards read it (#128's
+    heldOf): live and paused; on the session, the week, or a second scoped limit no gauge shows. Then the plate is critical, as
+    a held card's is. Never while the readings are old (every status that is not live or paused, and the page's own lost link,
+    which data-status says as offline), armed, off, with no guard block, or on a hold on a limit the reading does not have (no
+    card is held then). One page, step by step: the mark goes when the hold ends or the link goes, and comes back with a hold.
+    The look's leaving takes it away, no other look carries it, and the look's return brings it back."""
+    lamp = checks["overseerHooks"]["lamp"]
+    held = ["", "critical"]
+    expected = {
+        "held": ["live", *held], "armed": ["live", None, "none"], "again": ["live", *held], "off": ["live", None, "none"],
+        "again2": ["live", *held], "none": ["live", None, "none"], "paused": ["paused", *held],
+        "pausedArmed": ["paused", None, "none"], "pausedAgain": ["paused", *held],
+        "stale": ["stale", None, None], "back": ["live", *held], "offline": ["offline", None, None], "back2": ["live", *held],
+        "rate_limited": ["rate_limited", None, None], "back3": ["live", *held], "no_credentials": ["no_credentials", None, None],
+        "back4": ["live", *held], "loading": ["loading", None, None], "back5": ["live", *held], "lost": ["offline", None, None],
+        "back6": ["live", *held], "weekly": ["live", *held], "scoped": ["live", *held], "other": ["live", None, "none"],
+        "last": ["live", *held],
+    }
+    assert lamp["steps"] == expected
+    assert list(lamp["steps"]) == list(expected)                     # in this order: each mark that goes was there a step before
+    assert {look: got[1] for look, got in lamp["looks"].items()} == {
+        "nostromo": None, "night_city": None, "gates": None, "federation": None, "empire": None, "republic": None, "dominion": None,
+        "overseer": ""}
+    assert list(lamp["looks"])[0] == "nostromo" and list(lamp["looks"])[-1] == "overseer"
+
+
 HELD_KEYS = ("widget.starbase.cap.tag", "widget.starbase.guard.hold", "widget.overseer.cap.tag", "widget.overseer.guard.hold",
              "widget.nostromo.cap.tag", "widget.night_city.cap.tag", "widget.night_city.guard.hold", "widget.gates.cap.tag")
 
@@ -10970,7 +11031,8 @@ HELD_DOC_LOOKS = {"nostromo": ("Nostromo", ("amber",)), "night_city": ("Night Ci
 def test_the_hold_paragraph_says_what_the_page_does() -> None:
     """#128: docs/UI_ARCHITECTURE.md's paragraph "On the dashboard (#128)" says what the page and these tests do, and asks
     nothing Chris has answered:
-    - Overseer's LINK lamp at half during a hold is #130's (Chris on #128, 2026-12-22), not a question.
+    - Overseer's LINK lamp at half during a hold (Chris on #128, 2026-12-22) is built (#130): the paragraph says the lamp reads
+      the hold with heldOf, as the cards do, and dims to half through #uplink's data-held, and no longer that it stays at full.
     - A card held when the page's link went keeps its word until the minute's redraw: in grey in the looks whose sheet greys it
       on an old page, in its own colours in the others (the sheets' cascade on #screen.is-stale). The paragraph puts each look on
       its side.
@@ -10979,7 +11041,10 @@ def test_the_hold_paragraph_says_what_the_page_does() -> None:
     docs = (paths.resource_dir() / "docs" / "UI_ARCHITECTURE.md").read_text(encoding="utf-8")
     paragraph = " ".join(re.search(r"^\*\*On the dashboard \(#128\)\.\*\*(.+?)\n\n", docs, re.M | re.S).group(1).split())
     sentences = re.split(r"(?<=\.) (?=[A-Z`])", paragraph)
-    assert "question" not in paragraph and "#130 is to dim it" in next(s for s in sentences if "full brightness" in s)
+    lamp = [s for s in sentences if "#130" in s]
+    assert "question" not in paragraph and "full brightness" not in paragraph and len(lamp) == 1, lamp
+    assert all(words in lamp[0] for words in ("Overseer's LINK lamp on the page reads the hold the same way (#130)", "`heldOf`",
+                                              "`#uplink` carries `data-held`", "half its opacity", "stale look")), lamp
     said = dict(re.findall(r"in (grey|its own colours) where [^()]+ \(([^()]+)\)", next(s for s in sentences if "before the link went" in s)))
     grey: set[str] = set()
     kept: set[str] = set()
