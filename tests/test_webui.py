@@ -10091,6 +10091,74 @@ def test_overseers_tall_window_cap_holds_wherever_the_overview_has_three_columns
     assert ov_sheet(1000, 1340).value(grid, "max-height") == "none"
 
 
+def ov_screens(status: str = "live", **cell: str) -> dict[str, list[css_cascade.Node]]:
+    """Overseer's screens as index.html and app.js lay them out, in a link state: the big screen (.nm-app), a header gauge
+    (renderOverseerHead), LINK, DATA AGE, and a DATA HEALTH cell (renderHealth: LINK's, the box's second child after its title),
+    the cell with ``cell``'s attributes."""
+    page = ov_screen(status) + [css_node("div.nm-content")]
+    right = page + [css_node("header.nm-bar"), css_node("div.nm-bar-r")]
+    return {"main": page + [css_node("div.nm-app")],
+            "gauge": page + [css_node("header.nm-bar"), css_node("div.nm-gap"), css_node("span"), css_node("b.nm-gauge")],
+            "link": right + [css_node("span#uplink.nm-uplink", data_status=status)],
+            "age": right + [css_node("span#data-age")],
+            "cell": page + [css_node("div.nm-app"), css_node("nav.nm-nav"), css_node("div#health.nm-health"),
+                            css_cascade.Node("div", classes=("nm-kv",), index=2), css_node("b", **cell)]}
+
+
+def ov_layers(sheet: css_cascade.Sheet, path: list[css_cascade.Node]) -> list[str]:
+    """An element's background as its layers, its var()s worked out: the pictures, then the colour under them."""
+    value, layers, depth, start = sheet.value(path, "background") or "", [], 0, 0
+    for i, ch in enumerate(value):
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        if ch == "," and depth == 0:
+            layers.append(value[start:i].strip())
+            start = i + 1
+    return layers + [value[start:].strip()]
+
+
+def test_overseers_screens_each_fade_over_their_own_height() -> None:
+    """#133 (DESIGN_NOTES 5 and 6, recipe T3: a screen fades to black over 0.11 of its height), asked of the cascade in the
+    default window and a bigger one. The big screen's fade follows the window, clamp(40px, (100vh - 170px) * .11, 96px), and
+    its own rule draws it: its four 14 px corners (the bites, transparent 13.5px), the light, the fade across and down, the
+    grain, its 8 px scan lines and the plateau, in the screens' hue. The shared rule for the small screens weighs as much as
+    the id in its list (#data-age), so the big screen is not in that list: there the shared rule beat the big screen's own, and
+    the big screen took a small screen's fade (2.9 px, nearly all under its collar's metal) and lost its corners. The small
+    screens keep the fade of their own heights (the gauges 48 px, LINK and DATA AGE 26, the health cells 22) and scan lines 2 px
+    apart, the health cells too, which sit in the big screen and took its 8. The shared rule keeps its weight, so a pending
+    health cell keeps its texture (the placeholders' rule would make it a flat track block); a screen that is not live keeps the
+    stale plateau, and the big screen stays live on a stale page. The opening's screen keeps the shared fade of its own height
+    (overseer.js sets its --ov-h)."""
+    fade = "clamp(40px, (100vh - 170px) * .11, 96px)"
+    plateau, stale = "PLATEAU", "color-mix(in srgb, STALE 18%, #000)"
+    scan = "repeating-linear-gradient(rgb(0 0 0 / .18) 0 calc(2 * .35px), transparent calc(2 * .35px) calc(2 * 1px)) padding-box"
+    for width, height in ((1184, 741), (1440, 900)):
+        sheet = ov_sheet(width, height, root_vars={**OV_VARS, "--screen-plateau": plateau})
+        live = ov_screens()
+        main = ov_layers(sheet, live["main"])
+        assert sheet.value(live["main"], "--ov-fade") == fade, (width, sheet.value(live["main"], "--ov-fade"))
+        assert (sheet.value(live["main"], "--ov-hue"), sheet.value(live["main"], "--ov-plateau")) == ("TEXT", plateau)
+        assert len(main) == 10 and [layer for layer in main if "transparent 13.5px" in layer] == main[:4], main
+        assert f"calc({fade} * .25)" in main[5] and f"calc({fade} * .25)" in main[6] and main[-1] == plateau
+        assert main[-2] == "repeating-linear-gradient(rgb(0 0 0 / .18) 0 2.8px, transparent 2.8px 8px) padding-box"
+        for name, tall in (("gauge", 48), ("link", 26), ("age", 26), ("cell", 22)):
+            layers = ov_layers(sheet, live[name])
+            assert sheet.value(live[name], "--ov-fade") == f"calc({tall} * .11px)", name
+            assert len(layers) == 6 and f"calc(calc({tall} * .11px) * .25)" in layers[1], (name, layers)
+            assert layers[-2] == scan and layers[-1] == plateau, (name, layers[-2:])
+            assert (sheet.value(live[name], "--ov-hue"), sheet.value(live[name], "--ov-plateau")) == ("TEXT", plateau), name
+        pending = ov_screens(data_pending="")["cell"]
+        assert ov_layers(sheet, pending) == ov_layers(sheet, live["cell"])
+        old = ov_screens("stale")
+        for name in ("gauge", "link", "age", "cell"):
+            grey = ov_layers(sheet, old[name])
+            assert (sheet.value(old[name], "--ov-hue"), sheet.value(old[name], "--ov-plateau")) == ("STALE", stale), name
+            assert "STALE 6%" in grey[0] and grey[1:-1] == ov_layers(sheet, live[name])[1:-1] and grey[-1] == stale, (name, grey)
+        assert ov_layers(sheet, old["main"]) == main
+        opening = ov_screen() + [css_node("div.ov-boot.is-on"), css_node("div.ov-b-lip"), css_node("div.ov-b-scr")]
+        assert sheet.declared(opening, len(opening) - 1).get("--ov-fade") == "calc(var(--ov-h, 26) * .11px)"
+        assert len(ov_layers(sheet, opening)) == 6 and ov_layers(sheet, opening)[-1] == plateau
+
+
 OV_STATUS_WORDS = {"live": "LIVE", "paused": "PAUSED", "stale": "STALE", "offline": "NO LINK", "rate_limited": "WAIT",
                    "no_credentials": "NO SIGN-IN", "loading": "READING"}
 

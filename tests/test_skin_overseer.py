@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageChops, ImageFilter, ImageMath
 
 from usage_monitor import i18n
 from usage_monitor.render import dump
@@ -1226,6 +1226,114 @@ def test_the_screen_is_the_designs_seeded_recipe_to_a_level() -> None:
                 assert _deviation(mine, theirs) <= 1, (width, height, plateau, recipe, _deviation(mine, theirs))
     other = texture.render("T3", 1.0, "#000000", 116, 30, dpr=1.0, pitch_css=2, base=plateaus[1][:3], seed=texture.SEED + 1)
     assert _deviation(screen.screen(116, 30, screen.FADE * 30, 2, plateaus[1], True), other) >= 4
+
+
+FADE_GAP = 0.03                 # how far a screen's edge or outer ring may stray from the design's, as a share of its centre
+
+
+@functools.lru_cache(maxsize=None)
+def _fade_bands(width: int, height: int, radius: float) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
+    """The px of a screen's hole (case.rounded's whole px) a reading takes, by index in the box: those under 1 px from the box's
+    nearest side (the visible edge), under a tenth of its height (the outer 10 % ring) and at least a quarter of it in (the
+    centre)."""
+    edge: list[int] = []
+    ring: list[int] = []
+    centre: list[int] = []
+    for i, inside in enumerate(case.rounded(width, height, radius).getdata()):
+        if inside == 255:
+            x, y = i % width, i // width
+            d = min(x + 0.5, width - x - 0.5, y + 0.5, height - y - 0.5)
+            if d < 1:
+                edge.append(i)
+            if d < 0.1 * height:
+                ring.append(i)
+            if d >= 0.25 * height:
+                centre.append(i)
+    return tuple(edge), tuple(ring), tuple(centre)
+
+
+def _fade_reading(image: Image.Image, box: case.Box) -> tuple[float, float]:
+    """A screen's visible edge and its outer 10 % ring, each a share of its centre (the guide's measure): the medians of the
+    luminance (Rec. 709) over _fade_bands' px."""
+    edge, ring, centre = _fade_bands(*box.size, box.radius)
+    red, green, blue = (band.convert("F") for band in image.convert("RGB").crop(box.xy).split())
+    lit = ImageMath.lambda_eval(lambda a: a["r"] * 0.2126 + a["g"] * 0.7152 + a["b"] * 0.0722, r=red, g=green, b=blue)
+    lum = list(lit.getdata())
+    middle = statistics.median(lum[i] for i in centre)
+    return statistics.median(lum[i] for i in edge) / middle, statistics.median(lum[i] for i in ring) / middle
+
+
+@functools.lru_cache(maxsize=1)
+def _design_texture() -> Any:
+    return _design_module("texture")
+
+
+@functools.lru_cache(maxsize=None)
+def _designs_screen(width: int, height: int, hole: int, pitch: float, plateau: tuple[int, ...], fx: bool) -> Image.Image:
+    """The design's texture.py at a tile's size (a screen's hole and its bleed under the metal) with the design's fade over the
+    hole's height: texture.py sets its fade as a share of the height it draws, so the share is scaled to the hole's."""
+    texture = _design_texture()
+    share = texture.P["vig_fade"]
+    texture.P["vig_fade"] = share * hole / height
+    try:
+        return texture.render("T3" if fx else "T1", 1.0, "#000000", width, height, dpr=1.0, pitch_css=pitch, base=plateau[:3])
+    finally:
+        texture.P["vig_fade"] = share
+
+
+@pytest.mark.parametrize("variant", ("boy", "pip"))
+def test_every_screen_shows_the_designs_fade_at_its_edges(variant: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#133 (section 6: a screen fades to black over 0.11 of its height): each desktop surface drawn with what its screens show
+    left off (look._lay_contents): the widget's PEAK and main screens, the hover card's and the strip's on a taskbar 48, 40,
+    36, 32 and 30 px tall, live and not live, at 100 and 200 %. Inside each screen's hole there is no metal: every whole px is
+    the texture laid under it. Its visible edge and its outer 10 % ring, each a share of its centre, are within 0.03 of the
+    design's texture.py drawn at the same size with the design's fade over the hole's height: every screen at 100 % (the
+    widest gaps are 0.024, the strip's ring in Boy at 48 and 40 px, and 0.021, the grey widget's), and at 200 % PEAK and the
+    strip, whose texture takes the main screens' path. The test above holds the tile alone; this holds what a surface shows of
+    it, so a layer laid over the screens later cannot hide the fade, as a rule that outweighed its own hid the dashboard's big
+    screen's (tests/test_webui.py and tests/browser/screen_fade_probe.js hold that one)."""
+    boxes: list[case.Box] = []
+    tiles: list[tuple[Image.Image, tuple[Any, ...]]] = []
+    real_texture, real_screen = look._texture, screen.screen
+
+    def lay(image: Image.Image, box: case.Box, *rest: Any) -> None:
+        boxes.append(box)
+        real_texture(image, box, *rest)
+
+    def tile(*args: Any) -> Image.Image:
+        made = real_screen(*args)
+        tiles.append((made, args))
+        return made
+
+    monkeypatch.setattr(look, "_texture", lay)
+    monkeypatch.setattr(screen, "screen", tile)
+    monkeypatch.setattr(look, "_lay_contents", lambda *args: None)
+    for state in ("normal3", "stale"):
+        shown = model(state)
+        for scale in SCALES:
+            draws = {"widget": functools.partial(widget, shown, variant, scale),
+                     "card": functools.partial(card, shown, variant, scale)}
+            draws |= {f"strip{bar}": functools.partial(strip_of, shown, variant, bar, scale) for bar in (48, 40, 36, 32, 30)}
+            for name, draw in draws.items():
+                boxes.clear()
+                tiles.clear()
+                image = draw().convert("RGB")
+                assert boxes and len(boxes) == len(tiles), name
+                for box, (laid, args) in zip(boxes, tiles):
+                    where = (state, scale, name, box.size)
+                    width, height = box.size
+                    bleed = (laid.width - width) // 2
+                    assert laid.size == (width + 2 * bleed, height + 2 * bleed), where
+                    hole = case.rounded(width, height, box.radius).point(lambda v: 255 if v == 255 else 0)
+                    under = laid.convert("RGB").crop((bleed, bleed, bleed + width, bleed + height))
+                    covered = Image.composite(ImageChops.difference(image.crop(box.xy), under), Image.new("RGB", box.size), hole)
+                    assert covered.getbbox() is None, (where, covered.getbbox())
+                    if scale > 1 and height > 100:
+                        continue    # texture.py takes half a second for a main screen at 200 %; PEAK and the strip are read there
+                    theirs = _designs_screen(laid.width, laid.height, height, args[3], tuple(args[4]), bool(args[5]))
+                    mine = _fade_reading(image, box)
+                    kit = _fade_reading(theirs, case.Box(bleed, bleed, bleed + width, bleed + height, box.radius))
+                    assert max(abs(a - b) for a, b in zip(mine, kit)) <= FADE_GAP, (where, mine, kit)
 
 
 def _digest(image: Image.Image) -> str:

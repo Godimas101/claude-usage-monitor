@@ -2001,8 +2001,23 @@ header's parts and the plate away; the other sheets hide the classes. `tests/tes
 `renderChrome` (`webui_checks.js`, `overseerHooks`: its gauges' row makes its gauges from the markup it is given and counts
 its writes, so the turns in place and the rewrites are held, #127, and `playEnterIfDue` for the rise) and what the sheet draws
 in each state through a small cascade (`tests/css_cascade.py`): the lamp in every link state, the stale cards' chart colours,
-the health screens, the error line's contrast, Limits' capitals and the tall-window cap; `tests/test_motion.py` asks the
-same cascade for the needle's turn and rise.
+the health screens, the error line's contrast, Limits' capitals, the tall-window cap and each screen's texture (#133);
+`tests/test_motion.py` asks the same cascade for the needle's turn and rise.
+
+**Overseer's screens (#133).** Every screen wears `overseer.css`'s seeded texture (DESIGN_NOTES 6: recipe T3, a fade to
+black over 0.11 of the screen's height). The small screens (the gauges, LINK, DATA AGE, the DATA HEALTH cells) and the
+opening's share one rule, whose `:is()` list weighs as much as the id in it (`#data-age`), so it beats any rule with no id,
+wherever that rule stands. The big screen (`.nm-app`) is kept out of that list and drawn by its own rule: its fade follows the window
+(`clamp(40px, (100vh - 170px) * .11, 96px)`) and it has 14 px corners. Until #133 it was in the list, and drew a small
+screen's 2.9 px fade, nearly all of it under its collar's metal. The list keeps its weight so that a pending health cell keeps
+its texture (the placeholders' rule outweighs a lighter list), and the health cells set their own 2 px scan pitch, since they
+sit in the big screen and would take its 8. `tests/test_webui.py` holds what the cascade gives each screen;
+`tests/test_skin_overseer.py` what the widget, the hover card and the strip show of theirs, against the design's `texture.py`;
+and `tests/browser/screen_fade_probe.js` (Playwright for node, `NODE_PATH` as for the other probes, not part of pytest:
+`--variants`, `--sizes`, `--shots`, `--out`, `CHROMIUM_PATH`) what Chromium draws. It starts the dev server on a throwaway
+settings folder, reads the opening's screen 0.7 s in and then the big screen, with what they show hidden, in Boy and Pip at
+1184 x 741 and 1440 x 900, and exits 1 with `VERDICT: FAIL` unless each screen's outer 10 % ring is between 0.38 and 0.47 of
+its centre and 12 px in from its edge is under 0.25 of it. Run it after touching a screen's texture.
 
 **The colour switch's words (#82).** Each theme's switch is one entry of `COLOUR_SWITCHES` in `app.js`, which the
 sidebar's switch (`renderVariants`) and Settings' colour buttons (`syncThemePicker`) both read: the switch's word
