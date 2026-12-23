@@ -50,7 +50,7 @@
     "taskbar": {
       "width": 308,
       "width_by_height": { "48": 308, "40": 308, "36": 308, "32": 268, "30": 268 },
-      "by_language": "The widths above are English. A language whose widest slot word still does not fit after its steps (tracking to 0, then 10 px) widens the plate by what it lacks, in every state: with the draft words, 326 and 286 in French, 317 and 277 in Spanish, 318 and 278 in Turkish. DESIGN_NOTES.md, 3.11."
+      "by_language": "The widths above are English. A language whose widest slot word still does not fit after its steps (tracking to 0, then 10 px) widens the plate by what it lacks, rounded up to an even number of px so the slot's box stays even and the thumb stands in its middle, in every state: with the draft words, 326 and 286 in French, 318 and 278 in Spanish and in Turkish. DESIGN_NOTES.md, 3.11."
     },
     "sizes": "widget 126 + 45 per row, a message 20 more (36 on two lines, broken after its dot); hover card 100 + 59 per row; the strip one width per taskbar height and language, in every state. DESIGN_NOTES.md, section 2."
   },

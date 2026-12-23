@@ -1938,10 +1938,11 @@ wear. Every lamp lights in its reading's plate colour and dims to half while the
 housing and the label on a dark backing; reduce_motion changes no frame: nothing moves. The pointer brightens the screens, not the
 metal (`look.HOVER_RISE`): each plateau rises 10 % and its words one step, in two frames 60 ms apart, held; never under reduce_motion.
 `strip.py` draws the strip (#78) in the case's strip plate, one width per taskbar height and language whatever it shows (308 px at
-48, 40 and 36, 268 at 32 and 30 in English; a language whose widest slot word does not fit the 48 px slot widens it once), and the
-pointer brightens its screen as the widget's. `tray.py` draws the tray's bolt by hand at 16, 20, 24 and 32 px. The lamp is steady:
-nothing reads `blink_on`. `tests/test_skin_overseer.py` and `tests/test_skin_overseer_strip.py` hold it, and the shared
-suites ask it as they find it in `SKIN_CLASSES` (its boxes are in `tests/overseer_boxes.py`).
+48, 40 and 36, 268 at 32 and 30 in English; a language whose widest slot word does not fit the 48 px slot widens it once, by an even
+number of px, so the thumb stays in the slot's middle), and the pointer brightens its screen as the widget's. `tray.py` draws the
+tray's bolt by hand at 16, 20, 24 and 32 px. The lamp is steady: nothing reads `blink_on`. `tests/test_skin_overseer.py` and
+`tests/test_skin_overseer_strip.py` hold it, and the shared suites ask it as they find it in `SKIN_CLASSES` (its boxes are in
+`tests/overseer_boxes.py`).
 
 **Overseer's dashboard hooks (#80).** Overseer prints its header on the metal of its case
 (`design/mockups/overseer/frame/dashboard/frame.css`, "Markup the header needs"), so `app.js` writes, while the look is

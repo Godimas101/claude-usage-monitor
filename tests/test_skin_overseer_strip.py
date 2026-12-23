@@ -1,7 +1,10 @@
 """Overseer's taskbar strip, its tray icon, the strip's pointer response and the alive mark (#78), by
 design/mockups/overseer/DESIGN_NOTES.md sections 10 and 11. The places are the approved figures' (final.html, as the browser lays
 them out and paints them, at 1x and 2x), and the strip is held to what design/mockups/overseer/check.py holds the mockups to: one
-slot box per height and language in every state, what it holds in its middle, the lamp from the one plate rule, the states apart.
+slot box per height and language in every state, an even number of px wide in every language, what it holds in its middle, the
+lamp from the one plate rule, the states apart. The mockup kit's copy of the plate's rule (kit.strip_width, slot_box, slot_fit),
+which the figures are built from and check.py holds them to, is held to the skin's, and section 2's price of NO LINK at 11 px to
+the rule.
 The tray icon is held to the mockup kit's own drawing (kit.tray_icon), pixel for pixel, and to the figures section 11 gives for it
 on a dark and a light taskbar. The options on the strip (3.10) and the strip's and the tray's draw times are held here too (#79).
 The shared suites (test_skin_states.py, test_skin_hover.py, test_skin_guard.py, the budgets and the frame check) draw the strip
@@ -11,6 +14,7 @@ from __future__ import annotations
 import importlib
 import itertools
 import math
+import re
 import statistics
 import sys
 import time
@@ -45,7 +49,7 @@ TRAY_SIZES = (16, 20, 24, 32)
 PLATE_TOP = {48: 8, 40: 4, 36: 3, 32: 2, 30: 2}
 SLOT_TOP = {48: 16, 40: 12, 36: 10, 32: 7, 30: 6}
 LAMP_HOLE = {48: (294, 20), 40: (294, 16), 36: (294, 14), 32: (255, 12), 30: (255, 11)}
-WIDTHS = {"en": (308, 268), "fr": (326, 286), "es": (317, 277), "tr": (318, 278)}     # at 48, 40, 36 px; at 32, 30 px
+WIDTHS = {"en": (308, 268), "fr": (326, 286), "es": (318, 278), "tr": (318, 278)}     # at 48, 40, 36 px; at 32, 30 px
 
 
 def model(state: str, language: str = "en") -> Any:
@@ -153,7 +157,8 @@ def test_a_lower_taskbar_draws_the_30_px_strip_smaller_and_cuts_nothing() -> Non
 @pytest.mark.parametrize("language", sorted(WIDTHS))
 def test_a_language_widens_the_plate_once_by_what_its_widest_slot_word_lacks(language: str) -> None:
     """3.11: the slot word gives way (its letter-spacing, then 10 px), then the plate grows for the language by what its widest
-    word still lacks, and the box with it, in every state: 326 / 286 px in French, 317 / 277 Spanish, 318 / 278 Turkish."""
+    word still lacks, rounded up to an even number of px, and the box with it, in every state: 326 / 286 px in French, 318 / 278
+    Spanish (its words lack 8.63 px: 10, not 9), 318 / 278 Turkish."""
     for bar, width in zip((48, 30), WIDTHS[language]):
         sizes = {bar_of(model(state, language), bar).width for state in ("normal3", "warning", "critical", "stale", "offline",
                                                                           "rate_limited", "paused", "loading")}
@@ -260,13 +265,141 @@ def test_the_slot_is_one_box_in_every_state_and_the_thumb_stands_in_its_middle(b
 
 @pytest.mark.parametrize("language", ("fr", "es", "tr"))
 def test_in_another_language_the_box_widens_by_what_the_plate_grew_and_keeps_its_right_edge(language: str) -> None:
-    """66, 57 and 58 px with the drafts, its right edge where English's is, in every state of the language."""
+    """66, 58 and 58 px with the drafts, its right edge where English's is, in every state of the language."""
     grow = WIDTHS[language][0] - 308
     for bar in (48, 30):
         right = (279 if bar == 48 else 243) + grow
         for state in ("warning", "critical", "stale", "offline", "rate_limited"):
             boxes = _slot_boxes(model(state, language), bar)
             assert boxes == [(right - 48 - grow, SLOT_TOP[bar], right, SLOT_TOP[bar] + 16)], (language, state, bar, boxes)
+
+
+def _thumb_middle(shown: Any, bar: int) -> float | None:
+    """The middle across of the thumb's two shapes, the cuff and the fist, where the frame places them, in logical px."""
+    with spied() as seen:
+        bar_of(shown, bar)
+    xs = [x for shapes, _colour in seen["polygons"] if len(shapes) == 2 for shape in shapes for x, _y in shape]
+    return (min(xs) + max(xs)) / 2 if xs else None
+
+
+def _ink_across(image: Image.Image, x0: int, x1: int, colour: tuple[int, int, int]) -> tuple[int, int] | None:
+    """The columns from ``x0`` to ``x1`` that hold a px of ``colour`` in any row: (the first, past the last)."""
+    crop = image.crop((x0, 0, x1, image.height)).convert("RGB")
+    xs = {index % crop.width for index, pixel in enumerate(crop.getdata()) if pixel == colour}
+    return (x0 + min(xs), x0 + max(xs) + 1) if xs else None
+
+
+@pytest.mark.parametrize("language", ("en", "fr", "es", "tr", i18n.PSEUDO))
+def test_the_box_is_even_in_every_language_and_the_thumb_stands_in_its_middle_on_whole_px(language: str) -> None:
+    """Chris, 2026-12-22 (#78; DESIGN_NOTES.md 3.11, 10.2, 14.5): the plate grows for a language by what its widest slot word
+    still lacks, rounded up to an even number of px, so the box is even in every language: 48 px in English, 66 French, 58 Spanish
+    and Turkish, 68 in the pseudo-locale. Then the 16 px thumb's middle is the box's on whole pixels, where the frame places it and
+    in its ink as the picture shows it (14 device px at 1x, 28 at 2x), at all five heights. Spanish's words lack 8.63 px and the
+    pseudo-locale's 18.31: grown by 9 and 19 px, boxes of 57 and 67 put the thumb 0.5 px right of their middle."""
+    grow = strip.growth(says_of(model("normal3", language)))
+    wrong = [] if grow % 2 == 0 else [f"the plate grows {grow} px, an odd number"]
+    for bar in BARS:
+        (x0, _top, x1, _foot), = _slot_boxes(model("warning", language), bar)     # the box, as the warning plate fills it
+        middle = (x0 + x1) / 2
+        if x1 - x0 != strip.SLOT_BOX + grow:
+            wrong.append(f"{bar} px: the box is {x1 - x0:g} px wide, not the {strip.SLOT_BOX} px and the plate's {grow}")
+        if (x1 - x0) % 2:
+            wrong.append(f"{bar} px: the box is {x1 - x0:g} px wide ({x0:g}..{x1:g}), an odd number")
+        placed = _thumb_middle(model("normal3", language), bar)
+        if placed != middle:
+            wrong.append(f"{bar} px: the thumb's middle is {placed:g}, the box's {middle:g}")
+        for k in (1, 2):
+            ink = _ink_across(bar_of(model("normal3", language), bar, float(k)), round(x0 * k), round(x1 * k), rgb("ok"))
+            if ink is None or ink[1] - ink[0] != look.THUMB_INK * k or (ink[0] + ink[1]) / 2 != middle * k:
+                wrong.append(f"{bar} px at {k}x: the thumb's ink is {ink}, its middle "
+                             f"{'none' if ink is None else f'{(ink[0] + ink[1]) / 2:g}'}, the box's {middle * k:g}")
+    assert not wrong, (language, wrong)
+
+
+# ── The kit's copy of the plate's rule (3.11, 10.2, 14.5) ─────────────────────
+# The approved figures are built from the mockups' kit (kit.strip_width, slot_box, slot_fit), and check.py holds them to that same
+# kit, while the skin is held to WIDTHS: these hold the two copies of the rule to each other. The kit fixture is the tray's, below.
+
+@pytest.mark.parametrize("language", ("en", "fr", "es", "tr"))
+def test_the_kit_grows_the_plate_and_its_box_and_sets_each_slot_word_as_the_skin_does(language: str, kit: Any) -> None:
+    """With the kit's draft words, which are the catalogs', the kit's plate is the skin's at all five heights, its box the skin's,
+    and every slot word takes the same step in its box. A kit that stayed even but grew 2 px more than the skin in every language
+    that grows (328 / 288 French, 320 / 280 Spanish and Turkish) passed check.py and every other test."""
+    kit_module, _samples = kit
+    says = says_of(model("normal3", language))
+    short = kit_module.words(language)["short"]
+    assert [(kind, short[kind]) for kind in kit_module.SLOT_KINDS] == list(says.slot), "the figures size other words than the app"
+    grow = strip.growth(says)
+    wrong = []
+    for bar in BARS:
+        drawn, drawn_box = kit_module.strip_width(bar, language), kit_module.slot_box(bar, language)
+        if (drawn, drawn_box) != (strip.width(says, bar), strip.SLOT_BOX + grow):
+            wrong.append(f"{bar} px: the kit's plate and box are {drawn} and {drawn_box} px, the skin's {strip.width(says, bar)} "
+                         f"and {strip.SLOT_BOX + grow}")
+    named = {name: (size, tracking) for size, tracking, name in kit_module.SLOT_STEPS}
+    for kind, word in says.slot:
+        type_, _need = strip.fit(says.ruler, word, kind, strip.SLOT_BOX + grow)
+        step = named[kit_module.slot_fit(word, kind, kit_module.slot_box(48, language))[0]]
+        if step != (type_.size, type_.tracking):
+            wrong.append(f"{word}: the kit sets it at {step} in its box, the skin at {(type_.size, type_.tracking)}")
+    assert not wrong, (language, wrong)
+
+
+# A slot word's made-up need, given as what it lacks past the box (its half px of margin with it) at every step: whether it fits at
+# its first step, and the px the plate grows. A word or a lack at most 1e-6 px past an edge counts as within it, so float noise in a
+# sum of widths decides nothing; then the lack is rounded up to an even number of px.
+SLOT_EDGES = {-0.5: (True, 0), 0.0: (True, 0), 1e-9: (True, 0), 0.43: (False, 2), 1.0: (False, 2), 1 + 1e-9: (False, 2),
+              2 + 1e-9: (False, 2), 8.63: (False, 10), 9.9951: (False, 10), 10 + 1e-9: (False, 10), 17.44: (False, 18),
+              18.31: (False, 20)}
+
+
+def test_the_kit_and_the_skin_keep_one_rule_to_its_edges(kit: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The rule itself, whatever the words measure: the same English plates, box, margin, padding and steps in both copies, and a
+    word of a made-up need fits its box, or grows the plate, the same in both, as SLOT_EDGES has it. The kit had no 1e-6 where the
+    skin has it (strip.fit, strip._growth): a word 1e-9 px over the box did not fit, and a lack 1e-9 px over 2 or 10 px grew the
+    kit's plate by 4 or 12, the skin's by 2 or 10."""
+    kit_module, _samples = kit
+    assert ((kit_module.SLOT_BOX, kit_module.SLOT_HEIGHT, kit_module.SLOT_MARGIN, kit_module.SLOT_PAD)
+            == (strip.SLOT_BOX, strip.SLOT_H, strip.SLOT_MARGIN, strip.SLOT_PAD))
+    assert {bar: kit_module.STRIP_WIDTH[bar] for bar in BARS} == {bar: strip.size_of(bar).width for bar in BARS}
+    for kind in kit_module.SLOT_KINDS:
+        assert ([(size, tracking) for size, tracking, _name in kit_module.SLOT_STEPS]
+                == [(type_.size, type_.tracking) for type_ in strip.steps(kind)]), kind
+    english = says_of(model("normal3"))
+    wrong = {}
+    for lacks, want in SLOT_EDGES.items():
+        made_up = strip.SLOT_BOX - strip.SLOT_MARGIN + lacks
+        monkeypatch.setattr(kit_module, "slot_need", lambda *_args, made_up=made_up: made_up)
+        monkeypatch.setattr(strip, "need", lambda *_args, made_up=made_up: made_up)
+        in_kit = (kit_module.slot_fit("WORD", "stale", kit_module.SLOT_BOX)[0] == kit_module.SLOT_STEPS[0][2],
+                  kit_module.strip_width(48) - kit_module.STRIP_WIDTH[48])
+        in_skin = (strip.fit(english.ruler, "WORD", "stale", strip.SLOT_BOX)[0] == strip.steps("stale")[0],
+                   strip._growth.__wrapped__(english.slot, strip._faces(english.ruler)))    # past its cache: the needs are made up
+        if (in_kit, in_skin) != (want, want):
+            wrong[lacks] = {"kit": in_kit, "skin": in_skin, "want": want}
+    assert not wrong, wrong
+
+
+def test_the_notes_price_no_link_at_11_px_by_the_rule(kit: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """DESIGN_NOTES.md section 2: NO LINK gives way to 10 px "rather than widen every strip by 4 px (8 to keep its tracking)", what
+    the plate would grow by under the rule if the word stopped at 11 px with no letter-spacing (it lacks 2.4 px), or kept its .06
+    (7.0): worked out by the kit and by the skin, each with its later steps taken away. Rounded up to any whole px, it was 3."""
+    kit_module, _samples = kit
+    notes = (DESIGN / "DESIGN_NOTES.md").read_text(encoding="utf-8")
+    said = re.search(r"NO LINK is wider than WARN;[^\n]*? widen every strip by (\d+) px \((\d+) to keep its tracking\)", notes)
+    assert said, "DESIGN_NOTES.md section 2 no longer says what NO LINK would cost at 11 px"
+    english = says_of(model("normal3"))
+    link = tuple((kind, word) for kind, word in english.slot if kind == "offline")
+    assert link == (("offline", "NO LINK"),), link
+    steps, every = strip.steps, kit_module.SLOT_STEPS
+    monkeypatch.setattr(kit_module, "SLOT_KINDS", ("offline",))
+    worked = []
+    for kept in (2, 1):                 # 11 px with no letter-spacing; 11 px .06
+        monkeypatch.setattr(strip, "steps", lambda kind, kept=kept: steps(kind)[:kept])
+        monkeypatch.setattr(kit_module, "SLOT_STEPS", every[:kept])
+        worked.append((kit_module.strip_width(48) - kit_module.STRIP_WIDTH[48],
+                       strip._growth.__wrapped__(link, strip._faces(english.ruler))))       # past its cache: its steps are cut
+    assert worked == [(int(said[1]),) * 2, (int(said[2]),) * 2], (worked, said[0])
 
 
 def _slot_word(seen: dict[str, list[Any]]) -> dict[str, Any]:

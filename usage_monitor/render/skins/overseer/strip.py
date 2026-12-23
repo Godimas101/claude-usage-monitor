@@ -11,9 +11,10 @@ figures' CSS (design/mockups/overseer/overseer.css, .s-*), laid out as the brows
     32, 30 px       the plate 268 wide; 5 px padding, 6 between; keys 12 px, values 13, bars 20 x 7 (critical 11)
 
 The plate is one width per taskbar height and language, whatever it shows, so the clock beside it never moves (2): the English
-width, grown by what the language's widest slot word still lacks after it gave way (3.11), measured once per language. A
-taskbar lower than 30 logical px draws the 30 px strip smaller, so nothing is ever cut off; the plate stands in the middle of the
-taskbar, any odd px under it.
+width, grown by what the language's widest slot word still lacks after it gave way, rounded up to an even number of px so the
+slot's box stays even and the thumb stands in its middle (3.11, 10.2), measured once per language. A taskbar lower than 30
+logical px draws the 30 px strip smaller, so nothing is ever cut off; the plate stands in the middle of the taskbar, any odd px
+under it.
 """
 from __future__ import annotations
 
@@ -67,7 +68,7 @@ def size_of(bar: float) -> Size:
 
 # ── The slot (10.2, 3.11) ─────────────────────────────────────────────────────
 
-SLOT_BOX, SLOT_H = 48, 16               # the box in English, at every height
+SLOT_BOX, SLOT_H = 48, 16               # the box in English, at every height; even in every language (growth)
 SLOT_LINE = 14                          # the line its words are set in, centred in the box
 SLOT_PAD = {"plate": 3, "outline": 5}   # the least room from the box's edge: to a plate's mark and word; to a word in the outline
 SLOT_MARGIN = 0.5                       # Pillow measures these words up to 0.15 px narrower than Chromium draws them (kit.py)
@@ -103,8 +104,9 @@ def fit(ruler: Board, word: str, kind: str, box: float) -> tuple[Type, float]:
 
 def growth(says: Says) -> int:
     """How much wider the plate, and the slot's box with it, are in the language of ``says``: what its widest slot word still
-    lacks after its steps (3.11). 0 in English; 18, 9 and 10 px with the French, Spanish and Turkish drafts. Measured once per
-    language and set of faces."""
+    lacks after its steps, rounded up to an even number of px, so the box stays even and the 16 px thumb's middle is the box's on
+    whole pixels (3.11, 10.2; Chris, 2026-12-22). 0 in English; 18, 10 and 10 px with the French, Spanish and Turkish drafts
+    (Spanish lacks 8.63, so 10 and not 9), 20 in the pseudo-locale (it lacks 18.31). Measured once per language and set of faces."""
     assert says.ruler is not None
     return _growth(says.slot, _faces(says.ruler))
 
@@ -117,7 +119,8 @@ def _faces(board: Board) -> tuple[tuple[int, engine.Face], ...]:
 def _growth(slot: tuple[tuple[str, str], ...], faces: tuple[tuple[int, engine.Face], ...]) -> int:
     ruler = Board(1, 1, 1.0, dict(faces))
     widest = max(fit(ruler, word, kind, SLOT_BOX)[1] for kind, word in slot)
-    return max(0, math.ceil(widest + SLOT_MARGIN - SLOT_BOX - 1e-6))
+    lacks = max(0, math.ceil(widest + SLOT_MARGIN - SLOT_BOX - 1e-6))
+    return lacks + lacks % 2
 
 
 def width(says: Says, bar: float) -> int:

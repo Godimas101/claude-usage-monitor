@@ -18,7 +18,7 @@ on the screens was drawn after that, from the style guide's round 3 and the deci
 | [7](#7-the-marks) | The needle gauge, the bracketed tab, rules with gaps, the inverted top row, the boxed band, the link lamp, the trefoil and the thumb |
 | [8](#8-floating-widget) · [9](#9-hover-card) · [10](#10-taskbar-strip) · [11](#11-tray-icon) · [12](#12-dashboard) | One recipe per surface |
 | [13](#13-the-palette) | The draft palette and its check |
-| [14](#14-decided-here) | What these mockups decided that the guide did not, and Chris's answers of 2026-12-18, both rounds |
+| [14](#14-decided-here) | What these mockups decided that the guide did not, and Chris's answers, from 2026-12-18 to 2026-12-22 |
 | [15](#15-left-open) | What is still open |
 
 ## 1. How to read the numbers
@@ -45,7 +45,7 @@ on the screens was drawn after that, from the style guide's round 3 and the deci
 | **Strip** plate at 48, 40, 36 px | **308** wide in English (32, 32 and 30 tall) | Nostromo 264; Federation 180, Empire 168, Republic 237, Dominion 184 |
 | at 32 and 30 px | **268** wide in English (27 and 25 tall) | Republic 185 to 199, Dominion 144 to 156 |
 | its width by state | **fixed**: the same in every state | the guide's round 2: 224 normal to 284 warning |
-| its width by language | grows by what the language's widest slot word lacks (3.11): with the drafts, 326 / 286 French, 317 / 277 Spanish, 318 / 278 Turkish | Starbase: 8 px at most |
+| its width by language | grows by what the language's widest slot word lacks, rounded up to an even number of px (3.11): with the drafts, 326 / 286 French, 318 / 278 Spanish and Turkish | Starbase: 8 px at most |
 
 **The widget is 126 + 45n, and only a message changes it.**
 
@@ -67,14 +67,15 @@ on the screens was drawn after that, from the style guide's round 3 and the deci
   lamp: 9 + 276 + 23 = 308.
 - At 32 and 30 px the type is smaller (12 and 13 px): a 241 px screen (x 7..248), 5 + 85.1 + 6 + 84.8 + 7.2 + 48 + 5 = 241, and
   7 + 241 + 20 = 268.
-- NO LINK is wider than WARN; it gives way to 10 px in the box (3.11) rather than widen every strip by 3 px (8 to keep its tracking).
+- NO LINK is wider than WARN; it gives way to 10 px in the box (3.11) rather than widen every strip by 4 px (8 to keep its tracking).
 - The guide let the width follow the state: 224 px when normal, up to 284 with a word. But the app has to keep room on the taskbar for the
   widest state anyway, and a strip that changes width moves the clock beside it. A fixed box, as Republic and Dominion have, shows
   the same place for each reading in every state.
 - It is the widest strip of the five themes, by 44 px over Nostromo's. Each reading's number has a fixed cell four digits wide, so no
   bar moves when a number grows.
-- In another language the slot's word gives way first, then the plate grows for that language and stays that wide in every state, so
-  the clock beside it still never moves (3.11). The skin measures the language's slot words once, when it loads them.
+- In another language the slot's word gives way first, then the plate grows for that language, by an even number of px so the slot's
+  box stays even (10.2), and stays that wide in every state, so the clock beside it still never moves (3.11). The skin measures the
+  language's slot words once, when it loads them.
 
 ## 3. What every surface shares
 
@@ -257,7 +258,7 @@ times the size (within 0.75 px of what Chromium draws).
 
 | Room | Size | English, widest | Drafts, widest | What gives way, in order |
 |---|---|---|---|---|
-| Strip slot (10.2) | the box, 48 at every height, less 0.5 for the measure: a plate's mark, 2 px and word with 3 px at each side; a word in the outline with 5 (the 1 px line and 4) | NO LINK 54.5, then WARN 47.0 | ATTENTION 76.0 (fr), HIZ SINIRI 68.8 (tr), OBSOLETO 66.0 (es) | 1. tracking .06 to 0; 2. 10 px; 3. the plate grows for that language by what its widest word still lacks, and the box with it: 18, 9 and 10 px (fr, es, tr) at every height, a box of 66, 57 and 58. A word that fits keeps its size. In English, NO LINK takes step 2 |
+| Strip slot (10.2) | the box, 48 at every height, less 0.5 for the measure: a plate's mark, 2 px and word with 3 px at each side; a word in the outline with 5 (the 1 px line and 4) | NO LINK 54.5, then WARN 47.0 | ATTENTION 76.0 (fr), HIZ SINIRI 68.8 (tr), OBSOLETO 66.0 (es) | 1. tracking .06 to 0; 2. 10 px; 3. the plate grows for that language by what its widest word still lacks, rounded up to an even number of px so the box stays even (10.2), and the box with it: 18, 10 and 10 px (fr, es, tr) at every height, a box of 66, 58 and 58 (Spanish lacks 8.6: 10, not 9; 14.5). A word that fits keeps its size. In English, NO LINK takes step 2 |
 | Message (8) | 252 a line | 250.8, SIGN-IN REFUSED · RUN /login IN CLAUDE CODE | 360.4 (tr), 328.0 (fr), 291.7 (es) | 1. two lines, broken after the dot (the widget grows 36, not 20); the widest half is 251.2 (tr); 2. tracking .05 to 0; 3. cut with `…`. No draft needs 2 or 3 |
 | Band, the LINK value (7) | 75.7; the thumb beside it needs 26 px from the wider of LINK and its word to the divider (14 of ink and 6 each side), so that word may be 56 | NO SIGN-IN 60.8; with the thumb, LINK 26.0 | with the thumb, BAĞLANTI 54.7 (tr), LIAISON 45.2 (fr), EN VIVO 42.7 (es), the catalogs' words | the thumb goes, then tracking .04 to 0. No language needs either: Turkish leaves the thumb 6.67 px each side |
 | Band, the guard's hold | the plate 80, its words 72: the plate takes 4 px of the cell's padding and pads its words 4 px each side (unlike the other rows, the widths here are the whole plate's) | HOLD 2H 14M, plate 77.2 | ATTENTE 2H 14M plate 95.5 (fr), ESPERA 2H 14M plate 89.8 (es), MOLA 2SA 14DK plate 84.5 at tracking 0 (tr) | 1. tracking .04 to 0; 2. the countdown goes: HOLD alone, as the hover card says when it resumes |
@@ -465,9 +466,9 @@ The hover card has no PEAK: its rows say more. It keeps the reset on every row, 
 | 32 | 268 x 27, at 2 | 7 | `7..248, 5..26` | `255..263, 12..20` | 12 / 13 / 20 x 7 |
 | 30 | 268 x 25, at 2 | 6 | `7..248, 5..24` | `255..263, 11..19` | the same |
 
-The widths are English. Another language's widest slot word can widen the plate, and the screen with it (3.11); the case at each side
-stays as it is. From 150 % the plate is photographs; at 100 and 125 % `frame.py` draws it in whole-pixel lines (its rubbed steel edge
-holds 3:1 on both taskbars).
+The widths are English. Another language's widest slot word can widen the plate, by an even number of px, and the screen with it
+(3.11, 10.2); the case at each side stays as it is. From 150 % the plate is photographs; at 100 and 125 % `frame.py` draws it in
+whole-pixel lines (its rubbed steel edge holds 3:1 on both taskbars).
 
 ### 10.2 The screen
 
@@ -483,7 +484,9 @@ One row, centred: 6 px padding (5 at 32 and 30 px), then `[5H]` 3 px, the value 
 - Why 48: the room the readings leave is 49.6 px (49.2 at 32 and 30). An even box puts the 16 px thumb's middle on the box's middle on
   whole pixels; in a 49 px box it would be 0.5 px off.
 - In another language the box widens by what the plate grew (3.11), and every word of that language has that one box: 66 px French,
-  57 Spanish, 58 Turkish with the drafts.
+  58 Spanish, 58 Turkish with the drafts. The plate grows by an even number of px, so the box stays even and the thumb keeps its
+  middle on whole pixels in every language, as in English (Chris, 2026-12-22; 14.5): Spanish's widest word, OBSOLETO at 10 px, lacks
+  8.6 px; grown by 9, its 57 px box put the thumb 0.5 px right of the middle.
 
 | | Normal (live) | Warning | Critical | Old readings (stale, no link, rate limited) | No reading (no sign-in, loading) | Paused |
 |---|---|---|---|---|---|---|
@@ -500,9 +503,10 @@ One row, centred: 6 px padding (5 at 32 and 30 px), then `[5H]` 3 px, the value 
   thumb), and the letters themselves stand in the middle. Measured in the figures: an outlined word's ink lies within 0.31 px of the
   box's middle; on a plate the word lies 3.78 px (WARN) and 6.09 px (CRIT) right of it, half of the mark and its 2 px gap (4 and 6), so
   mark and word are centred together within 0.22 px; the thumb's ink, 14 x 14 device px at 1x and 28 x 28 at 2x, has its middle on
-  the box's at all five heights. `check.py` holds every strip to one box per height and language, on whole pixels, with the thumb in
-  its middle, and the word, or a plate's mark and word, within 0.5 px of it across: the ink of the word (as the audit measures it in
-  the browser) and the mark's box. By that measure the farthest is 0.35 px (WARN, its triangle and word, in English).
+  the box's at all five heights. `check.py` holds every strip to one box per height and language, an even number of px wide, on whole
+  pixels, with the thumb in its middle, and the word, or a plate's mark and word, within 0.5 px of it across: the ink of the word (as
+  the audit measures it in the browser) and the mark's box. By that measure the farthest is 0.35 px (WARN, its triangle and word, in
+  English).
 - A word too long for the box gives way (3.11): in English, NO LINK is set at 10 px with no tracking (at 11 px with none it needs 49.9,
   the box 48). The guard's hold dims the lamp to half its opacity (3.8).
 - **The lamp matches the plate** (Chris, 2026-12-18, 14.3: the green light turns orange with WARN and yellow with CRIT, to match the
@@ -532,6 +536,14 @@ browser lays the figures out (a key's and a value's width in fractions of a px).
 - **Under 30 px** a taskbar draws the 30 px strip at a smaller scale, so nothing is cut off.
 - **A key** has the room the row leaves it with the slot's least gap: 18.41 px at 48, 40 and 36 px, 15.71 at 32 and 30 (5H takes
   17.8). A longer one closes its letters, then is cut; only the pseudo-locale needs either.
+- **Another language** grows the plate by the same rule, from the catalogs' words (`strip.growth`): 18, 10 and 10 px in French,
+  Spanish and Turkish, as the drafts here; 20 in the pseudo-locale, whose widest slot word (NO LINK's, at 10 px) lacks 18.3 px, so
+  its box is 68 px (19 and 67 before the growth was even). `tests/test_skin_overseer_strip.py` holds the box even and the thumb's
+  middle on the box's, where the skin places it and in its ink at 1x and 2x, at all five heights, in every language and the
+  pseudo-locale. It holds the kit's copy of the rule to the skin's too (`check.py` holds the figures to the kit alone): the plate,
+  the box and each slot word's step in English and the three drafts at all five heights; the rule at its edges, where in both a
+  word or a lack at most 1e-6 px past an edge counts as within it, so float noise decides nothing; and what section 2 says NO LINK
+  would cost at 11 px.
 - **The pointer** brightens the screen as on the widget (look.HOVER_STEPS); the metal and the lamp stay. **The lamp is steady**:
   nothing reads the model's blink (the guide's 7).
 
@@ -711,8 +723,8 @@ grey screen, `PEAK 13%` at 4.545:1 (#abadae on #404141, all five); on the old ca
 ## 14. Decided here
 
 What the guide left open or did not cover, and what these mockups chose. Chris reviewed them on 2026-12-18 (14.1), and the second
-round the same day (14.2), and followed it up the same day (14.3). On 2026-12-21 he answered the skin's QA (14.4). What his answers
-did not settle is still his to keep or change.
+round the same day (14.2), and followed it up the same day (14.3). On 2026-12-21 he answered the skin's QA (14.4), and on 2026-12-22
+the strip's (14.5). What his answers did not settle is still his to keep or change.
 
 1. **The widget does not grow when critical** (2). The guide's 263 px critical widget is 261.
 2. **The strip keeps one width per height and language** (2, 3.11, 10), with one slot for one mark: the thumb, WARN, CRIT, or the link's
@@ -748,7 +760,7 @@ did not settle is still his to keep or change.
 18. **The box is 48 px, not the 49.6 px room** (10.2), so the thumb's middle is the box's on whole pixels. Its padding (3 px on a plate, 5 in
     the outline) is what a word needs; the plate grows for a language by what its widest word still lacks against the box. With the
     drafts that moves the other languages by 1 px: French 326 at 48 px (was 325), Spanish 317 / 277 (was 318 / 278), Turkish 318 / 278
-    (was 319 / 279). English keeps 308 and 268.
+    (was 319 / 279). English keeps 308 and 268. Since the growth is even (item 22), Spanish is 318 / 278 again.
 19. **The fade of what is not live** (3.7): 0.75 on every grey screen, the lowest that keeps 4.5:1; the dashboard's old cards, which are
     on the live main screen, fade less in Pip (0.93) and Hot Rod (0.85), where 0.75 would put their words at 3.50 and 3.91:1. Chris
     kept them as drawn (14.2, answer 8).
@@ -759,6 +771,11 @@ did not settle is still his to keep or change.
     the hover card's band, the dashboard's LINK health cell and the header's LINK screen. The header was one line already, but its
     thumb stood just after LIVE with most of the screen empty. The least room beside it is the cell's padding, 6 px each side (3.11).
     Before, its ink stood 9 or 10 px after the word.
+22. **The plate grows by an even number of px** (3.11, 10.2; 14.5): what a language's widest slot word still lacks, rounded up, so the
+    slot's box stays even and the 16 px thumb's middle is the box's on whole pixels in every language, as the 48 px box keeps it in
+    English. A rule, not a case for one language: with the drafts only Spanish moves, as it lacks 8.6 px and grows 10, not 9
+    (318 / 278, a 58 px box, not 57); French's 18 and Turkish's 10 were even already. In the app the pseudo-locale moves too, from 19
+    to 20 (10.2).
 
 ### 14.1 Chris's answers, 2026-12-18
 
@@ -806,6 +823,13 @@ did not settle is still his to keep or change.
 | 2 | The hover card covering the widget at high scaling on a 1080p screen (their two heights together are more than the work area) | fine as it is | settled; nothing to change |
 | 3 | Every printed word translated, the title included | yes | settled; nothing to change: the skin prints the catalog's words, `[PLAN USAGE]` with them (3.9) |
 
+### 14.5 Chris's answers to the strip's QA, 2026-12-22
+
+| # | The question | Answer | What changed |
+|---|---|---|---|
+| 1 | Keep the full translated WARN and CRIT words (ATTENTION and CRITIQUE, AVISO and CRÍTICO, DİKKAT and KRİTİK), which widen the strip by 9 to 18 px | keep them for now; the translators can still shorten them | settled; nothing to change (3.11; 15, other languages) |
+| 2 | Round Spanish's 57 px slot box up to an even 58 px, so the thumb sits exactly in the middle | yes: 58 px, the thumb exactly in the middle as in English; the strip grows 10 px in Spanish instead of 9 | made a rule: the plate grows by what the widest slot word lacks, rounded up to an even number of px (3.11, 10.2; 14, item 22). Spanish 318 / 278, a 58 px box; French and Turkish as they were; the app's pseudo-locale 20 px, not 19. `check.py` holds the box even in every language, `tests/test_skin_overseer_strip.py` the skin's box and the thumb's middle |
+
 ## 15. Left open
 
 - **For Chris to look at:** the thumb in the middle of its cell's empty room (7; 14.4, answer 1), and the header's LINK screen, which
@@ -832,7 +856,8 @@ did not settle is still his to keep or change.
 - **Other languages.** Chris accepted the way they give way (14.1, answer 3). The rooms (3.11) were sized with draft words borrowed from
   the shipped catalogs; the real ones come with #76. With the drafts, French widens the strip by 18 px, and the hold's countdown would go
   in French and Spanish, and in Turkish too (MOLA 2SA 14DK needs an 84.5 px plate of the 80; found when the skin was built, #77).
-  Shorter words for the slot are the other way, for the translators to weigh against a wider strip.
+  Chris kept the full translated WARN and CRIT words for now (14.5, answer 1): shorter words for the slot are the other way, for the
+  translators to weigh against a wider strip.
 - **The guide's open items** that these figures do not settle: the trefoil's proportions against ISO 361 (item 31), the stale grey
   (34), the switch's word and place (8), and the stale plateau as a checked colour (24: it is in `extras.screen_texture`, unchecked;
   the figures' check reads it on the page, and finds the grey screen's brightest pixel). The thumb on the tray (32) is settled: no

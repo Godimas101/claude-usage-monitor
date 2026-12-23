@@ -6,8 +6,9 @@
 
 Every required figure exists; no text is cut, wraps where it must not, or lies on other text (measured in the browser); the widgets,
 hover cards and strips say what their model says, at the sizes DESIGN_NOTES.md gives (the strips of the languages board too), and the
-strip's slot is one box in every state, on whole pixels, with the thumb, the word, or a plate's mark and word in its middle (across,
-within half a pixel); the thumb beside LIVE stands in the middle of the room its words leave in its cell, with room at each side;
+strip's slot is one box in every state, an even number of px wide in every language, on whole pixels, with the thumb, the word, or a
+plate's mark and word in its middle (across, within half a pixel); the thumb beside LIVE stands in the middle of the room its words
+leave in its cell, with room at each side;
 every text stands out from what is behind it
 (4.5:1, 3:1 from 24 px), a faded one composited as the browser draws it; the palette's 239 rules hold (check_palette.py), and its
 screen_hi is the brightest point the screens draw; the trefoil marks critical alone; each row of the tray figure is its sample's
@@ -472,10 +473,13 @@ def words(vid: str, audit: dict) -> tuple[list[str], list[str]]:
         wanted = "thumb" if 'class="thumb"' in mark else re.sub(r"<[^>]+>", "", mark)
         if drawn["mark"] != wanted:
             bad.append(f"#{fig}: the mark is {drawn['mark']!r}, not {wanted!r}")
-        # the slot is one box, the same size and place in every state of a height and language, and the thumb stands in its middle
+        # the slot is one box, the same size and place in every state of a height and language, and the thumb stands in its middle;
+        # the box is even in every language (Chris, 2026-12-22), so a thumb's middle is the box's on whole pixels where none is drawn
         box = [round(v, 2) for v in drawn["slot"]]
         if box[2:] != [kit.slot_box(bar, lang), kit.SLOT_HEIGHT]:
             bad.append(f"#{fig}: the slot is {box[2]} x {box[3]} px, not {kit.slot_box(bar, lang)} x {kit.SLOT_HEIGHT}")
+        if box[2] % 2:
+            bad.append(f"#{fig}: the slot is {box[2]:g} px wide, an odd number: a thumb's middle would stand half a px off the box's")
         if any(v != int(v) for v in box[:2]):
             bad.append(f"#{fig}: the slot stands at {box[0]}, {box[1]}, not on whole pixels")
         slots.setdefault((bar, lang, fig.rsplit("-", 1)[-1] if lang == "en" else ""), set()).add(tuple(box))

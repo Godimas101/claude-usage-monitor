@@ -104,7 +104,8 @@ STRIP_WIDTH = {48: 308, 40: 308, 36: 308, 32: 268, 30: 268}     # the strip's pl
 # The slot: one box at the right end of the screen, the same size and in the same place in every state, and what it holds centred
 # in it (DESIGN_NOTES.md 10.2). In English it is 48 x 16 at every height: inside the room both readings leave (49.58 and 49.19 px,
 # measured in the figures), and even, so the 16 px thumb's middle is the box's on whole pixels. A word gives way in steps, (size,
-# tracking, class); then the plate grows, and the box with it, by what the word still lacks (strip_width).
+# tracking, class); then the plate grows, and the box with it, by what the word still lacks, rounded up to an even number of px so
+# the box stays even in every language (strip_width).
 SLOT_BOX, SLOT_HEIGHT = 48, 16
 SLOT_PAD = {"plate": 3, "outline": 5}  # the least room from the box's edge: to a plate's mark and word; to a word in the 1 px outline
 SLOT_STEPS = ((11, 0.06, ""), (11, 0.0, "is-t0"), (10, 0.0, "is-10"))
@@ -167,24 +168,30 @@ def slot_need(word: str, kind: str, size: float = 11, tracking: float = 0.06) ->
 
 
 def slot_fit(word: str, kind: str, box: float) -> tuple[str, float]:
-    """(the class of the first step at which the word fits the box, what it needs then); the last step when none does."""
+    """(the class of the first step at which the word fits the box, what it needs then); the last step when none does. A word at
+    most 1e-6 px over the box fits, as in the skin (strip.fit), so float noise in a sum of widths never decides a step."""
     for size, tracking, name in SLOT_STEPS:
         width = slot_need(word, kind, size, tracking)
-        if width + SLOT_MARGIN <= box:
+        if width + SLOT_MARGIN <= box + 1e-6:
             break
     return name, width
 
 
 def strip_width(bar: int, lang: str = "en") -> int:
     """One width per taskbar height and language: the English plate, grown by what the language's widest slot word still lacks
-    after its steps. No state changes it, so the clock beside the strip never moves."""
+    after its steps, rounded up to an even number of px, so the box stays even and a thumb's middle is the box's on whole pixels
+    (Chris, 2026-12-22: Spanish lacks 8.6 px and grows 10, not 9). No state changes it, so the clock beside the strip never moves.
+    The skin's rule to the 1e-6 (strip._growth): a lack at most 1e-6 px over a whole px is that px, so float noise never costs 2 px.
+    tests/test_skin_overseer_strip.py holds this rule, and the widths, boxes and steps it gives, to the skin's."""
     short = words(lang)["short"]
     need = max(slot_fit(short[kind], kind, SLOT_BOX)[1] for kind in SLOT_KINDS)
-    return STRIP_WIDTH[bar] + max(0, math.ceil(need + SLOT_MARGIN - SLOT_BOX))
+    lacks = max(0, math.ceil(need + SLOT_MARGIN - SLOT_BOX - 1e-6))
+    return STRIP_WIDTH[bar] + lacks + lacks % 2
 
 
 def slot_box(bar: int, lang: str = "en") -> int:
-    """The slot's box: 48 px in English, wider in a language by what its plate grew; one box for every word of that language."""
+    """The slot's box: 48 px in English, wider in a language by what its plate grew, an even number of px, so the box is even in
+    every language; one box for every word of that language."""
     return SLOT_BOX + strip_width(bar, lang) - STRIP_WIDTH[bar]
 
 

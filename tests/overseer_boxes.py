@@ -177,10 +177,10 @@ def boxes(b: Any) -> tuple[Any, ...]:
 
 # The slot's rooms (DESIGN_NOTES.md 10.2, 3.11): the 48 px box less the measure's half px, less a plate's 3 px at each side, its
 # mark and 2 px, or the outline's 5 px at each side. Past it the word closes its letters, then is set at 10 px, then the plate
-# widens for the language by what it still lacks (strip.growth): never cut.
+# widens for the language by what it still lacks, rounded up to an even number of px (strip.growth): never cut.
 _SLOT = strip.SLOT_BOX - strip.SLOT_MARGIN
 _GROWS = ("{room:g} px ({box}, grow): past it the letters close up, then the word is set at 10 px, then the taskbar strip widens "
-          "for the language by what it still lacks; never cut")
+          "for the language by what it still lacks, rounded up to an even number of px; never cut")
 
 
 def strip_boxes(b: Any) -> tuple[Any, ...]:
@@ -229,8 +229,9 @@ NOT_DRAWN: frozenset[str] = frozenset()
 _HOLD = ("the GUARD cell's plate holds 80 px, its words 72: the hold's longest countdowns (CLDR's units) leave the letter-spacing, "
          "then the time, and the plate says {word} alone, as DESIGN_NOTES.md 3.11 has it and Chris accepted (14.1, answer 3); the "
          "hover card says when work resumes")
-_WIDER = ("a slot word wider than the English box at 10 px: the strip widens for the language by what its widest slot word lacks "
-          "({plates}), in every state, as DESIGN_NOTES.md 3.11 has it and Chris accepted (14.1, answer 3); the word is never cut")
+_WIDER = ("a slot word wider than the English box at 10 px: the strip widens for the language by what its widest slot word lacks, "
+          "rounded up to an even number of px ({plates}), in every state, as DESIGN_NOTES.md 3.11 has it and Chris accepted (14.1, "
+          "answer 3; the even number, 14.5); the word is never cut")
 CUTS: dict[str, dict[tuple[str, str], str]] = {
     "fr": {**{("overseer.floating.band_hold", text): _HOLD.format(word="ATTENTE")
               for text in ("ATTENTE 23H 59MIN", "ATTENTE 23H 59M", "ATTENTE 6J 23H")},
@@ -239,7 +240,7 @@ CUTS: dict[str, dict[tuple[str, str], str]] = {
     "es": {**{("overseer.floating.band_hold", text): _HOLD.format(word="ESPERA")
               for text in ("ESPERA 23H 59MIN", "ESPERA 23 H 59 MIN", "ESPERA 6DD. 23H", "ESPERA 6 DÍAS 23 H", "ESPERA 6D. 23H",
                            "ESPERA 6D 23H")},
-           **{(f"overseer.strip.{part}", word): _WIDER.format(plates="317 and 277 px in Spanish")
+           **{(f"overseer.strip.{part}", word): _WIDER.format(plates="318 and 278 px in Spanish")
               for part, word in (("slot_critical", "CRÍTICO"), ("slot_link", "OBSOLETO"), ("slot_link", "LIMITADA"))}},
     "tr": {("overseer.floating.band_hold", "MOLA 23SA 59DK"): _HOLD.format(word="MOLA"),
            **{(f"overseer.strip.{part}", word): _WIDER.format(plates="318 and 278 px in Turkish")

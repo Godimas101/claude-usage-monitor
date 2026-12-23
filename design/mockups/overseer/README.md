@@ -25,9 +25,10 @@ python design/mockups/overseer/texture.py <folder>      the screen texture's noi
 `frame/` alone.
 
 `check.py` builds each colour's page and checks it in headless Chromium: every figure is there; no text is cut, wraps or lies on other
-text; every word, number and size is the model's, and the strip's slot is one box in every state, on whole pixels, the thumb in its
-middle, and the word, or a plate's mark and word, within half a pixel of its middle across; the thumb beside LIVE (the band's LINK
-cell, the dashboard's LINK screens) within half a pixel of the middle of the room its words leave, with 6 px at each side; every
+text; every word, number and size is the model's, and the strip's slot is one box in every state, an even number of px wide in every
+language, on whole pixels, the thumb in its middle, and the word, or a plate's mark and word, within half a pixel of its middle
+across; the thumb beside LIVE (the band's LINK cell, the dashboard's LINK screens) within half a pixel of the middle of the room its
+words leave, with 6 px at each side; every
 text stands out 4.5:1 from what is
 behind its ink (3:1 from 24 px), with no slack under the floor, a faded one (not live) composited as the browser draws it, over the
 brightest pixel of its screen too; the palette's rules hold, and its `screen_hi` is the brightest pixel the screens draw; the trefoil
