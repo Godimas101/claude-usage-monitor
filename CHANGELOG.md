@@ -4,6 +4,7 @@ All notable changes to Claude Usage Monitor. Format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+- Style guides: retake the figures that v2.3 changed ([#56](https://github.com/Godimas101/claude-usage-monitor/issues/56)) — closed 2026-12-23 by @Godimas101
 - Localization: formats and letter case, including the Turkish I ([#91](https://github.com/Godimas101/claude-usage-monitor/issues/91)) — closed 2026-11-26 by @Godimas101
 - Localization: widget formats follow the dashboard in six regions ([#111](https://github.com/Godimas101/claude-usage-monitor/issues/111)) — closed 2026-11-26 by @Godimas101
 - Localization: widgets: the view model, the tray tooltip and the tray menu ([#93](https://github.com/Godimas101/claude-usage-monitor/issues/93)) — closed 2026-11-26 by @Godimas101
