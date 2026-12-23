@@ -9,6 +9,7 @@ dashboard or touch the real settings, mutex or controller window.
 """
 from __future__ import annotations
 
+import ast
 import collections
 import dataclasses
 import functools
@@ -3245,7 +3246,7 @@ def test_a_release_skipped_while_its_toast_waits_is_not_announced_after_all(monk
     assert len(built.tray.notices) == 1, "a skipped release is not announced when the game closes"
 
 
-def test_nothing_is_announced_while_the_update_check_is_off(monkeypatch, settings):
+def test_a_release_whose_toast_waits_is_not_announced_while_the_update_check_is_off(monkeypatch, settings):
     built = build_app(monkeypatch, settings, update_check_fn=FakeChecker(None))
     built.plat.fullscreen = True
     built.app.updates._info = dict(INFO)                                       # found, but the toast has to wait
@@ -4481,3 +4482,21 @@ def test_the_app_wires_the_reopen_and_the_close(wired, monkeypatch):
     assert calls == [("reopen", app.launcher, trial, 5, app.open_dashboard),
                      ("closed", app.launcher, trial, 42, {"fallback": False, "open_dashboard": app.open_dashboard}),
                      ("closed", app.launcher, trial, 43, {"fallback": True, "open_dashboard": app.open_dashboard})]
+
+
+# ── The test files themselves (#135) ──────────────────────────────────────────
+
+def test_no_file_under_tests_defines_a_function_or_class_twice():
+    """#135: this file defined test_nothing_is_announced_while_the_update_check_is_off twice, the tracker's (Updates) and the
+    wired app's (Update notices). Python keeps the last def of a name, so pytest never saw the first and nothing said so.
+    Every .py file under tests/, a helper module and conftest.py among them, defines each function and class once at its
+    top level, where pytest finds its tests and fixtures."""
+    folder = Path(__file__).resolve().parent
+    files = sorted(path for path in folder.rglob("*.py") if "__pycache__" not in path.parts)
+    assert {"conftest.py", "test_app.py", "test_webui.py"} <= {path.name for path in files}
+    twice = []
+    for path in files:
+        names = collections.Counter(node.name for node in ast.parse(path.read_text(encoding="utf-8")).body
+                                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)))
+        twice += [f"{path.relative_to(folder).as_posix()}: {name}" for name, count in sorted(names.items()) if count > 1]
+    assert twice == []

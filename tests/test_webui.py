@@ -13,13 +13,14 @@ end) and the tests below assert on what they return: escaping, the percent forma
 the currency of real money, the plan multiple, the health rows, the plan price, the card layout of every page before
 any number has arrived, the update banner, the forecast line, the sign-in help and the pages of a PC with no Claude Code.
 A syntax error, a lost x100 or an unescaped title fails there. Those tests start node, so they need USAGE_MONITOR_UI_TESTS=1 like every test that starts a
-process; .github/workflows/tests.yml sets it for this file (and a test below checks that it does).
+process (a test below holds each to its ui_only mark, #135); .github/workflows/tests.yml sets it for this file (and a test below checks that it does).
 
 What these cannot show is how the page looks and behaves; that is checked by loading it in a browser
 against the dev server (python -m usage_monitor.ui.devserver).
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import math
@@ -388,6 +389,7 @@ def test_charts_are_drawn_at_the_width_of_their_host_and_redrawn_on_resize() -> 
     assert 'getPropertyValue("--chart-pips")' in CHARTS
 
 
+@ui_only
 def test_a_chart_drawn_before_its_font_came_is_drawn_again(checks: dict[str, Any]) -> None:
     """#108: a chart sizes its label columns by its words as measured when it is drawn, so one drawn before the look's web font
     loaded kept the stand-in font's widths (French's "LUN." ran 1.9 px past History's calendar). When the fonts are in, each
@@ -1052,7 +1054,11 @@ console.log(JSON.stringify(Array.from(new Set(problems))));
 
 def node_binary() -> str:
     """The node executable. A machine without it skips these tests; CI (CI=true) fails instead, since a skipped
-    script test is exactly how a broken script once shipped green."""
+    script test is exactly how a broken script once shipped green. The plain run never gets here (#135): a test that starts
+    node is ui_only, so one that reaches this without USAGE_MONITOR_UI_TESTS=1 lacks the mark, and fails before node starts
+    (test_every_test_that_starts_node_is_gated_once finds it in the source too)."""
+    if not UI_TESTS:
+        pytest.fail("this test starts node, which the plain run never does: give it @ui_only (USAGE_MONITOR_UI_TESTS=1)")
     node = shutil.which("node")
     if node is None:
         if os.environ.get("CI"):
@@ -5242,6 +5248,33 @@ def test_ci_runs_the_script_tests_with_node() -> None:
     run_line = next(line.strip() for line in step.splitlines() if line.strip().startswith("run:"))
     assert run_line == "run: python -m pytest tests/test_webui.py tests/test_motion.py tests/test_english_left.py"
     assert "USAGE_MONITOR_UI_TESTS: '1'" in step[:step.index(run_line)]
+
+
+def test_every_test_that_starts_node_is_gated_once() -> None:
+    """The plain run starts no node process (#135): every test here that starts node is ui_only (USAGE_MONITOR_UI_TESTS=1), as
+    this module's docstring, AGENTS.md and tests.yml's plain step have it, and no test carries the mark twice. A test starts
+    node when it calls node_binary(), or a function or fixture that does, or takes such a fixture: read from the source, so a
+    new fixture is held the day it lands. #108's chart test took the checks fixture without the mark, and the plain run
+    started node for it. test_motion.py holds its own tests the same way (#81)."""
+    functions = {fn.name: fn for fn in ast.parse(Path(__file__).read_text(encoding="utf-8")).body
+                 if isinstance(fn, ast.FunctionDef)}
+    fixtures = {name for name, fn in functions.items()
+                if any(ast.unparse(mark).startswith("pytest.fixture") for mark in fn.decorator_list)}
+    uses: dict[str, set[str]] = {}
+    for name, fn in functions.items():          # what each calls by name, and the fixtures a test or a fixture takes
+        uses[name] = {n.func.id for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        if name in fixtures or name.startswith("test_"):
+            uses[name] |= {arg.arg for arg in fn.args.args + fn.args.kwonlyargs} & fixtures
+    starts = {"node_binary"}
+    while more := {name for name, used in uses.items() if used & starts} - starts:
+        starts |= more
+    marks = {name: sum(isinstance(mark, ast.Name) and mark.id == "ui_only" for mark in fn.decorator_list)
+             for name, fn in functions.items() if name.startswith("test_")}
+    tests = sorted(starts & marks.keys())
+    assert {"checks", "chart_words", "held_checks"} <= starts and len(tests) >= 250, tests
+    assert {"test_scripts_parse", "test_a_chart_drawn_before_its_font_came_is_drawn_again"} <= set(tests)
+    assert [name for name in tests if marks[name] != 1] == []
+    assert [name for name, count in marks.items() if count > 1] == []
 
 
 def test_the_test_hook_is_inert_unless_a_test_sets_it() -> None:
