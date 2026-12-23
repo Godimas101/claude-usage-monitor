@@ -14,6 +14,7 @@ All notable changes to Claude Usage Monitor. Format follows [Keep a Changelog](h
 
 ### Changed
 - On Settings, the line that says a change was saved stays in view at the bottom of the window, and clears itself after a few seconds. It used to sit at the foot of the page, usually out of sight ([#123](https://github.com/Godimas101/claude-usage-monitor/issues/123)).
+- While the usage guard holds, the dashboard's limit card names the cap it reached, as the widget does, and shows the card as critical ([#128](https://github.com/Godimas101/claude-usage-monitor/issues/128)).
 
 ### Fixed
 - **Reduce motion** now also stops what still moved under the pointer: cards, tiles, sidebar links and buttons on Gates, and the sidebar links on Nostromo ([#120](https://github.com/Godimas101/claude-usage-monitor/issues/120)).

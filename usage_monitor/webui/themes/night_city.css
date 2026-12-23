@@ -391,6 +391,13 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 /* outside English, a chip word that is English standing in is silent (its alt text, i18n.page_css): app.js says it in an
    element of its own marked lang="en" (.nm-sr.nm-sev, which the other looks hide), as this look's English says it (#101) */
 .nm-card.is-warn > .nm-card-in > .nm-card-t > .nm-sev, .nm-card.is-crit > .nm-card-in > .nm-card-t > .nm-sev { display: block; }
+/* #128: a limit card the usage guard holds on says the cap it reached in its chip, as the widget's held row does (CAP 95, HOLD
+   where the guard names no cap): app.js writes the word after the name (.nm-cap, its own text, in its own language), drawn as
+   the critical chip, on one line in every language; the critical word drawn by CSS gives way to it (this rule after the chip's,
+   whose specificity it has) */
+.nm-card[data-held] > .nm-card-in > .nm-card-t::after { content: none; }
+.nm-cap { order: 2; margin-right: auto; padding: 1px 6px 0 12px; font: 700 11px/13px var(--f-label); letter-spacing: .08em; white-space: nowrap;
+  background: var(--nc-ink); color: var(--nc-hz-a); box-shadow: inset 7px 0 0 var(--nc-hz-a); clip-path: polygon(5px 0, 100% 0, 100% 100%, 0 100%, 0 5px); }
 /* Overseer's header parts (#80: the brand's big word, the gauges, the printed LINK and DATA AGE): app.js writes them only while
    the look is Overseer, so this look never has them */
 .nm-brand-k, .nm-gap, .nm-gauge, .nm-lbl { display: none; }

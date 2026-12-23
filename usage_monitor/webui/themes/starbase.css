@@ -257,6 +257,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
    limit card's own severity word (app.js's starbaseSevWord: .nm-sev alone, right after the title, the widget's word in the
    variant's words) is shown: a plate in the severity's colour, which each variant redraws */
 .nm-sev { display: none; }
+/* the cap a held limit card names in the other looks (#128, .nm-cap): this look says it on the plate (.nm-sev), so it draws
+   none, as when the markup of the look before it is still there */
+.nm-cap { display: none; }
 /* Overseer's header parts (#80: the brand's big word, the gauges, the printed LINK and DATA AGE): app.js writes them only while
    the look is Overseer, so this look never has them */
 .nm-brand-k, .nm-gap, .nm-gauge, .nm-lbl { display: none; }

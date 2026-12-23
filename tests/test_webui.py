@@ -10459,6 +10459,9 @@ from collections.abc import Iterator  # noqa: E402
 from unittest import mock  # noqa: E402
 
 import held_cards  # noqa: E402
+from usage_monitor.render.skins import gates as gates_skin  # noqa: E402
+from usage_monitor.render.skins import night_city as night_city_skin  # noqa: E402
+from usage_monitor.render.skins import nostromo as nostromo_skin  # noqa: E402
 from usage_monitor.render.skins.overseer import words as overseer_words  # noqa: E402
 from usage_monitor.render.skins.starbase import common as starbase_common  # noqa: E402
 
@@ -10470,6 +10473,7 @@ HELD_LANGS = {"en": ("en", "en"), "fr": ("fr", "fr"), "es": ("es", "es"), "tr": 
 PLATE_LOOKS = (*STARBASE_VARIANTS, "overseer")          # the looks whose limit card says its word on a plate (.nm-sev)
 HELD_LOOKS = (("nostromo", "nostromo", "amber"), ("night_city", "night_city", "blackwall"), ("gates", "gates", "blue-dark"),
               *((variant, "starbase", variant) for variant in STARBASE_VARIANTS), ("overseer", "overseer", "pip"))
+HELD_LOOK_NAMES = tuple(look for look, _theme, _variant in HELD_LOOKS)
 HELD_CASES = {case.name: case for case in held_cards.cases()}
 
 
@@ -10591,15 +10595,16 @@ def test_a_held_limit_card_says_what_the_widgets_row_says(held_checks: dict[str,
 @ui_only
 def test_a_held_card_is_drawn_critical_whatever_its_severity(held_checks: dict[str, Any]) -> None:
     """#128: a held card is .is-crit, never .is-warn, whatever its severity: a cap set at 10 % is as final to the user as the
-    API's critical (DESIGN_NOTES 2.8; Overseer's 3.8). So the held normal session (13 % at a cap of 10) and the held warning one
-    (78 % at 75), which were not critical before, are critical, on both pages, in every look that holds a card."""
+    API's critical (DESIGN_NOTES 2.8; Overseer's 3.8), as every widget draws the held row. So the held normal session (13 % at a
+    cap of 10) and the held warning one (78 % at 75), which were not critical before, are critical, on both pages, in every
+    look."""
     held = 0
-    for lang, look, case, page, card in drawn_cards(held_checks, PLATE_LOOKS):
+    for lang, look, case, page, card in drawn_cards(held_checks, HELD_LOOK_NAMES):
         if card["held"]:
             held += 1
             assert "is-crit" in card["cls"] and "is-warn" not in card["cls"], (lang, look, case, page, card["key"])
     assert held
-    for look in PLATE_LOOKS:
+    for look in HELD_LOOK_NAMES:
         for case, before in (("normal", []), ("warning", ["is-warn"])):
             for page in ("overview", "limits"):
                 session = held_checks["cards"]["en"][look][case][page][0]
@@ -10610,15 +10615,15 @@ def test_a_held_card_is_drawn_critical_whatever_its_severity(held_checks: dict[s
 
 @ui_only
 def test_every_other_state_of_a_limit_card_is_unchanged(held_checks: dict[str, Any]) -> None:
-    """#128: a card the guard does not hold is byte for byte the card of the same state with no guard block, in every page
-    language: where the guard is off or armed (an over list left in its block too), holds on another limit, names a scoped limit
+    """#128: a card the guard does not hold is byte for byte the card of the same state with no guard block, in every look and
+    page language: where the guard is off or armed (an over list left in its block too), holds on another limit, names a scoped limit
     by another's pair, lists a reading that is not a number, gives an over list that is not a list, or holds while the readings
     are old (stale, offline, rate-limited, loading, no sign-in, a status the page does not know, the page's own lost link), and
     with no reading at all. Paused raises its card. A held card changes its section's tag (.is-crit, data-held) and its title row
     alone: its figure, chips, facts (the API's severity among them), pace and bars are as they were. heldOf is null with no state,
     no reading, no limit, a placeholder or a limit with no number."""
     held_in = set()
-    for lang, look, case, page, card in drawn_cards(held_checks, PLATE_LOOKS):
+    for lang, look, case, page, card in drawn_cards(held_checks, HELD_LOOK_NAMES):
         where = (lang, look, case, page, card["key"])
         if not card["held"]:
             assert card["same"], (*where, card.get("open"), card.get("head"))
@@ -10632,12 +10637,173 @@ def test_every_other_state_of_a_limit_card_is_unchanged(held_checks: dict[str, A
                                      "held": {"cap": 95}, "firstPoll": {"cap": 95}, "lost": None}
 
 
+def shipped_words(case: str, look: str, lang: str) -> list[tuple[str | None, str | None]]:
+    """The cap each row of a case's widget names in a shipped look (Nostromo, Night City, Gates) in a page language, in the
+    page's order: for a row the guard holds on (Reading.over: the page's rule), the skin's own word (nostromo._cap_text,
+    night_city._chip_word, and Gates' catalog word with the language's percent, as gates._cap_badge writes it on the floating
+    widget) with "en" where it is English on another language's page; (None, None) for a row not held, and for a held row
+    whose widget names nothing (Nostromo and Gates where the guard names no cap)."""
+    language = HELD_LANGS[lang][0]
+    locale = i18n.dev_locale(language)
+    with widget_catalog(lang):
+        model = widget_model.build_model(HELD_CASES[case].state, held_cards.NOW, show_scoped="always", locale=locale)
+        words: list[Any] = []
+        for row, reading in zip(model.rows, starbase_common.read(model, "federation").rows):
+            cap = model.guard.caps.get(row.key) if model.guard is not None else None
+            if not reading.over:
+                words.append(None)
+            elif look == "nostromo":
+                words.append(nostromo_skin._cap_text(model, row))
+            elif look == "night_city":
+                words.append(night_city_skin._chip_word(model, row))
+            else:
+                words.append(None if cap is None else gates_skin._words(locale).text(
+                    gates_skin.KEY + "cap.tag", {"percent": formats.percent(gates_skin._number(cap), locale)}))
+        return [(None, None) if word is None else (str(word), None if word.language == language else word.language) for word in words]
+
+
 @ui_only
-def test_the_shipped_looks_cards_ignore_the_guard(held_checks: dict[str, Any]) -> None:
-    """#128 (its first part, Starbase and Overseer): Nostromo's, Night City's and Gates' limit cards are byte for byte the
-    guard-free ones in every case and page language."""
-    for lang, look, case, page, card in drawn_cards(held_checks, SHIPPED_LOOKS):
-        assert card["same"] and not card["held"], (lang, look, case, page, card["key"])
+def test_a_held_shipped_card_says_its_widgets_cap(held_checks: dict[str, Any]) -> None:
+    """#128, Nostromo, Night City and Gates: a held card names the cap its widget names after the held row's name, in an element
+    of its own after its title (.nm-cap, with the line's lang): Nostromo's CAP 95% and Gates' Cap 95% with the language's percent
+    (its space: SEUIL 95 %), Night City's chip CAP 95, a bare number, and HOLD where the guard names no cap. Nostromo and Gates
+    name nothing where the guard names no cap, as their widgets do (the card is critical all the same). Gates' widget raises no
+    row while paused (its _dim); the page keeps one rule in every look (a pause does not dim it), so the paused card names its
+    cap there. A card that is not held has no .nm-cap, and the looks with a plate never write one."""
+    said: dict[tuple[str, str, str], list[tuple[str | None, str | None]]] = {}
+    held = 0
+    for lang, look, case, page, card in drawn_cards(held_checks, HELD_LOOK_NAMES):
+        where = (lang, look, case, page, card["key"])
+        row = row_of(card)
+        if look in PLATE_LOOKS or row is None or not card["held"] or not HELD_CASES[case].oracle:
+            assert card["cap"] is None or (card["held"] and look in SHIPPED_LOOKS), where
+            continue
+        if (case, look, lang) not in said:
+            said[case, look, lang] = shipped_words(case, look, lang)
+        word, mark = said[case, look, lang][row]
+        assert (card["cap"] and [unescape(card["cap"][0]), card["cap"][1]]) == ([word, mark] if word else None), (*where, card["cap"], word)
+        held += 1
+    assert held > 500
+    french = i18n.dev_locale("fr")
+    assert held_words(held_checks, "en", "nostromo", "critical", "cap") == ["CAP 95%", None, None]
+    assert held_words(held_checks, "fr", "nostromo", "critical", "cap")[0] == "SEUIL " + formats.percent("95", french) != "SEUIL 95%"
+    assert held_words(held_checks, "en", "night_city", "critical", "cap")[0] == "CAP 95"
+    assert held_words(held_checks, "fr", "night_city", "fraction", "cap")[0] == "SEUIL 95,5"
+    assert held_words(held_checks, "en", "night_city", "no-cap", "cap")[0] == "HOLD"
+    assert held_words(held_checks, "en", "gates", "critical", "cap")[0] == "Cap 95%"
+    assert held_words(held_checks, "tr", "gates", "full", "cap") == ["Eşik %100"] * 3
+    assert held_words(held_checks, "en", "gates", "no-cap", "cap")[0] is None and held_words(held_checks, "en", "nostromo", "no-cap", "cap")[0] is None
+    paused = widget_model.build_model(HELD_CASES["paused"].state, held_cards.NOW, show_scoped="always")
+    assert not gates_skin._over_cap(paused, paused.rows[0]) and nostromo_skin._over_cap(paused, paused.rows[0])
+    assert held_words(held_checks, "en", "gates", "paused", "cap")[0] == "Cap 10%"
+
+
+@ui_only
+def test_night_citys_held_chip_is_said_once(held_checks: dict[str, Any]) -> None:
+    """#128: Night City's held card says its cap in an element of its own (.nm-cap, read in its place after the name) and no
+    longer writes the critical chip's screen-reader word (.nm-sr.nm-sev: "Crit" where the CSS word is English standing in), so
+    the card says one word, the cap, marked lang="en" on the French page with no catalog. A critical card that is not held keeps
+    its screen-reader word."""
+    held = 0
+    for lang, _look, case, page, card in drawn_cards(held_checks, ("night_city",)):
+        if card["held"]:
+            held += 1
+            assert card["sr"] is None and card["cap"] and card["cap"][1] == ("en" if lang == "frNone" else None), (lang, case, page, card)
+    assert held
+    frnone = held_checks["cards"]["frNone"]["night_city"]
+    assert frnone["critical"]["overview"][0]["cap"] == ["CAP 95", "en"] and frnone["critical"]["overview"][0]["sr"] is None
+    assert frnone["off"]["overview"][0]["sr"] == ["Crit", "en"] and not frnone["off"]["overview"][0]["held"]
+
+
+NC_WORDS = {"--nm-word-night_city-chip-warn": '"WARN"', "--nm-word-night_city-chip-crit": '"CRIT"'}
+# The colours the sheets draw a held card's word with stand in as words (OV_VARS' tokens; Night City's ink and hazard colour),
+# so a value says where it came from: Nostromo's --bright is the token --accent (ACCENT), and on an old page the stale grey.
+HELD_VARS = {**OV_VARS, **NC_WORDS, "--nc-ink": "INK", "--nc-hz-a": "HAZARD"}
+
+
+def held_title(theme: str, lang: str, held: bool, *, crit: bool = True, stale: bool = False, variant: str | None = None) -> list[css_cascade.Node]:
+    """A limit card's title row as app.js writes it, the card critical (held or not), on a page whose readings are live, or old
+    (#screen.is-stale: the page's lost link keeps a held card until the minute's redraw)."""
+    card = css_node("section.nm-card" + (".is-crit" if crit else ""), data_limit="session", **({"data_held": ""} if held else {}))
+    return [css_node("html", lang=lang, data_theme=theme, **({"data_variant": variant} if variant else {})), css_node("body"),
+            css_node("div#screen.nm-screen" + (".is-stale" if stale else "")), css_node("div.nm-content"), css_node("div.nm-app"),
+            css_node("main#main.nm-main"), css_node("div.nm-grid"), card, css_node("div.nm-card-in"), css_node("div.nm-card-t")]
+
+
+def held_cap(theme: str, lang: str = "en", *, stale: bool = False) -> list[css_cascade.Node]:
+    """The cap a held limit card names in its title row (.nm-cap, right after the title)."""
+    return held_title(theme, lang, True, stale=stale) + [css_node("span.nm-cap")]
+
+
+def padding_sides(sheet: css_cascade.Sheet, path: list[css_cascade.Node], pseudo: str | None = None) -> list[str]:
+    """An element's padding, side by side (top, right, bottom, left): the shorthand that wins, split as CSS splits one, then a
+    side the sheet sets on its own after it (Night City's critical chip: padding-left)."""
+    words = (sheet.value(path, "padding", pseudo) or "0").split()
+    picks = {1: (0, 0, 0, 0), 2: (0, 1, 0, 1), 3: (0, 1, 2, 1), 4: (0, 1, 2, 3)}[len(words)]
+    return [sheet.value(path, "padding-" + side, pseudo) or words[pick] for side, pick in zip(("top", "right", "bottom", "left"), picks)]
+
+
+def font_parts(font: str) -> tuple[str, float]:
+    """A font shorthand's face (the shorthand without its line height) and its line height in px."""
+    return re.sub(r"/[\d.]+px", "", font), float(re.search(r"/([\d.]+)px", font).group(1))
+
+
+def test_the_held_chip_is_each_sheets_own() -> None:
+    """#128, asked of each sheet's cascade (tests/css_cascade.py), each look as Chris's answer on #128 (2026-12-22) words it:
+    - Night City's chip reads CAP 95 instead of CRIT: the held card draws no CSS word after its name (its title row's ::after has
+      no content; the rule comes after the critical chip's, whose specificity it has, so the cascade's order decides it), a
+      critical card that is not held keeps CRIT, and the cap (.nm-cap) is drawn as that chip: its place after the name, its
+      face, tracking and padding, its ink fill, hazard words and hazard edge, and its cut corner.
+    - Nostromo's outlined CAP 95% after the card title, the pill its widget draws after the held row's name: a 1 px frame and
+      words in the look's bright colour (--bright, as its critical chip's frame) on no fill, in the title's face and tracking,
+      16 px tall as the title row (its 14 px line and its two 1 px frames).
+    - Gates' alert-coloured Cap 95% badge: a critical chip's capsule (its height, padding, radius and face), the alert colour on
+      alert 16 %.
+    - Each comes right after the title (the note stays at the row's end), keeps one line in every language and is never faded.
+    - On an old page (#screen.is-stale: the page's lost link, until the minute's redraw drops the hold) each keeps or loses its
+      colours as the look's own critical chip does: Nostromo's greys with the page, Night City's and Gates' keep theirs.
+    Starbase and Overseer hide .nm-cap (they say the cap on their plate). Nostromo and Gates keep their one .nm-sev rule."""
+    for lang in ("en", "fr"):
+        for stale in (False, True):
+            where = (lang, "old page" if stale else "live")
+            sheets = {theme_id: css_cascade.Sheet(THEME_CSS[theme_id], HELD_VARS, page_lang=lang) for theme_id in SHIPPED_LOOKS}
+            night, nostromo, gates = sheets["night_city"], sheets["nostromo"], sheets["gates"]
+            crit = held_title("night_city", lang, False, stale=stale)                 # a critical card's chip, CSS's ::after
+            assert night.value(held_title("night_city", lang, True, stale=stale), "content", "::after") == "none", where
+            assert night.value(crit, "content", "::after") == '"CRIT"', where
+            cap = held_cap("night_city", lang, stale=stale)
+            for prop in ("order", "margin-right", "font", "letter-spacing", "background", "color", "box-shadow", "clip-path"):
+                assert night.value(cap, prop) == night.value(crit, prop, "::after") is not None, (*where, prop)
+            assert padding_sides(night, cap) == padding_sides(night, crit, "::after") == ["1px", "6px", "0", "12px"], where
+            assert [night.value(cap, prop) for prop in ("background", "color", "box-shadow")] == ["INK", "HAZARD", "inset 7px 0 0 HAZARD"], where
+            cap = held_cap("nostromo", lang, stale=stale)
+            title = held_title("nostromo", lang, True, stale=stale)
+            bright = "STALE" if stale else "ACCENT"                                    # --bright: the accent, grey on an old page
+            assert nostromo.value(title + [css_node("span.nm-chip")], "border-color") == nostromo.value(cap, "--bright") == bright, where
+            assert [nostromo.value(cap, prop) for prop in ("border-width", "border-style", "border-color", "color", "background")] == [
+                "1px", "solid", bright, bright, None], where
+            face, line = font_parts(nostromo.value(cap, "font"))
+            tag = title + [css_node("span.nm-tag")]
+            assert (face, nostromo.value(cap, "letter-spacing")) == (font_parts(nostromo.value(tag, "font"))[0], nostromo.value(tag, "letter-spacing")), where
+            assert line + 2 * 1 == font_parts(nostromo.value(tag, "font"))[1] == float(nostromo.value(title, "min-height").removesuffix("px")) == 16, where
+            cap = held_cap("gates", lang, stale=stale)
+            chip = held_title("gates", lang, True, stale=stale) + [css_node("span.nm-chip.is-crit")]
+            for prop in ("display", "align-items", "height", "padding", "border-radius", "font", "letter-spacing", "white-space", "color",
+                         "background", "opacity"):
+                assert gates.value(cap, prop) == gates.value(chip, prop), (*where, prop)
+            assert [gates.value(cap, prop) for prop in ("color", "background")] == ["ALERT", "color-mix(in srgb, ALERT 16%, transparent)"], where
+            for theme_id, sheet in sheets.items():
+                row = held_title(theme_id, lang, True, stale=stale)
+                order = [int(sheet.value(row + [css_node(leaf)], "order") or 0) for leaf in ("span.nm-tag", "span.nm-cap", "span.nm-meta-t")]
+                assert order == sorted(order), (*where, theme_id, order)                # in the markup's order: title, cap, note
+                cap = held_cap(theme_id, lang, stale=stale)
+                assert [sheet.value(cap, prop) for prop in ("margin-right", "white-space", "opacity", "filter")] == ["auto", "nowrap", None, None], (*where, theme_id)
+                assert sheet.value(cap, "display") != "none", (*where, theme_id)
+    for theme_id in ("starbase", "overseer"):
+        assert css_cascade.Sheet(THEME_CSS[theme_id], OV_VARS).value(held_cap(theme_id), "display") == "none", theme_id
+    for theme_id in ("nostromo", "gates"):
+        rules = [(selectors, body) for selectors, body in sheet_rules(THEME_CSS[theme_id]) if any("nm-sev" in s for s in selectors)]
+        assert rules == [([".nm-sev"], " display: none; ")], (theme_id, rules)
 
 
 @ui_only
@@ -10655,7 +10821,8 @@ def test_overseers_header_takes_a_hold_as_critical(checks: dict[str, Any]) -> No
         assert (held[name][4], held[name][6]) == ("none", ["", "", ""]), name
 
 
-HELD_KEYS = ("widget.starbase.cap.tag", "widget.starbase.guard.hold", "widget.overseer.cap.tag", "widget.overseer.guard.hold")
+HELD_KEYS = ("widget.starbase.cap.tag", "widget.starbase.guard.hold", "widget.overseer.cap.tag", "widget.overseer.guard.hold",
+             "widget.nostromo.cap.tag", "widget.night_city.cap.tag", "widget.night_city.guard.hold", "widget.gates.cap.tag")
 
 
 def test_the_cap_words_notes_name_the_dashboard() -> None:
@@ -10665,6 +10832,51 @@ def test_the_cap_words_notes_name_the_dashboard() -> None:
         assert "dashboard" in ENGLISH_CATALOG[f"_note.{key}"] and "(#128)" in ENGLISH_CATALOG[f"_note.{key}"], key
         for language in ("fr", "es", "tr"):
             assert json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8")).get(key), (language, key)
+
+
+def held_paint(sheet: css_cascade.Sheet, theme: str, variant: str, stale: bool) -> str | None:
+    """The colour a held card's word is set in or on: the cap's words in the looks that write .nm-cap; the plate's fill in Starbase
+    and Overseer (its ::before's where the plate itself is clear: Republic's key)."""
+    title = held_title(theme, "en", True, stale=stale, variant=variant)
+    if theme in SHIPPED_LOOKS:
+        return sheet.value(title + [css_node("span.nm-cap")], "color")
+    plate = title + [css_node("span.nm-sev")]
+    fill = sheet.value(plate, "background")
+    return sheet.value(plate, "background", "::before") if fill == "transparent" else fill
+
+
+# Each theme as the docs name it, and its variants
+HELD_DOC_LOOKS = {"nostromo": ("Nostromo", ("amber",)), "night_city": ("Night City", ("blackwall", "relic", "edgerun", "mox")),
+                  "gates": ("Gates", ("blue",)), "starbase": ("Starbase", STARBASE_VARIANTS), "overseer": ("Overseer", ("pip",))}
+
+
+def test_the_hold_paragraph_says_what_the_page_does() -> None:
+    """#128: docs/UI_ARCHITECTURE.md's paragraph "On the dashboard (#128)" says what the page and these tests do, and asks
+    nothing Chris has answered:
+    - Overseer's LINK lamp at half during a hold is #130's (Chris on #128, 2026-12-22), not a question.
+    - A card held when the page's link went keeps its word until the minute's redraw: in grey in the looks whose sheet greys it
+      on an old page, in its own colours in the others (the sheets' cascade on #screen.is-stale). The paragraph puts each look on
+      its side.
+    - The widgets are asked about every case of tests/held_cards.py but the two only the page is told (its lost link, a status
+      the monitor never sends), which are held to the card with no guard block: the paragraph says so, and names the two."""
+    docs = (paths.resource_dir() / "docs" / "UI_ARCHITECTURE.md").read_text(encoding="utf-8")
+    paragraph = " ".join(re.search(r"^\*\*On the dashboard \(#128\)\.\*\*(.+?)\n\n", docs, re.M | re.S).group(1).split())
+    sentences = re.split(r"(?<=\.) (?=[A-Z`])", paragraph)
+    assert "question" not in paragraph and "#130 is to dim it" in next(s for s in sentences if "full brightness" in s)
+    said = dict(re.findall(r"in (grey|its own colours) where [^()]+ \(([^()]+)\)", next(s for s in sentences if "before the link went" in s)))
+    grey: set[str] = set()
+    kept: set[str] = set()
+    for theme, (name, variants) in HELD_DOC_LOOKS.items():
+        sheet = css_cascade.Sheet(THEME_CSS[theme], HELD_VARS)
+        for variant in variants:
+            live, old = (held_paint(sheet, theme, variant, stale) for stale in (False, True))
+            assert live and old in (live, "STALE"), (theme, variant, live, old)
+            (kept if old == live else grey).add(name)
+    assert not grey & kept and {side: set(names.split(", ")) for side, names in said.items()} == {"grey": grey, "its own colours": kept}, said
+    told = sorted((case.name, tuple(case.page)) for case in HELD_CASES.values() if not case.oracle)
+    assert told == [("lost", ("link",)), ("made-up", ("status",))]
+    assert ("every state a widget can be asked about" in paragraph and
+            "the two that only the page is told (its own lost link, a status the monitor never sends) to the card drawn with no guard block" in paragraph)
 
 
 # ── Gates' case without gates.js (#101, b2) ───────────────────────────────────────────────────────────────────────

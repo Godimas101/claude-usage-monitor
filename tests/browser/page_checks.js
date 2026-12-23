@@ -65,7 +65,8 @@
  *   header()           the header bar's row at the window's width: {vw, sw, cw, refresh, ageShown, healthShown, link,
  *                      lines, inBar, cut, overlap}
  *   chips()            each chip in #main (.nm-chip, .nm-pace > b where a look frames it as one, and since #128 a limit card's
- *                      plate after its title, Starbase's and Overseer's .nm-sev): where its words' ink sits
+ *                      word after its title: Starbase's and Overseer's plate .nm-sev, a held card's cap .nm-cap): where its
+ *                      words' ink sits
  *                      against its box and whether the look draws a frame there, and how far the chip and its words run out
  *                      of its card, and how many lines its words take: [{at, text, top, bottom, h, framed, chip, lines,
  *                      out, wordsOut}]
@@ -83,7 +84,8 @@
  *                      it, with each word element of the boot measured against its room, and outside English night_city's
  *                      heading and link name each written long, read and put back (stress)
  *   metaRows()         #101: each warning or critical card of a page grid (the Overview's too, #118) that draws a severity
- *                      chip after its name: where its note (.nm-meta-t) sits against its name
+ *                      chip after its name (night_city's held card's cap too, #128): where its note (.nm-meta-t) sits
+ *                      against its name
  *   metaStress()       #118: each Overview card's note written as its own text again and again, half as wide again as
  *                      the card, read and put back: whether it moved under its title, how far its words run past the card,
  *                      whether it is cut, and its title's lines
@@ -655,20 +657,20 @@ function header() {
     overlap: right && words ? +(words - right.getBoundingClientRect().left).toFixed(1) : null };
 }
 
-/* Each chip in #main (.nm-chip, and .nm-pace > b where a look frames the verdict as a chip; #128: a limit card's plate after
- * its title, Starbase's and Overseer's .nm-sev, judged as a chip): where the ink of its words sits against its border box, from
- * the font's own metrics (a canvas's measureText at the chip's computed font), whether the look draws a 1 px frame there (a
- * border, or a ::before ring as Night City's), and how far the chip runs out of its card. */
+/* Each chip in #main (.nm-chip, and .nm-pace > b where a look frames the verdict as a chip; #128: a limit card's word after its
+ * title, Starbase's and Overseer's plate .nm-sev and the other looks' cap .nm-cap, each judged as a chip): where the ink of its
+ * words sits against its border box, from the font's own metrics (a canvas's measureText at the chip's computed font), whether
+ * the look draws a 1 px frame there (a border, or a ::before ring as Night City's), and how far the chip runs out of its card. */
 function chips() {
   var canvas = document.createElement("canvas");
   var ctx = canvas.getContext("2d");
   var out = [];
-  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-chip, #main .nm-pace > b, #main .nm-card-t > .nm-sev:not(.nm-sr)"), function (el) {
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-chip, #main .nm-pace > b, #main .nm-card-t > :is(.nm-sev:not(.nm-sr), .nm-cap)"), function (el) {
     var cs = getComputedStyle(el);
     if (cs.display === "inline" || cs.display === "none" || !el.getClientRects().length || el.closest("[aria-hidden='true']")) { return; }
     var ring = getComputedStyle(el, "::before");
     var framed = parseFloat(cs.borderTopWidth) >= 1 || (ring.content !== "none" && ring.position === "absolute");
-    var chip = el.classList.contains("nm-chip") || el.classList.contains("nm-sev");
+    var chip = el.classList.contains("nm-chip") || el.classList.contains("nm-sev") || el.classList.contains("nm-cap");
     if (!framed && !chip) { return; }          // a verdict the look sets as plain words
     for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
       if (getComputedStyle(n).display === "none" || getComputedStyle(n).visibility === "hidden") { return; }
@@ -2019,20 +2021,27 @@ function oneCase() {
 
 /* #101: each warning or critical card of a page grid (.nm-pgrid, and since #118 the Overview's .nm-grid, whose rows grow)
  * whose look draws a word after its
- * name (the title row's ::after: night_city's severity chip) and whose title row holds a note (.nm-meta-t): how far the note's
+ * name (the title row's ::after: night_city's severity chip; #128: on a card the usage guard holds on, its cap, .nm-cap, in the
+ * chip's place) and whose title row holds a note (.nm-meta-t): how far the note's
  * top sits below its name's foot (by) and whether it is on a line of its own (own: its top past the name's middle, as a look's
- * line boxes may overlap by a px or two; outside English night_city gives it one, so the chip never moves it): [{at, own, by}]. */
+ * line boxes may overlap by a px or two; outside English night_city gives it one, so the chip never moves it), and whether the
+ * guard holds on the card (held): [{at, own, by, held}]. */
 function metaRows() {
   var out = [];
   var rows = document.querySelectorAll("#main :is(.nm-pgrid, .nm-grid) > :is(.nm-card.is-warn, .nm-card.is-crit) > .nm-card-in > .nm-card-t");
+  var night = document.documentElement.getAttribute("data-theme") === "night_city";
   Array.prototype.forEach.call(rows, function (row) {
     var meta = row.querySelector(":scope > .nm-meta-t");
     var name = row.querySelector(":scope > :is(.nm-ttl, .nm-tag)");
     var word = /^\s*"((?:[^"\\]|\\.)*)"/.exec(getComputedStyle(row, "::after").content);     // none or normal: no word
+    // #128: on a card the usage guard holds on, night_city's chip is the cap, an element of its own (.nm-cap) in the place of
+    // the CSS word; the other looks' caps sit in a title row that wraps where both do not fit
+    var cap = night ? row.querySelector(":scope > .nm-cap") : null;
+    if (cap && cap.getClientRects().length) { word = [null, cap.textContent]; }
     if (!meta || !name || !meta.getClientRects().length || !word || !/\p{L}/u.test(word[1])) { return; }
     var m = meta.getBoundingClientRect(), n = name.getBoundingClientRect();
     out.push({ at: (row.closest("[data-card]") || row).getAttribute("data-card"), own: m.top >= (n.top + n.bottom) / 2,
-      by: +(m.top - n.bottom).toFixed(1) });
+      by: +(m.top - n.bottom).toFixed(1), held: !!row.closest("[data-held]") });
   });
   return out;
 }

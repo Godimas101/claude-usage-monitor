@@ -219,6 +219,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-card.is-warn .nm-row2 .nm-big { color: var(--hot); }
 .nm-card.is-crit .nm-row2 .nm-big { display: inline-block; padding: 0 4px; background: var(--bright); color: var(--ink); text-shadow: none; }
 .nm-card.is-crit .nm-chip { background: var(--bright); color: var(--ink); border-color: var(--bright); }
+/* #128: a limit card the usage guard holds on names the cap it reached after its title, in the outlined pill the widget draws
+   after the held row's name (CAP 95%; none where the guard names no cap), 16 px tall as the title; the critical figure's
+   block is the widget's value chip */
+.nm-cap { flex: none; margin-right: auto; padding: 0 7px; border: 1px solid var(--bright); font: 600 11px/14px var(--f-body); letter-spacing: .14em;
+  color: var(--bright); white-space: nowrap; }
 
 /* cost card */
 .nm-cost { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 18px; }

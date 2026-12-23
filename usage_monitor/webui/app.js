@@ -101,7 +101,10 @@
  *             widget's severity word in the variant's words (#66), and so in Overseer (#80; widget.overseer.severity.*).
  *             A limit card the usage guard holds on (#128: the guard holds and names the limit, the limit has a reading, the
  *             readings are live or paused) is .is-crit whatever its severity and carries data-held; in Starbase and Overseer
- *             its span.nm-sev says the cap it reached as the widget's row does (CAP 95%; HOLD where the guard names none).
+ *             its span.nm-sev says the cap it reached as the widget's row does (CAP 95%; HOLD where the guard names none). In
+ *             every other look its title is followed by span.nm-cap, the word its widget draws after the held row's name
+ *             (Nostromo's CAP 95%, Night City's CAP 95 or HOLD, Gates' Cap 95%; none in Nostromo and Gates where the guard
+ *             names no cap), with the line's lang, and the card has no .nm-sr.nm-sev; a sheet that draws no .nm-cap hides it.
  * Values      .nm-big (sizes .h .m .s), .nm-big-row, .nm-row2 (.is-base), .nm-facts, .nm-chip (.solid
  *             .is-ok .is-warn .is-crit; [data-tone=ok|warn|alert|acc|neutral]), .nm-verdict, .nm-note, .nm-disc (a disclaimer), .nm-lede,
  *             .nm-story (a sentence), .nm-kv-grid (.is-one) > .nm-kv > span + b, .nm-kpi (.is-row) > .nm-kl,
@@ -2436,8 +2439,9 @@
    * policy's for the limit's kind, as the widget's mark fills it; else null, and the widget says HOLD or nothing). Only while
    * the guard holds and names the limit, the limit has a reading, and the readings are live or paused: old numbers raise no
    * card (a stale, offline, rate-limited, signed-out or loading status, or the page's lost link, the same test as #screen's
-   * is-stale), and paused ones do (DESIGN_NOTES 2.8; Overseer's 3.8). A guard block, a list or a policy of another shape is
-   * read as the widgets read it: no hold, no entry, no caps. */
+   * is-stale), and paused ones do (DESIGN_NOTES 2.8; Overseer's 3.8). One rule in every look: Gates' widget raises no row
+   * while paused (its _dim), and the page, which a pause does not dim, raises the card. A guard block, a list or a policy of
+   * another shape is read as the widgets read it: no hold, no entry, no caps. */
   function heldOf(limit) {
     var s = st();
     var guard = s && s.guard && typeof s.guard === "object" ? s.guard : null;
@@ -2470,6 +2474,25 @@
     var word = held ? (held.cap === null ? said("guard.hold") : said("cap.tag", FMT.percent(capDigits(held.cap), { tight: true }))) :
       severity === "critical" ? said("severity.critical") : severity === "warning" ? said("severity.warning") : null;
     return word ? '<span class="nm-sev"' + lineAttrs(word) + ">" + esc(word.text) + "</span>" : "";
+  }
+
+  /* The cap a held limit card names in Nostromo, Night City and Gates (#128): the word the look's widget draws after the held
+   * row's name, in an element of its own right after the card's title (span.nm-cap, its own text with the line's lang), which
+   * each sheet draws as its widget draws it. Nostromo's outlined CAP 95% and Gates' alert Cap 95% badge write the percent as
+   * the language does (nostromo._cap_text, gates._cap_badge on the floating widget) and say nothing where the guard names no
+   * cap, as their widgets do (the card is critical anyway); Night City's chip writes the bare number, CAP 95, and HOLD with
+   * no cap (night_city._chip_word). "" for a card that is not held, and in the looks with a plate (starbaseSevWord). */
+  function capTag(held) {
+    if (!held || starbaseLook() || overseerLook()) {
+      return "";
+    }
+    var theme = document.documentElement.getAttribute("data-theme");
+    var digits = held.cap === null ? null : capDigits(held.cap);
+    var word = theme === "night_city"
+      ? (digits === null ? tLine("widget.night_city.guard.hold") : tLine("widget.night_city.cap.tag", { number: FMT.number(digits, NO_GROUP) }))
+      : digits === null ? null : gatesLook() ? tLine("widget.gates.cap.tag", { percent: FMT.percent(digits) })
+        : tLine("widget.nostromo.cap.tag", { percent: FMT.percent(digits) });
+    return word ? '<span class="nm-cap"' + lineAttrs(word) + ">" + esc(word.text) + "</span>" : "";
   }
 
   /* The markup of a figure that is a percent as the locale writes it ("27%", "27 %", Turkish "%27", "--" for none). In Starbase
@@ -2521,12 +2544,12 @@
     var pace = tLine("limit.pace.line", { used: fmtPct(pct), elapsed: p.elapsed === null ? "--" : fmtPct(p.elapsed * 100) });
     var pending = tLine("limit.forecast.more_readings");
     var starbase = starbaseLook() || overseerLook();       // a look that shows its severity word (.nm-sev) says it there
-    var held = starbase ? heldOf(limit) : null;            // the usage guard holds on it: critical, and it says the cap
+    var held = heldOf(limit);                              // the usage guard holds on it: critical, and it says the cap
     return '<section class="nm-card' + (opts.wide ? " wide" : "") + (held ? " is-crit" : sevClass(limit)) + '" data-limit="' + esc(limit.kind) + '"' +
       (held ? ' data-held=""' : "") + (I18N.language !== "en" ? ' aria-label="' + esc(cardName(limitTag(limit, true).text, opts.meta, chip)) + '"' : "") + ">" +
       '<div class="nm-card-in">' +
-      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit, held) + '<span class="nm-meta-t"' + metaAttrs(opts.meta) + ">" +
-      esc(lineText(opts.meta) || "") + "</span>" + (starbase ? "" : sevWord(sevClass(limit))) + "</div>" +
+      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit, held) + capTag(held) +
+      '<span class="nm-meta-t"' + metaAttrs(opts.meta) + ">" + esc(lineText(opts.meta) || "") + "</span>" + (starbase || held ? "" : sevWord(sevClass(limit))) + "</div>" +
       '<div class="nm-row2"><div class="nm-big">' + pctHtml(fmtPct(pct)) + '</div><div class="nm-facts">' + facts.join("") + "</div></div>" +
       remainHTML(p) +
       '<div class="nm-pace"><span' + lineAttrs(pace) + ">" + esc(pace.text) + "</span><b" + lineAttrs(diff) + ">" + esc(diff.text) + "</b>" +
@@ -3995,15 +4018,15 @@
     }
     var hold = waiting ? ' data-pending=""' : "";
     var starbase = starbaseLook() || overseerLook();
-    var held = starbase ? heldOf(limit) : null;            // the usage guard holds on it, as on the Overview (limitCard)
+    var held = heldOf(limit);                              // the usage guard holds on it, as on the Overview (limitCard)
     var body = '<div class="nm-big-row"><div class="nm-big">' + pctHtml(fmtPct(pct)) + '</div><div class="nm-verdict">' +
       (said.chip ? '<span class="nm-chip solid' + said.tone + '" data-tone="' + said.toneId + '"' + hold + lineLangAttr(said.chipLang) + ">" + esc(said.chip) + "</span>" : "") + "</div></div>" +
       '<p class="nm-story"' + hold + lineLangAttr(said.lang) + ">" + esc(said.text) + "</p>" +
       (elapsed === null ? "" : meterHTML(elapsed, pct)) + chart + limitFacts(limit, blk, kind, p, waiting);
     return '<section class="nm-card span-6' + (held ? " is-crit" : sevClass(limit)) + '" data-limit="' + esc(limit.kind) + '"' + (held ? ' data-held=""' : "") +
       ' aria-label="' + esc(limitTag(limit, true).text) + '"><div class="nm-card-in">' +
-      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit, held) + '<span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) + "</span>" +
-      (starbase ? "" : sevWord(sevClass(limit))) + "</div>" + body + "</div></section>";
+      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit, held) + capTag(held) +
+      '<span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) + "</span>" + (starbase || held ? "" : sevWord(sevClass(limit))) + "</div>" + body + "</div></section>";
   }
 
   /* The credits card's body. pending is the placeholder, the shape of the common case (credits off). */

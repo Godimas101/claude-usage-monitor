@@ -363,12 +363,19 @@ the widgets' rule: the guard holds; its over list names the limit (`session` and
 `agent/guard.py` names it with, never its name alone: `_over_key`'s last step, for a reading that is gone, cannot happen on
 the reading the state carries); the limit has a reading; and the readings are live or paused (old numbers raise no card, the
 page's own lost link included; paused ones do). A failed poll redraws the header alone, so a card held before the link went
-keeps its word, greyed, until the page draws again, within the minute. The cap is the over entry's, else the policy's for
-the limit's kind, else none, each a number above 0 as `_cap` takes it. A held card is `.is-crit` and carries `data-held`.
+keeps its word until the page draws again, within the minute: in grey where the look greys an old card (Nostromo, Starbase,
+Overseer), and in its own colours where the look keeps a critical card's colours on an old page (Night City, Gates). The cap
+is the over entry's, else the policy's for the limit's kind, else none, each a number above 0 as `_cap` takes it. A held card
+is `.is-crit` and carries `data-held`.
 In Starbase and Overseer its plate (`span.nm-sev`) says the widget's row word, `widget.<theme>.cap.tag` with the percent
 written with no space (CAP 95%), or the theme's HOLD where the guard names no cap, and Overseer's header counts a held limit
-as critical: its plate (the LINK lamp's colour, the thumb) and that limit's gauge, while the readings are live or paused.
-Overseer's LINK
+as critical: its plate (the LINK lamp's colour, the thumb) and that limit's gauge, while the readings are live or paused. In
+Nostromo, Night City and Gates the card says it in `span.nm-cap` after its title, the word its widget draws after the held
+row's name:
+Nostromo's outlined CAP 95% and Gates' alert Cap 95% badge with the language's own percent (nothing where the guard names
+no cap, as on their widgets), Night City's chip CAP 95, a bare number, or HOLD, in its critical chip's place (the chip's CSS
+word gives way, and the screen-reader word `sevWord` writes for it is left out: the cap says it); Starbase's and Overseer's
+sheets hide `.nm-cap`. Gates' widget raises no row while paused (its `_dim`); the page keeps the one rule. Overseer's LINK
 lamp on the page keeps its full brightness during a hold, where the widgets' lamps dim to half; #130 is to dim it too,
 reading the hold with `heldOf`, as the cards do. Nothing else of the card changes: its figure, chips and facts (the API's
 severity among them), the Overview's hazard band, Starbase's header mark, and no cap mark on its bars (the widgets' and

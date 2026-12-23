@@ -239,6 +239,10 @@ html[data-g-icons] .nm-card-t:not(.nm-chart-t) > .nm-ttl::before, html[data-g-ic
 .nm-chip[data-g-tone="acc"] { color: var(--text); background: var(--accent-soft); }
 .nm-chip[data-g-tone="acc"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--g-fill-accent); }
 .nm-chip[data-g-tone="neutral"] { color: var(--text-dim); background: var(--g-hover); }
+/* #128: a limit card the usage guard holds on names the cap it reached after its title, in the capsule the widget draws after
+   the held row's name (Cap 95%; none where the guard names no cap): the alert colour, as a critical chip */
+.nm-cap { display: inline-flex; align-items: center; flex: none; height: 20px; margin-right: auto; padding: 0 8px; border-radius: 10px;
+  font: 600 12px/20px var(--g-font); letter-spacing: 0; white-space: nowrap; color: var(--alert); background: color-mix(in srgb, var(--alert) 16%, transparent); }
 .nm-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; font: 600 12px/20px var(--g-font); color: var(--text); background: var(--accent-soft); }
 
 /* ── values: figures, facts, notes ──────────────────────────────────────────────────────────────────────── */

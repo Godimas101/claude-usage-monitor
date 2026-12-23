@@ -208,7 +208,8 @@
 //           answered) and the update banner, at each size: each word inside its room, its host and its box (a card, the
 //           banner, the theme card, the header bar, the nav), a chip or a plate on one line (wordHosts()); outside English a
 //           warning or critical card of a page grid with a chip after its name has its note on a line of its own (metaRows(),
-//           Limits and since #118 the Overview; a look that draws the chip must show one such card on each, NOTE_ROWS); in
+//           Limits and since #118 the Overview; a look that draws the chip must show one such card on each, NOTE_ROWS, and
+//           since #128 one the usage guard holds on, the routed guard-held state on both pages, whose chip is its cap); in
 //           English each
 //           word of tests/fixtures/css_words_english.json read as drawn (readWords(): computed content through the
 //           pseudo-element's text-transform) equals the record's. A word a look draws that no view showed fails.
@@ -3930,6 +3931,7 @@ async function wordsView(browser, server, lang, look, state, hash, opts, seen) {
       rows.forEach((row) => {
         (seen[look] = seen[look] || new Set()).add('note row');
         if (hash === 'overview') { seen[look].add('note row on the Overview'); }          // #118
+        if (row.held) { seen[look].add('held note row'); }                                // #128
         if (lang !== 'en' && !row.own) {
           fail(`${where}: ${row.at}'s note sits beside its name (${row.by} px from its foot; it takes a line of its own)`);
         }
@@ -3964,14 +3966,22 @@ async function wordsLook(browser, server, lang, look, scenario, seen) {
     for (const hash of ['overview', 'cost', 'history'].filter((h) => ONLY.includes(h))) {
       await wordsView(browser, server, lang, look, 'held', hash, held, seen);
     }
+    // #128: the limit cards the usage guard holds on (the routed guard-held state), whose chip in a look of NOTE_ROWS is the
+    // cap they reached, an element of its own in the CSS word's place: its note keeps a line of its own outside English
+    if (NOTE_ROWS.includes(look)) {
+      const routes = (page) => ROUTES['guard-held'].route(page, {});
+      for (const hash of PAGES) { await wordsView(browser, server, lang, look, 'guard-held', hash, { open: { routes } }, seen); }
+    }
   }
 }
 
 /* Each look that draws CSS words drew every one of them in some view of the step, and a look of NOTE_ROWS showed a warning or
- * critical card of a page grid with its note ('note row', metaRows()), and one of the Overview (#118). */
+ * critical card of a page grid with its note ('note row', metaRows()), one of the Overview (#118), and one the usage guard
+ * holds on, its chip the cap (#128). */
 function judgeWordsSeen(lang, seen) {
   LOOKS.filter((look) => WORDS_DRAWN[look]).forEach((look) => {
-    const notes = NOTE_ROWS.includes(look) ? ['note row', ...(PAGES.includes('overview') ? ['note row on the Overview'] : [])] : [];
+    const notes = NOTE_ROWS.includes(look) ? ['note row', ...(PAGES.includes('overview') ? ['note row on the Overview'] : []),
+      ...(PAGES.length ? ['held note row'] : [])] : [];
     const want = WORDS_DRAWN[look].concat(notes);
     const missing = want.filter((word) => !(seen[look] && seen[look].has(word)));
     if (missing.length) { fail(`words/${lang}/${look}: never drawn in the step's views: ${missing.join(', ')}`); }
