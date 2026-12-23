@@ -90,8 +90,9 @@
     return el;
   }
 
-  /* What flies, inside its box (.sb-b-g): the header's gauge glyph, cloned as Gates clones it. It is the dashboard's own, so
-   * the two never differ: one copy in accent and a lit copy in text_bright that fades in during the glow. A page without the
+  /* What flies, inside its box (.sb-b-g): the app's gauge glyph from the page's own markup (.nm-brand svg, which Starbase's
+   * header hides in every variant), cloned as Gates clones it so it never drifts from the markup: one copy in accent and a lit
+   * copy in text_bright that fades in during the glow. A page without the
    * glyph flies nothing, and the stars, the streak and the flash play all the same. */
   function craft(box) {
     var brand = document.querySelector(".nm-brand svg");
