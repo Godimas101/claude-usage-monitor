@@ -6,16 +6,12 @@
  * types, decodes or rolls. The entrance only marks #main for its length, and a figure whose data has just arrived wears
  * .fx-land for a moment, which Federation and Republic fade in over 150 ms and Empire and Dominion show at once.
  *
- * The opening is the little Claude (the guide's section 7.4): a starfield on the variant's surface; Claude Code's pixel
- * mascot, with happy ^^ eyes, flies in from the bottom left, glows, stretches into a streak and snaps away in one small
- * flash; the stars hold, and the dashboard takes over. One opening for all four variants: a variant changes only its
- * colours. About 1.9 s, no words, no sound. It plays once per browser session (the flag sb-boot-session), never under
- * reduced motion, and a click, Esc, Enter or Space skips to the fade. A skip takes the streak and the flash away first, so it
- * never sets off a flash. The script times it (ST) and builds it; the motion sheet moves it.
- *
- * The mascot is Anthropic's character, and the eyes change it. If it cannot ship, the dashboard header's gauge glyph
- * (.nm-brand svg) flies in its place: set CRAFT below to "glyph". Only what flies changes; the path, the streak, the flash
- * and the timings stay.
+ * The opening (the flight of the guide's section 7.4): a starfield on the variant's surface; the dashboard header's gauge
+ * glyph (.nm-brand svg) flies in from the bottom left, glows, stretches into a streak and snaps away in one small flash; the
+ * stars hold, and the dashboard takes over. One opening for all four variants: a variant changes only its colours. About
+ * 1.9 s, no words, no sound. It plays once per browser session (the flag sb-boot-session), never under reduced motion, and a
+ * click, Esc, Enter or Space skips to the fade. A skip takes the streak and the flash away first, so it never sets off a
+ * flash. The script times it (ST) and builds it; the motion sheet moves it.
  *
  * Without motion.js it registers start alone, and the page is complete and still.
  */
@@ -60,22 +56,14 @@
     }
   }) : null;
 
-  // ── the opening: the little Claude ──────────────────────────────────────────────
+  // ── the opening: the gauge glyph's flight ───────────────────────────────────────
 
-  /* Milliseconds from the start: the stars fade in, the mascot flies in (0 to 720), glows (760 to 1000) and fades as the streak
+  /* Milliseconds from the start: the stars fade in, the glyph flies in (0 to 720), glows (760 to 1000) and fades as the streak
    * stretches (1000 to 1180) and snaps (1180 to 1260); one flash (1240 to 1400); the empty starfield; the hand-over fades the
    * overlay out over 300 ms with the entrance under it, and the overlay goes 40 ms after the fade. The numbers are the demo's
    * (the guide's 7.4); the sheet reads them as --sb-d-* (durations) and --sb-t-* (start times) on the overlay. */
   var ST = { space: 200, fly: 720, glow: [760, 1000], glyphOut: [1000, 1120], streak: [1000, 1260], flash: [1240, 1400], handover: 1560, fade: 300, removed: 1900 };
   var FAILSAFE_MS = ST.removed + 500;        // the overlay goes whatever happens
-
-  /* What flies: "mascot" (the little Claude) or "glyph" (the fallback: the header's gauge glyph, cloned as Gates clones it). */
-  var CRAFT = "mascot";
-
-  /* The little Claude, measured from the sticker on a half grid (44 x 34 units): an 18 x 13 body with 2 x 4 arms and four 2 x 4
-   * legs, and one ^ outline per eye, 8 x 4 units, where the square eye was. An HTML page needs no xmlns: the parser makes it SVG. */
-  var MASCOT = '<svg viewBox="0 0 44 34" aria-hidden="true"><path class="sb-b-body" d="M4 0H40V8H44V16H40V34H36V26H32V34H28V26H16V34H12V26H8V34H4V16H0V8H4Z"/>' +
-    '<path class="sb-b-eye" d="M9 8H11V9H12V10H13V11H14V12H12V11H11V10H9V11H8V12H6V11H7V10H8V9H9ZM33 8H35V9H36V10H37V11H38V12H36V11H35V10H33V11H32V12H30V11H31V10H32V9H33Z"/></svg>';
 
   var STARS = 48;                            // 40 of 1 px and 8 of 2 px
   var SEED = 20261125;
@@ -102,13 +90,12 @@
     return el;
   }
 
-  /* What flies, inside its box (.sb-b-g). The glyph is the dashboard's own, so the two never differ: one copy in accent and a
-   * lit copy in text_bright that fades in during the glow. */
+  /* What flies, inside its box (.sb-b-g): the header's gauge glyph, cloned as Gates clones it. It is the dashboard's own, so
+   * the two never differ: one copy in accent and a lit copy in text_bright that fades in during the glow. A page without the
+   * glyph flies nothing, and the stars, the streak and the flash play all the same. */
   function craft(box) {
-    var brand = CRAFT === "glyph" ? document.querySelector(".nm-brand svg") : null;
+    var brand = document.querySelector(".nm-brand svg");
     if (!brand) {
-      box.classList.add("is-mascot");
-      box.innerHTML = MASCOT;
       return;
     }
     ["sb-b-gs", "sb-b-gl"].forEach(function (cls) {

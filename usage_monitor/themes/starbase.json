@@ -165,10 +165,7 @@
         "chrome_3": "#9999cc",
         "chrome_4": "#ff9966",
         "chrome_5": "#cc6666",
-        "chrome_6": "#ffcc99",
-        "mascot": "#da7757",
-        "mascot_eye": "#000000",
-        "mascot_glow": "#da775799"
+        "chrome_6": "#ffcc99"
       },
       "empire": {
         "face_display": "Kufam",
@@ -177,10 +174,7 @@
         "chip": "#58100a",
         "chip_text": "#e37a3f",
         "button": "#58100a",
-        "button_text": "#e37a3f",
-        "mascot": "#da7757",
-        "mascot_eye": "#000000",
-        "mascot_glow": "#da775799"
+        "button_text": "#e37a3f"
       },
       "republic": {
         "face_display": "Titillium Web",
@@ -191,10 +185,7 @@
         "button": "#0b5c37",
         "button_text": "#a9e4c6",
         "key_mid": "#409274",
-        "key_deep": "#0b5c37",
-        "mascot": "#da7757",
-        "mascot_eye": "#000000",
-        "mascot_glow": "#da775799"
+        "key_deep": "#0b5c37"
       },
       "dominion": {
         "face_display": "Martian Mono",
@@ -214,10 +205,7 @@
         "recess": "#1a171f",
         "off_mid": "#5a5464",
         "off_low": "#3e3946",
-        "off_base": "#141217",
-        "mascot": "#da7757",
-        "mascot_eye": "#000000",
-        "mascot_glow": "#da775799"
+        "off_base": "#141217"
       }
     },
     "token_meaning": {
@@ -230,8 +218,7 @@
       "wall_tint, bevel": "Dominion's wall: its light from above, and the 1 px rim inside a plate's edge",
       "spine_mid, spine_low, spine_base": "Dominion's spine beside its core (accent): the bars outward, and the base under them. spine_mid is the inner rail too",
       "rib, flange, recess": "the conduit on Dominion's wall",
-      "off_mid, off_low, off_base": "Dominion's spine, wings and rails when stale, powered down to greys",
-      "mascot, mascot_eye, mascot_glow": "the opening's little Claude, the same in every variant"
+      "off_mid, off_low, off_base": "Dominion's spine, wings and rails when stale, powered down to greys"
     }
   }
 }

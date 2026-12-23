@@ -883,24 +883,22 @@ APPROVED_STARBASE = {
 @pytest.mark.parametrize("variant_id", STARBASE_IDS)
 def test_starbase_keeps_the_colours_that_were_approved(variant_id: str, shipped: dict[str, themes.Theme]) -> None:
     """The rules above let a colour drift within them. The owner approved these values, so a change here is a decision, not a
-    repair. (The mascot's three are the test's below.)"""
+    repair."""
     variant = shipped["starbase"].variant(variant_id)
     roles, tokens = APPROVED_STARBASE[variant_id]
     assert [variant.colors[role] for role in ROLES] == roles.split()
     names, values = tokens.split()[::2], tokens.split()[1::2]
-    assert {name: value for name, value in variant.extras.items() if not name.startswith(("face_", "mascot"))} \
+    assert {name: value for name, value in variant.extras.items() if not name.startswith("face_")} \
         == dict(zip(names, values, strict=True))
 
 
 def test_starbase_tokens_are_whole_in_every_variant(shipped: dict[str, themes.Theme]) -> None:
-    """Every variant has the shared tokens, the opening's mascot is the same in all four (#68), every token is a colour
-    but the two faces, and no token hides behind a colour role of its name."""
-    shared = {"face_display", "face_body", "ink", "chip", "chip_text", "button", "button_text",
-              "mascot", "mascot_eye", "mascot_glow"}
+    """Every variant has the shared tokens, every token is a colour but the two faces, and no token hides behind a colour
+    role of its name."""
+    shared = {"face_display", "face_body", "ink", "chip", "chip_text", "button", "button_text"}
     for variant in shipped["starbase"].variants:
         assert shared <= set(variant.extras), variant.id
         assert not set(variant.extras) & set(variant.colors), variant.id
-        assert [variant.extras[f"mascot{part}"] for part in ("", "_eye", "_glow")] == ["#da7757", "#000000", "#da775799"]
         for name, value in variant.extras.items():
             assert name.startswith("face_") or HEX.fullmatch(value), (variant.id, name)
 

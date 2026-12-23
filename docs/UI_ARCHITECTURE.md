@@ -1877,8 +1877,8 @@ Settings: `theme_id`, `theme_variant`, `theme_mode` (Gates: light / dark / syste
 
 **Starbase (#60)** has four variants, each a look of its own: `federation` (the default), `empire`, `republic` and
 `dominion`, all dark. Its `shape` and `bar` are empty, because a size there would reach all four; what a variant has of
-its own is in `extras.variant_tokens` (its faces, its ink, the plates of its chips and buttons, its own structure
-colours, and the opening's mascot), explained in the file's `extras.token_meaning`. `tests/test_themes.py` holds every
+its own is in `extras.variant_tokens` (its faces, its ink, the plates of its chips and buttons, and its own structure
+colours), explained in the file's `extras.token_meaning`. `tests/test_themes.py` holds every
 variant of the themes in `RULED_THEMES` to the colour rules, measured with `themes/colour.py`: text and stale 4.5:1 on
 the three surfaces, ok, warn and alert 25 ΔE apart, stale 25 from every live colour, the second accent 20 from warn and
 alert, and the text on each plate 4.5:1. `APPROVED_STARBASE` there holds every colour to the value the owner approved.
@@ -2778,7 +2778,7 @@ use `FX.boot` so the event fires.
 | Placeholder | scanline block and blinking block cursor, unlit pips, "AWAITING DATA" on a chart | glyph noise at about 12 frames a second (only while shown), a scanning track on a bar, "SYNCING" on a chart | Fluent shimmer skeleton | held still, in the variant's `track` |
 | Arrival | typing and pips as in the entrance | decode and fill as in the entrance | roll and fill as in the entrance | bars, rails and charts fill as in the entrance; a figure wears `.fx-land` for 190 ms, which Federation and Republic fade in |
 | Hover (only where a pointer can hover) | the card brightens (a persistent look) and settles once (200 ms) | the card jitters and tears once (190 ms), figures and titles get a colour fringe | the card lifts 2 px on a spring (a persistent look) | the part each variant lights brightens (a persistent look that moves nothing) |
-| Boot | the typed boot log, then the tube collapses (3.65 s with its 700 ms collapse) | jack-in: a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, "access granted" (2.04 s and a 240 ms collapse) | a Windows 11 loading screen: a Mica-like surface from the theme tokens (dark and light), the app glyph, the name, five orbiting dots and "Getting your usage ready" (1.35 s and a 333 ms leave), crossfading into the page | the little Claude: a pixel mascot flies in over a starfield and snaps away in one flash (gone at 1.9 s), one opening for all four in the variant's colours |
+| Boot | the typed boot log, then the tube collapses (3.65 s with its 700 ms collapse) | jack-in: a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, "access granted" (2.04 s and a 240 ms collapse) | a Windows 11 loading screen: a Mica-like surface from the theme tokens (dark and light), the app glyph, the name, five orbiting dots and "Getting your usage ready" (1.35 s and a 333 ms leave), crossfading into the page | the header's gauge glyph flies in over a starfield and snaps away in one flash (gone at 1.9 s), one opening for all four in the variant's colours |
 
 **Starbase (#68)** (`starbase.js`, `starbase.motion.css`) moves each variant its own way (the style guide's 7.2), card *i*
 at 30 + 30 *i* ms: Federation's cards fade in and a bar's segments light 24 ms apart; Empire's cards and cells switch on in
@@ -2790,13 +2790,14 @@ Republic fade in over 150 ms. Placeholders hold still, in the variant's `track`.
 the part each variant lights brightens (Federation's header bar, Empire's red band, Republic's outer outline, Dominion's
 spine and inner rail).
 
-Its opening is the little Claude (`ST` in `starbase.js`; `.sb-boot`, `.sb-b-*` and `sbx-*` in the sheet): Claude Code's pixel
-mascot flies in over a starfield, glows, stretches into a streak and snaps away in one flash (1240 to 1400 ms); the hand-over
-at 1560 ms, a 300 ms fade, gone at 1900. A variant changes only its colours; the mascot's own are three tokens every variant
-has alike (`mascot`, `mascot_eye`, `mascot_glow`). A skip takes the streak and the flash away first, so it never sets off a
-flash, and each part's own style is where its animation ends, so reduced motion cutting the animations leaves only still
-stars. The curtain is painted in `surface`, so Dominion's wall never shows first. If the mascot (Anthropic's character)
-cannot ship, `CRAFT = "glyph"` in `starbase.js` flies the header's gauge glyph instead; nothing else changes.
+Its opening (`ST` in `starbase.js`; `.sb-boot`, `.sb-b-*` and `sbx-*` in the sheet): the header's gauge glyph flies in over
+a starfield, glows, stretches into a streak and snaps away in one flash (1240 to 1400 ms); the hand-over at 1560 ms, a 300 ms
+fade, gone at 1900. What flies is the page's own glyph (`.nm-brand svg`, cloned as Gates clones it), so the opening and the
+header never differ: one copy in `accent` and a lit copy in `text_bright` that fades in as it glows. A variant changes only
+its colours.
+A skip takes the streak and the flash away first, so it never sets off a flash, and each part's own style is where its
+animation ends, so reduced motion cutting the animations leaves only still stars. The curtain is painted in `surface`, so
+Dominion's wall never shows first.
 
 **Overseer (#81)** (`overseer.js`, `overseer.motion.css`) is calm, the same in all five colours (the style guide's 7): the
 page head and the cards fade in together over 300 ms (`c0` and `step` 0), each bar fills once from the left over 300 ms (the
