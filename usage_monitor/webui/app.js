@@ -43,13 +43,15 @@
  *             after #data-age, its words as its own text (GUARD; HOLD and the time left), there only while the guard is on.
  *             Overseer (#80) prints its header on the metal of its case: while it is the look the header also holds
  *             b.nm-brand-k (the brand's big word, page.overseer.brand) first in .nm-brand, div.nm-gap[aria-hidden] after
- *             .nm-brand (a span each for the session, the week and a scoped limit: b.nm-gauge[data-sev] > the needle gauge's
- *             svg, and i, the window's caption), and span.nm-lbl[data-lbl=link|age] before #uplink and #data-age (LINK and
- *             DATA AGE, printed; #data-age then holds the age alone); #uplink-text and the health box's link row say the
- *             widget's status word; #screen carries data-plate (none, warning, critical: the worst severity plate of
- *             every limit, while the readings are live or paused). A printed word that is one demo.css measured (USAGE,
- *             FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries data-ov-fade, its one fainter letter. None of it in any
- *             other look.
+ *             .nm-brand (a span each for the session, the week and a scoped limit: b.nm-gauge[data-sev][style=--ov-a] > the
+ *             needle gauge's svg, and i, the window's caption; the needle, line.ov-g-needle, is drawn upright and --ov-a is
+ *             its turn, the reading's angle, which a new reading changes on the same element, so the needle turns there
+ *             (#127); .fx-rise on each gauge with a needle while the entrance that opens the dashboard plays, #127), and
+ *             span.nm-lbl[data-lbl=link|age] before #uplink and #data-age (LINK and DATA AGE, printed; #data-age then holds
+ *             the age alone); #uplink-text and the health box's link row say the widget's status word; #screen carries
+ *             data-plate (none, warning, critical: the worst severity plate of every limit, while the readings are live or
+ *             paused). A printed word that is one demo.css measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES)
+ *             carries data-ov-fade, its one fainter letter. None of it in any other look.
  *             The colour switch is .nm-phos > #phos-label (its word) + #variants.nm-sw > button[data-accent] (.on and
  *             aria-pressed="true" on the chosen colour, aria-pressed="false" on the rest), worded by the theme's entry in
  *             COLOUR_SWITCHES (#82): the word, the colours' names in full or a short code, and whether a button carries a
@@ -467,6 +469,10 @@
     sig: "",                 // the markup of a form page on screen, to skip a redraw that would change nothing
     building: false,         // true while a page's markup is built: placeholders stand in where nothing has arrived
     enterPending: true,      // an entrance is due: the first page, a page change or a theme change (see playEnterIfDue)
+    entered: false,          // the page has decided its first entrance (played, parked, or none under reduced motion): a later
+                             // one is a page or theme switch, never the one that opens the dashboard (#127)
+    ovRise: { due: false, timer: 0 },     // Overseer's rise (overseerRise): one waits for the opening's hand-over; its timer
+    ovTurns: [],             // the turns renderOverseerHead last worked out, a gauge each, for a turn the rise held back
     repaint: false,          // the next paint replaces every card (a theme change)
     skipped: "",             // the version the user skipped in this window, so its banner goes at once
     chartCard: "",           // the card whose markup is being built, and how many charts it has drawn so far
@@ -3205,17 +3211,27 @@
   /* The entrance plays when it is due, the monitor has answered, the theme's files are in and the window is shown. It does not
    * wait for the reports: a page is made of placeholders from the first frame, and each card's numbers arrive in place later
    * (the theme's arrive hook). Every "not yet" returns with the flag still set, so the next render, the script's load or the
-   * window being shown asks again; every "never" clears it, so a stale flag cannot play an entrance out of the blue. */
+   * window being shown asks again; every "never" clears it, so a stale flag cannot play an entrance out of the blue.
+   * The first entrance decided here opens the dashboard, and so does one parked under an opening (FX.boot.active: it plays at the
+   * hand-over); with either, Overseer's needles rise (#127, overseerRise). The first is counted even when none plays (reduced
+   * motion), so a later page switch never counts as the opening. */
   function playEnterIfDue(main, key) {
     if (!S.enterPending || !S.data || !themeReady() || document.visibilityState === "hidden") {
       return;
     }
     S.enterPending = false;
+    var opening = !S.entered;
+    S.entered = true;
     var fx = themeFx();
     if (!fx || typeof fx.enter !== "function" || reduceMotion()) {
       return;
     }
+    var boot = window.USAGE_MONITOR_FX && window.USAGE_MONITOR_FX.boot;
+    var parked = !!(boot && boot.active);
     guarded("enter", function () { fx.enter(main, key); });
+    if (opening || parked) {
+      overseerRise(parked);
+    }
   }
 
   /* Finishes whatever the theme's motion is doing to the page. */
@@ -8245,6 +8261,11 @@
    * lights in that plate's colour and the thumb stands beside LIVE only when every limit is normal (DESIGN_NOTES 3.7, kit.py
    * plate_of); none while they are old. Before the first reading the row holds three empty gauges, so it does not move when
    * the reading comes.
+   * A needle turns to a new reading (#127): it is drawn upright and the sheet turns it by its gauge's --ov-a (overseerTurn).
+   * The row is written again only when its shape changes, the markup less data-sev, --ov-a and .fx-rise (a needle that comes
+   * or goes, a caption, its fainter letter, a gauge more or less), and a rewritten row stands every needle at its reading. A
+   * new reading or severity alone is written in place, on the same elements, so overseer.motion.css turns the needle from where
+   * it stood to the new reading over 240 ms (ease-out; none under reduced motion).
    * In every other look none of this is there: the look's leaving takes it all away. */
   var OV_GAUGE_SCALE = null;
   function overseerScale() {
@@ -8274,13 +8295,17 @@
     return -135 + 270 * Math.max(0, Math.min(100, percent)) / 100;
   }
 
-  /* A gauge's drawing: the scale, the needle at the reading (none before there is one) and the hub. */
+  /* A needle's turn for a reading, as its gauge's --ov-a: the angle to a tenth of a degree, so a change too small to see writes
+   * nothing (#127). Just under 50 % rounds to -0.0, which is written 0.0, the upright needle's own turn. */
+  function overseerTurn(percent) {
+    var a = overseerAngle(percent).toFixed(1);
+    return (a === "-0.0" ? "0.0" : a) + "deg";
+  }
+
+  /* A gauge's drawing: the scale, the needle (none before there is a reading) and the hub. The needle is drawn upright, from the
+   * centre to r-4; its gauge's --ov-a turns it to the reading (#127). */
   function overseerGauge(percent) {
-    var needle = "";
-    if (percent !== null) {
-      var a = overseerAngle(percent) * Math.PI / 180;
-      needle = '<line class="ov-g-needle" x1="32" y1="28" x2="' + (32 + 19 * Math.sin(a)).toFixed(1) + '" y2="' + (28 - 19 * Math.cos(a)).toFixed(1) + '"/>';
-    }
+    var needle = percent !== null ? '<line class="ov-g-needle" x1="32" y1="28" x2="32" y2="9"/>' : "";
     return '<svg viewBox="0 0 64 50" aria-hidden="true" focusable="false">' + overseerScale() + needle + '<circle class="ov-g-hub" cx="32" cy="28" r="3"/></svg>';
   }
 
@@ -8352,17 +8377,34 @@
     var reading = function (limit) {
       return limit && !limit.placeholder && num(limit.percent) !== null ? severityOf(limit) : "normal";
     };
-    var gauges = slots.map(function (slot) {
+    // each gauge: what changes in place (its severity, its needle's turn) and the rest of its markup, which is the row's shape
+    var parts = slots.map(function (slot, i) {
       var severity = reading(slot.limit);
-      var fade = slots.indexOf(slot) === 2 && overseerFadeOf(slot.word.text, "fable-7d") ? ' data-ov-fade="fable-7d"' : "";
-      return '<span><b class="nm-gauge"' + (severity !== "normal" && !old ? ' data-sev="' + severity + '"' : "") + ">" +
-        overseerGauge(slot.limit && !slot.limit.placeholder ? num(slot.limit.percent) : null) +
-        "</b><i" + lineAttrs(slot.word) + fade + ">" + esc(slot.word.text) + "</i></span>";
-    }).join("");
+      var percent = slot.limit && !slot.limit.placeholder ? num(slot.limit.percent) : null;
+      var fade = i === 2 && overseerFadeOf(slot.word.text, "fable-7d") ? ' data-ov-fade="fable-7d"' : "";
+      return { sev: severity !== "normal" && !old ? severity : "", turn: percent !== null ? overseerTurn(percent) : "",
+        rest: ">" + overseerGauge(percent) + "</b><i" + lineAttrs(slot.word) + fade + ">" + esc(slot.word.text) + "</i></span>" };
+    });
+    var shape = parts.map(function (p) { return '<span><b class="nm-gauge"' + p.rest; }).join("");
     var gap = bar.querySelector(".nm-gap");
-    if (gap.getAttribute("data-sig") !== gauges) {
-      gap.setAttribute("data-sig", gauges);
-      gap.innerHTML = gauges;
+    var gauges = gap.querySelectorAll(".nm-gauge");
+    S.ovTurns = parts.map(function (p) { return p.turn; });
+    if (gap.getAttribute("data-sig") !== shape || gauges.length !== parts.length) {
+      gap.setAttribute("data-sig", shape);
+      gap.innerHTML = parts.map(function (p) {
+        return '<span><b class="nm-gauge"' + (p.sev ? ' data-sev="' + p.sev + '"' : "") + (p.turn ? ' style="--ov-a:' + p.turn + '"' : "") + p.rest;
+      }).join("");
+    } else {
+      parts.forEach(function (p, i) {                  // the same gauges: a new reading turns the same needle
+        if ((gauges[i].getAttribute("data-sev") || "") !== p.sev) {
+          if (p.sev) {
+            gauges[i].setAttribute("data-sev", p.sev);
+          } else {
+            gauges[i].removeAttribute("data-sev");
+          }
+        }
+        overseerTurnTo(gauges[i], p.turn);
+      });
     }
     // the plate, the lamp and the thumb take the worst reading of every limit, as the Limits page and the widget's plate do, not
     // only the three the gauges show (DESIGN_NOTES 3.7: no lamp disagrees with another lamp or with the plates)
@@ -8375,6 +8417,76 @@
     } else if (screen && screen.getAttribute("data-plate") !== null) {
       screen.removeAttribute("data-plate");
     }
+  }
+
+  /* A needle turned in place to its reading (#127): written only when the turn is another, and never while the needle rises (the
+   * rise's end turns it, so a reading that came during the rise sweeps after it). */
+  function overseerTurnTo(el, turn) {
+    if (turn && !el.classList.contains("fx-rise") && el.style.getPropertyValue("--ov-a").trim() !== turn) {
+      el.style.setProperty("--ov-a", turn);
+    }
+  }
+
+  /* Overseer's power-on rise (#127; Chris, 2026-12-22): the header's needles rise from 0 to their readings with the entrance that
+   * opens the dashboard, over its 300 ms, so the needles, the bars and the cards land together. That entrance is the first the page
+   * decides (an open, a reload, a new language's reload) or one parked under an opening (a theme switch into Overseer that plays
+   * the hack): playEnterIfDue says which. A parked entrance plays at the hand-over, when motion.js releases it and, in the same
+   * task, dispatches mon:boot-done; its rise waits for that (watchOverseerRise). Never for a page switch or a redraw, never under
+   * reduced motion (asked again at the hand-over: the opening may have been ended by it, or by a theme switch). Each gauge with a
+   * needle wears .fx-rise for OV_RISE_MS, as long as the entrance's fx-run stays (Overseer's 400 ms and 40): the rise starts with
+   * the first frame that draws the entrance, 20 to 50 ms after the mark in a headless Chromium, so the rise's own 300 ms and 40
+   * could end it early. A timer takes it off, never animationend (a hidden gauge plays nothing and ends nothing); a gauge drawn
+   * later (a first reading, a new caption) has no mark and stands at its reading. The motion sheet's ovx-rise starts the needle at
+   * 0 and ends on its own turn, so no rule ever holds a needle at 0. */
+  var OV_RISE_MS = 440;
+
+  function overseerGauges() {
+    var bar = document.querySelector(".nm-bar");
+    var gap = bar ? bar.querySelector(".nm-gap") : null;
+    return gap ? gap.querySelectorAll(".nm-gauge") : [];
+  }
+
+  function overseerRise(atHandover) {
+    S.ovRise.due = false;
+    if (!overseerLook() || reduceMotion()) {
+      return;
+    }
+    if (atHandover) {
+      S.ovRise.due = true;                             // the entrance is parked under the opening: the needles rise as it plays
+      return;
+    }
+    var rising = 0;
+    Array.prototype.forEach.call(overseerGauges(), function (el) {
+      if (el.querySelector(".ov-g-needle")) {
+        el.classList.add("fx-rise");
+        rising += 1;
+      }
+    });
+    if (rising) {
+      if (S.ovRise.timer) {
+        window.clearTimeout(S.ovRise.timer);
+      }
+      S.ovRise.timer = window.setTimeout(overseerRiseEnd, OV_RISE_MS);
+    }
+  }
+
+  function overseerRiseEnd() {
+    S.ovRise.timer = 0;
+    Array.prototype.forEach.call(overseerGauges(), function (el, i) {
+      if (el.classList.contains("fx-rise")) {
+        el.classList.remove("fx-rise");
+        overseerTurnTo(el, S.ovTurns[i]);              // a reading that came while it rose
+      }
+    });
+  }
+
+  /* Once (init): the opening's hand-over, where a parked entrance has just started, starts the rise that waited for it. */
+  function watchOverseerRise() {
+    document.addEventListener("mon:boot-done", function () {
+      if (S.ovRise.due) {
+        overseerRise(false);
+      }
+    });
   }
 
   /* Rebuilt only when its content changes, so the alive dot keeps its blink across the 1 s ticks. */
@@ -8884,6 +8996,7 @@
       }
     }
     watchTrial();
+    watchOverseerRise();
     window.setInterval(tick, 1000);
     renderFirstChrome();                               // the shell's words in the look's (the 1 s tick and a failed poll follow it)
     renderPage();                                      // the page opens at once as placeholders; the first state fills it in
@@ -8985,7 +9098,9 @@
       starbaseLook: starbaseLook, starbaseWord: starbaseWord, STARBASE_WORDS: STARBASE_WORDS, STARBASE_VARIANTS: STARBASE_VARIANTS,
       linkStatus: linkStatus, headerLinkLine: headerLinkLine, starbaseSevWord: starbaseSevWord, pctHtml: pctHtml,
       chartSizes: chartSizes, DAILY_SIZES: DAILY_SIZES, countdownWords: countdownWords, guardHeadState: guardHeadState,
-      renderGuardMark: renderGuardMark
+      renderGuardMark: renderGuardMark,
+      // Overseer's needles (#127)
+      overseerTurn: overseerTurn, overseerGauge: overseerGauge, watchOverseerRise: watchOverseerRise
     };
     return;
   }

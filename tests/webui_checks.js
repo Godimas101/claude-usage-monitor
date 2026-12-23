@@ -4384,6 +4384,51 @@ async function refreshStale() {
   const usageOf = (limits) => ({ fetched_at: at(-12000), limits, breakdown: [], spend: null });
   const stateOf = (status, usage) => ({ status, updated_at: at(-12000), usage, ingest: { running: false, files_done: 1, files_total: 1 },
     unpriced_models: [], windows: {}, burn: null });
+  // The gauges' row as the browser holds it (#127, in the way of fakeBlock): writing its markup makes an element for each
+  // b.nm-gauge in it (the tag's attributes in any order, its style's custom properties, whether it holds the needle and the
+  // needle's line, the caption after it), which keeps its own data-sev, classes and --ov-a when the page changes them in place.
+  // The row counts its writes, and each gauge its style writes.
+  const attrsOf = (text) => Object.fromEntries([...String(text).matchAll(/([\w-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]]));
+  const gaugeOf = (tag, inner, captionTag, caption) => {
+    const attrs = attrsOf(tag);
+    const el = element("gauge");
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k !== "class" && k !== "style") { el.setAttribute(k, v); }
+    }
+    const classes = new Set(String(attrs.class || "").split(/\s+/).filter(Boolean));
+    el.classList = { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
+      toggle: (c, on) => { if (on) { classes.add(c); } else { classes.delete(c); } } };
+    const props = {};
+    for (const decl of String(attrs.style || "").split(";")) {
+      const colon = decl.indexOf(":");
+      if (colon > 0) { props[decl.slice(0, colon).trim()] = decl.slice(colon + 1).trim(); }
+    }
+    el.styleWrites = 0;
+    el.style = { getPropertyValue: (k) => props[k] || "", setProperty: (k, v) => { props[k] = String(v); el.styleWrites += 1; },
+      removeProperty: (k) => { delete props[k]; el.styleWrites += 1; } };
+    const line = /<line class="ov-g-needle"([^>]*)\/>/.exec(inner);
+    el.needle = line ? attrsOf(line[1]) : null;
+    el.querySelector = (sel) => (sel === ".ov-g-needle" && line ? { line: el.needle } : null);
+    el.caption = [caption, attrsOf(captionTag)];
+    el.read = () => ({ classes: [...classes].sort(), sev: el.getAttribute("data-sev") || "", turn: props["--ov-a"] || null, needle: el.needle });
+    return el;
+  };
+  const fakeGap = (gap) => {
+    let html = "";
+    let gauges = [];
+    gap.writes = 0;
+    Object.defineProperty(gap, "innerHTML", {
+      get: () => html,
+      set: (value) => {
+        html = String(value);
+        gap.writes += 1;
+        gauges = [...html.matchAll(/<b ([^>]*)>([\s\S]*?)<\/b><i([^>]*)>([^<]*)<\/i>/g)]
+          .filter((m) => String(attrsOf(m[1]).class || "").split(/\s+/).includes("nm-gauge")).map((m) => gaugeOf(m[1], m[2], m[3], m[4]));
+      },
+    });
+    gap.querySelectorAll = (sel) => (sel === ".nm-gauge" ? gauges.slice() : []);
+    gap.gauges = () => gauges.slice();
+  };
   // the page's header as a small tree: .nm-bar holds .nm-brand, #uplink and #data-age, and what renderOverseerHead adds to it
   const header = (page) => {
     const els = page.elements;
@@ -4402,6 +4447,7 @@ async function refreshStale() {
       const el = element(m[1]);
       el.className = m[2];
       if (m[3]) { el.setAttribute("data-lbl", m[3]); }
+      if (m[2] === "nm-gap") { fakeGap(el); }                       // every row it makes, the one a look's return makes too
       el.parentNode = { removeChild: (child) => { made.splice(made.indexOf(child), 1); } };
       made.push(el);
     };
@@ -4423,12 +4469,12 @@ async function refreshStale() {
   };
   const healthWord = (html) => ((/<b class="(?:ok|is-down)"(?: lang="[^"]*")?><i[^>]*><\/i>([^<]*)<\/b>/.exec(html) || [])[1] || null);
   // one reading of the header: [the LINK screen's word, data-status, #uplink's class, #screen is-stale, data-plate, the health
-  // cell's word, each gauge's data-sev ("" for none)]
+  // cell's word, each gauge's data-sev ("" for none), read from the gauges as they are now (#127: it changes in place)]
   const read = (h) => {
     const gap = h.part(".nm-gap");
     return [h.els["uplink-text"].textContent, h.els.uplink.getAttribute("data-status"), h.els.uplink.className, h.classes.has("is-stale"),
       h.screen.getAttribute("data-plate"), healthWord(h.els.health.innerHTML),
-      gap ? [...gap.innerHTML.matchAll(/<b class="nm-gauge"(?: data-sev="(\w+)")?>/g)].map((m) => m[1] || "") : null];
+      gap ? gap.gauges().map((g) => g.getAttribute("data-sev") || "") : null];
   };
   const show = (page, h, code, limits) => {
     const P = page.api;
@@ -4515,6 +4561,257 @@ async function refreshStale() {
       pg.api.renderVariants();
       R.pressed[variant] = { label: pg.elements["phos-label"].textContent, keys: keysOf(pg.elements.variants.innerHTML) };
     }
+  }
+  const weekly = (percent, severity) => limit("weekly_all", percent, severity || "normal");
+  const fable = (percent, severity) => limit("weekly_scoped", percent, severity || "normal", FABLE);
+  const opus = (percent) => limit("weekly_scoped", percent, "normal", OPUS);
+  const session = (percent, severity) => limit("session", percent, severity || "normal");
+  const NO_SESSION = limit("session", null, "normal", { placeholder: true });
+  // #127: a new reading turns the same needle. The plan's steps (T2) on a fresh page and header: after each state, how many times
+  // the row has been written, each gauge as it is now (its classes, data-sev, --ov-a and needle line), the captions and each
+  // gauge's style writes; and the same state drawn by a fresh page, whose row is written once, so a row turned in place can be
+  // held to the row a rewrite draws. Then the first steps again on the pseudo-locale's page, the turns at the scale's edges and
+  // the gauge's drawing.
+  {
+    const gaugesOf = (hh) => { const gap = hh.part(".nm-gap"); return gap ? gap.gauges().map((g) => g.read()) : null; };
+    const drawn = (pg, hh, code, limits) => {
+      if (code === "first") {
+        Object.assign(pg.api.S, { data: null, linkOk: null });
+        pg.api.renderFirstChrome();
+      } else {
+        show(pg, hh, code, limits);
+      }
+      const gap = hh.part(".nm-gap");
+      return { writes: gap ? gap.writes : null, gauges: gaugesOf(hh), captions: gap ? gap.gauges().map((g) => g.caption) : null,
+        styleWrites: gap ? gap.gauges().map((g) => g.styleWrites) : null };
+    };
+    const fresh = (code, limits, pseudo) => {
+      const pg = pseudo ? pageIn("pseudo", "en-US", PSEUDO) : load();
+      const hh = header(pg);
+      lookAs(pg, "overseer", "pip");
+      const got = drawn(pg, hh, code, limits);
+      return { writes: got.writes, gauges: got.gauges, captions: got.captions };
+    };
+    const STEPS = [
+      ["s0", "first", null],
+      ["s1", "live", [session(40), weekly(20), fable(6)]],
+      ["s2", "live", [session(60), weekly(25), fable(6)]],
+      ["s3", "live", [session(72, "warning"), weekly(25), fable(6)]],
+      ["s4", "live", [session(95, "critical"), weekly(25), fable(6)]],
+      ["s5", "stale", [session(95, "critical"), weekly(25), fable(6)]],
+      // every gauge in place, not only the session's: each one turns, takes a severity, changes it and drops it
+      ["week", "live", [session(95, "critical"), weekly(80, "warning"), fable(6)]],               // the week alone; live again
+      ["both", "live", [session(95, "critical"), weekly(96, "critical"), fable(85, "warning")]],  // the week and the scoped limit
+      ["all", "live", [session(40), weekly(25), fable(96, "critical")]],                          // all three at once
+      ["scoped", "live", [session(40), weekly(25), fable(50)]],                                   // the scoped limit alone
+      ["s6", "live", [session(40), weekly(20), opus(40)]],
+      ["s7", "live", [NO_SESSION, weekly(20), opus(40)]],
+      ["over", "live", [session(104, "critical"), weekly(20), opus(40)]],          // the needle back, past the scale's end
+      ["further", "live", [session(110, "critical"), weekly(20), opus(40)]],       // still past it: the same turn
+      ["back", "live", [session(40), weekly(20), opus(40)]],
+      ["hair", "live", [session(40.01), weekly(20), opus(40)]],                    // the same tenth of a degree
+      ["two", "live", [session(40), weekly(20)]],                                  // the scoped limit gone: two gauges
+    ];
+    const N = { steps: {}, fresh: {}, pseudo: {}, pseudoFresh: {} };
+    const pg = load();
+    const hh = header(pg);
+    lookAs(pg, "overseer", "pip");
+    for (const [name, code, limits] of STEPS) {
+      N.steps[name] = drawn(pg, hh, code, limits);
+      N.fresh[name] = fresh(code, limits);
+    }
+    // the row's gauges lost while its data-sig stays (written over by something else): not one gauge a slot, so it is written again
+    hh.part(".nm-gap").innerHTML = "";
+    N.steps.lost = drawn(pg, hh, "live", STEPS[STEPS.length - 1][2]);
+    N.fresh.lost = fresh("live", STEPS[STEPS.length - 1][2]);
+    // s8: the look leaves (the row goes) and comes back (a new row, written once, every needle at its reading)
+    lookAs(pg, "nostromo", "amber");
+    pg.api.renderChrome();
+    const left = { made: hh.made.length, gap: hh.part(".nm-gap") };
+    lookAs(pg, "overseer", "pip");
+    N.steps.s8 = Object.assign(drawn(pg, hh, "live", [session(60), weekly(25), fable(6)]), { left: [left.made, left.gap] });
+    N.fresh.s8 = fresh("live", [session(60), weekly(25), fable(6)]);
+    // the first steps on the pseudo-locale's page: its captions are long and carry no fainter letter
+    const ps = pageIn("pseudo", "en-US", PSEUDO);
+    const ph = header(ps);
+    lookAs(ps, "overseer", "pip");
+    for (const [name, code, limits] of STEPS.slice(0, 4)) {
+      N.pseudo[name] = drawn(ps, ph, code, limits);
+      N.pseudoFresh[name] = fresh(code, limits, true);
+    }
+    N.turns = Object.fromEntries([-5, 0, 25, 49.99, 50, 50.01, 75, 100, 104].map((p) => [String(p), page.api.overseerTurn(p)]));
+    N.drawing = { reading: page.api.overseerGauge(40), none: page.api.overseerGauge(null) };
+    R.needle = N;
+  }
+  // #127: the needles rise with the entrance that opens the dashboard (T5). playEnterIfDue on a fresh page and header whose
+  // theme files are in (a fake link and script state), with a theme fx that counts its entrances, the motion layer's boot
+  // (USAGE_MONITOR_FX.boot.active: an opening is up, so the entrance is parked), a document that keeps its listeners
+  // (watchOverseerRise, as init calls it) and a clock that keeps its timers: which gauges wear fx-rise after each step.
+  {
+    const ROW = [NO_SESSION, weekly(20), fable(6)];                                // a gauge with no reading, two with one
+    const FULL = [session(40), weekly(20), fable(6)];
+    const world = (theme) => {
+      const pg = load();
+      const hh = header(pg);
+      const P = pg.api;
+      const listeners = {};
+      pg.box.document.addEventListener = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
+      const timers = [];
+      pg.box.setTimeout = (fn, ms) => { timers.push({ fn, ms, on: true }); return timers.length; };
+      pg.box.clearTimeout = (id) => { if (timers[id - 1]) { timers[id - 1].on = false; } };
+      const entered = [];
+      const link = element("theme-css");
+      pg.elements["theme-css"] = link;
+      pg.box.USAGE_MONITOR_FX = { boot: { active: false } };
+      pg.box.USAGE_MONITOR_THEME_FX = {};
+      const as = (id) => {
+        lookAs(pg, id, id === "overseer" ? "pip" : "amber");
+        link.sheet = { href: "http://127.0.0.1:9120/static/themes/" + id + ".css" };
+        P.S.lastTheme = { id };
+        P.S.loadedScripts[id] = "ready";
+        pg.box.USAGE_MONITOR_THEME_FX[id] = { enter: (_main, key) => entered.push(id + ":" + key) };
+      };
+      as(theme || "overseer");
+      P.watchOverseerRise();
+      const main = element("main");
+      const w = {
+        P, hh, pg, as, listeners,
+        draw: (code, limits) => show(pg, hh, code || "live", limits || ROW),
+        enter: (key) => P.playEnterIfDue(main, key || "overview"),
+        page: (key) => { P.wantEnter(); P.playEnterIfDue(main, key); },
+        bootDone: () => (listeners["mon:boot-done"] || []).forEach((fn) => fn()),
+        tick: () => { const due = timers.filter((t) => t.on); due.forEach((t) => { t.on = false; t.fn(); }); return due.map((t) => t.ms); },
+        rising: () => { const gap = hh.part(".nm-gap"); return gap ? gap.gauges().map((g) => g.classList.contains("fx-rise")) : null; },
+        gauges: () => { const gap = hh.part(".nm-gap"); return gap ? gap.gauges().map((g) => [g.read().turn, g.styleWrites]) : null; },
+        active: (on) => { pg.box.USAGE_MONITOR_FX.boot.active = on; },
+        reduce: (on) => pg.box.document.documentElement.setAttribute("data-reduce-motion", on ? "1" : "0"),
+        snap: () => ({ entered: entered.slice(), rising: w.rising(), timers: timers.filter((t) => t.on).map((t) => t.ms), due: P.S.ovRise.due,
+          opened: P.S.entered }),
+      };
+      return w;
+    };
+    const U = {};
+    {
+      const w = world();
+      U.listeners = Object.fromEntries(Object.entries(w.listeners).map(([type, fns]) => [type, fns.length]));
+      w.draw();
+      w.enter();                                       // the first entrance: the two gauges with a needle rise, for 440 ms
+      const at = w.snap();
+      const fired = w.tick();
+      U.first = { at, fired, after: w.rising() };
+      w.page("limits");                                // a page switch: its entrance plays, nothing rises
+      U.pageSwitch = w.snap();
+      w.bootDone();                                    // an opening's end with no rise waiting (a release with no overlay)
+      U.strayDone = w.snap();
+    }
+    for (const how of ["setting", "system"]) {
+      const w = world();
+      if (how === "setting") { w.reduce(true); } else { w.pg.box.matchMedia = () => ({ matches: true }); }
+      w.draw();
+      w.enter();                                       // reduced motion: no entrance and no rise, but the opening is counted
+      const at = w.snap();
+      if (how === "setting") { w.reduce(false); } else { w.pg.box.matchMedia = () => ({ matches: false }); }
+      w.page("limits");                                // so the next entrance, with motion, is a page switch: no rise
+      U["reduced_" + how] = { at, next: w.snap() };
+    }
+    {
+      const w = world();
+      w.active(true);                                  // the opening is up: the entrance is parked, the rise waits
+      w.draw();
+      w.enter();
+      const parked = w.snap();
+      w.active(false);
+      w.bootDone();                                    // the hand-over: the parked entrance plays, the needles rise
+      U.parked = { parked, handover: w.snap() };
+    }
+    {
+      const w = world();
+      w.active(true);
+      w.draw();
+      w.enter();
+      w.reduce(true);                                  // reduced motion switched on during the opening, which ends it
+      w.active(false);
+      w.bootDone();
+      U.parkedReduced = w.snap();
+    }
+    {
+      const w = world();
+      w.active(true);
+      w.draw();
+      w.enter();
+      w.as("nostromo");                                // another theme during the opening, which ends it (the header not drawn again yet)
+      w.active(false);
+      w.bootDone();
+      const left = w.snap();
+      w.draw();                                        // the header in Nostromo: the gauges go
+      const gone = w.snap();
+      w.as("overseer");                                // and back: nothing rises later
+      w.draw();
+      U.parkedLeft = { left, gone, back: w.snap() };
+    }
+    for (const due of [false, true]) {
+      const w = world("nostromo");
+      w.draw();
+      w.enter();                                       // the page opened in Nostromo
+      w.as("overseer");
+      w.draw();
+      w.active(due);                                   // Overseer's opening due (it plays: parked) or seen
+      w.page("overview");
+      const at = w.snap();
+      w.active(false);
+      w.bootDone();
+      U[due ? "switchDue" : "switchSeen"] = { at, handover: w.snap() };
+    }
+    {
+      const w = world();
+      w.draw("stale");                                 // readings that are not live rise too, in grey, to the last reading
+      w.enter();
+      U.stale = w.snap();
+    }
+    {
+      const w = world();
+      w.draw("live", []);                              // no reading when the entrance starts: no needle, no rise
+      w.enter();
+      const at = w.snap();
+      w.draw("live", FULL);                            // the first reading after it: drawn at its reading
+      U.noReading = { at, then: w.snap() };
+    }
+    {
+      const w = world();
+      w.draw("live", FULL);
+      w.enter();
+      const at = { rising: w.rising(), gauges: w.gauges() };
+      w.draw("live", [session(60), weekly(20), fable(6)]);   // a new reading while the needles rise: the turn waits
+      const during = { rising: w.rising(), gauges: w.gauges() };
+      const fired = w.tick();                          // the rise's end turns it (a 240 ms sweep in the page)
+      U.heldTurn = { at, during, fired, after: { rising: w.rising(), gauges: w.gauges() } };
+    }
+    {
+      const w = world();
+      w.draw("live", FULL);
+      w.enter();
+      w.draw("live", [session(40), weekly(20), opus(40)]);   // a new caption while they rise: the row is written again
+      const during = w.snap();
+      U.rewriteDuringRise = { during, fired: w.tick(), after: w.rising() };
+    }
+    {
+      const w = world();
+      w.pg.box.document.visibilityState = "hidden";    // a window hidden when the page opens: no entrance yet
+      w.draw();
+      w.enter();
+      const hidden = w.snap();
+      w.pg.box.document.visibilityState = "visible";
+      w.enter();                                       // shown: its entrance is still the one that opens the dashboard
+      U.hidden = { hidden, shown: w.snap() };
+    }
+    {
+      const w = world();
+      w.pg.box.USAGE_MONITOR_THEME_FX.overseer = { start() {} };   // the theme's script without the engine: no entrance
+      w.draw();
+      w.enter();
+      U.noEngine = w.snap();
+    }
+    R.rise = U;
   }
   out.overseerHooks = R;
 }

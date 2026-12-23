@@ -1949,7 +1949,13 @@ tray's bolt by hand at 16, 20, 24 and 32 px. The lamp is steady: nothing reads `
 Overseer (`overseerLook()`):
 the brand's big word `b.nm-brand-k` (`page.overseer.brand`, USAGE) first in `.nm-brand`; `div.nm-gap[aria-hidden]` after
 the brand, three needle gauges for the session, the week and the first scoped limit (`b.nm-gauge[data-sev]` over its
-caption `i`, the widget's window words), three empty ones before the first reading so the row does not move; and the
+caption `i`, the widget's window words), three empty ones before the first reading so the row does not move. A gauge's
+needle (`line.ov-g-needle`) is drawn upright, and the sheet turns it about the hub by the gauge's `--ov-a`, the reading's
+angle to a tenth of a degree (#127). The row is written again only when its shape changes (its markup less `data-sev`,
+`--ov-a` and the rise's mark: a needle that comes or goes, a caption, its fainter letter, a gauge more or less), which stands
+every needle at its reading; a new reading or severity is written in place on the same gauges, so the needle turns from where
+it stood (`overseer.motion.css`, 240 ms). `.fx-rise` marks each gauge with a needle for 440 ms when the entrance that opens
+the dashboard starts (see "Motion", Overseer); and the
 printed `span.nm-lbl[data-lbl=link|age]` before `#uplink` and `#data-age` (LINK, and DATA AGE, `page.overseer.age`), the
 age's screen then holding the age alone (`ageLine`). The LINK screen and the health box's LINK cell say the widget's
 status word (`OVERSEER_WORDS`, `widget.overseer.*`; the page's lost link is the offline word in both). `#screen` carries
@@ -1961,9 +1967,11 @@ fainter letter, whatever the page's language, and no other word does: the sheet 
 Outside English block. Limit cards take Starbase's severity plate (`span.nm-sev`, the widget's word) and the percent sign
 as `.nm-big > small`; the colour keys carry the colours' names in full, as Nostromo's do. The look's leaving takes the
 header's parts and the plate away; the other sheets hide the classes. `tests/test_webui.py` holds the hooks by driving
-`renderChrome` (`webui_checks.js`, `overseerHooks`) and what the sheet draws in each state through a small cascade
-(`tests/css_cascade.py`): the lamp in every link state, the stale cards' chart colours, the health screens, the error
-line's contrast, Limits' capitals and the tall-window cap.
+`renderChrome` (`webui_checks.js`, `overseerHooks`: its gauges' row makes its gauges from the markup it is given and counts
+its writes, so the turns in place and the rewrites are held, #127, and `playEnterIfDue` for the rise) and what the sheet draws
+in each state through a small cascade (`tests/css_cascade.py`): the lamp in every link state, the stale cards' chart colours,
+the health screens, the error line's contrast, Limits' capitals and the tall-window cap; `tests/test_motion.py` asks the
+same cascade for the needle's turn and rise.
 
 **The colour switch's words (#82).** Each theme's switch is one entry of `COLOUR_SWITCHES` in `app.js`, which the
 sidebar's switch (`renderVariants`) and Settings' colour buttons (`syncThemePicker`) both read: the switch's word
@@ -2731,12 +2739,19 @@ turns on (not when a card is filled in place). `arrive(card, info)`: a card's nu
 For code that is not a theme script, `mon:card-data` bubbles from the card with the same `info` and `mon:page-rendered` fires
 on `#main` with `{ page, opened, reduced, updated, added }` (the card keys). With `reduce_motion` or `prefers-reduced-motion`
 `enter` and `arrive` are never called (`cancel` still is, since it only finishes what was playing), and the files add no
-animation of their own.
+animation of their own. `playEnterIfDue` also knows which entrance opens the dashboard: the first it decides (counted even
+when reduced motion plays none, so a later page switch never is), or one it hands `enter` while an opening is up
+(`FX.boot.active`), which the engine parks until the hand-over. With that entrance Overseer's header needles rise (#127): at
+once, or at `mon:boot-done` for a parked one, which the engine dispatches in the task that releases it (`watchOverseerRise`,
+which `init` adds; reduced motion and the look are asked again there).
 
 **Classes and marks.** On `#main`: `fx-run` (the theme's entrance is playing; the theme sets and clears it, and every entrance
-rule hangs on it and fills `backwards`, so removing it leaves exactly the markup `app.js` wrote) and `fx-quiet` (the page was
-just redrawn and the pointer has not moved since: one-shot hover animations wait, and a hover transition is taken away, never
-the hover look itself; `app.js` and the engine both set it and both clear it on the first pointer or wheel movement). On a
+rule in `#main` hangs on it and fills `backwards`, so removing it leaves exactly the markup `app.js` wrote) and `fx-quiet` (the
+page was just redrawn and the pointer has not moved since: one-shot hover animations wait, and a hover transition is taken
+away, never the hover look itself; `app.js` and the engine both set it and both clear it on the first pointer or wheel
+movement). On each of Overseer's header gauges that has a needle, outside `#main`: `fx-rise` (#127, the needle's rise with the
+entrance that opens the dashboard; `app.js` sets it as that entrance starts and a 440 ms timer takes it off, never
+`animationend`; the rise fills `backwards` and names no end, so removing the mark leaves the needle at its reading). On a
 slot: `data-pending` (read by the engine, written by `app.js`; a running update whose size is not known yet is a pending bar
 too, #58, so each theme draws its placeholder bar there and its arrival when the size comes, and nothing else of the update's
 block moves; in the update banner too, #114, where the bar belongs to no card and the engine names its owner `page`; Gates'
@@ -2782,18 +2797,21 @@ batched before the writes; layouts run about one per frame. The state of a ghost
 City keys its figures by `className`). Arrival is detected by a microtask observer, before the browser paints the markup that
 was just written, with `app.js`'s `arrive` as a second trigger; an arrival plays once (600 ms dedupe). Loops run only while a
 slot is pending: after the data lands there are no DOM writes and no layer loops, and none while the window is hidden. A figure
-that changes value without having been pending first is not animated (it just changes).
+that changes value without having been pending first is not animated by the engine (it just changes); where a look moves one
+anyway, the look does it on its own, as Overseer's header needles turn to a new reading (#127: `app.js` changes the gauge's
+turn in place and the look's sheet moves it).
 
 **Boots.** Each theme has a boot, played once per browser session (`sessionStorage` flags `nm-boot-session`, `nc-boot-session`,
-`g-boot-session`, `sb-boot-session`, always inside `try`) and never under reduced motion; a click, Esc, Enter or Space skips it. While a boot is
-due and the theme's script has not taken over, `html[data-fx-boot]` hides the dashboard (`.nm-content`) so it never flashes
-before the overlay (the curtain also lifts after 3.5 s whatever happens), and the entrance parks until the overlay starts to
-leave (`FX.boot.begin()`, `end()`). Their words are the catalog's since #101 ("Languages", the looks' own words), with the
-same timings in every language: `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length.
-Once no opening is up, motion.js dispatches `mon:boot-done` on the document: in `end()`, and in `release()` when no
-overlay is active, never in `begin()` (#115: the language prompt waits for it and for the overlay to go). `FX.boot.forget()`
-removes every flag (each inside `try`), so a reload in place plays the opening again. A new look's opening must
-use `FX.boot` so the event fires.
+`g-boot-session`, `sb-boot-session`, `ov-boot-session`, always inside `try`) and never under reduced motion; a click, Esc, Enter
+or Space skips it. While a boot is due and the theme's script has not taken over, `html[data-fx-boot]` hides the dashboard
+(`.nm-content`) so it never flashes before the overlay (the curtain also lifts after 3.5 s whatever happens), and the entrance
+parks until the overlay starts to leave (`FX.boot.begin()`, `end()`), so it plays at the hand-over, as the overlay leaves.
+Their words are the catalog's since #101 ("Languages", the looks' own words), with the same timings in every language:
+`nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length. Once no opening is up, motion.js
+dispatches `mon:boot-done` on the document: in `end()`, right after it releases the parked entrance, and in `release()` when
+no overlay is active, never in `begin()` (#115: the language prompt waits for it and for the overlay to go; #127: Overseer's
+needles rise at it when their entrance was parked). `FX.boot.forget()` removes every flag (each inside `try`), so a reload in
+place plays the opening again. A new look's opening must use `FX.boot` so the event fires.
 
 | | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent | Starbase: a starship's consoles, one per variant (more below) |
 |---|---|---|---|---|
@@ -2825,11 +2843,26 @@ Dominion's wall never shows first.
 **Overseer (#81)** (`overseer.js`, `overseer.motion.css`) is calm, the same in all five colours (the style guide's 7): the
 page head and the cards fade in together over 300 ms (`c0` and `step` 0), each bar fills once from the left over 300 ms (the
 engine's `barMs` timing, the cells wiped as the decelerate curve passes them), a stacked bar grows from the left, and nothing
-moves after that; `total` is 400 for the heat maps' wipe. An arriving figure fades in over 150 ms. The hover is a held look
-on the screens only: a card's outline and its head's rule and tick step from `border_dim` to `border`, a tab's word to
-`text_bright` and its number one step up (to `text`, or to `text_bright` in the four colours where the two are one), in two
-steps over 120 ms; a page redrawn under a resting pointer (`fx-quiet`) shows the look with no transition; the grey metal (the
-case, the keys, the knob) has no motion rule (a key's face keeps frame.css's own `brightness(1.12)`).
+moves after that but a header needle on a new reading; `total` is 400 for the heat maps' wipe. An arriving figure fades in over
+150 ms. The hover is a held look on the screens only: a card's outline and its head's rule and tick step from `border_dim` to
+`border`, a tab's word to `text_bright` and its number one step up (to `text`, or to `text_bright` in the four colours where the
+two are one), in two steps over 120 ms; a page redrawn under a resting pointer (`fx-quiet`) shows the look with no transition;
+the grey metal (the case, the keys, the knob) has no motion rule (a key's face keeps frame.css's own `brightness(1.12)`).
+
+The header's three needles (#127) move twice, and only on the dashboard (the widget's PEAK needle jumps, as every widget
+reading does: Chris, 2026-12-22). A new reading turns a needle there over 240 ms, ease-out, whatever the distance: `app.js`
+changes its gauge's `--ov-a` in place and `overseer.motion.css` gives the turn a transition (`overseer.css` holds the turn
+itself, about the hub at 32, 28). A `rotate()` to a `rotate()` interpolates the angle, so a needle travels along the dial and
+never across the gap at its foot. A rewritten row (every needle in it, even one whose reading changed in the same poll), a
+first reading that comes after the entrance and a theme switch into the look whose opening was seen stand each needle at its
+reading; a window shown again sweeps from the reading it last showed, as polling stops while the window is hidden. And the
+entrance that opens the dashboard (the first the page plays, or the one an opening hands over to; see "Hooks") raises each
+needle that has a reading from 0 over the entrance's 300 ms, ease-out, so the needles, the bars and the cards land together:
+`app.js` marks the gauge `.fx-rise` for 440 ms (a timer, never `animationend`) and `ovx-rise` names only its start,
+`rotate(-135deg)`, so it ends on the needle's own turn and nothing ever holds a needle at 0. When the opening plays, the
+needles rise at its hand-over, under the fading overlay. A reading that changes while its needle rises turns it when the mark
+goes. A page switch, a later redraw and reduced motion raise nothing; under reduced motion the guards take both moves away and
+the needle jumps to its reading.
 
 Its opening is the terminal hack (`OH` and `HACK` in `overseer.js`; `.ov-boot`, `.ov-b-*`, `.ov-h*` and `ovx-on`/`ovx-out`
 in the sheet): grey metal with one screen where the big screen is, measured on the page laid out under the curtain (the

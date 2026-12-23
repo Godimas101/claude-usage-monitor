@@ -55,8 +55,9 @@ Tokens live in `usage_monitor/themes/<id>.json` and feed both the Pillow skins a
 Settings: `theme_id`, `theme_variant`, `theme_mode`, `reduce_motion`. Theme changes apply live.
 
 **Motion** is part of each theme: the dashboard's page entrances, placeholders and boots (`webui/motion.js` plus the
-theme's `.motion.css` and script, see `docs/UI_ARCHITECTURE.md` "Motion") and the desktop widgets' hover response
-(`hover_frames` in the skins). Everything that moves obeys `reduce_motion`, `prefers-reduced-motion` and, for the widgets,
+theme's `.motion.css` and script, see `docs/UI_ARCHITECTURE.md` "Motion"), Overseer's header needles (#127: they turn to a new
+reading and rise with the entrance that opens the dashboard) and the desktop widgets' hover response (`hover_frames` in the
+skins). Everything that moves obeys `reduce_motion`, `prefers-reduced-motion` and, for the widgets,
 Windows' own animation switch. A new effect that does not is a bug.
 
 - **Nostromo** (default): amber phosphor on CRT black, the shipped identity — *preserve it*. Variants

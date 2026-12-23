@@ -246,7 +246,9 @@ STALE, `{points} PTS, AHEAD OF PACE` / `ON PACE` / `UNDER PACE`, `PACE --`, PACE
 - **`transparent_bg` on:** the metal goes. Each screen keeps a 3 px `bezel` lip round it; the lamp keeps a dark `bezel` housing, 2 px round
   its hole; the printed label gets a `bezel` backing, 4 px each side, radius 4. The colours, the bars and the plates stay. The hover card and
   the tray icon ignore it.
-- **`reduce_motion`:** nothing moves in these figures. The guide's motion (the needle's 240 ms, the boot) is ticket #81's.
+- **`reduce_motion`:** nothing moves in these figures. The guide's motion is the dashboard's: the boot is ticket #81's, and the
+  needle's 240 ms turn to a new reading and its rise with the entrance that opens the dashboard are #127's, on the header's three
+  gauges (7). The widget's PEAK needle jumps to a new reading, as every widget reading does (Chris, 2026-12-22).
 
 ### 3.11 Rooms, and what gives way
 
@@ -351,6 +353,12 @@ The needle from the centre to r−4, stroke 2, `text_bright`; the hub a 3 px rad
 clockwise. In critical, and only then, a trefoil of radius 9 lies on the face at 16 % opacity, in `alert`. The guide's 4.6 drew it
 in warning too, in `warn`; Chris chose critical only (2026-12-18), so the trefoil means critical and nothing else. On the widget the box is
 drawn 34 x 24 at `178, 13` (scale 0.48, centred); on the dashboard 52 x 40 in its 60 x 48 screen (scale 0.8125). No reading: no needle.
+
+**The needle's motion (#127),** on the dashboard only. Its needle is drawn upright and turned about the centre to its angle (the gauge's
+`--ov-a`). A new reading turns it there over 240 ms, ease-out, along the dial. The entrance that opens the dashboard (an open, a reload,
+or the hand-over of the opening) raises it from 0 to its reading over the entrance's 300 ms, ease-out, so the needles, the bars and the
+cards land together; nothing moves after that but a needle on a new reading. With reduced motion there is no rise, and a new reading
+jumps. The widget's PEAK needle is drawn at its angle and jumps (Chris, 2026-12-22).
 
 **The bracketed tab.** An open bracket is two side strokes with no top or bottom:
 

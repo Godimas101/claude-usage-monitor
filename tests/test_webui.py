@@ -10102,6 +10102,117 @@ def test_overseers_header_keeps_three_places_before_the_first_reading(checks: di
     assert first[:2] == [OV_STATUS_WORDS["loading"], "loading"] and first[6] == ["", "", ""]
 
 
+OV_UPRIGHT = {"x1": "32", "y1": "28", "x2": "32", "y2": "9"}      # the needle, from the hub to r-4, before it is turned
+
+
+@ui_only
+def test_overseers_needles_turn_in_place_to_a_new_reading(checks: dict[str, Any]) -> None:
+    """#127 (T2, T3; the guide's 7: a change in value moves the needle to its new position over 240 ms): the needle is drawn
+    upright and turned by its gauge's --ov-a, the reading's angle to a tenth of a degree (DESIGN_NOTES 7; just under 50 % is
+    0.0, not -0.0). renderChrome writes the gauges' row again only when its shape changes, the markup less data-sev and --ov-a
+    (a needle that comes or goes, a caption, a gauge more or less); a new reading or severity, and readings gone stale, are
+    written in place on the same gauges, so the sheet turns the same needle (the harness's row makes its gauges from the markup
+    it is given and counts its writes, and each gauge its style writes). Every gauge is held to it, not only the session's:
+    the week's and the scoped limit's each turn, take a severity, change it and drop it in place, alone, two together and all
+    three at once (week, both, all, scoped). A reading past the scale's end, or a change under a tenth of a degree, writes
+    nothing; a row that has not one gauge a slot is written again whatever its data-sig says. After every step the gauges and
+    captions are what a fresh page draws for the same state in one write, in English and in the pseudo-locale (long captions,
+    no fainter letter). The look's leaving takes the row, and its return writes a new one, every needle at its reading."""
+    needle = checks["overseerHooks"]["needle"]
+    steps = needle["steps"]
+    expected = {  # step: (the row's writes so far, each gauge's --ov-a, its data-sev, its style writes so far)
+        "s0": (1, [None, None, None], ["", "", ""], [0, 0, 0]),
+        "s1": (2, ["-27.0deg", "-81.0deg", "-118.8deg"], ["", "", ""], [0, 0, 0]),
+        "s2": (2, ["27.0deg", "-67.5deg", "-118.8deg"], ["", "", ""], [1, 1, 0]),
+        "s3": (2, ["59.4deg", "-67.5deg", "-118.8deg"], ["warning", "", ""], [2, 1, 0]),
+        "s4": (2, ["121.5deg", "-67.5deg", "-118.8deg"], ["critical", "", ""], [3, 1, 0]),
+        "s5": (2, ["121.5deg", "-67.5deg", "-118.8deg"], ["", "", ""], [3, 1, 0]),
+        "week": (2, ["121.5deg", "81.0deg", "-118.8deg"], ["critical", "warning", ""], [3, 2, 0]),
+        "both": (2, ["121.5deg", "124.2deg", "94.5deg"], ["critical", "critical", "warning"], [3, 3, 1]),
+        "all": (2, ["-27.0deg", "-67.5deg", "124.2deg"], ["", "", "critical"], [4, 4, 2]),
+        "scoped": (2, ["-27.0deg", "-67.5deg", "0.0deg"], ["", "", ""], [4, 4, 3]),
+        "s6": (3, ["-27.0deg", "-81.0deg", "-27.0deg"], ["", "", ""], [0, 0, 0]),
+        "s7": (4, [None, "-81.0deg", "-27.0deg"], ["", "", ""], [0, 0, 0]),
+        "over": (5, ["135.0deg", "-81.0deg", "-27.0deg"], ["critical", "", ""], [0, 0, 0]),
+        "further": (5, ["135.0deg", "-81.0deg", "-27.0deg"], ["critical", "", ""], [0, 0, 0]),
+        "back": (5, ["-27.0deg", "-81.0deg", "-27.0deg"], ["", "", ""], [1, 0, 0]),
+        "hair": (5, ["-27.0deg", "-81.0deg", "-27.0deg"], ["", "", ""], [1, 0, 0]),
+        "two": (6, ["-27.0deg", "-81.0deg"], ["", ""], [0, 0]),
+        "lost": (8, ["-27.0deg", "-81.0deg"], ["", ""], [0, 0]),      # its gauges written over (7), then the row again
+        "s8": (1, ["27.0deg", "-67.5deg", "-118.8deg"], ["", "", ""], [0, 0, 0]),
+    }
+    assert list(steps) == list(expected)
+
+    def holds(name: str, got: dict[str, Any], drawn: dict[str, Any]) -> None:
+        writes, turns, sevs, style_writes = expected[name]
+        assert (got["writes"], [g["turn"] for g in got["gauges"]], [g["sev"] for g in got["gauges"]], got["styleWrites"]) == (
+            writes, turns, sevs, style_writes), name
+        for gauge in got["gauges"]:          # a needle is the upright line and has a turn; a gauge with no needle has none
+            assert gauge["needle"] in (OV_UPRIGHT, None) and (gauge["needle"] is None) == (gauge["turn"] is None), name
+            assert gauge["classes"] == ["nm-gauge"], name
+        assert drawn["writes"] == 1 and (drawn["gauges"], drawn["captions"]) == (got["gauges"], got["captions"]), name
+
+    for name in expected:
+        holds(name, steps[name], needle["fresh"][name])
+    assert [caption for caption, _ in steps["s6"]["captions"]] == ["5H", "7D", "OPUS 7D"]
+    assert steps["s1"]["captions"][2] == ["FABLE 7D", {"data-ov-fade": "fable-7d"}]
+    assert steps["s8"]["left"] == [0, None]
+    for name in ("s0", "s1", "s2", "s3"):
+        holds(name, needle["pseudo"][name], needle["pseudoFresh"][name])
+        assert all(caption.startswith("[") and attrs == {} for caption, attrs in needle["pseudo"][name]["captions"]), name
+    assert needle["turns"] == {"-5": "-135.0deg", "0": "-135.0deg", "25": "-67.5deg", "49.99": "0.0deg", "50": "0.0deg",
+                               "50.01": "0.0deg", "75": "67.5deg", "100": "135.0deg", "104": "135.0deg"}
+    line = '<line class="ov-g-needle" x1="32" y1="28" x2="32" y2="9"/>'
+    drawing = needle["drawing"]
+    assert drawing["reading"].count(line) == 1 and drawing["reading"].replace(line, "") == drawing["none"]
+    assert "ov-g-needle" not in drawing["none"]
+
+
+@ui_only
+def test_overseers_needles_rise_with_the_entrance_that_opens_the_dashboard(checks: dict[str, Any]) -> None:
+    """#127 (T5; Chris, 2026-12-22: a power-on rise): the entrance that opens the dashboard raises the header's needles from 0.
+    playEnterIfDue marks each gauge that has a needle fx-rise (overseer.motion.css's ovx-rise) when that entrance starts, and a
+    440 ms timer takes the mark away. That entrance is the first the page decides, or one parked under an opening (a theme
+    switch into Overseer that plays it): its needles rise at the hand-over, mon:boot-done, which the one listener
+    watchOverseerRise adds (init calls it) hears, and not before. A page switch, a switch into Overseer whose opening was
+    seen, an opening's end with no rise waiting, an entrance with no theme script to play it, reduced motion (the setting or
+    the system's, at the start or switched on during the opening) and another theme during the opening mark nothing; the
+    opening counts even where reduced motion plays no entrance, so the next entrance is not it. A gauge with no reading has no
+    needle and does not rise, and a reading that comes after the entrance stands at its reading. A window hidden when the page
+    opens rises when it is shown. Readings that are not live rise too (in the stale grey, to the last reading). While the
+    needles rise, a new reading waits and turns its needle when the mark goes; a row written again while they rise has no
+    marks."""
+    rise = checks["overseerHooks"]["rise"]
+    still = [False, False, False]
+    up = [False, True, True]                                   # the session's gauge has no reading, the other two have one
+
+    def snap(rising: list[bool] | None, timers: list[int], due: bool = False, entered: list[str] | None = None) -> dict[str, Any]:
+        return {"entered": entered if entered is not None else ["overseer:overview"], "rising": rising, "timers": timers, "due": due,
+                "opened": True}
+
+    assert rise["listeners"] == {"mon:boot-done": 1}
+    assert "watchOverseerRise();" in function_body(APP_CODE, "init")
+    assert rise["first"] == {"at": snap(up, [440]), "fired": [440], "after": still}
+    assert rise["pageSwitch"] == rise["strayDone"] == snap(still, [], entered=["overseer:overview", "overseer:limits"])
+    for how in ("setting", "system"):
+        assert rise[f"reduced_{how}"] == {"at": snap(still, [], entered=[]), "next": snap(still, [], entered=["overseer:limits"])}, how
+    assert rise["parked"] == {"parked": snap(still, [], due=True), "handover": snap(up, [440])}
+    assert rise["parkedReduced"] == snap(still, [])
+    assert rise["parkedLeft"] == {"left": snap(still, []), "gone": snap(None, []), "back": snap(still, [])}
+    switched = ["nostromo:overview", "overseer:overview"]
+    assert rise["switchSeen"] == {"at": snap(still, [], entered=switched), "handover": snap(still, [], entered=switched)}
+    assert rise["switchDue"] == {"at": snap(still, [], due=True, entered=switched), "handover": snap(up, [440], entered=switched)}
+    assert rise["stale"] == snap(up, [440])
+    assert rise["noReading"] == {"at": snap([False, False], []), "then": snap(still, [])}
+    held = rise["heldTurn"]
+    first = [["-27.0deg", 0], ["-81.0deg", 0], ["-118.8deg", 0]]
+    assert held["at"] == held["during"] == {"rising": [True, True, True], "gauges": first}
+    assert held["fired"] == [440] and held["after"] == {"rising": still, "gauges": [["27.0deg", 1], ["-81.0deg", 0], ["-118.8deg", 0]]}
+    assert rise["rewriteDuringRise"] == {"during": snap(still, [440]), "fired": [440], "after": still}
+    assert rise["hidden"] == {"hidden": {**snap(still, [], entered=[]), "opened": False}, "shown": snap(up, [440])}
+    assert rise["noEngine"] == snap(still, [], entered=[])
+
+
 @ui_only
 def test_overseers_colour_keys_carry_the_colours_names(checks: dict[str, Any]) -> None:
     """#80 (review D1; guide 4.8, 5.5, 5.6 and every approved figure): Overseer's five colour keys carry the colours' names in

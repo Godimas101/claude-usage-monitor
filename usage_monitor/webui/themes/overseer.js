@@ -1,7 +1,9 @@
 /* overseer.js: the Overseer flavour of the dashboard's motion layer (#81), a companion to overseer.motion.css.
  *
  * Calm, as the style guide's section 7 asks: the page head and the cards fade in together over 300 ms and the bars fill once
- * from the left over 300 ms; nothing moves after that, nothing loops and nothing blinks. A figure whose data has just arrived
+ * from the left over 300 ms, and the header's needles rise from 0 with the entrance that opens the page (#127: app.js decides,
+ * overseer.motion.css moves them); nothing moves after that but a needle that turns to a new reading (240 ms, #127), nothing
+ * loops and nothing blinks. A figure whose data has just arrived
  * fades in over 150 ms. On the pointer a screen's lines brighten one step (a card's outline and its head's rule, a tab's word)
  * and the grey metal does not change. All of that is CSS: this script gives the motion layer (motion.js) a director with no
  * text effect, whose bars take the engine's 300 ms fill timing (barMs).

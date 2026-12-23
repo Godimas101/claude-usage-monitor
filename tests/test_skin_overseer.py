@@ -277,7 +277,8 @@ def test_transparent_bg_keeps_the_screens_in_a_lip_the_lamp_in_a_housing_and_the
 
 
 def test_reduce_motion_changes_no_frame() -> None:
-    """Nothing in these figures moves; the needle's motion is #81's."""
+    """Nothing in these figures moves: the widget's PEAK needle jumps to a new reading (Chris, #127); the needle's 240 ms turn
+    and its rise are the dashboard's (#127)."""
     for state in ("normal3", "critical", "paused3"):
         assert widget(state).tobytes() == widget(state, reduce_motion=True).tobytes()
 

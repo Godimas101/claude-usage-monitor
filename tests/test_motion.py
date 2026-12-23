@@ -195,10 +195,12 @@ def test_the_shared_sheet_stops_every_animation_for_reduced_motion() -> None:
 
 def test_nothing_in_the_layer_plays_without_the_run_class_a_placeholder_or_an_overlay() -> None:
     """Entrance motion hangs on main.fx-run (or a landing class); the rest is a placeholder, an overlay or a hover (the one-shot
-    ones hang on [data-fx-play], which motion.js sets once per entry of the pointer, never on :hover)."""
+    ones hang on [data-fx-play], which motion.js sets once per entry of the pointer, never on :hover). Overseer's header needles
+    (#127) are two kinds more: their rise hangs on .fx-rise, which app.js puts on a gauge for the entrance that opens the
+    dashboard, and a needle's turn to a new reading is a transition, not an animation."""
     allowed = re.compile(r"\.fx-run|\.fx-land|data-fx-pend|data-fx\]|data-fx-play\]|\.fx-t\b|\.nc-boot|\.nc-b-|\.g-boot|\.g-b-|"
                          r"\.g-ring|\.nm-boot|\.sb-boot|\.sb-b-|\.ov-boot|\.ov-b-|:hover|:active|\.is-typing|\.fx-u|\.mon-|\.nm-od-|"
-                         r"\.nm-cmp|\.is-")
+                         r"\.nm-cmp|\.is-|\.fx-rise\b")
     for theme_id in THEME_IDS:
         for rule in CSS[f"themes/{theme_id}.motion.css"]:
             if rule.is_style_rule and re.search(r"(?<![-\w])animation(-name)?\s*:", rule.body):
@@ -729,13 +731,18 @@ def ov_targets(variant: str = "pip", quiet: bool = False, hot: str | None = None
 
 def test_overseers_hover_steps_in_over_120_ms_and_a_quiet_page_keeps_the_look_without_it() -> None:
     """#81 (the guide's 7 and 11.5; the shared guide's fx-quiet): every look the hover lights steps in over 120 ms in two steps,
-    as the widget's screens do (every transition of the motion sheet is that, or none), and on a page redrawn under a resting
-    pointer (main#main.fx-quiet) the card, its head's rule and tick, a stat tile and a button take none, so their look is there
-    at once; the tab row is not page content and keeps its steps. #81's review: the stat tiles' and the buttons' rule named
-    #main, whose id outweighed the quiet rule (1,2,1 against 0,4,1), so on a quiet page they still eased in."""
+    as the widget's screens do (every transition of the motion sheet is that, or none, but one that is no hover: a header
+    needle's turn to a new reading, #127's 240 ms ease-out, which
+    test_overseers_needle_turns_to_a_new_reading_over_240_ms_and_jumps_under_reduced_motion holds), and on a page redrawn under
+    a resting pointer (main#main.fx-quiet) the card, its head's rule and tick, a stat tile and a button take none, so their look
+    is there at once; the tab row is not page content and keeps its steps. #81's review: the stat tiles' and the buttons' rule
+    named #main, whose id outweighed the quiet rule (1,2,1 against 0,4,1), so on a quiet page they still eased in."""
     for rule in CSS["themes/overseer.motion.css"]:
         for prop, value in declarations(rule.body):
             if prop == "transition" and value != "none":
+                if rule.header == 'html[data-theme="overseer"] .ov-g-needle':          # #127: the needle's turn, that one rule alone
+                    assert value == "transform 240ms ease-out", (rule.header, value)
+                    continue
                 assert all(re.fullmatch(r"[a-z-]+ 120ms steps\(2, end\)", part) for part in split_selectors(value)), (rule.header, value)
     sheet = css_cascade.Sheet(read("themes/overseer.motion.css"), {}, 1184, 741, {"hover": "hover"})
     step = "{} 120ms steps(2, end)".format
@@ -1604,6 +1611,113 @@ def test_the_update_block_adds_no_animation_or_transition() -> None:
     section = section[:section.index("// ── ", 10)]
     assert "data-pending" in section
     assert not re.search(r"requestAnimationFrame|setInterval|\.animate\(|animation|transition|data-fx", section)
+
+
+# ── Overseer's needles (#127) ─────────────────────────────────────────────────────
+# What the page's sheets give a header gauge's needle, asked of a cascade (tests/css_cascade.py) as a browser works it out.
+# app.js's own small sheet (BASE_CSS, inserted first) names no gauge, and the words' sheet is left out.
+
+def theme_page_css(theme_id: str) -> str:
+    """Every stylesheet index.html links, in its order, #theme-css pointed at the theme's own sheet (as applyTheme points it)."""
+    links = re.findall(r'<link (?:id="([\w-]+)" )?rel="stylesheet" href="/static/([^"]+)">', read("index.html"))
+    assert [name for _, name in links[:2]] == ["themes/nostromo.css", "motion.css"] and links[0][0] == "theme-css"
+    names = [f"themes/{theme_id}.css" if link_id == "theme-css" else name for link_id, name in links if link_id != "words-css"]
+    assert f"themes/{theme_id}.motion.css" in names
+    return "".join(read(name) for name in names)
+
+
+def ov_needle(setting: bool = False, system: bool = False, rising: bool = False) -> dict[str, Any]:
+    """The needle of a header gauge (div.nm-gap > span > b.nm-gauge > svg > line.ov-g-needle), with motion or under the reduce
+    motion setting (html[data-reduce-motion="1"]) or the system's preference, its gauge marked fx-rise or not: the values the
+    cascade gives (transition, animation, transform-origin) and every declaration that wins on it, as written."""
+    sheet = css_cascade.Sheet(theme_page_css("overseer"), {}, 1200, 760,
+                              features={"prefers-reduced-motion": "reduce" if system else "no-preference"})
+    html = css_cascade.node("html", data_theme="overseer", data_variant="pip", **({"data_reduce_motion": "1"} if setting else {}))
+    path = [html] + [css_cascade.node(spec) for spec in ("body", "div#screen.nm-screen", "div.nm-content", "header.nm-bar",
+                                                         "div.nm-gap", "span", "b.nm-gauge.fx-rise" if rising else "b.nm-gauge",
+                                                         "svg", "line.ov-g-needle")]
+    out = {prop: sheet.value(path, prop) for prop in ("transition", "animation", "transform-origin")}
+    out["declared"] = sheet.declared(path, len(path) - 1)
+    return out
+
+
+def ov_longhands(needle: dict[str, Any]) -> list[str]:
+    """What wins on a needle and may not: a longhand of transition or animation beside the shorthands (the cascade here does
+    not split them, and a browser would let one win) and a transform-box (an svg element's own, the view box, puts the origin
+    on the hub; fill-box would turn the needle about its own box)."""
+    return [prop for prop in needle["declared"] if prop == "transform-box" or prop.startswith(("transition-", "animation-"))]
+
+
+def test_overseers_needle_turns_to_a_new_reading_over_240_ms_and_jumps_under_reduced_motion() -> None:
+    """#127 (T1; the guide's 7, Needle: "a change in value moves the needle to its new position over 240 ms"): the needle is
+    turned about the hub, (32, 28) in the gauge's viewBox (DESIGN_NOTES 7), by its gauge's --ov-a, which app.js changes in
+    place, and a change of it is a 240 ms transition, ease-out. Under reduced motion, the setting or the system's, the guards
+    take the transition away and the needle jumps. The turn is read as written (a var() that names no fallback is worked out on
+    its gauge); no transform-box is set (an svg element's own, the view box, puts the origin on the hub; fill-box would turn
+    the needle about its own box), and no longhand of transition or animation is set beside the shorthands (the cascade here
+    does not split them, and a browser would let one win)."""
+    for setting, system in ((False, False), (True, False), (False, True)):
+        needle = ov_needle(setting, system)
+        assert needle["transition"] == ("none" if setting or system else "transform 240ms ease-out"), (setting, system)
+        assert needle["declared"]["transform"] == "rotate(var(--ov-a))", (setting, system)
+        assert needle["transform-origin"] == "32px 28px", (setting, system)
+        assert not ov_longhands(needle), (setting, system, ov_longhands(needle))
+
+
+def test_overseers_needles_rise_from_0_with_the_opening_entrance_and_never_under_reduced_motion() -> None:
+    """#127 (T4; Chris, 2026-12-22: a power-on rise): while app.js marks a gauge fx-rise (the entrance that opens the dashboard,
+    tests/test_webui.py), its needle rises from 0 over the entrance's 300 ms, ease-out, filling backwards as every entrance rule
+    does: ovx-rise names one step, from, the scale's 0 (-135 deg, DESIGN_NOTES 7), and no end, so it lands on the needle's own
+    turn and no rule ever holds a needle at 0. The 240 ms turn stays beside it. Without the mark nothing plays; under reduced
+    motion, the setting or the system's, the rise is taken away and the needle stands at its reading. As on the turn's path
+    (T1), the rising needle turns about the hub and nothing else wins on it: no longhand of animation or transition (a delay
+    would hold the needles at 0 behind the cards, another timing or duration would not land with them) and no transform-box."""
+    for setting, system in ((False, False), (True, False), (False, True)):
+        needle = ov_needle(setting, system, rising=True)
+        motion = not setting and not system
+        assert needle["animation"] == ("ovx-rise 300ms ease-out backwards" if motion else "none"), (setting, system)
+        assert needle["transition"] == ("transform 240ms ease-out" if motion else "none"), (setting, system)
+        assert needle["declared"]["transform"] == "rotate(var(--ov-a))", (setting, system)
+        assert needle["transform-origin"] == "32px 28px", (setting, system)
+        assert not ov_longhands(needle), (setting, system, ov_longhands(needle))
+        assert ov_needle(setting, system)["animation"] == (None if motion else "none"), (setting, system)
+    keyframes = [r for r in CSS["themes/overseer.motion.css"] if r.header == "@keyframes ovx-rise"]
+    assert len(keyframes) == 1
+    steps = re.findall(r"([\w%]+)\s*\{([^{}]*)\}", keyframes[0].body)
+    assert [(step, declarations(body)) for step, body in steps] == [("from", [("transform", "rotate(-135deg)")])]
+    assert sum(r.header.startswith("@keyframes ovx-rise") for name in MOTION_CSS for r in CSS[name]) == 1
+
+
+# ── The Motion section's lists (docs/UI_ARCHITECTURE.md) ──────────────────────────
+# Where a reader looks up a mark on the page or a boot's flag: each list is held to the scripts it describes.
+
+def motion_doc(lead: str) -> str:
+    """The one paragraph of docs/UI_ARCHITECTURE.md that opens with **<lead>.**"""
+    text = (paths.resource_dir() / "docs" / "UI_ARCHITECTURE.md").read_text(encoding="utf-8")
+    assert text.count(f"\n**{lead}.**") == 1, lead
+    return text.split(f"\n**{lead}.**")[1].split("\n\n")[0]
+
+
+def test_the_motion_docs_name_every_mark_a_script_puts_on_the_page() -> None:
+    """The paragraph "Classes and marks" names every fx- mark a dashboard script puts on an element (classList.add or toggle):
+    #main's fx-run and fx-quiet, an arrival's fx-land and the rise's fx-rise on Overseer's header gauges (#127), whose rule
+    hangs on it and not on fx-run."""
+    scripts = sorted([*WEBUI.glob("*.js"), *(WEBUI / "themes").glob("*.js")])
+    put_on = re.compile(r'classList\.(?:add|toggle)\(\s*"(fx-[\w-]+)"')
+    marks = {mark for script in scripts for mark in put_on.findall(strip_js_comments(script.read_text(encoding="utf-8")))}
+    assert {"fx-run", "fx-quiet", "fx-land", "fx-rise"} <= marks
+    text = motion_doc("Classes and marks")
+    assert [mark for mark in sorted(marks) if not re.search(rf"`\.?{mark}`", text)] == []
+
+
+def test_the_motion_docs_name_every_looks_boot_flag() -> None:
+    """The paragraph "Boots" lists the sessionStorage flags of motion.js's BOOT_KEYS, one for each look's opening (Overseer's
+    ov-boot-session among them)."""
+    keys = re.search(r"var BOOT_KEYS = \{([^}]*)\}", read("motion.js"))
+    assert keys
+    flags = sorted(re.findall(r'\w+: "([\w-]+)"', keys.group(1)))
+    assert "ov-boot-session" in flags and all(flag.endswith("-boot-session") for flag in flags)
+    assert sorted(set(re.findall(r"`([\w-]+-boot-session)`", motion_doc("Boots")))) == flags
 
 
 # ── The engine on a minimal fake DOM (node) ───────────────────────────────────────

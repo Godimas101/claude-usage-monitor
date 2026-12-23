@@ -1,11 +1,16 @@
 /* Overseer motion (#81): calm, the same in all five colours (the style guide's section 7). Nothing loops, nothing blinks and
-   nothing moves once the page is in.
+   nothing moves once the page is in but a header needle that turns to a new reading (#127).
      entrance   the page head and the cards fade in together over 300 ms (overseer.js: c0 0, step 0); each bar fills once
                 from the left over 300 ms, its lit cells opened as the engine's decelerate curve passes them (barMs 300: --gk-d
                 and --gk-l); a stacked bar grows from the left over 300 ms; a heat map comes in as one wipe, 4 ms a column and
-                400 ms at most, so fx-run stays for 400 ms (and 40)
+                400 ms at most, so fx-run stays for 400 ms (and 40). The entrance that opens the dashboard (the first the
+                page plays, or the one the opening hands over to) also raises the header's needles from 0 to their readings
+                over the same 300 ms, ease-out (#127: ovx-rise on .nm-gauge.fx-rise, which app.js sets for 440 ms)
      arrival    a figure whose data has just come fades in over 150 ms; a bar, a stacked bar or a heat map plays its fill from
                 its own start (.fx-land: --fx-c0 is 0)
+     needle     a new reading turns a header gauge's needle to it over 240 ms, ease-out, whatever the distance (#127: app.js
+                changes the gauge's --ov-a in place, and overseer.css turns the needle by it); a rewritten row and a reading
+                that comes after the entrance stand each needle at its reading
      waiting    still placeholders in the track's colour
      hover      a screen's lines brighten one step over 120 ms, in two steps as the widget's screens do, and hold while the
                 pointer stays: a card's outline and its head's rule and tick (border_dim to border), a tab's word and number,
@@ -35,6 +40,13 @@ html[data-theme="overseer"] :is(.fx-run, .fx-land) :is(.mon-calendar, .mon-matri
 
 /* ── arrival: a figure whose data has just come wears .fx-land for a moment (overseer.js) and fades in over 150 ms ───── */
 html[data-theme="overseer"] #main :is(.nm-big, .nm-stat-v, .nm-mrow .v, .nm-kv b, .nm-cmp-n).fx-land { animation: ovx-in 150ms ease-out backwards; }
+
+/* ── the header's needles (#127): a new reading turns the needle there over 240 ms; the entrance that opens the dashboard raises
+   it from 0 (-135 deg) to its reading over 300 ms. The rise names no end: it lands on the needle's own turn, so no rule ever
+   holds a needle at 0, and with no rise (reduced motion) the needle simply stands at its reading. ── */
+html[data-theme="overseer"] .ov-g-needle { transition: transform 240ms ease-out; }
+html[data-theme="overseer"] .nm-gauge.fx-rise .ov-g-needle { animation: ovx-rise 300ms ease-out backwards; }
+@keyframes ovx-rise { from { transform: rotate(-135deg); } }
 
 /* ── placeholders: still, in the variant's track colour. overseer.css draws a waiting figure and a line of words as a dark block
    where they will be; a bar shows its empty track, a chart faint rules, a waiting rail nothing (its time would be the

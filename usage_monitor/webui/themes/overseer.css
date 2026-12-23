@@ -15,10 +15,10 @@
    same in all five; the only colour on it is the lamp's and the knob's lit tick (the variant's --ok).
 
    app.js writes what the shared markup lacks while the look is Overseer (renderOverseerHead): the brand's big word
-   (b.nm-brand-k), the three gauges (div.nm-gap > span > b.nm-gauge + i), LINK and DATA AGE printed on the metal (span.nm-lbl),
-   #screen[data-plate] (the reading's worst severity plate while it is live or paused: none, warning, critical), a limit
-   card's severity plate (span.nm-sev) and a percent's sign (.nm-big > small). Motion and the opening are overseer.motion.css's and
-   overseer.js's (#81). */
+   (b.nm-brand-k), the three gauges (div.nm-gap > span > b.nm-gauge + i; the gauge's --ov-a is its needle's turn, #127), LINK
+   and DATA AGE printed on the metal (span.nm-lbl), #screen[data-plate] (the reading's worst severity plate while it is live or
+   paused: none, warning, critical), a limit card's severity plate (span.nm-sev) and a percent's sign (.nm-big > small). Motion
+   and the opening are overseer.motion.css's and overseer.js's (#81). */
 
 /* ── 1. faces, the case's greys, aliases ─────────────────────────────────────────────────────────────────────────────── */
 @font-face { font-family: "Azeret Mono"; src: url("/static/fonts/azeretmono/AzeretMono-wght.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
@@ -770,7 +770,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .ov-g-alert { stroke: var(--alert); }
 .ov-g-tick { stroke: var(--text-dim); stroke-width: 1.5; }
 .ov-g-zone { stroke: var(--text-bright); stroke-width: 1.5; }
-.ov-g-needle { stroke: var(--text-bright); stroke-width: 2; }
+/* the needle is drawn upright and turned about the hub to its reading by its gauge's --ov-a (app.js, #127); how it moves there is
+   overseer.motion.css's */
+.ov-g-needle { stroke: var(--text-bright); stroke-width: 2; transform-origin: 32px 28px; transform: rotate(var(--ov-a)); }
 .ov-g-hub { fill: var(--text-bright); }
 /* the faint trefoil on the face of a gauge whose reading is critical, and only then (DESIGN_NOTES 3.6, 7) */
 .nm-gauge::before { content: none; }
