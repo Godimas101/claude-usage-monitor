@@ -780,11 +780,12 @@ def test_the_night_city_jack_in_ends_in_a_collapse_and_can_be_skipped() -> None:
 
 
 def test_the_starbase_opening_flashes_once_and_can_be_skipped() -> None:
-    """#68: the little Claude (the style guide's 7.4). Its timeline is ST in starbase.js, read by the sheet as custom properties:
+    """#68: the opening (the style guide's 7.4). Its timeline is ST in starbase.js, read by the sheet as custom properties:
     the hand-over at 1560 ms, a 300 ms fade, one flash from 1240 to 1400 ms. A click, Esc, Enter or Space skips it, and a skip
     takes the streak (.sb-b-rot) and the flash (.sb-b-flash) away before the fade, so a skip never sets off a flash (what a
     skip does on a page is test_the_starbase_opening_plays_once_hands_over_and_a_skip_sets_off_no_flash). The flash is one
-    keyframe run, up to .85 once; the opening has no words and draws the mascot in the theme's three tokens."""
+    keyframe run, up to .85 once; the opening has no words, and the header's gauge glyph flies in the variant's colours: a copy
+    in accent and a lit copy in text_bright that glows (which glyph flies on a page is the test named above)."""
     code = read("themes/starbase.js")
     st = re.search(r"var ST = \{(.*?)\};", code).group(1)
     assert re.search(r"handover: 1560", st) and re.search(r"fade: 300", st) and re.search(r"flash: \[1240, 1400\]", st)
@@ -800,8 +801,10 @@ def test_the_starbase_opening_flashes_once_and_can_be_skipped() -> None:
     flash = [r for r in CSS["themes/starbase.motion.css"] if r.header == "@keyframes sbx-flash"]
     assert len(flash) == 1 and flash[0].body.count("opacity: .85") == 1
     assert re.search(r"animation: sbx-flash var\(--sb-d-flash\) linear var\(--sb-t-flash\) both;", css)
-    for token in ("--mascot", "--mascot-eye", "--mascot-glow"):
-        assert f"var({token})" in css, token
+    glyph = {r.header: " ".join(r.body.split()) for r in CSS["themes/starbase.motion.css"] if ".sb-b-g .sb-b-g" in r.header}
+    assert glyph == {'html[data-theme="starbase"] .sb-b-g .sb-b-gs': "stroke: var(--sb-accent);",
+                     'html[data-theme="starbase"] .sb-b-g .sb-b-gl': "stroke: var(--sb-bright); "
+                                                                      "animation: sbx-glow var(--sb-d-glow) ease-in-out var(--sb-t-glow) both;"}
 
 
 # ── Budgets and the stagger ───────────────────────────────────────────────────────
@@ -958,6 +961,14 @@ class El {
   insertBefore(n, ref) { detach(n); const i = ref ? this.childNodes.indexOf(ref) : this.childNodes.length; this.childNodes.splice(i, 0, n); n.parentNode = this; return n; }
   removeChild(n) { const i = this.childNodes.indexOf(n); if (i >= 0) { this.childNodes.splice(i, 1); n.parentNode = null; } return n; }
   replaceChild(n, old) { detach(n); const i = this.childNodes.indexOf(old); this.childNodes.splice(i, 1, n); n.parentNode = this; old.parentNode = null; return old; }
+  // a copy, as the DOM makes one: the classes and attributes, and with deep the children too
+  cloneNode(deep) {
+    const copy = new El(this.tagName);
+    copy.className = this.className;
+    Object.keys(this._a).forEach((k) => copy.setAttribute(k, this._a[k]));
+    if (deep) { this.childNodes.forEach((c) => copy.appendChild(c.nodeType === 1 ? c.cloneNode(true) : new TextNode(c.nodeValue))); }
+    return copy;
+  }
   get textContent() { return this.childNodes.map((c) => (c.nodeType === 3 ? c.nodeValue : c.textContent)).join(""); }
   // a page is a list of lists: main.querySelectorAll(selector) answers from what a scenario registered, nothing else
   querySelector(sel) { return (this._lists[sel] || [])[0] || null; }
@@ -1372,11 +1383,18 @@ function director(w) {
   };
 }
 
-// the Starbase opening (#68): motion.js and starbase.js on the small page, the clock moved by hand
+// the Starbase opening (#68): motion.js and starbase.js on the small page, the clock moved by hand. What flies is the header's
+// gauge glyph (index.html's .nm-brand svg; sized here, so a copy can be seen to drop the size); opts.noGlyph: a page without it
 function starbaseWorld(opts) {
   const w = world(Object.assign({ theme: "starbase", screen: true }, opts));
   w.curtain = w.root.getAttribute("data-fx-boot");          // raised by motion.js as it loads, before the script is there
   if (opts && opts.seen) { w.store["sb-boot-session"] = "1"; }
+  w.brand = new El("svg");
+  w.brand.setAttribute("viewBox", "0 0 16 16");
+  w.brand.setAttribute("width", "16");
+  w.brand.setAttribute("height", "16");
+  w.brand.appendChild(new El("circle"));
+  w.sandbox.document.querySelector = (sel) => (sel === ".nm-brand svg" && !(opts && opts.noGlyph) ? w.brand : null);
   vm.runInContext(fs.readFileSync(path.join(webui, "themes", "starbase.js"), "utf8"), w.sandbox, { filename: "starbase.js" });
   w.hooks = w.sandbox.USAGE_MONITOR_THEME_FX.starbase;
   w.screen = w.sandbox.document.getElementById("screen");
@@ -1393,10 +1411,14 @@ function starbaseWorld(opts) {
   const played = starbaseWorld();
   played.hooks.start();
   const ov = played.overlay();
+  const flies = (o) => o.children[1].children[0].children[0];      // .sb-b-x > .sb-b-y > .sb-b-g
   const built = Object.assign(played.state(), {
     curtainBefore: played.curtain, hidden: ov.getAttribute("aria-hidden"),
     stars: ov.children[0].children.length, sizes: ov.children[0].children.map((s) => s.style.vars.width).join(" "),
-    flies: ov.children[1].children[0].children[0].className, svg: ov.children[1].children[0].children[0].innerHTML || "",
+    flies: flies(ov).className,
+    glyphs: flies(ov).children.map((n) => ({ tag: n.tagName, cls: n.getAttribute("class"), viewBox: n.getAttribute("viewBox"),
+      sized: n.hasAttribute("width") || n.hasAttribute("height"), parts: n.children.length, copy: n !== played.brand })),
+    brandSized: played.brand.getAttribute("width") === "16" && played.brand.getAttribute("height") === "16",
     times: ["--sb-d-space", "--sb-d-fly", "--sb-t-glow", "--sb-d-glow", "--sb-t-out", "--sb-d-out", "--sb-t-streak", "--sb-d-streak",
       "--sb-t-flash", "--sb-d-flash", "--sb-d-fade"].map((k) => ov.style.vars[k])
   });
@@ -1438,11 +1460,16 @@ function starbaseWorld(opts) {
   reduced.hooks.start();
   const seen = starbaseWorld({ seen: true });
   seen.hooks.start();
+  const bare = starbaseWorld({ noGlyph: true });
+  bare.hooks.start();
+  const noGlyph = { built: Object.assign(bare.state(), { flies: flies(bare.overlay()).children.length }) };
+  bare.advance(1910);
+  noGlyph.removed = bare.state();
   out.starbaseBoot = {
     built, beforeHandover, handover, beforeRemoved, removed, variantChange, skips,
     reducedMidPlay: reducedMidPlay.state(), themeMidPlay: themeMidPlay.state(),
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
-    seen: Object.assign(seen.state(), { curtainBefore: seen.curtain })
+    seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }), noGlyph
   };
 }
 
@@ -1962,19 +1989,22 @@ def test_a_boot_plays_once_per_session_per_theme_and_never_under_reduced_motion(
 
 @ui_only
 def test_the_starbase_opening_plays_once_hands_over_and_a_skip_sets_off_no_flash(engine: dict[str, Any]) -> None:
-    """#68, on the small page with motion.js and starbase.js: the overlay is up (aria-hidden, 48 stars, the mascot, the streak
-    and the flash, ST's times) and the curtain gone; at 1560 ms it fades with the streak and the flash still there, the flag set
-    and the entrance free; at 1900 ms it is gone, and start() again (a variant change) plays nothing. A click, Esc, Enter or
-    Space during the flash takes the streak and the flash away at once and fades the rest, gone 340 ms later; another key does
-    nothing. Reduced motion or another theme mid-play ends it at once; under reduced motion it never plays, and a second load
-    in the session shows none: either way the flag is set and the curtain lifted."""
+    """#68, on the small page with motion.js and starbase.js: the overlay is up (aria-hidden, 48 stars, the header's gauge glyph
+    flying as two copies of it, which leave the header's own as it was, the streak and the flash, ST's times) and the curtain
+    gone; at 1560 ms it fades with the streak and the flash still there, the flag set and the entrance free; at 1900 ms it is
+    gone, and start() again (a variant change) plays nothing. A click, Esc, Enter or Space during the flash takes the streak and
+    the flash away at once and fades the rest, gone 340 ms later; another key does nothing. Reduced motion or another theme
+    mid-play ends it at once; under reduced motion it never plays, and a second load in the session shows none: either way the
+    flag is set and the curtain lifted. A page without the glyph flies nothing and plays the rest."""
     b = engine["starbaseBoot"]
     all_parts = ["sb-b-stars", "sb-b-x", "sb-b-rot", "sb-b-flash"]
     built = b["built"]
     assert built["curtainBefore"] == "starbase" and built["curtain"] is None and built["active"] is True
     assert built["up"] and built["parts"] == all_parts and built["hidden"] == "true" and not built["leaving"] and built["flag"] is None
     assert built["stars"] == 48 and built["sizes"] == " ".join(["1px"] * 40 + ["2px"] * 8)
-    assert built["flies"] == "sb-b-g is-mascot" and 'viewBox="0 0 44 34"' in built["svg"] and "sb-b-body" in built["svg"]
+    glyph = {"tag": "SVG", "viewBox": "0 0 16 16", "sized": False, "parts": 1, "copy": True}
+    assert built["flies"] == "sb-b-g" and built["glyphs"] == [{**glyph, "cls": "sb-b-gs"}, {**glyph, "cls": "sb-b-gl"}]
+    assert built["brandSized"] is True                                  # the header's own glyph is left as it was
     assert built["times"] == ["200ms", "720ms", "760ms", "240ms", "1000ms", "120ms", "1000ms", "260ms", "1240ms", "160ms", "300ms"]
     assert b["beforeHandover"]["up"] and not b["beforeHandover"]["leaving"] and b["beforeHandover"]["flag"] is None
     assert b["handover"] == {"up": True, "parts": all_parts, "leaving": True, "flag": "1", "active": False, "curtain": None}
@@ -1991,6 +2021,9 @@ def test_the_starbase_opening_plays_once_hands_over_and_a_skip_sets_off_no_flash
     for name in ("reduced", "seen"):
         assert not b[name]["up"] and b[name]["flag"] == "1" and b[name]["curtain"] is None and b[name]["active"] is False, name
     assert b["reduced"]["curtainBefore"] is None and b["seen"]["curtainBefore"] == "starbase"
+    bare = b["noGlyph"]
+    assert bare["built"]["up"] and bare["built"]["parts"] == all_parts and bare["built"]["flies"] == 0
+    assert not bare["removed"]["up"] and bare["removed"]["flag"] == "1" and bare["removed"]["curtain"] is None
 
 
 # ── Hover: once per entry of the pointer ─────────────────────────────────────────

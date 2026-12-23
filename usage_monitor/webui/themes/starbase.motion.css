@@ -1,5 +1,5 @@
 /* Starbase motion (#68): four consoles, each moving in its own way (the style guide's section 7.2), and one opening for all
-   four, the little Claude (7.4). Calm by default: nothing loops, nothing blinks, and a placeholder holds still.
+   four, the gauge glyph's flight (7.4). Calm by default: nothing loops, nothing blinks, and a placeholder holds still.
      Federation  panels light up, then hold still: cards fade in, a bar's segments light left to right 24 ms apart
      Empire      a backlit panel switching on: cards and cells switch on in hard steps
      Republic    a cold, slow reveal: each card is drawn on from its left edge along its slant (clip-path, 600 ms), keys light
@@ -9,13 +9,9 @@
    Card i starts at 30 + 30 i ms. Every delay is  var(--fx-c0, 30ms) + var(--fx-i, 0) * 30ms + the rule's own offset, so a bar,
    rail or chart whose data arrives later (.fx-land: --fx-c0 and --fx-i are 0) plays the same fill from its own start.
    Federation, Empire and Dominion end by 940 ms, Republic by 1000 ms (starbase.js keeps fx-run for 1000 ms).
-   Colours come only from the theme's tokens: the --sb-* aliases of starbase.css, and the mascot's three, which the theme file
-   gives every variant alike (extras.variant_tokens mascot, mascot_eye and mascot_glow; --mascot, --mascot-eye, --mascot-glow). */
+   Colours come only from the theme's tokens: the --sb-* aliases of starbase.css. */
 
 html[data-theme="starbase"] {
-  --sb-mascot: var(--mascot);
-  --sb-mascot-eye: var(--mascot-eye);
-  --sb-mascot-glow: var(--mascot-glow);
   /* the curve each variant gives its charts, tables and rails */
   --sbx-ease: ease-out;
 }
@@ -120,7 +116,7 @@ html[data-theme="starbase"] .nm-main.fx-quiet .nm-mrow::before { transition: non
   html[data-theme="starbase"][data-variant="dominion"] .nm-card:is(:hover, [data-fx-hot]) .nm-mrow::before { filter: brightness(1.35); }
 }
 
-/* ── the opening: the little Claude (the guide's 7.4; the numbers are ST's in starbase.js, as --sb-d-* and --sb-t-* on the
+/* ── the opening: the glyph's flight (the guide's 7.4; the numbers are ST's in starbase.js, as --sb-d-* and --sb-t-* on the
    overlay). Until the overlay is up, the curtain (motion.css) shows the window's own ground: here the opening's, surface,
    so Dominion's violet wall and Empire's lattice never show first. Everything is placed in vw, vh and vmin of the window, so
    a resize refits it as it plays. Stars are round dots, the streak's head is round, and the flash is one plain soft disc:
@@ -135,18 +131,13 @@ html[data-theme="starbase"] .sb-b-stars i { position: absolute; border-radius: 5
 /* the flight point: x and y on two wrappers, so they take different curves and the path bends */
 html[data-theme="starbase"] .sb-b-x { position: absolute; left: 0; top: 0; animation: sbx-x var(--sb-d-fly) cubic-bezier(.2, .8, .2, 1) both; }
 html[data-theme="starbase"] .sb-b-y { position: absolute; left: 0; top: 0; transform-origin: 0 0; animation: sbx-y var(--sb-d-fly) cubic-bezier(.35, .7, .25, 1) both; }
-/* what flies, centred on the flight point. The fallback (CRAFT "glyph"): the header's glyph in accent, and a lit copy in
-   text_bright that fades in during the glow */
+/* what flies, centred on the flight point: the header's gauge glyph in accent, and a lit copy in text_bright that fades in
+   during the glow */
 html[data-theme="starbase"] .sb-b-g { --gs: clamp(36px, 6.5vmin, 56px); position: absolute; width: var(--gs); height: var(--gs); left: calc(var(--gs) / -2); top: calc(var(--gs) / -2);
   opacity: 0; animation: sbx-out var(--sb-d-out) ease-in var(--sb-t-out) both; }
 html[data-theme="starbase"] .sb-b-g svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-width: 1.1; }
 html[data-theme="starbase"] .sb-b-g .sb-b-gs { stroke: var(--sb-accent); }
 html[data-theme="starbase"] .sb-b-g .sb-b-gl { stroke: var(--sb-bright); animation: sbx-glow var(--sb-d-glow) ease-in-out var(--sb-t-glow) both; }
-/* the little Claude: 44 x 34 grid units, in its own colours in every variant */
-html[data-theme="starbase"] .sb-b-g.is-mascot { --gw: clamp(48px, 9vmin, 84px); width: var(--gw); height: calc(var(--gw) * 34 / 44); left: calc(var(--gw) / -2); top: calc(var(--gw) * -17 / 44); }
-html[data-theme="starbase"] .sb-b-g .sb-b-body { fill: var(--sb-mascot); stroke: none; }
-html[data-theme="starbase"] .sb-b-g .sb-b-eye { fill: var(--sb-mascot-eye); stroke: none; }
-html[data-theme="starbase"] .sb-b-g.is-mascot svg { animation: sbx-mglow var(--sb-d-glow) ease-in-out var(--sb-t-glow) both; }
 /* the streak: 3 px, 36 vw, from where the flight ends, climbing at 14 degrees. Its origin is its tail, so the snap keeps the
    head still */
 html[data-theme="starbase"] .sb-b-rot { position: absolute; left: 40vw; top: 52vh; width: 0; height: 0; transform: rotate(-14deg); }
@@ -161,7 +152,6 @@ html[data-theme="starbase"] .sb-b-flash { --fs: clamp(64px, 9vmin, 112px); posit
 @keyframes sbx-x { from { transform: translateX(-6vw); } to { transform: translateX(40vw); } }
 @keyframes sbx-y { from { transform: translateY(92vh) scale(.55); } to { transform: translateY(52vh) scale(1); } }
 @keyframes sbx-glow { from { opacity: 0; filter: drop-shadow(0 0 4px var(--sb-glow)); } to { opacity: 1; filter: drop-shadow(0 0 10px var(--sb-glow)); } }
-@keyframes sbx-mglow { from { filter: drop-shadow(0 0 0 var(--sb-mascot-glow)); } to { filter: drop-shadow(0 0 calc(var(--gw) * .12) var(--sb-mascot-glow)); } }
 @keyframes sbx-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.15); } }
 /* 69.231 % = the stretch's 180 ms of the streak's 260 ms (stretch, then snap) */
 @keyframes sbx-streak {
