@@ -4930,4 +4930,85 @@ async function refreshStale() {
   out.fontsCame = { first, again, fonts, twice, failed, back };
 }
 
-failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(forms100).then(refreshStale).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });
+// ── The first answer after a lost link (#134): a failed poll draws the header alone, as the lost link, and the first answer
+// after it draws the header and the page again, a 304 (the state has not changed) as a 200 does; any other 304 draws nothing.
+// The real page on the small DOM (tests/mini_dom.js, index.html's shell), polled through app.js's poll() by a small server
+// that answers as ui/server.py does (the state with an ETag, 304 to an unchanged one; a lost link rejects), in every look and
+// in three of the monitor's statuses: live and paused (the usage guard holds on the session, so its card is held and Overseer's
+// plate is critical) and stale (old numbers: no held card, no plate). The steps: the state; a failed poll; the minute's redraw
+// while the link is lost (tick's renderPage, which raises no held card then); the link back, answered 304; another 304, the
+// header's link word written over first, so a header drawn again would show; the link lost again, the minute's redraw, and
+// the link back with a new state, answered 200. Each reading: #uplink-text's words, #uplink's data-status and class,
+// #uplink-dot's class, #screen's is-stale and data-plate, Overseer's gauges' data-sev ("" for none; no gauge in another look),
+// whether #refresh is disabled, the health box's link row [its class, its words], the held cards (data-held) and how many times
+// the page was drawn (mon:page-rendered, which renderPage sends).
+async function linkBack() {
+  const shell = fs.readFileSync(path.join(webui, "index.html"), "utf8");
+  const LOOKS = [["nostromo", "amber"], ["night_city", "blackwall"], ["gates", "blue-dark"]].concat(
+    ["federation", "empire", "republic", "dominion"].map((variant) => ["starbase", variant]), [["overseer", "pip"]]);
+  const at = (ms) => new Date(Date.now() + ms).toISOString();
+  const limit = (kind, percent, extra) => Object.assign({ kind, label: kind.toUpperCase(), percent, severity: "normal",
+    resets_at: at(3 * 3600000), window_seconds: kind === "session" ? 18000 : 604800 }, extra || {});
+  // every limit normal; the guard holds on the session (13 %) at its cap of 10, as #128's checks have it
+  const stateOf = (theme, variant, status) => ({
+    state: { status, updated_at: at(-12000), usage: { fetched_at: at(-12000), limits: [limit("session", 13), limit("weekly_all", 20),
+      limit("weekly_scoped", 6, { scope_model: "Fable", allowance_pct: 50, used_pct_of_weekly: 3 })], breakdown: [], spend: null },
+      guard: { state: "holding", over: [{ name: "session", label: "session", percent: 13, cap: 10, resets_at: null }], resume_at: null,
+        policy: { enabled: true, session_cap: 10 } },
+      ingest: { running: false, files_done: 1, files_total: 1 }, unpriced_models: [], windows: {}, burn: null },
+    settings: {}, model_names: {},
+    theme: { id: theme, name: theme, variant, variant_name: variant, mode: "dark", css_vars: {}, assets: { css: true, js: false } },
+  });
+  const result = {};
+  for (const [theme, variant] of LOOKS) {
+    const look = theme === "starbase" ? variant : theme;
+    result[look] = {};
+    for (const status of ["live", "paused", "stale"]) {
+      const doc = DOM.createDocument(shell);
+      const L = load(null, { document: doc, CustomEvent: DOM.CustomEvent });
+      const P = L.api;
+      const server = { lost: false, serial: 1, body: stateOf(theme, variant, status) };
+      L.box.clearTimeout = () => {};                                         // poll() reschedules itself
+      L.box.fetch = (url, init) => {
+        if (String(url) !== "/api/state") { return new Promise(() => {}); }   // the reports and the themes: never answered here
+        if (server.lost) { return Promise.reject(new TypeError("Failed to fetch")); }
+        const etag = '"' + server.serial + '"';
+        const headers = { get: (name) => (name.toLowerCase() === "etag" ? etag : null) };
+        return Promise.resolve(init && init.headers && init.headers["If-None-Match"] === etag
+          ? { ok: false, status: 304, headers, text: () => Promise.resolve("") }
+          : { ok: true, status: 200, headers, text: () => Promise.resolve(JSON.stringify(server.body)) });
+      };
+      let renders = 0;
+      doc.getElementById("main").addEventListener("mon:page-rendered", () => { renders += 1; });
+      const read = () => {
+        const up = doc.getElementById("uplink");
+        const screen = doc.getElementById("screen");
+        const row = doc.querySelector("#health .nm-kv b");
+        return {
+          word: doc.getElementById("uplink-text").textContent, status: up.getAttribute("data-status"), uplink: up.className,
+          dot: doc.getElementById("uplink-dot").className, stale: screen.classList.contains("is-stale"), plate: screen.getAttribute("data-plate"),
+          gauges: Array.from(doc.querySelectorAll(".nm-gap .nm-gauge"), (el) => el.getAttribute("data-sev") || ""),
+          refresh: doc.getElementById("refresh").disabled, health: row ? [row.className, row.textContent] : null,
+          held: Array.from(doc.querySelectorAll("#main [data-held]"), (el) => el.getAttribute("data-card")), renders,
+        };
+      };
+      const polled = async (lost) => { server.lost = lost; P.poll(); await settle(); return read(); };
+      const minute = () => { P.renderPage(); return read(); };
+      const seen = {};
+      seen.first = await polled(false);
+      seen.lost = await polled(true);
+      seen.minute = minute();
+      seen.back = await polled(false);
+      doc.getElementById("uplink-text").textContent = "untouched";
+      seen.again = await polled(false);
+      seen.lostAgain = await polled(true);
+      seen.minuteAgain = minute();
+      server.serial += 1;                                                    // a new state: the link back is answered 200
+      seen.back200 = await polled(false);
+      result[look][status] = seen;
+    }
+  }
+  out.linkBack = result;
+}
+
+failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(forms100).then(refreshStale).then(linkBack).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });

@@ -10912,6 +10912,61 @@ def test_the_hold_paragraph_says_what_the_page_does() -> None:
             "the two that only the page is told (its own lost link, a status the monitor never sends) to the card drawn with no guard block" in paragraph)
 
 
+# ── The first answer after a lost link (#134) ──────────────────────────────────────────────────────────────────────
+
+LINK_BACK_STATUSES = ("live", "paused", "stale")
+
+
+def link_header(reading: dict[str, Any]) -> dict[str, Any]:
+    """A reading of tests/webui_checks.js's linkBack without the page's part (its held cards, how often it was drawn): the
+    header, Overseer's gauges and the health box's link row."""
+    return {key: value for key, value in reading.items() if key not in ("held", "renders")}
+
+
+@ui_only
+def test_the_first_answer_after_a_lost_link_draws_the_header_and_the_page_again(checks: dict[str, Any]) -> None:
+    """#134: a failed poll draws the header alone, as the lost link (#uplink[data-status=offline], #screen.is-stale, no plate,
+    Refresh disabled), and while it lasts the minute's redraw raises no held card (heldOf). The first answer after it draws the
+    header and the page again from the state the page has: a 304 (the state has not changed) as a 200 does. Before, the 304 only
+    set the link up, so the header said the link was lost until the state next changed, and the next minute's redraw put the
+    held card back under that header (in Overseer its cap plate, while #screen had no plate). The real page polled through
+    poll(), in every look and with the monitor's status live, paused (the guard holds on the session: its card is held, and
+    Overseer's plate and gauge are critical) and stale (no held card, no plate): after the 304 the header, the gauges, the
+    health box's link row and the held cards are what they were before the link went, the page drawn once more; a 304 with
+    the link up draws neither (the header's link word, written over before it, stays); and a 200 after a lost link does the
+    same as the 304."""
+    got = checks["linkBack"]
+    assert list(got) == [*SHIPPED_LOOKS, *STARBASE_VARIANTS, OVERSEER_LOOK]
+    for look, by_status in got.items():
+        assert list(by_status) == list(LINK_BACK_STATUSES), look
+        for status, seen in by_status.items():
+            where = (look, status)
+            first, lost, minute, back = seen["first"], seen["lost"], seen["minute"], seen["back"]
+            # the state's own header and page: live and paused hold the session's card, stale (old numbers) holds none
+            old = status == "stale"
+            assert (first["status"], first["stale"], first["refresh"]) == (status, old, False), where
+            assert first["held"] == ([] if old else ["limit-session"]), where
+            if look == OVERSEER_LOOK:
+                assert (first["plate"], first["gauges"]) == ((None, ["", "", ""]) if old else ("critical", ["critical", "", ""])), where
+            else:
+                assert (first["plate"], first["gauges"]) == (None, []), where
+            # the failed poll: the header alone says the link is lost; the page is drawn again only by the minute's redraw
+            assert (lost["status"], lost["stale"], lost["plate"], lost["refresh"]) == ("offline", True, None, True), where
+            assert lost["word"] != first["word"] and lost["health"] != first["health"], where
+            assert lost["gauges"] == (["", "", ""] if look == OVERSEER_LOOK else []), where
+            assert (lost["held"], lost["renders"]) == (first["held"], first["renders"]), where
+            assert link_header(minute) == link_header(lost) and (minute["held"], minute["renders"]) == ([], lost["renders"] + 1), where
+            # the link back, answered 304: the header and the page as they were before the link went
+            assert link_header(back) == link_header(first) and back["held"] == first["held"], where
+            assert back["renders"] == minute["renders"] + 1, where
+            # a 304 with the link up draws nothing
+            assert seen["again"] == {**back, "word": "untouched"}, where
+            # the link lost again, then back with a new state, answered 200: the same
+            assert link_header(seen["lostAgain"]) == link_header(lost) and seen["minuteAgain"]["held"] == [], where
+            assert link_header(seen["back200"]) == link_header(first) and seen["back200"]["held"] == first["held"], where
+            assert seen["back200"]["renders"] == seen["minuteAgain"]["renders"] + 1, where
+
+
 # ── Gates' case without gates.js (#101, b2) ───────────────────────────────────────────────────────────────────────
 
 FORMATS_NATURAL_JS = r"""

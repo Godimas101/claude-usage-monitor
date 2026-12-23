@@ -2444,6 +2444,12 @@ default browser instead, and the exit code says so (below).
   load whatever the theme), `formats.js` and `motion.js` in the `<head>` (the formats first, so every script after them
   can use them; a boot curtain can start before the body is parsed), then the catalog, `charts.js` and `app.js` last:
   `app.js` starts the page. A test pins the order.
+- **The link.** An unchanged state is answered 304, which draws nothing. A failed poll draws the header alone, as the lost
+  link (`#uplink[data-status=offline]`, `#screen.is-stale`, no Overseer plate, Refresh disabled), and while it lasts the
+  minute's redraw raises no held card (`heldOf`). The first answer after it draws the header and the page again: a 200
+  through `onState`, and a 304 in `poll` (#134). A 304 that drew nothing left the header saying the link was lost until the
+  state next changed, and the next minute's redraw raised the held cards again under it. `tests/webui_checks.js`'s `linkBack`
+  polls the real page through both, in every look.
 - **Efficiency.** The page that was called *Nerds only* is `#efficiency`. `PAGE_ALIASES = { nerds: "efficiency" }` opens an old
   link or bookmark and rewrites the address with `history.replaceState`. Its saved window choice is `efficiencyWindow`.
   The old `nerdsWindow` lived in the page's own storage, which never outlived the window (#54), so nothing carries it

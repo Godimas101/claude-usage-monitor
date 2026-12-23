@@ -8901,7 +8901,11 @@
     pollTimer = window.setTimeout(poll, POLL_MS);
   }
 
-  /* force: fetch now and ignore the cached ETag. Used after a change, so the new state shows at once. */
+  /* force: fetch now and ignore the cached ETag. Used after a change, so the new state shows at once.
+   * A failed poll draws the header alone, as a lost link (and while it lasts heldOf raises no card at the minute's redraw). The
+   * first answer after it draws the header and the page again: a 200 through onState, and a 304 (the state has not changed)
+   * here (#134). A 304 that drew nothing left the header saying the link was lost until the state next changed, over the held
+   * cards the next minute's redraw raised again. Any other 304 draws nothing. */
   function poll(force) {
     window.clearTimeout(pollTimer);
     if (force === true) {
@@ -8919,7 +8923,12 @@
     S.inFlight = true;
     api("GET", "/api/state", null, S.etag).then(function (res) {
       if (res.status === 304) {
+        var back = S.linkOk === false;                 // the first answer after a lost link
         S.linkOk = true;
+        if (back) {
+          renderChrome();
+          renderPage();
+        }
       } else if (res.ok && res.data) {
         S.linkOk = true;
         S.etag = res.etag;
