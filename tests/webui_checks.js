@@ -111,6 +111,30 @@ function reset() {
   out.themeSheets.failed = { asked: asked.splice(0), again: link.onerror };
   out.themeSheets.scripts = scripts;
 }
+// the stylesheet the page opened with (the server's link, its data-theme set) did not load (#82): Nostromo's stands in at
+// start-up, as for a theme chosen later. A load that failed leaves no sheet, or, in Chromium (measured), a sheet with no rules
+// (an error answer) or one whose rules may not be read (no answer). A sheet that loaded, one the page cannot tell (no sheet
+// property), one that is Nostromo's already, and a page with no link are left alone. Each: [href, data-theme, onload] after
+{
+  const rescue = (sheet, href) => {
+    const L = load();
+    const link = element("theme-css");
+    link.setAttribute("href", href);
+    link.setAttribute("data-theme", "overseer");
+    if (sheet !== undefined) { link.sheet = sheet; }
+    L.elements["theme-css"] = link;
+    L.api.rescueThemeCss();
+    return [link.getAttribute("href"), link.getAttribute("data-theme"), typeof link.onload];
+  };
+  const own = "/static/themes/overseer.css";
+  const unreadable = { get cssRules() { throw new Error("SecurityError: Cannot access rules"); } };
+  out.themeSheets.rescue = {
+    none: rescue(null, own), empty: rescue({ cssRules: [] }, own), unreadable: rescue(unreadable, own),
+    loaded: rescue({ cssRules: { length: 592 } }, own), unknown: rescue(undefined, own), nostromo: rescue(null, "/static/themes/nostromo.css"),
+  };
+  load().api.rescueThemeCss();
+  out.themeSheets.rescue.noLink = "nothing thrown";
+}
 
 // ── languages (#87): the catalog, the locale the monitor chose, the Language row, a reload on a change ──────
 {
@@ -897,16 +921,29 @@ const starbaseMeta = { id: "starbase", modes: [], variants: STARBASE_FILE.varian
   colors: { accent: v.colors.accent, text: v.colors.text } })) };
 out.swatches.starbase = api.themeSwatches(starbaseMeta, null);
 out.swatches.starbaseChosen = api.themeSwatches(starbaseMeta, { id: "starbase", mode: "dark" });
+// Overseer (#82) the same way: five colours, each a name and a colour (Hot Rod's name is not its id), dark only
+const OVERSEER_FILE = JSON.parse(fs.readFileSync(path.join(webui, "..", "themes", "overseer.json"), "utf8"));
+const overseerMeta = { id: "overseer", modes: [], variants: OVERSEER_FILE.variants.map((v) => ({ id: v.id, name: v.name, accent: v.id, mode: v.mode || "dark",
+  colors: { accent: v.colors.accent, text: v.colors.text } })) };
+out.swatches.overseer = api.themeSwatches(overseerMeta, null);
+out.swatches.overseerChosen = api.themeSwatches(overseerMeta, { id: "overseer", mode: "dark" });
 out.accentLabels = {
   nostromo: nostromoMeta.variants.map((v) => api.accentLabel(nostromoMeta, v.accent)),
   nightCity: nightCityMeta.variants.map((v) => api.accentLabel(nightCityMeta, v.accent)),
   starbase: starbaseMeta.variants.map((v) => api.accentLabel(starbaseMeta, v.accent)),
+  overseer: overseerMeta.variants.map((v) => api.accentLabel(overseerMeta, v.accent)),
   gates: accents.map((accent) => api.accentLabel(gatesMeta, accent)),
   retired: api.accentLabel(nostromoMeta, "cyan"),                                       // no variant has it: the id, in capitals
   noTheme: api.accentLabel(null, "amber"),
 };
+// each theme's switch as its COLOUR_SWITCHES entry has it (#82): the word, names or codes, tooltips; and a theme it does not know
+out.colourSwitches = Object.fromEntries(["nostromo", "night_city", "gates", "starbase", "overseer", "made-up", ""].map((id) => {
+  const sw = api.colourSwitch(id);
+  return [id, { label: sw.label().text, names: sw.names, tip: sw.tip }];
+}));
+out.colourSwitchIds = Object.keys(api.COLOUR_SWITCHES);
 {
-  // the sidebar: Nostromo names its six phosphors in full, the other themes keep their short labels
+  // the sidebar: Nostromo names its six phosphors in full, and Overseer its five keys; the other themes keep their short labels
   elements.variants = element("variants");
   elements["phos-label"] = element("phos-label");
   const sidebar = (meta, variant) => {
@@ -916,7 +953,14 @@ out.accentLabels = {
     return { label: elements["phos-label"].textContent, html: elements.variants.innerHTML };
   };
   out.sidebar = { nostromo: sidebar(nostromoMeta, "blue"), nightCity: sidebar(nightCityMeta, "relic"), gates: sidebar(gatesMeta, "teal-dark"),
-    starbase: sidebar(starbaseMeta, "republic") };
+    starbase: sidebar(starbaseMeta, "republic"), overseer: sidebar(overseerMeta, "hotrod") };
+  // the label of a page whose theme is not known yet, or not in the table: ACCENT, as before
+  S.themes = [];
+  S.data = null;
+  api.renderVariants();
+  out.sidebar.noTheme = { label: elements["phos-label"].textContent, html: elements.variants.innerHTML };
+  const unknownMeta = { id: "made-up", modes: [], variants: [{ id: "amber", name: "Lamp", accent: "amber", mode: "dark", colors: {} }] };
+  out.sidebar.unknown = sidebar(unknownMeta, "amber");
   delete elements.variants;
   delete elements["phos-label"];
   // a French page whose catalog has teal's tooltip and Gates' "blu" (made up here), the other buttons' words English's: a
@@ -932,7 +976,7 @@ out.accentLabels = {
     return { label: P.elements["phos-label"].textContent, html: P.elements.variants.innerHTML };
   };
   out.sidebarFrench = { nostromo: frenchSidebar(nostromoMeta, "blue"), nightCity: frenchSidebar(nightCityMeta, "relic"),
-    gates: frenchSidebar(gatesMeta, "teal-dark"), starbase: frenchSidebar(starbaseMeta, "republic") };
+    gates: frenchSidebar(gatesMeta, "teal-dark"), starbase: frenchSidebar(starbaseMeta, "republic"), overseer: frenchSidebar(overseerMeta, "hotrod") };
   // the Settings page: the same names, and a name that is not the colour's id keeps the id as its tooltip
   const picker = (meta, variant) => {
     const parts = { "#set-themes": element("set-themes"), "#set-accents": element("set-accents"), "#set-mode": element("set-mode"), "#set-theme-meta": element("set-theme-meta") };
@@ -943,7 +987,7 @@ out.accentLabels = {
     return { accents: parts["#set-accents"].innerHTML, meta: parts["#set-theme-meta"].textContent };
   };
   out.settingsAccents = { nostromo: picker(nostromoMeta, "blue"), nightCity: picker(nightCityMeta, "relic"), gates: picker(gatesMeta, "teal-dark"),
-    starbase: picker(starbaseMeta, "republic") };
+    starbase: picker(starbaseMeta, "republic"), overseer: picker(overseerMeta, "hotrod") };
   S.themes = null;
   reset();
 }
@@ -1902,6 +1946,8 @@ async function colourSaves() {
     gates: await saveOf(gatesMeta, "system-dark", () => api.settingsClick(accentClick("teal"))),
     sidebar: await saveOf(nostromoMeta, "amber", () => api.chooseAccent("purple")),       // what the sidebar's buttons call
     starbase: await saveOf(starbaseMeta, "federation", () => api.settingsClick(accentClick("dominion"))),
+    overseer: await saveOf(overseerMeta, "pip", () => api.settingsClick(accentClick("hotrod"))),         // its name, not its id
+    overseerKey: await saveOf(overseerMeta, "pip", () => api.chooseAccent("tesla")),                    // a key in its footer
   };
   box.document.querySelector = savedQuery;
   box.fetch = saved.fetch;
@@ -4106,10 +4152,12 @@ async function refreshStale() {
 
 // ── Starbase's hooks (#66): what the page carries for the variants' sheets to draw, in each variant, and none of it in the three
 // shipped looks but #uplink's data-status: the header's link word (the widget's, in the variant's words), a limit card's severity
-// word, a percent's sign as an element of its own, the daily chart's sizes from its host, and the usage guard's mark.
+// word, a percent's sign as an element of its own, the daily chart's sizes from its host, and the usage guard's mark. Overseer
+// (#82: the theme lists hold it) takes the first four in its own words (#80) and no guard mark; its five colours write one markup.
 {
   const STARBASE = ["federation", "empire", "republic", "dominion"];
-  const LOOKS = [["nostromo", "amber"], ["night_city", "blackwall"], ["gates", "blue-dark"]].concat(STARBASE.map((v) => ["starbase", v]));
+  const LOOKS = [["nostromo", "amber"], ["night_city", "blackwall"], ["gates", "blue-dark"]].concat(STARBASE.map((v) => ["starbase", v]),
+    [["overseer", "tesla"]]);
   const lookName = (theme, variant) => (theme === "starbase" ? variant : theme);
   const catalogOf = (language) => {
     const data = JSON.parse(fs.readFileSync(path.join(webui, "i18n", language + ".json"), "utf8"));
@@ -4440,9 +4488,6 @@ async function refreshStale() {
     R.fade[name] = marks(pg, hh);
   }
   // the colour keys: the five names in full, as the guide and every figure have them (#80), and Nostromo's as they were
-  const OVERSEER_FILE = JSON.parse(fs.readFileSync(path.join(webui, "..", "themes", "overseer.json"), "utf8"));
-  const overseerMeta = { id: "overseer", modes: [], variants: OVERSEER_FILE.variants.map((v) => ({ id: v.id, name: v.name, accent: v.id, mode: "dark",
-    colors: {} })) };
   for (const [name, meta, variant] of [["overseer", overseerMeta, "rocket"], ["nostromo", nostromoMeta, "blue"]]) {
     const pg = load();
     pg.elements.variants = element("variants");
@@ -4452,7 +4497,80 @@ async function refreshStale() {
     pg.api.renderVariants();
     R.keys[name] = [...pg.elements.variants.innerHTML.matchAll(/<button [^>]*class="(on|)"[^>]*>([^<]*)<\/button>/g)].map((m) => [m[2], m[1]]);
   }
+  // #82, round 4: with each colour chosen in turn, each key as the page writes it ([its colour, its words, its class, its
+  // aria-pressed, its tooltip]): the chosen one marked on (which keeps it pushed in and turns the knob) and pressed for a screen
+  // reader, the rest not; and the same after the colour changes under a page that is open
+  {
+    const pg = load();
+    pg.elements.variants = element("variants");
+    pg.elements["phos-label"] = element("phos-label");
+    pg.api.S.themes = [overseerMeta];
+    const keysOf = (html) => [...html.matchAll(/<button ([^>]*)>([^<]*)<\/button>/g)].map((m) => {
+      const attr = (k) => { const a = new RegExp("\\s" + k + '="([^"]*)"').exec(" " + m[1]); return a ? a[1] : null; };
+      return [attr("data-accent"), m[2], attr("class"), attr("aria-pressed"), attr("title")];
+    });
+    R.pressed = {};
+    for (const variant of overseerMeta.variants.map((v) => v.id)) {
+      pg.api.S.data = { theme: { id: "overseer", variant } };
+      pg.api.renderVariants();
+      R.pressed[variant] = { label: pg.elements["phos-label"].textContent, keys: keysOf(pg.elements.variants.innerHTML) };
+    }
+  }
   out.overseerHooks = R;
+}
+
+// ── a choice made from the keyboard keeps its place (#82): the sidebar's colour switch, Settings' colours, theme cards and
+// modes are drawn again when a choice changes them (.on or .solid, aria-pressed), on the page's real shell on the small DOM
+// (tests/mini_dom.js), which loses an element's focus with the element, as a browser does. The button that has the focus is
+// chosen, the page's state then says so, and the buttons are drawn again: what has the focus after, as [its tag, the attribute
+// that names its choice, aria-pressed, its class], or ["body"] where it fell to the page. A key that was not the one chosen
+// keeps it too, and a focus outside the switch (Refresh) stays where it is.
+{
+  const shell = fs.readFileSync(path.join(webui, "index.html"), "utf8");
+  const page = () => {
+    const doc = DOM.createDocument(shell);
+    const P = load(null, { document: doc });
+    const main = doc.querySelector("#main");
+    main.innerHTML = '<div class="nm-themes" id="set-themes"></div><div id="set-mode" class="nm-actions" hidden></div>' +
+      '<div class="nm-variants" id="set-accents"></div><span class="nm-meta-t" id="set-theme-meta"></span>';
+    return { doc, S: P.api.S, api: P.api, main };
+  };
+  const themeOf = (meta, variant) => ({ id: meta.id, name: meta.id, variant, variant_name: variant });
+  const focused = (doc, attr) => {
+    const el = doc.activeElement;
+    return el === doc.body ? ["body"] : [el.localName, el.getAttribute(attr), el.getAttribute("aria-pressed"), el.getAttribute("class")];
+  };
+  // a choice from `from` to `to`, the focus first on `on` (a selector), the sidebar's switch or Settings' drawn again
+  const choose = (where, meta, from, to, on, attr, settings) => {
+    const pg = page();
+    pg.S.themes = Array.isArray(meta) ? meta : [meta];
+    pg.S.settings = settings ? settings[0] : {};
+    pg.S.data = { theme: from };
+    const draw = () => (where === "sidebar" ? pg.api.renderVariants() : pg.api.syncThemePicker(pg.main));
+    draw();
+    pg.doc.querySelector(on).focus();
+    const before = focused(pg.doc, attr);
+    pg.S.settings = settings ? settings[1] : {};
+    pg.S.data = { theme: to };
+    draw();
+    return { before, after: focused(pg.doc, attr) };
+  };
+  const R = { sidebar: {}, settings: {} };
+  for (const [name, meta, from, to] of [["overseer", overseerMeta, "pip", "tesla"], ["nostromo", nostromoMeta, "amber", "blue"],
+    ["night_city", nightCityMeta, "blackwall", "mox"], ["gates", gatesMeta, "blue-dark", "green-dark"],
+    ["starbase", starbaseMeta, "federation", "dominion"]]) {
+    const accent = to.replace(/-(dark|light)$/, "");
+    R.sidebar[name] = choose("sidebar", meta, themeOf(meta, from), themeOf(meta, to), '#variants button[data-accent="' + accent + '"]', "data-accent");
+    R.settings[name] = choose("settings", meta, themeOf(meta, from), themeOf(meta, to), '#set-accents button[data-accent="' + accent + '"]', "data-accent");
+  }
+  // Overseer's BOY has the focus while the colour changes from PIP to TESLA (from the widget's menu, say): BOY keeps it
+  R.otherKey = choose("sidebar", overseerMeta, themeOf(overseerMeta, "pip"), themeOf(overseerMeta, "tesla"), '#variants button[data-accent="boy"]', "data-accent");
+  R.refresh = choose("sidebar", overseerMeta, themeOf(overseerMeta, "pip"), themeOf(overseerMeta, "tesla"), "#refresh", "id");
+  R.card = choose("settings", [overseerMeta, nostromoMeta], themeOf(overseerMeta, "pip"), themeOf(nostromoMeta, "amber"),
+    '#set-themes button[data-theme-id="nostromo"]', "data-theme-id");
+  R.mode = choose("settings", gatesMeta, themeOf(gatesMeta, "blue-dark"), themeOf(gatesMeta, "blue-light"), '#set-mode button[data-mode="light"]',
+    "data-mode", [{ theme_mode: "dark" }, { theme_mode: "light" }]);
+  out.keyboardChoice = R;
 }
 
 // The charts redrawn when a web font of the look arrives (#108): a chart sizes its label columns by its words as measured when

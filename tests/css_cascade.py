@@ -5,9 +5,10 @@ charts' colours on a card that is not live, a rule under a window size), so a te
 the text of a rule. The element is given as its path from the root: a list of Node, html first. It knows what the theme
 sheets use (type, #id, .class, [attr], [attr="v"], [attr^="v"], :root, :is(), :where(), :not(), :lang(), :nth-child()
 with a node's index, :empty and the other states a Node says it is in, ::before and ::after, the descendant and child
-combinators, @media on a window's width and height) and never matches what it does not know (:has(), siblings), so a rule
-it cannot read is a rule that does not apply. Custom properties are inherited as computed: a var() is worked out on the
-element that declares the property, as a browser does.
+combinators, @media on a window's width and height, and :has() over what a Node says lies inside it: Node.inside, each a
+chain of nodes from a child down, "> x" a child of it and "x" anything inside it, #82) and never matches what it does not
+know (siblings, :nth-child(An+B of S)), so a rule it cannot read is a rule that does not apply. Custom properties are
+inherited as computed: a var() is worked out on the element that declares the property, as a browser does.
 """
 from __future__ import annotations
 
@@ -26,6 +27,10 @@ class Node:
     attrs: dict[str, str] = field(default_factory=dict)
     index: int | None = None          # its place among its parent's children, from 1, when a rule asks
     states: tuple[str, ...] = ()      # pseudo-classes it is in: "empty", "hover", "last-child" ...
+    inside: tuple[tuple[Node, ...], ...] = ()   # for :has(): what lies inside it, each a chain from a child down
+
+
+_SCOPE = Node(tag="", states=("scope",))   # :has()'s own node, its argument matched under it: :scope, and nothing else
 
 
 def node(spec: str, **attrs: str) -> Node:
@@ -220,7 +225,9 @@ def _nth(expr: str, index: int | None) -> bool:
         expr = "2n"
     m = re.fullmatch(r"([+-]?\d*)n([+-]\d+)?", expr)
     if not m:
-        return index == int(expr)
+        # a plain index; any other form (An+B of S counts only the siblings S matches, which a path does not hold) is one it
+        # does not know, so it does not match (#82's review: it raised once :has() came to read its argument)
+        return re.fullmatch(r"[+-]?\d+", expr) is not None and index == int(expr)
     a = int(m.group(1)) if m.group(1) not in ("", "+", "-") else (-1 if m.group(1) == "-" else 1)
     b = int(m.group(2) or 0)
     return (index - b) * a >= 0 and (a == 0 and index == b or a != 0 and (index - b) % a == 0)
@@ -259,7 +266,12 @@ def _simple_matches(simple: str, path: list[Node], i: int, page_lang: str) -> bo
             return _nth(_args(simple), n.index)
         if name == "first-child":
             return n.index == 1
-        return name in n.states                                  # :has() and siblings are never in a Node's states
+        if name == "has":
+            # a relative selector, matched on each chain below the node from a stand-in for the node itself (:scope): "> x" is a
+            # child of it, "x" anything inside it; "+ x" and "~ x" are its siblings, which a path does not hold
+            return any(matches(":scope " + s.strip(), [_SCOPE, *chain], j, None, page_lang)
+                       for s in _split(_args(simple), ",") for chain in n.inside for j in range(1, len(chain) + 1))
+        return name in n.states                                  # siblings are never in a Node's states
     return n.tag == simple.lower()
 
 

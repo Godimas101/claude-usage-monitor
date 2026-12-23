@@ -1934,7 +1934,8 @@ def test_real_theme_loader_serves_the_shipped_themes(make_server: Any,
     assert nostromo["variants"][0]["css_vars"]["--bg"]
     assert gates["modes"] == ["dark", "light", "system"]
     # The colour buttons and the save status read these names, and name a colour by its variant only in a theme
-    # without modes (accentLabel in app.js): Nostromo's six phosphors, and Night City and Starbase, whose names are their ids.
+    # without modes (accentLabel in app.js): Nostromo's six phosphors, and Night City and Starbase, whose names are their ids,
+    # and Overseer's five keys (#82), Hot Rod's name not quite its id.
     assert [(v["accent"], v["name"]) for v in nostromo["variants"]] == [
         ("amber", "RAY TUBE"), ("green", "TERMINAL"), ("white", "STATIC"), ("red", "ALERT"), ("blue", "CRYO"),
         ("purple", "PLASMA")]
@@ -1944,6 +1945,9 @@ def test_real_theme_loader_serves_the_shipped_themes(make_server: Any,
     assert [(v["accent"], v["name"].upper()) for v in starbase["variants"]] == [
         (vid, vid.upper()) for vid in ("federation", "empire", "republic", "dominion")]
     assert starbase["default_variant"] == "federation" and all(v["css_vars"]["--bg"] for v in starbase["variants"])
+    assert [(v["accent"], v["name"]) for v in overseer["variants"]] == [
+        ("pip", "Pip"), ("boy", "Boy"), ("rocket", "Rocket"), ("hotrod", "Hot Rod"), ("tesla", "Tesla")]
+    assert overseer["default_variant"] == "pip" and all(v["css_vars"]["--bg"] for v in overseer["variants"])
     state = json.loads(request(server, "GET", "/api/state")[2])
     assert state["theme"]["id"] == "nostromo"
     assert state["theme"]["css_vars"]["--bg"] == "#090909"
@@ -1958,6 +1962,10 @@ def test_real_theme_loader_serves_the_shipped_themes(make_server: Any,
     assert status == 200
     state = json.loads(request(server, "GET", "/api/state")[2])["theme"]
     assert (state["id"], state["variant"], state["variant_name"], state["mode"]) == ("starbase", "dominion", "Dominion", "dark")
+    status, _ = post_json(server, "/api/settings", {"theme_id": "overseer", "theme_variant": "hotrod"})
+    assert status == 200
+    state = json.loads(request(server, "GET", "/api/state")[2])["theme"]
+    assert (state["id"], state["variant"], state["variant_name"], state["mode"]) == ("overseer", "hotrod", "Hot Rod", "dark")
 
 
 def _applied_theme(server: ApiServer) -> tuple[str, str]:

@@ -700,6 +700,8 @@ def test_a_database_without_a_state_reading_still_shows_the_fake_states_limits(
     ("gates/blue-light", "gates", "blue-light"),
     ("starbase", "starbase", "federation"),
     ("starbase/dominion", "starbase", "dominion"),
+    ("overseer", "overseer", "pip"),
+    ("overseer/hotrod", "overseer", "hotrod"),
     (" nostromo/white ", "nostromo", "white"),
 ])
 def test_theme_settings_name_the_theme_and_a_variant(spec: str, theme_id: str, variant: str) -> None:
@@ -719,6 +721,8 @@ def test_an_unknown_theme_lists_the_known_ones() -> None:
     ("nostromo", "nostromo", "amber", "dark"),
     ("starbase", "starbase", "federation", "dark"),
     ("starbase/republic", "starbase", "republic", "dark"),
+    ("overseer", "overseer", "pip", "dark"),
+    ("overseer/tesla", "overseer", "tesla", "dark"),
 ])
 def test_the_theme_is_what_the_page_starts_in(started: Callable[..., ApiServer], spec: str, theme_id: str,
                                               variant: str, mode: str) -> None:
@@ -742,7 +746,7 @@ def test_a_theme_without_a_variant_does_not_inherit_the_last_runs_choice(tmp_pat
 
 
 @pytest.mark.parametrize("spec", ["neon", "nostromo/nonesuch", "gates/amber", "night_city/blue-dark", "starbase/amber",
-                                  "starbase/federation-light"])
+                                  "starbase/federation-light", "overseer/amber", "overseer/hot rod", "overseer/pip-light"])
 def test_a_theme_that_does_not_exist_is_refused_and_leaves_nothing_open(tmp_path: Path, spec: str) -> None:
     with pytest.raises(ValueError):
         devserver.make_server("normal", 0, settings_dir=tmp_path / "dev", theme=spec)

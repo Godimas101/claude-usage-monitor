@@ -50,6 +50,10 @@
  *             every limit, while the readings are live or paused). A printed word that is one demo.css measured (USAGE,
  *             FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries data-ov-fade, its one fainter letter. None of it in any
  *             other look.
+ *             The colour switch is .nm-phos > #phos-label (its word) + #variants.nm-sw > button[data-accent] (.on and
+ *             aria-pressed="true" on the chosen colour, aria-pressed="false" on the rest), worded by the theme's entry in
+ *             COLOUR_SWITCHES (#82): the word, the colours' names in full or a short code, and whether a button carries a
+ *             tooltip. Overseer draws the buttons as its five keys and turns its knob to the one marked .on.
  * Page        .nm-head > h1.nm-h1 (+ .nm-cur) + p.nm-sub, the catalog's heading.<page>.*, each the element's own text (a
  *             theme's entrance types it), lang="en" on the element while it is English on another language's page;
  *             .nm-msg is a status banner (role=status);
@@ -144,7 +148,8 @@
  *             hosts carry .nm-line .nm-hbars .nm-calendar .nm-matrix .nm-daily so a theme can size them.
  * Data hooks  data-seg / data-value (a segmented button), data-action (a button), data-key (a setting),
  *             data-quiet and data-needs-alerts (the alert form), data-fid (focus returns to this id after a
- *             redraw), data-tip (tooltip text), data-external (a link opened in the browser).
+ *             redraw; a choice's own buttons are matched by data-accent, data-theme-id or data-mode, #82),
+ *             data-tip (tooltip text), data-external (a link opened in the browser).
  *
  * ── Pending: a page is never empty ───────────────────────────────────────────────────────────────
  * A page opens as its whole card layout in the first frame: every card, title, label, chart frame and bar track. What has
@@ -1636,7 +1641,8 @@
 
   // The sidebar's colour buttons. Their tooltips name the colour by its id's words; a name (Night City's variants) or an id
   // the table does not know is shown as written. Gates' accents have short names of three letters; any other id shows its
-  // first three (Night City's names). Nostromo names its phosphors in full (accentLabel, the theme's own names).
+  // first three (Night City's names). Nostromo and Overseer name theirs in full (accentLabel, the theme's own names): which
+  // a theme does is its COLOUR_SWITCHES entry.
   var ACCENT_TIPS = {
     amber: function () { return tLine("nav.colour.title.amber"); },
     green: function () { return tLine("nav.colour.title.green"); },
@@ -1658,6 +1664,36 @@
     orange: function () { return tLine("nav.colour.short.orange"); },
     green: function () { return tLine("nav.colour.short.green"); }
   };
+
+  /* The colour switch of each theme (#82): one entry a theme, never a branch on its id. One literal key a line.
+   *   label  the switch's word over its buttons (#phos-label): PHOSPHOR for Nostromo's phosphors, ACCENT for every other
+   *          theme. Overseer prints it on its footer's metal, beside the knob. Another word for a theme is this one edit and
+   *          its catalog key (the style guide's Appendix B, item 8).
+   *   names  what the sidebar's buttons say. true: the theme's own names for its colours, in full (accentLabel), as Settings
+   *          says them: Nostromo's six phosphors two to a row, and Overseer's five keys (#80). Overseer's names fit, so it
+   *          needs no short codes (the guide's Appendix B, item 39; #82 measured it in the page at 1200, 1100, 1000, 800 and
+   *          720 px wide, in English, French, Spanish, Turkish and the pseudo-locale, whose names are the same): a 92 px key
+   *          leaves its word 76 px and the widest, HOT ROD, takes 48.7 chosen; where the sheet cannot load (Nostromo's stands
+   *          in), the sidebar's two columns hold it in 88 px, 50.8 wide, the fifth key alone on its row. false: a short code
+   *          (accentShortLine): Gates' three letters from the catalog, else the id's first three (Night City's BLA,
+   *          Starbase's FED), which the tooltip spells out.
+   *   tip    whether a colour button carries its colour's words as a tooltip (accentTipLine): in the sidebar every button, on
+   *          Settings a button whose name is not its colour's id (accentTitled). Overseer's would be its colours' ids, which
+   *          its keys already say in full ("hotrod" on HOT ROD), so it has none.
+   * A theme the table does not know says ACCENT, shows codes and keeps the tooltips (ANY_SWITCH). */
+  var COLOUR_SWITCHES = {
+    nostromo: { label: function () { return tLine("nav.colour.label.phosphor"); }, names: true, tip: true },
+    night_city: { label: function () { return tLine("nav.colour.label.accent"); }, names: false, tip: true },
+    gates: { label: function () { return tLine("nav.colour.label.accent"); }, names: false, tip: true },
+    starbase: { label: function () { return tLine("nav.colour.label.accent"); }, names: false, tip: true },
+    overseer: { label: function () { return tLine("nav.colour.label.accent"); }, names: true, tip: false }
+  };
+  var ANY_SWITCH = { label: function () { return tLine("nav.colour.label.accent"); }, names: false, tip: true };
+
+  /* A theme's colour switch by the theme's id (COLOUR_SWITCHES), or ANY_SWITCH. */
+  function colourSwitch(themeId) {
+    return Object.prototype.hasOwnProperty.call(COLOUR_SWITCHES, themeId) ? COLOUR_SWITCHES[themeId] : ANY_SWITCH;
+  }
 
   /* A colour button's tooltip as a line: the id's words, or an id the table does not know as written (no language of its own). */
   function accentTipLine(accent) {
@@ -6260,7 +6296,8 @@
     if (cards.getAttribute("data-sig") !== cardsHtml) {
       var loading = tLine("settings.theme.loading");
       cards.setAttribute("data-sig", cardsHtml);
-      cards.innerHTML = cardsHtml || '<p class="nm-empty"' + lineAttrs(loading) + ">" + esc(loading.text) + "</p>";
+      // a card, a colour or a mode chosen from the keyboard keeps the focus, now pressed (#82): each kept by what it chooses
+      replaceHtml(cards, cardsHtml || '<p class="nm-empty"' + lineAttrs(loading) + ">" + esc(loading.text) + "</p>", "data-theme-id");
     }
     var theme = current ? findTheme(current.id) : null;
     // the theme's and the colour's names: the element is a name's on another language's page (no inner span, like the metas
@@ -6279,15 +6316,18 @@
       }
     });
     var active = current ? accentOf(current.variant) : "";
+    // every theme's names in full (buttons that wrap, not a fixed box); a tooltip where a name is not its colour's id, if the
+    // theme's switch has tooltips (COLOUR_SWITCHES, #82: Overseer's has none, "hotrod" on Hot Rod saying nothing more)
+    var sw = colourSwitch(theme ? theme.id : "");
     var accentHtml = accentList.map(function (a) {
       var label = accentButtonLine(theme, a);
       return '<button type="button" class="nm-btn' + (a === active ? " solid" : "") + '" data-accent="' + esc(a) + '"' +
-        (accentTitled(theme, a) ? ' title="' + esc(accentTip(a)) + '"' : "") + ' aria-pressed="' + (a === active ? "true" : "false") + '"' + lineAttrs(label) + ">" +
+        (sw.tip && accentTitled(theme, a) ? ' title="' + esc(accentTip(a)) + '"' : "") + ' aria-pressed="' + (a === active ? "true" : "false") + '"' + lineAttrs(label) + ">" +
         esc(label.text) + "</button>";
     }).join("");
     if (accents.getAttribute("data-sig") !== accentHtml) {
       accents.setAttribute("data-sig", accentHtml);
-      accents.innerHTML = accentHtml;
+      replaceHtml(accents, accentHtml, "data-accent");
     }
     var modes = theme && theme.modes && theme.modes.length ? theme.modes : [];
     mode.hidden = !modes.length;
@@ -6301,7 +6341,7 @@
       }).join("") + "</span>";
       if (mode.getAttribute("data-sig") !== modeHtml) {
         mode.setAttribute("data-sig", modeHtml);
-        mode.innerHTML = modeHtml;
+        replaceHtml(mode, modeHtml, "data-mode");
       }
     }
   }
@@ -7967,6 +8007,36 @@
     link.setAttribute("href", hasCss ? "/static/themes/" + encodeURIComponent(id) + ".css" : FALLBACK_CSS);
   }
 
+  /* Whether a stylesheet link's load failed, asked once it is over: no sheet, or (as Chromium leaves a load that failed) a sheet
+   * with no rules or with rules it may not read; a theme's sheet always has rules, and it is the page's own (same origin). A page
+   * that cannot tell (no sheet property at all) is taken at its word. */
+  function sheetFailed(link) {
+    var sheet = link.sheet;
+    if (sheet === null) {
+      return true;
+    }
+    if (!sheet) {
+      return false;
+    }
+    try {
+      return !sheet.cssRules || !sheet.cssRules.length;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  /* The theme's stylesheet the page opened with, when it did not load: the server's link (#theme-css, its data-theme set, so
+   * loadThemeCss leaves it alone) carries no onerror (the page allows no inline script), and a page left with no sheet is bare.
+   * As loadThemeCss does for a theme chosen later, Nostromo's sheet stands in. A browser runs this script only once the
+   * stylesheets above it have loaded or failed, so what the link holds here is how its load ended (#82). */
+  function rescueThemeCss() {
+    var link = document.getElementById("theme-css");
+    if (link && link.getAttribute("href") !== FALLBACK_CSS && sheetFailed(link)) {
+      link.onload = redrawAfterStyles;
+      link.setAttribute("href", FALLBACK_CSS);
+    }
+  }
+
   function startThemeFx(id) {
     var fx = window.USAGE_MONITOR_THEME_FX && window.USAGE_MONITOR_THEME_FX[id];
     if (fx && typeof fx.start === "function" && document.documentElement.getAttribute("data-theme") === id) {
@@ -8346,8 +8416,10 @@
     }
     var theme = currentTheme();
     var meta = theme ? findTheme(theme.id) : null;
+    // the theme's word for the switch, its buttons' words and their tooltips: its entry in COLOUR_SWITCHES (#82)
+    var sw = colourSwitch(theme ? theme.id : "");
     if (label) {
-      writeLine(label, theme && theme.id === "nostromo" ? tLine("nav.colour.label.phosphor") : tLine("nav.colour.label.accent"));
+      writeLine(label, sw.label());
     }
     if (!meta) {
       box.innerHTML = "";
@@ -8363,24 +8435,22 @@
       }
     });
     var active = theme ? accentOf(theme.variant) : "";
-    // Nostromo's six phosphors fit by name, two to a row; Overseer's five keys carry their names (#80: PIP, BOY, ROCKET, HOT ROD,
-    // TESLA, each in the 76 px a 92 px key leaves its word: guide 4.8, 5.5)
-    var full = theme && (theme.id === "nostromo" || theme.id === "overseer");
     var html = accents.slice(0, 8).map(function (a) {
       // the button is marked lang="en" while its tooltip, or Gates' letters on it, are English on another language's page;
-      // Nostromo's names are its own (accentLabel), English names cased by English's rule
-      var tip = accentTipLine(a);
-      var short = full ? null : accentShortLine(a);
+      // Nostromo's and Overseer's names are their own (accentLabel), English names cased by English's rule. The chosen
+      // colour says so to a screen reader (aria-pressed); Overseer's key stays pushed in by it (.on), its knob turned to it
+      var tip = sw.tip ? accentTipLine(a) : null;
+      var short = sw.names ? null : accentShortLine(a);
       var other = [tip, short].filter(function (line) { return line && line.lang && line.lang !== I18N.language; })[0];
       // a variant's name (nostromo's) or its cut (night_city's, a colour gates' words do not name) is a name outside English (#102)
-      var named = I18N.language !== "en" && (full || !Object.prototype.hasOwnProperty.call(ACCENT_SHORT, a));
+      var named = I18N.language !== "en" && (sw.names || !Object.prototype.hasOwnProperty.call(ACCENT_SHORT, a));
       return '<button type="button" data-accent="' + esc(a) + '" class="' + (a === active ? "on" : "") + '" aria-pressed="' + (a === active ? "true" : "false") +
-        '" title="' + esc(tip.text) + '"' + (other ? lineLangAttr(other.lang) : "") + (named ? ' translate="no"' : "") + ">" +
-        esc(full ? accentLabel(meta, a) : short.text) + "</button>";
+        '"' + (tip ? ' title="' + esc(tip.text) + '"' : "") + (other ? lineLangAttr(other.lang) : "") + (named ? ' translate="no"' : "") + ">" +
+        esc(sw.names ? accentLabel(meta, a) : short.text) + "</button>";
     }).join("");
     if (box.getAttribute("data-sig") !== html) {
       box.setAttribute("data-sig", html);
-      box.innerHTML = html;
+      replaceHtml(box, html, "data-accent");          // a key pressed from the keyboard keeps the focus, now pressed (#82)
     }
   }
 
@@ -8396,17 +8466,21 @@
     });
   }
 
-  /* Sets the markup of a container and puts keyboard focus back on the control that had it (matched by data-fid). */
-  function replaceHtml(el, html) {
+  /* Sets the markup of a container and puts keyboard focus back on the control that had it (matched by data-fid, or by the
+   * attribute named: key). A choice that rewrites its own buttons (a colour, a theme card, a mode: their .on and aria-pressed
+   * change) keys them by what they choose, data-accent, data-theme-id or data-mode, so the button pressed from the keyboard
+   * keeps the focus and is heard pressed, and the next Tab goes on from it (#82). */
+  function replaceHtml(el, html, key) {
+    var attr = key || "data-fid";
     var active = document.activeElement;
-    var fid = active && el.contains(active) && active.getAttribute ? active.getAttribute("data-fid") : null;
+    var fid = active && el.contains(active) && active.getAttribute ? active.getAttribute(attr) : null;
     var top = el.scrollTop;
     el.innerHTML = html;
     el.scrollTop = top;
     if (fid) {
-      var again = el.querySelectorAll("[data-fid]");
+      var again = el.querySelectorAll("[" + attr + "]");
       for (var i = 0; i < again.length; i++) {
-        if (again[i].getAttribute("data-fid") === fid) {
+        if (again[i].getAttribute(attr) === fid) {
           again[i].focus({ preventScroll: true });
           break;
         }
@@ -8698,6 +8772,7 @@
 
   function init() {
     installBaseStyle();
+    rescueThemeCss();
     var main = document.getElementById("main");
     var variants = document.getElementById("variants");
     var refresh = document.getElementById("refresh");
@@ -8832,6 +8907,7 @@
       accentTitled: accentTitled, entryOf: entryOf, statEntry: statEntry, entryState: entryState,
       averageRateForecast: averageRateForecast, pacingChart: pacingChart, limitFacts: limitFacts, pendingUpdate: pendingUpdate,
       updateBanner: updateBanner, themeSwatches: themeSwatches, accentLabel: accentLabel, renderVariants: renderVariants,
+      colourSwitch: colourSwitch, COLOUR_SWITCHES: COLOUR_SWITCHES,
       syncThemePicker: syncThemePicker, chooseAccent: chooseAccent, currentPage: currentPage, skelCost: skelCost,
       skelEfficiency: skelEfficiency, skelHistory: skelHistory, errorSwap: errorSwap, tagCard: tagCard, cardPart: cardPart,
       playEnterIfDue: playEnterIfDue, wantEnter: wantEnter, loadPrefs: loadPrefs, savePrefs: savePrefs, onSegment: onSegment, t: t, tLang: tLang, tHtml: tHtml, tPlural: tPlural,
@@ -8893,7 +8969,7 @@
       signInHelp: signInHelp, copyButton: copyButton, renderSupporters: renderSupporters, fontsCardBody: fontsCardBody,
       englishData: englishData, inLine: inLine, tPluralLine: tPluralLine, writeHtmlLine: writeHtmlLine, planHintLine: planHintLine,
       startupHintLine: startupHintLine, quietRangeHtml: quietRangeHtml, alertsCard: alertsCard, applyThemeChoice: applyThemeChoice,
-      applyTheme: applyTheme,
+      applyTheme: applyTheme, rescueThemeCss: rescueThemeCss,
       // Settings' status line clears itself, and #main keeps its bar's height (#123)
       STATUS_CLEAR_MS: STATUS_CLEAR_MS, STATUS_STEP_MS: STATUS_STEP_MS, countStatus: countStatus, stopStatusClear: stopStatusClear,
       // Python's words (#102)

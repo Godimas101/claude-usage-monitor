@@ -22,11 +22,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import unicodedata
+import urllib.parse
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -4006,6 +4008,10 @@ def test_the_banners_run_has_settings_words_and_their_notes_say_so() -> None:
 STARBASE_THEME = themes.get_theme("starbase")
 STARBASE_IDS = [v.id for v in STARBASE_THEME.variants]
 STARBASE_NAMES = [v.name for v in STARBASE_THEME.variants]
+# Overseer's five colours as its theme file names them (#82): a name each (Hot Rod's is not its id: hotrod), and no modes
+OVERSEER_THEME = themes.get_theme("overseer")
+OVERSEER_IDS = [v.id for v in OVERSEER_THEME.variants]
+OVERSEER_NAMES = [v.name for v in OVERSEER_THEME.variants]
 
 
 @ui_only
@@ -4015,8 +4021,10 @@ def test_the_theme_picker_shows_one_swatch_per_accent(checks: dict[str, Any]) ->
         assert len(swatches[key]) == 7 == len(set(swatches[key])), key               # Gates has seven accents, not fourteen swatches
     assert len(swatches["nostromo"]) == 6 and len(swatches["nightCity"]) == 4
     assert swatches["gatesDark"] != swatches["gatesLight"]                           # the mode of the page picks the colours shown
-    # Starbase (#69), from its theme file: one swatch per look, in its own accent, chosen or not
+    # Starbase (#69) and Overseer (#82), from their theme files: one swatch per variant, in its own accent, chosen or not
     assert swatches["starbase"] == swatches["starbaseChosen"] == [v.colors["accent"] for v in STARBASE_THEME.variants]
+    assert swatches["overseer"] == swatches["overseerChosen"] == [v.colors["accent"] for v in OVERSEER_THEME.variants]
+    assert len(swatches["overseer"]) == 5 == len(set(swatches["overseer"]))
 
 
 NOSTROMO_PHOSPHORS = ["amber", "green", "white", "red", "blue", "purple"]
@@ -4030,6 +4038,7 @@ def test_the_colour_buttons_say_each_colours_name(checks: dict[str, Any]) -> Non
     assert labels["nightCity"] == ["BLACKWALL", "RELIC", "EDGERUN", "MOX"]                   # its names are its ids
     assert labels["gates"] == ["SYSTEM", "BLUE", "TEAL", "PURPLE", "ROSE", "ORANGE", "GREEN"]  # a dark and a light variant each
     assert labels["starbase"] == [name.upper() for name in STARBASE_NAMES] == ["FEDERATION", "EMPIRE", "REPUBLIC", "DOMINION"]
+    assert labels["overseer"] == [name.upper() for name in OVERSEER_NAMES] == ["PIP", "BOY", "ROCKET", "HOT ROD", "TESLA"]
     assert labels["retired"] == "CYAN" and labels["noTheme"] == "AMBER"
 
 
@@ -4049,6 +4058,16 @@ def test_the_sidebar_names_nostromos_phosphors_and_keeps_the_short_labels_elsewh
     assert sidebar["starbase"]["label"] == "Accent" and Markup(sidebar["starbase"]["html"]).text == ["FED", "EMP", "REP", "DOM"]
     assert [b["data-accent"] for b in starbase] == STARBASE_IDS == [b["title"] for b in starbase]
     assert [b["aria-pressed"] for b in starbase] == ["false", "false", "true", "false"]
+    # #82: Overseer's five keys say its colours' names in full, under ACCENT (its sheet prints it beside the knob); a tooltip
+    # would only say the colour's id, so none does ("hotrod" on HOT ROD)
+    overseer = Markup(sidebar["overseer"]["html"]).find("button")
+    assert sidebar["overseer"]["label"] == "Accent" and Markup(sidebar["overseer"]["html"]).text == ["PIP", "BOY", "ROCKET", "HOT ROD", "TESLA"]
+    assert [b["data-accent"] for b in overseer] == OVERSEER_IDS and all("title" not in b for b in overseer)
+    assert [b["aria-pressed"] for b in overseer] == ["false", "false", "false", "true", "false"]
+    # a page with no theme yet, and a theme the table does not know: ACCENT, its colours' codes and tooltips, as before
+    assert sidebar["noTheme"] == {"label": "Accent", "html": ""}
+    unknown = Markup(sidebar["unknown"]["html"]).find("button")
+    assert sidebar["unknown"]["label"] == "Accent" and Markup(sidebar["unknown"]["html"]).text == ["AMB"] and unknown[0]["title"] == "amber"
     assert all("lang" not in b for key in sidebar for b in Markup(sidebar[key]["html"]).find("button"))     # English: as before
 
 
@@ -4066,7 +4085,7 @@ def test_the_sidebar_colour_buttons_mark_englishs_words_on_another_languages_pag
     assert gates.text == ["Sys", "BLE", "Tea", "Pur", "Ros", "Org", "Grn"]     # #101: as stored (the test catalog's BLE too)
     assert [(b["title"], b.get("lang")) for b in gates.find("button")] == [
         ("system", "en"), ("bleu", None), ("sarcelle", "en"), ("purple", "en"), ("rose", "en"), ("orange", "en"), ("green", "en")]
-    for theme in ("nightCity", "starbase"):                       # names and their cuts, with no language of their own
+    for theme in ("nightCity", "starbase", "overseer"):           # names and their cuts, with no language of their own
         assert all(b.get("lang") is None for b in Markup(french[theme]["html"]).find("button")), theme
 
 
@@ -4080,11 +4099,15 @@ def test_the_settings_colour_buttons_use_the_names_and_keep_the_colour_as_a_tool
     assert picker["nostromo"]["meta"] == "nostromo · CRYO"              # the names as given (#100): the capitals are the look's
     for key, words in (("nightCity", ["Blackwall", "Relic", "Edgerun", "Mox"]),
                        ("gates", ["System", "Blue", "Teal", "Purple", "Rose", "Orange", "Green"]),
-                       ("starbase", STARBASE_NAMES)):
+                       ("starbase", STARBASE_NAMES), ("overseer", OVERSEER_NAMES)):
         page = Markup(picker[key]["accents"])
         assert page.text == words, key
-        assert all("title" not in b for b in page.find("button")), key                  # the name is the colour: no tooltip
+        # the name is the colour: no tooltip; nor on Overseer's Hot Rod, whose tooltip would only say hotrod (#82: COLOUR_SWITCHES)
+        assert all("title" not in b for b in page.find("button")), key
     assert [b["data-accent"] for b in Markup(picker["starbase"]["accents"]).find("button") if "solid" in (b["class"] or "")] == ["republic"]
+    overseer = Markup(picker["overseer"]["accents"]).find("button")
+    assert [b["data-accent"] for b in overseer] == OVERSEER_IDS
+    assert [(b["data-accent"], b["aria-pressed"]) for b in overseer if "solid" in (b["class"] or "")] == [("hotrod", "true")]
 
 
 @ui_only
@@ -4098,6 +4121,165 @@ def test_saving_a_colour_names_it_and_sends_its_id(checks: dict[str, Any]) -> No
                                 "posts": ['/api/settings {"theme_variant":"purple"}']}
     assert saves["starbase"] == {"saving": "Saving Dominion…", "saved": "Saved Dominion",          # Starbase's look by its name
                                  "posts": ['/api/settings {"theme_variant":"dominion"}']}
+    # Overseer's colour by its name, on Settings and from a key in its footer (#82), and its id sent
+    assert saves["overseer"] == {"saving": "Saving Hot Rod…", "saved": "Saved Hot Rod", "posts": ['/api/settings {"theme_variant":"hotrod"}']}
+    assert saves["overseerKey"] == {"saving": "Saving Tesla…", "saved": "Saved Tesla", "posts": ['/api/settings {"theme_variant":"tesla"}']}
+
+
+# The colour switch of each theme (#82): an entry of app.js's COLOUR_SWITCHES, the switch's word, what its buttons say and
+# whether they carry a tooltip, read by the sidebar's switch (renderVariants: Overseer's five keys too) and by Settings
+COLOUR_SWITCH_ENTRY = re.compile(r'^    (\w+): \{ label: function \(\) \{ return tLine\("(nav\.colour\.label\.\w+)"\); \}, '
+                                 r'names: (true|false), tip: (true|false) \},?$', re.M)
+
+
+def test_each_themes_colour_switch_is_its_entry_in_one_table() -> None:
+    """#82: a theme's colour switch is its entry in COLOUR_SWITCHES, one for every shipped theme (read from the theme files, so
+    a new theme fails here until its switch is decided), in the picker's order; never a branch on a theme's id. renderVariants
+    and syncThemePicker read it through colourSwitch and name no theme. The table's words are catalog keys in every language.
+    Today: Nostromo says PHOSPHOR and its names; Overseer ACCENT, its names in full and no tooltip (it would only say the id); the
+    others ACCENT and codes. A theme the table does not know (ANY_SWITCH) is as the others."""
+    block = re.search(r"\n  var COLOUR_SWITCHES = \{\n(.*?)\n  \};\n", APP_CODE, re.S).group(1)
+    entries = {theme: (key, names == "true", tip == "true") for theme, key, names, tip in COLOUR_SWITCH_ENTRY.findall(block)}
+    assert len(entries) == len(block.splitlines())                       # every line is an entry the pattern reads
+    assert list(entries) == list(added_themes.SHIPPED)
+    accent, phosphor = "nav.colour.label.accent", "nav.colour.label.phosphor"
+    assert entries == {"nostromo": (phosphor, True, True), "night_city": (accent, False, True), "gates": (accent, False, True),
+                       "starbase": (accent, False, True), "overseer": (accent, True, False)}
+    assert re.search(r'\n  var ANY_SWITCH = \{ label: function \(\) \{ return tLine\("nav\.colour\.label\.accent"\); \}, names: false, '
+                     r'tip: true \};\n', APP_CODE)
+    for language in i18n.LANGUAGES:
+        catalog = json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert all(isinstance(catalog.get(key), str) and catalog[key] for key, _, _ in entries.values()), language
+    # no branch on a theme: its id compared or named in either quote (#82's review, TS-4: a single-quoted one was not seen), nor
+    # a look's own test (gatesLook() and the like, a branch by another name)
+    ids = "|".join(added_themes.SHIPPED)
+    looks = "|".join(sorted(set(re.findall(r"\bfunction (\w+Look)\(", APP_CODE))))
+    assert {"gatesLook", "starbaseLook", "overseerLook"} <= set(looks.split("|"))
+    for name in ("renderVariants", "syncThemePicker"):
+        body = function_body(APP_CODE, name)
+        assert 'var sw = colourSwitch(theme ? theme.id : "");' in body, name
+        assert not re.search(rf'\.id\s*[!=]==?\s*["\']|["\'](?:{ids})["\']|\b(?:{looks})\(', body), name
+
+
+@ui_only
+def test_the_colour_switch_table_words_each_themes_switch(checks: dict[str, Any]) -> None:
+    """#82: colourSwitch as the page asks it: each shipped theme's entry, and ANY_SWITCH for a theme the table does not know
+    and for a page with no theme yet: ACCENT, codes and tooltips, as Night City, Gates and Starbase have them (before #82 every
+    theme had them but Nostromo, and Overseer, whose keys said its names in full since #80)."""
+    got = checks["colourSwitches"]
+    assert checks["colourSwitchIds"] == list(added_themes.SHIPPED)
+    assert got["nostromo"] == {"label": "Phosphor", "names": True, "tip": True}
+    assert got["overseer"] == {"label": "Accent", "names": True, "tip": False}
+    for theme in ("night_city", "gates", "starbase", "made-up", ""):
+        assert got[theme] == {"label": "Accent", "names": False, "tip": True}, theme
+
+
+# The window sizes Overseer's sheet lays out apart: each breakpoint's width at a full height, and the short windows
+OV_WINDOWS = ((1200, 760), (1100, 760), (1000, 760), (800, 760), (720, 760), (1200, 600), (720, 480))
+OV_WEIGHTS = {"normal": 400, "bold": 700}
+
+
+def ov_px(value: str) -> float:
+    """A length the sheet writes in px (or 0) as a number."""
+    return 0.0 if value == "0" else float(re.fullmatch(r"(-?[\d.]+)px", value).group(1))
+
+
+def ov_sides(sheet: css_cascade.Sheet, path: list[css_cascade.Node]) -> tuple[float, float]:
+    """The left and right padding that may win on an element: the widest of its padding shorthand's and of any longhand's
+    (the cascade gives each as written, not which of them wins)."""
+    said = [ov_px(v) for v in (sheet.value(path, "padding") or "0").split()]
+    lefts, rights = [said[{1: 0, 2: 1, 3: 1, 4: 3}[len(said)]]], [said[{1: 0, 2: 1, 3: 1, 4: 1}[len(said)]]]
+    for side, props in ((lefts, ("padding-left", "padding-inline-start")), (rights, ("padding-right", "padding-inline-end"))):
+        side += [ov_px(v) for v in (sheet.value(path, p) for p in props) if v]
+    inline = (sheet.value(path, "padding-inline") or "").split()
+    if inline:
+        lefts.append(ov_px(inline[0]))
+        rights.append(ov_px(inline[-1]))
+    return max(lefts), max(rights)
+
+
+def ov_key_type(sheet: css_cascade.Sheet, path: list[css_cascade.Node]) -> dict[str, Any]:
+    """What may win on a key's word: its font's sizes, weights and families (the font shorthand's and any longhand's: the
+    cascade gives each as written, so all are held), its tracking in px, its case and its wrapping."""
+    font = sheet.value(path, "font")
+    m = re.fullmatch(r"((?:\S+ )*?)([\d.]+)px(?:/\S+)? (.+)", font)
+    assert m, font
+    weights = [int(OV_WEIGHTS.get(w, w)) for w in m.group(1).split() if w in OV_WEIGHTS or w.isdigit()] or [400]   # none: normal
+    weights += [int(OV_WEIGHTS.get(w, w)) for w in [sheet.value(path, "font-weight")] if w]
+    sizes = [float(m.group(2))] + [ov_px(v) for v in [sheet.value(path, "font-size")] if v]
+    families = [m.group(3)] + [v for v in [sheet.value(path, "font-family")] if v]
+    tracking = sheet.value(path, "letter-spacing") or "0"
+    em = re.fullmatch(r"([\d.]+)em", tracking)
+    return {"size": max(sizes), "weight": max(weights), "families": families,
+            "tracking": float(em.group(1)) * max(sizes) if em else ov_px(tracking),
+            "case": sheet.value(path, "text-transform"), "wrap": sheet.value(path, "white-space")}
+
+
+# What can take room across a row, by kind (#82's recheck, recheck-1): a margin, border or padding at either side in any form
+# (the shorthand, -left and -right, -inline, -inline-start and -inline-end; a border's -width, and its -style, which alone
+# draws a 3 px border), a width or inline-size or a floor or cap on it, and a flex basis or shrink
+OV_ACROSS = {"margin": r"margin(?:-(?:left|right|inline(?:-start|-end)?))?",
+             "border": r"border(?:-(?:left|right|inline(?:-start|-end)?))?(?:-width|-style)?",
+             "padding": r"padding(?:-(?:left|right|inline(?:-start|-end)?))?",
+             "width": r"(?:min-|max-)?(?:width|inline-size)", "flex": r"flex(?:-basis|-shrink)?"}
+
+
+def ov_across(sheet: css_cascade.Sheet, path: list[css_cascade.Node], *kinds: str) -> list[str]:
+    """The properties of those kinds (every kind when none is named) that win on an element, by name: what it says that can
+    take room across its row."""
+    pattern = "|".join(OV_ACROSS[kind] for kind in kinds or OV_ACROSS)
+    return sorted(prop for prop in sheet.declared(path, len(path) - 1) if re.fullmatch(pattern, prop))
+
+
+def test_overseers_keys_hold_its_colours_names_in_full() -> None:
+    """#82 (the guide's 4.8; Appendix B, item 39): Overseer's switch says its colours' names in full (COLOUR_SWITCHES), on keys
+    of a fixed size. What wins on each key is asked of the sheet through the cascade (tests/css_cascade.py), at every breakpoint
+    and in the short windows, each key chosen and not, so no rule at any size can narrow a key, pad it, enlarge or embolden its
+    word or widen its tracking unseen (#82's review, TS-3): 92 px, 8 px a side, so a word has 76 px, in 11 px capitals of the
+    print's face (--ov-txt, the theme's body face) with .08em of tracking, at most 600, the chosen key's weight and its widest.
+    Each name, measured in that face at that weight, leaves at least 8 px of its room: a longer name fails here before it
+    spills off its key. And the five keys, with their gaps, fit the row .nm-phos leaves them (480 px of 480 today), so none is
+    squeezed. That room is .nm-phos' width less its padding, and nothing else may take from it (#82's recheck, recheck-1): a
+    margin on a key, a margin, border, padding or width on the row, or a border or cap on .nm-phos each squeezed every key below
+    its 92 px face in Chromium, and a flex .nm-phos set its word beside the keys and pushed them out of the window, all unseen
+    here. (In the browser HOT ROD, the widest, measured 48.7 px chosen, at every width from 1200 to 720 px, in English, French,
+    Spanish, Turkish and the pseudo-locale: the names are names, the same in every language.)"""
+    from PIL import ImageFont
+
+    assert OVERSEER_THEME.fonts["body"]["family"] == "IBM Plex Sans Condensed"
+    face = ImageFont.truetype(str(WEBUI / "fonts" / "ibmplexsanscondensed" / "IBMPlexSansCondensed-SemiBold.ttf"), 11)
+    tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variants[0])
+    taken: dict[str, float] = {}
+    for (width, height), lang in [(size, "en") for size in OV_WINDOWS] + [(OV_WINDOWS[0], "fr"), (OV_WINDOWS[-1], "fr")]:
+        sheet = ov_sheet(width, height, lang, tokens)
+        widths = []
+        for k, name in enumerate(OVERSEER_NAMES, 1):
+            for chosen in (None, k):
+                path, keys = ov_keys(chosen)
+                at, where = path + [keys[k - 1]], (width, height, lang, name, chosen)
+                key, (left, right) = ov_px(sheet.value(at, "width")), ov_sides(sheet, at)
+                assert ov_across(sheet, at, "margin", "width", "flex") == ["width"], where   # no margin, floor, cap or flex
+                assert sheet.value(at, "box-sizing") == "border-box", where
+                kind = ov_key_type(sheet, at)
+                assert (key, left, right, kind["size"]) == (92, 8, 8, 11), (where, key, left, right, kind)
+                assert kind["weight"] <= 600 and kind["case"] == "uppercase" and kind["wrap"] == "nowrap", (where, kind)
+                assert all(re.match(r'"?IBM Plex Sans Condensed"?(,|$)', family) for family in kind["families"]), (where, kind)
+                word = face.getlength(casing.upper(name, "en")) + kind["tracking"] * len(name)
+                taken[name] = max(taken.get(name, 0), word)
+                assert word <= key - left - right - 8, (where, round(word, 1), key - left - right)
+            widths.append(key)
+        path, _keys = ov_keys(4)
+        phos, sw = path[:-1], path
+        # the room is .nm-phos' width less its padding and nothing else (recheck-1): no border or cap on .nm-phos, its word
+        # above the keys (a block), and no margin, border, padding, width or flex of the row's own (.nm-sw) taking from it
+        assert sheet.value(phos, "display") in (None, "block") and sheet.value(sw, "display") == "flex", (width, height)
+        assert sheet.value(sw, "flex-wrap") in (None, "nowrap") and sheet.value(phos, "box-sizing") == "border-box"
+        assert ov_across(sheet, phos, "border", "width") == ["width"], (width, height)
+        assert ov_across(sheet, sw) == [], (width, height)
+        gap = max((ov_px(v.split()[-1]) for v in (sheet.value(sw, p) for p in ("gap", "column-gap")) if v), default=0.0)
+        room = ov_px(sheet.value(phos, "width")) - sum(ov_sides(sheet, phos))
+        assert sum(widths) + 4 * gap <= room, (width, height, sum(widths) + 4 * gap, room)
+    assert max(taken, key=taken.get) == "Hot Rod" and taken["Hot Rod"] <= 68, taken
 
 
 # ── Gates: the live accent ────────────────────────────────────────────────────────
@@ -5128,10 +5310,12 @@ def test_gates_says_the_burn_rates_cost_an_hour_its_own_way_before_there_is_a_ra
 # What the page carries for Starbase's four variants to draw (tests/webui_checks.js's starbaseHooks): the header's link word
 # and #uplink's data-status, a limit card's severity word, a percent's sign as an element of its own, the daily chart's sizes
 # from its host, the words sheet's short title and the usage guard's mark. The shipped looks get none of it but the
-# data-status, which none of their sheets reads.
+# data-status, which none of their sheets reads. Overseer (#80) takes the header's word, the severity word and the percent's
+# sign in its own words, and no guard mark: the check holds it in one of its five colours, which write one markup (#82).
 
 STARBASE_VARIANTS = ("federation", "empire", "republic", "dominion")
 SHIPPED_LOOKS = ("nostromo", "night_city", "gates")
+OVERSEER_LOOK = "overseer"
 # the check's pages, each with the language of its own catalog: English, French and Turkish with theirs, and a French page
 # whose catalog has none of the words (English stands in, marked lang="en")
 HOOK_PAGES = {"en": "en", "fr": "fr", "tr": "tr", "frNone": None}
@@ -5188,13 +5372,15 @@ def test_starbase_says_the_widgets_link_word_and_every_look_marks_the_links_stat
     translated and read aloud) is the widget's status word in the variant's words, for each of the seven states; the page's
     own "lost" says the offline word, and a state the page does not know the loading word, as before. The health box keeps
     its own row words (the other looks' and Starbase's are the same). #uplink carries data-status in every look: the state
-    whose word the header shows, from the first chrome on. The shipped looks' words are as before (Gates' its own)."""
+    whose word the header shows, from the first chrome on. The shipped looks' words are as before (Gates' its own).
+    Overseer (#80; #82 holds it here) says the widget's word too, and its health box's LINK cell says the same word: on
+    French and Turkish pages in theirs, and marked lang="en" where English stands in."""
     hooks = checks["starbaseHooks"]
     got = hooks["header"]
-    assert hooks["looks"] == [*SHIPPED_LOOKS, *STARBASE_VARIANTS]
+    assert hooks["looks"] == [*SHIPPED_LOOKS, *STARBASE_VARIANTS, OVERSEER_LOOK]
     status = {"lost": "offline", "made_up": "loading", "none": "loading"}
     for page in HOOK_PAGES:
-        for look in (*SHIPPED_LOOKS, *STARBASE_VARIANTS):
+        for look in (*SHIPPED_LOOKS, *STARBASE_VARIANTS, OVERSEER_LOOK):
             seen = got[page][look]
             for code in (*LINK_CODES, "made_up", "none"):
                 text, lang, data_status, health, guard = seen[code]
@@ -5202,11 +5388,14 @@ def test_starbase_says_the_widgets_link_word_and_every_look_marks_the_links_stat
                 if look in STARBASE_VARIANTS:
                     assert (text, lang) == hook_word(page, starbase_key(look, "status." + status.get(code, code))), (page, look, code)
                     assert health == got[page]["nostromo"][code][3], (page, look, code)
+                elif look == OVERSEER_LOOK:
+                    assert (text, lang) == hook_word(page, "widget.overseer.status." + status.get(code, code)), (page, look, code)
+                    assert health == (got[page]["nostromo"][code][3] if code == "none" else text), (page, look, code)
                 else:
                     word = ("page.gates.link." if look == "gates" else "header.link.") + (code if code in LINK_CODES else "loading")
                     assert (text, lang) == hook_word(page, word), (page, look, code)
-            word = starbase_key(look, "status.loading") if look in STARBASE_VARIANTS else (
-                "page.gates.link.loading" if look == "gates" else "header.link.loading")
+            word = starbase_key(look, "status.loading") if look in STARBASE_VARIANTS else "widget.overseer.status.loading" if (
+                look == OVERSEER_LOOK) else "page.gates.link.loading" if look == "gates" else "header.link.loading"
             assert seen["first"] == [*hook_word(page, word), "loading"], (page, look)
     en = got["en"]
     assert [en[look]["live"][0] for look in STARBASE_VARIANTS] == ["ONLINE", "TRACKING", "LINKED", "ACTIVE"]
@@ -5223,13 +5412,15 @@ def test_starbase_limit_cards_say_their_severity_and_set_the_percent_sign_apart(
     the same in every look: the word is the card's own text, read in its place after the title, not said twice. A limit
     card's figure and the cache card's two percents carry the sign as <small>%</small> in Starbase, where the locale writes
     it (after the digits, after French's no-break space, before Turkish's digits); their text is the locale's percent. The
-    shipped looks' cards have neither: their head is the title, the meta and sevWord's word, their figures the text."""
+    shipped looks' cards have neither: their head is the title, the meta and sevWord's word, their figures the text. Overseer
+    (#80; #82 holds it here) does as Starbase does, the word its plate's: the widget's WARNING and CRITICAL in the page's
+    language."""
     got = checks["starbaseHooks"]["cards"]
     for page in HOOK_PAGES:
-        for look in (*SHIPPED_LOOKS, *STARBASE_VARIANTS):
+        for look in (*SHIPPED_LOOKS, *STARBASE_VARIANTS, OVERSEER_LOOK):
             seen = got[page][look]
             fmt = seen["fmt"]                                        # 47 %, 94.8 % and 20 % as the locale writes them
-            starbase = look in STARBASE_VARIANTS
+            starbase = look in (*STARBASE_VARIANTS, OVERSEER_LOOK)   # a look that shows the severity word and the sign apart
             for severity in ("normal", "warning", "critical"):
                 card = seen[severity]
                 assert card["label"] == got[page]["nostromo"][severity]["label"], (page, look, severity)
@@ -5239,7 +5430,8 @@ def test_starbase_limit_cards_say_their_severity_and_set_the_percent_sign_apart(
                         shown = re.fullmatch(r'<span class="nm-tag"[^>]*>[^<]*</span>(?:<span class="nm-sev"( lang="en")?>([^<]*)</span>)?'
                                              r'<span class="nm-meta-t"[^>]*>[^<]*</span>', head)
                         assert shown, (page, look, severity, head)
-                        word = None if severity == "normal" else hook_word(page, starbase_key(look, "severity." + severity))
+                        key = "widget.overseer.severity." + severity if look == OVERSEER_LOOK else starbase_key(look, "severity." + severity)
+                        word = None if severity == "normal" else hook_word(page, key)
                         assert (None if shown.group(2) is None else (shown.group(2), "en" if shown.group(1) else None)) == word, (page, look)
                         assert big.count("<small>%</small>") == 1 and big.replace("<small>%</small>", "%") == fmt[0], (page, look, big)
                     else:
@@ -5257,6 +5449,9 @@ def test_starbase_limit_cards_say_their_severity_and_set_the_percent_sign_apart(
     assert got["tr"]["federation"]["warning"]["big"] == "<small>%</small>47"
     assert got["en"]["empire"]["critical"]["head"].count('<span class="nm-sev">DANGER</span>') == 1
     assert '<span class="nm-sev" lang="en">CAUTION</span>' in got["frNone"]["federation"]["warning"]["head"]
+    assert got["en"][OVERSEER_LOOK]["critical"]["head"].count('<span class="nm-sev">CRITICAL</span>') == 1
+    assert got["tr"][OVERSEER_LOOK]["warning"]["big"] == "<small>%</small>47"
+    assert '<span class="nm-sev" lang="en">WARNING</span>' in got["frNone"][OVERSEER_LOOK]["warning"]["pacingHead"]
 
 
 @ui_only
@@ -5266,10 +5461,11 @@ def test_the_daily_chart_takes_its_height_and_gutter_from_its_host(checks: dict[
     plain px length, else 132 and 68 as before: a host that sets neither (every shipped look) draws the chart as it was, the
     average's label in the gutter. A gutter of 0 drops the label and its room: the average's line runs the chart's width
     (the chart's name still says the average). A gutter narrower than the label still makes room for it, as before.
-    hydrateCharts draws the chart again when its host's sizes change, and not when nothing did."""
+    hydrateCharts draws the chart again when its host's sizes change, and not when nothing did. Overseer's sheet (#80) sets
+    both on the host: its daily chart 128 px high, with no gutter (#82 holds it here)."""
     got = checks["starbaseHooks"]["charts"]
     assert got["sizes"] == {"height": ["--chart-daily-h", 132], "gutter": ["--chart-daily-gutter", 68]}
-    for look in (*SHIPPED_LOOKS, *STARBASE_VARIANTS):
+    for look in (*SHIPPED_LOOKS, *STARBASE_VARIANTS, OVERSEER_LOOK):
         seen = got["looks"][look]
         assert seen["same"] is True and seen["defaults"]["viewBox"] == "0 0 600 132" and seen["defaults"]["line"] == "532", look
         avg = seen["defaults"]["texts"][0]
@@ -5283,6 +5479,8 @@ def test_the_daily_chart_takes_its_height_and_gutter_from_its_host(checks: dict[
     assert got["hydrate"] == [[1, "0 0 600 132"], [1, "0 0 600 132"], [2, "0 0 600 200"], [3, "0 0 600 200"]]
     for theme_id in SHIPPED_LOOKS:
         assert "--chart-daily" not in THEME_CSS[theme_id] + read(f"themes/{theme_id}.motion.css"), theme_id
+    daily = [css_node("html", data_theme="overseer"), css_node("div.nm-daily")]
+    assert (ov_sheet().value(daily, "--chart-daily-h"), ov_sheet().value(daily, "--chart-daily-gutter")) == ("128", "0")
 
 
 @ui_only
@@ -5293,12 +5491,12 @@ def test_starbase_marks_the_usage_guard_in_its_header_from_the_state(checks: dic
     while it holds (HOLD alone with no resume time), in the variant's words (Republic's HOLD · 2H 14M), the time as the
     widgets write it. A hold shows while the link is down (it is not old); there is none while the guard is off or missing,
     or with no usage reading (as the widgets: render/model.py's _guard_mark). The mark goes when the guard does. The shipped
-    looks get neither."""
+    looks get neither, nor does Overseer (#80: its figures draw no guard on the dashboard; #82 holds it here)."""
     got = checks["starbaseHooks"]["guard"]
     with_mark = ["uplink", "data-age", "guard-mark", "refresh"]
     for page in HOOK_PAGES:
         locale = locale_of(*HOOK_LOCALES[page])
-        for look in SHIPPED_LOOKS:
+        for look in (*SHIPPED_LOOKS, OVERSEER_LOOK):
             assert all(seen == NO_GUARD for seen in got[page][look].values()), (page, look)
         for look in STARBASE_VARIANTS:
             seen = got[page][look]
@@ -8996,6 +9194,22 @@ def test_a_theme_without_a_stylesheet_is_shown_with_nostromos_and_asks_for_no_mi
 
 
 @ui_only
+def test_a_theme_sheet_that_failed_as_the_page_opened_gives_way_to_nostromos(checks: dict[str, Any]) -> None:
+    """#82 (the review's correct-others-6): the server writes the theme's own link into the shell (#theme-css, its data-theme
+    set), so loadThemeCss leaves it alone, and the page allows no inline onerror: a sheet that failed as the page opened left
+    the page bare. Now init's first step (rescueThemeCss) gives the failed sheet's place to Nostromo's, as a theme chosen
+    later gets it, and draws again once it has come. A browser runs app.js only once the sheets above it have loaded or failed,
+    so the link then says how its load ended: no sheet, or as Chromium leaves a failed load (measured: an error answer gives a
+    sheet with no rules, no answer one whose rules may not be read). A sheet that loaded, a page that cannot tell, Nostromo's
+    own sheet and a page with no link are left alone."""
+    rescue, own, nostromo = checks["themeSheets"]["rescue"], "/static/themes/overseer.css", "/static/themes/nostromo.css"
+    assert rescue["none"] == rescue["empty"] == rescue["unreadable"] == [nostromo, "overseer", "function"]
+    assert rescue["loaded"] == rescue["unknown"] == [own, "overseer", "undefined"]
+    assert rescue["nostromo"] == [nostromo, "overseer", "undefined"] and rescue["noLink"] == "nothing thrown"
+    assert function_body(APP_CODE, "init").split("\n")[1:3] == ["    installBaseStyle();", "    rescueThemeCss();"]
+
+
+@ui_only
 def test_the_tagline_comes_from_the_catalog_only_for_the_shipped_theme(python_words_checks: dict[str, Any]) -> None:
     """#102 (check finding 1): a tagline is the catalog's only when the monitor's is the shipped one (the catalog's English
     filled with the theme's variants' names); a theme the catalog does not know, or one whose tagline is another, shows the
@@ -9044,14 +9258,15 @@ def test_a_tagline_wraps_in_its_theme_card_outside_english() -> None:
 @ui_only
 def test_variant_names_are_names_in_the_sidebar(checks: dict[str, Any]) -> None:
     """#102 (D2: names stay names): outside English a variant's name in the sidebar (nostromo's phosphors) and night_city's cut
-    of one are marked translate="no", so they stay as written, and so is starbase's cut of a look's name (#69); gates' colour
-    words are words, never marked. English's markup carries no mark (the page record holds it)."""
+    of one are marked translate="no", so they stay as written, and so is starbase's cut of a look's name (#69) and overseer's
+    names in full (#82); gates' colour words are words, never marked. English's markup carries no mark (the page record holds
+    it)."""
     french = checks["sidebarFrench"]
-    for theme in ("nostromo", "nightCity", "starbase"):
+    for theme in ("nostromo", "nightCity", "starbase", "overseer"):
         buttons = Markup(french[theme]["html"]).find("button")
         assert buttons and all(b.get("translate") == "no" for b in buttons), theme
     assert all(b.get("translate") is None for b in Markup(french["gates"]["html"]).find("button"))
-    for theme in ("nostromo", "nightCity", "gates", "starbase"):
+    for theme in ("nostromo", "nightCity", "gates", "starbase", "overseer"):
         assert "translate=" not in checks["sidebar"][theme]["html"], theme
 
 
@@ -9621,7 +9836,6 @@ def test_a_severity_chip_that_is_english_on_another_page_is_said_in_english(chec
 import overseer_frame  # noqa: E402  (the frame's presses as the app guards them)
 
 OVERSEER_DESIGN = paths.resource_dir() / "design" / "mockups" / "overseer"
-OVERSEER_THEME = themes.get_theme("overseer")
 
 
 def test_overseers_sheet_holds_the_approved_frame_as_it_is() -> None:
@@ -9721,10 +9935,10 @@ def ov_sheet(width: int = 1200, height: int = 760, lang: str = "en", root_vars: 
     return css_cascade.Sheet(THEME_CSS["overseer"], root_vars or OV_VARS, width, height, page_lang=lang)
 
 
-def ov_screen(status: str = "live", plate: str | None = None) -> list[css_cascade.Node]:
-    """The page down to #screen as app.js leaves it in a link state: is-stale unless live or paused (renderChrome),
-    data-plate only then (renderOverseerHead)."""
-    return [css_node("html", data_theme="overseer", data_variant="pip"), css_node("body"),
+def ov_screen(status: str = "live", plate: str | None = None, variant: str = "pip") -> list[css_cascade.Node]:
+    """The page down to #screen as app.js leaves it in a link state, in a colour (html's data-variant, the variant's id, which
+    applyTheme writes): is-stale unless live or paused (renderChrome), data-plate only then (renderOverseerHead)."""
+    return [css_node("html", data_theme="overseer", data_variant=variant), css_node("body"),
             css_node("div#screen.nm-screen" + ("" if status in OV_LIVE else ".is-stale"), **({"data_plate": plate} if plate else {}))]
 
 
@@ -9897,6 +10111,205 @@ def test_overseers_colour_keys_carry_the_colours_names(checks: dict[str, Any]) -
     assert keys["overseer"] == [["PIP", ""], ["BOY", ""], ["ROCKET", "on"], ["HOT ROD", ""], ["TESLA", ""]]
     assert [name for name, _ in keys["overseer"]] == [v.name.upper() for v in OVERSEER_THEME.variants]
     assert [name for name, _ in keys["nostromo"]] == ["RAY TUBE", "TERMINAL", "STATIC", "ALERT", "CRYO", "PLASMA"]
+
+
+# ── Overseer's colour switch, round 4 (#82; the guide's 4.8 and 11.4): the chosen key stays pushed in, with no light of its own,
+# and says so to a screen reader; the knob turns to it and lights its tick in the colour's ok ────────────────────────────────
+
+@ui_only
+def test_overseers_chosen_key_says_it_is_pressed_to_a_screen_reader(checks: dict[str, Any]) -> None:
+    """#82, round 4: with each colour chosen in turn, its key is the one marked on (what keeps it pushed in and turns the knob)
+    and the one aria-pressed="true"; the other four are aria-pressed="false", so a screen reader says which is chosen as
+    "pressed" while nothing on the key lights. Under ACCENT, the keys say the names in full and no tooltip repeats them."""
+    pressed = checks["overseerHooks"]["pressed"]
+    assert list(pressed) == OVERSEER_IDS
+    for chosen, seen in pressed.items():
+        assert seen["label"] == "Accent"
+        assert seen["keys"] == [[vid, name.upper(), "on" if vid == chosen else "", "true" if vid == chosen else "false", None]
+                                for vid, name in zip(OVERSEER_IDS, OVERSEER_NAMES)], chosen
+
+
+@ui_only
+def test_a_choice_made_from_the_keyboard_keeps_its_place_and_is_heard_pressed(checks: dict[str, Any]) -> None:
+    """#82 (the review's correct-others-1): a choice draws its buttons again (.on or .solid, aria-pressed), and a button that
+    leaves the page takes the focus with it, to the page itself: a key chosen with Enter or Space was then never heard as
+    pressed, and the next Tab began again at the first colour. Now the button that had the focus has it again, kept by what it
+    chooses (replaceHtml with data-accent, data-theme-id or data-mode): in the sidebar's switch and on Settings, in every theme;
+    a theme card and a mode on Settings too; a key that was not the one chosen keeps it as well, and a focus outside the
+    switch is left where it is. On the real shell, on a DOM that loses an element's focus with the element (mini_dom.js)."""
+    kept = checks["keyboardChoice"]
+    chosen = {"overseer": "tesla", "nostromo": "blue", "night_city": "mox", "gates": "green", "starbase": "dominion"}
+    assert set(kept["sidebar"]) == set(kept["settings"]) == set(added_themes.SHIPPED) == set(chosen)
+    for theme, accent in chosen.items():
+        assert kept["sidebar"][theme] == {"before": ["button", accent, "false", ""], "after": ["button", accent, "true", "on"]}, theme
+        assert kept["settings"][theme] == {"before": ["button", accent, "false", "nm-btn"], "after": ["button", accent, "true", "nm-btn solid"]}, theme
+    assert kept["otherKey"]["after"] == kept["otherKey"]["before"] == ["button", "boy", "false", ""]
+    assert kept["refresh"]["after"] == kept["refresh"]["before"] == ["button", "refresh", None, "nm-refresh"]
+    assert kept["card"] == {"before": ["button", "nostromo", "false", "nm-theme"], "after": ["button", "nostromo", "true", "nm-theme"]}
+    assert kept["mode"] == {"before": ["button", "light", "false", ""], "after": ["button", "light", "true", "on"]}
+    for name, key in (("renderVariants", "data-accent"), ("syncThemePicker", "data-theme-id"), ("syncThemePicker", "data-accent"),
+                      ("syncThemePicker", "data-mode")):
+        assert re.search(rf'replaceHtml\(\w+, [^;]*"{key}"\);', function_body(APP_CODE, name)), (name, key)
+    assert not re.search(r"\b(?:box|cards|accents|mode)\.innerHTML = (?!\"\")", function_body(APP_CODE, "renderVariants") +
+                         function_body(APP_CODE, "syncThemePicker"))
+
+
+def ov_keys(chosen: int | None, status: str = "live", hover: bool = False,
+            variant: str = "pip") -> tuple[list[css_cascade.Node], list[css_cascade.Node]]:
+    """The footer's switch as app.js leaves it with the chosen-th key marked on (renderVariants; None: none is), on a page in
+    that colour (#82's review, TS-1: a rule the sheet keys on one colour is met only on its page), each node knowing what lies
+    inside it for :has(): .nm-phos (the knob) and #variants (the keys), and the keys under #variants."""
+    keys = [css_cascade.Node("button", classes=("on",) if i == chosen else (), attrs={"data-accent": vid, "aria-pressed": str(i == chosen).lower()},
+                             index=i, states=("hover",) if hover and i == chosen else ()) for i, vid in enumerate(OVERSEER_IDS, 1)]
+    sw = css_cascade.Node("div", "variants", ("nm-sw",), inside=tuple((key,) for key in keys))
+    phos = css_cascade.Node("div", "", ("nm-phos",), inside=tuple((sw, key) for key in keys))
+    return ov_screen(status, variant=variant) + [css_node("div.nm-content"), css_node("div.nm-app"), css_node("nav.nm-nav"), phos, sw], keys
+
+
+def test_the_cascade_reads_has_over_what_lies_inside_a_node() -> None:
+    """#82: the knob's rules are :has(), which tests/css_cascade.py matches over what a Node says lies inside it, as a browser
+    does: "x" anywhere inside the node, "> x" a child of it only, a sibling never (a path holds none), and nothing at all for a
+    node that says nothing of what is inside it (every other test's). Its weight is its argument's, as a browser counts it."""
+    key = css_cascade.Node("button", classes=("on",), index=2)
+    sw = css_cascade.Node("div", "variants", ("nm-sw",), inside=((key,),))
+    phos = css_cascade.Node("div", "", ("nm-phos",), inside=((sw, key),))
+
+    def hit(selector: str, n: css_cascade.Node) -> bool:
+        return css_cascade.matches(selector, [css_node("html"), n], 1)
+
+    assert hit(".nm-phos:has(.nm-sw button:nth-child(2).on)", phos) and hit(".nm-phos:has(button.on)", phos)
+    assert hit(".nm-phos:has(> .nm-sw)", phos) and hit(".nm-sw:has(> button.on)", sw)
+    assert not hit(".nm-phos:has(> button.on)", phos)                             # a grandchild is not a child
+    assert not hit(".nm-phos:has(+ .nm-sw)", phos) and not hit(".nm-phos:has(~ div)", phos)
+    assert not hit(".nm-phos:has(.nm-sw button:nth-child(3).on)", phos) and not hit(".nm-phos:has(.nm-phos)", phos)
+    assert not hit(".nm-phos:has(.nm-sw)", css_cascade.Node("div", "", ("nm-phos",)))
+    assert css_cascade.specificity(".nm-phos:has(.nm-sw button:nth-child(2).on)") == (0, 4, 1)
+
+
+def test_the_cascade_does_not_match_an_nth_child_it_cannot_count() -> None:
+    """#82's review (TS-6): :nth-child(An+B of S) counts only the siblings S matches, which a path does not hold, so the cascade
+    does not match it, as it does not match anything else it does not know, and never raises. Since :has() reads its argument,
+    the odometer row's rule (.nm-odo-row:has(.nm-od-d:nth-child(13 of .nm-od-d)), in every sheet from 1100 px down) meets
+    any row that says what lies inside it; the plain form of :nth-child still counts."""
+    digit = css_cascade.Node("div", "", ("nm-od-d",), index=13)
+    row = css_cascade.Node("div", "", ("nm-odo-row",), inside=((digit,),))
+    page = [css_node("html", data_theme="overseer", data_variant="pip"), css_node("body"), row]
+    assert not css_cascade.matches(".nm-odo-row:has(.nm-od-d:nth-child(13 of .nm-od-d))", page, 2)
+    assert not css_cascade.matches(".x:nth-child(2n+1 of .y)", [css_node("html"), css_cascade.Node("div", "", ("x", "y"), index=3)], 1)
+    assert css_cascade.matches(".nm-odo-row:has(.nm-od-d:nth-child(13))", page, 2)
+    assert css_cascade.matches(".x:nth-child(2n+1)", [css_node("html"), css_cascade.Node("div", "", ("x",), index=3)], 1)
+    for width in (1200, 1100, 1000):
+        assert isinstance(ov_sheet(width).declared(page, 2), dict)
+
+
+def ov_lit(sheet: css_cascade.Sheet, path: list[css_cascade.Node], tokens: dict[str, str]) -> list[str]:
+    """What on a key, its ring or its face takes a colour of the variant: the declared values that hold one of its lit roles."""
+    lit = {tokens[name].lower() for name in ("--accent", "--accent-alt", "--ok", "--warn", "--alert", "--text", "--text-bright",
+                                             "--text-dim", "--glow")}
+    found = []
+    for pseudo in (None, "::before", "::after"):
+        for prop, value in sheet.declared(path, len(path) - 1, pseudo).items():
+            said = sheet.resolve(value, path, len(path) - 1, pseudo).lower()
+            found += [f"{pseudo or ''} {prop}: {said}" for colour in lit if colour[:7] in said]
+    return found
+
+
+def test_overseers_chosen_key_stays_pushed_in_with_no_light_of_its_own() -> None:
+    """#82, round 4 (Chris, 2026-12-17; the guide's 4.8 and 11.4): painted metal does not glow, so the chosen key takes no colour.
+    It stays pushed in: its face is the pressed picture (key-<id>-pressed.webp), darker (brightness .86), sunk 2 px at the top
+    and 1.5 px at the sides with the black gap of its slot above it, its word 3 px lower; under the pointer too, and on a stale
+    page (the kit marks the chosen key whatever the link). Every other key shows its own face as drawn. No value on the chosen
+    key, its ring or its face holds a colour of the variant, in any of the five; its word is the print's, as on the others.
+    In Windows' contrast themes, where the metal's pictures go, the system's Highlight marks it. Each colour on its own page
+    (data-variant), so a rule for one colour is held too."""
+    for variant in OVERSEER_THEME.variants:
+        tokens = themes.css_variables(OVERSEER_THEME, variant)
+        sheet = ov_sheet(root_vars=tokens)
+        for chosen, vid in enumerate(OVERSEER_IDS, 1):
+            for status, hover in (("live", False), ("live", True), ("stale", False)):
+                path, keys = ov_keys(chosen, status, hover, variant.id)
+                for key in keys:
+                    at = path + [key]
+                    part = f'url("/static/themes/overseer/parts/key-{key.attrs["data-accent"]}'
+                    if key.index == chosen:
+                        assert sheet.value(at, "background-image", "::after") == part + '-pressed.webp"), none', (variant.id, vid)
+                        assert sheet.value(at, "filter", "::after") == "brightness(.86)" and sheet.value(at, "inset", "::after") == "2px 1.5px 0"
+                        assert sheet.value(at, "box-shadow", "::after").startswith("0 -2px 0 1px #060605,")
+                        assert sheet.value(at, "padding-top") == "3px", (variant.id, vid, status)
+                        assert ov_lit(sheet, at, tokens) == [], (variant.id, vid, status, hover)
+                    else:
+                        assert sheet.value(at, "background-image", "::after") is None and sheet.value(at, "filter", "::after") is None
+                        assert sheet.value(at, "background", "::after").startswith(part + '.webp") 0 0 / 92px 30px no-repeat')
+                        assert sheet.value(at, "padding-top") is None
+                    assert sheet.value(at, "color") == "rgb(239 239 235 / .95)", (variant.id, key.index)
+        contrast = css_cascade.Sheet(THEME_CSS["overseer"], tokens, 1200, 760, {"forced-colors": "active"})
+        path, keys = ov_keys(1, variant=variant.id)
+        assert contrast.value(path + [keys[0]], "border-width") == "3px" and contrast.value(path + [keys[0]], "border-color") == "Highlight"
+        assert contrast.value(path + [keys[1]], "border-color") == "ButtonText"
+
+
+def ov_ticks(name: str) -> list[float]:
+    """The angles of the knob's ticks in a mask of the sheet's (--ov-ticks: all five; --ov-tick: the lit one), in degrees
+    clockwise from straight up, each tick's line read from its inner end, about the dial's centre (20, 20) of its 40 px box."""
+    svg = urllib.parse.unquote(re.search(rf"--{name}: url\(\"data:image/svg\+xml,(.*?)\"\);", THEME_CSS["overseer"]).group(1))
+    lines = re.findall(r"<line x1='([\d.]+)' y1='([\d.]+)' x2='([\d.]+)' y2='([\d.]+)'/>", svg)
+    return [round(math.degrees(math.atan2(float(x1) - 20, 20 - float(y1)))) for x1, y1, _x2, _y2 in lines]
+
+
+def test_overseers_knob_turns_to_the_chosen_key_and_lights_its_tick_in_the_colour() -> None:
+    """#82, round 4 (Chris asked to keep it, 2026-12-17; the guide's 11.4): the knob's five ticks stand at -120, -60, 0, 60 and
+    120 degrees, in frame_hi, about the dial's centre, (22, 30) in .nm-phos, where the pointer turns too. With the k-th key
+    chosen (.on, from renderVariants) the pointer turns to the k-th tick (--turn) and that tick lights in the variant's ok (not
+    its accent: Rocket's is under 3:1 on the metal), the lit tick and the pointer at the same angle, in all five colours, each on
+    its own page (data-variant), and on a stale page (the switch is a setting, not a reading). With no key chosen nothing is lit
+    and the pointer rests at the first. The angles are read from the two masks the sheet defines (--ov-ticks, all five;
+    --ov-tick, the lit one), so the rules that draw them are held through the cascade too (#82's review, TS-2): the grey ticks
+    draw --ov-ticks and the lit tick --ov-tick, each whole in its 44 px box, and the lit tick turns about its box's centre."""
+    css = THEME_CSS["overseer"]
+    assert ov_ticks("ov-ticks") == [-120, -60, 0, 60, 120] and ov_ticks("ov-tick") == [0]
+    masks = {name: re.search(rf'--{name}: (url\("data:image/svg\+xml,[^"]*"\));', css).group(1) for name in ("ov-ticks", "ov-tick")}
+    # the ticks' box is laid out from the keys' row: .nm-sw holds its pseudo-elements (will-change: transform makes it their
+    # containing block), and .nm-phos, placed absolutely, holds the pointer's
+    path, _keys = ov_keys(1)
+    assert ov_sheet().value(path, "will-change") == "transform" and ov_sheet().value(path[:-1], "position") == "absolute"
+    knob = re.search(r"\.nm-phos \{ right: -3px; width: 534px; padding: ([\d.]+)px 0 0 ([\d.]+)px; --os-knob-x: ([\d.]+)px; --os-knob-y: ([\d.]+)px; \}", css)
+    kick = re.search(r"\.nm-phos > \.nm-kick \{ height: ([\d.]+)px; margin-bottom: ([\d.]+)px;", css)
+    box = re.search(r"\.nm-sw::before, \.nm-sw::after \{ content: \"\"; position: absolute; left: (-?[\d.]+)px; top: (-?[\d.]+)px; width: 44px; height: 44px;", css)
+    pointer = re.search(r"\.nm-phos::after \{ content: \"\"; position: absolute; left: ([\d.]+)px; top: ([\d.]+)px; width: ([\d.]+)px; height: ([\d.]+)px;", css)
+    pad_top, pad_left, centre_x, centre_y = (float(v) for v in knob.groups())
+    ticks_x, ticks_y = pad_left + float(box.group(1)) + 22, pad_top + float(kick.group(1)) + float(kick.group(2)) + float(box.group(2)) + 22
+    left, top, width, height = (float(v) for v in pointer.groups())
+    assert (ticks_x, ticks_y) == (centre_x, centre_y) == (round(left + width, 2), round(top + height / 2, 2)) == (22, 30)
+    for variant in OVERSEER_THEME.variants:
+        tokens = themes.css_variables(OVERSEER_THEME, variant)
+        sheet = ov_sheet(root_vars=tokens)
+        for status in ("live", "stale"):
+            for chosen in range(1, 6):
+                path, _keys = ov_keys(chosen, status, variant=variant.id)
+                phos, sw = path[:-1], path
+                turn = sheet.value(phos, "--turn")
+                assert turn == f"{60 * chosen - 90}deg", (variant.id, chosen)
+                assert sheet.value(phos, "transform", "::after") == f"rotate({turn})" and sheet.value(phos, "transform-origin", "::after") == "100% 50%"
+                assert sheet.value(sw, "transform", "::after") == f"rotate(calc({turn} - 90deg))"
+                pointer_at, tick_at = -90 + int(turn[:-3]), ov_ticks("ov-tick")[0] + int(turn[:-3]) - 90   # the pointer is drawn pointing left
+                assert pointer_at == tick_at == ov_ticks("ov-ticks")[chosen - 1], (variant.id, chosen)
+                assert sheet.value(sw, "background", "::after") == tokens["--ok"], (variant.id, chosen, status)
+                assert sheet.value(sw, "background", "::before") == OVERSEER_THEME.extras["chrome"]["frame_hi"]
+                # what each draws, whole in its box, and where the lit tick turns: about its box's centre, the dial's
+                for pseudo, mask in (("::before", "ov-ticks"), ("::after", "ov-tick")):
+                    for prop in ("mask", "-webkit-mask"):
+                        assert sheet.value(sw, prop, pseudo) == masks[mask] + " 0 0 / 44px 44px no-repeat", (variant.id, chosen, pseudo, prop)
+                    assert (sheet.value(sw, "width", pseudo), sheet.value(sw, "height", pseudo)) == ("44px", "44px"), (variant.id, pseudo)
+                    assert all(sheet.value(sw, prop, pseudo) is None for prop in ("mask-size", "-webkit-mask-size", "mask-image",
+                               "-webkit-mask-image", "mask-position", "-webkit-mask-position", "mask-origin", "-webkit-mask-origin"))
+                assert sheet.value(sw, "transform-origin", "::after") in (None, "50% 50%", "center"), (variant.id, chosen)
+        path, _keys = ov_keys(None, variant=variant.id)
+        assert sheet.value(path[:-1], "--turn") == "-30deg" and sheet.value(path, "background", "::after") is None
+        assert sheet.value(path, "mask", "::after") is None and sheet.value(path, "mask", "::before") == masks["ov-ticks"] + " 0 0 / 44px 44px no-repeat"
+    # the lit tick takes the role ok, never accent (Pip's, Boy's and Hot Rod's are one colour; Rocket's and Tesla's are not)
+    assert {v.id for v in OVERSEER_THEME.variants if themes.css_variables(OVERSEER_THEME, v)["--ok"] != themes.css_variables(OVERSEER_THEME, v)["--accent"]} == {"rocket", "tesla"}
+    path, _keys = ov_keys(3)
+    assert ov_sheet().value(path, "background", "::after") == "OK"
 
 
 @ui_only

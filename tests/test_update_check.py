@@ -3924,12 +3924,15 @@ def test_the_app_never_imports_the_dev_server() -> None:
 
 def test_every_module_of_the_package_is_a_hidden_import(spec: types.SimpleNamespace) -> None:
     """The ui and render packages import their modules by name, which PyInstaller's scan does not see: get_skin() each theme's
-    skin, and Starbase's skin each look's module (#69: the skins are read from SKIN_CLASSES and the files, so none is missed)."""
+    skin, and Starbase's skin each look's module (#69: the skins are read from SKIN_CLASSES and the files, so none is missed),
+    as Overseer's skin each of its parts' (#82)."""
     from usage_monitor.render.skins import SKIN_CLASSES
     hidden = set(spec.analysis.kw["hiddenimports"])
     skins = ROOT / "usage_monitor" / "render" / "skins"
     looks = [f"usage_monitor.render.skins.{path.parent.name}.{path.stem}" for path in skins.glob("*/*.py") if path.stem != "__init__"]
     assert {"usage_monitor.render.skins.starbase.federation", "usage_monitor.render.skins.starbase.common"} <= set(looks)
+    assert {f"usage_monitor.render.skins.overseer.{name}" for name in ("case", "look", "screen", "strip", "tray", "words")} <= set(looks)
+    assert ("overseer", "OverseerSkin") in SKIN_CLASSES.values()
     for module in ("usage_monitor.ui.server", "usage_monitor.ui.dashboard", "usage_monitor.ui.tray", "usage_monitor.themes.colour",
                    *(f"usage_monitor.render.skins.{name}" for name, _cls in SKIN_CLASSES.values()), *looks):
         assert module in hidden, module

@@ -1964,6 +1964,25 @@ header's parts and the plate away; the other sheets hide the classes. `tests/tes
 (`tests/css_cascade.py`): the lamp in every link state, the stale cards' chart colours, the health screens, the error
 line's contrast, Limits' capitals and the tall-window cap.
 
+**The colour switch's words (#82).** Each theme's switch is one entry of `COLOUR_SWITCHES` in `app.js`, which the
+sidebar's switch (`renderVariants`) and Settings' colour buttons (`syncThemePicker`) both read: the switch's word
+(PHOSPHOR for Nostromo, ACCENT for the rest), whether its buttons say the colours' names in full or a short code, and
+whether a button carries its colour's words as a tooltip. A new theme's word, and whether its buttons say names or codes,
+is then one line, not another branch on a theme's id, and a test fails until a new theme has its line; the codes
+themselves stay derived (Gates' letters from its catalog, every other theme's the first three of each colour's id), so a
+theme that wanted codes of its own would need a field and code that read it. A theme the table does not know says ACCENT
+with codes and tooltips, as Night City, Gates and Starbase do (before #82 every theme did but Nostromo, and Overseer, whose
+keys said the names in full since #80). Overseer's keys say the full names, which fit at every
+width and in every language (measured in the page, in its footer and in Nostromo's sheet when its own cannot load), so
+Overseer needs no short codes (the style guide's Appendix B, item 39); its buttons carry no tooltip, which would only
+repeat the colour's id (`hotrod` on HOT ROD). The chosen key is `.on` and `aria-pressed="true"`, the rest `"false"`:
+Overseer's sheet keeps that key pushed in with no colour of its own and turns the knob to it (`:has()` on `.nm-phos`),
+its tick in `ok`, which the cascade tests hold in all five colours, each on its own page (`data-variant`), live and stale,
+with the masks that draw the ticks, and the keys' size, face and tracking at every breakpoint against the names' widths.
+A choice draws its buttons again (the switch, and Settings' colours, theme cards and modes), and `replaceHtml` keys them
+by what they choose (`data-accent`, `data-theme-id`, `data-mode`), so the button pressed from the keyboard keeps the focus
+and is heard as pressed, and the next Tab goes on from it; before, the focus fell to the page.
+
 **A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
 colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight. A
 skin whose variants are looks of their own may land a look at a time: until a variant's module is there, Starbase's skin
@@ -1971,7 +1990,10 @@ hands that variant to Nostromo's in the variant's colours (`starbase.look_of`), 
 of the lists the shared tests take. Without a stylesheet
 the state and the picker say so (`assets.css` false), the served shell keeps Nostromo's link, and the page shows Nostromo's
 sheet, in that sheet's own faces and the theme's colours, and asks for no missing file (`loadThemeCss` in `app.js`); no
-entrance plays. The same sheet stands in when a theme's own fails to load, so a theme's
+entrance plays. The same sheet stands in when a theme's own fails to load, chosen while the page is open (`loadThemeCss`'s
+`onerror`) or as the page opens (the server's link carries no `onerror`, as the page allows no inline script, so `init`
+first gives a sheet whose load failed its place, `rescueThemeCss`, #82: in Chromium a failed load leaves a sheet with no
+rules or with rules that cannot be read, not always none), so a theme's
 tokens must not take the names of that sheet's aliases (`--plate`, `--main`, `--ink`; a test holds Starbase's and
 Overseer's). The records of the
 last release's frames and of the pages' English do not know the new theme: its frames are named in `CHANGED`
