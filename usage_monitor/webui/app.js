@@ -50,8 +50,9 @@
  *             span.nm-lbl[data-lbl=link|age] before #uplink and #data-age (LINK and DATA AGE, printed; #data-age then holds
  *             the age alone); #uplink-text and the health box's link row say the widget's status word; #screen carries
  *             data-plate (none, warning, critical: the worst severity plate of every limit, while the readings are live or
- *             paused). A printed word that is one demo.css measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES)
- *             carries data-ov-fade, its one fainter letter. None of it in any other look.
+ *             paused; a limit the usage guard holds on counts as critical, #128, and so does its gauge's data-sev). A printed
+ *             word that is one demo.css measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries data-ov-fade, its
+ *             one fainter letter. None of it in any other look.
  *             The colour switch is .nm-phos > #phos-label (its word) + #variants.nm-sw > button[data-accent] (.on and
  *             aria-pressed="true" on the chosen colour, aria-pressed="false" on the rest), worded by the theme's entry in
  *             COLOUR_SWITCHES (#82): the word, the colours' names in full or a short code, and whether a button carries a
@@ -98,6 +99,9 @@
  *             [data-card^="limit-"] (limit-session, limit-weekly, limit-scoped[-<n>], limit-none), and [data-limit] once it has
  *             a reading. In Starbase a warned or critical limit card's title is followed by span.nm-sev (no .nm-sr), the
  *             widget's severity word in the variant's words (#66), and so in Overseer (#80; widget.overseer.severity.*).
+ *             A limit card the usage guard holds on (#128: the guard holds and names the limit, the limit has a reading, the
+ *             readings are live or paused) is .is-crit whatever its severity and carries data-held; in Starbase and Overseer
+ *             its span.nm-sev says the cap it reached as the widget's row does (CAP 95%; HOLD where the guard names none).
  * Values      .nm-big (sizes .h .m .s), .nm-big-row, .nm-row2 (.is-base), .nm-facts, .nm-chip (.solid
  *             .is-ok .is-warn .is-crit; [data-tone=ok|warn|alert|acc|neutral]), .nm-verdict, .nm-note, .nm-disc (a disclaimer), .nm-lede,
  *             .nm-story (a sentence), .nm-kv-grid (.is-one) > .nm-kv > span + b, .nm-kpi (.is-row) > .nm-kl,
@@ -1545,6 +1549,9 @@
       federation: function () { return tLine("widget.starbase.federation.severity.critical"); },
       empire: function () { return tLine("widget.starbase.empire.severity.critical"); }
     },
+    "cap.tag": {
+      "": function (percent) { return tLine("widget.starbase.cap.tag", { percent: percent }); }
+    },
     "guard.mark": {
       "": function () { return tLine("widget.starbase.guard.mark"); }
     },
@@ -1558,7 +1565,7 @@
   };
 
   /* A Starbase word (a line, as tLine gives it) in the page's variant: its own where the table has one, else the shared one.
-   * value fills the one placeholder a word may have (guard.hold_for's countdown). */
+   * value fills the one placeholder a word may have (guard.hold_for's countdown, cap.tag's percent). */
   function starbaseWord(name, value) {
     var words = STARBASE_WORDS[name];
     var own = Object.prototype.hasOwnProperty.call(words, starbaseLook()) ? words[starbaseLook()] : null;
@@ -1566,8 +1573,9 @@
   }
 
   // Overseer's words on the page (#80): the widget's own (widget.overseer.*, as its skin says them: the header's link word, a
-  // limit card's severity plate, the gauges' captions and the printed LINK), and the dashboard's own two (page.overseer.*: the
-  // brand and DATA AGE). Stored in capitals in every language. One literal key a line, so the catalog check reads them all.
+  // limit card's severity plate, and the cap or HOLD on the plate of a card the usage guard holds on (#128), the gauges'
+  // captions and the printed LINK), and the dashboard's own two (page.overseer.*: the brand and DATA AGE). Stored in capitals
+  // in every language. One literal key a line, so the catalog check reads them all.
   var OVERSEER_WORDS = {
     "status.live": function () { return tLine("widget.overseer.status.live"); },
     "status.stale": function () { return tLine("widget.overseer.status.stale"); },
@@ -1578,6 +1586,8 @@
     "status.loading": function () { return tLine("widget.overseer.status.loading"); },
     "severity.warning": function () { return tLine("widget.overseer.severity.warning"); },
     "severity.critical": function () { return tLine("widget.overseer.severity.critical"); },
+    "cap.tag": function (percent) { return tLine("widget.overseer.cap.tag", { percent: percent }); },
+    "guard.hold": function () { return tLine("widget.overseer.guard.hold"); },
     "brand": function () { return tLine("page.overseer.brand"); },
     "age": function () { return tLine("page.overseer.age"); },
     "link": function () { return tLine("widget.overseer.band.link"); },
@@ -1587,7 +1597,8 @@
     "gauge.scoped_unnamed": function () { return tLine("widget.overseer.limit.scoped_unnamed_short"); }
   };
 
-  /* An Overseer word (a line, as tLine gives it); value fills the one placeholder a word may have (a scoped limit's name). */
+  /* An Overseer word (a line, as tLine gives it); value fills the one placeholder a word may have (a scoped limit's name, a
+   * cap's percent). */
   function overseerWord(name, value) {
     return OVERSEER_WORDS[name](value);
   }
@@ -2377,18 +2388,87 @@
     return word && word.lang !== I18N.language ? '<span class="nm-sr nm-sev"' + lineLangAttr(word.lang) + ">" + esc(word.text) + "</span>" : "";
   }
 
+  // ── The usage guard on a limit card (#128) ──
+  // While the guard holds, a limit card it holds on is drawn as that limit's row on the widget: critical whatever its severity,
+  // its word the cap it reached (CAP 95%). The rule is the widgets' own, copied here because the page gets the guard's block
+  // and not the widgets' view model: render/model.py's _guard_mark maps the guard's over list onto the rows, and a skin raises a
+  // row only while the readings are live or paused (Starbase's common._reading, which Overseer's words use; Nostromo's
+  // _over_cap; Night City's _row_emphasis and _chip_word). tests/test_webui.py holds the page to the skins on the same states.
+
+  /* A cap as the widgets take one (render/model.py's _cap): a JSON number, finite and above 0 (settings keep whole percents
+   * from 1 to 100), else null. Never num(), which takes true as 1 and "95" as 95: the widgets refuse both. */
+  function capOf(value) {
+    return typeof value === "number" && isFinite(value) && value > 0 ? value : null;
+  }
+
+  /* A cap's digits as the widgets write them (their _digits, _number): 95, not 95.0, and a fraction as Python's {:g} does. */
+  function capDigits(cap) {
+    return Math.floor(cap) === cap ? String(cap) : String(Number(cap.toPrecision(6)));
+  }
+
+  /* The guard's entry for a limit in its over list, matched as render/model.py's _over_key matches one to a widget's row:
+   * "session" and "weekly" by name; a scoped limit by the pair agent/guard.py names it with (its own label, else that label;
+   * and "<model> weekly", else its label in lower case), never by its name alone, since two scoped limits may share a label.
+   * _over_key's last step, for an entry whose reading is gone, is not copied: the guard judged the reading this state carries,
+   * so the pair always matches here. An entry that is not an object is passed over, as there. null for none. */
+  function guardOverOf(guard, limit) {
+    var over = Array.isArray(guard.over) ? guard.over : [];
+    var scoped = limit.kind !== "session" && limit.kind !== "weekly_all";
+    var label = limit.scope_model ? limit.scope_model + " weekly" : String(limit.label || "scoped").toLowerCase();
+    var name = String(limit.label || label);
+    for (var i = 0; i < over.length; i++) {
+      var item = over[i];
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        continue;
+      }
+      if (item.name === "session" || item.name === "weekly") {
+        if (item.name === (limit.kind === "session" ? "session" : limit.kind === "weekly_all" ? "weekly" : null)) {
+          return item;
+        }
+      } else if (scoped && item.name === name && item.label === label) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  /* Whether the guard holds on a limit, as its widget shows it: null, or {cap}, the cap it reached (the over entry's; else the
+   * policy's for the limit's kind, as the widget's mark fills it; else null, and the widget says HOLD or nothing). Only while
+   * the guard holds and names the limit, the limit has a reading, and the readings are live or paused: old numbers raise no
+   * card (a stale, offline, rate-limited, signed-out or loading status, or the page's lost link, the same test as #screen's
+   * is-stale), and paused ones do (DESIGN_NOTES 2.8; Overseer's 3.8). A guard block, a list or a policy of another shape is
+   * read as the widgets read it: no hold, no entry, no caps. */
+  function heldOf(limit) {
+    var s = st();
+    var guard = s && s.guard && typeof s.guard === "object" ? s.guard : null;
+    if (!guard || guard.state !== "holding" || !s.usage || !limit || limit.placeholder || num(limit.percent) === null ||
+        S.linkOk === false || (s.status !== "live" && s.status !== "paused")) {
+      return null;
+    }
+    var item = guardOverOf(guard, limit);
+    if (!item) {
+      return null;
+    }
+    var policy = guard.policy && typeof guard.policy === "object" ? guard.policy : {};
+    var cap = capOf(item.cap);
+    return { cap: cap !== null ? cap : capOf(policy[limit.kind === "session" ? "session_cap" : limit.kind === "weekly_all" ? "weekly_cap" : "scoped_cap"]) };
+  }
+
   /* A limit card's severity word in Starbase (#66; DESIGN_NOTES 2.6, 2.13): the widget's word for a warned or critical limit
    * (widget.starbase.<variant>.severity.warning or .critical, else the shared one), shown, so it is .nm-sev without .nm-sr. The
    * card's title row holds it right after the title, where each variant draws it; nothing for a limit at its normal level, or
    * in any other look (their words stay where limitCard and pacingCard put sevWord's). It is the card's own text, read in its
-   * place after the title, so it is not in the card's name too (cardName says the meta and the pace chip outside English). */
-  function starbaseSevWord(limit) {
+   * place after the title, so it is not in the card's name too (cardName says the meta and the pace chip outside English).
+   * held (heldOf): the guard holds on the limit, and the word is the widget's for its row (#128): the cap it reached, its
+   * percent with no space as on the row (CAP 95%), or HOLD where the guard names no cap; the card is critical then. */
+  function starbaseSevWord(limit, held) {
     if (!starbaseLook() && !overseerLook()) {
       return "";
     }
-    var severity = severityOf(limit);
     var said = overseerLook() ? overseerWord : starbaseWord;          // #80: Overseer's plate says the widget's word (WARNING, CRITICAL)
-    var word = severity === "critical" ? said("severity.critical") : severity === "warning" ? said("severity.warning") : null;
+    var severity = severityOf(limit);
+    var word = held ? (held.cap === null ? said("guard.hold") : said("cap.tag", FMT.percent(capDigits(held.cap), { tight: true }))) :
+      severity === "critical" ? said("severity.critical") : severity === "warning" ? said("severity.warning") : null;
     return word ? '<span class="nm-sev"' + lineAttrs(word) + ">" + esc(word.text) + "</span>" : "";
   }
 
@@ -2441,10 +2521,11 @@
     var pace = tLine("limit.pace.line", { used: fmtPct(pct), elapsed: p.elapsed === null ? "--" : fmtPct(p.elapsed * 100) });
     var pending = tLine("limit.forecast.more_readings");
     var starbase = starbaseLook() || overseerLook();       // a look that shows its severity word (.nm-sev) says it there
-    return '<section class="nm-card' + (opts.wide ? " wide" : "") + sevClass(limit) + '" data-limit="' + esc(limit.kind) + '"' +
-      (I18N.language !== "en" ? ' aria-label="' + esc(cardName(limitTag(limit, true).text, opts.meta, chip)) + '"' : "") + ">" +
+    var held = starbase ? heldOf(limit) : null;            // the usage guard holds on it: critical, and it says the cap
+    return '<section class="nm-card' + (opts.wide ? " wide" : "") + (held ? " is-crit" : sevClass(limit)) + '" data-limit="' + esc(limit.kind) + '"' +
+      (held ? ' data-held=""' : "") + (I18N.language !== "en" ? ' aria-label="' + esc(cardName(limitTag(limit, true).text, opts.meta, chip)) + '"' : "") + ">" +
       '<div class="nm-card-in">' +
-      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit) + '<span class="nm-meta-t"' + metaAttrs(opts.meta) + ">" +
+      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit, held) + '<span class="nm-meta-t"' + metaAttrs(opts.meta) + ">" +
       esc(lineText(opts.meta) || "") + "</span>" + (starbase ? "" : sevWord(sevClass(limit))) + "</div>" +
       '<div class="nm-row2"><div class="nm-big">' + pctHtml(fmtPct(pct)) + '</div><div class="nm-facts">' + facts.join("") + "</div></div>" +
       remainHTML(p) +
@@ -3914,12 +3995,14 @@
     }
     var hold = waiting ? ' data-pending=""' : "";
     var starbase = starbaseLook() || overseerLook();
+    var held = starbase ? heldOf(limit) : null;            // the usage guard holds on it, as on the Overview (limitCard)
     var body = '<div class="nm-big-row"><div class="nm-big">' + pctHtml(fmtPct(pct)) + '</div><div class="nm-verdict">' +
       (said.chip ? '<span class="nm-chip solid' + said.tone + '" data-tone="' + said.toneId + '"' + hold + lineLangAttr(said.chipLang) + ">" + esc(said.chip) + "</span>" : "") + "</div></div>" +
       '<p class="nm-story"' + hold + lineLangAttr(said.lang) + ">" + esc(said.text) + "</p>" +
       (elapsed === null ? "" : meterHTML(elapsed, pct)) + chart + limitFacts(limit, blk, kind, p, waiting);
-    return '<section class="nm-card span-6' + sevClass(limit) + '" data-limit="' + esc(limit.kind) + '" aria-label="' + esc(limitTag(limit, true).text) + '"><div class="nm-card-in">' +
-      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit) + '<span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) + "</span>" +
+    return '<section class="nm-card span-6' + (held ? " is-crit" : sevClass(limit)) + '" data-limit="' + esc(limit.kind) + '"' + (held ? ' data-held=""' : "") +
+      ' aria-label="' + esc(limitTag(limit, true).text) + '"><div class="nm-card-in">' +
+      '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(tag) + ">" + esc(tag.text) + "</span>" + starbaseSevWord(limit, held) + '<span class="nm-meta-t"' + lineAttrs(meta) + ">" + esc(meta.text) + "</span>" +
       (starbase ? "" : sevWord(sevClass(limit))) + "</div>" + body + "</div></section>";
   }
 
@@ -8374,8 +8457,10 @@
     } else if (!usage()) {
       slots.push({ limit: null, word: overseerWord("gauge.scoped_unnamed") });    // before the first reading: the row keeps its three places
     }
+    // a limit the usage guard holds on reads critical, as its card's cap plate and the widget's held row do (#128; DESIGN_NOTES
+    // 3.7: the plate, the lamp, the thumb and its gauge agree with the plates; heldOf is null while the readings are old)
     var reading = function (limit) {
-      return limit && !limit.placeholder && num(limit.percent) !== null ? severityOf(limit) : "normal";
+      return limit && !limit.placeholder && num(limit.percent) !== null ? (heldOf(limit) ? "critical" : severityOf(limit)) : "normal";
     };
     // each gauge: what changes in place (its severity, its needle's turn) and the rest of its markup, which is the row's shape
     var parts = slots.map(function (slot, i) {
@@ -9100,7 +9185,9 @@
       chartSizes: chartSizes, DAILY_SIZES: DAILY_SIZES, countdownWords: countdownWords, guardHeadState: guardHeadState,
       renderGuardMark: renderGuardMark,
       // Overseer's needles (#127)
-      overseerTurn: overseerTurn, overseerGauge: overseerGauge, watchOverseerRise: watchOverseerRise
+      overseerTurn: overseerTurn, overseerGauge: overseerGauge, watchOverseerRise: watchOverseerRise,
+      // a limit card the usage guard holds on (#128)
+      heldOf: heldOf
     };
     return;
   }

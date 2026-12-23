@@ -356,6 +356,26 @@ word while the link is live (Empire, Republic); with the link down those two sho
 lost link are two facts. Its strip marks a hold where its lamp is, in the alert colour. Without a reading (no sign-in,
 still loading) no surface shows the guard: it cannot act on nothing.
 
+**On the dashboard (#128).** While the guard holds, a limit card it holds on is drawn as that limit's row on the widget:
+critical whatever its severity, and named by the cap it reached. The page gets the guard's block with the state
+(`/api/state`'s `state.guard`, as Starbase's header mark does), not the widgets' view model, so `app.js`'s `heldOf` copies
+the widgets' rule: the guard holds; its over list names the limit (`session` and `weekly` by name, a scoped limit by the pair
+`agent/guard.py` names it with, never its name alone: `_over_key`'s last step, for a reading that is gone, cannot happen on
+the reading the state carries); the limit has a reading; and the readings are live or paused (old numbers raise no card, the
+page's own lost link included; paused ones do). A failed poll redraws the header alone, so a card held before the link went
+keeps its word, greyed, until the page draws again, within the minute. The cap is the over entry's, else the policy's for
+the limit's kind, else none, each a number above 0 as `_cap` takes it. A held card is `.is-crit` and carries `data-held`.
+In Starbase and Overseer its plate (`span.nm-sev`) says the widget's row word, `widget.<theme>.cap.tag` with the percent
+written with no space (CAP 95%), or the theme's HOLD where the guard names no cap, and Overseer's header counts a held limit
+as critical: its plate (the LINK lamp's colour, the thumb) and that limit's gauge, while the readings are live or paused.
+Overseer's LINK
+lamp on the page keeps its full brightness during a hold, where the widgets' lamps dim to half; #130 is to dim it too,
+reading the hold with `heldOf`, as the cards do. Nothing else of the card changes: its figure, chips and facts (the API's
+severity among them), the Overview's hazard band, Starbase's header mark, and no cap mark on its bars (the widgets' and
+hover cards' alone). `tests/test_webui.py` holds the page to the skins on every state a widget can be asked about
+(`tests/held_cards.py`, drawn by `tests/held_cards_checks.js`), and the two that only the page is told (its own lost link, a
+status the monitor never sends) to the card drawn with no guard block.
+
 Sign-in copy. `WidgetModel.stale_reason` says why the user must act (`expired`, `refused`, `no_login`), and
 `stale_message` is its neutral wording ("LOGIN EXPIRED - USE CLAUDE CODE", `widget.stale.*` in the model's language
 since #93). Each skin picks its copy by the reason,
@@ -1900,9 +1920,11 @@ it; the shared suites ask each of the four looks by name.
 `widget.starbase.*`, as the skin's `Words` picks them): the header's link word in `#uplink-text` (the page's lost link says
 the offline word; the health box and the status line keep their own words); a warned or critical limit card's severity
 word, `span.nm-sev` right after its title (Night City's screen-reader `.nm-sr.nm-sev` is not written there; the word is the
-card's own text, so the card's name does not repeat it); the percent sign of a limit card's figure and of the cache card's
-two as `.nm-big > small`, in the locale's order and spacing; and the usage guard from the state's guard block (no request of
-its own), `#screen[data-guard="armed|holding"]` and `span#guard-mark` after the data age, GUARD or HOLD and the time left
+card's own text, so the card's name does not repeat it), which on a card the usage guard holds on is the cap it reached, CAP
+95%, or HOLD, the card then critical whatever its severity (#128, "On the dashboard" above); the percent sign of a limit
+card's figure and of the cache card's two as `.nm-big > small`, in the locale's order and spacing; and the usage guard from
+the state's guard block (no request of its own), `#screen[data-guard="armed|holding"]` and `span#guard-mark` after the data
+age, GUARD or HOLD and the time left
 (`countdownWords`, the widgets' `format_countdown`), there only while the guard is on and there is a reading. In every look
 `#uplink` carries `data-status` (the seven states; lost is offline), which no shipped sheet reads. The daily chart takes its
 height and right gutter from `--chart-daily-h` and `--chart-daily-gutter` on `.nm-daily` (`chartSizes`, px; 132 and 68
@@ -1959,12 +1981,14 @@ the dashboard starts (see "Motion", Overseer); and the
 printed `span.nm-lbl[data-lbl=link|age]` before `#uplink` and `#data-age` (LINK, and DATA AGE, `page.overseer.age`), the
 age's screen then holding the age alone (`ageLine`). The LINK screen and the health box's LINK cell say the widget's
 status word (`OVERSEER_WORDS`, `widget.overseer.*`; the page's lost link is the offline word in both). `#screen` carries
-`data-plate` (none, warning, critical), the worst severity of every limit while the readings are live or paused, which
+`data-plate` (none, warning, critical), the worst severity of every limit while the readings are live or paused (a limit
+the usage guard holds on is critical there, and so is its gauge, #128), which
 lights the lamp in that plate's colour and lets the thumb stand beside LIVE only when every limit is normal; the lamp's
 shape follows `#uplink[data-status]` alone (a paused link is `is-down` too). A printed word that is one of the five
 `frame/dashboard/demo.css` measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries `data-ov-fade`, its one
 fainter letter, whatever the page's language, and no other word does: the sheet may hold no `:lang()` rule before its
-Outside English block. Limit cards take Starbase's severity plate (`span.nm-sev`, the widget's word) and the percent sign
+Outside English block. Limit cards take Starbase's severity plate (`span.nm-sev`, the widget's word; on a card the usage
+guard holds on, the cap it reached, `widget.overseer.cap.tag`, or HOLD: #128) and the percent sign
 as `.nm-big > small`; the colour keys carry the colours' names in full, as Nostromo's do. The look's leaving takes the
 header's parts and the plate away; the other sheets hide the classes. `tests/test_webui.py` holds the hooks by driving
 `renderChrome` (`webui_checks.js`, `overseerHooks`: its gauges' row makes its gauges from the markup it is given and counts

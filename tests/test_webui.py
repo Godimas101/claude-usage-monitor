@@ -2263,6 +2263,7 @@ APP_BARE_CASE_CALLS = {
     "name.toLowerCase() !== accent.toLowerCase()": "accentTitled: a colour's name against its id",
     "var label = fmt.toUpperCase();": "exportData: the export format's id (CSV, JSON)",
     "accent.slice(0, 3).toUpperCase()": "accentShort: an accent id's first letters (a name's: Night City's)",
+    'String(limit.label || "scoped").toLowerCase()': "guardOverOf (#128): a scoped limit's id, as agent/guard.py names it",
 }
 CASE_CALL = re.compile(r"\.to(?:Locale)?(?:Upper|Lower)Case\b")
 
@@ -2280,7 +2281,7 @@ def test_app_js_cases_text_through_the_formats_and_ids_alone_with_the_bare_calls
         allowed |= {m.start() + at for m in CASE_CALL.finditer(snippet)}
     stray = [code[max(0, i - 60):i + 14].strip().splitlines()[-1] for i in calls if i not in allowed]
     assert not stray, stray
-    assert len(calls) == len(allowed) == 6
+    assert len(calls) == len(allowed) == 7
 
 
 # ── V2 of #91's plan (D1): the page's formats are the widgets', for every format tag ──────────────────────────────
@@ -5344,15 +5345,16 @@ def starbase_key(variant: str, name: str) -> str:
 
 def test_starbases_words_on_the_page_are_the_widgets_as_its_skin_picks_them() -> None:
     """#66: app.js's STARBASE_WORDS holds, for each word the page says in Starbase (the link's seven states, the two
-    severities, the guard's three), the key the skin's Words picks in each variant: the variant's own where en.json has one,
-    else the shared one (the table's ""). Each key is a literal (the catalog check reads it), and every variant key of those
-    words that en.json has is in the table, so a word the catalog gains for a variant is not left unsaid on the page."""
+    severities, the cap a held card reached (#128), the guard's three), the key the skin's Words picks in each variant: the
+    variant's own where en.json has one, else the shared one (the table's ""). Each key is a literal (the catalog check reads
+    it), and every variant key of those words that en.json has is in the table, so a word the catalog gains for a variant is
+    not left unsaid on the page."""
     block = re.search(r"var STARBASE_WORDS = \{(.*?)\n  \};", APP_CODE, re.S).group(1)
     table = {name: {quoted or bare: key for quoted, bare, key in
                     re.findall(r'(?:"(\w*)"|(\w+)): function \([^)]*\) \{ return tLine\("([^"]+)"', body)}
              for name, body in re.findall(r'"([a-z_.]+)": \{(.*?)\n    \}', block, re.S)}
     names = [f"status.{code}" for code in ("live", "stale", "offline", "paused", "rate_limited", "no_credentials", "loading")] + [
-        "severity.warning", "severity.critical", "guard.mark", "guard.hold", "guard.hold_for"]
+        "severity.warning", "severity.critical", "cap.tag", "guard.mark", "guard.hold", "guard.hold_for"]
     assert list(table) == names
     assert re.search(r'var STARBASE_VARIANTS = \["federation", "empire", "republic", "dominion"\];', APP_CODE)
     for name, words in table.items():
@@ -5362,7 +5364,7 @@ def test_starbases_words_on_the_page_are_the_widgets_as_its_skin_picks_them() ->
         assert ("" in words) == any(variant not in words for variant in STARBASE_VARIANTS), name
         assert all(key in ENGLISH_CATALOG and isinstance(ENGLISH_CATALOG[key], str) for key in words.values()), name
     own = {key for key in ENGLISH_CATALOG if re.fullmatch(r"widget\.starbase\.(federation|empire|republic|dominion)\."
-                                                           r"(status\.\w+|severity\.\w+|guard\.(mark|hold|hold_for))", key)}
+                                                           r"(status\.\w+|severity\.\w+|cap\.tag|guard\.(mark|hold|hold_for))", key)}
     assert own == {key for words in table.values() for variant, key in words.items() if variant}
 
 
@@ -9881,7 +9883,8 @@ def test_overseers_words_on_the_page_are_the_catalogs() -> None:
     French, Spanish and Turkish; the age's screen holds the age alone in this look."""
     table = APP[APP.index("  var OVERSEER_WORDS = {"):APP.index("  function overseerWord(")]
     keys = re.findall(r'tLine\("([a-z0-9_.]+)"', table)
-    assert len(keys) == 16 and all(key in ENGLISH_CATALOG for key in keys)
+    assert len(keys) == 18 and all(key in ENGLISH_CATALOG for key in keys)
+    assert {"widget.overseer.cap.tag", "widget.overseer.guard.hold"} <= set(keys)          # #128: a held card's plate
     assert {key for key in keys if key.startswith("page.")} == {"page.overseer.brand", "page.overseer.age"}
     for key in ("page.overseer.brand", "page.overseer.age"):
         assert ENGLISH_CATALOG[f"_note.{key}"].startswith("Overseer's dashboard (#80)")
@@ -10442,6 +10445,226 @@ def test_overseers_fainter_letter_marks_only_the_measured_words(checks: dict[str
                              ("data-age", "--fade: 38.5px; --fade-w: 7.5px; --fade-ink: .88;"),
                              ("data-health", "--fade: 57px; --fade-w: 5.5px; --fade-ink: .88;"), ("sources", "--fade: 30px; --fade-w: 7px; --fade-ink: .86;")):
         assert f'[data-ov-fade="{fade_id}"] {{ {numbers}' in css, fade_id
+
+
+# ── A limit card the usage guard holds on (#128) ──────────────────────────────────────────────────────────────────
+# While the guard holds, a limit card it holds on is drawn as that limit's row on the widget: critical whatever its severity,
+# and named by the cap it reached (CAP 95%). tests/held_cards.py makes the states (the real agent/guard.py's verdict where the
+# guard could have said it; blocks made by hand where the page must read one as the widgets read it), tests/held_cards_checks.js
+# draws their limit cards with the real app.js in every look and page language, and the skins are asked here what the same
+# states' rows say.
+
+import contextlib  # noqa: E402
+from collections.abc import Iterator  # noqa: E402
+from unittest import mock  # noqa: E402
+
+import held_cards  # noqa: E402
+from usage_monitor.render.skins.overseer import words as overseer_words  # noqa: E402
+from usage_monitor.render.skins.starbase import common as starbase_common  # noqa: E402
+
+HELD_CHECKS_JS = Path(__file__).resolve().parent / "held_cards_checks.js"
+# The page languages: English, French, Spanish and Turkish with their catalogs, the pseudo-locale, and a French page whose
+# catalog has none of the words (English stands in, marked lang="en"). Each: (its language, the catalog the page has)
+HELD_LANGS = {"en": ("en", "en"), "fr": ("fr", "fr"), "es": ("es", "es"), "tr": ("tr", "tr"), "pseudo": (i18n.PSEUDO, "pseudo"),
+              "frNone": ("fr", "none")}
+PLATE_LOOKS = (*STARBASE_VARIANTS, "overseer")          # the looks whose limit card says its word on a plate (.nm-sev)
+HELD_LOOKS = (("nostromo", "nostromo", "amber"), ("night_city", "night_city", "blackwall"), ("gates", "gates", "blue-dark"),
+              *((variant, "starbase", variant) for variant in STARBASE_VARIANTS), ("overseer", "overseer", "pip"))
+HELD_CASES = {case.name: case for case in held_cards.cases()}
+
+
+@pytest.fixture(scope="module")
+def held_checks(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """What tests/held_cards_checks.js drew of tests/held_cards.py's cases, each serialised as /api/state sends it, in every look
+    and page language, each language in the locale a dev instance gives it (one node run for the module)."""
+    folder = tmp_path_factory.mktemp("held-cards")
+    given = {"now": held_cards.NOW.isoformat().replace("+00:00", "Z"),
+             "cases": [{"name": case.name, "state": server.to_jsonable(case.state), "page": case.page} for case in HELD_CASES.values()],
+             "langs": {name: {"locale": i18n.dev_locale(language).as_json(), "catalog": catalog}
+                       for name, (language, catalog) in HELD_LANGS.items()},
+             "looks": [list(look) for look in HELD_LOOKS], "pseudo": i18n.load_catalog(i18n.PSEUDO).own()}
+    cases = folder / "cases.json"
+    cases.write_text(json.dumps(given, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    run = subprocess.run([node_binary(), str(HELD_CHECKS_JS), str(WEBUI), str(cases)], capture_output=True, text=True, timeout=300,
+                         check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    return json.loads(run.stdout)
+
+
+@contextlib.contextmanager
+def widget_catalog(lang: str) -> Iterator[None]:
+    """The widgets' catalog for a page language. The French page with no catalog of its own is asked of a widget whose
+    catalog is English's (i18n.app_catalog patched, as tests/test_widget_words.py's catalogs fixture does), in French formats."""
+    if HELD_LANGS[lang][1] != "none":
+        yield
+        return
+    english, shipped = i18n.load_catalog(i18n.DEFAULT), i18n.app_catalog
+    with mock.patch.object(i18n, "app_catalog", lambda language: english if language == "fr" else shipped(language)):
+        yield
+
+
+def widget_says(case: str, look: str, lang: str) -> list[tuple[bool, str | None, str | None]]:
+    """What each row of a case's widget says in a look with a plate (a Starbase variant, Overseer) in a page language, in the
+    page's order (the session, the week, then every scoped limit as the reading lists them: show_scoped="always"): (whether
+    the guard holds on it, Reading.over; its word, Reading.word; "en" where that word is English on another language's page)."""
+    language = HELD_LANGS[lang][0]
+    with widget_catalog(lang):
+        model = widget_model.build_model(HELD_CASES[case].state, held_cards.NOW, show_scoped="always", locale=i18n.dev_locale(language))
+        rows = (overseer_words.read(model, "pip").view if look == "overseer" else starbase_common.read(model, look)).rows
+        return [(row.over, None if row.word is None else str(row.word),
+                 None if row.word is None or row.word.language == language else row.word.language) for row in rows]
+
+
+def row_of(card: dict[str, Any]) -> int | None:
+    """The widget row a page's limit card shows (widget_says' order): the session's, the week's, a scoped limit's by its place
+    (the Overview's one scoped card is the first); None for a card with no limit (waiting, or none to show)."""
+    key = card["key"]
+    if card["kind"] is None:
+        return None
+    if key.startswith("limit-scoped-"):
+        return 2 + int(key[len("limit-scoped-"):])
+    return {"limit-session": 0, "limit-weekly": 1, "limit-scoped": 2}[key]
+
+
+def drawn_cards(held_checks: dict[str, Any], looks: tuple[str, ...], *, asked: bool = False) -> Iterator[tuple[str, str, str, str, dict[str, Any]]]:
+    """(lang, look, case, page, card) of every limit card held_checks drew in ``looks``; asked: only the cases the widgets can
+    be asked about."""
+    for lang, by_look in held_checks["cards"].items():
+        for look in looks:
+            for case, pages in by_look[look].items():
+                if asked and not HELD_CASES[case].oracle:
+                    continue
+                for page, cards in pages.items():
+                    for card in cards:
+                        yield lang, look, case, page, card
+
+
+def held_words(held_checks: dict[str, Any], lang: str, look: str, case: str, part: str = "sev", page: str = "limits") -> list[str | None]:
+    """The words a page's limit cards say in a part of their title row (sev: the plate; cap: the shipped looks' cap)."""
+    return [unescape(card[part][0]) if card[part] else None for card in held_checks["cards"][lang][look][case][page]]
+
+
+@ui_only
+def test_a_held_limit_card_says_what_the_widgets_row_says(held_checks: dict[str, Any]) -> None:
+    """#128: in Starbase's four variants and in Overseer, a limit card on the Overview and on Limits is held (data-held) exactly
+    where the widget's row of the same state is (the skin's Reading.over: the guard holds and names the limit, by the pair
+    agent/guard.py names it with, never its name alone; the limit has a reading; the readings are live or paused). Its plate
+    (.nm-sev) says the row's word: the cap it reached as the row writes it (the over entry's cap, which beats the policy's; else
+    the policy's for the limit's own kind; its percent with no space: CAP 95%, SEUIL 95%), or HOLD where the guard names none,
+    and a cap the widgets refuse (true, "95", 0, -5) is none. A card that is not held says its severity's word as before. In
+    every page language, lang="en" only where English stands in: the French page with no catalog is asked of a widget whose
+    catalog is English's, in French formats. Every case the widgets can be asked about: the real guard's verdicts, the blocks
+    made by hand, the old and paused statuses."""
+    said: dict[tuple[str, str, str], list[tuple[bool, str | None, str | None]]] = {}
+    held = 0
+    for lang, look, case, page, card in drawn_cards(held_checks, PLATE_LOOKS, asked=True):
+        where = (lang, look, case, page, card["key"])
+        row = row_of(card)
+        if row is None:
+            assert not card["held"] and card["sev"] is None, where
+            continue
+        if (case, look, lang) not in said:
+            said[case, look, lang] = widget_says(case, look, lang)
+        over, word, mark = said[case, look, lang][row]
+        assert card["held"] == over, where
+        assert (card["sev"] and [unescape(card["sev"][0]), card["sev"][1]]) == ([word, mark] if word else None), (*where, card["sev"], word)
+        held += card["held"]
+    assert held > 1000
+    # what the rule must say, in words: the entry's cap; the policy's for each kind; none (HOLD), refused caps among them; a
+    # fraction; French's percent with no space; a scoped limit by its pair (Fable and the surface's, not Opus; Fable's, not the
+    # surface's of the same label)
+    assert held_words(held_checks, "en", "federation", "critical") == ["CAP 95%", None, None]
+    assert held_words(held_checks, "en", "empire", "entry-cap") == ["CAP 80%", None, None]
+    assert held_words(held_checks, "en", "overseer", "policy-caps") == ["CAP 90%", "CAP 85%", "CAP 70%"]
+    assert held_words(held_checks, "en", "dominion", "no-cap")[0] == "HOLD"
+    assert set(held_words(held_checks, "en", "republic", "bad-caps")) == {"HOLD"}
+    assert held_words(held_checks, "en", "federation", "bad-caps-policy")[:2] == ["CAP 90%", "CAP 85%"]
+    assert held_words(held_checks, "en", "federation", "fraction")[0] == "CAP 95.5%"
+    assert held_words(held_checks, "fr", "federation", "fraction")[0] == "SEUIL 95,5%"
+    assert held_words(held_checks, "fr", "federation", "critical")[0] == "SEUIL 95%"
+    assert held_words(held_checks, "tr", "overseer", "full") == ["EŞİK %100"] * 3
+    assert held_words(held_checks, "en", "federation", "scoped") == [None, None, "CAP 80%", None, "CAP 80%"]
+    assert held_words(held_checks, "en", "federation", "same-label") == [None, None, "CAP 80%", None]
+    assert held_checks["cards"]["frNone"]["federation"]["critical"]["limits"][0]["sev"] == ["CAP 95%", "en"]
+
+
+@ui_only
+def test_a_held_card_is_drawn_critical_whatever_its_severity(held_checks: dict[str, Any]) -> None:
+    """#128: a held card is .is-crit, never .is-warn, whatever its severity: a cap set at 10 % is as final to the user as the
+    API's critical (DESIGN_NOTES 2.8; Overseer's 3.8). So the held normal session (13 % at a cap of 10) and the held warning one
+    (78 % at 75), which were not critical before, are critical, on both pages, in every look that holds a card."""
+    held = 0
+    for lang, look, case, page, card in drawn_cards(held_checks, PLATE_LOOKS):
+        if card["held"]:
+            held += 1
+            assert "is-crit" in card["cls"] and "is-warn" not in card["cls"], (lang, look, case, page, card["key"])
+    assert held
+    for look in PLATE_LOOKS:
+        for case, before in (("normal", []), ("warning", ["is-warn"])):
+            for page in ("overview", "limits"):
+                session = held_checks["cards"]["en"][look][case][page][0]
+                assert session["held"] and [c for c in session["cls"] if c.startswith("is-")] == ["is-crit"], (look, case, page)
+                was = re.search(r'\sclass="([^"]*)"', session["bareOpen"]).group(1).split()
+                assert [c for c in was if c.startswith("is-")] == before, (look, case, page)
+
+
+@ui_only
+def test_every_other_state_of_a_limit_card_is_unchanged(held_checks: dict[str, Any]) -> None:
+    """#128: a card the guard does not hold is byte for byte the card of the same state with no guard block, in every page
+    language: where the guard is off or armed (an over list left in its block too), holds on another limit, names a scoped limit
+    by another's pair, lists a reading that is not a number, gives an over list that is not a list, or holds while the readings
+    are old (stale, offline, rate-limited, loading, no sign-in, a status the page does not know, the page's own lost link), and
+    with no reading at all. Paused raises its card. A held card changes its section's tag (.is-crit, data-held) and its title row
+    alone: its figure, chips, facts (the API's severity among them), pace and bars are as they were. heldOf is null with no state,
+    no reading, no limit, a placeholder or a limit with no number."""
+    held_in = set()
+    for lang, look, case, page, card in drawn_cards(held_checks, PLATE_LOOKS):
+        where = (lang, look, case, page, card["key"])
+        if not card["held"]:
+            assert card["same"], (*where, card.get("open"), card.get("head"))
+            continue
+        held_in.add(case)
+        assert card["bodySame"], where
+        assert re.sub(r' data-held=""| is-(?:crit|warn)', "", card["open"]) == re.sub(r" is-(?:crit|warn)", "", card["bareOpen"]), where
+    assert held_in == set(held_cards.HELD), sorted(held_in ^ set(held_cards.HELD))
+    assert held_checks["cards"]["en"]["federation"]["paused"]["overview"][0]["held"]
+    assert held_checks["heldOf"] == {"noState": None, "noReading": None, "noLimit": None, "placeholder": None, "noPercent": None,
+                                     "held": {"cap": 95}, "firstPoll": {"cap": 95}, "lost": None}
+
+
+@ui_only
+def test_the_shipped_looks_cards_ignore_the_guard(held_checks: dict[str, Any]) -> None:
+    """#128 (its first part, Starbase and Overseer): Nostromo's, Night City's and Gates' limit cards are byte for byte the
+    guard-free ones in every case and page language."""
+    for lang, look, case, page, card in drawn_cards(held_checks, SHIPPED_LOOKS):
+        assert card["same"] and not card["held"], (lang, look, case, page, card["key"])
+
+
+@ui_only
+def test_overseers_header_takes_a_hold_as_critical(checks: dict[str, Any]) -> None:
+    """#128 (DESIGN_NOTES 3.7: no lamp disagrees with another lamp or with the plates): in Overseer's header a limit the guard
+    holds on reads critical, as its card's cap plate does: #screen's data-plate (the LINK lamp's colour, the thumb) and that
+    limit's gauge, while the readings are live or paused, though the limit is normal (13 % at a cap of 10). Old readings show no
+    plate; armed, and a hold on a limit the reading does not have, change nothing."""
+    held = checks["overseerHooks"]["held"]
+    for name in ("live", "paused"):
+        assert (held[name][4], held[name][6]) == ("critical", ["critical", "", ""]), name
+    for name in ("stale", "lost"):
+        assert (held[name][4], held[name][6]) == (None, ["", "", ""]), name
+    for name in ("armed", "other"):
+        assert (held[name][4], held[name][6]) == ("none", ["", "", ""]), name
+
+
+HELD_KEYS = ("widget.starbase.cap.tag", "widget.starbase.guard.hold", "widget.overseer.cap.tag", "widget.overseer.guard.hold")
+
+
+def test_the_cap_words_notes_name_the_dashboard() -> None:
+    """#128: a held card says the widgets' own words (no new key), each drafted in French, Spanish and Turkish; their notes tell
+    a translator the dashboard shows them too, and where."""
+    for key in HELD_KEYS:
+        assert "dashboard" in ENGLISH_CATALOG[f"_note.{key}"] and "(#128)" in ENGLISH_CATALOG[f"_note.{key}"], key
+        for language in ("fr", "es", "tr"):
+            assert json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8")).get(key), (language, key)
 
 
 # ── Gates' case without gates.js (#101, b2) ───────────────────────────────────────────────────────────────────────

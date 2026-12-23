@@ -18,13 +18,16 @@
 //   PYTHON              the Python that runs the dev servers (default: python)
 //   --port <n>          the port each dev server takes, one at a time (default 0: any free port; one of your own where
 //                       other runs share the machine)
-//   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default
+//   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default; also overseer (#81) and Starbase's
+//                       federation, empire, republic and dominion (#128), which the records know not
 //   --langs a,b         en,pseudo,fr,es,tr by default: the languages the steps run in (the trial step has its own,
 //                       TRIAL_CASES)
 //   --sizes a,b         the windows, as WxH (default 1200x780,1060x640,720x480; the page is 16 x 39 px smaller, as in WebView2)
-//   --scenarios a,b     the dev server's scenarios the widths step shows (default normal,warning,critical,stale)
+//   --scenarios a,b     the dev server's scenarios the widths step shows (default normal,warning,critical,stale; guard: the
+//                       usage guard holding on the session, 96 % of a cap of 95)
 //   --routed a,b        the states the probe makes by answering the page itself (default status-offline,link-lost,
-//                       reports-failed,reports-stale; "none": none)
+//                       reports-failed,reports-stale; "none": none; #128's guard-held: the guard holding on every limit, each
+//                       at 100 % of a cap of 100 and of the API's normal severity)
 //   --scoped a,b        #118: the scoped limit card's states the widths step shows on Night City's Overview, and since
 //                       #117 Nostromo's (default scoped-warning,scoped-critical; "none": none)
 //   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift,words,layout by default
@@ -415,6 +418,12 @@ const LOOK = {
   'gates-light': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'light' }, caps: false },
   // #81: Overseer's Pip, for its boot in the words step (--looks overseer --steps words); the other steps' records know it not
   overseer: { settings: { theme_id: 'overseer', theme_variant: 'pip' }, caps: true },
+  // #128: Starbase's four variants, for the widths step's held limit cards (--looks federation,empire,republic,dominion
+  // --routed guard-held); the other steps' records know them not
+  federation: { settings: { theme_id: 'starbase', theme_variant: 'federation' }, caps: true },
+  empire: { settings: { theme_id: 'starbase', theme_variant: 'empire' }, caps: true },
+  republic: { settings: { theme_id: 'starbase', theme_variant: 'republic' }, caps: true },
+  dominion: { settings: { theme_id: 'starbase', theme_variant: 'dominion' }, caps: true },
 };
 
 // English's own overflows, as English draws them today, each with the owner's decision that keeps it (owner), as Chris made
@@ -710,6 +719,37 @@ const ROUTES = {
     route: async (page) => {
       await page.route('**/api/analytics/**', (r) => r.fulfill({ status: 503, contentType: 'application/json',
         body: JSON.stringify({ error: 'statistics are not available right now' }) }));
+    },
+  },
+  // #128: the usage guard holding on every limit, each at 100 % of a cap of 100 (the widest cap words: SEUIL 100%, EŞİK %100)
+  // and of the API's normal severity, so the hold alone raises its card; each over entry named as agent/guard.py names it,
+  // the hold resuming in 3 hours. Only the state is answered: Limits' story, chart, meter and facts are still the normal
+  // scenario's pacing report's (13 %)
+  'guard-held': {
+    route: async (page) => {
+      await page.route('**/api/state*', async (r) => {
+        try {
+          const res = await r.fetch();
+          if (res.status() !== 200) { return await r.fulfill({ response: res }); }
+          const body = await res.json();
+          const usage = body.state && body.state.usage;
+          if (usage) {
+            const over = usage.limits.map((l) => {
+              l.percent = 100;
+              l.severity = 'normal';
+              const label = l.kind === 'session' ? 'session' : l.kind === 'weekly_all' ? 'weekly'
+                : l.scope_model ? l.scope_model + ' weekly' : String(l.label || 'scoped').toLowerCase();
+              const name = l.kind === 'session' || l.kind === 'weekly_all' ? label : String(l.label || label);
+              return Object.assign({ name, label, percent: 100, cap: 100, resets_at: l.resets_at }, l.scope_model ? { model: l.scope_model } : {});
+            });
+            body.state.guard = { state: 'holding', over, resume_at: new Date(Date.parse(MOMENT) + 3 * 3600000).toISOString().replace('.000Z', 'Z'),
+              policy: { enabled: true, session_cap: 100, weekly_cap: 100, scoped_cap: 100, stagger_s: 120 } };
+          }
+          return await r.fulfill({ response: res, body: JSON.stringify(body), headers: Object.assign({}, res.headers(), { etag: '' }) });
+        } catch (e) {
+          return undefined;                         // the page closed while the answer was on its way
+        }
+      });
     },
   },
   'reports-stale': {

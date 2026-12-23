@@ -4500,6 +4500,22 @@ async function refreshStale() {
   R.worst.secondCritical = show(page, h, "live", NORMAL.concat([limit("weekly_scoped", 95, "critical", OPUS)]));
   R.worst.pausedSecondCritical = show(page, h, "paused", NORMAL.concat([limit("weekly_scoped", 95, "critical", OPUS)]));
   R.worst.none = show(page, h, "live", []);
+  // #128: a limit the usage guard holds on reads critical for the plate (the lamp's colour, the thumb) and its gauge, live and
+  // paused, as its card's cap plate does; no plate while the readings are old (stale, the page's lost link); armed and a hold
+  // on no limit shown change nothing. The session is normal (13 % at a cap of 10), the others too
+  const HELD_NORMAL = [limit("session", 13, "normal"), limit("weekly_all", 20, "normal"), limit("weekly_scoped", 6, "normal", FABLE)];
+  const guardBlock = (state, name) => ({ state, over: state === "holding" ? [{ name, label: name, percent: 13, cap: 10, resets_at: null }] : [],
+    resume_at: null, policy: { enabled: true, session_cap: 10 } });
+  const guarded = (code, state, name) => {
+    const P = page.api;
+    Object.assign(P.S, { data: null, stats: {}, settings: {}, linkOk: code === "lost" ? false : null });
+    P.S.data = { state: Object.assign(stateOf(code === "lost" ? "live" : code, usageOf(HELD_NORMAL)), { guard: guardBlock(state, name || "session") }),
+      model_names: {} };
+    P.renderChrome();
+    return read(h);
+  };
+  R.held = { live: guarded("live", "holding"), paused: guarded("paused", "holding"), stale: guarded("stale", "holding"),
+    lost: guarded("lost", "holding"), armed: guarded("live", "armed"), other: guarded("live", "holding", "OPUS WEEKLY") };
   // the fainter letter's marks in English: the brand's word, DATA AGE, the Fable gauge's caption, DATA HEALTH and SOURCES
   const marks = (pg, hh) => ({ made: hh.made.map((el) => [el.className, el.textContent, el.getAttribute("data-ov-fade")]),
     captions: [...hh.part(".nm-gap").innerHTML.matchAll(/<i[^>]*?(?: data-ov-fade="([^"]*)")?>([^<]*)<\/i>/g)].map((m) => [m[2], m[1] || ""]),

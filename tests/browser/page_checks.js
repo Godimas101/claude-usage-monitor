@@ -64,7 +64,8 @@
  *                      run's chips, sizes and status line where one shows (#58 on Settings, #114 in the banner)
  *   header()           the header bar's row at the window's width: {vw, sw, cw, refresh, ageShown, healthShown, link,
  *                      lines, inBar, cut, overlap}
- *   chips()            each chip in #main (.nm-chip, and .nm-pace > b where a look frames it as one): where its words' ink sits
+ *   chips()            each chip in #main (.nm-chip, .nm-pace > b where a look frames it as one, and since #128 a limit card's
+ *                      plate after its title, Starbase's and Overseer's .nm-sev): where its words' ink sits
  *                      against its box and whether the look draws a frame there, and how far the chip and its words run out
  *                      of its card, and how many lines its words take: [{at, text, top, bottom, h, framed, chip, lines,
  *                      out, wordsOut}]
@@ -654,19 +655,21 @@ function header() {
     overlap: right && words ? +(words - right.getBoundingClientRect().left).toFixed(1) : null };
 }
 
-/* Each chip in #main (.nm-chip, and .nm-pace > b where a look frames the verdict as a chip): where the ink of its words sits
- * against its border box, from the font's own metrics (a canvas's measureText at the chip's computed font), whether the look
- * draws a 1 px frame there (a border, or a ::before ring as Night City's), and how far the chip runs out of its card. */
+/* Each chip in #main (.nm-chip, and .nm-pace > b where a look frames the verdict as a chip; #128: a limit card's plate after
+ * its title, Starbase's and Overseer's .nm-sev, judged as a chip): where the ink of its words sits against its border box, from
+ * the font's own metrics (a canvas's measureText at the chip's computed font), whether the look draws a 1 px frame there (a
+ * border, or a ::before ring as Night City's), and how far the chip runs out of its card. */
 function chips() {
   var canvas = document.createElement("canvas");
   var ctx = canvas.getContext("2d");
   var out = [];
-  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-chip, #main .nm-pace > b"), function (el) {
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-chip, #main .nm-pace > b, #main .nm-card-t > .nm-sev:not(.nm-sr)"), function (el) {
     var cs = getComputedStyle(el);
     if (cs.display === "inline" || cs.display === "none" || !el.getClientRects().length || el.closest("[aria-hidden='true']")) { return; }
     var ring = getComputedStyle(el, "::before");
     var framed = parseFloat(cs.borderTopWidth) >= 1 || (ring.content !== "none" && ring.position === "absolute");
-    if (!framed && !el.classList.contains("nm-chip")) { return; }          // a verdict the look sets as plain words
+    var chip = el.classList.contains("nm-chip") || el.classList.contains("nm-sev");
+    if (!framed && !chip) { return; }          // a verdict the look sets as plain words
     for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
       if (getComputedStyle(n).display === "none" || getComputedStyle(n).visibility === "hidden") { return; }
     }
@@ -700,7 +703,7 @@ function chips() {
     out.push({ at: (host ? host.getAttribute("data-card") + " " : "") + el.tagName.toLowerCase() + (el.classList.length ? "." + el.classList[0] : ""),
       text: text.slice(0, 60),
       top: +(inkTop - box.top).toFixed(2), bottom: +(box.bottom - inkBottom).toFixed(2), h: +box.height.toFixed(2), framed: framed,
-      chip: el.classList.contains("nm-chip"), lines: tops.length,
+      chip: chip, lines: tops.length,
       out: c ? +Math.max(box.right - c.right, c.left - box.left, 0).toFixed(1) : 0,
       wordsOut: c ? +Math.max(right - c.right, c.left - left, 0).toFixed(1) : 0 });
   });
