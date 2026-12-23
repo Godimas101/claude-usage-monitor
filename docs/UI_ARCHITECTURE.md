@@ -913,10 +913,11 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   language's list to them). Stored in natural case: the boots take their capitals from CSS (`#boot-text`
   in `nostromo.css`; `.nc-b-log`, `.nc-b-rev`, `.nc-b-lab` and the granted plate and tag in `night_city.motion.css`).
   `app.js` publishes the words before it loads a theme script, `window.USAGE_MONITOR_WORDS` (`line(key)` gives `{text,
-  lang}` as `tLine` does, `product`, `page`); a theme script reads it as it reads `FX` and writes each word as text
-  (`textContent`), and without it a boot shows no words and still ends. A log line is label, leader and status: the page
-  adds dots to English's column (a label and its dots make 33 characters in `nostromo`, 32 in `night_city`), three at least,
-  and outside
+  lang}` as `tLine` does, `product`, `page`; since #81 also `english(key)`, the key's English as a line, and `version()`, the
+  monitor's version as the state gives it, `""` before the first state); a theme script reads it as it reads `FX` and writes
+  each word as text (`textContent`), and without it a boot shows no words and still ends. A log line is label, leader and
+  status: the page adds dots to English's column (a label and its dots make 33 characters in `nostromo`, 32 in `night_city`),
+  three at least, and outside
   English `nostromo` types its log in English's time at most (135 steps: `max(2, ceil(length / 135))` characters a step). Off
   English each word element carries `lang="en"` while English stands in (`nostromo`'s log is then one element a word, so its
   typer never types a span inside a word), the brand marks `lang="en" translate="no"` (#86: kept as written), `gates`' title
@@ -2802,8 +2803,9 @@ page head and the cards fade in together over 300 ms (`c0` and `step` 0), each b
 engine's `barMs` timing, the cells wiped as the decelerate curve passes them), a stacked bar grows from the left, and nothing
 moves after that; `total` is 400 for the heat maps' wipe. An arriving figure fades in over 150 ms. The hover is a held look
 on the screens only: a card's outline and its head's rule and tick step from `border_dim` to `border`, a tab's word to
-`text_bright`, in two steps over 120 ms; the grey metal (the case, the keys, the knob) has no motion rule (a key's face keeps
-frame.css's own `brightness(1.12)`).
+`text_bright` and its number one step up (to `text`, or to `text_bright` in the four colours where the two are one), in two
+steps over 120 ms; a page redrawn under a resting pointer (`fx-quiet`) shows the look with no transition; the grey metal (the
+case, the keys, the knob) has no motion rule (a key's face keeps frame.css's own `brightness(1.12)`).
 
 Its opening is the terminal hack (`OH` and `HACK` in `overseer.js`; `.ov-boot`, `.ov-b-*`, `.ov-h*` and `ovx-on`/`ovx-out`
 in the sheet): grey metal with one screen where the big screen is, measured on the page laid out under the curtain (the
@@ -2814,7 +2816,10 @@ the hand-over at 2150 ms, a 300 ms fade, gone at 2490 (and at 2990 whatever happ
 its one cursor never blinks. The words are the ten `page.overseer.boot.*` keys, stored in capitals and never cased; a list
 that breaks the puzzle's rules (`listFits`) gives way to English's, read through `USAGE_MONITOR_WORDS.english` and marked
 `lang="en"`. Where the app's window makes the screen shorter than the guide's smallest, its lines close up once, before
-anything shows, until every row fits. A click, Esc, Enter, Space or a resize skips to the fade. The screen's texture is
+anything shows, until every row fits, but never past the type's own block (the guessed word's inverse video): a screen too
+short for the 16 px type's lines takes the 12 px type first (`.is-small`), as a window 900 px wide or less does. On a switch to
+Overseer the hack waits for `overseer.css` (up to 600 ms) to measure the screen, and the entrance waits with it
+(`FX.boot.begin()`), so it plays under the hand-over. A click, Esc, Enter, Space or a resize skips to the fade. The screen's texture is
 `overseer.css`'s. `tests/fixtures/page_words_english_boots_added.json` holds its English (its words are new, so the boots
 record of #101 cannot), made by `tests/page_words.js --record-boots-added`.
 

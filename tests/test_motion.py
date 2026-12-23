@@ -15,8 +15,10 @@ tests/browser/hover_probe.js, and reduced motion under the pointer another, test
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
+import operator
 import os
 import re
 import shutil
@@ -28,7 +30,8 @@ from typing import Any
 import pytest
 
 import added_themes
-from usage_monitor import i18n, paths
+import css_cascade
+from usage_monitor import i18n, paths, themes
 
 WEBUI = paths.resource_dir() / "usage_monitor" / "webui"
 UI_TESTS = os.environ.get("USAGE_MONITOR_UI_TESTS") == "1"
@@ -694,6 +697,102 @@ def test_a_card_that_the_pointer_rests_on_keeps_its_look_when_the_page_is_redraw
         assert quiet, theme_id
 
 
+def ov_targets(variant: str = "pip", quiet: bool = False, hot: str | None = None) -> dict[str, tuple[list[css_cascade.Node], str | None, str]]:
+    """What Overseer's hover lights, as index.html and app.js lay the page out (#screen > .nm-content > the nav's menu, and
+    .nm-app > main#main > a card): {name: (its path from <html>, its pseudo-element, the property the hover changes)}. The
+    variant is on <html>; main#main is fx-quiet on a page redrawn under a resting pointer; hot puts the pointer on each target,
+    as the browser's :hover ("hover") or as motion.js's mark ("mark", data-fx-hot)."""
+    node = css_cascade.node
+
+    def target(spec: str) -> css_cascade.Node:
+        found = node(spec)
+        if hot == "hover":
+            found.states = ("hover",)
+        elif hot == "mark":
+            found.attrs["data-fx-hot"] = ""
+        return found
+
+    root = [css_cascade.Node("html", attrs={"data-theme": "overseer", "data-variant": variant}), node("body"),
+            node("div#screen.nm-screen"), node("div.nm-content")]
+    grid = root + [node("div.nm-app"), node("main#main.nm-main" + (".fx-quiet" if quiet else "")), node("div.nm-grid")]
+    card = grid + [target("section.nm-card")]
+    title = card + [node("div.nm-card-in"), node("div.nm-card-t")]
+    inner = grid + [node("section.nm-card"), node("div.nm-card-in")]
+    menu = root + [node("nav.nm-nav"), node("div.nm-menu")]
+    return {"card": (card, None, "border-color"), "its rule": (title, "::before", "background-color"),
+            "its tick": (title, "::after", "background-color"), "stat tile": (inner + [target("div.nm-stat")], None, "border-color"),
+            "button's frame": (inner + [target("button.nm-btn")], None, "border-color"),
+            "button's word": (inner + [target("button.nm-btn")], None, "color"), "tab's word": (menu + [target("a")], None, "color"),
+            "tab's number": (menu + [target("a"), node("i")], None, "color"),
+            "chosen tab's number": (menu + [target("a.on"), node("i")], None, "color")}
+
+
+def test_overseers_hover_steps_in_over_120_ms_and_a_quiet_page_keeps_the_look_without_it() -> None:
+    """#81 (the guide's 7 and 11.5; the shared guide's fx-quiet): every look the hover lights steps in over 120 ms in two steps,
+    as the widget's screens do (every transition of the motion sheet is that, or none), and on a page redrawn under a resting
+    pointer (main#main.fx-quiet) the card, its head's rule and tick, a stat tile and a button take none, so their look is there
+    at once; the tab row is not page content and keeps its steps. #81's review: the stat tiles' and the buttons' rule named
+    #main, whose id outweighed the quiet rule (1,2,1 against 0,4,1), so on a quiet page they still eased in."""
+    for rule in CSS["themes/overseer.motion.css"]:
+        for prop, value in declarations(rule.body):
+            if prop == "transition" and value != "none":
+                assert all(re.fullmatch(r"[a-z-]+ 120ms steps\(2, end\)", part) for part in split_selectors(value)), (rule.header, value)
+    sheet = css_cascade.Sheet(read("themes/overseer.motion.css"), {}, 1184, 741, {"hover": "hover"})
+    step = "{} 120ms steps(2, end)".format
+    awake = {"card": step("border-color"), "its rule": step("background-color"), "its tick": step("background-color"),
+             "stat tile": step("border-color") + ", " + step("color"), "button's frame": step("border-color") + ", " + step("color"),
+             "tab's word": step("color"), "tab's number": step("color")}
+    for quiet in (False, True):
+        for name, (path, pseudo, _) in ov_targets(quiet=quiet).items():
+            if name in awake:
+                want = "none" if quiet and not name.startswith("tab") else awake[name]
+                assert sheet.declared(path, len(path) - 1, pseudo).get("transition") == want, (name, quiet)
+
+
+OV_METAL = re.compile(r"\.os-|\.nm-(?:screen|app|bar|gap|gauge|uplink|alive|refresh|sw|phos|brand|lbl|kick|health)\b|#(?:data-age|uplink)\b")
+
+
+def luminance(colour: str) -> float:
+    """A #rrggbb colour's relative luminance (WCAG's); transparent is below black."""
+    if colour == "transparent":
+        return -1.0
+    found = re.fullmatch(r"#([0-9a-f]{6})", colour.strip().lower())
+    assert found, colour
+    rgb = [int(found.group(1)[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def test_overseers_hover_lights_the_screens_one_step_up_in_every_colour_and_never_the_metal() -> None:
+    """#81 (the guide's 7, 7.1 and 11.5): the hover lights a screen's lines and leaves the grey metal as it is. Every hover rule
+    of the motion sheet changes a colour (a border, a rule, a word) of a card, its head's rule and tick, a stat tile, a button
+    or a tab, never of the case, a key, the knob, a gauge, a printed word or the header's screens (REFRESH's and the colour
+    keys' faces keep the approved frame's own lightening, overseer.css). Asked of a cascade of overseer.css and the motion
+    sheet in each of the five colours, under the pointer (:hover) and under motion.js's mark (data-fx-hot), each of those looks
+    is brighter than at rest: a tab's number steps from text_dim to text, or to text_bright where the two are one colour (Boy,
+    Rocket, Hot Rod and Tesla), as the widget's words do; the chosen tab's number is text_bright and stays."""
+    hovered = [r for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and HOVER_HOOK.search(r.header)]
+    assert len(hovered) >= 7
+    for rule in hovered:
+        assert not OV_METAL.search(rule.header), rule.header
+        assert {prop for prop, _ in declarations(rule.body)} <= {"border-color", "background-color", "color"}, rule.header
+    theme = json.loads((paths.resource_dir() / "usage_monitor" / "themes" / "overseer.json").read_text(encoding="utf-8"))
+    css = read("themes/overseer.css") + "\n" + read("themes/overseer.motion.css")
+    assert [v["id"] for v in theme["variants"]] == ["pip", "boy", "rocket", "hotrod", "tesla"]
+    for variant in theme["variants"]:
+        tokens = {"--" + name.replace("_", "-"): colour for name, colour in variant["colors"].items()}
+        sheet = css_cascade.Sheet(css, tokens, 1184, 741, {"hover": "hover"})
+        for hot in ("hover", "mark"):
+            lit = ov_targets(variant["id"], hot=hot)
+            for name, (path, pseudo, prop) in ov_targets(variant["id"]).items():
+                before = sheet.value(path, prop, pseudo) or sheet.value(path, prop.replace("-color", ""), pseudo)
+                after = sheet.value(lit[name][0], prop, pseudo)
+                if name == "chosen tab's number":
+                    assert before == after == tokens["--text-bright"], (variant["id"], hot, before, after)
+                else:
+                    assert luminance(after) > luminance(before), (variant["id"], hot, name, before, after)
+
+
 def hover_targets() -> list[str]:
     """The selector list motion.js sets the hover marks on."""
     match = re.search(r'var HOVER_TARGETS = "([^"]+)";', read("motion.js"))
@@ -863,8 +962,13 @@ def test_the_overseer_hack_guesses_three_words_and_ends_on_code_accepted() -> No
     source = read("themes/overseer.js")
     code = strip_js_comments(source)
     assert "Math.random" not in code and "function hash(n)" in code and "FAILSAFE_MS = OH.removed + 500" in code
-    for key in ('"click"', '"Escape"', '"Enter"', '" "', '"resize"'):
-        assert key in code, key
+    # the skips, read where they are heard: a " " or a "click" elsewhere in the script (.split(" "), removeEventListener) says
+    # nothing about them
+    on_key = re.search(r"function onKey\(event\) \{(.*?)\n    \}", code, re.S)
+    assert on_key and set(re.findall(r'event\.key === ("[^"]*")', on_key.group(1))) == {'"Escape"', '"Enter"', '" "'}
+    for heard in ('ov.addEventListener("click", onSkip);', 'document.addEventListener("keydown", onKey);',
+                  'window.addEventListener("resize", onSkip);'):
+        assert heard in code, heard
     for key in OVERSEER_KEYS.values():
         assert f'word("{key}"' in code, key
     assert re.search(r'word\("page\.overseer\.boot\.in_place", \{ n: inPlace\(g, list\.code\), len: g\.length \}\)', code)
@@ -874,6 +978,13 @@ def test_the_overseer_hack_guesses_three_words_and_ends_on_code_accepted() -> No
     english = json.loads(read("i18n/en.json"))
     words = {w for key in OVERSEER_KEYS.values() for w in re.findall(r"[A-Z]{3,}", english[key])} - {"CLAUDE", "USAGE", "MONITOR"}
     assert words and not [w for w in words if re.search(rf"\b{w}\b", code)], "the script holds English words, not keys"
+    # nor in another case, in a string the page could show (one with a space or a capital: a key, a class name or a property
+    # name is none), as a stand-in "Code accepted" would be
+    said = {w.casefold() for key in OVERSEER_KEYS.values() for w in re.findall(r"[^\W\d_]{3,}", re.sub(r"\{\w+\}", "", english[key]))}
+    said -= {"claude", "usage", "monitor"}
+    shown = [s for s in js_strings(code) if not s.startswith("page.") and (" " in s or s != s.lower())]
+    found = [(s, w) for s in shown for w in said if re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", s.casefold())]
+    assert {"accepted", "code", "tries", "left"} <= said and not found, found
     assert english[OVERSEER_KEYS["accepted"]] == "CODE ACCEPTED"
     places = [sum(a == b for a, b in zip(guess, english[OVERSEER_KEYS["answer"]])) for guess in english[OVERSEER_KEYS["guesses"]].split()]
     assert places == [1, 4, 6]                                     # TOKENS 1/6, DIGITS 4/6, LIMITS the code
@@ -888,6 +999,146 @@ def test_the_overseer_hack_guesses_three_words_and_ends_on_code_accepted() -> No
     assert re.search(r"\.ov-h-w\.is-sel \{ background: var\(--text\); color: var\(--bg\); \}", css)
 
 
+OVERSEER_THEME = themes.get_theme("overseer")
+
+
+def overseer_page_css() -> str:
+    """Overseer's sheets as the page has them, in its order: the look's own, the shared motion sheet and its motion sheet (the
+    other looks' motion sheets are scoped to their own themes, so they never reach it)."""
+    return "\n".join(read(name) for name in ("themes/overseer.css", "motion.css", "themes/overseer.motion.css"))
+
+
+def ov_hack(variant: str = "pip", small: bool = False) -> dict[str, tuple[list[css_cascade.Node], str | None]]:
+    """The hack's overlay as overseer.js builds it in #screen: {part: (its path from <html>, its pseudo-element)}. The grey metal
+    (.ov-boot) holds the lip (.ov-b-lip), the screen (.ov-b-scr) and the text (.ov-h, .is-small when the screen took the small
+    type). A header line (.ov-h-ln) holds its words as typed spans, the name and the version in .ov-h-tb, the rights line,
+    ACCESS CODE REQUIRED and TRIES LEFT in plain ones, and the four boxes (.ov-h-tries i, a spent one .gone); a dump row
+    (.ov-h-row, .off until it shows) holds its address (.ov-h-a), its junk as text and a word (.ov-h-w, .is-sel while it is
+    guessed); the log (.ov-h-log) holds a line for each entry, CODE ACCEPTED's .ov-h-ok, and the input line (.ov-h-in) with
+    the cursor (.ov-cur, whose block is its ::before)."""
+    node = css_cascade.node
+    boot = [css_cascade.Node("html", attrs={"data-theme": "overseer", "data-variant": variant}), node("body"),
+            node("div#screen.nm-screen"), node("div.ov-boot.is-on")]
+    lip = boot + [node("div.ov-b-lip")]
+    screen = lip + [node("div.ov-b-scr")]
+    text = screen + [node("div.ov-h.is-small" if small else "div.ov-h")]
+    line = text + [node("div.ov-h-ln")]
+    dump = text + [node("div.ov-h-body")]
+    row = dump + [node("div.ov-h-col"), node("div.ov-h-row")]
+    log = dump + [node("div.ov-h-log")]
+    cursor = log + [node("div.ov-h-in"), node("span.ov-cur")]
+    parts = {"metal": boot, "lip": lip, "screen": screen, "text": text, "header line": line,
+             "name": line + [node("span.ov-h-tb"), node("span")], "rights": line + [node("span"), node("span")],
+             "box": line + [node("span.ov-h-tries"), node("i")], "spent box": line + [node("span.ov-h-tries"), node("i.gone")],
+             "dump": dump, "column": dump + [node("div.ov-h-col")], "row": row,
+             "row not shown": dump + [node("div.ov-h-col"), node("div.ov-h-row.off")], "address": row + [node("span.ov-h-a")],
+             "word": row + [node("span.ov-h-w")], "guessed word": row + [node("span.ov-h-w.is-sel")], "log": log,
+             "log line": log + [node("div")], "accepted": log + [node("div.ov-h-ok")], "input line": log + [node("div.ov-h-in")],
+             "cursor": cursor}
+    return {**{name: (path, None) for name, path in parts.items()}, "cursor's block": (cursor, "::before")}
+
+
+def inherited(sheet: css_cascade.Sheet, path: list[css_cascade.Node], prop: str) -> str | None:
+    """An inherited property (color) on the last node of path: the nearest declaration up the path, its var()s worked out on
+    the element that declares it, as a browser computes it."""
+    for i in range(len(path) - 1, -1, -1):
+        found = sheet.declared(path, i).get(prop)
+        if found is not None:
+            return " ".join(sheet.resolve(found, path, i).split())
+    return None
+
+
+def test_the_overseer_hack_wears_the_guides_colours_in_every_colour() -> None:
+    """#81 (the guide's 7.1, "Colour"): by token only, the same in all five colours. Asked of the page's sheets on the overlay
+    as overseer.js builds it, with each colour's tokens on the root: the metal is frame with its 1 px bevel, frame_hi above and
+    left and frame_lo below and right (overseer.json's chrome, overseer.css's greys); the lip is bezel; the screen is the
+    variant's plateau; the name and the version are text_bright; the rights line, ACCESS CODE REQUIRED, TRIES LEFT and the
+    boxes text; the addresses text_dim; the junk and the hidden words text; the word being guessed inverse video, a text ground
+    with bg letters; the log, the input line and the cursor text; CODE ACCEPTED text_bright. No rule of the hack is a colour's
+    own. Pip's addresses tell text_dim from text (in the other four the two are one, the guide's 2.3). #81's review: no test
+    held the table, so the metal in bezel with no bevel, the lip in frame, the name and the version, the addresses or CODE
+    ACCEPTED in the wrong token, and the cursor in text_bright all passed."""
+    chrome = OVERSEER_THEME.extras["chrome"]
+    hack = [r.header for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".ov-" in r.header]
+    assert hack and not [header for header in hack if "data-variant" in header]
+    css = overseer_page_css()
+    roles = {"name": "--text-bright", "rights": "--text", "header line": "--text", "row": "--text", "address": "--text-dim",
+             "word": "--text", "log line": "--text", "input line": "--text", "accepted": "--text-bright"}
+    assert [v.id for v in OVERSEER_THEME.variants] == ["pip", "boy", "rocket", "hotrod", "tesla"]
+    for variant in OVERSEER_THEME.variants:
+        tokens = themes.css_variables(OVERSEER_THEME, variant)
+        sheet = css_cascade.Sheet(css, tokens, 1184, 741)
+        part = {name: path for name, (path, _) in ov_hack(variant.id).items()}
+        assert sheet.value(part["metal"], "background") == chrome["frame"], variant.id
+        assert sheet.value(part["metal"], "box-shadow") == f"inset 1px 1px 0 {chrome['frame_hi']}, inset -1px -1px 0 {chrome['frame_lo']}"
+        assert sheet.value(part["lip"], "background") == chrome["bezel"], variant.id
+        assert sheet.value(part["screen"], "--ov-plateau") == tokens["--screen-plateau"], variant.id
+        assert sheet.value(part["screen"], "background").endswith(" padding-box, " + tokens["--screen-plateau"]), variant.id
+        for name, role in roles.items():
+            assert inherited(sheet, part[name], "color") == tokens[role], (variant.id, name, role)
+        assert sheet.value(part["box"], "background") == tokens["--text"], variant.id
+        guessed = (sheet.value(part["guessed word"], "background"), sheet.value(part["guessed word"], "color"))
+        assert guessed == (tokens["--text"], tokens["--bg"]), (variant.id, guessed)
+        assert sheet.value(part["cursor"], "background", "::before") == tokens["--text"], variant.id
+    pip = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
+    assert pip["--text-dim"] != pip["--text"] != pip["--text-bright"] and chrome["frame"] != chrome["bezel"]
+
+
+def test_the_overseer_hacks_screen_is_laid_out_as_the_guide_draws_it() -> None:
+    """#81 (the guide's 7.1, "Layout"; 4.2 and 4.7), asked of the page's sheets on the overlay as overseer.js builds it: the metal
+    covers the window (inset 0) with its 26 px corners; the lip is 3 px with 17 px outer corners, the screen 3 px in with 14 px
+    corners (overseer.js places the lip in px where the big screen is measured: the node test of the measured place holds
+    that); the screen wears every screen's texture (overseer.css's T3 rule, as a gauge's) with the dashboard's scan pitch,
+    overseer.json's 8 px. The text is Azeret Mono 500, tracked .02em, never cased, and nothing wraps: 16 px on 24 px
+    lines inset 14 and 18 px, and 12 px on 17 px lines inset 10 and 12 px in a window 900 px wide or less and on a screen too
+    short for the big type (.is-small). Every header line, dump row and log line is one line high and never shrinks; the two
+    columns and the log stand 2.5ch apart, the log takes the rest of the width and is aligned to the bottom, so only it moves.
+    Nothing reflows: a line or a row is laid out at the start and shown in place (.off hides it), a spent box is hidden, not
+    taken out (the four .62em x 1em, .5em apart), and the cursor takes no width (its .6em x 1em block is its ::before). #81's
+    review: only captures proved these, so 20 px lines, insets of 24 and 28 px, tracking of .2em, weight 700, a scan pitch of
+    3, an untextured screen, boxes 1.2em wide, a spent box taken out, a cursor that takes width and a top-aligned log all
+    passed. The node world's text box (overseerWorld) is sized by these numbers."""
+    tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
+    css = overseer_page_css()
+    sheets = {size: css_cascade.Sheet(css, tokens, *size) for size in ((1184, 741), (901, 741), (900, 741), (704, 441))}
+    wide = sheets[(1184, 741)]
+    part = ov_hack()
+
+    def own(sheet: css_cascade.Sheet, name: str, *props: str, small: bool = False) -> tuple[str | None, ...]:
+        path, pseudo = ov_hack(small=small)[name]
+        return tuple(sheet.value(path, prop, pseudo) for prop in props)
+
+    assert own(wide, "metal", "position", "inset", "border-radius", "overflow") == ("absolute", "0", "26px", "hidden")
+    assert own(wide, "lip", "position", "padding", "border-radius") == ("absolute", "3px", "17px")
+    assert own(wide, "screen", "position", "inset", "border-radius") == ("absolute", "3px", "14px")
+    gauge = part["metal"][0][:3] + [css_cascade.node("div.nm-content"), css_cascade.node("header.nm-bar"), css_cascade.node("b.nm-gauge")]
+    texture = wide.declared(part["screen"][0], len(part["screen"][0]) - 1).get("background")
+    assert texture and texture == wide.declared(gauge, len(gauge) - 1).get("background") and "var(--ov-p, 2)" in texture
+    assert wide.value(part["screen"][0], "--ov-p") == str(OVERSEER_THEME.extras["screen_texture"]["scan_pitch"]["dashboard"]) == "8"
+    big, little = ("500 16px/24px", "14px 18px", "24px"), ("500 12px/17px", "10px 12px", "17px")
+    for size, small, want in (((1184, 741), False, big), ((901, 741), False, big), ((900, 741), False, little),
+                              ((704, 441), False, little), ((1184, 741), True, little)):
+        sheet = sheets[size]
+        font, inset = own(sheet, "text", "font", "inset", small=small)
+        assert font.startswith(want[0] + ' "Azeret Mono"') and inset == want[1], (size, small, font, inset)
+        assert own(sheet, "text", "letter-spacing", "text-transform", "white-space", "overflow", "position", small=small) == (
+            ".02em", "none", "pre", "hidden", "absolute"), (size, small)
+        for name in ("header line", "row", "log line", "input line"):
+            assert own(sheet, name, "height", "flex", small=small) == (want[2], "none"), (size, small, name)
+    hidden = own(wide, "row not shown", "visibility", "display")
+    assert hidden[0] == "hidden" and hidden[1] != "none", hidden
+    assert own(wide, "dump", "display", "gap") == ("flex", "2.5ch")
+    assert own(wide, "column", "display", "flex-direction") == ("flex", "column")
+    assert own(wide, "log", "display", "flex-direction", "flex", "min-width", "justify-content", "overflow") == (
+        "flex", "column", "1", "0", "flex-end", "hidden")
+    assert own(wide, "box", "display", "width", "height", "margin-left") == ("inline-block", ".62em", "1em", ".5em")
+    assert own(wide, "spent box", "display", "visibility", "width") == ("inline-block", "hidden", ".62em")
+    assert own(wide, "cursor", "display", "position", "width") == ("inline-block", "relative", "0")
+    assert own(wide, "cursor's block", "content", "position", "left", "top", "width", "height") == (
+        '""', "absolute", "0", "0", ".6em", "1em")
+
+
+@ui_only
 def test_the_overseer_opening_plays_once_hands_over_and_can_be_skipped(engine: dict[str, Any]) -> None:
     """#81, on the small page with motion.js and overseer.js and the catalog's words, the clock moved a frame at a time: the
     overlay is up at once (aria-hidden, the curtain gone, the entrance parked), the screen in the mockup grid's place (the page
@@ -936,18 +1187,19 @@ def test_the_overseer_opening_plays_once_hands_over_and_can_be_skipped(engine: d
     assert b["seen"]["up"] is False and b["seen"]["curtainBefore"] == "overseer" and b["seen"]["curtain"] is None
 
 
+@ui_only
 def test_a_language_plays_its_own_hack_list_or_englishs_marked_as_english(engine: dict[str, Any]) -> None:
     """#81: on a French page whose list keeps the rules, the dump holds French's words, unmarked, and the code logs French's
     accepted line; a list that breaks them (a word longer than the rest, a word twice, words too long for their slots, the code
-    guessed first, a code that is no guess's last, the pseudo-locale's bracketed list) gives way to English's three, each
-    word in the dump and each guess in the log marked lang="en", while the labels stay the page's. The name and version are a
-    brand mark (lang="en" translate="no")."""
+    guessed first, a code that is no guess's last, a guess that is no word of the list, a word with a digit, one with a junk
+    symbol, the pseudo-locale's bracketed list) gives way to English's three, each word in the dump and each guess in the log
+    marked lang="en", while the labels stay the page's. The name and version are a brand mark (lang="en" translate="no")."""
     lists = engine["overseerBoot"]["lists"]
     french = json.loads(read("i18n/fr.json"))
     english = json.loads(read("i18n/en.json"))
     assert lists["french"]["words"] == [[w, None] for w in french[OVERSEER_KEYS["words"]].split(" ")]
     assert lists["french"]["log"][-2:] == [[">" + french[OVERSEER_KEYS["accepted"]], "ov-h-ok", None], [">", "ov-h-in", None]]
-    for name in ("long", "twice", "wide", "codeFirst", "notCode", "pseudo"):
+    for name in ("long", "twice", "wide", "codeFirst", "notCode", "notWord", "digit", "symbol", "pseudo"):
         assert lists[name]["words"] == [[w, "en"] for w in english[OVERSEER_KEYS["words"]].split(" ")], name
         assert lists[name]["log"][-3] == [">" + english[OVERSEER_KEYS["answer"]], "", "en"], name
         assert lists[name]["log"][-2] == [">" + french[OVERSEER_KEYS["accepted"]], "ov-h-ok", None], name
@@ -956,16 +1208,142 @@ def test_a_language_plays_its_own_hack_list_or_englishs_marked_as_english(engine
         assert found["head"][3] == [french[OVERSEER_KEYS["rights"]], None, None]
 
 
+@ui_only
 def test_every_languages_print_ends_by_the_first_guess(engine: dict[str, Any]) -> None:
     """#81 (the guide's 7.1, proposed and built): the header and the dump are printed, the input line shown, by 900 ms in every
     language, before the first guess: English's 81 steps of 3.5 ms end at 837.5 ms (shown on the first frame after it); a
-    header too long for that types with a shorter step, as Spanish's 99 steps do, so its print still ends by 900."""
+    header too long for that types with a shorter step, as Spanish's 99 steps do, so its print still ends by 900. The
+    pseudo-locale's 124 steps are the longest: their sum lands a hair past 900 in floating point (900.0000000000007), and the
+    input line is held to the first guess's start, so it still shows before its word turns inverse (English's list plays
+    there: the pseudo-locale's breaks the rules)."""
     ends = engine["overseerBoot"]["printEnd"]
-    assert set(ends) == {"en", "fr", "es", "tr"}
+    assert set(ends) == {*i18n.LANGUAGES, i18n.PSEUDO}
     for lang, end in ends.items():
         assert end["shown"] is not None and end["shown"] <= 900, (lang, end["shown"])
-        assert end["printed"] == end["head"] and end["sel"] in ([], ["MODELO"]), lang    # the whole header; Spanish's ends at 900, as its first guess starts
+        catalog = json.loads(read(f"i18n/{'en' if lang == i18n.PSEUDO else lang}.json"))
+        first = catalog[OVERSEER_KEYS["guesses"]].split(" ")[0]
+        assert end["printed"] == end["head"] and end["sel"] == ([] if end["shown"] < 900 else [first]), (lang, end["sel"])    # the whole header
     assert 838 <= ends["en"]["shown"] <= 840 and ends["es"]["shown"] > ends["en"]["shown"]
+    assert ends["es"]["shown"] == ends[i18n.PSEUDO]["shown"] == 900            # the squeezed prints end as the first guess starts
+
+
+@ui_only
+def test_every_language_logs_each_miss_with_its_letters_in_place_and_ends_on_its_code(engine: dict[str, Any]) -> None:
+    """#81's review: the counts are inPlace()'s in every language, not only English's (whose misses never match the code at
+    its first letter): each language's run logs each guess, then DENIED and its letters in place, worked out here from its own
+    list (French MODULE 5/6 against MODÈLE, Turkish SAYAÇ 1/5 against SINIR), or its accepted line for the code, last, with the
+    input line under it, and two boxes left. The pseudo-locale's labels are its own, its list English's."""
+    ends = engine["overseerBoot"]["printEnd"]
+    english = json.loads(read("i18n/en.json"))
+    for lang, end in ends.items():
+        labels = i18n.load_catalog(i18n.PSEUDO).own() if lang == i18n.PSEUDO else json.loads(read(f"i18n/{lang}.json"))
+        listed = english if lang == i18n.PSEUDO else labels
+        code = listed[OVERSEER_KEYS["answer"]]
+        want = []
+        for guess in listed[OVERSEER_KEYS["guesses"]].split(" "):
+            want.append(">" + guess)
+            if guess == code:
+                want.append(">" + labels[OVERSEER_KEYS["accepted"]])
+                continue
+            count = sum(a == b for a, b in zip(guess, code))
+            want += [">" + labels[OVERSEER_KEYS["denied"]],
+                     ">" + labels[OVERSEER_KEYS["in_place"]].replace("{n}", str(count)).replace("{len}", str(len(guess)))]
+        assert end["log"] == [*want, ">"] and end["boxes"] == 2, (lang, end["log"], want)
+    assert ">5/6 EN PLACE" in ends["fr"]["log"] and ">1/5 YERİNDE" in ends["tr"]["log"]           # a first letter in place
+
+
+@ui_only
+def test_a_short_big_screen_plays_the_eleven_row_dump(engine: dict[str, Any]) -> None:
+    """#81 (the guide's 7.1): where the big screen is under 560 px tall the dump has 11 rows, the least that shows every word
+    (each sits in a row under 11): the left column runs 0xC1A0 to 0xC218 and the right 0xC224 to 0xC29C, the right going on
+    from the left; every row is 12 characters of junk and its word; the input line shows one step after the last row (777.5 ms),
+    and the run ends on CODE ACCEPTED as at 16 rows. Played on the app's smallest page (704 x 441) with no layout: the mockup
+    grid's screen, 279 px tall."""
+    short = engine["overseerBoot"]["short"]
+    built, at = short["built"], short["at"]
+    english = json.loads(read("i18n/en.json"))
+    assert built["lip"] == ["18.00px", "84.00px", "668.00px", "279.00px"] and built["rows"] == 11
+    assert built["addresses"] == ["0xC1A0 ", "0xC218 ", "0xC224 ", "0xC29C "]
+    assert built["words"] == english[OVERSEER_KEYS["words"]].split(" ")                 # all eleven, in their slots
+    assert all(len(row) == 12 for row in built["dump"]) and built["dump"][1] == "!.{TOKENS&]="
+    assert at["766"]["shown"] == 11 and at["776"]["log"][-1] == [">", "ov-h-in off", None] and at["778"]["log"][-1] == [">", "ov-h-in", None]
+    assert [line[0] for line in at["1701"]["log"][-3:]] == [">LIMITS", ">CODE ACCEPTED", ">"] and at["1701"]["boxes"] == 2
+
+
+@ui_only
+def test_the_hacks_lines_close_only_as_far_as_its_type_and_a_short_screen_takes_the_small_type(engine: dict[str, Any]) -> None:
+    """#81's review: in a window shorter than the guide's smallest the screen's lines close up once, before anything shows,
+    until every line fits (fitLines), but never past the type's own block, which the guessed word's inverse video fills (19 px
+    at 16 px, 14 px at 12 px: Azeret Mono's ascent and descent): a screen too short for the big type's lines takes the small
+    type first (.is-small: 12 px on 17 px lines, inset 10 and 12 px, the 900 px rule's), as a wide, short window (1200 x 480)
+    once laid 16 px type on 15 px lines, each inverse word 2 px over its neighbours. On a laid-out page of each size (the big
+    screen 38 x 164 px less than the page, as Chromium measures it): the default window untouched; 1200 x 560 and 1200 x 541
+    close the big type's lines to 20 and 19 px; 1200 x 540 takes the small type, whose 17 px lines then fit; 1200 x 480
+    takes it and closes to 15 px, as the smallest window (720 x 480, already small) does."""
+    fit = engine["overseerBoot"]["fit"]
+    assert fit == {
+        "1184x741": {"rows": 16, "small": False, "hl": None, "size": "16px", "line": "24px", "room": 543},
+        "1184x521": {"rows": 11, "small": False, "hl": "20px", "size": "16px", "line": "20px", "room": 323},
+        "1184x502": {"rows": 11, "small": False, "hl": "19px", "size": "16px", "line": "19px", "room": 304},
+        "1184x501": {"rows": 11, "small": True, "hl": None, "size": "12px", "line": "17px", "room": 311},
+        "1184x441": {"rows": 11, "small": True, "hl": "15px", "size": "12px", "line": "15px", "room": 251},
+        "704x441": {"rows": 11, "small": False, "hl": "15px", "size": "12px", "line": "15px", "room": 251},
+    }, fit
+    for found in fit.values():                                    # every line fits, and holds its type's block
+        size, line = float(found["size"][:-2]), float(found["line"][:-2])
+        assert (5 + found["rows"]) * line <= found["room"] and line >= round(size * 1.2), found
+    sheet = CSS["themes/overseer.motion.css"]
+    narrow = [r.body for r in sheet if r.header == 'html[data-theme="overseer"] .ov-h' and r.ancestors == ("@media (max-width: 900px)",)]
+    short = [r.body for r in sheet if r.header == 'html[data-theme="overseer"] .ov-h.is-small' and not r.ancestors]
+    assert [" ".join(body.split()) for body in narrow + short] == ["--hf: 12px; --hl: 17px; inset: 10px 12px;"] * 2   # one small type
+    assert "var LINE_MIN_EM = 1.2;" in read("themes/overseer.js")
+
+
+@ui_only
+def test_the_hacks_screen_takes_the_big_screens_measured_place_and_has_16_rows_from_a_560_px_lip(engine: dict[str, Any]) -> None:
+    """#81 (the guide's 7.1, "Layout"): on a page laid out under the curtain the lip is the big screen's box (.nm-app) as
+    measured, in #screen's own coordinates (the overlay is #screen's child), so the one screen is where the dashboard's big
+    screen is, at any size of the window and wherever #screen sits in it; the dump has 16 rows where that box, its lip included,
+    is 560 px tall or more, and 11 below it. #81's review: no test laid out a lip of exactly 560 px or looked at the lip's
+    place, so 11 rows at 560 px and the lip's x and y swapped both passed."""
+    assert engine["overseerBoot"]["placed"] == {
+        "1184x741": {"lip": ["19.00px", "85.00px", "1146.00px", "577.00px"], "rows": 16},
+        "1184x724": {"lip": ["19.00px", "85.00px", "1146.00px", "560.00px"], "rows": 16},
+        "1184x723": {"lip": ["19.00px", "85.00px", "1146.00px", "559.00px"], "rows": 11},
+        "704x441": {"lip": ["19.00px", "85.00px", "666.00px", "277.00px"], "rows": 11},
+        "1184x741 at 6,4": {"lip": ["19.00px", "85.00px", "1146.00px", "577.00px"], "rows": 16},
+    }, engine["overseerBoot"]["placed"]
+    assert overseer_hack()["tallAt"] == 560
+
+
+@ui_only
+def test_a_theme_switched_to_overseer_keeps_the_entrance_for_the_hand_over_while_its_sheet_comes(engine: dict[str, Any]) -> None:
+    """#81's review: a switch to Overseer finds the page laid out by the last theme's sheet, so the hack waits for overseer.css
+    (50 ms at a time, 600 at most) to measure the screen where Overseer puts it. The entrance waits with it (FX.boot.begin()
+    before the wait): when the sheet comes in, app.js redraws the page and asks for its entrance, which once played at once,
+    before the overlay was up, and none was left for the hand-over. Here the sheet comes at 120 ms and the entrance is asked
+    for then: it parks, the overlay goes up at the next look, and the entrance plays under the fade at the hand-over, 2150 ms
+    after the overlay. A theme change or reduce motion during the wait ends it at once (the flag set for reduce motion
+    only), and no overlay ever goes up."""
+    w = engine["overseerBoot"]["waiting"]
+    assert w["start"]["curtain"] is None and not w["start"]["up"] and w["start"]["active"] is True and not w["start"]["run"]
+    assert not w["sheet"]["up"] and w["sheet"]["active"] is True and not w["sheet"]["run"]           # asked for, and parked
+    assert w["upAt"] is not None and 120 <= w["upAt"] <= 200 and w["up"]["up"] and not w["up"]["run"]
+    assert w["beforeHandover"]["up"] and not w["beforeHandover"]["leaving"] and not w["beforeHandover"]["run"]
+    assert w["handover"]["leaving"] and w["handover"]["run"] and w["handover"]["flag"] == "1" and w["handover"]["active"] is False
+    for how, flag in (("theme", None), ("reduced", "1")):
+        assert w[how]["at"]["active"] is False and w[how]["at"]["flag"] == flag and not w[how]["at"]["up"], how
+        assert not w[how]["later"]["up"] and w[how]["later"]["active"] is False, how
+
+
+@ui_only
+def test_the_overseer_failsafe_takes_the_overlay_away_when_the_hand_over_never_comes(engine: dict[str, Any]) -> None:
+    """#81 (the guide's 7.1): whatever happens, the overlay goes at 2990 ms (its removal and 500). With the hand-over's timer
+    lost, the overlay is still up at 2980 ms with the entrance parked, and by 3000 it is gone, the flag set and the entrance
+    played."""
+    f = engine["overseerBoot"]["failsafe"]
+    assert f["before"]["up"] and not f["before"]["leaving"] and f["before"]["active"] is True and not f["before"]["run"]
+    assert not f["after"]["up"] and f["after"]["flag"] == "1" and f["after"]["active"] is False and f["after"]["run"]
 
 
 @pytest.mark.parametrize("language", [*i18n.LANGUAGES, i18n.PSEUDO])
@@ -986,18 +1364,166 @@ def test_every_languages_hack_list_fits_the_dumps_slots(language: str) -> None:
 
 # ── Budgets and the stagger ───────────────────────────────────────────────────────
 
+TIME_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+
+def css_time_ms(text: str, env: dict[str, float]) -> float:
+    """A time of a motion sheet, in ms: a number in ms, calc(), min() and max(), and var() as env gives it, else its fallback."""
+    def var(found: re.Match[str]) -> str:
+        name, _, fallback = found.group(1).partition(",")
+        return str(env[name.strip()]) if name.strip() in env else fallback.strip()
+
+    expr = text
+    while "var(" in expr:
+        expr = re.sub(r"var\(([^()]*)\)", var, expr)
+    expr = re.sub(r"(\d+(?:\.\d+)?)ms\b", r"\1", expr)
+    expr = re.sub(r"(\d+(?:\.\d+)?)s\b", lambda m: str(float(m.group(1)) * 1000), expr).replace("calc(", "(")
+
+    def value(node: ast.AST) -> float:
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return float(node.value)
+        if isinstance(node, ast.BinOp) and type(node.op) in TIME_OPS:
+            return TIME_OPS[type(node.op)](value(node.left), value(node.right))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("min", "max") and not node.keywords:
+            return (min if node.func.id == "min" else max)(value(arg) for arg in node.args)
+        raise AssertionError(f"not a time in ms: {text!r}")
+
+    return value(ast.parse(expr, mode="eval").body)
+
+
+def animation_words(one: str) -> list[str]:
+    """One animation of a shorthand split at its spaces, a bracket's contents kept whole."""
+    words, depth, start = [], 0, 0
+    for i, ch in enumerate(one + " "):
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        if ch == " " and depth == 0:
+            words.append(one[start:i].strip())
+            start = i + 1
+    return [w for w in words if w]
+
+
+def is_a_time(word: str) -> bool:
+    return bool(re.fullmatch(r"[\d.]+m?s", word)) or word.startswith(("calc(", "min(", "max(", "var("))
+
+
+def animation_ends(shorthand: str, env: dict[str, float]) -> list[float]:
+    """When each animation of an animation shorthand ends, in ms: its delay (the second time) and its duration (the first)."""
+    ends = []
+    for one in split_selectors(shorthand):
+        times = [w for w in animation_words(one) if is_a_time(w)]
+        ends.append(sum(css_time_ms(t, env) for t in times[:2]))
+    return ends
+
+
+EASINGS = re.compile(r"linear|ease(?:-in|-out|-in-out)?|step-(?:start|end)|(?:steps|cubic-bezier|linear)\(.*\)")
+FILL_MODES = {"none", "forwards", "backwards", "both"}
+
+
+def animation_parts(shorthand: str | None) -> dict[str, str | None] | None:
+    """A shorthand of one animation as its parts: the keyframes' name, the duration, the easing, the delay and the fill mode,
+    each as written (None where it sets none); None for no animation."""
+    if shorthand is None:
+        return None
+    (one,) = split_selectors(shorthand)
+    words = animation_words(one)
+    times = [w for w in words if is_a_time(w)]
+    easing = [w for w in words if EASINGS.fullmatch(w)]
+    fill = [w for w in words if w in FILL_MODES]
+    name = [w for w in words if w not in times and w not in easing and w not in fill]
+    return {"name": " ".join(name) or None, "duration": times[0] if times else None, "easing": easing[0] if easing else None,
+            "delay": times[1] if len(times) > 1 else None, "fill": fill[0] if fill else None}
+
+
 def test_the_entrances_end_inside_their_budgets() -> None:
     assert re.search(r"total: 1240", read("themes/nostromo.js"))            # Nostromo: 1.2 s and the cursor's last beat
     assert re.search(r"total: 940", read("themes/night_city.js"))
     assert re.search(r"total: 940", read("themes/gates.js"))
     assert re.search(r"total: 1000", read("themes/starbase.js"))           # Starbase: Republic's 1.0 s; the other three end by 0.94 s
-    # Overseer (#81): the cards fade in together and the bars fill over 300 ms; a heat map's wipe ends by 400 ms
-    assert re.search(r"c0: 0, step: 0, total: 400, landMs: 400, barMs: 300,", read("themes/overseer.js"))
-    css = strip_css_comments(read("themes/overseer.motion.css"))
-    assert re.search(r"\.fx-run :is\(\.nm-head, \.nm-toolbar, \.nm-card\) \{ animation: ovx-in 300ms ease-out backwards; \}", css)
-    assert re.search(r"animation: ovx-grow 300ms ease-out var\(--fx-c0, 0ms\) backwards;", css)
-    assert "animation: ovx-wipe calc(var(--gk-l, 40) * 1ms) linear calc(var(--fx-c0, 0ms) + var(--gk-d, 0) * 1ms) backwards;" in css
-    assert re.search(r"var STAGGER_MAX = 8;", read("motion.js"))
+    stagger = int(re.search(r"var STAGGER_MAX = (\d+);", read("motion.js")).group(1))
+    assert stagger == 8
+    # Overseer (#81), measured from its sheet, not restated: every animation that hangs on the entrance (fx-run) ends by the
+    # director's total, the head's, the cards' and the bars' by 300 ms (the guide's 7: they fade in together and fill once over
+    # 300 ms; a heat map's wipe takes 4 ms a column and 400 at most); an arrival (fx-land) ends while its class is on, a
+    # figure's 150 ms fade (the guide's 7, "Numbers") inside overseer.js's LAND_MS, a bar's fill inside the director's landMs.
+    # A bar's lit cells start at --gk-d and take --gk-l, which the engine keeps to barMs together. What plays (a fade, a wipe and
+    # a growth from the left) is the next test's.
+    code = read("themes/overseer.js")
+    director = re.search(r"FX\.director\(\{(.*?)\n  \}\)", code, re.S).group(1)
+    cfg = {k: int(v) for k, v in re.findall(r"\b(c0|step|total|landMs|barMs): (\d+)", director)}
+    assert cfg == {"c0": 0, "step": 0, "total": 400, "landMs": 400, "barMs": 300}
+    land_ms = int(re.search(r"var LAND_MS = (\d+);", code).group(1))
+    measured = {"run": 0, "land": 0, "figure": 0}
+    for rule in CSS["themes/overseer.motion.css"]:
+        found = re.search(r"(?<![-\w])animation\s*:\s*([^;]+)", rule.body) if rule.is_style_rule else None
+        if not found or not re.search(r"\.fx-(?:run|land)\b", rule.header):
+            continue
+        env = {"--fx-i": stagger, "--fx-cn": 10 ** 6}
+        end = max(max(animation_ends(found.group(1), {**env, "--gk-d": d, "--gk-l": cfg["barMs"] - d})) for d in (0, cfg["barMs"]))
+        if ".fx-run" in rule.header:
+            measured["run"] += 1
+            assert end <= cfg["total"], (rule.header, end)
+            assert end <= 300 or ".mon-calendar" in rule.header, (rule.header, end)
+        if ".fx-land" in rule.header and ".nm-big" in rule.header:
+            measured["figure"] += 1
+            assert end == 150 and end <= land_ms, (rule.header, end, land_ms)
+        elif ".fx-land" in rule.header:
+            measured["land"] += 1
+            assert end <= cfg["landMs"], (rule.header, end)
+    assert measured == {"run": 4, "land": 3, "figure": 1}, measured
+
+
+def test_overseers_entrance_fades_the_head_and_the_cards_in_together_and_fills_the_bars_from_the_left() -> None:
+    """#81 (the guide's 7: "the bars fill once from the left, over 300 ms, and the cards fade in together over 300 ms"), asked of
+    the page's sheets on the page's own markup: under main.fx-run the page head, a toolbar and every card fade in (ovx-in, from
+    opacity 0) over 300 ms, ease-out, with no delay, so all together (the director's c0 and step are 0); a bar's lit cells
+    (.nm-cells and .nm-ratio, .on and .part) are wiped on from the left (ovx-wipe), linear, each cell at its share of the fill
+    (--gk-d and --gk-l, which the engine lays on its decelerate curve), and its unlit ones are left alone; a stacked bar's
+    segments grow from their left edge (ovx-grow, from scaleX(0); transform-origin 0 50% on their own box) over 300 ms,
+    ease-out. An arrival (.fx-land, on a page not entering) plays the same fills and fades a figure in over 150 ms; with no run
+    class nothing of the entrance plays. A heat map's one wipe has a test of its own (every theme's). #81's review: the budget
+    test's rewrite measured when each animation ends and no longer said what plays, so cards that did not fade in, a stacked
+    bar that faded in instead of growing and a bar wiped on an eased curve all passed."""
+    sheet = css_cascade.Sheet(overseer_page_css(), themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip")), 1184, 741)
+    node = css_cascade.node
+
+    def page(main: str) -> dict[str, list[css_cascade.Node]]:
+        top = [css_cascade.Node("html", attrs={"data-theme": "overseer", "data-variant": "pip"}), node("body"),
+               node("div#screen.nm-screen"), node("div.nm-content"), node("div.nm-app"), node(main)]
+        card = top + [node("div.nm-grid"), node("section.nm-card")]
+        inner = card + [node("div.nm-card-in")]
+        chart = inner + [node("div.nm-chart-host")]
+        return {"head": top + [node("div.nm-head")], "toolbar": top + [node("div.nm-grid"), node("div.nm-toolbar.wide")], "card": card,
+                "lit cell": inner + [node("div.nm-cells"), node("i.on")], "part cell": inner + [node("div.nm-cells"), node("i.part")],
+                "ratio's cell": inner + [node("div.nm-ratio"), node("i.on")], "unlit cell": inner + [node("div.nm-cells"), node("i")],
+                "segment": chart + [node("svg.mon-chart.mon-stack"), node("rect.mon-seg.mon-s-main")],
+                "arriving cell": inner + [node("div.nm-cells.fx-land"), node("i.on")],
+                "arriving segment": chart + [node("svg.mon-chart.mon-stack.fx-land"), node("rect.mon-seg.mon-s-main")],
+                "arriving figure": inner + [node("div.nm-big.fx-land")]}
+
+    def plays(path: list[css_cascade.Node]) -> dict[str, str | None] | None:
+        return animation_parts(sheet.declared(path, len(path) - 1).get("animation"))
+
+    fade = {"name": "ovx-in", "duration": "300ms", "easing": "ease-out", "delay": None, "fill": "backwards"}
+    grow = {"name": "ovx-grow", "duration": "300ms", "easing": "ease-out", "delay": "var(--fx-c0, 0ms)", "fill": "backwards"}
+    entering, still = page("main#main.nm-main.fx-run"), page("main#main.nm-main")
+    for name in ("head", "toolbar", "card"):
+        assert plays(entering[name]) == fade, (name, plays(entering[name]))
+    for found in (entering["lit cell"], entering["part cell"], entering["ratio's cell"], still["arriving cell"]):
+        wipe = plays(found)
+        assert wipe and (wipe["name"], wipe["easing"], wipe["fill"]) == ("ovx-wipe", "linear", "backwards"), wipe
+        assert "var(--gk-l, " in wipe["duration"] and "var(--gk-d, " in wipe["delay"], wipe
+    assert plays(entering["unlit cell"]) is None
+    for found in (entering["segment"], still["arriving segment"]):
+        assert plays(found) == grow, plays(found)
+        own = sheet.declared(found, len(found) - 1)
+        assert (own.get("transform-origin"), own.get("transform-box")) == ("0 50%", "fill-box"), own
+    assert plays(still["arriving figure"]) == dict(fade, duration="150ms")
+    for name in ("head", "toolbar", "card", "lit cell", "part cell", "ratio's cell", "segment"):
+        assert plays(still[name]) is None, name
+    keyframes = {r.header.split()[-1]: " ".join(r.body.split()) for r in CSS["themes/overseer.motion.css"]
+                 if r.header.startswith("@keyframes ovx-")}
+    assert keyframes["ovx-in"] == "from { opacity: 0; }" and keyframes["ovx-grow"] == "from { transform: scaleX(0); }"
+    assert keyframes["ovx-wipe"] == "from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); }"
 
 
 def test_the_loading_states_are_styled_by_every_theme_for_every_kind_of_slot() -> None:
@@ -1167,6 +1693,8 @@ class El {
   getBoundingClientRect() { return this.rect || { left: 0, top: 0, right: 0, bottom: 0 }; }
   get isConnected() { return !this.gone; }
   get offsetWidth() { return 100; }
+  // an element made in a world with a layout (overseerWorld's opts.layout) answers its height from it; else it has none
+  get clientHeight() { return this.world && this.world.boxHeight ? this.world.boxHeight(this) : undefined; }
 }
 
 /* One page-like world per scenario, with a manual clock, a manual requestAnimationFrame and manual timers. */
@@ -1557,6 +2085,18 @@ function director(w) {
     curtainWhenDue: world({ theme: "night_city" }).root.getAttribute("data-fx-boot"),
     curtainWhenReduced: world({ theme: "night_city", reducedPref: true }).root.getAttribute("data-fx-boot")
   };
+  // the engine's own failsafe (#81's Notes: keep both): a boot is due and no theme script ever takes the curtain, so the engine
+  // lifts it 3.5 s after the page loads, whatever happens
+  const lifted = {};
+  for (const id of ["nostromo", "night_city", "gates", "starbase", "overseer"]) {
+    const lone = world({ theme: id });
+    const up = lone.root.getAttribute("data-fx-boot");
+    lone.advance(3490);
+    const before = lone.root.getAttribute("data-fx-boot");
+    lone.advance(3510);
+    lifted[id] = { up, before, after: lone.root.getAttribute("data-fx-boot"), active: lone.FX.boot.active };
+  }
+  out.boots.lifted = lifted;
 }
 
 // the Starbase opening (#68): motion.js and starbase.js on the small page, the clock moved by hand
@@ -1636,12 +2176,53 @@ function starbaseWorld(opts) {
 // the Overseer opening (#81): motion.js and overseer.js on the small page with the catalog's words (a page's own list in its
 // language, English's beside it), the clock moved by hand; the page has no layout here, so the screen takes the mockup grid
 const EN = JSON.parse(fs.readFileSync(path.join(webui, "i18n", "en.json"), "utf8"));
+// the pseudo-locale's boot words, made by usage_monitor.i18n (no file of the page holds them): the test passes them in
+const PSEUDO_BOOT = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], "utf8")) : {};
 const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (m, k) => (values && k in values ? String(values[k]) : m));
+// opts.size: the page's size, [width, height] (the window less its frame), else the default window's. opts.layout: the page is
+// laid out, its big screen (.nm-app) where overseer.css puts it as Chromium measures it (19 px from the left, 85 from the top,
+// 38 px narrower and 164 shorter than the page), and the hack's text box as the motion sheet sizes it (inset 10 px with 12 px
+// type on 17 px lines in a page 900 px wide or less or with .is-small, else inset 14 px with 16 px type on 24 px lines; an
+// inline --hl over the lines; test_the_overseer_hacks_screen_is_laid_out_as_the_guide_draws_it holds the sheet to these).
+// opts.origin: where #screen sits in the window, [x, y] (else its top left corner). opts.switched: the theme was just switched
+// to (no curtain: that is a first load's). opts.unstyled: overseer.css is not in yet (no --ov-frame on the root) until the
+// scenario sets w.styled.
 function overseerWorld(opts) {
   opts = opts || {};
   const w = world(Object.assign({ theme: "overseer", screen: true }, opts));
+  if (opts.switched) {
+    w.root.removeAttribute("data-fx-boot");
+    w.timers = [];
+  }
   w.curtain = w.root.getAttribute("data-fx-boot");
   if (opts.seen) { w.store["ov-boot-session"] = "1"; }
+  const size = opts.size || [1184, 741];
+  if (opts.size) {
+    w.sandbox.innerWidth = size[0];
+    w.sandbox.innerHeight = size[1];
+  }
+  w.styled = !opts.unstyled;
+  const small = (box) => box.classList.contains("is-small") || size[0] <= 900;
+  const computed = w.sandbox.getComputedStyle;
+  w.sandbox.getComputedStyle = (el) => {
+    if (el === w.root) { return { getPropertyValue: (k) => (k === "--ov-frame" && w.styled ? "set" : "") }; }
+    if (opts.layout && el.classList && el.classList.contains("ov-h")) {
+      return { fontSize: small(el) ? "12px" : "16px", lineHeight: el.style.vars["--hl"] || (small(el) ? "17px" : "24px") };
+    }
+    return computed(el);
+  };
+  if (opts.layout) {
+    const app = new El("div");
+    const origin = opts.origin || [0, 0];
+    app.rect = { left: origin[0] + 19, top: origin[1] + 85, width: size[0] - 38, height: size[1] - 164 };
+    w.sandbox.document.getElementById("screen").rect = { left: origin[0], top: origin[1], width: size[0], height: size[1] };
+    w.sandbox.document.querySelector = (sel) => (sel === ".nm-app" ? app : null);
+    const make = w.sandbox.document.createElement;
+    w.sandbox.document.createElement = (t) => { const e = make(t); e.world = w; return e; };
+    // the text box: its screen is the lip less 3 px a side, the box the screen less its insets (.ov-h > .ov-b-scr > .ov-b-lip)
+    w.boxHeight = (el) => (el.classList.contains("ov-h") && el.parentNode && el.parentNode.parentNode ?
+      parseFloat(el.parentNode.parentNode.style.vars.height) - 6 - 2 * (small(el) ? 10 : 14) : undefined);
+  }
   const own = opts.own || {};
   const page = opts.page || "en";
   w.sandbox.USAGE_MONITOR_WORDS = {
@@ -1746,6 +2327,10 @@ function overseerWorld(opts) {
             "page.overseer.boot.answer": "STUVWXY", "page.overseer.boot.guesses": "ABCDEFG HIJKLMN STUVWXY" },
     codeFirst: { "page.overseer.boot.guesses": "MODÈLE MODULE MODÈLE" },
     notCode: { "page.overseer.boot.answer": "BUDGET" },
+    // each of these breaks one rule alone: a guess that is no word of the list; a word with a digit; one with a junk symbol
+    notWord: { "page.overseer.boot.guesses": "BUDGET MODULO MODÈLE" },
+    digit: { "page.overseer.boot.words": FR["page.overseer.boot.words"].replace("QUOTAS", "QUO7AS") },
+    symbol: { "page.overseer.boot.words": FR["page.overseer.boot.words"].replace("QUOTAS", "QUOT@S") },
     pseudo: { "page.overseer.boot.words": "[ŤŐĶĔŃŜ ßÛĎĞĔŤ one two]", "page.overseer.boot.answer": "[ĹÎМÎŤŜ]", "page.overseer.boot.guesses": "[ŤŐĶĔŃŜ]" }
   };
   for (const name of Object.keys(bad)) {
@@ -1756,13 +2341,18 @@ function overseerWorld(opts) {
     lists[name] = { words: w.find(ov, "ov-h-w").map((e) => [e.textContent, e.getAttribute("lang")]), log: w.state().log,
       head: w.find(ov, "ov-h-ln")[0].children.map((c) => [c.textContent, c.getAttribute("lang"), c.getAttribute("translate")]) };
   }
-  // every language's print ends by the first guess (900 ms): a header too long for English's 3.5 ms a step types faster
+  // every language's print ends by the first guess (900 ms): a header too long for English's 3.5 ms a step types faster (the
+  // pseudo-locale's longest: its labels are its own, its list English's); and the whole log each language's run leaves
   const printEnd = {};
-  for (const lang of ["en", "fr", "es", "tr"]) {
-    const CAT = JSON.parse(fs.readFileSync(path.join(webui, "i18n", lang + ".json"), "utf8"));
+  for (const lang of ["en", "fr", "es", "tr", "pseudo"]) {
     const mine = {};
-    Object.keys(CAT).filter((k) => k.indexOf("page.overseer.boot.") === 0).forEach((k) => { mine[k] = CAT[k]; });
-    const w = overseerWorld({ page: lang, own: lang === "en" ? {} : mine });
+    if (lang === "pseudo") {
+      Object.assign(mine, PSEUDO_BOOT);
+    } else if (lang !== "en") {
+      const CAT = JSON.parse(fs.readFileSync(path.join(webui, "i18n", lang + ".json"), "utf8"));
+      Object.keys(CAT).filter((k) => k.indexOf("page.overseer.boot.") === 0).forEach((k) => { mine[k] = CAT[k]; });
+    }
+    const w = overseerWorld({ page: lang, own: mine });
     w.hooks.start();
     let shown = null;
     for (let t = 600; t <= 900 && shown === null; t += 2) {
@@ -1771,13 +2361,102 @@ function overseerWorld(opts) {
       if (st.log && st.log[st.log.length - 1][1] === "ov-h-in") { shown = t; }
     }
     const st = w.state();
-    printEnd[lang] = { shown, printed: st.printed, head: st.head, sel: st.sel };
+    w.advance(2100);
+    const end = w.state();
+    printEnd[lang] = { shown, printed: st.printed, head: st.head, sel: st.sel, log: end.log.map((line) => line[0]), boxes: end.boxes };
   }
+  // a big screen under 560 px tall (#81's review): the app's smallest page with no layout, so the mockup grid's 279 px screen
+  const short = overseerWorld({ size: [704, 441] });
+  short.hooks.start();
+  const shortOv = short.overlay();
+  const shortRows = short.find(shortOv, "ov-h-row");
+  const shortBuilt = Object.assign(short.state(), {
+    lip: ["left", "top", "width", "height"].map((k) => shortOv.children[0].style.vars[k]), rows: shortRows.length / 2,
+    addresses: [shortRows[0], shortRows[10], shortRows[11], shortRows[21]].map((r) => r && r.children[0].textContent),
+    dump: shortRows.map((r) => r.textContent.slice(7)), words: short.find(shortOv, "ov-h-w").map((e) => e.textContent)
+  });
+  const shortAt = {};
+  for (const t of [766, 776, 778, 1701]) {
+    short.advance(t);
+    shortAt[t] = short.state();
+  }
+  // the text box on a laid-out page (#81's review): its lines close up only as far as the type's block, so a screen too short
+  // for the big type's lines takes the small type first
+  const fit = {};
+  for (const size of [[1184, 741], [1184, 521], [1184, 502], [1184, 501], [1184, 441], [704, 441]]) {
+    const w = overseerWorld({ size, layout: true });
+    w.hooks.start();
+    const ov = w.overlay();
+    const box = w.find(ov, "ov-h")[0];
+    const style = w.sandbox.getComputedStyle(box);
+    fit[size.join("x")] = { rows: w.find(ov, "ov-h-row").length / 2, small: box.classList.contains("is-small"),
+      hl: box.style.vars["--hl"] || null, size: style.fontSize, line: style.lineHeight, room: box.clientHeight };
+  }
+  // where the screen sits (#81's review): on a laid-out page the lip is the big screen's box (.nm-app) as measured, in #screen's
+  // own coordinates (once with #screen 6 px right and 4 px down in the window), and the dump has 16 rows from a lip 560 px tall
+  // (a 1184 x 724 page) and 11 below it (1184 x 723)
+  const placed = {};
+  for (const [size, origin] of [[[1184, 741]], [[1184, 724]], [[1184, 723]], [[704, 441]], [[1184, 741], [6, 4]]]) {
+    const w = overseerWorld({ size, layout: true, origin });
+    w.hooks.start();
+    const ov = w.overlay();
+    placed[size.join("x") + (origin ? " at " + origin.join(",") : "")] = {
+      lip: ["left", "top", "width", "height"].map((k) => ov.children[0].style.vars[k]), rows: w.find(ov, "ov-h-row").length / 2 };
+  }
+  // a theme just switched to (#81's review): the page is laid out by the last theme's sheet and overseer.css is on its way, so
+  // the hack waits for it; the sheet comes in at 120 ms, and app.js redraws the page and asks for its entrance at once
+  const switchedIn = (opts) => overseerWorld(Object.assign({ layout: true, unstyled: true, switched: true }, opts));
+  const running = (w) => Object.assign(w.state(), { run: w.main.classList.contains("fx-run") });
+  const sw = switchedIn();
+  sw.hooks.start();
+  const waiting = { start: running(sw) };
+  sw.advance(120);
+  sw.styled = true;
+  sw.hooks.enter(sw.main, "overview");
+  waiting.sheet = running(sw);
+  let upAt = null;
+  for (let t = 136; t <= 1000 && upAt === null; t += 16) {
+    sw.advance(t);
+    if (sw.overlay()) { upAt = sw.now; }
+  }
+  waiting.upAt = upAt;
+  waiting.up = running(sw);
+  sw.advance(upAt + 2140);
+  waiting.beforeHandover = running(sw);
+  sw.advance(upAt + 2160);
+  waiting.handover = running(sw);
+  for (const how of ["theme", "reduced"]) {                   // the wait ended by a theme change, or by reduce motion
+    const w = switchedIn();
+    w.hooks.start();
+    w.advance(70);
+    if (how === "theme") {
+      w.root.setAttribute("data-theme", "gates");
+      w.observers.forEach((o) => o.cb([]));
+    } else {
+      w.reducedPref = true;
+      w.mediaListeners.forEach((fn) => fn({ matches: true }));
+    }
+    const at = w.state();
+    w.styled = true;
+    w.advance(1000);
+    waiting[how] = { at, later: w.state() };
+  }
+  // the hand-over's timer lost (#81's review): the failsafe takes the overlay away at 2990 ms, sets the flag, and the entrance
+  // that waited plays
+  const lost = overseerWorld();
+  lost.hooks.start();
+  lost.timers = lost.timers.filter((x) => x.at !== 2150);
+  lost.hooks.enter(lost.main, "overview");
+  lost.advance(2980);
+  const failsafe = { before: running(lost) };
+  lost.advance(3000);
+  failsafe.after = running(lost);
   out.overseerBoot = {
     built, at, handover, beforeRemoved, removed, variantChange, skips, lists, printEnd,
     reducedMidPlay: reducedMidPlay.state(), reducedLeaving: reducedLeaving.state(), themeMidPlay: themeMidPlay.state(),
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
-    seen: Object.assign(seen.state(), { curtainBefore: seen.curtain })
+    seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
+    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe
   };
 }
 
@@ -2031,10 +2710,15 @@ def node_binary() -> str:
 
 @pytest.fixture(scope="module")
 def engine(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
-    """What running motion.js on the fake DOM found out (one node run for the module)."""
-    script = Path(tmp_path_factory.mktemp("motion")) / "motion_checks.js"
+    """What running motion.js on the fake DOM found out (one node run for the module). The pseudo-locale's Overseer boot words
+    go in a file beside the script: usage_monitor.i18n makes them, and no file of the page holds them."""
+    folder = Path(tmp_path_factory.mktemp("motion"))
+    script = folder / "motion_checks.js"
     script.write_text(MOTION_CHECKS_JS, encoding="utf-8")
-    run = subprocess.run([node_binary(), str(script), str(WEBUI)], capture_output=True, text=True, timeout=60,
+    pseudo = folder / "pseudo_boot.json"
+    pseudo.write_text(json.dumps({key: text for key, text in i18n.load_catalog(i18n.PSEUDO).own().items()
+                                  if key.startswith("page.overseer.boot.")}), encoding="utf-8")
+    run = subprocess.run([node_binary(), str(script), str(WEBUI), str(pseudo)], capture_output=True, text=True, timeout=60,
                          check=False, encoding="utf-8", creationflags=NO_WINDOW)
     assert run.returncode == 0, run.stderr[-800:]
     return json.loads(run.stdout)
@@ -2099,18 +2783,40 @@ def test_the_starbase_opening_needs_the_engine_and_plays_nothing_without_it(them
 
 
 @ui_only
-@ui_only
 def test_the_overseer_opening_needs_the_engine_and_plays_nothing_without_it(theme_scripts: dict[str, Any]) -> None:
     """#81: the hack hands the page over through FX.boot, so with no motion.js overseer.js puts no overlay in the window and
     keeps no flag, through start() run again and the theme leaving and coming back, and nothing throws."""
     assert theme_scripts["overseerNoEngine"] == {"overlays": 0, "flags": [], "observers": 1, "thrown": []}
 
 
+@ui_only
 @pytest.mark.parametrize("name", SCRIPTS)
 def test_the_motion_scripts_parse(name: str) -> None:
     run = subprocess.run([node_binary(), "--check", str(WEBUI / name)], capture_output=True, text=True, timeout=60,
                          check=False, creationflags=NO_WINDOW)
     assert run.returncode == 0, run.stderr[-400:]
+
+
+NODE_FIXTURES = {"engine", "theme_scripts", "boots_now", "boots_elsewhere"}       # each runs node over its script once
+
+
+def test_every_test_that_starts_node_is_gated_once() -> None:
+    """Every test here that starts node takes a fixture that runs it (NODE_FIXTURES) or calls node_binary() itself, and starts
+    a process, so the plain run skips it: ui_only (USAGE_MONITOR_UI_TESTS=1), as this module's docstring, AGENTS.md and
+    tests.yml's plain step have it; no test carries the mark twice. #81's build left three new scenario tests without it and
+    moved the parse test's onto the test it put above it."""
+    source = Path(__file__).read_text(encoding="utf-8")
+    starts, gates = set(), {}
+    for fn in ast.parse(source).body:
+        if not (isinstance(fn, ast.FunctionDef) and fn.name.startswith("test_")):
+            continue
+        gates[fn.name] = sum(isinstance(d, ast.Name) and d.id == "ui_only" for d in fn.decorator_list)
+        calls = {n.func.id for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        if {a.arg for a in fn.args.args} & NODE_FIXTURES or "node_binary" in calls:
+            starts.add(fn.name)
+    assert len(starts) >= 40 and "test_the_motion_scripts_parse" in starts, sorted(starts)
+    assert [name for name in sorted(starts) if gates[name] != 1] == []
+    assert [name for name, marks in gates.items() if marks > 1] == []
 
 
 @ui_only
@@ -2300,6 +3006,21 @@ def test_a_boot_plays_once_per_session_per_theme_and_never_under_reduced_motion(
     assert b["blocked"] == {"due": True, "threw": False}                # blocked storage: the boot plays again, nothing throws
     assert b["reduced"] is False
     assert b["curtainWhenDue"] == "night_city" and b["curtainWhenReduced"] is None
+
+
+@ui_only
+def test_the_curtain_lifts_by_itself_after_3_5_s_when_no_theme_script_takes_it(engine: dict[str, Any]) -> None:
+    """While a boot is due and its look's script has not taken over, html[data-fx-boot] hides the dashboard; if that script never
+    comes, the engine lifts the curtain 3.5 s after the page loads, whatever happens (docs/UI_ARCHITECTURE.md, "Boots"; #81's
+    Notes: keep both failsafes, the overlay's at 2990 ms and this one). For every look with a boot (BOOT_KEYS), with no theme
+    script: the curtain is up at load and still at 3490 ms, gone by 3510 ms, and no overlay is counted as up. #81's review:
+    nothing read the number, so a failsafe of 35 s passed (older than #81)."""
+    keys = re.search(r"var BOOT_KEYS = \{(.*?)\};", read("motion.js"), re.S)
+    assert keys
+    lifted = engine["boots"]["lifted"]
+    assert set(lifted) == set(re.findall(r'(\w+): "[\w-]+"', keys.group(1))), sorted(lifted)
+    for theme_id, found in lifted.items():
+        assert found == {"up": theme_id, "before": theme_id, "after": None, "active": False}, (theme_id, found)
 
 
 @ui_only

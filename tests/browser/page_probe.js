@@ -451,11 +451,16 @@ const sizeName = ([w, h]) => w + 'x' + h;
 // servers. The dev server's clock (its state, its invented history, every report) and the page's (Date) are both held there,
 // in UTC, so each run draws the same dates and English's known widths stay comparable.
 const MOMENT = '2026-10-21T16:12:00Z';
+// A version given (the sixth argument) is the one the dev server shows in place of the repo's VERSION file, as
+// tests/test_server.py's pin_record_version holds it: a record made at one version is read at it after a release's bump.
 const SERVE = [
   'import sys, threading',
   'from datetime import datetime',
   'from usage_monitor.ui import devserver',
   'scenario, lang, demo, moment, port = sys.argv[1:6]',
+  'version = sys.argv[6] if len(sys.argv) > 6 else ""',
+  'if version:',
+  '    devserver._app_version = lambda: version',
   'now = datetime.fromisoformat(moment.replace("Z", "+00:00"))',
   'server, settings = devserver.make_server(scenario, int(port), lang=lang, warm=True, clock=lambda: now, update_demo=demo or None)',
   'server.start()',
@@ -471,15 +476,16 @@ let serial = 0;
 /* A dev server (ui/devserver.py's make_server, on 127.0.0.1) for a scenario and a language, with or without its update
  * demo, its clock held at MOMENT. */
 // offer (#107): the languages it offers in place of the app's (USAGE_MONITOR_OFFER); 'en' for the English steps held to records
-// made while English was the only one, whose Settings has no Language row.
-function startServer(scenario, lang, demo, offer) {
+// made while English was the only one, whose Settings has no Language row. version (#81's review): the version it shows, else
+// the repo's.
+function startServer(scenario, lang, demo, offer, version) {
   return new Promise((resolve, reject) => {
     const data = path.join(DATA, 'server-' + (++serial));
     fs.mkdirSync(data, { recursive: true });
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
     delete env.USAGE_MONITOR_OFFER;                      // #115: a shell's dev offer would change Settings' Language row
     if (offer) { env.USAGE_MONITOR_OFFER = offer; }
-    const child = spawn(process.env.PYTHON || 'python', ['-c', SERVE, scenario, lang, demo || '', MOMENT, PORT], { cwd: REPO, env, windowsHide: true });
+    const child = spawn(process.env.PYTHON || 'python', ['-c', SERVE, scenario, lang, demo || '', MOMENT, PORT, version || ''], { cwd: REPO, env, windowsHide: true });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('dev server did not print its address: ' + buf)); }, 90000);
     child.stdout.on('data', (d) => {
@@ -4618,7 +4624,8 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
       if (STEPS.includes('words')) {                                     // #101
         const seen = {};
         for (const [scenario, demo] of [['normal', ''], ['warning', ''], ['critical', ''], ['update', 'ok']]) {
-          const server = await startServer(scenario === 'update' ? 'normal' : scenario, lang, demo);
+          // at the records' version (#81's review: Overseer's hack prints it), whatever VERSION says
+          const server = await startServer(scenario === 'update' ? 'normal' : scenario, lang, demo, '', INPUTS.state.version);
           try {
             for (const look of LOOKS) {
               if (scenario === 'normal') { for (const size of SIZES) { await bootView(browser, server, lang, look, size); } }

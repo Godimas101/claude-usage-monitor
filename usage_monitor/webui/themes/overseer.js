@@ -380,7 +380,9 @@
     input.appendChild(typed);
     log.appendChild(input);
     t += OH.rowStep;
-    at(t, function () { input.classList.remove("off"); input.appendChild(cur); });
+    /* never after the first guess starts: a squeezed header's steps add up in floating point, and the sum can land a hair
+     * past it (the pseudo-locale's 124 steps end at 900.0000000000007 ms) */
+    at(Math.min(t, OH.guess[0]), function () { input.classList.remove("off"); input.appendChild(cur); });
 
     // the guesses: the word in inverse video, typed, entered; a miss logs DENIED and its letters in place and spends a box
     var denied = word("page.overseer.boot.denied");
@@ -419,18 +421,35 @@
 
   /* The app's window is a little smaller than the demo's (WebView2's frame), so its big screen can be shorter than the guide's
    * smallest (318 px at 720 x 480): there the lines close up, once, before anything shows, until the five header lines and
-   * every row fit. */
+   * every row fit. A line never closes past the type's own block, which the guessed word's inverse video fills (Azeret Mono's
+   * ascent and descent: 19 px tall at 16 px, 14 px at 12 px; LINE_MIN_EM rounds to those): a screen too short for the big
+   * type's lines takes the small type first (.is-small, the 900 px rule's 12 px on 17 px lines), as the narrow window does,
+   * so a wide, short window does not lay one row's block over the next. */
+  var LINE_MIN_EM = 1.2;
+
   function fitLines(built) {
     if (!built.laidOut) {
       return;
     }
     try {
       var lines = 5 + built.rows;
-      var room = built.box.clientHeight;
-      var line = parseFloat(window.getComputedStyle(built.box).lineHeight);
-      if (room > 0 && line > 0 && lines * line > room) {
-        built.box.style.setProperty("--hl", Math.floor(room / lines) + "px");
+      var box = built.box;
+      var measure = function () {
+        var style = window.getComputedStyle(box);
+        return { room: box.clientHeight, line: parseFloat(style.lineHeight), size: parseFloat(style.fontSize) };
+      };
+      var m = measure();
+      if (!(m.room > 0 && m.line > 0) || lines * m.line <= m.room) {
+        return;
       }
+      if (Math.floor(m.room / lines) < Math.round(m.size * LINE_MIN_EM)) {
+        box.classList.add("is-small");
+        m = measure();
+        if (lines * m.line <= m.room) {
+          return;
+        }
+      }
+      box.style.setProperty("--hl", Math.floor(m.room / lines) + "px");
     } catch (e) {
       /* the type's own lines stand */
     }
@@ -560,24 +579,40 @@
       FX.boot.release();
       return;
     }
-    /* A page laid out by another theme's sheet (a theme just switched to): wait for overseer.css, a frame at a time, 600 ms
-     * at most, so the screen is measured where Overseer puts it. */
+    /* A page laid out by another theme's sheet (a theme just switched to): wait for overseer.css, 50 ms at a time and 600 ms
+     * at most, so the screen is measured where Overseer puts it. The entrance waits with it (FX.boot.begin(); a switch has no
+     * curtain to lift): the sheet coming in redraws the page and asks for its entrance, which would otherwise play before the
+     * overlay is up, and none would be left for the hand-over. A theme change or reduce motion ends the wait at once
+     * (bootAbort), and FX.boot.end() lets the entrance that waited play if it still may. */
     var waited = 0;
-    var go = function () {
-      if (ROOT.getAttribute("data-theme") !== THEME) {
-        FX.boot.release();
-        return;
+    var timer = 0;
+    var stopWait = function () {
+      window.clearTimeout(timer);
+      bootAbort = null;
+      if (ROOT.getAttribute("data-theme") === THEME && reducedMotion()) {
+        FX.boot.mark(THEME);                   // reduce motion: no opening, the flag set as at the start
       }
-      if (reducedMotion()) {
-        FX.boot.mark(THEME);
+      if (waited) {
+        FX.boot.end();
+      } else {
         FX.boot.release();
+      }
+    };
+    var go = function () {
+      if (ROOT.getAttribute("data-theme") !== THEME || reducedMotion()) {
+        stopWait();
         return;
       }
       if (!styled() && bigScreen(screen).laidOut && waited < 600) {
+        if (!waited) {
+          FX.boot.begin();
+          bootAbort = stopWait;
+        }
         waited += 50;
-        window.setTimeout(go, 50);
+        timer = window.setTimeout(go, 50);
         return;
       }
+      bootAbort = null;
       playBoot(screen, list);
     };
     go();

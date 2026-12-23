@@ -9145,6 +9145,31 @@ def test_the_words_judges_find_what_they_should() -> None:
     assert len(one_case_problems("fr", [{"page": "history", "settled": True, "case": dict(case, natural=[])}])) == 1
 
 
+def test_the_english_boots_are_read_at_the_records_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#81's review: Overseer's hack prints the dev server's version in its first line (its state's, read from the repo's
+    VERSION file), and its record holds the version of page_words.js' frozen inputs (page_words_inputs.json), so a release's
+    VERSION bump would fail its English in the real web view and in the headless stand-in with no English changed, as About
+    once did (#100's review). Both words tests pin the dev server's version at the inputs' before they make it, and the
+    stand-in's words step starts its dev servers at it (tests/browser/page_probe.js, whose server takes the version it is
+    given, or the repo's)."""
+    held = json.loads(PAGE_WORDS_INPUTS.read_text(encoding="utf-8"))["state"]["version"]
+    hack = json.loads(BOOTS_ADDED_RECORD.read_text(encoding="utf-8"))["boots"]["overseer"]["text"]
+    assert f"CLAUDE USAGE MONITOR V{held} " in hack
+    (tmp_path / "VERSION").write_text("9.9.9\n", encoding="utf-8")
+    monkeypatch.setattr(devserver.paths, "resource_dir", lambda: tmp_path)
+    assert devserver._app_version() == "9.9.9" and pin_record_version(monkeypatch) == held and devserver._app_version() == held
+    for test in (test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view,
+                 test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view):
+        source = inspect.getsource(test)
+        assert 0 <= source.index("pin_record_version(monkeypatch)") < source.index("held_server("), test.__name__
+    stand_in = (PAGE_CHECKS.parent / "page_probe.js").read_text(encoding="utf-8")
+    serve = re.search(r"^const SERVE = \[(.*?)\]\.join", stand_in, re.S | re.M).group(1)
+    assert "'version = sys.argv[6] if len(sys.argv) > 6 else \"\"'," in serve and "'    devserver._app_version = lambda: version'," in serve
+    assert serve.index("devserver._app_version = lambda: version") < serve.index("devserver.make_server(")
+    words = stand_in[stand_in.index("if (STEPS.includes('words')) {"):]
+    assert "startServer(scenario === 'update' ? 'normal' : scenario, lang, demo, '', INPUTS.state.version)" in words[:600]
+
+
 def test_the_words_tests_serve_the_catcher_and_the_test_words(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The copy the words tests serve runs catchBoot() (page_checks.js' own, as written) before the page's scripts, and a French
     page there has FRENCH_TEST_WORDS for night_city's chips, in French capitals in the words sheet (i18n.page_css)."""
@@ -9175,7 +9200,9 @@ def test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view(tmp
     each CSS word of tests/fixtures/css_words_english.json, read on its host (a warning card, a held chart: one made for the
     reading where the page has none) through its computed content and the pseudo-element's computed text-transform, draws the
     record's words; and nothing the words tests measure runs past its room (words_problems). Where Windows asks for reduced
-    motion no boot plays: the CSS words are judged, then the test skips (the boot not judged, boots_played)."""
+    motion no boot plays: the CSS words are judged, then the test skips (the boot not judged, boots_played). The dev server's
+    version is the records' (pin_record_version): Overseer's hack prints it."""
+    pin_record_version(monkeypatch)
     server, settings = held_server(tmp_path, monkeypatch, look, "en", scenario="critical", catch_boot=True, update_demo="ok")
     server.start()
     try:
@@ -9203,7 +9230,9 @@ def test_the_boots_and_css_words_overflow_nothing_in_the_real_web_view(tmp_path:
     its room, and on Overview, Limits and Settings in the critical scenario with a release on offer each CSS word drawn inside
     its room and its box, a chip and a plate on one line, outside English night_city's boot heading written long wrapping
     inside its room and a warning or critical Limits card's note on a line of its own (words_problems). Where Windows asks
-    for reduced motion no boot plays: the CSS words are judged, then the test skips (the boots not judged, boots_played)."""
+    for reduced motion no boot plays: the CSS words are judged, then the test skips (the boots not judged, boots_played). The
+    dev server's version is the records' (pin_record_version): in English the default window's boot is read as its record."""
+    pin_record_version(monkeypatch)
     server, settings = held_server(tmp_path, monkeypatch, look, lang, scenario="critical", catch_boot=True, update_demo="ok",
                                    words={"fr": FRENCH_TEST_WORDS})
     server.start()

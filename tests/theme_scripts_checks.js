@@ -32,11 +32,14 @@ const EN_CATALOG = (() => {
 })();
 
 // The theme scripts' words as app.js gives them (#101, window.USAGE_MONITOR_WORDS: tLine's { text, lang }, the product's name,
-// the page's language), from the English catalog. Every page here gets it, as in the app, unless a check says none (noWords).
+// the page's language; #81: a key's English as a line, and the monitor's version, "" before the first state), from the English
+// catalog. Every page here gets it, as in the app, unless a check says none (noWords).
 const WORDS = {
   line: (key) => (Object.prototype.hasOwnProperty.call(EN_CATALOG.fallback, key) ? { text: EN_CATALOG.fallback[key], lang: "en" } : { text: key, lang: "en" }),
   product: "Claude Usage Monitor",
   page: "en",
+  english: (key) => ({ text: Object.prototype.hasOwnProperty.call(EN_CATALOG.fallback, key) ? EN_CATALOG.fallback[key] : key, lang: "en" }),
+  version: () => "",
 };
 
 class El {

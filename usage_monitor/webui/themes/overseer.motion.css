@@ -55,7 +55,8 @@ html[data-theme="overseer"] .nm-card > .nm-card-in > .nm-card-t::before,
 html[data-theme="overseer"] .nm-card > .nm-card-in > .nm-card-t::after { transition: background-color 120ms steps(2, end); }
 html[data-theme="overseer"] .nm-menu a { transition: color 120ms steps(2, end); }
 html[data-theme="overseer"] .nm-menu a i { transition: color 120ms steps(2, end); }
-html[data-theme="overseer"] :is(.nm-stat, #main .nm-btn) { transition: border-color 120ms steps(2, end), color 120ms steps(2, end); }
+/* (classes only, no #main: the quiet rule below must outweigh these) */
+html[data-theme="overseer"] :is(.nm-stat, .nm-main .nm-btn) { transition: border-color 120ms steps(2, end), color 120ms steps(2, end); }
 html[data-theme="overseer"] .nm-main.fx-quiet :is(.nm-card, .nm-stat, .nm-btn),
 html[data-theme="overseer"] .nm-main.fx-quiet .nm-card > .nm-card-in > .nm-card-t::before,
 html[data-theme="overseer"] .nm-main.fx-quiet .nm-card > .nm-card-in > .nm-card-t::after { transition: none; }
@@ -66,6 +67,9 @@ html[data-theme="overseer"] .nm-main.fx-quiet .nm-card > .nm-card-in > .nm-card-
   html[data-theme="overseer"] .nm-card:is(:hover, [data-fx-hot]) > .nm-card-in > .nm-card-t::after { background-color: var(--border); }
   html[data-theme="overseer"] .nm-menu a:is(:hover, [data-fx-hot]) { color: var(--text-bright); }
   html[data-theme="overseer"] .nm-menu a:is(:hover, [data-fx-hot]) i { color: var(--text); }
+  /* (where text_dim and text are one colour, Boy, Rocket, Hot Rod and Tesla, the number steps on to text_bright, as the widget's
+     words do, so it brightens in every colour) */
+  html[data-theme="overseer"]:is([data-variant="boy"], [data-variant="rocket"], [data-variant="hotrod"], [data-variant="tesla"]) .nm-menu a:is(:hover, [data-fx-hot]) i,
   html[data-theme="overseer"] .nm-menu a.on:is(:hover, [data-fx-hot]) i { color: var(--text-bright); }
   html[data-theme="overseer"] .nm-stat:is(:hover, [data-fx-hot]) { border-color: var(--border-dim); }
   html[data-theme="overseer"] #main .nm-btn:not(.solid):not(:disabled):is(:hover, [data-fx-hot]) { border-color: var(--text); color: var(--text-bright); }
@@ -81,7 +85,8 @@ html[data-theme="overseer"] .ov-b-lip { position: absolute; padding: 3px; border
 /* the screen: its texture (the variant's plateau, T3, scan lines 8 px apart) is overseer.css's; it fades on over 200 ms */
 html[data-theme="overseer"] .ov-b-scr { position: absolute; inset: 3px; border-radius: 14px; --ov-p: 8; animation: ovx-on var(--ov-on) ease-out both; }
 /* the text: Azeret Mono 500 on one fixed grid of lines, 16 px on 24 px lines inset 14 and 18 px; 12 px on 17 px lines inset 10
-   and 12 px in a window 900 px wide or less. Stored in capitals, so never cased here; nothing wraps, nothing reflows. */
+   and 12 px in a window 900 px wide or less, and on a screen too short for the big type's lines (.is-small, overseer.js's
+   fitLines). Stored in capitals, so never cased here; nothing wraps, nothing reflows. */
 html[data-theme="overseer"] .ov-h { --hf: 16px; --hl: 24px; position: absolute; inset: 14px 18px; overflow: hidden;
   font: 500 var(--hf)/var(--hl) var(--ov-num); letter-spacing: .02em; color: var(--text); white-space: pre; text-transform: none; }
 html[data-theme="overseer"] :is(.ov-h-ln, .ov-h-row, .ov-h-log > div) { height: var(--hl); flex: none; }
@@ -100,6 +105,7 @@ html[data-theme="overseer"] .ov-h-tries i.gone { visibility: hidden; }
 /* one steady block cursor (.6em x 1em): it never blinks and is never hidden; it takes no width, so no line reflows */
 html[data-theme="overseer"] .ov-cur { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: -.14em; }
 html[data-theme="overseer"] .ov-cur::before { content: ""; position: absolute; left: 0; top: 0; width: .6em; height: 1em; background: var(--text); }
+html[data-theme="overseer"] .ov-h.is-small { --hf: 12px; --hl: 17px; inset: 10px 12px; }
 @media (max-width: 900px) {
   html[data-theme="overseer"] .ov-h { --hf: 12px; --hl: 17px; inset: 10px 12px; }
 }

@@ -9475,6 +9475,27 @@ def test_every_key_the_theme_scripts_and_the_words_sheet_read_is_in_english() ->
         theme_word_keys('word("page." + part)')
 
 
+def object_members(body: str) -> list[str]:
+    """The names a JavaScript object literal's body gives its own members (what nested braces hold left out)."""
+    flat = body
+    while re.search(r"\{[^{}]*\}", flat):
+        flat = re.sub(r"\{[^{}]*\}", "", flat)
+    return re.findall(r"(?:^|,)\s*([A-Za-z_]\w*)\s*:", flat)
+
+
+def test_the_theme_scripts_words_object_is_described_as_app_js_publishes_it() -> None:
+    """#81's review: window.USAGE_MONITOR_WORDS gained english(key) and version() for Overseer's opening, and the architecture
+    doc still gave it three members. The doc's sentence on it and the theme scripts' stand-in (tests/theme_scripts_checks.js)
+    name every member app.js gives it, so a script's author reads the object as it is."""
+    published = object_members(re.search(r"window\.USAGE_MONITOR_WORDS = \{(.*?)\n  \};", APP_CODE, re.S).group(1))
+    assert published == ["line", "product", "page", "english", "version"]
+    doc = (paths.resource_dir() / "docs" / "UI_ARCHITECTURE.md").read_text(encoding="utf-8")
+    said = " ".join(doc[doc.index("`window.USAGE_MONITOR_WORDS` ("):doc.index("); a theme script reads it")].split())
+    assert all(re.search(rf"`{name}\b", said) for name in published), said
+    stand_in = (Path(__file__).resolve().parent / "theme_scripts_checks.js").read_text(encoding="utf-8")
+    assert object_members(re.search(r"\nconst WORDS = \{(.*?)\n\};", stand_in, re.S).group(1)) == published
+
+
 # overseer's 10 boot keys (#81's boot, owner on #101, 2026-12-04): in en.json from #101 so the translations took them in one
 # pass. #81's boot reads every one, so the allowance of keys read by nothing (UNREAD_PAGE_KEYS) is empty.
 OVERSEER_BOOT_KEYS = tuple(f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "denied", "in_place",
@@ -9536,13 +9557,14 @@ BOOT_LITERALS_KEPT = {("gates", "ok"): "gates.js: a chip's tone id (data-tone), 
 
 
 def drawn_phrases() -> set[str]:
-    """The boots record's words as drawn and the CSS words record's words, each run with its spaces made single."""
+    """The boots record's words as drawn and the CSS words record's words, each run with its spaces made single. A line's
+    prompt mark goes, with its space or without (Night City's "> JACK-IN", Overseer's log ">CODE ACCEPTED")."""
     phrases = set()
     for boot in [*BOOTS_RECORD_101["boots"].values(), *BOOTS_ADDED_RECORD["boots"].values()]:
         for markup in (boot["markup"], boot.get("deco", {}).get("markup", "")):
             for text in re.findall(r">([^<]+)<", markup):
                 for line in unescape(text).split("\n"):
-                    for part in re.split(r"\s*\.{3,}\s*", re.sub(r"^>\s", "", line)):
+                    for part in re.split(r"\s*\.{3,}\s*", re.sub(r"^>\s?", "", line)):
                         part = " ".join(part.split())
                         if re.search(r"[A-Za-z]{2}", part) and part not in MATRIX_NOISE:
                             phrases.add(part)
@@ -9556,7 +9578,7 @@ def test_the_boots_take_their_words_from_the_catalog() -> None:
     (BOOT_LITERALS_KEPT, each with its reason)."""
     phrases = {phrase.casefold(): phrase for phrase in drawn_phrases()}
     assert {"getting your usage ready", "jacking in", "link established", "code matrix", "awaiting data"} <= set(phrases)
-    assert {"access code required", "tries left", "independent · unofficial", "tokens", "limits"} <= set(phrases)     # #81: Overseer's
+    assert {"access code required", "tries left", "independent · unofficial", "tokens", "limits", "code accepted", "denied"} <= set(phrases)     # #81: Overseer's
     left = []
     for theme_id, source in THEME_JS.items():
         for literal in js_literals(strip_comments(source)):
