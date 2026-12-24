@@ -1305,8 +1305,9 @@ def test_the_overseer_opening_draws_no_metal_and_moves_nothing_on_it() -> None:
 def test_the_overseer_curtain_is_the_dark_console_and_a_failed_sheet_keeps_the_shared_one() -> None:
     """#81 (round 3's A, Chris 2026-12-23: the curtain before the opening is the same dark console in CSS): while the opening is
     due and overseer.js has not taken over (html[data-fx-boot="overseer"]), the page shows its case, not motion.css's empty
-    window, once the case is in (#screen.ov-case-in: overseer.js sets it when the colour keys with their pictures and the fonts
-    are, test_the_curtain_and_the_opening_wait_for_the_keys_pictures; before that, #81's review saw the case shown while the
+    window, once the case is in (#screen.ov-case-in: overseer.js sets it when the colour keys, every picture of the case but the
+    access screen's collar and the fonts are, test_the_curtain_and_the_opening_wait_for_the_keys_pictures and
+    test_the_curtain_and_the_opening_wait_for_the_rest_of_the_cases_pictures; before that, #81's review saw the case shown while the
     page filled it in, its print, its gauges and its keys coming in one by one, so
     until then the shared curtain holds and hides the page): the case's parts in place (the header, the main screen's collar,
     the knob and the keys), the page and the readings not drawn (the tab row, the page, the gauges' faces, LINK's words), DATA
@@ -1782,7 +1783,8 @@ def test_the_overseer_opening_goes_up_only_once_its_case_is_in(engine: dict[str,
     screen's collar, the one part of the case no rule names before the overlay, was asked for only then and showed a bare hole
     first. So the overlay goes up once the case is in, looked at every 50 ms: the keys drawn and no font loading (caseIn), the
     keys' pictures decoded (keysIn, test_the_curtain_and_the_opening_wait_for_the_keys_pictures; this page's sheet names none),
-    and the collar's picture decoded (collarIn: asked for once, as soon as the sheet names it). Until the case is in the shared
+    and the rest of the case's (partsIn, test_the_curtain_and_the_opening_wait_for_the_rest_of_the_cases_pictures; none here
+    either), and the collar's picture decoded (collarIn: asked for once, as soon as the sheet names it). Until the case is in the shared
     curtain holds (no ov-case-in), so the page is never shown while it is being filled in; from then the curtain is the dark
     console; the overlay takes the mark away with the curtain. The entrance asked for while it waits parks (FX.boot.hold():
     the curtain stays up) and plays under the hand-over. Here the keys come at 80 ms, the fonts at 150 and the collar at 220,
@@ -1853,6 +1855,54 @@ def test_the_curtain_and_the_opening_wait_for_the_keys_pictures(engine: dict[str
     assert w["up"]["up"] and w["up"]["curtain"] is None and not w["up"]["run"]
     assert not w["noFaces"]["caseIn"] and not w["noFaces"]["up"] and w["noFaces"]["curtain"] == "overseer"
     assert w["faces"]["caseIn"] and not w["faces"]["up"] and w["faces"]["curtain"] == "overseer"
+    assert w["collarUpAt"] is not None and 160 < w["collarUpAt"] <= 240, w["collarUpAt"]
+    assert w["failedUpAt"] is not None and w["failedUpAt"] <= 80, w["failedUpAt"]
+
+
+OV_ROOT_PICTURE = re.compile(r'(--os-[\w-]+): url\("(/static/themes/overseer/parts/[\w-]+\.webp)"\);')
+
+
+def overseer_root_pictures() -> dict[str, str]:
+    """Every picture overseer.css names on :root, in its order: {name: its URL} (the block build_css.py writes from parts.json:
+    the case's parts, the keys' among them, and the access screen's collar)."""
+    roots = [r.body for r in css_rules(read("themes/overseer.css")) if r.header == ":root" and not r.ancestors]
+    return dict(OV_ROOT_PICTURE.findall("".join(roots)))
+
+
+def test_the_overseer_wait_asks_for_every_picture_of_the_case_the_sheet_names() -> None:
+    """#81's second recheck (N1): the wait decoded the keys' pictures and the collar, 19 of the case's 116, and trusted the rest
+    to come first. PARTS in overseer.js names every other picture the sheet names on :root, in the sheet's order, so the wait's
+    three lists, PARTS, the keys' (KEYS) and the collar, are the sheet's block, every name in one of them once: a part added to
+    parts.json without its name here, or a name the sheet does not set, fails. The curtain shows the case only with them in."""
+    script = read("themes/overseer.js")
+    listed = re.search(r"var PARTS = (\[[^\]]*\]);", script)
+    assert listed, "overseer.js lists none of the rest of the case's pictures for its wait"
+    parts = [f"--os-{part}" for part in json.loads(listed.group(1))]
+    every, keys = list(overseer_root_pictures()), overseer_root_key_pictures()
+    assert len(every) == 116 and len(keys) == 18 and len(set(parts)) == len(parts) == 97, (len(every), len(keys), len(parts))
+    assert parts == [name for name in every if name not in keys and name != "--os-access"], parts
+    assert 'var PART_PICTURES = PARTS.map(function (part) { return "--os-" + part; });' in script
+    assert "var partsIn = pictures(PART_PICTURES);" in script and "if (faced && parted && caseIn()) {" in script
+
+
+@ui_only
+def test_the_curtain_and_the_opening_wait_for_the_rest_of_the_cases_pictures(engine: dict[str, Any]) -> None:
+    """#81's second recheck (N1): the wait decoded the keys' pictures and the collar, 19 of the case's 116, and trusted the rest
+    (the plate, the case's edges, corners and screws, the screens' collars, the knob, the lamp, the wear) to come first, as the
+    sheet asks for them as soon as it applies, before the keys': held back 300 ms, the opening went up over a bare window and
+    the whole case filled in under it. Now every picture the sheet names on :root is asked for at the first look with the sheet
+    in, all at once and once only, and decoded in the same wait. Here the keys, the fonts, the keys' pictures and the collar are
+    in at 30 ms: at 296, the rest still on its way, nothing shows (no ov-case-in, the curtain up, no overlay); they come at 300
+    and the overlay goes up at the next look. With them in and the collar late, the curtain shows the case as soon as they are,
+    and the overlay goes up with the collar. A part that does not decode holds nothing."""
+    w = engine["overseerBoot"]["partWait"]
+    held = w["held"]
+    assert not held["up"] and not held["caseIn"] and held["curtain"] == "overseer" and held["active"] is True, held
+    every = overseer_root_pictures()
+    assert len(every) == 116 and sorted(w["asked"]) == sorted(every.values()) and w["asks"] == 116, w["asked"]
+    assert w["upAt"] is not None and 300 < w["upAt"] <= 370, w["upAt"]
+    assert w["up"]["up"] and w["up"]["curtain"] is None and not w["up"]["run"]
+    assert w["console"]["caseIn"] and not w["console"]["up"] and w["console"]["curtain"] == "overseer", w["console"]
     assert w["collarUpAt"] is not None and 160 < w["collarUpAt"] <= 240, w["collarUpAt"]
     assert w["failedUpAt"] is not None and w["failedUpAt"] <= 80, w["failedUpAt"]
 
@@ -2959,13 +3009,18 @@ const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (m, k) => (val
 // w.fontsIn() its loads done (its loadingdone heard); opts.collar, the access screen's collar named by the sheet (--os-access) and
 // an Image to decode it, w.collarIn(true) decoded, w.collarIn(false) failed (w.pictures: each picture asked for); opts.keyPictures
 // (#81's recheck), every key's pictures named on :root as overseer.css names them (KEY_URLS) and an Image to decode them,
-// w.facesIn(true) decoded, w.facesIn(false) failed. A picture settled stays so for any asked for later.
+// w.facesIn(true) decoded, w.facesIn(false) failed; opts.parts (#81's second recheck), the rest of the case's pictures named
+// there (PART_URLS: all but the keys' and the collar), w.partsIn(true) decoded, w.partsIn(false) failed. A picture settled stays
+// so for any asked for later.
 const ACCESS = 'url("/static/themes/overseer/parts/access.webp")';
 const KEY_URLS = {};
+const PART_URLS = {};
 {
-  const declared = /(--os-key-[\w-]+):\s*(url\("[^"]+"\))/g;
+  const declared = /(--os-[\w-]+):\s*(url\("[^"]+"\))/g;
   const sheet = fs.readFileSync(path.join(webui, "themes", "overseer.css"), "utf8");
-  for (let m = declared.exec(sheet); m; m = declared.exec(sheet)) { KEY_URLS[m[1]] = m[2]; }
+  for (let m = declared.exec(sheet); m; m = declared.exec(sheet)) {
+    if (m[1].startsWith("--os-key-")) { KEY_URLS[m[1]] = m[2]; } else if (m[1] !== "--os-access") { PART_URLS[m[1]] = m[2]; }
+  }
 }
 function overseerWorld(opts) {
   opts = opts || {};
@@ -2991,7 +3046,7 @@ function overseerWorld(opts) {
   w.sandbox.getComputedStyle = (el) => {
     if (el === w.root) {
       return { getPropertyValue: (k) => (k === "--ov-frame" && w.styled ? "set" : k === "--os-access" && opts.collar && w.styled ? ACCESS :
-        k in KEY_URLS && opts.keyPictures && w.styled ? KEY_URLS[k] : "") };
+        k in KEY_URLS && opts.keyPictures && w.styled ? KEY_URLS[k] : k in PART_URLS && opts.parts && w.styled ? PART_URLS[k] : "") };
     }
     if (opts.layout && el.classList && el.classList.contains("ov-h")) {
       return { fontSize: small(el) ? "12px" : "16px", lineHeight: el.style.vars["--hl"] || (small(el) ? "17px" : "24px") };
@@ -3018,7 +3073,7 @@ function overseerWorld(opts) {
     w.sandbox.document.fonts = w.fonts;
     w.fontsIn = () => { w.fonts.status = "loaded"; (heard.loadingdone || []).slice().forEach((fn) => fn({ type: "loadingdone" })); };
   }
-  if (opts.collar || opts.keyPictures) {
+  if (opts.collar || opts.keyPictures || opts.parts) {
     w.pictures = [];
     const settled = [];                                      // [which, ok], the last settled first
     const outcome = (src) => { const s = settled.filter(([which]) => which.test(src))[0]; return s ? s[1] : undefined; };
@@ -3035,6 +3090,7 @@ function overseerWorld(opts) {
     };
     w.collarIn = (ok) => settle(/\/access\.webp$/, ok);
     w.facesIn = (ok) => settle(/\/key-[\w-]+\.webp$/, ok);
+    w.partsIn = (ok) => settle(/\/parts\/(?!key-|access\.)[\w-]+\.webp$/, ok);
   }
   if (opts.layout) {
     const [W, H] = size;
@@ -3419,6 +3475,40 @@ function overseerWorld(opts) {
   brokenFaces.advance(30);
   brokenFaces.facesIn(false);
   keyWait.failedUpAt = until(brokenFaces, 46, 400);
+  // the rest of the case's pictures (#81's second recheck): the sheet asks for them as soon as it applies, before the keys', and
+  // they were trusted to come first. Every picture the sheet names on :root is asked for at the first look with the sheet in and
+  // decoded in the same wait: here the keys, the fonts, the keys' pictures and the collar are in at 30 ms and the rest of the
+  // case's pictures come at 300; with them in and the collar late, the curtain shows the case and the overlay waits for the
+  // collar; a part that does not decode holds nothing
+  const whole = { layout: true, keys: 5, fonts: "loaded", collar: true, keyPictures: true, parts: true };
+  const rest = overseerWorld(whole);
+  rest.hooks.start();
+  const partWait = { asked: rest.pictures.map((p) => p.src) };
+  rest.advance(30);
+  rest.facesIn(true);
+  rest.collarIn(true);
+  rest.advance(296);
+  partWait.held = running(rest);
+  rest.partsIn(true);
+  partWait.upAt = until(rest, 300, 600);
+  partWait.up = running(rest);
+  partWait.asks = rest.pictures.length;
+  const shown = overseerWorld(whole);
+  shown.hooks.start();
+  shown.advance(30);
+  shown.facesIn(true);
+  shown.partsIn(true);
+  shown.advance(160);
+  partWait.console = running(shown);
+  shown.collarIn(true);
+  partWait.collarUpAt = until(shown, 176, 400);
+  const brokenParts = overseerWorld(whole);
+  brokenParts.collarIn(true);
+  brokenParts.facesIn(true);
+  brokenParts.hooks.start();
+  brokenParts.advance(30);
+  brokenParts.partsIn(false);
+  partWait.failedUpAt = until(brokenParts, 46, 400);
   // an opening given up while it waits on a first open (#81's recheck): the curtain up, the keys not in (or the keys in and the
   // collar not: ov-case-in on); reduce motion is switched on, or another theme takes the page, at 120 ms. The curtain goes at
   // once, no overlay ever goes up and the page hears mon:boot-done once, then
@@ -3489,7 +3579,8 @@ function overseerWorld(opts) {
     reducedMidPlay: reducedMidPlay.state(), reducedLeaving: reducedLeaving.state(), themeMidPlay: themeMidPlay.state(),
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
-    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, abandoned, lateStart
+    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, partWait, abandoned,
+    lateStart
   };
 }
 

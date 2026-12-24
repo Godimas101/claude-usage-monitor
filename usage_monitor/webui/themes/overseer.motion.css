@@ -197,8 +197,8 @@ html[data-theme="overseer"] #screen.ov-wait .nm-health { visibility: hidden; }
 html[data-theme="overseer"] #screen.ov-wait :is(.nm-menu, .nm-main) { visibility: hidden; }
 /* the curtain, until overseer.js takes over (motion.css's hides the whole page): this look's is the same dark console in CSS alone,
    so the opening's first frame adds only the access panel. It shows once the case is in (#screen.ov-case-in, overseer.js: the
-   colour keys with their pictures, and the fonts; until then motion.css's curtain holds, so the case is never seen while the
-   page fills it in). The
+   colour keys, every picture of the case but the access screen's collar, and the fonts; until then motion.css's curtain holds,
+   so the case is never seen while the page fills it in). The
    case's parts in place; the page, the readings and DATA HEALTH not drawn, nor the knob group where the panel will reach it;
    every screen dark (bezel) and the lamp's lens out (led_off, whole: the guard's half-lit lamp, #130, is a reading); nothing
    under the pointer. Only with overseer.css in (its --ov-curtain): a page whose sheet failed (#82's rescue) keeps the shared

@@ -2810,8 +2810,8 @@ entrance that opens the dashboard; `app.js` sets it as that entrance starts and 
 `animationend`; the rise fills `backwards` and names no end, so removing the mark leaves the needle at its reading). On
 `#screen` while Overseer's opening plays: `ov-wait` (#81: DATA HEALTH, and the knob group where the access panel reaches it,
 wait undrawn under the panel, and the page on the main screen, the menu and `#main`, under the big screen; `overseer.js` takes
-it off in the frame that adds the overlay's `is-leave`, or with the overlay); and before it, while the curtain is up, `ov-case-in` (#81's review: the case is in, its colour keys drawn with
-their pictures and no font loading, so the curtain may show it; `overseer.js` takes it off as the overlay takes the curtain away). On a slot: `data-pending` (read by the engine, written by `app.js`; a running update whose size is not known yet is a pending bar
+it off in the frame that adds the overlay's `is-leave`, or with the overlay); and before it, while the curtain is up, `ov-case-in` (#81's review: the case is in, its colour keys drawn,
+every picture of the case but the access screen's collar decoded and no font loading, so the curtain may show it; `overseer.js` takes it off as the overlay takes the curtain away). On a slot: `data-pending` (read by the engine, written by `app.js`; a running update whose size is not known yet is a pending bar
 too, #58, so each theme draws its placeholder bar there and its arrival when the size comes, and nothing else of the update's
 block moves; in the update banner too, #114, where the bar belongs to no card and the engine names its owner `page`; Gates'
 and Night City's motion sheets hold that placeholder still under `.nm-uprog.is-warn`, while the download stalls), `data-fx-pend="num | text | bar | rail | chart"` (written by the engine for the themes' CSS), `.fx-land` (a bar, rail or chart whose data just arrived plays its fill from its own start, with
@@ -2961,9 +2961,12 @@ in under a playing opening): `overseer.js` looks every 50 ms, 600 ms at most, un
 drawn and no font is loading (`caseIn()`), every key's pictures the sheet names on `:root` are decoded (`keysIn()`: each
 key's ring, face and pressed face, REFRESH's and the five colours', asked for at the first look with the sheet in; #81's
 recheck: asked for only once the themes list drew the buttons, they came a frame or more after them, so the curtain showed
-the keys as bare words for a frame; the curtain then shows the case, `ov-case-in`) and the collar's picture is decoded
-(`collarIn()`), the entrance parked meanwhile and the curtain kept up past the 600 ms (`FX.boot.hold(600)`); a page with no
-layout waits for none of it. The
+the keys as bare words for a frame), every other picture of the case named there is too (`partsIn()`: the plate, its edges
+and screws, the screens' collars, the knob, the lamp and the wear, asked for at the same look; #81's second recheck: they
+were trusted to come first, as the sheet asks for them as soon as it applies, and with them slow the opening went up over a
+bare window and the whole case filled in under it; the curtain then shows the case, `ov-case-in`) and the collar's picture
+is decoded (`collarIn()`), the entrance parked meanwhile and the curtain kept up past the 600 ms (`FX.boot.hold(600)`); a
+page with no layout waits for none of it. The
 dashboard's small screens are covered dark (`.ov-c-scr`, 4 px inside each element's box, inside the 1 px each collar's
 picture laps onto its glass, which stays the collar's: the header's gauges, LINK, DATA AGE and, from the hand-over, the DATA
 HEALTH cells) and the LINK lamp's lens is out (`.ov-c-lens`); the covers are the overlay's, so they go with its fade and the

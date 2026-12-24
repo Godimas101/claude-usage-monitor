@@ -11,9 +11,9 @@
  *
  * The opening is the terminal hack (the guide's 7.1, option B of #84 as Chris approved it): it plays on the dashboard's own
  * case, measured on the page laid out under the curtain, with no metal of its own, and goes up only once that case is in (the
- * colour keys and every key's pictures, the fonts, the access screen's collar: caseIn(), keysIn() and collarIn()), so nothing
- * on the metal changes while it plays; the curtain shows the case dark only from then (#screen.ov-case-in, once the keys with
- * their pictures and the fonts are in). The dashboard's small screens are covered
+ * colour keys, every picture of the case, the fonts, the access screen's collar: caseIn(), keysIn(), partsIn() and collarIn()),
+ * so nothing on the metal changes while it plays; the curtain shows the case dark only from then (#screen.ov-case-in, once the
+ * keys, the case's pictures and the fonts are in). The dashboard's small screens are covered
  * dark and its LINK lamp's lens is out; the big screen stands in the main screen's place on the same glass and powers on to a
  * memory dump, three columns of addresses and symbol junk with eleven words hidden in it; the access panel stands in DATA
  * HEALTH's box (which waits under it, and the knob group where the panel reaches it): the prompt printed on the metal, a
@@ -272,11 +272,13 @@
    * asks for with the first state, as it asks for this script: a key coming in under a playing opening brought the knob's
    * turn to it and its lit tick with it. Their pictures (each key's ring, face and pressed face) were then asked for only once
    * its button was drawn, and came a frame or more after it (#81's recheck): the curtain showed the keys as bare words for a
-   * frame, and with the pictures late the opening went up over bare keys whose faces then came in under it. The case's fonts
-   * are asked for once its sheet lays the page out (font-display: block): one that came in after the covers were placed moved
-   * LINK, its lamp and the gauges from under them. The collar's picture is the one part of the case no rule names before the
-   * overlay is built: asked for then, it showed a bare hole first. A page with no keys' row, no font set or no Image (a
-   * test's) waits for none of them. */
+   * frame, and with the pictures late the opening went up over bare keys whose faces then came in under it. The rest of the
+   * case's pictures (the plate, its edges and screws, the screens' collars, the knob, the lamp, the wear) were trusted to come
+   * first, as the sheet asks for them as soon as it applies (#81's second recheck): with them slow, the opening went up over a
+   * bare window and the whole case filled in under it. The case's fonts are asked for once its sheet lays the page out
+   * (font-display: block): one that came in after the covers were placed moved LINK, its lamp and the gauges from under them.
+   * The collar's picture is the one part of the case no rule names before the overlay is built: asked for then, it showed a
+   * bare hole first. A page with no keys' row, no font set or no Image (a test's) waits for none of them. */
   var WAIT_MS = 600;
   var STEP_MS = 50;
   /* #screen's mark once the case is in: the curtain may show it (overseer.motion.css) */
@@ -288,6 +290,23 @@
   KEYS.forEach(function (key) {
     ["-ring", "", "-pressed"].forEach(function (end) { KEY_PICTURES.push("--os-key-" + key + end); });
   });
+  /* The case's other pictures the sheet names on :root (--os-<part>, in the block build_css.py writes from parts.json), in its
+   * order: all but the keys' (above) and the access screen's collar (--os-access, waited for apart). tests/test_motion.py holds
+   * the three lists to that block, every name in one of them once */
+  var PARTS = [
+    "plate", "head-light", "case-tl", "case-tr", "case-bl", "case-br", "case-top", "case-bottom", "case-left", "case-right",
+    "loss-top-a", "loss-top-b", "loss-top-c", "loss-top-d", "loss-left-a", "loss-left-b", "loss-left-c", "loss-right-a",
+    "loss-right-b", "loss-right-c", "loss-bottom-a", "loss-bottom-b", "loss-bottom-c", "seam-head", "ledge-a", "ledge-b",
+    "ledge-c", "mud-foot-a", "mud-foot-b", "main-tl", "main-tr", "main-bl", "main-br", "main-top", "main-bottom", "main-left",
+    "main-right", "bite-top-a", "bite-top-b", "bite-top-c", "bite-bottom-a", "bite-bottom-b", "bite-left-a", "bite-right-a",
+    "bite-right-b", "gauge-a", "gauge-b", "gauge-c", "link-left", "link-right", "age-left", "age-right", "readout-mid",
+    "cell-a-left", "cell-a-right", "cell-b-left", "cell-b-right", "cell-c-left", "cell-c-right", "cell-mid", "knob", "screw-tl",
+    "screw-tr", "screw-bl", "screw-br", "lamp", "gouge", "scuff", "flake-a", "flake-b", "flake-c", "flake-d", "crumbs-a",
+    "crumbs-b", "rub-a", "rub-b", "rub-c", "twin", "smear", "hair-a", "hair-b", "hair-c", "hair-d", "drag", "run-a", "run-b",
+    "run-c", "run-left", "run-right", "dark-left", "dark-right", "soot-link", "soot-age", "soot-refresh", "soot-cell-a",
+    "soot-cell-b", "print-wear"
+  ];
+  var PART_PICTURES = PARTS.map(function (part) { return "--os-" + part; });
 
   function cssVar(name) {
     try {
@@ -349,6 +368,7 @@
 
   var collarIn = pictures(["--os-access"]);      // the access screen's collar
   var keysIn = pictures(KEY_PICTURES);           // the keys' rings and faces
+  var partsIn = pictures(PART_PICTURES);         // the rest of the case
 
   /* The big screen's box in #screen, rim included, as the page is laid out (hidden) under the curtain; else the mockup grid's:
    * 18 px from the left, 84 from the top, the window's width less 36 and its height less 162. laidOut: a real layout. A box
@@ -843,10 +863,11 @@
     }
     /* The overlay goes up once the case is in, looked at every 50 ms and for 600 ms at most (then it plays with what is
      * there): overseer.css (a theme just switched to finds the page laid out by the last theme's sheet, and would measure the
-     * screens where that one put them), the keys and the fonts (caseIn), the keys' pictures (keysIn) and the collar
-     * (collarIn), both asked for as soon as the sheet names them. Each look lays the page out first (bigScreen measures it),
-     * so the fonts the page needs are asked for by then; a page with no layout waits for none of it. Once the keys with
-     * their pictures and the fonts are in, the curtain may show the case (#screen.ov-case-in: the dark console); until then
+     * screens where that one put them), the keys and the fonts (caseIn), the keys' pictures (keysIn), the rest of the case's
+     * (partsIn) and the collar (collarIn), all asked for as soon as the sheet names them. Each look lays the page out first
+     * (bigScreen measures it), so the fonts the page needs are asked for by then; a page with no layout waits for none of it.
+     * Once the keys, every picture of the case but the collar and the fonts are in, the curtain may show the case
+     * (#screen.ov-case-in: the dark console); until then
      * a first open keeps the shared curtain, which hides the page while it is still being filled in. The entrance waits with
      * it (FX.boot.hold(WAIT_MS): it parks as under the overlay, and a curtain that is up stays up, its failsafe moved past
      * the wait's 600 ms: a wait that began late, the first state slow to come, lost its curtain to the 3.5 s failsafe and
@@ -876,9 +897,10 @@
       }
       var ready = !bigScreen(screen).laidOut;          // a page with no layout (a test's) draws nothing to wait for
       if (!ready && styled()) {
-        var collared = collarIn();                     // both asked for at the first look with the sheet in
+        var collared = collarIn();                     // all asked for at the first look with the sheet in
         var faced = keysIn();
-        if (faced && caseIn()) {
+        var parted = partsIn();
+        if (faced && parted && caseIn()) {
           screen.classList.add(CASE);
           ready = collared;
         }
