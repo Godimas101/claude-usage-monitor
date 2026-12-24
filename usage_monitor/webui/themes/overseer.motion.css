@@ -202,7 +202,8 @@ html[data-theme="overseer"] #screen.ov-wait :is(.nm-menu, .nm-main) { visibility
 /* the curtain, until overseer.js takes over (motion.css's hides the whole page): this look's is the same dark console in CSS alone,
    so the opening's first frame adds only the access panel. It shows once the case is in (#screen.ov-case-in, overseer.js: the
    colour keys, every picture of the case but the access screen's collar, and the fonts; until then motion.css's curtain holds,
-   so the case is never seen while the page fills it in). The
+   the window dark until the bare plate is in and then the plate, whole (below), so the case is never seen while the page fills
+   it in). The
    case's parts in place; the page, the readings and DATA HEALTH not drawn, nor the knob group below 1183 px (the query above);
    every screen dark (bezel) and the lamp's lens out (led_off, whole: the guard's half-lit lamp, #130, is a reading); nothing
    under the pointer. Only with overseer.css in (its --ov-curtain): a page whose sheet failed (#82's rescue) keeps the shared
@@ -211,6 +212,16 @@ html[data-theme="overseer"][data-fx-boot="overseer"] #screen.ov-case-in .nm-cont
 html[data-theme="overseer"][data-fx-boot="overseer"] :is(.nm-menu, .nm-main, .nm-health, .nm-gauge > svg, #uplink-text) { visibility: hidden; }
 html[data-theme="overseer"][data-fx-boot="overseer"] :is(.nm-app, .nm-gauge, .nm-uplink, #data-age) { background: var(--ov-bezel) padding-box; color: transparent; }
 html[data-theme="overseer"][data-fx-boot="overseer"] .nm-uplink .nm-alive::after { border: 1px solid var(--ov-bezel); background: var(--ov-led-off); opacity: 1; }
+/* and before that, the bare plate comes in whole (Chris, 2026-12-24: nothing appears piece by piece): the window's own drawing
+   (#screen's ::before and ::after: the plate, its edges and screws, the losses, 45 of the case's pictures) and everything in the
+   window wait undrawn under the curtain, the window the case's dark hollow, until motion.js has decoded the plate's pictures
+   (#screen.fx-plate-in) or overseer.js the whole case's (ov-case-in); with slow files the plate filled in over 7 to 12 frames.
+   With nothing held back it is one dark frame, as it always was. With another sheet in overseer.css's place (#82's rescue), the
+   window is the variant's background, the plate never looked for */
+html[data-theme="overseer"][data-fx-boot="overseer"] #screen:not(.fx-plate-in):not(.ov-case-in) { background: var(--os-inside, var(--bg)); }
+html[data-theme="overseer"][data-fx-boot="overseer"] #screen:not(.fx-plate-in):not(.ov-case-in)::before,
+html[data-theme="overseer"][data-fx-boot="overseer"] #screen:not(.fx-plate-in):not(.ov-case-in)::after,
+html[data-theme="overseer"][data-fx-boot="overseer"] #screen:not(.fx-plate-in):not(.ov-case-in) > * { visibility: hidden; }
 /* one steady block cursor (.6em x 1em): it never blinks and is never hidden; it takes no width, so no line reflows */
 html[data-theme="overseer"] .ov-cur { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: -.14em; }
 html[data-theme="overseer"] .ov-cur::before { content: ""; position: absolute; left: 0; top: 0; width: .6em; height: 1em; background: var(--text); }

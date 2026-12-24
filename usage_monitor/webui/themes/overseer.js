@@ -872,13 +872,14 @@
      * look lays the page out first (bigScreen measures it), so the fonts the page needs are asked for by then; a page with no
      * layout waits for none of it. Once the keys, every picture of the case but the collar and the fonts are in, the curtain
      * may show the case (#screen.ov-case-in: the dark console); until then a first open keeps the shared curtain, which hides
-     * the page while it is still being filled in. The entrance waits with it (FX.boot.hold(WAIT_MS): it parks as under the
-     * overlay, and a curtain that is up stays up, its failsafe moved past the wait's 600 ms: a wait that began late, the first
-     * state slow to come, lost its curtain to the 3.5 s failsafe and showed the dashboard before the opening, #81's recheck):
-     * the sheet coming in redraws the page and asks for its entrance, which would otherwise play before the overlay is up, and
-     * none would be left for the hand-over. A theme change, reduce motion or the sheet failing (#82's rescue puts Nostromo's in
-     * its place) ends the wait at once (bootAbort, or the next look): the curtain goes, and FX.boot.end() lets the entrance
-     * that waited play if it still may. */
+     * the page while it is still being filled in (and motion.js holds the window dark until the bare plate's pictures are in,
+     * #screen.fx-plate-in, so the plate comes in whole). The entrance waits with it (FX.boot.hold(WAIT_MS): it parks as under
+     * the overlay, and a curtain that is up stays up, its failsafe moved past the wait's 600 ms: a wait that began late, the
+     * first state slow to come, lost its curtain to the 3.5 s failsafe and showed the dashboard before the opening, #81's
+     * recheck): the sheet coming in redraws the page and asks for its entrance, which would otherwise play before the overlay
+     * is up, and none would be left for the hand-over. A theme change, reduce motion or the sheet failing (#82's rescue puts
+     * Nostromo's in its place) ends the wait at once (bootAbort, or the next look): the curtain goes, and FX.boot.end() lets
+     * the entrance that waited play if it still may. */
     var waited = 0;
     var timer = 0;
     var stopWait = function () {

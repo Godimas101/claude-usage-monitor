@@ -2780,7 +2780,7 @@ when, and draw the characters of a figure that types, decodes or rolls in.
 
 | File | What it is |
 |---|---|
-| `webui/motion.js` | The engine, `window.USAGE_MONITOR_FX`: one `requestAnimationFrame` loop for every character-level job (`typer`, `decoder`, `roller`), ghost text, the pending and arrival watcher, `FX.director(cfg)`, the boot curtain and the reduced-motion listener |
+| `webui/motion.js` | The engine, `window.USAGE_MONITOR_FX`: one `requestAnimationFrame` loop for every character-level job (`typer`, `decoder`, `roller`), ghost text, the pending and arrival watcher, `FX.director(cfg)`, the boot curtain (and the window's own drawing it holds for a look in `PLATED`) and the reduced-motion listener |
 | `webui/motion.css` | What every theme shares: the ghost text, the typing cursor, `@property --t`, `.fx-land`, the boot curtain and the reduced-motion guard. It holds no colour and no timing |
 | `webui/themes/<id>.motion.css` | The theme's look: entrance, hover, placeholders, arrival and boot. Every rule is scoped by `html[data-theme="<id>"]`, colours come only from the theme's tokens |
 | `webui/themes/<id>.js` | The theme's director: registers `window.USAGE_MONITOR_THEME_FX[id] = { start, enter, cancel, arrive }` and plays the boot |
@@ -2811,7 +2811,7 @@ entrance that opens the dashboard; `app.js` sets it as that entrance starts and 
 `#screen` while Overseer's opening plays: `ov-wait` (#81: DATA HEALTH, and the knob group where the access panel reaches it,
 wait undrawn under the panel, and the page on the main screen, the menu and `#main`, under the big screen; `overseer.js` takes
 it off in the frame that adds the overlay's `is-leave`, or with the overlay); and before it, while the curtain is up, `ov-case-in` (#81's review: the case is in, its colour keys drawn,
-every picture of the case but the access screen's collar decoded and no font loading, so the curtain may show it; `overseer.js` takes it off as the overlay takes the curtain away). On a slot: `data-pending` (read by the engine, written by `app.js`; a running update whose size is not known yet is a pending bar
+every picture of the case but the access screen's collar decoded and no font loading, so the curtain may show it; `overseer.js` takes it off as the overlay takes the curtain away), and before that `fx-plate-in` (#81's second recheck: under the curtain of a look in `motion.js`'s `PLATED`, every picture of the window's own drawing, Overseer's bare plate, has come, so its motion sheet may draw it, whole; `motion.js` sets it, and takes it off when a curtain goes up). On a slot: `data-pending` (read by the engine, written by `app.js`; a running update whose size is not known yet is a pending bar
 too, #58, so each theme draws its placeholder bar there and its arrival when the size comes, and nothing else of the update's
 block moves; in the update banner too, #114, where the bar belongs to no card and the engine names its owner `page`; Gates'
 and Night City's motion sheets hold that placeholder still under `.nm-uprog.is-warn`, while the download stalls), `data-fx-pend="num | text | bar | rail | chart"` (written by the engine for the themes' CSS), `.fx-land` (a bar, rail or chart whose data just arrived plays its fill from its own start, with
@@ -2872,11 +2872,19 @@ curtain that is up where it is (#81's review: Overseer waits for its case) and m
 (`HOLD_SLACK`) from then if that is later, never sooner (#81's recheck: a wait that began late, the first state about 3 s slow,
 lost its curtain to the 3.5 s failsafe, and the dashboard showed for a moment before the opening covered it). Overseer's
 curtain is its own (#81): its opening plays on the dashboard's case, so with `overseer.css` in (its `--ov-curtain`) and the
-case in (`#screen.ov-case-in`: until then the shared curtain holds,
-so the case is never shown while the page is still filling it in) the curtain shows that case dark, every
+case in (`#screen.ov-case-in`: until then the shared curtain holds, so the case is never shown while the page is still filling
+it in) the curtain shows that case dark, every
 screen covered and the LINK lamp out, the page and the readings undrawn and DATA HEALTH (and the knob group where the panel
 will reach it) waiting, nothing under the pointer, and the opening's first frame adds only its panel; a page whose sheet
-failed (#82's rescue puts Nostromo's in its place) keeps the shared curtain, which hides the whole page.
+failed (#82's rescue puts Nostromo's in its place) keeps the shared curtain, which hides the whole page. Before the console
+the window holds its own drawing too (#81's second recheck: the shared curtain hides only `.nm-content`, and with slow files
+the bare plate, `#screen`'s own `::before` and `::after`, filled in under it over 7 to 12 frames): for a look in `PLATED`
+(Overseer) `motion.js` asks, at the curtain's first frame with the look's own sheet in, for every picture those two draw (45),
+once each, and marks `#screen` `fx-plate-in` once all have come (loaded, or failed, which holds nothing; or decoded); the
+look's motion sheet keeps the window dark (the case's hollow; the variant's background with another sheet in its place) and
+everything in it undrawn until then, or until `ov-case-in`. So the plate comes in whole; with nothing held back that is one
+dark frame, as before. Not decode() alone: it settles only after the compositor's next frames, which held a plate that had
+come for two frames more. Other looks' curtains hold nothing of the kind.
 Their words are the catalog's since #101 ("Languages", the looks' own words), with the same timings in every language:
 `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length. Once no opening is up, motion.js
 dispatches `mon:boot-done` on the document: in `end()`, right after it releases the parked entrance, and in `release()` when
@@ -3015,15 +3023,15 @@ goes in before the keys are drawn, while a font loads or before the collar has c
 or a font asked for before the overlay that comes after it (their resource timing), so whatever the opening's first painted
 frame shows of them is all there; a curtain that shows the case before it is in (its keys, its fonts, its gauges, and in each frame every
 picture of the case but the collar, by their resource timing: #81's second recheck found the probe blind to keys shown bare
-under the curtain); a pixel of the case that changes while it plays; and a cover, the big screen or the panel more than
-0.5 px off its place at 2.10 s. It films the opening twice, as no one film has every frame at full size: a CDP screencast at
-full size, which skips frames while the last one is unacknowledged, so its first frame of the opening comes 25 to 150 ms in
-(there a pixel outside the screens' glass, the lamps' lenses and the anti-aliased rim of the case's rounded corners may not
-change from that frame to 2.10 s; Chromium draws that rim a few levels apart from one raster of the case's layer to the
-next, and one px of it at the window's top failed nearly half the switches), and Chromium's trace screenshots, one for
-every frame the compositor draws from the opening's first, at about 0.42 of the size in JPEG (there the case less the boxes
-that change while it plays, each grown 16 px for JPEG's blocks, may not change). #81's recheck found the first 25 to 150 ms
-unseen: the keys' faces came in there.
+under the curtain), or that draws the bare plate (`#screen`'s own drawing) before every picture of it has come; a pixel of the
+case that changes while it plays; and a cover, the big screen or the panel more than 0.5 px off its place at 2.10 s. It films
+the opening twice, as no one film has every frame at full size: a CDP screencast at full size, which skips frames while the last
+one is unacknowledged, so its first frame of the opening comes 25 to 150 ms in (there a pixel outside the screens' glass, the
+lamps' lenses and the anti-aliased rim of the case's rounded corners may not change from that frame to 2.10 s; Chromium draws
+that rim a few levels apart from one raster of the case's layer to the next, and one px of it at the window's top failed nearly
+half the switches), and Chromium's trace screenshots, one for every frame the compositor draws from the opening's first, at
+about 0.42 of the size in JPEG (there the case less the boxes that change while it plays, each grown 16 px for JPEG's blocks,
+may not change). #81's recheck found the first 25 to 150 ms unseen: the keys' faces came in there.
 
 In every theme a heat map comes in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms, from
 `--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo, Night City and Starbase and on the decelerate curve with a

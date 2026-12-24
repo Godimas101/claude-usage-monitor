@@ -1109,13 +1109,16 @@ def inherited(sheet: css_cascade.Sheet, path: list[css_cascade.Node], prop: str)
     return None
 
 
-def ov_dashboard(*parts: str | css_cascade.Node, fx_boot: bool = False, waiting: bool = False, case_in: bool = True) -> list[css_cascade.Node]:
+def ov_dashboard(*parts: str | css_cascade.Node, fx_boot: bool = False, waiting: bool = False, case_in: bool = True,
+                 plate_in: bool = True) -> list[css_cascade.Node]:
     """A path into the dashboard's case under the opening (index.html and app.js's Overseer header): <html> (data-fx-boot while
     the curtain is up), #screen (.ov-wait while the opening plays; .ov-case-in once the case is in under the curtain, which
-    overseer.js sets only then: case_in, while the curtain is up) and .nm-content, then parts (a short form, or a Node)."""
+    overseer.js sets only then: case_in, while the curtain is up; .fx-plate-in once the bare plate's pictures are in, which
+    motion.js sets then: plate_in, while the curtain is up) and .nm-content, then parts (a short form, or a Node)."""
     node = css_cascade.node
     attrs = {"data-theme": "overseer", "data-variant": "pip", **({"data-fx-boot": "overseer"} if fx_boot else {})}
-    screen = "div#screen.nm-screen" + (".ov-wait" if waiting else "") + (".ov-case-in" if fx_boot and case_in else "")
+    screen = "div#screen.nm-screen" + (".ov-wait" if waiting else "") + (".ov-case-in" if fx_boot and case_in else "") + \
+        (".fx-plate-in" if fx_boot and plate_in else "")
     return [css_cascade.Node("html", attrs=attrs), node("body"), node(screen), node("div.nm-content")] + \
         [p if isinstance(p, css_cascade.Node) else node(p) for p in parts]
 
@@ -1965,6 +1968,83 @@ def test_the_opening_waits_for_the_screens_grain(engine: dict[str, Any]) -> None
     assert w["upAt"] is not None and 450 < w["upAt"] <= 520, w["upAt"]
     assert w["up"]["up"] and w["up"]["curtain"] is None and not w["up"]["run"]
     assert w["failedUpAt"] is not None and w["failedUpAt"] <= 80, w["failedUpAt"]
+
+
+def overseer_plate_pictures() -> tuple[list[str], list[str]]:
+    """The bare plate's pictures: what #screen's ::before and ::after draw (overseer.css's two rules), each URL once, in order:
+    (those the rules name themselves, those they draw through --os-losses)."""
+    css = read("themes/overseer.css")
+    rules = {r.header: r.body for r in css_rules(css) if not r.ancestors}
+    roots = "".join(r.body for r in css_rules(css) if r.header == ":root" and not r.ancestors)
+    every = overseer_root_pictures()
+    own = [every[n] for pseudo in ("::before", "::after") for n in re.findall(r"var\((--os-[\w-]+)\)", rules[f":is(.os-case, .nm-screen){pseudo}"])
+           if n in every]
+    losses = [every[n] for n in re.findall(r"var\((--os-[\w-]+)\)", re.search(r"--os-losses:([^;]*);", roots).group(1)) if n in every]
+    return list(dict.fromkeys(own)), list(dict.fromkeys(losses))
+
+
+@ui_only
+def test_the_bare_plate_comes_in_whole_once_its_pictures_are_in(engine: dict[str, Any]) -> None:
+    """#81 (the second recheck's F2; Chris's answer 2 of 2026-12-24: the bare plate, then the console, so that nothing appears
+    piece by piece). The shared curtain hides only .nm-content, so #screen's own drawing, the bare plate (45 of the case's 97
+    parts: 19 its two rules name, 26 they draw through --os-losses), was drawn under it as its pictures came: with slow files it
+    filled in over 7 to 12 frames. Under the curtain of a look that holds its plate (motion.js's PLATED: Overseer) motion.js
+    asks for every picture #screen's ::before and ::after draw, once each, at the first frame, and marks #screen fx-plate-in
+    once they are all in; the motion sheet keeps the window dark until then
+    (test_the_window_stays_dark_under_the_curtain_until_the_plate_is_in). Here they come at 196 ms: until then no mark, then
+    the mark at once, the bare plate whole, while the rest of the case is out (no ov-case-in, no console yet); the rest comes at
+    296 and the overlay goes up at the next look. A picture of the plate that fails holds nothing; a page with no Image holds
+    none; nothing is asked for while another sheet stands in the look's own's place (its theme link names another), and all of
+    it at the next frame once the look's own is in; a curtain that goes first (reduce motion) leaves no mark and nothing more is
+    asked for; another look's curtain (Gates') holds no plate."""
+    own, losses = overseer_plate_pictures()
+    assert (len(own), len(losses)) == (19, 26) and not set(own) & set(losses)
+    p = engine["overseerBoot"]["plateWait"]
+    assert p["before"]["curtain"] == "overseer" and not p["before"]["plateIn"]
+    assert sorted(p["asked"]) == sorted(own + losses), p["asked"]
+    held, at, shown = p["held"], p["at"], p["plate"]
+    assert not held["plateIn"] and not held["caseIn"] and held["curtain"] == "overseer" and not held["up"], held
+    assert at["plateIn"] and not at["caseIn"] and at["curtain"] == "overseer", at
+    assert shown["plateIn"] and not shown["caseIn"] and shown["curtain"] == "overseer" and not shown["up"], shown
+    assert p["upAt"] is not None and 296 < p["upAt"] <= 370 and p["up"]["up"] and p["up"]["curtain"] is None, p["upAt"]
+    assert p["failed"]["plateIn"] and p["noImage"]["plateIn"]
+    assert p["otherSheet"] == {"asked": 0, "plateIn": False} and p["ownSheet"]["asked"] == 45, (p["otherSheet"], p["ownSheet"])
+    released = p["released"]
+    assert not released["plateIn"] and released["curtain"] is None and released["askedAfter"] == 0, released
+    assert p["gates"] == {"curtain": "gates", "asked": 0, "plateIn": False}
+
+
+def test_the_window_stays_dark_under_the_curtain_until_the_plate_is_in() -> None:
+    """#81 (the second recheck's F2), asked of the page's sheets: under Overseer's curtain the window's own drawing (#screen's
+    ::before and ::after, the bare plate) and everything in the window (the page, the scan and tip layers, the boot's place) wait
+    undrawn, the window the case's hollow (inside, the first open's dark frame), until #screen carries fx-plate-in (motion.js:
+    the plate's pictures are in) or ov-case-in (overseer.js: the whole case is, the plate among it). Then the plate is drawn,
+    whole, the page still under the shared curtain until the console shows it. With Nostromo's sheet in overseer.css's place
+    (#82's rescue: motion.css and the motion sheets alone here) the window is the variant's background. With no curtain nothing
+    waits, nor under another look's curtain."""
+    tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
+    inside = OVERSEER_THEME.extras["chrome"]["inside"]
+    full = css_cascade.Sheet(overseer_page_css(), tokens, 1184, 741)
+    lost = css_cascade.Sheet(read("motion.css") + "\n" + read("themes/overseer.motion.css"), tokens, 1184, 741)
+    node = css_cascade.node
+    for plate_in, case_in, holds in ((False, False, True), (True, False, False), (False, True, False), (True, True, False)):
+        path = ov_dashboard(fx_boot=True, case_in=case_in, plate_in=plate_in)
+        screen, content = path[:3], path
+        for pseudo in ("::before", "::after"):
+            assert full.value(screen, "visibility", pseudo) == ("hidden" if holds else None), (plate_in, case_in, pseudo)
+        for child in ("div.nm-scan", "div.nm-vig", "div.nm-tip", "div#boot.nm-boot"):
+            assert full.value(screen + [node(child)], "visibility") == ("hidden" if holds else None), (plate_in, case_in, child)
+        want = "hidden" if holds or not case_in else "visible"        # the shared curtain until the console
+        assert full.value(content, "visibility") == want, (plate_in, case_in, full.value(content, "visibility"))
+        assert full.value(screen, "background") == inside, (plate_in, case_in)
+        assert lost.value(screen, "background") == (tokens["--bg"] if holds else None), (plate_in, case_in)
+    for pseudo in ("::before", "::after"):
+        assert full.value(ov_dashboard()[:3], "visibility", pseudo) is None
+        gates = [css_cascade.Node("html", attrs={"data-theme": "gates", "data-fx-boot": "gates"}), node("body"), node("div#screen.nm-screen")]
+        assert full.value(gates, "visibility", pseudo) is None
+    rules = [r for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ":not(.fx-plate-in)" in r.header]
+    assert rules and all(':not(.fx-plate-in):not(.ov-case-in)' in r.header and 'html[data-theme="overseer"][data-fx-boot="overseer"]' in r.header
+                         for r in rules), [r.header for r in rules]
 
 
 @ui_only
@@ -3085,6 +3165,22 @@ let GRAIN = "";
   }
   GRAIN = (/--ov-grain:\s*(url\("[^"]+"\))/.exec(sheet) || ["", ""])[1];
 }
+// The bare plate (#81, the second recheck's F2): what #screen's ::before and ::after draw, as overseer.css's two rules name it
+// (--os-losses written out), as Chromium answers their background-image (PLATE_IMAGES) and each picture once (PLATE_URLS).
+// opts.plate answers it for #screen's ::before and ::after once the sheet is in, and gives the page an Image; w.plateIn(true)
+// decodes those pictures, w.plateIn(false) fails them.
+const PLATE_IMAGES = {};
+const PLATE_URLS = [];
+{
+  const sheet = fs.readFileSync(path.join(webui, "themes", "overseer.css"), "utf8");
+  const losses = (/--os-losses:([\s\S]*?);/.exec(sheet) || ["", ""])[1];
+  for (const pseudo of ["::before", "::after"]) {
+    const rule = new RegExp("\\n:is\\(\\.os-case, \\.nm-screen\\)" + pseudo + " \\{([^}]*)\\}").exec(sheet);   // its own rule, not the shared one
+    const names = ((rule ? rule[1] : "").replace("var(--os-losses)", losses).match(/var\(--os-[\w-]+\)/g) || []).map((v) => v.slice(4, -1));
+    PLATE_IMAGES[pseudo] = names.map((n) => PART_URLS[n]).filter(Boolean).join(", ");
+    names.forEach((n) => { const u = (PART_URLS[n] || "").slice(5, -2); if (u && PLATE_URLS.indexOf(u) < 0) { PLATE_URLS.push(u); } });
+  }
+}
 function overseerWorld(opts) {
   opts = opts || {};
   const w = world(Object.assign({ theme: "overseer", screen: true }, opts));
@@ -3106,7 +3202,10 @@ function overseerWorld(opts) {
   w.styled = !opts.unstyled;
   const small = (box) => box.classList.contains("is-small") || size[0] <= 900;
   const computed = w.sandbox.getComputedStyle;
-  w.sandbox.getComputedStyle = (el) => {
+  w.sandbox.getComputedStyle = (el, pseudo) => {
+    if (opts.plate && el && el.getAttribute && el.getAttribute("id") === "screen" && (pseudo === "::before" || pseudo === "::after")) {
+      return { backgroundImage: w.styled ? PLATE_IMAGES[pseudo] : "" };
+    }
     if (el === w.root) {
       return { getPropertyValue: (k) => (k === "--ov-frame" && w.styled ? "set" : k === "--os-access" && opts.collar && w.styled ? ACCESS :
         k in KEY_URLS && opts.keyPictures && w.styled ? KEY_URLS[k] : k in PART_URLS && opts.parts && w.styled ? PART_URLS[k] :
@@ -3137,7 +3236,7 @@ function overseerWorld(opts) {
     w.sandbox.document.fonts = w.fonts;
     w.fontsIn = () => { w.fonts.status = "loaded"; (heard.loadingdone || []).slice().forEach((fn) => fn({ type: "loadingdone" })); };
   }
-  if (opts.collar || opts.keyPictures || opts.parts || opts.grain) {
+  if (opts.collar || opts.keyPictures || opts.parts || opts.grain || opts.plate) {
     w.pictures = [];
     const settled = [];                                      // [which, ok], the last settled first
     const outcome = (src) => { const s = settled.filter(([which]) => which.test(src))[0]; return s ? s[1] : undefined; };
@@ -3156,6 +3255,7 @@ function overseerWorld(opts) {
     w.facesIn = (ok) => settle(/\/key-[\w-]+\.webp$/, ok);
     w.partsIn = (ok) => settle(/\/parts\/(?!key-|access\.)[\w-]+\.webp$/, ok);
     w.grainIn = (ok) => settle(/\/noise-grain\.png$/, ok);
+    w.plateIn = (ok) => settle({ test: (src) => PLATE_URLS.indexOf(src) >= 0 }, ok);
   }
   if (opts.layout) {
     const [W, H] = size;
@@ -3214,6 +3314,7 @@ function overseerWorld(opts) {
     return { up: !!ov, on: !!ov && ov.classList.contains("is-on"), leaving: !!ov && ov.classList.contains("is-leave"),
       flag: w.store["ov-boot-session"] || null, active: w.FX.boot.active, curtain: w.root.getAttribute("data-fx-boot"),
       waiting: w.screen.classList.contains("ov-wait"), caseIn: w.screen.classList.contains("ov-case-in"),
+      plateIn: w.screen.classList.contains("fx-plate-in"),
       head: find(ov, "ov-h-hd").map((l) => l.textContent), printed: find(ov, "ov-h-hd").map(printed), rule: !!rule && !rule.classList.contains("off"),
       shown: find(ov, "ov-h-row").filter((r) => !r.classList.contains("off")).length / 3,
       log: log ? log.children.map((l) => [l.textContent, l.className, l.getAttribute("lang")]) : null,
@@ -3600,6 +3701,62 @@ function overseerWorld(opts) {
   brokenGrain.advance(30);
   brokenGrain.grainIn(false);
   grainWait.failedUpAt = until(brokenGrain, 46, 400);
+  // the bare plate held (#81, the second recheck's F2): on a first open motion.js asks, at the first frame, for every picture
+  // #screen's ::before and ::after draw, and #screen carries fx-plate-in once they are in. Here they come at 196 ms, the keys'
+  // pictures and the collar too, and the rest of the case at 296: the bare plate shows from 196, the console from 296
+  const plated = { layout: true, keys: 5, fonts: "loaded", collar: true, keyPictures: true, parts: true, plate: true };
+  const pw = overseerWorld(plated);
+  const plateWait = { before: running(pw) };
+  pw.advance(16);
+  plateWait.asked = pw.pictures.map((p) => p.src);          // motion.js's, before overseer.js starts
+  pw.hooks.start();
+  pw.advance(196);
+  plateWait.held = running(pw);
+  pw.plateIn(true);
+  plateWait.at = running(pw);                               // at once, as the last of them is decoded
+  pw.facesIn(true);
+  pw.collarIn(true);
+  pw.advance(296);
+  plateWait.plate = running(pw);
+  pw.partsIn(true);
+  plateWait.upAt = until(pw, 300, 600);
+  plateWait.up = running(pw);
+  // a picture of the plate that fails holds nothing; with no Image the plate is in at the first frame; nothing is asked for
+  // while another sheet stands in the look's own's place (the theme link names another sheet), and all of it at the first frame
+  // once the look's own is in; the curtain going first (reduce motion at 100 ms) leaves the plate unmarked and asks for nothing
+  const failing = overseerWorld(plated);
+  failing.advance(16);
+  failing.plateIn(false);
+  plateWait.failed = running(failing);
+  const imageless = overseerWorld(plated);
+  delete imageless.sandbox.Image;
+  imageless.advance(16);
+  plateWait.noImage = running(imageless);
+  const other = overseerWorld(Object.assign({ sheet: "/static/themes/overseer.css" }, plated));
+  other.sheetLink.sheet = { href: "http://127.0.0.1/static/themes/nostromo.css" };
+  other.advance(80);
+  plateWait.otherSheet = { asked: other.pictures.length, plateIn: running(other).plateIn };
+  other.sheetLink.sheet = { href: "http://127.0.0.1/static/themes/overseer.css" };
+  other.advance(96);
+  plateWait.ownSheet = { asked: other.pictures.length };
+  const gone = overseerWorld(Object.assign({ keys: 0 }, plated));
+  gone.hooks.start();
+  gone.advance(100);
+  gone.reducedPref = true;
+  gone.mediaListeners.forEach((fn) => fn({ matches: true }));
+  const goneAsked = gone.pictures.length;
+  gone.plateIn(true);
+  gone.advance(400);
+  plateWait.released = Object.assign(running(gone), { askedAfter: gone.pictures.length - goneAsked });
+  // another look's curtain holds no plate: Gates' window, drawing the same pictures, an Image to hand
+  const gw = world({ theme: "gates", screen: true });
+  let gatesAsked = 0;
+  gw.sandbox.Image = class { constructor() { gatesAsked += 1; } decode() { return { then: () => {} }; } };
+  const gatesComputed = gw.sandbox.getComputedStyle;
+  gw.sandbox.getComputedStyle = (el, pseudo) => (pseudo === "::before" || pseudo === "::after" ? { backgroundImage: PLATE_IMAGES[pseudo] } : gatesComputed(el));
+  gw.advance(100);
+  plateWait.gates = { curtain: gw.root.getAttribute("data-fx-boot"), asked: gatesAsked,
+    plateIn: gw.sandbox.document.getElementById("screen").classList.contains("fx-plate-in") };
   // an opening given up while it waits on a first open (#81's recheck): the curtain up, the keys not in (or the keys in and the
   // collar not: ov-case-in on); reduce motion is switched on, or another theme takes the page, at 120 ms. The curtain goes at
   // once, no overlay ever goes up and the page hears mon:boot-done once, then
@@ -3671,7 +3828,7 @@ function overseerWorld(opts) {
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
     short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, partWait, grainWait,
-    abandoned, lateStart
+    plateWait, abandoned, lateStart
   };
 }
 

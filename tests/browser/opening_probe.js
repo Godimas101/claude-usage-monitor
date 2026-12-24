@@ -57,6 +57,9 @@
 //   - (late, faces, parts, open) the curtain showed the case (.nm-content drawn under html[data-fx-boot]) before its keys, its
 //     fonts, its header's gauges and every picture of the case the sheet names on :root but the collar (their resource timing,
 //     read in each frame: #81's second recheck) were in;
+//   - (late, faces, parts, open) the curtain drew the bare plate (#screen's own ::before and ::after) while any picture they
+//     draw had not come (their resource timing, read in each frame: with slow files the plate filled in piece by piece under
+//     the curtain, #81's second recheck's F2);
 //   - the case changed while the opening played. In the screencast: in a frame from its first of the opening to 2.10 s, more
 //     than CASE_PX of the case's pixels are more than LEVELS from the frame at 2.10 s in a channel. The case is every pixel but
 //     the screens' glass (the main screen and each covered screen 4 px inside its box, as the big screen and the covers stand:
@@ -195,10 +198,24 @@ const WATCH = ([ms, size, pictures]) => {
     const content = document.querySelector('.nm-content');
     const come = new Set(performance.getEntriesByType('resource').map((e) => e.name.replace(/^.*?\/static\//, '')));
     const missing = pictures.filter((p) => !come.has(p));
+    // the bare plate: what #screen's ::before and ::after draw, whether it is drawn and which of its pictures have not come
+    const screen = document.getElementById('screen');
+    const plate = [];
+    let plateDrawn = false;
+    if (screen) {
+      ['::before', '::after'].forEach((p) => String(getComputedStyle(screen, p).backgroundImage).replace(/url\("?([^")]+)/g, (m, u) => {
+        if (!plate.includes(u)) plate.push(u);
+        return m;
+      }));
+      plateDrawn = getComputedStyle(screen, '::before').visibility !== 'hidden';
+    }
+    const named = new Set(performance.getEntriesByType('resource').map((e) => e.name));
+    const plateOut = plate.filter((u) => !named.has(u));
     return { t: Math.round(performance.now() * 10) / 10, boot: document.documentElement.getAttribute('data-fx-boot'),
       content: content ? getComputedStyle(content).visibility : null, keys: keys ? keys.querySelectorAll('button').length : -1,
       chosen: !!document.querySelector('#variants button.on'), fonts: document.fonts ? document.fonts.status : null,
-      gauges: document.querySelectorAll('.nm-gauge').length, missing: missing.length, first: missing[0] || null };
+      gauges: document.querySelectorAll('.nm-gauge').length, missing: missing.length, first: missing[0] || null,
+      plate: plate.length, plateDrawn, plateOut: plateOut.length, plateFirst: plateOut[0] ? plateOut[0].replace(/^.*\/static\//, '') : null };
   };
   new MutationObserver(() => {
     if (log.at || !document.querySelector('.ov-boot')) { return; }
@@ -485,8 +502,14 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
     if (kase !== 'switch') {
       const early = log.frames.filter((f) => f.boot && f.content === 'visible' &&
         (f.keys !== 5 || !f.chosen || f.fonts === 'loading' || (width > 1000 && f.gauges !== 3) || f.missing));
-      row.curtain = { frames: log.frames.length, shown: log.frames.filter((f) => f.boot && f.content === 'visible').length, early: early.length };
+      const plated = log.frames.filter((f) => f.boot && f.plateDrawn && f.plateOut);
+      row.curtain = { frames: log.frames.length, shown: log.frames.filter((f) => f.boot && f.content === 'visible').length, early: early.length,
+        plate: log.frames.filter((f) => f.boot && f.plateDrawn).length, platedEarly: plated.length };
       if (early.length) fail(tag + ': the curtain showed the case before it was in, first at ' + early[0].t + ' ms: ' + JSON.stringify(early[0]));
+      if (plated.length) {
+        fail(tag + ': the curtain drew the bare plate before its pictures were in, in ' + plated.length + ' frames, first at ' + plated[0].t + ' ms: ' +
+          plated[0].plateOut + ' of ' + plated[0].plate + ' missing, first ' + plated[0].plateFirst);
+      }
     }
     if (!geo) {
       fail(tag + ': the overlay was gone by 2.10 s');

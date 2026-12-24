@@ -891,6 +891,115 @@
   var HOLD_SLACK = 1000;                       // and no sooner than this long past the most a script that holds its overlay waits
   var failsafe = 0;                            // the curtain's failsafe, while it is up
   var failsafeAt = 0;                          // when it fires (performance.now())
+  /* The looks whose curtain holds the window's own drawing until the pictures it draws are decoded (#81, Chris's answers of
+   * 2026-12-24): Overseer, whose window (#screen's ::before and ::after) draws its bare plate from 45 of its case's pictures,
+   * which with slow files filled in piece by piece under the curtain. Its motion sheet keeps that drawing and everything in
+   * the window undrawn under its curtain, the window dark, until #screen carries PLATE, which this sets once every picture
+   * those two draw is decoded: then the plate comes in whole. */
+  var PLATED = { overseer: true };
+  var PLATE = "fx-plate-in";
+  var plate = null;                            // the plate held under a curtain: { id, pictures }, until the curtain goes
+
+  /* The look's own sheet is in: the theme link's sheet names it (Chromium keeps the last sheet there until the next is in). A
+   * page with no such link (a test's) has it. */
+  function ownSheetIn(id) {
+    var link = document.getElementById("theme-css");
+    if (!link || !("sheet" in link)) {
+      return true;
+    }
+    var sheet = link.sheet;
+    return !!(sheet && sheet.href && sheet.href.indexOf("/themes/" + id + ".css") >= 0);
+  }
+
+  /* Every picture the window's own drawing names (#screen's ::before and ::after), once each, as the sheet resolves them. */
+  function platePictures(screen) {
+    var urls = [];
+    ["::before", "::after"].forEach(function (pseudo) {
+      var drawn = "";
+      try {
+        drawn = String(window.getComputedStyle(screen, pseudo).backgroundImage || "");
+      } catch (e) {
+        drawn = "";
+      }
+      drawn.replace(/url\(\s*["']?([^"')]+)/g, function (whole, url) {
+        if (urls.indexOf(url) < 0) {
+          urls.push(url);
+        }
+        return whole;
+      });
+    });
+    return urls;
+  }
+
+  /* The plate is in once every one of its pictures is: come (complete: loaded, or failed, which holds nothing), so the frame
+   * that draws it draws it whole, or decoded. Not decoded alone: decode() settles only after the compositor's next frames,
+   * which held a plate that had come for two frames more than the window always took. Then #screen carries PLATE. */
+  function plateIn(held, screen) {
+    var every = !held.asking && held.pictures.every(function (p) { return p.settled || p.picture.complete === true; });
+    if (every && plate === held && ROOT.getAttribute("data-fx-boot") === held.id) {
+      screen.classList.add(PLATE);
+    }
+    return every;
+  }
+
+  /* Each frame while a PLATED look's curtain is up and its plate is not in: once #screen is there and the look's own sheet is
+   * in, every picture of the plate is asked for once (each held, so none is dropped while it loads) and decoded, and from
+   * then each frame, and each decode as it settles, asks whether the plate is in. A page with no Image waits for none. The
+   * curtain going (release) ends it. */
+  function lookForPlate() {
+    var held = plate;
+    if (!held || ROOT.getAttribute("data-fx-boot") !== held.id) {
+      return;
+    }
+    var screen = document.getElementById("screen");
+    if (!held.pictures) {
+      if (!screen || !ownSheetIn(held.id)) {
+        window.requestAnimationFrame(lookForPlate);
+        return;
+      }
+      held.pictures = [];
+      held.asking = true;                      // so a picture that settles at once cannot end it before the rest are asked for
+      platePictures(screen).forEach(function (url) {
+        var picture = null;
+        if (typeof window.Image !== "function") {
+          return;
+        }
+        try {
+          picture = new window.Image();
+          picture.src = url;
+        } catch (e) {
+          return;
+        }
+        var kept = { picture: picture, settled: typeof picture.decode !== "function" };
+        held.pictures.push(kept);
+        if (!kept.settled) {
+          var done = function () {
+            kept.settled = true;
+            plateIn(held, screen);
+          };
+          try {
+            picture.decode().then(done, done);
+          } catch (e) {
+            kept.settled = true;
+          }
+        }
+      });
+      held.asking = false;
+    }
+    if (!plateIn(held, screen)) {
+      window.requestAnimationFrame(lookForPlate);
+    }
+  }
+
+  /* A PLATED look's curtain went up: its plate is held from now, and looked for from the next frame. */
+  function holdPlate(id) {
+    var screen = document.getElementById("screen");
+    if (screen) {
+      screen.classList.remove(PLATE);
+    }
+    plate = { id: id, pictures: null };
+    window.requestAnimationFrame(lookForPlate);
+  }
 
   /* No opening is up any more: the page hears mon:boot-done on the document (#115: the language prompt waits for it). A
    * document that cannot dispatch it (an old page, a test's fake) hears nothing. */
@@ -926,6 +1035,7 @@
     release: function () {
       window.clearTimeout(failsafe);
       failsafe = 0;
+      plate = null;
       ROOT.removeAttribute("data-fx-boot");
       if (!boot.active) {
         bootDone();
@@ -972,13 +1082,17 @@
 
   /* A boot is due: the page is hidden behind the theme's own empty window until the script that plays the boot has
    * loaded (it arrives after the first state), so the dashboard never shows for a few frames and then vanishes. A
-   * failsafe lifts the curtain if that script never comes. */
+   * failsafe lifts the curtain if that script never comes. A PLATED look's window holds its own drawing too, until its
+   * pictures are in. */
   (function () {
     var id = ROOT.getAttribute("data-theme");
     if (boot.due(id)) {
       ROOT.setAttribute("data-fx-boot", id);
       failsafeAt = window.performance.now() + CURTAIN_MS;
       failsafe = window.setTimeout(boot.release, CURTAIN_MS);
+      if (PLATED[id]) {
+        holdPlate(id);
+      }
     }
   })();
 
