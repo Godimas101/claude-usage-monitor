@@ -9277,16 +9277,26 @@
   /* Sets the markup of a container and puts keyboard focus back on the control that had it (matched by data-fid, or by the
    * attribute named: key). A choice that rewrites its own buttons (a colour, a theme card, a mode: their .on and aria-pressed
    * change) keys them by what they choose, data-accent, data-theme-id or data-mode, so the button pressed from the keyboard
-   * keeps the focus and is heard pressed, and the next Tab goes on from it (#82). */
+   * keeps the focus and is heard pressed, and the next Tab goes on from it (#82). In a row of tabs (#126) the focus follows
+   * the choice: to the chosen tab when the repaint chose another one, or when the focused tab went with it. */
   function replaceHtml(el, html, key) {
     var attr = key || "data-fid";
     var active = document.activeElement;
     var fid = active && el.contains(active) && active.getAttribute ? active.getAttribute(attr) : null;
     var tab = fid && active.getAttribute("role") === "tab";
+    var was = tab ? chosenTabOf(el, attr) : null;            // the row's chosen tab before the repaint
     var top = el.scrollTop;
     el.innerHTML = html;
     el.scrollTop = top;
     if (fid) {
+      // A repaint that chose another tab while a tab of the row has the focus (no key did: the Overview's scoped tab, its limit
+      // reported again, takes back the choice that was kept for it) takes the focus to the chosen tab, so the focus and the
+      // choice agree and the next arrow key goes on from it (#126's recheck). A key or a click focused its tab first.
+      var now = tab ? el.querySelector('[role="tab"][aria-selected="true"]') : null;
+      if (now && now.getAttribute(attr) !== was) {
+        now.focus({ preventScroll: true });
+        return;
+      }
       var again = el.querySelectorAll("[" + attr + "]");
       for (var i = 0; i < again.length; i++) {
         if (again[i].getAttribute(attr) === fid) {
@@ -9296,11 +9306,16 @@
       }
       // A tab that went with the repaint (the Overview's sub-tab of a limit no longer reported, #126's review): its row's
       // chosen tab takes the focus, so a keyboard or screen-reader user keeps their place in the row.
-      var chosen = tab ? el.querySelector('[role="tab"][aria-selected="true"]') : null;
-      if (chosen) {
-        chosen.focus({ preventScroll: true });
+      if (now) {
+        now.focus({ preventScroll: true });
       }
     }
+  }
+
+  /* The attribute attr of the chosen tab (role=tab, aria-selected) inside el, or null with none (replaceHtml). */
+  function chosenTabOf(el, attr) {
+    var on = el.querySelector('[role="tab"][aria-selected="true"]');
+    return on ? on.getAttribute(attr) : null;
   }
 
   var PAGE_MODELS = { overview: overviewPage, limits: limitsPage, cost: costPage, efficiency: efficiencyPage, history: historyPage };

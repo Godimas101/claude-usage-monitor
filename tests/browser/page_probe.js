@@ -309,7 +309,8 @@
 //           focus on it through the repaint, and the focused tab is drawn otherwise than when it is not (its ring); under
 //           forced colours the chosen tab's colours are not an unchosen one's and the chosen limit card is edged otherwise
 //           than an unchosen one (#126's review); with the focus on FABLE, a reading without its limit (the probe answers the
-//           page's state without it) leaves the focus on the row's chosen tab, ALL, never on the page's body (#126's review).
+//           page's state without it) leaves the focus on the row's chosen tab, ALL, never on the page's body (#126's review),
+//           and once the limit is back the choice kept for it chooses FABLE again and the focus goes with it (#126's recheck).
 //           English's views are saved at every size, the others at 1200 x 780 (<out>/subtabs/<lang>-<look>-<size>-<scope>.png).
 //           #126's review adds, in every language and look:
 //           the first paint, at 1200 x 780: with 5H saved and the first state held back, the head and every card's box before
@@ -1455,6 +1456,12 @@ async function subtabsLook(browser, server, lang, look) {
       if (gone.id !== 'ov-tab-all' || gone.chosen !== 'ov-tab-all') { fail(`${where}: with FABLE's limit gone the focus is on ${gone.id}, ${gone.chosen} chosen`); }
       await page.unroute('**/api/state*', drop);
       await page.waitForFunction(() => !!document.querySelector('#main #ov-tab-scoped'), null, { timeout: 20000 });
+      await settle(page, false);
+      // ... and when it is back, the choice kept for it chooses FABLE again, and the focus goes with it (#126's recheck: it
+      // stayed on ALL, an unchosen tab, and the next arrow went on from there)
+      const back = await page.evaluate(() => ({ id: document.activeElement ? document.activeElement.id || document.activeElement.tagName : null,
+        chosen: (document.querySelector('#main .nm-subtabs [aria-selected="true"]') || {}).id }));
+      if (back.id !== 'ov-tab-scoped' || back.chosen !== 'ov-tab-scoped') { fail(`${where}: with FABLE's limit back the focus is on ${back.id}, ${back.chosen} chosen`); }
       await page.click('#main [data-scope="all"]');
       await settle(page, false);
     }

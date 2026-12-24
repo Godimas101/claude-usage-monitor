@@ -2742,7 +2742,9 @@ default browser instead, and the exit code says so (below).
   tab (`reconcile` sets the grid's attributes, `gridAttrs`). Left and Right choose the tab before or after (round the ends),
   Home and End the first and last; Up and Down stay the page's (M6). The tab takes the focus before the page is drawn again,
   so `replaceHtml` keeps it there (`data-fid`); a tab that goes while it has the focus hands it to the row's chosen tab
-  (`replaceHtml`, #126's review), never to the page's body. The choice is `overviewScope` in `dashboard_prefs`; a tab that
+  (`replaceHtml`, #126's review), never to the page's body, and a repaint that chooses another tab while the row has the focus
+  (the scoped tab's limit back, the choice kept for it) takes the focus to the chosen tab, so the focus and the choice agree
+  (#126's recheck). The choice is `overviewScope` in `dashboard_prefs`; a tab that
   goes (its limit no longer reported) shows ALL and keeps the choice. ALL draws the page as it always was. On 5H, 7D and the scoped tab the
   limit card of that window carries `data-chosen`, and the cost, cache and model mix cards count the window from the state
   (`windows.session` and `windows.week`, with `by_model`; `scopeNumbers`): the scoped tab counts the week's rows whose model
