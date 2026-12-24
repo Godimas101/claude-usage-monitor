@@ -18,7 +18,7 @@
 //   --variants a,b      Overseer's colours for the cases that open the page in the look (default boy,pip)
 //   --sizes a,b         the pages, WxH (default 1184x741,1100x700: the default window's page, where the knob group stays in view
 //                       while the opening plays, and one where it waits under the access panel)
-//   --cases a,b         late,faces,parts,open,switch by default (below)
+//   --cases a,b         late,faces,parts,open,switch,awayback by default (below)
 //   --runs <n>          the runs of each case (default 2)
 //   --shots <dir>       per run, the opening's first screencast frame and its frame at 2.10 s, its first trace frame, and where
 //                       the case changed, what changed
@@ -41,6 +41,11 @@
 //           frame the look is switched to, the window holds as on a first open: the curtain in every frame, dark until the
 //           bare plate is in, the console once the case is (#81, Chris's answer 3 of 2026-12-24: before, the page showed in
 //           the look's colours with no case, then in its case, until the opening covered it)
+//   awayback the same switch with overseer.js answered AWAY_MS late: the look chosen, Nostromo chosen again before the script
+//           has come, and the look chosen once more after it has (it came while Nostromo was shown, so it was never started).
+//           Run once a size. Every frame with the look on <html>, the first visit's and from the switch back, holds as on a
+//           first open (#81, the review of Chris's answer 3: the way back raised no curtain, as the script was loaded, and
+//           showed the look with no case, then the page in its case, before the opening)
 // An init script reads the page each animation frame until the overlay is in, and when it goes in. Two films of the opening are
 // taken: a CDP screencast at full size, which takes a frame only once the last one has been acknowledged, so it skips frames and
 // its first frame of the opening can come 25 to 150 ms in; and Chromium's trace screenshots, one for every frame the compositor
@@ -62,9 +67,9 @@
 //   - in such a frame the curtain showed the case (.nm-content drawn under html[data-fx-boot]) before its keys, its fonts, its
 //     header's gauges and every picture of the case the sheet names on :root but the collar (their resource timing, read in
 //     each frame: #81's second recheck) were in;
-//   - in such a frame the curtain drew the bare plate (#screen's own ::before and ::after) while any picture they draw had not
+//   - in such a frame the curtain drew the bare plate (#screen's own ::before or ::after) while any picture they draw had not
 //     come (their resource timing, read in each frame: with slow files the plate filled in piece by piece under the curtain,
-//     #81's second recheck's F2);
+//     #81's second recheck's F2), or drew one of the two and not the other (the plate comes in whole, in one frame);
 //   - the case changed while the opening played. In the screencast: in a frame from its first of the opening to 2.10 s, more
 //     than CASE_PX of the case's pixels are more than LEVELS from the frame at 2.10 s in a channel. The case is every pixel but
 //     the screens' glass (the main screen and each covered screen 4 px inside its box, as the big screen and the covers stand:
@@ -94,7 +99,7 @@ const OUT = opt('out', '');
 const SHOTS = opt('shots', '');
 const VARIANTS = opt('variants', 'boy,pip').split(',');
 const SIZES = opt('sizes', '1184x741,1100x700').split(',').map(s => s.split('x').map(Number));
-const CASES = opt('cases', 'late,faces,parts,open,switch').split(',');
+const CASES = opt('cases', 'late,faces,parts,open,switch,awayback').split(',');
 const RUNS = +opt('runs', '2');
 const APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-opening-'));
 
@@ -104,6 +109,7 @@ const LATE_MS = 250;                     // how long the late case holds each an
 // after 300 ms passed), and well before its end
 const FACES_MS = 450;
 const PARTS_MS = 450;
+const AWAY_MS = 400;                     // how long the awayback case holds overseer.js: the look is left before it comes
 const LEVELS = 8;                        // a pixel of the case that moves more than this in a channel has changed
 const TRACE_LEVELS = 24;                 // the same in a trace frame (JPEG)
 const TRACE_GROW = 16;                   // px of a trace frame round each box that changes while the opening plays (JPEG's blocks)
@@ -207,12 +213,15 @@ const WATCH = ([ms, size, pictures]) => {
     const screen = document.getElementById('screen');
     const plate = [];
     let plateDrawn = false;
+    let plateHalf = false;
     if (screen) {
       ['::before', '::after'].forEach((p) => String(getComputedStyle(screen, p).backgroundImage).replace(/url\("?([^")]+)/g, (m, u) => {
         if (!plate.includes(u)) plate.push(u);
         return m;
       }));
-      plateDrawn = getComputedStyle(screen, '::before').visibility !== 'hidden';
+      const drawn = ['::before', '::after'].map((p) => getComputedStyle(screen, p).visibility !== 'hidden');
+      plateDrawn = drawn[0] || drawn[1];
+      plateHalf = drawn[0] !== drawn[1];
     }
     const named = new Set(performance.getEntriesByType('resource').map((e) => e.name));
     const plateOut = plate.filter((u) => !named.has(u));
@@ -221,7 +230,7 @@ const WATCH = ([ms, size, pictures]) => {
       content: content ? getComputedStyle(content).visibility : null, keys: keys ? keys.querySelectorAll('button').length : -1,
       chosen: !!document.querySelector('#variants button.on'), fonts: document.fonts ? document.fonts.status : null,
       gauges: document.querySelectorAll('.nm-gauge').length, missing: missing.length, first: missing[0] || null,
-      plate: plate.length, plateDrawn, plateOut: plateOut.length, plateFirst: plateOut[0] ? plateOut[0].replace(/^.*\/static\//, '') : null };
+      plate: plate.length, plateDrawn, plateHalf, plateOut: plateOut.length, plateFirst: plateOut[0] ? plateOut[0].replace(/^.*\/static\//, '') : null };
   };
   new MutationObserver(() => {
     if (log.at || !document.querySelector('.ov-boot')) { return; }
@@ -428,7 +437,8 @@ async function settings(browser, url, patch) {
 async function run(browser, judge, url, kase, variant, [width, height], n, result) {
   const tag = kase + '-' + variant + '-' + width + 'x' + height + '-' + n;
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
-  if (kase === 'switch') {
+  const switching = kase === 'switch' || kase === 'awayback';
+  if (switching) {
     await context.addInitScript(() => { try { sessionStorage.setItem('nm-boot-session', '1'); } catch (e) { /* a fresh session */ } });
   }
   await context.addInitScript(WATCH, [AT, MARK, CASE_PICTURES]);
@@ -451,6 +461,9 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
   if (kase === 'parts') {
     await page.route(/\/themes\/overseer\/parts\/(?!key-|access\.)[\w-]+\.webp$/, hold(PARTS_MS));
   }
+  if (kase === 'awayback') {
+    await page.route('**/static/themes/overseer.js', hold(AWAY_MS));
+  }
   const cdp = await context.newCDPSession(page);
   const frames = [];
   cdp.on('Page.screencastFrame', (f) => {
@@ -465,14 +478,29 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
   };
   let tracing = false;
   try {
-    if (kase === 'switch') {
+    if (switching) {
       await page.goto(url + '#settings');
       await page.waitForSelector('[data-theme-id="overseer"]', { timeout: 20000 });
       await page.waitForTimeout(1500);
       await film();
       tracing = true;
       await page.click('[data-theme-id="overseer"]');
-    } else {
+    }
+    if (kase === 'awayback') {
+      // away once the look is on <html> (its script still held back), back once the script has come while Nostromo is shown;
+      // the cards are clicked in the page, as the look's curtain hides them from the pointer
+      const choose = (id) => page.evaluate((theme) => document.querySelector('[data-theme-id="' + theme + '"]').click(), id);
+      const shown = (id) => page.waitForFunction((theme) => document.documentElement.getAttribute('data-theme') === theme, id, { timeout: 10000 });
+      await shown('overseer');
+      await page.waitForTimeout(100);
+      await choose('nostromo');
+      await shown('nostromo');
+      await page.waitForFunction(() => !!(window.USAGE_MONITOR_THEME_FX && window.USAGE_MONITOR_THEME_FX.overseer), null, { timeout: 10000 });
+      const loaded = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+      if (loaded !== 'nostromo') fail(tag + ': overseer.js came while ' + loaded + ' was shown, not Nostromo: the case did not leave the look before it');
+      await page.waitForTimeout(150);
+      await choose('overseer');
+    } else if (!switching) {
       await film();
       tracing = true;
       await page.goto(url);
@@ -511,8 +539,9 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
     const early = own.filter((f) => f.boot && f.content === 'visible' &&
       (f.keys !== 5 || !f.chosen || f.fonts === 'loading' || (width > 1000 && f.gauges !== 3) || f.missing));
     const plated = own.filter((f) => f.boot && f.plateDrawn && f.plateOut);
+    const halved = own.filter((f) => f.boot && f.plateHalf);
     row.curtain = { frames: own.length, bare: bare.length, shown: own.filter((f) => f.boot && f.content === 'visible').length, early: early.length,
-      plate: own.filter((f) => f.boot && f.plateDrawn).length, platedEarly: plated.length };
+      plate: own.filter((f) => f.boot && f.plateDrawn).length, platedEarly: plated.length, plateHalf: halved.length };
     if (!own.length) fail(tag + ': no frame was read with the look on <html> before the overlay');
     if (bare.length) {
       fail(tag + ': the window showed the look with no curtain before its opening, in ' + bare.length + ' of ' + own.length + ' frames, first at ' +
@@ -522,6 +551,9 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
     if (plated.length) {
       fail(tag + ': the curtain drew the bare plate before its pictures were in, in ' + plated.length + ' frames, first at ' + plated[0].t + ' ms: ' +
         plated[0].plateOut + ' of ' + plated[0].plate + ' missing, first ' + plated[0].plateFirst);
+    }
+    if (halved.length) {
+      fail(tag + ': the curtain drew one of the bare plate\'s two layers without the other, in ' + halved.length + ' frames, first at ' + halved[0].t + ' ms');
     }
     if (!geo) {
       fail(tag + ': the overlay was gone by 2.10 s');
@@ -588,7 +620,7 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
   const result = { variants: VARIANTS, sizes: SIZES.map(s => s.join('x')), cases: CASES, runs: RUNS, rows: [] };
   try {
     const judge = await (await browser.newContext()).newPage();          // decodes the trace's JPEG frames
-    for (const kase of CASES.filter((c) => c !== 'switch')) {
+    for (const kase of CASES.filter((c) => c !== 'switch' && c !== 'awayback')) {
       for (const variant of VARIANTS) {
         await settings(browser, url, { theme_id: 'overseer', theme_variant: variant, reduce_motion: false });
         for (const size of SIZES) {
@@ -596,11 +628,11 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
         }
       }
     }
-    if (CASES.includes('switch')) {
+    for (const kase of CASES.filter((c) => c === 'switch' || c === 'awayback')) {
       for (const size of SIZES) {
         for (let n = 1; n <= RUNS; n++) {
           await settings(browser, url, { theme_id: 'nostromo', reduce_motion: false });
-          await run(browser, judge, url, 'switch', 'pip', size, n, result);
+          await run(browser, judge, url, kase, 'pip', size, n, result);
         }
       }
     }
