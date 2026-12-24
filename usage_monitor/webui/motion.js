@@ -887,7 +887,10 @@
 
   var BOOT_KEYS = { nostromo: "nm-boot-session", night_city: "nc-boot-session", gates: "g-boot-session", starbase: "sb-boot-session",
     overseer: "ov-boot-session" };
-  var failsafe = 0;
+  var CURTAIN_MS = 3500;                       // the curtain lifts this long after the page opens if no theme script takes it
+  var HOLD_SLACK = 1000;                       // and no sooner than this long past the most a script that holds its overlay waits
+  var failsafe = 0;                            // the curtain's failsafe, while it is up
+  var failsafeAt = 0;                          // when it fires (performance.now())
 
   /* No opening is up any more: the page hears mon:boot-done on the document (#115: the language prompt waits for it). A
    * document that cannot dispatch it (an old page, a test's fake) hears nothing. */
@@ -932,10 +935,19 @@
       boot.active = true;
       boot.release();
     },
-    /* The theme's script holds its overlay back a moment (Overseer's waits for its case, #81): the entrance parks as it does
-     * under an overlay, and a curtain that is up stays. begin() puts the overlay up; release() and end() give up on it. */
-    hold: function () {
+    /* The theme's script holds its overlay back a moment, ms at most (Overseer's waits for its case, #81): the entrance parks as
+     * it does under an overlay, and a curtain that is up stays up, its failsafe moved to ms and HOLD_SLACK from now if that is
+     * later (#81's recheck: a wait that began late, the first state slow to come, lost its curtain to the 3.5 s failsafe, and
+     * the dashboard showed for a moment before the opening covered it). begin() puts the overlay up; release() and end() give
+     * up on it. */
+    hold: function (ms) {
       boot.active = true;
+      var at = window.performance.now() + (ms > 0 ? ms : 0) + HOLD_SLACK;
+      if (failsafe && at > failsafeAt) {
+        window.clearTimeout(failsafe);
+        failsafeAt = at;
+        failsafe = window.setTimeout(boot.release, at - window.performance.now());
+      }
     },
     /* The overlay started to collapse: the entrance that waited plays now. */
     end: function () {
@@ -965,7 +977,8 @@
     var id = ROOT.getAttribute("data-theme");
     if (boot.due(id)) {
       ROOT.setAttribute("data-fx-boot", id);
-      failsafe = window.setTimeout(boot.release, 3500);
+      failsafeAt = window.performance.now() + CURTAIN_MS;
+      failsafe = window.setTimeout(boot.release, CURTAIN_MS);
     }
   })();
 

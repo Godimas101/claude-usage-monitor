@@ -1876,6 +1876,25 @@ def test_an_opening_given_up_while_it_waits_on_a_first_open_takes_the_curtain_aw
 
 
 @ui_only
+def test_a_wait_that_begins_late_keeps_the_curtain_up_until_the_opening(engine: dict[str, Any]) -> None:
+    """#81's recheck (RC4): motion.js lifts any curtain 3.5 s after the page opens (its failsafe, for a theme script that never
+    comes), and FX.boot.hold() left it running: with the first state about 3 s late, Overseer's wait straddled it, the curtain
+    lifted in the middle of the wait and the whole dashboard showed for 137 to 334 ms before the opening covered it. hold(ms)
+    now moves the failsafe to ms and a second (HOLD_SLACK) past the hold, if that is later, never sooner. Here overseer.js
+    starts at 3000 ms with the keys not in: at 3520 the curtain is still up and nothing shows; the keys come and the overlay
+    goes up at the next look, taking the curtain away. A wait whose looks stop leaves the curtain to the failsafe at 4600 ms
+    (3000 + 600 + 1000). A wait that starts at once leaves it at 3.5 s, as every other look's curtain is
+    (test_the_curtain_lifts_by_itself_after_3_5_s_when_no_theme_script_takes_it)."""
+    s = engine["overseerBoot"]["lateStart"]
+    held = s["held"]
+    assert held["curtain"] == "overseer" and not held["up"] and held["active"] is True, held
+    assert s["upAt"] is not None and 3520 < s["upAt"] <= 3600 and s["up"]["up"] and s["up"]["curtain"] is None, s
+    assert s["stuck"]["before"]["curtain"] == "overseer" and s["stuck"]["after"]["curtain"] is None, s["stuck"]
+    assert s["quick"]["before"]["curtain"] == "overseer" and s["quick"]["after"]["curtain"] is None, s["quick"]
+    assert "var HOLD_SLACK = 1000;" in read("motion.js") and "FX.boot.hold(WAIT_MS);" in read("themes/overseer.js")
+
+
+@ui_only
 def test_the_covers_follow_a_font_that_comes_in_while_the_opening_plays(engine: dict[str, Any]) -> None:
     """#81's review (B2): a font that comes in after the covers were placed (past the wait's 600 ms, or one the page asks for
     late) moves what is under them; here LINK and its lamp move 5 px to the right and a gauge 2.9 px. While the overlay is up it
@@ -3419,6 +3438,34 @@ function overseerWorld(opts) {
     w.advance(4000);
     abandoned[how] = { before, at, later: Object.assign(running(w), { heard: w.heard.slice() }) };
   }
+  // a first state slow to come (#81's recheck): overseer.js starts 3 s after the page opened, the keys not in, so its wait
+  // straddles the 3.5 s at which motion.js lifts any curtain; the wait moves that failsafe to a second past its 600 ms (hold), so
+  // the curtain stays up until the overlay takes it away. A wait whose looks stop leaves the curtain to the failsafe then; a
+  // wait that starts at once leaves it at 3.5 s
+  const lateStart = {};
+  const slow = overseerWorld({ layout: true, keys: 0 });
+  slow.advance(3000);
+  slow.hooks.start();
+  slow.advance(3520);
+  lateStart.held = running(slow);
+  slow.addKeys(5);
+  lateStart.upAt = until(slow, 3536, 3800);
+  lateStart.up = running(slow);
+  const stuck = overseerWorld({ layout: true, keys: 0 });
+  stuck.advance(3000);
+  stuck.hooks.start();
+  stuck.timers = stuck.timers.filter((x) => x.at !== 3050);  // its next look never comes
+  stuck.advance(4590);
+  lateStart.stuck = { before: running(stuck) };
+  stuck.advance(4610);
+  lateStart.stuck.after = running(stuck);
+  const quick = overseerWorld({ layout: true, keys: 0 });
+  quick.hooks.start();
+  quick.timers = quick.timers.filter((x) => x.at !== 50);
+  quick.advance(3490);
+  lateStart.quick = { before: running(quick) };
+  quick.advance(3510);
+  lateStart.quick.after = running(quick);
   // a font that comes in while the overlay is up (past the wait, or asked for late) moves what is under the covers: LINK and its
   // lamp 5 px to the right, a gauge 2.9 px; the covers, the big screen and the panel are placed again from the page as it is
   // then (each cover made anew: as many as before), and the overlay stops listening when it goes
@@ -3440,7 +3487,7 @@ function overseerWorld(opts) {
     reducedMidPlay: reducedMidPlay.state(), reducedLeaving: reducedLeaving.state(), themeMidPlay: themeMidPlay.state(),
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
-    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, abandoned
+    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, abandoned, lateStart
   };
 }
 

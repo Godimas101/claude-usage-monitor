@@ -2867,8 +2867,10 @@ turn in place and the look's sheet moves it) and its cards' numbers fade in (#12
 or Space skips it. While a boot is due and the theme's script has not taken over, `html[data-fx-boot]` hides the dashboard
 (`.nm-content`) so it never flashes before the overlay (the curtain also lifts after 3.5 s whatever happens), and the entrance
 parks until the overlay starts to leave (`FX.boot.begin()`, `end()`), so it plays at the hand-over, as the overlay leaves.
-A script that holds its overlay back a moment parks it the same way with `FX.boot.hold()`, which leaves a curtain that is up
-where it is (#81's review: Overseer waits for its case). Overseer's curtain is its own (#81): its opening plays on the
+A script that holds its overlay back a moment, `ms` at most, parks it the same way with `FX.boot.hold(ms)`, which leaves a
+curtain that is up where it is (#81's review: Overseer waits for its case) and moves its failsafe to `ms` and a second
+(`HOLD_SLACK`) from then if that is later, never sooner (#81's recheck: a wait that began late, the first state about 3 s slow,
+lost its curtain to the 3.5 s failsafe, and the dashboard showed for a moment before the opening covered it). Overseer's curtain is its own (#81): its opening plays on the
 dashboard's case, so with `overseer.css` in (its `--ov-curtain`) and the case in (`#screen.ov-case-in`: until then the shared
 curtain holds, so the case is never shown while the page is still filling it in) the curtain shows that case dark, every
 screen covered and the LINK lamp out, the page and the readings undrawn and DATA HEALTH (and the knob group where the panel
@@ -2959,7 +2961,8 @@ drawn and no font is loading (`caseIn()`), every key's pictures the sheet names 
 key's ring, face and pressed face, REFRESH's and the five colours', asked for at the first look with the sheet in; #81's
 recheck: asked for only once the themes list drew the buttons, they came a frame or more after them, so the curtain showed
 the keys as bare words for a frame; the curtain then shows the case, `ov-case-in`) and the collar's picture is decoded
-(`collarIn()`), the entrance parked meanwhile (`FX.boot.hold()`); a page with no layout waits for none of it. The
+(`collarIn()`), the entrance parked meanwhile and the curtain kept up past the 600 ms (`FX.boot.hold(600)`); a page with no
+layout waits for none of it. The
 dashboard's small screens are covered dark (`.ov-c-scr`, 4 px inside each element's box, inside the 1 px each collar's
 picture laps onto its glass, which stays the collar's: the header's gauges, LINK, DATA AGE and, from the hand-over, the DATA
 HEALTH cells) and the LINK lamp's lens is out (`.ov-c-lens`); the covers are the overlay's, so they go with its fade and the
