@@ -1,9 +1,10 @@
 // Real-browser check of Overseer's opening (#81) on the page's own clock: it goes up only once the case is in, nothing on the
 // case changes while it plays, and its covers sit on their screens. The captures #81 was built and reviewed with loaded every
 // file before the overlay and stepped a fake clock, so they could not see what comes late in the app: a colour key (the themes
-// list comes with the first state, as overseer.js does), a key's pictures (asked for once its button is drawn), a font (on a
-// switch to the look) or the access screen's collar (asked for only once the overlay was built). Here each of them is held
-// back on purpose, as the review and its recheck found them.
+// list comes with the first state, as overseer.js does), a key's pictures (asked for once its button is drawn), the rest of the
+// case's pictures (asked for as the sheet applies, and trusted to come first), a font (on a switch to the look) or the access
+// screen's collar (asked for only once the overlay was built). Here each of them is held back on purpose, as the review and
+// its rechecks found them.
 //
 // Not part of the pytest run (it needs Playwright for node and a Chromium). It starts the dev server itself, on a throwaway
 // settings folder (USAGE_MONITOR_DEV_INSTANCE=1, USAGE_MONITOR_APPDATA_DIR in the temp folder, removed at the end: never your
@@ -17,7 +18,7 @@
 //   --variants a,b      Overseer's colours for the cases that open the page in the look (default boy,pip)
 //   --sizes a,b         the pages, WxH (default 1184x741,1100x700: the default window's page, where the knob group stays in view
 //                       while the opening plays, and one where it waits under the access panel)
-//   --cases a,b         late,faces,open,switch by default (below)
+//   --cases a,b         late,faces,parts,open,switch by default (below)
 //   --runs <n>          the runs of each case (default 2)
 //   --shots <dir>       per run, the opening's first screencast frame and its frame at 2.10 s, its first trace frame, and where
 //                       the case changed, what changed
@@ -31,6 +32,9 @@
 //   faces   the page opened in the look, with the keys' pictures (parts/key-*.webp: each key's ring, face and pressed face)
 //           answered FACES_MS after the page asks for each: #81's recheck saw the opening go up over bare keys, their faces
 //           coming in under it
+//   parts   the page opened in the look, with every other picture of the case (parts/*.webp but the keys' and the collar: the
+//           plate, its edges and screws, the screens' collars, the knob, the lamp, the wear) answered PARTS_MS after the page
+//           asks for each: #81's second recheck saw the opening go up over a bare window, the whole case filling in under it
 //   open    the page opened in the look, nothing held back
 //   switch  the page opened in Nostromo (its opening seen), Overseer chosen on Settings' theme card (its own colour, Pip):
 //           its sheet, its fonts and the collar come with the switch. Run once a size, whatever --variants says
@@ -49,8 +53,9 @@
 //   - a picture of the case (parts/) or a font that the page asked for before the overlay went in came after it (their resource
 //     timing), or one the page asked for was still on its way when the run ended: so the case's pictures and print are all in
 //     for the opening's first painted frame;
-//   - (late, faces, open) the curtain showed the case (.nm-content drawn under html[data-fx-boot]) before its keys, its fonts
-//     and its header's gauges were in;
+//   - (late, faces, parts, open) the curtain showed the case (.nm-content drawn under html[data-fx-boot]) before its keys, its
+//     fonts, its header's gauges and every picture of the case the sheet names on :root but the collar (their resource timing,
+//     read in each frame: #81's second recheck) were in;
 //   - the case changed while the opening played. In the screencast: in a frame from its first of the opening to 2.10 s, more
 //     than CASE_PX of the case's pixels are more than LEVELS from the frame at 2.10 s in a channel. The case is every pixel but
 //     the screens' glass (the main screen and each covered screen 4 px inside its box, as the big screen and the covers stand:
@@ -77,12 +82,13 @@ const OUT = opt('out', '');
 const SHOTS = opt('shots', '');
 const VARIANTS = opt('variants', 'boy,pip').split(',');
 const SIZES = opt('sizes', '1184x741,1100x700').split(',').map(s => s.split('x').map(Number));
-const CASES = opt('cases', 'late,faces,open,switch').split(',');
+const CASES = opt('cases', 'late,faces,parts,open,switch').split(',');
 const RUNS = +opt('runs', '2');
 const APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-opening-'));
 
 const LATE_MS = 250;                     // how long the late case holds each answer (inside overseer.js' 600 ms wait)
 const FACES_MS = 150;                    // how long the faces case holds each key's picture
+const PARTS_MS = 250;                    // how long the parts case holds each of the rest of the case's pictures
 const LEVELS = 8;                        // a pixel of the case that moves more than this in a channel has changed
 const TRACE_LEVELS = 24;                 // the same in a trace frame (JPEG)
 const TRACE_GROW = 16;                   // px of a trace frame round each box that changes while the opening plays (JPEG's blocks)
@@ -91,6 +97,13 @@ const AT = 2100;                         // ms into the opening: its last frame 
 const SLACK = 0.5;                       // px a cover, the big screen or the panel may be off
 const MARK = 8;                          // px: the frames' mark in the window's top left corner
 const ASKED = /\/static\/(themes\/overseer\/parts\/|fonts\/)/;     // the case's pictures and the fonts
+// Every picture of the case the sheet names on :root (the block build_css.py writes) but the access screen's collar, which no
+// rule shows before the overlay: the curtain may show the case only once all of them are in
+const CASE_PICTURES = (() => {
+  const sheet = fs.readFileSync(path.join(REPO, 'usage_monitor', 'webui', 'themes', 'overseer.css'), 'utf8');
+  const named = [...sheet.matchAll(/--os-[\w-]+: url\("\/static\/(themes\/overseer\/parts\/[\w-]+\.webp)"\);/g)].map((m) => m[1]);
+  return named.filter((p) => !p.endsWith('/access.webp'));
+})();
 
 function startServer() {
   return new Promise((resolve, reject) => {
@@ -160,8 +173,9 @@ function decodePng(buf) {
 
 // What the page says each animation frame until the overlay is in, and as it goes in (the MutationObserver's microtask, in the
 // task that built it), and the frames' mark (see the header): run before the page's scripts. Every resource's timing is kept
-// (the buffer made room for), to be read once the run is over.
-const WATCH = ([ms, size]) => {
+// (the buffer made room for), to be read once the run is over; in each frame, how many of the case's pictures (CASE_PICTURES)
+// have not come yet (no resource timing: one is written when its answer has come) and the first of them.
+const WATCH = ([ms, size, pictures]) => {
   const log = window.__opening = { frames: [], at: null, done: false };
   try { performance.setResourceTimingBufferSize(5000); } catch (e) { /* the default buffer */ }
   const mark = document.createElement('div');
@@ -170,10 +184,12 @@ const WATCH = ([ms, size]) => {
   const read = () => {
     const keys = document.getElementById('variants');
     const content = document.querySelector('.nm-content');
+    const come = new Set(performance.getEntriesByType('resource').map((e) => e.name.replace(/^.*?\/static\//, '')));
+    const missing = pictures.filter((p) => !come.has(p));
     return { t: Math.round(performance.now() * 10) / 10, boot: document.documentElement.getAttribute('data-fx-boot'),
       content: content ? getComputedStyle(content).visibility : null, keys: keys ? keys.querySelectorAll('button').length : -1,
       chosen: !!document.querySelector('#variants button.on'), fonts: document.fonts ? document.fonts.status : null,
-      gauges: document.querySelectorAll('.nm-gauge').length };
+      gauges: document.querySelectorAll('.nm-gauge').length, missing: missing.length, first: missing[0] || null };
   };
   new MutationObserver(() => {
     if (log.at || !document.querySelector('.ov-boot')) { return; }
@@ -368,7 +384,7 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
   if (kase === 'switch') {
     await context.addInitScript(() => { try { sessionStorage.setItem('nm-boot-session', '1'); } catch (e) { /* a fresh session */ } });
   }
-  await context.addInitScript(WATCH, [AT, MARK]);
+  await context.addInitScript(WATCH, [AT, MARK, CASE_PICTURES]);
   const page = await context.newPage();
   page.on('pageerror', e => fail(tag + ': the page raised an error: ' + e.message));
   // the case's pictures and the fonts the page asks for, and whether each has come (or failed)
@@ -384,6 +400,9 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
   }
   if (kase === 'faces') {
     await page.route('**/parts/key-*.webp', hold(FACES_MS));
+  }
+  if (kase === 'parts') {
+    await page.route(/\/themes\/overseer\/parts\/(?!key-|access\.)[\w-]+\.webp$/, hold(PARTS_MS));
   }
   const cdp = await context.newCDPSession(page);
   const frames = [];
@@ -441,7 +460,7 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
     if (open.length) fail(tag + ': ' + open.length + ' of the case\'s pictures and fonts were still on their way when the run ended: ' + open.slice(0, 6).join(', '));
     if (kase !== 'switch') {
       const early = log.frames.filter((f) => f.boot && f.content === 'visible' &&
-        (f.keys !== 5 || !f.chosen || f.fonts === 'loading' || (width > 1000 && f.gauges !== 3)));
+        (f.keys !== 5 || !f.chosen || f.fonts === 'loading' || (width > 1000 && f.gauges !== 3) || f.missing));
       row.curtain = { frames: log.frames.length, shown: log.frames.filter((f) => f.boot && f.content === 'visible').length, early: early.length };
       if (early.length) fail(tag + ': the curtain showed the case before it was in, first at ' + early[0].t + ' ms: ' + JSON.stringify(early[0]));
     }
