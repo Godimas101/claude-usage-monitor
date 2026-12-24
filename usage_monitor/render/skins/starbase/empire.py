@@ -594,18 +594,27 @@ def _guard(board: Board, ask: Ask, y: float, height: float) -> None:
     lead, lines = guard_facts(board, view)
     side, hold = board.hair(2), view.holding
     tone = ask.now(pal.text)
-    board.block(side, y, WIDTH - side, height - board.snap(11) - side, pal.bg)
+    bar = height - board.snap(11) - side
+    board.block(side, y, WIDTH - side, bar, pal.bg)
     board.rule(side, y, WIDTH - side, y + side, _red(ask))
-    top, foot = board.snap(y + 10), board.snap(y + 10 + PLATE_H)
+    # The plate's words and the facts beside it share a baseline, and with the facts' further lines (a whole number of device px
+    # apart, so none rounds away from the others) they stand in the middle of the black under the rail. The plate stands round
+    # its words.
+    step = board.snap(GUARD_LINE)
+    last = " ".join(text for text, _type in lines[-1]) if len(lines) > 1 else ""
+    baseline = board.centred(y + side, bar, (lead, LEAD), *([(last, SECOND)] if last else []), step=step * (len(lines) - 1))
+    up, down = board.capitals(lead, LEAD)
+    middle = baseline - (up - down) / 2
+    top, foot = board.snap(middle - PLATE_H / 2), board.snap(middle + PLATE_H / 2)
     _plate(board, LEFT, top, LEFT + board.width_of(lead, LEAD) + 2 * NORMAL.pad, foot, pal.alert if hold else pal.track)
-    lead_type, baseline = board.seat(lead, LEAD, board.centred(top, foot, (lead, LEAD)), top, foot)
-    board.text(lead, LEFT + NORMAL.pad, baseline, lead_type, pal.ink if hold else tone)
+    lead_type, seat = board.seat(lead, LEAD, baseline, top, foot)
+    board.text(lead, LEFT + NORMAL.pad, seat, lead_type, pal.ink if hold else tone)
     for index, facts in enumerate(lines):               # on the plate's baseline, then a line lower each
         x = float(LEFT)
         if not index:                                   # beside the plate the facts end at the right edge
             x = RIGHT - sum(board.width_of(*fact) for fact in facts) - GUARD_GAP * (len(facts) - 1)
         for text, type_ in facts:
-            x += board.text(text, x, baseline + GUARD_LINE * index, type_, tone) + GUARD_GAP
+            x += board.text(text, x, baseline + step * index, type_, tone) + GUARD_GAP
 
 
 # ── The status lamp ───────────────────────────────────────────────────────────

@@ -39,7 +39,7 @@ from usage_monitor import i18n
 from usage_monitor.data.models import ApiStatus
 from usage_monitor.render import dump, engine
 from usage_monitor.render.engine import mix
-from usage_monitor.render.model import LAMP_KINDS, NO_INSETS, HoverPlay
+from usage_monitor.render.model import LAMP_KINDS, NO_INSETS, STALE_REFUSED, HoverPlay
 from usage_monitor.render.skins import get_skin, starbase
 from usage_monitor.render.skins.starbase import common, dominion, empire, republic
 from usage_monitor.render.skins.starbase import federation as fed
@@ -554,30 +554,58 @@ def test_dominions_two_halves_mirror_each_other(scale: float) -> None:
 
 # ── Words in their plates ─────────────────────────────────────────────────────
 
-PLATE_STATES = ("critical", "guard_armed", "guard_hold_session", "guard_hold_weekly")
 PLATE_SCALES = (1.0, 1.25, 1.5, 2.0)
+PLATE_LANGUAGES = ("en", "fr", "es", "tr")
 GROUNDS = {"federation": "bg", "empire": "bg", "republic": "surface", "dominion": "surface"}    # what the words stand on, unboxed
+# The look functions a run is told it was drawn in (the innermost); one that draws none of them, a strip's key or number, is "strip"
+DRAWN_IN = {"federation": ("_head", "_say", "_first_line", "_row", "_frame", "_guard"),
+            "empire": ("_head", "_say", "_first_line", "_guard", "_strip_item"),
+            "republic": ("_head", "_say", "_first_line", "_guard", "_reading"),
+            "dominion": ("_head", "_say", "_row", "_reading", "_pace", "_guard", "_strip_half")}
 # Words on the ground that stand in a box drawn round them, by the look function that draws them: Empire's head line in its black
-# band and its guard facts in the bar of the hover card's foot, Dominion's head line in its screen, Republic's guard panel, and a
+# band and its guard foot in the bar under the hover card's rail, Dominion's head line in its screen, Republic's guard panel, and a
 # critical reading in Republic's keystone (its runs are in the alert colour; a calm reading stands free)
 FRAMED = {("empire", "_head"), ("empire", "_guard"), ("dominion", "_head"), ("republic", "_guard"), ("republic", "_reading")}
+# The boxes whose words the skin works out (common.Board.centred, and Board.across for Republic's keys): within half a device px of
+# the middle, and a tenth for the measure's own rounding. Every other box keeps a recipe's baseline (Dominion's every one, as
+# approved at 100 %, Federation's head, message and guard pills, Empire's strip plate, Republic's keys up and down): the board
+# rounds its two edges and the baseline to whole device px, so such a word may land a device px off the middle, and a tenth of a
+# logical px more is the recipe's own rounding
+CENTRED = {"federation": {"_first_line", "_row", "_frame", "strip"}, "empire": {"_head", "_say", "_first_line", "_guard"},
+           "republic": {"_guard", "_reading"}, "dominion": set()}
+ACROSS = {"strip", "_first_line", "_head"}      # Republic's keys whose word stands by its ink in the key's middle
+CLOSE = 0.6
 # The letters a run is centred by: plain capitals and figures, a capital with a mark as the capital (common.Board.centred)
 CENTRED_BY = frozenset("ABCDEFGHIKLMNOPRSTUVWXYZ0123456789")
 
 
+def plate_samples(language: str) -> Iterator[tuple[str, Any]]:
+    """The samples that have plates, in a language: critical, the guard armed and holding, and a message on one line (stale) and on
+    two where the language breaks it (a refused sign-in, French)."""
+    for state in ("critical", "guard_armed", "guard_hold_session", "guard_hold_weekly", "stale"):
+        yield state, model(state, language)
+    yield "refused", dataclasses.replace(model("stale", language), stale_reason=STALE_REFUSED)
+
+
 @dataclasses.dataclass
 class Laid:
-    """A run as a board lays it: its words, type and colour, its baseline's device row, its ink (coverage at device px x, y), and
-    the FRAMED call it was drawn in."""
+    """A run as a board lays it: its words, type, colour and alignment, its baseline's device row, its ink (coverage at device px x,
+    y), and the look function it was drawn in, with which call of it."""
     board: common.Board
     text: str
     type: Type
     color: tuple[int, ...]
+    align: str
     base: int
     ink: Image.Image
     x: int
     y: int
-    framed: tuple[str, int] | None
+    inside: tuple[str, int]
+
+    @property
+    def marked(self) -> bool:
+        """Whether a letter of it has a mark (É, Ş, İ): seat then keeps the mark in the room, which may move the run off the middle."""
+        return any(len(unicodedata.normalize("NFD", ch)) > 1 for ch in self.text)
 
 
 @contextlib.contextmanager
@@ -598,11 +626,11 @@ def laying(look: str) -> Iterator[list[Laid]]:
         finally:
             common.Board._lay = real_lay  # type: ignore[method-assign]
         for mask, at_x, at_y in made:
-            found.append(Laid(self, engine.drawn(words), type_, color, self.edge(baseline), mask, at_x, at_y,
-                              inside[-1] if inside else None))
+            found.append(Laid(self, engine.drawn(words), type_, color, align, self.edge(baseline), mask, at_x, at_y,
+                              inside[-1] if inside else ("strip", -1)))
         return width
 
-    def framed(name: str, real: Callable[..., Any]) -> Callable[..., Any]:
+    def traced(name: str, real: Callable[..., Any]) -> Callable[..., Any]:
         def call(*args: Any, **kwargs: Any) -> Any:
             inside.append((name, next(calls)))
             try:
@@ -611,11 +639,10 @@ def laying(look: str) -> Iterator[list[Laid]]:
                 inside.pop()
         return call
 
-    hooked = [name for owner, name in FRAMED if owner == look]
-    saved = {name: getattr(module, name) for name in hooked}
+    saved = {name: getattr(module, name) for name in DRAWN_IN[look]}
     common.Board.text, empire._lattice = text, lambda *_args: None  # type: ignore[method-assign]
-    for name in hooked:
-        setattr(module, name, framed(name, saved[name]))
+    for name in saved:
+        setattr(module, name, traced(name, saved[name]))
     try:
         yield found
     finally:
@@ -672,37 +699,61 @@ def box_of(image: Image.Image, columns: list[int], row: int, colour: tuple[int, 
     return (statistics.median(tops), statistics.median(foots)) if tops else None
 
 
+def share(pixel: tuple[int, ...], colour: tuple[int, ...], beyond: tuple[int, ...]) -> float:
+    """How much of a smoothed edge's px ``colour`` covers, between it and what lies ``beyond`` the edge."""
+    reach = [a - b for a, b in zip(colour[:3], beyond[:3])]
+    whole = sum(value * value for value in reach)
+    if whole < 300:                                     # too alike to tell
+        return 0.0
+    return max(0.0, min(1.0, sum((p - b) * r for p, b, r in zip(pixel[:3], beyond[:3], reach)) / whole))
+
+
 def across(run: Laid, colour: tuple[int, ...], rows: range) -> float | None:
     """How far a run on a slanted key stands left of the key's middle, in device px (right is under 0): row by row, as both the
-    key and its italic letters lean, from the ink's ends to the key's edges in the same row."""
-    image, solid = run.board.image, run.ink.point(lambda value: 255 if value >= 128 else 0)
-    px, found = image.load(), []
+    key and its italic letters lean, from the ink's ends to the key's edges in the same row, each to the share of a px it covers.
+    The picture holds no words (laying), so the key's colour runs on under them."""
+    image, found = run.board.image, []
+    px = image.load()
     for row in rows:
-        line = solid.crop((0, row - run.y, solid.width, row - run.y + 1)).getbbox() if 0 <= row - run.y < solid.height else None
-        if line is None:
+        if not 0 <= row - run.y < run.ink.height:
             continue
-        left, right = run.x + line[0], run.x + line[2] - 1
-        if not (0 < left and right + 1 < image.width) or px[left - 1, row] != colour or px[right + 1, row] != colour:
+        line = [run.ink.getpixel((i, row - run.y)) for i in range(run.ink.width)]
+        lit = [i for i, value in enumerate(line) if value]
+        if not lit:
             continue
-        edge_left, edge_right = left - 1, right + 1
+        left, right = run.x + lit[0] + 1 - line[lit[0]] / 255, run.x + lit[-1] + line[lit[-1]] / 255
+        edge_left = edge_right = run.x + (lit[0] + lit[-1]) // 2
+        if not 0 <= edge_left < image.width or px[edge_left, row] != colour:
+            continue
         while edge_left > 0 and px[edge_left - 1, row] == colour:
             edge_left -= 1
         while edge_right + 1 < image.width and px[edge_right + 1, row] == colour:
             edge_right += 1
-        found.append(((edge_right - right) - (left - edge_left)) / 2)
+        if edge_left < 2 or edge_right + 2 >= image.width:
+            continue
+        key_left = edge_left - share(px[edge_left - 1, row], colour, px[edge_left - 2, row])
+        key_right = edge_right + 1 + share(px[edge_right + 1, row], colour, px[edge_right + 2, row])
+        found.append(((key_right - right) - (left - key_left)) / 2)
     return statistics.fmean(found) if found else None
 
 
-def placed_words(look: str, draw: Callable[[], Any]) -> list[tuple[str, str, float]]:
-    """(where, the words, how far they stand off their box's middle, in device px): up and down for the words on a plate (a fill of
-    a colour that is not the look's ground) and for the FRAMED ones, each call's runs as one block; across too for Republic's keys.
-    Positive is high, or left."""
+def placed_words(look: str, draw: Callable[[], Any], scale: float) -> list[tuple[str, str, float, float]]:
+    """(where, the words, how far they stand off their box's middle in device px, how far they may): up and down for the words on a
+    plate (a fill of a colour that is not the look's ground) and for the FRAMED ones, the lines of one call in one box as one
+    block; across too for Republic's keys. Positive is high, or left. A word with a mark is held across alone: up and down, seat
+    keeps its mark in the room (test_a_mark_over_or_under_a_letter_stays_in_its_block)."""
     pal = palette(look)
     ground = getattr(pal, GROUNDS[look])
+    loose = 1 + 0.1 * scale
+
+    def bound(name: str) -> float:
+        return CLOSE if name in CENTRED[look] else loose
+
     with laying(look) as runs:
         draw()
-    found: list[tuple[str, str, float]] = []
-    blocks: dict[tuple[str, int], list[Laid]] = {}
+    found: list[tuple[str, str, float, float]] = []
+    blocks: dict[tuple[tuple[str, int], tuple[int, ...]], list[Laid]] = {}       # by call and by what they stand on
+    guard: dict[tuple[str, int], list[Laid]] = {}
     for run in runs:
         band = capitals_band(run)
         if band is None:
@@ -712,30 +763,41 @@ def placed_words(look: str, draw: Callable[[], Any]) -> list[tuple[str, str, flo
         colour = colour_under(run, middle)
         if colour is None:
             continue
-        if run.framed is not None and colour == ground:
-            name = run.framed[0]
-            if name != "_reading" or run.color == pal.alert:
-                blocks.setdefault(run.framed, []).append(run)
-            continue
-        if colour == ground or look == "empire" and colour in (pal.border, pal.border_dim):
-            continue                    # free words, and Empire's name: its tab's red is the frame's top band too (#73 kept it)
-        box = box_of(run.board.image, ink_columns(run), middle, colour)
-        if box is None:
-            continue
-        found.append(("on a plate", run.text, (box[0] + box[1] - top - foot) / 2))
-        if look == "republic":
+        name = run.inside[0]
+        if (look, name) == ("empire", "_guard"):
+            guard.setdefault(run.inside, []).append(run)        # the plate's words and the facts beside and under it: one block
+        if colour == ground:
+            if (look, name) in FRAMED and (name != "_reading" or run.color == pal.alert) and (look, name) != ("empire", "_guard"):
+                blocks.setdefault((run.inside, colour), []).append(run)
+            continue                    # else free words
+        if look == "empire" and colour in (pal.border, pal.border_dim):
+            continue                    # Empire's name: its tab's red is the frame's top band too (#73 kept it)
+        blocks.setdefault((run.inside, colour), []).append(run)
+        if look == "republic" and name in ACROSS and run.align != "right":        # the status word keeps its place (5.4, item 6)
             offset = across(run, colour, range(math.ceil(top), math.floor(foot)))
             if offset is not None:
-                found.append(("across its key", run.text, offset))
-    for (name, _call), block in blocks.items():
-        bands = [band for run in block if (band := capitals_band(run))]
-        one_line = all(a[0] < b[1] and b[0] < a[1] for a in bands for b in bands)
-        # The runs of a line each in the box; lines under each other as one block
-        for runs_, (top, foot) in (zip(([run] for run in block), bands) if one_line else
-                                   [(block, (min(band[0] for band in bands), max(band[1] for band in bands)))]):
-            box = box_of(block[0].board.image, [x for run in runs_ for x in ink_columns(run)], int((top + foot) / 2), ground)
+                found.append(("across its key", run.text, offset, CLOSE))
+    for ((name, _call), colour), block in blocks.items():
+        where = "on a plate" if colour != ground else f"in its box ({name})"
+        bands = [capitals_band(run) for run in block]
+        one_line = all(a[0] < b[1] and b[0] < a[1] for a in bands for b in bands)       # type: ignore[index]
+        # The runs of a line each in its box; lines under each other as one block
+        for runs_, (top, foot) in (zip(([run] for run in block), bands) if one_line else         # type: ignore[arg-type]
+                                   [(block, (min(band[0] for band in bands), max(band[1] for band in bands)))]):   # type: ignore[index]
+            if any(run.marked for run in runs_):
+                continue
+            box = box_of(block[0].board.image, [x for run in runs_ for x in ink_columns(run)], int((top + foot) / 2), colour)
             if box is not None:
-                found.append((f"in its box ({name})", " / ".join(run.text for run in runs_), (box[0] + box[1] - top - foot) / 2))
+                found.append((where, " / ".join(run.text for run in runs_), (box[0] + box[1] - top - foot) / 2, bound(name)))
+    for block in guard.values():
+        if any(run.marked for run in block):
+            continue
+        # The bar under the rail, read right of every word (they end at 288)
+        bands = [capitals_band(run) for run in block]
+        top, foot = min(band[0] for band in bands), max(band[1] for band in bands)       # type: ignore[index]
+        box = box_of(block[0].board.image, [block[0].board.edge(291)], int((top + foot) / 2), ground)
+        if box is not None:
+            found.append(("in the guard's bar", " / ".join(run.text for run in block), (box[0] + box[1] - top - foot) / 2, CLOSE))
     return found
 
 
@@ -743,18 +805,39 @@ def placed_words(look: str, draw: Callable[[], Any]) -> list[tuple[str, str, flo
 @pytest.mark.parametrize("look", LOOKS)
 def test_words_stand_in_the_middle_of_their_plate(look: str, scale: float) -> None:
     """Every word on a plate has as much plate over its capitals as under them, and so has a line in a band, a ring or a screen
-    drawn round it: Chris's 91% in Empire's held weekly row stood 3 px high in its plate (#73). The board rounds a box's two
-    edges and a baseline to whole device px, so a word set by the recipe's numbers may land a device px off the middle (half for
-    its baseline, half for the box's middle), and a tenth of a logical px more is the recipe's own rounding. Republic's italic
-    words stand in the middle of their slanted keys across as well. In the samples that have plates: critical, and the guard
-    armed and holding."""
+    drawn round it: Chris's 91% in Empire's held weekly row stood 3 px high in its plate (#73). Where the skin works the baseline
+    out (CENTRED) that holds to half a device px; a box set by a recipe's numbers may land a device px off. Republic's italic words
+    stand in the middle of their slanted keys across as well, by their ink, in every language. In the samples that have plates
+    (plate_samples), in English, French, Spanish and Turkish."""
     found = []
-    for state in PLATE_STATES:
-        for surface, draw in surfaces(look, model(state), scale).items():
-            for where, words, offset in placed_words(look, draw):
-                if abs(offset) > 1 + 0.1 * scale + 1e-6:
-                    found.append(f"{state} {surface}: {words} {where} {offset:+.2f} px")
+    for language in PLATE_LANGUAGES:
+        for state, shown in plate_samples(language):
+            for surface, draw in surfaces(look, shown, scale).items():
+                for where, words, offset, most in placed_words(look, draw, scale):
+                    if abs(offset) > most + 1e-6:
+                        found.append(f"{language} {state} {surface}: {words} {where} {offset:+.2f} px (at most {most:.2f})")
     assert found == []
+
+
+@pytest.mark.parametrize("scale", PLATE_SCALES)
+def test_empires_head_plate_stands_in_the_middle_of_its_band(scale: float) -> None:
+    """Empire's GUARD and HOLD plate in the head stands in the middle of the black band between the frame's top band and the rail
+    (4.2, the usage guard: y 10.5 to 25.5 in the band's 7 to 29), as the head's age, word and lamp do: half a device px at most,
+    whatever the two round to. Read in the column a device px into the plate's straight top, before its words."""
+    pal = palette("empire")
+    for state, fill in (("guard_armed", pal.track), ("guard_hold_session", pal.alert)):
+        image = widget("empire", model(state), scale)
+        px, head = image.load(), math.floor(29 * scale)
+        spots = [(x, y) for y in range(head) for x in range(image.width // 2, image.width) if px[x, y][:3] == fill[:3]]
+        assert spots, state
+        left, top = min(x for x, _y in spots), min(y for _x, y in spots)
+        column = next(x for x in range(left, image.width) if px[x, top][:3] == fill[:3]) + 1
+        plate = [y for y in range(head) if px[column, y][:3] == fill[:3]]
+        above = [y for y in range(plate[0]) if px[column, y][:3] != pal.bg[:3]]
+        below = [y for y in range(plate[-1] + 1, image.height) if px[column, y][:3] != pal.bg[:3]]
+        band = (max(above) + 1, min(below))
+        assert plate == list(range(plate[0], plate[-1] + 1)), state             # one plate, whole in this column
+        assert abs((plate[0] + plate[-1] + 1) / 2 - sum(band) / 2) <= 0.5 + 1e-6, (state, plate[0], plate[-1] + 1, band)
 
 
 # ── The strip ─────────────────────────────────────────────────────────────────

@@ -253,9 +253,14 @@ const READ = (at) => {
     hidden: box.hidden, cls: box.className, height: box.getBoundingClientRect().height,
     steps: chips.map((c) => c.getAttribute('data-step')),
     chipText: chips.map((c) => c.innerText.trim()),
-    chipLook: chips.map((c) => { const s = cs(c); return { color: s.color, bg: s.backgroundColor, border: s.borderTopColor, opacity: s.opacity, oc: s.getPropertyValue('--oc').trim() }; }),
-    // what tells a stalled step from a failed one besides the fill: its mark, its border, the bar's pattern
-    chipMark: chips.map((c) => { const s = cs(c), b = cs(c, '::before'); return [b.content, s.borderTopStyle].join('|'); }),
+    // a look may paint a chip's plate on a pseudo-element (Starbase's Republic, a slanted plate in ::before): its fill counts
+    chipLook: chips.map((c) => { const s = cs(c); return { color: s.color, bg: s.backgroundColor, border: s.borderTopColor, opacity: s.opacity, oc: s.getPropertyValue('--oc').trim(),
+      plate: [cs(c, '::before').backgroundColor, cs(c, '::after').backgroundColor].join(' ') }; }),
+    // what tells a stalled step from a failed one besides the fill: its mark (a pseudo-element's words or its drawn shape: Republic's
+    // "!" in ::after, Dominion's bar in ::before), its border, the bar's pattern
+    chipMark: chips.map((c) => { const s = cs(c), b = cs(c, '::before'), a = cs(c, '::after');
+      const drawn = (p) => (p.content === 'none' || p.content === 'normal' ? 'none' : [p.content, p.width, p.height, p.backgroundColor].join(' '));
+      return [drawn(b), drawn(a), s.borderTopStyle].join('|'); }),
     barPattern: lit ? cs(lit).backgroundImage : null,
     story: story ? story.innerText.trim() : null, storyTransform: story ? cs(story).textTransform : null,
     line: line ? line.innerText.trim() : null, lineErr: line ? line.classList.contains('is-err') : null,
@@ -310,7 +315,7 @@ function judge(where, look, state, info, reduced) {
 function judgeColours(where, info) {
   const by = {};
   info.steps.forEach((s, i) => { by[s] = info.chipLook[i]; });
-  const look = (l) => [l.color, l.opacity, l.bg, l.oc].join(' / ');
+  const look = (l) => [l.color, l.opacity, l.bg, l.oc, l.plate].join(' / ');
   const pairs = [['now', 'next'], ['now', 'done'], ['next', 'done']];
   for (const [a, b] of pairs) {
     if (!by[a] || !by[b]) { fail(`${where}: no ${a} or ${b} chip to compare`); continue; }

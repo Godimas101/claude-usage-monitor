@@ -419,6 +419,23 @@ const LOOK = {
   'gates-light': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'light' }, caps: false },
   ...Object.fromEntries(STARBASE_LOOKS.map((name) => [name, { settings: { theme_id: 'starbase', theme_variant: name.slice('starbase-'.length) }, caps: true }])),
 };
+// What a look that sets capitals shows in its own case by design: Empire's usage guard rows on Settings keep the value as
+// written ("96% of a 95% cap", "Not installed"), the label in capitals, as its controls board draws them (#66)
+LOOK['starbase-empire'].ownCase = ['#main .nm-card[data-card="guard"] .nm-kv b:not(.nm-data)'];
+
+// #73: the English records the record, caps and layout steps read (page_words_english*.json, the layout, forms and #102 records)
+// were made before Starbase and hold none of its looks, and a record is never re-recorded to make room for one. Where a step
+// compares a Starbase look with such a record it says so once a step, look and record, and judges the rest of the view.
+const UNRECORDED = new Set();
+function unrecorded(where, look, record) {
+  if (!STARBASE_LOOKS.includes(look)) { return false; }
+  const key = `${where.split('/')[0]}|${look}|${record}`;
+  if (!UNRECORDED.has(key)) {
+    UNRECORDED.add(key);
+    notes.push(`${where}: ${record} holds no Starbase view (#73): not compared`);
+  }
+  return true;
+}
 
 // English's own overflows, as English draws them today, each with the owner's decision that keeps it (owner), as Chris made
 // them on #98 (owner question 3 on 2026-11-26, then all of them looked at one by one on 2026-11-27). Each is named with the
@@ -597,7 +614,8 @@ function judgeWidths(where, lang, look, state, page, size, m) {
       if (pastBy(item) > known.by + 1) { fail(`${where}: ${item.at} runs ${pastBy(item)} px past its box, English's known ${known.by} px (${known.why})`); }
       continue;
     }
-    if (lang !== 'en' && item.cut) {
+    // English's record holds no Starbase view (#73), so there its cuts are held to the designed cuts' rules, as elsewhere
+    if ((lang !== 'en' || STARBASE_LOOKS.includes(look)) && item.cut) {
       const why = cutProblem(item, look, lang, state, page, size);
       if (!why) { result.cuts.push({ where, at: item.at, by: pastBy(item), full: item.cut.full }); continue; }
       fail(`${where}: ${why}: ${item.at} "${item.cut.full}"`);
@@ -1069,7 +1087,7 @@ const layoutMade = {};
  * Returns the largest difference of what it held to the record. */
 function judgeLayout(where, key, got, look, state, size) {
   const want = LAYOUT_RECORD.views[key];
-  if (!want) { fail(`${where}: the layout record has no view ${key}`); return 0; }
+  if (!want) { if (!unrecorded(where, look, 'the layout record')) { fail(`${where}: the layout record has no view ${key}`); } return 0; }
   if (!got) { fail(`${where}: no Overview grid`); return 0; }
   const here = LAYOUT_CHANGED.filter((c) => c.looks.includes(look) && (c.states === '*' || c.states.includes(state)) &&
     c.sizes.includes(sizeName(size)));
@@ -2540,7 +2558,9 @@ function judgeCaps(where, look, items) {
     // compared without white space: innerText puts a line break between the blocks an element holds, textContent nothing
     const stored = it.stored.replace(/\s+/g, '');
     const shown = it.shown.replace(/\s+/g, '');
-    if (caps) {
+    if (caps && (LOOK[look].ownCase || []).includes(it.sel)) {
+      if (it.tt !== 'none' || shown !== stored) { fail(`${where}: ${it.sel} "${squash(it.stored)}" is not in its own case (text-transform ${it.tt}, shows "${squash(it.shown)}")`); }
+    } else if (caps) {
       if (it.tt !== 'uppercase') { fail(`${where}: ${it.sel} "${squash(it.stored)}" has text-transform ${it.tt}`); }
       if (shown !== stored.toUpperCase()) { fail(`${where}: ${it.sel} shows "${squash(it.shown)}" (want "${squash(it.stored).toUpperCase()}")`); }
     } else {
@@ -2589,8 +2609,9 @@ async function capsLook(browser, server, look) {
       // pages: their top parts against the statistics record's)
       const record = stats ? STATS_RECORD : RECORD;
       const got = await page.evaluate(CHECKS.regions, [hash, !stats, null]);
-      const want = record.views['live|' + look + '|' + hash];
-      Object.keys(want).filter((name) => /^(chrome|top):/.test(name)).forEach((name) => {
+      const want = record.views['live|' + look + '|' + hash] || (unrecorded(where, look, stats ? 'the statistics record' : 'the record') ? {} : null);
+      if (!want) { fail(`${where}: the record has no live view`); }
+      Object.keys(want || {}).filter((name) => /^(chrome|top):/.test(name)).forEach((name) => {
         const text = record.strings[want[name][0]];
         const attrs = record.strings[want[name][1]];
         if (!got[name]) { fail(`${where}: no region ${name}`); return; }
@@ -2710,7 +2731,7 @@ async function capsStatsStatesLook(browser, server, look) {
         const found = await page.evaluate(CHECKS.readCaps, sels);
         const seen = judgeCaps(where, look, found.flat());
         const want = STATS_RECORD.views[name + '|' + look + '|' + hash];
-        if (!want) { fail(`${where}: the statistics record has no view of it`); } else {
+        if (!want) { if (!unrecorded(where, look, 'the statistics record')) { fail(`${where}: the statistics record has no view of it`); } } else {
           const got = await page.evaluate(CHECKS.regions, [hash, false, '*', true]);
           for (const region of Object.keys(want)) {
             judgeStatsRegion(where, region, got[region], STATS_RECORD.strings[want[region][0]], STATS_RECORD.strings[want[region][1]]);
@@ -2769,7 +2790,8 @@ async function capsStatesLook(browser, server, look) {
           }
         }
         await settle(page, false);
-        const want = RECORD.views[name + '|' + look + '|' + hash];
+        const want = RECORD.views[name + '|' + look + '|' + hash] || (unrecorded(where, look, 'the record') ? {} : null);
+        if (!want) { throw new Error('the record has no view of it'); }
         const banner = Object.keys(want).some((r) => /^top:(status|stale|problem)$/.test(r));
         const sels = CHECKS.CSS_CAPS.filter(([, p]) => p === '*' || p === hash).map(([sel]) => sel);
         const found = await page.evaluate(CHECKS.readCaps, sels);
@@ -2837,7 +2859,7 @@ async function recordLook(browser, server, look) {
       if (hash === 'settings' || hash === 'about') { await page.waitForTimeout(1200); }
       const got = await page.evaluate(CHECKS.regions, [hash, i === 0, KEPT_CARDS[hash] || null]);
       const want = RECORD.views['live|' + look + '|' + hash];
-      if (!want) { fail(`${where}: the record has no live view`); } else {
+      if (!want) { if (!unrecorded(where, look, 'the record')) { fail(`${where}: the record has no live view`); } } else {
         for (const name of Object.keys(want)) {
           const text = RECORD.strings[want[name][0]];
           const attrs = RECORD.strings[want[name][1]];
@@ -2871,7 +2893,7 @@ async function recordLook(browser, server, look) {
     try {
       const got = await page.evaluate(CHECKS.regions, [hash, false, '*', true]);
       const want = STATS_RECORD.views['live|' + look + '|' + hash];
-      if (!want) { fail(`${where}: the statistics record has no live view`); } else {
+      if (!want) { if (!unrecorded(where, look, 'the statistics record')) { fail(`${where}: the statistics record has no live view`); } } else {
         for (const name of Object.keys(want)) {
           judgeStatsRegion(where, name, got[name], STATS_RECORD.strings[want[name][0]], STATS_RECORD.strings[want[name][1]]);
         }
@@ -3447,7 +3469,7 @@ async function formsView(browser, server, lang, look, state, hash, w) {
       chipItems(m, lang, await page.evaluate(CHECKS.chips));
       judgeWidths(where, lang, look, state, hash, size, m);
       judgeForms(where, lang, look, hash, w, await page.evaluate(CHECKS.formChecks));
-      if (lang !== 'en' && hash === 'settings') { judgeGuardStress(where, await page.evaluate(CHECKS.guardStress, CHECKS.GUARD_WORD)); }
+      if (lang !== 'en' && hash === 'settings') { judgeGuardStress(where, await page.evaluate(CHECKS.guardStress, guardWord(look))); }
       if (SHOTS === 'all' || (SHOTS === 'narrow' && size === SIZES[SIZES.length - 1])) {
         await page.screenshot({ path: path.join(OUT, `widths-${lang}-${look}-${state.replace(':', '-')}-${hash}-${sizeName(size)}.png`), fullPage: true });
       }
@@ -3546,7 +3568,7 @@ async function formsCaseLook(browser, server, look, name, recorded, step) {
     await formsSteps(page, w.steps);
     await formsSettle(page);
     const want = FORMS_RECORD.views[name + '|' + look + '|' + recorded];
-    if (!want) { fail(`${where}: the forms record has no view of it`); } else {
+    if (!want) { if (!unrecorded(where, look, 'the forms record')) { fail(`${where}: the forms record has no view of it`); } } else {
       judgeRecordRegions(where, await page.evaluate(CHECKS.regions, [recorded, false, FORMS_KEPT[recorded]]), want, FORMS_RECORD,
         approve101('forms', name, look));
     }
@@ -3743,6 +3765,10 @@ async function pythonSteps(page, w, hash, live) {
 /* Outside English, the guard card's boxes, each written as one word of 160 letters (guardStress): the word breaks (more than one
  * line) and stays inside its box and the card (#98's rule: a word longer than its line breaks). A reading of no card, or of no
  * note or no refusal, judged nothing and fails. */
+/* The one long word guardStress() writes into each guard box: GUARD_WORD (160 letters), and in Starbase twice as long, as
+ * Federation's narrow Antonio holds 160 letters on one line of the box at 1200 px (QA of #73, pages-18). */
+const guardWord = (look) => (STARBASE_LOOKS.includes(look) ? CHECKS.GUARD_WORD.repeat(2) : CHECKS.GUARD_WORD);
+
 function judgeGuardStress(where, boxes) {
   if (!boxes) { fail(`${where}/long word: no guard card was read`); return; }
   for (const kind of ['callout', 'error']) {
@@ -3779,7 +3805,7 @@ async function pythonRecordLook(browser, server, look) {
           await page.waitForTimeout(250);
         }
         const want = PY_RECORD.views[name + '|' + look + '|' + hash];
-        if (!want) { fail(`${where}: #102's record has no view of it`); } else {
+        if (!want) { if (!unrecorded(where, look, "#102's record")) { fail(`${where}: #102's record has no view of it`); } } else {
           const keep = w.keep[hash];
           const kept = (region) => keep.some((k) => (k.endsWith('*') ? region.startsWith(k.slice(0, -1)) : region === k));
           // on a statistics page each chart's text is a part of its own, judged as the statistics record's (judgeStatsRegion)
@@ -3822,6 +3848,10 @@ const NOTE_ROWS = ['night_city', 'edgerun'];
  * more than one line and inside its room, and in English the frame's words as drawn equal the boots record's. */
 async function bootView(browser, server, lang, look, size) {
   const where = `words/${lang}/${look}/boot/${sizeName(size)}`;
+  if (LOOK[look].settings.theme_id === 'starbase') {        // its opening flies the header's glyph and one flash: it has no words (#68)
+    if (!UNRECORDED.has(`boot|${look}`)) { UNRECORDED.add(`boot|${look}`); notes.push(`${where}: Starbase's opening draws no words (#68): no boot to read`); }
+    return;
+  }
   const { context, page, errors } = await openPage(browser, server, look, 'overview', { size, reduced: false, wait: false, init: [CHECKS.catchBoot] });
   try {
     await page.waitForFunction(() => !!(window.__bootCatch && window.__bootCatch.frame), null, { timeout: 15000 }).catch(() => {});
@@ -3949,7 +3979,7 @@ const PIN_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'status_line_englis
 const PIN_RECORD = !RECORD_PIN && fs.existsSync(PIN_RECORD_FILE) ? JSON.parse(fs.readFileSync(PIN_RECORD_FILE, 'utf8')) : null;
 const PIN_SWITCH = '#main input[data-key="float_text_fx"]';     // the save: this switch turned twice, back as it was
 const PIN_LONG_LINES = 4;                                       // Tab again with a line this many lines long
-const PIN_NEXT_THEME = { nostromo: 'night_city', night_city: 'gates', gates: 'nostromo' };
+const PIN_NEXT_THEME = { nostromo: 'night_city', night_city: 'gates', gates: 'nostromo', starbase: 'nostromo' };
 const pinMade = {};
 const pinShares = [];
 const pinSeen = {};                                             // per language: views, and views with the line out of view

@@ -106,18 +106,19 @@ SIGN_FIRST = 54                     # the widest "%100": its raised sign stands 
 
 class Line(NamedTuple):
     """A row's first line as it fits (fit_line): the label, its type and the gap to its key; the key's word type, and the room
-    before the word and after it. The two are alike: the italic word's ink then stands in the middle of the slanted key."""
+    before the word and after it, by its advance: the key is as wide as the word and both. The word itself stands by its ink in
+    the key's middle (_key_word)."""
     label: str
     type: Type
     gap: int
     chip: Type
-    pads: tuple[float, float]
+    pads: tuple[int, int]
 
 
-LINES = (Line("", LABEL, 12, CHIP, (8.5, 8.5)),
-         Line("", LABEL.at(tracking=0.01), 12, CHIP, (8.5, 8.5)),
-         Line("", LABEL.at(tracking=0.01), 9, CHIP.at(tracking=0.02), (6.5, 6.5)),     # the key draws in before the label gets small
-         Line("", LABEL.at(10, 0.0), 9, CHIP.at(tracking=0.02), (6.5, 6.5)))
+LINES = (Line("", LABEL, 12, CHIP, (8, 9)),
+         Line("", LABEL.at(tracking=0.01), 12, CHIP, (8, 9)),
+         Line("", LABEL.at(tracking=0.01), 9, CHIP.at(tracking=0.02), (6, 7)),     # the key draws in before the label gets small
+         Line("", LABEL.at(10, 0.0), 9, CHIP.at(tracking=0.02), (6, 7)))
 LOOSE_END = 188                     # the gauge's end: a key whose tip passes it draws the label closer
 
 
@@ -289,8 +290,10 @@ class RepublicLook:
         _ring(board, _Stone(4, 4, board.width - 4, 28, 6), 1, pal.border_dim)
         x = 17.0
         for reading, (word, type_), key in zip(view.rows, tags, wide):
-            _fill(board, _Key(x, 8, key, 16), ask.now(pal.accent_alt))
-            board.seated(word, x + 6.25, 20, type_, pal.ink, 8, 24)             # its ink in the middle of the slanted key
+            shape = _Key(x, 8, key, 16)
+            _fill(board, shape, ask.now(pal.accent_alt))
+            type_, baseline = board.seat(word, type_, 20, 8, 24)
+            _key_word(board, shape, word, type_, baseline, pal.ink)
             _value(board, ask, reading, x + key + 8)
             x += key + 66
         _lamp(board, ask, x - 1)
@@ -324,6 +327,13 @@ def _part(board: Board, key: _Key, top: float | None = None, foot: float | None 
 
 def _fill(board: Board, key: _Key, color: Color | None) -> None:
     board.polygon(_part(board, key), color)
+
+
+def _key_word(board: Board, key: _Key, word: str, type_: Type, baseline: float, color: Color) -> None:
+    """A key's word on ``baseline``, its italic ink in the middle of the slanted key, row by row (Board.across): an advance puts
+    each word where its own letters leave it, and that differs from word to word and from language to language."""
+    start = board.across(word, type_, baseline, key.x, key.x + key.w, key.y + key.h / 2, LEAN)
+    board.text(word, start, baseline, type_, color)
 
 
 def _hollow(board: Board, key: _Key, line: float, color: Color, inside: Color) -> None:
@@ -417,26 +427,29 @@ def _head(board: Board, ask: Ask) -> None:
     _free(board, ask, head.title, HEAD_LEFT, HEAD_BASE, head.title_type, pal.border, KEY_TOP, KEY_FOOT)
     _boxes(board, ask, head.cluster)
 
-    def key(left: float, width: float, color: Color, hollow: bool) -> None:
+    def key(left: float, width: float, color: Color, hollow: bool) -> _Key:
         shape = _Key(left, KEY_TOP, width, KEY_FOOT - KEY_TOP)
         _hollow(board, shape, 1, color, pal.surface) if hollow else _fill(board, shape, color)
+        return shape
 
-    def word(text: str, x: float, type_: Type, color: Color, hollow: bool, align: str = "left") -> None:
+    def seat(text: str, type_: Type, hollow: bool) -> tuple[Type, float]:
         line = board.hair(1) if hollow else 0
-        board.seated(text, x, HEAD_BASE, type_, color, KEY_TOP + line, KEY_FOOT - line, align)
+        return board.seat(text, type_, HEAD_BASE, KEY_TOP + line, KEY_FOOT - line)
 
-    # A key's italic word stands half a px further in from the key's right than its advance says, so its ink stands in the middle
+    # The status word keeps its place from the key's right end, whatever lamp stands before it; the guard's word stands by its ink
+    # in the middle of its key
     right = HEAD_RIGHT
     if head.word:
         left, tone = HEAD_RIGHT - head.word_width, ask.now(pal.accent)
         key(left, head.word_width, pal.accent_alt if view.lamp == LAMP_PAUSED else tone, view.old)
         _head_lamp(board, view, pal, left + 10)
-        word(head.word, HEAD_RIGHT - 9.5, head.word_type, tone if view.old else pal.ink, view.old, "right")
+        type_, baseline = seat(head.word, head.word_type, view.old)
+        board.text(head.word, HEAD_RIGHT - 9.5, baseline, type_, tone if view.old else pal.ink, "right")
         right = left - KEY_GAP
     if head.guard:
-        left = right - head.guard_width
-        key(left, head.guard_width, pal.alert if view.holding else pal.border, not view.holding)
-        word(head.guard, left + 8.5, head.guard_type, pal.ink if view.holding else pal.border, not view.holding)
+        left, hollow = right - head.guard_width, not view.holding
+        shape = key(left, head.guard_width, pal.alert if view.holding else pal.border, hollow)
+        _key_word(board, shape, head.guard, *seat(head.guard, head.guard_type, hollow), pal.ink if view.holding else pal.border)
 
 
 def _head_lamp(board: Board, view: View, pal: Palette, x: float) -> None:
@@ -519,9 +532,9 @@ def _first_line(board: Board, ask: Ask, reading: Reading, y: float, tone: Color)
     if not reading.word:
         return
     type_, baseline = board.seat(reading.word, line.chip, y + 11, y + 1, y + 1 + CHIP_H)
-    left = end + line.gap
-    _fill(board, _Key(left, y + 1, board.width_of(reading.word, type_) + sum(line.pads), CHIP_H), tone)
-    board.text(reading.word, left + line.pads[0], baseline, type_, pal.ink)
+    key = _Key(end + line.gap, y + 1, board.width_of(reading.word, type_) + sum(line.pads), CHIP_H)
+    _fill(board, key, tone)
+    _key_word(board, key, reading.word, type_, baseline, pal.ink)
 
 
 def _gauge(board: Board, ask: Ask, reading: Reading, y: float, tone: Color, card: bool) -> None:
