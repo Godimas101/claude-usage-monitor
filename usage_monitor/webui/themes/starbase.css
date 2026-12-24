@@ -1089,7 +1089,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="federation"] .nm-kpi.is-row .nm-big.s { font: var(--sb-fx) var(--sb-wb) 20px/20px var(--sb-f-num); letter-spacing: 0; color: var(--sb-text); }
 
 /* ── the model mix and the week's split: a label, 20 lilac cells, the share ─────────────────────────────────────────── */
-:root[data-variant="federation"] .nm-mix { gap: 9px; margin-top: 5px; }
+/* (and 1 px under the last row, where its words' text box ends: Antonio's is 16 px at 12 px, in a 14 px row) */
+:root[data-variant="federation"] .nm-mix { gap: 9px; margin-top: 5px; padding-bottom: 1px; }
 :root[data-variant="federation"] .nm-mrow { grid-template-columns: 82px minmax(0, 1fr) 40px; gap: 8px; height: 14px; }
 :root[data-variant="federation"] .nm-mrow .k { font: var(--sb-fx) var(--sb-wb) 12px/14px var(--sb-f-text); letter-spacing: .05em; color: var(--sb-text); }
 :root[data-variant="federation"] .nm-mrow .v { font: var(--sb-fx) var(--sb-wb) 12px/14px var(--sb-f-num); color: var(--sb-text); }
@@ -3489,6 +3490,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 @media (min-width: 1001px) and (max-height: 750px) {
   :root:not(:lang(en)) :is([data-variant="empire"] .nm-daily) { --chart-daily-h: 180px; }
 }
+/* a limit card's verdict plate may narrow to its line outside English, so the shared rule can break a word longer than the
+   line inside the card (#98); real verdicts are short and keep their one line */
+:root:not(:lang(en)) :is([data-variant="empire"] .nm-grid > [data-limit] .nm-pace > b) { flex: 0 1 auto; max-width: 100%; }
 /* chips: Kufam's capitals stand high in their line. The shared rule lets a chip grow with its words (18 px at least, a line of
    1.2), which sets them 2 px higher than English does, an accented capital at the plate's top; here they go back down, where
    English's 18 px chips hold them. A card head's chip (16 px in English, its line 17 px) grows to the same 18 px, and its
@@ -3548,3 +3552,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* a card head's chip keeps its 16 px line, and the shared rule makes it 18 px tall: a px over the line and one under it, so its
    capitals stand in the middle (#73) */
 :root:not(:lang(en)) :is([data-variant="dominion"] .nm-card-t > .nm-chip) { padding-top: 1px; padding-bottom: 1px; }
+/* the burn card's chip: the title's plate stands 4 px past its words, and its margins lend those 4 px to the chip beside it.
+   Outside English a chip wider than its room goes under the title (#98); here the title keeps its 4 px, so a chip that would
+   reach the card's edge goes under it instead (the real words fit or already go under) */
+:root:not(:lang(en)) :is([data-variant="dominion"] #burn > .nm-card-in > .nm-card-t > .nm-ttl) { margin-right: 0; }
