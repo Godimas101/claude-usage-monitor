@@ -1628,9 +1628,10 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   2026-12-03, where the week began before the cycle), at 1200 x 780 and 1060 x 640, each card's box on their tabs as on ALL and
   nothing new past its room. #126's recheck added the `held` state (ALL with one model row, the cost report's models cut to
   one, at every size: each tab's line across that row's room, nothing past its card), on every tab the tabs on one line and
-  the row's foot on the title's (`SUBTAB_FOOT`: Federation's 2 px above it, by their baselines, and Empire's at 720 x 480 at
-  the title's top), or whole under the title where a `SUBTAB_KNOWN` head entry says so (`under`), and on 5H, 7D and the
-  scoped tab the cost card's own chart's text (`chartText()`). What moves all the same is named in `SUBTAB_KNOWN`, and each
+  the row's foot on the title's (`SUBTAB_FOOT`: 1 px above it in Gates and Empire, which centre a shorter row in the title's
+  line, 2 px in Federation, by their baselines, and in Empire at 720 x 480 the title's top), or whole under the title where
+  a `SUBTAB_KNOWN` head entry says so (`under`), and on 5H, 7D and the scoped tab the cost card's own chart's text
+  (`chartText()`). What moves all the same is named in `SUBTAB_KNOWN`, and each
   entry fails the step where it names a view it did not move in.
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause

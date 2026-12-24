@@ -422,7 +422,7 @@
     // number of rows, the rows it lacks hidden (modelMixCard's room).
     ".nm-cost.is-scope>.nm-cost-l{grid-row:1;grid-column:1}",
     ".nm-cost-room,.nm-cost-room *,.nm-mrow.nm-room,.nm-mrow.nm-room *{visibility:hidden!important;pointer-events:none}",
-    // A window's model mix with nothing to show says why over ALL's rows, all hidden, so the card keeps ALL's box (#126's
+    // A window's model mix with nothing to show says why across ALL's rows, all hidden, so the card keeps ALL's box (#126's
     // review). The rows and the line share one grid: row n of the room in grid row n, the line across all of them from the
     // top (it follows the rows, so the line that is child n + 1 spans n rows; ALL shows at most MIX_ROWS, 4). The mix is
     // then as tall as ALL's rows while the line fits beside them and grows only as much as a longer line needs, where a
@@ -3972,7 +3972,7 @@
       var x = scopeNumbers(scope, n);
       cards.push(cardPart("cost", "ready", scope === "weekly" ? [n.entry] : [n.entry, pe], function () { return scopeCostCard(x, n, pe); }));
       cards.push(cardPart("efficiency", "ready", [], function () { return scopeEfficiencyCard(x); }, x.none));
-      cards.push(cardPart("models", "ready", [], function () { return scopeModelsCard(x, n); }));      // its line over ALL's room
+      cards.push(cardPart("models", "ready", [], function () { return scopeModelsCard(x, n); }));      // its line across ALL's room
     }
     cards.push(cardPart("surfaces", waiting, [], function () { return surfaceCard(u); }));
     cards.push(cardPart("burn", waiting, [], function () { return burnCard(s); }));

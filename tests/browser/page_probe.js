@@ -300,7 +300,7 @@
 //           every tab chosen in turn (subTabsRead(), page_checks.js): on ALL the head as tall as with the row taken out of the
 //           page (as before #126) and every card's box as then; on every tab no tab cut, the row over neither the title nor
 //           the sentence, the head no wider than its box and as tall as on ALL, the tabs on one line, and the row's foot where
-//           its look puts it on the title's line (SUBTAB_FOOT: the title's foot but in Federation and in Empire at 720 x 480),
+//           its look puts it on the title's line (SUBTAB_FOOT: the title's foot, or 1 or 2 px above it, or the title's top),
 //           or where a SUBTAB_KNOWN head entry says so (under), whole under the title (#126's recheck: Republic's and Dominion's
 //           rows coming undone); and at SUBTAB_WIDE (the multi-column windows:
 //           Chris, 2026-12-23, accepted moves at 720 x 480) every card's box as on ALL (B's promise, the plan's critic H1).
@@ -1333,11 +1333,12 @@ const SUBTAB_KNOWN = [
 ];
 const subtabSeen = new Map();                  // an entry -> the views (lang|look|size) it was seen in
 // #126's recheck: where the row stands on the title's line, its foot minus the title's foot, px (SUBTAB_TOLERANCE either way):
-// the title's foot in every look (Gates and Empire centre a row 1 px shorter in its title's line), but Federation, which
-// lines them up by their last baselines (the row's foot 2 px above), and Empire at 720 x 480, whose row stands at the title's
-// top. A row on more than one line, or whose foot leaves this, fails (the review's R5 and R6 coming undone in Republic,
-// Federation or Dominion: the row below the title's line, or the crown's row on two or three lines).
-const SUBTAB_FOOT = { federation: { all: -2 }, empire: { '720x480': -10 } };
+// the title's foot, but 1 px above it in Gates and Empire, which centre a row 1 px shorter in its title's line, 2 px above
+// it in Federation, which lines them up by their last baselines, and in Empire at 720 x 480, whose row stands at the title's
+// top, 10 px above it. Each is what the looks measured in every language (named, so a rounding of a tenth of a pixel never
+// fails a row that did not move). A row on more than one line, or whose foot leaves this, fails (the review's R5 and R6
+// coming undone in Republic, Federation or Dominion: the row below the title's line, or the crown's row on two or three lines).
+const SUBTAB_FOOT = { federation: { all: -2 }, empire: { all: -1, '720x480': -10 }, 'gates-dark': { all: -1 }, 'gates-light': { all: -1 } };
 const subtabFoot = (look, size) => { const f = SUBTAB_FOOT[look] || {}; return f[sizeName(size)] !== undefined ? f[sizeName(size)] : f.all || 0; };
 
 function subtabKnown(kind, lang, look, size, scope, state) {
