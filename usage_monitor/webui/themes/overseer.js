@@ -305,7 +305,7 @@
 
   /* The pictures these custom properties on :root name, each asked for once (at the first look with the sheet in) and decoded:
    * the answer is true once every one of them is in. A picture that fails holds nothing, and a page with no Image, or a name
-   * the sheet does not set, waits for none. Each is kept while it loads. */
+   * the sheet does not set, waits for none. Each is held from then on, so none is dropped while it loads. */
   function pictures(names) {
     var left = -1;                             // -1: not asked for yet; else how many are still on their way
     var kept = [];
