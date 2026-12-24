@@ -299,7 +299,10 @@
 //   subtabs  The Overview in the dev server's fable scenario (its FABLE tab has requests), with reduced motion, at each size,
 //           every tab chosen in turn (subTabsRead(), page_checks.js): on ALL the head as tall as with the row taken out of the
 //           page (as before #126) and every card's box as then; on every tab no tab cut, the row over neither the title nor
-//           the sentence, the head no wider than its box and as tall as on ALL; and at SUBTAB_WIDE (the multi-column windows:
+//           the sentence, the head no wider than its box and as tall as on ALL, the tabs on one line, and the row's foot where
+//           its look puts it on the title's line (SUBTAB_FOOT: the title's foot but in Federation and in Empire at 720 x 480),
+//           or where a SUBTAB_KNOWN head entry says so (under), whole under the title (#126's recheck: Republic's and Dominion's
+//           rows coming undone); and at SUBTAB_WIDE (the multi-column windows:
 //           Chris, 2026-12-23, accepted moves at 720 x 480) every card's box as on ALL (B's promise, the plan's critic H1).
 //           What a language or a look moves all the same is named in SUBTAB_KNOWN (each must move where it is named, or the
 //           step fails). At each size, on every tab, nothing in the Overview's cards runs past its room (measure()) that does
@@ -315,7 +318,8 @@
 //           and once the limit is back the choice kept for it chooses FABLE again and the focus goes with it (#126's recheck).
 //           English's views are saved at every size, the others at 1200 x 780 (<out>/subtabs/<lang>-<look>-<size>-<scope>.png).
 //           #126's review adds, in every language and look:
-//           the first paint, at 1200 x 780: with 5H saved and the first state held back, the head and every card's box before
+//           the first paint, at each size (at 1200 x 780 alone before #126's recheck): with 5H saved and the first state held
+//           back, the head and every card's box before
 //           the state lands and after, where a move must be one SUBTAB_KNOWN names (the head entries: before the first reading
 //           the head has no row; 5H's own card entries); and the states the fable scenario at the records' moment never draws
 //           (SUBTAB_STATES: no Fable request this week, an old reading, a week that began before the cycle, and since #126's
@@ -1264,7 +1268,8 @@ const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from AL
 // without the row, so every card under it moves; and as much when the first reading lands, before which the head has no row) or
 // 'cards' (at a wide size a tab moves a card from where it stands on ALL). states: the SUBTAB_STATES it is seen in (none: any,
 // as words move it whatever the state). Each must be seen in every view it names (each of its langs, looks and sizes; for
-// 'cards' on one of its scopes at least), or the step fails.
+// 'cards' on one of its scopes at least), or the step fails. under (a head entry): the row stands on a line of its own under
+// the title there; everywhere else it stands on the title's line (SUBTAB_FOOT).
 // English's head holds in every look at every size. What is named: a longer language's sentence that needs another line beside
 // the row, and a card's title or note whose words on a tab are a little longer or shorter than ALL's, so that in a narrow card
 // it goes under its title on one and not the other (a 5H note says "this session" where ALL's says "this cycle"). Listed for
@@ -1276,13 +1281,15 @@ const SUBTAB_EARLY = "#126's review: early in a cycle the window's share and its
 const SUBTAB_KNOWN = [
   { kind: 'head', langs: ['fr'], looks: ['nostromo', 'night_city', 'edgerun', 'empire', 'republic'], sizes: ['1060x640'],
     why: "#126: French's sentence needs another line beside the row" },
-  { kind: 'head', langs: ['fr'], looks: ['dominion'], sizes: ['720x480'], why: "#126: the French row does not fit beside the title in the crown, so it stands on a line of its own under it" },
+  { kind: 'head', langs: ['fr'], looks: ['dominion'], sizes: ['720x480'], under: true,
+    why: "#126: the French row does not fit beside the title in the crown, so it stands on a line of its own under it" },
   { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'empire', 'republic'], sizes: ['1200x780'],
     why: "#126: the pseudo-locale's sentence needs another line beside the row" },
   { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'night_city', 'edgerun', 'empire', 'republic'], sizes: ['1060x640'],
     why: "#126: the pseudo-locale's sentence needs another line beside the row" },
-  { kind: 'head', langs: ['pseudo'], looks: ['nostromo'], sizes: ['720x480'], why: "#126: the pseudo-locale's head needs another line for the row" },
-  { kind: 'head', langs: ['pseudo'], looks: ['dominion'], sizes: ['1060x640', '720x480'],
+  { kind: 'head', langs: ['pseudo'], looks: ['nostromo'], sizes: ['720x480'], under: true,
+    why: "#126: the pseudo-locale's head needs another line for the row, under the title" },
+  { kind: 'head', langs: ['pseudo'], looks: ['dominion'], sizes: ['1060x640', '720x480'], under: true,
     why: "#126: the pseudo-locale's row does not fit beside the title in the crown, so it stands on a line of its own under it" },
   { kind: 'head', langs: ['es', 'tr'], looks: ['nostromo'], sizes: ['1200x780'],
     why: "#126: the sentence's two lines beside the row are 12 px each, as English's are in a short window, where they were 18: the head is shorter" },
@@ -1325,6 +1332,13 @@ const SUBTAB_KNOWN = [
     why: "#126: in Turkish the scoped tab's cost card is 1.1 px taller than ALL's" },
 ];
 const subtabSeen = new Map();                  // an entry -> the views (lang|look|size) it was seen in
+// #126's recheck: where the row stands on the title's line, its foot minus the title's foot, px (SUBTAB_TOLERANCE either way):
+// the title's foot in every look (Gates and Empire centre a row 1 px shorter in its title's line), but Federation, which
+// lines them up by their last baselines (the row's foot 2 px above), and Empire at 720 x 480, whose row stands at the title's
+// top. A row on more than one line, or whose foot leaves this, fails (the review's R5 and R6 coming undone in Republic,
+// Federation or Dominion: the row below the title's line, or the crown's row on two or three lines).
+const SUBTAB_FOOT = { federation: { all: -2 }, empire: { '720x480': -10 } };
+const subtabFoot = (look, size) => { const f = SUBTAB_FOOT[look] || {}; return f[sizeName(size)] !== undefined ? f[sizeName(size)] : f.all || 0; };
 
 function subtabKnown(kind, lang, look, size, scope, state) {
   return SUBTAB_KNOWN.filter((k) => k.kind === kind && k.langs.includes(lang) && k.looks.includes(look) && k.sizes.includes(sizeName(size)) &&
@@ -1354,12 +1368,26 @@ async function subtabsLook(browser, server, lang, look) {
       const all = await page.evaluate(CHECKS.subTabsRead, false);
       const today = await page.evaluate(CHECKS.subTabsRead, true);
       const view = { headToday: today.headH, head: all.headH, tabs: all.tabs.map((t) => t.scope), moved: {} };
+      const under = subtabKnown('head', lang, look, size).some((k) => k.under);
       const judge = (got, scope) => {
         const tag = `${at}/${scope}`;
         got.tabs.filter((t) => t.cut).forEach((t) => fail(`${tag}: the tab ${t.word} is cut`));
         if (got.overTitle || got.overSub) { fail(`${tag}: the row is over ${got.overTitle ? 'the title' : 'the sentence'}`); }
         if (got.wide) { fail(`${tag}: the head runs past its box`); }
         if (Math.abs(got.headH - all.headH) > 0.5) { fail(`${tag}: the head is ${got.headH} px, ${all.headH} on ALL`); }
+        // #126's recheck: the tabs on one line, and the row on the title's line with its foot where the look puts it, or
+        // where SUBTAB_KNOWN says so, whole under the title
+        const tops = got.tabs.map((t) => t.box[1]).sort((a, b) => a - b);
+        const lines = 1 + tops.filter((v, i) => i > 0 && v - tops[i - 1] > SUBTAB_TOLERANCE).length;
+        if (tops.length && lines > 1) { fail(`${tag}: the tabs stand on ${lines} lines`); }
+        if (got.row && got.h1) {
+          const foot = Math.round((got.row[3] - got.h1[3]) * 10) / 10;
+          if (under) {
+            if (got.row[1] < got.h1[3] - SUBTAB_TOLERANCE) { fail(`${tag}: the row should stand under the title (SUBTAB_KNOWN), but its top is ${got.row[1]} px, the title's foot ${got.h1[3]}`); }
+          } else if (Math.abs(foot - subtabFoot(look, size)) > SUBTAB_TOLERANCE) {
+            fail(`${tag}: the row's foot is ${foot} px from the title's foot, ${subtabFoot(look, size)} in this look`);
+          }
+        }
       };
       judge(all, 'all');
       // the plan's critic, M8: what runs past its room in the Overview's cards (measure()) on ALL, as shown and with the widest
@@ -1481,12 +1509,17 @@ async function subtabsLook(browser, server, lang, look) {
 const subtabPaceLive = new Map();
 
 /* The first paint (#126's review, the plan's critic M1): 5H saved, the first state held back until the page has drawn without
- * it, at the first size. The head's height when the state lands must be as before it, unless a SUBTAB_KNOWN head entry names
- * the view (before the first reading the head has no row), and the saved 5H is then chosen. The cards are not judged here: the
- * limit cards' placeholders are another height than their reading in some languages before #126 too (without the row,
- * French Night City's move 16 px when its first state lands), which is not the row's; their moves are noted. */
+ * it, at each size (#126's recheck: the first paint read 1200 x 780 alone, where the views the review measured the jump in
+ * were French at 1060 x 640 and Dominion at 720 x 480). The head's height when the state lands must be as before it, unless
+ * a SUBTAB_KNOWN head entry names the view (before the first reading the head has no row), and the saved 5H is then chosen.
+ * The cards are not judged here: the limit cards' placeholders are another height than their reading in some languages before
+ * #126 too (without the row, French Night City's move 16 px when its first state lands), which is not the row's; their moves
+ * are noted. */
 async function subtabsFirstPaint(browser, server, lang, look) {
-  const size = SIZES[0];
+  for (const size of SIZES) { await subtabsFirstPaintAt(browser, server, lang, look, size); }
+}
+
+async function subtabsFirstPaintAt(browser, server, lang, look, size) {
   const where = `subtabs/${lang}/${look}/${sizeName(size)}/first-paint`;
   let release = null;
   let holding = true;

@@ -1619,13 +1619,19 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   once a look, Right from ALL not choosing 5H with
   the focus kept on it through the repaint, a focused tab drawn as an unfocused one, under forced colours the chosen
   tab's ground an unchosen one's or the chosen limit card edged as an unchosen one, or, with the focus on FABLE, a reading
-  without its limit leaving the focus anywhere but on the chosen tab, ALL. #126's review added, in every language and look:
-  the first paint at 1200 x 780 (5H saved, the first state held back: the head's or a card's move when it lands), and the
+  without its limit leaving the focus anywhere but on the chosen tab, ALL, or, once the limit is back, the focus not
+  following the choice kept for it to FABLE (#126's recheck). #126's review added, in every language and look:
+  the first paint (5H saved, the first state held back: the head's or a card's move when it lands; at every size since
+  #126's recheck), and the
   states the `fable` scenario at the records' moment never draws (`SUBTAB_STATES`: `normal`, whose week has no Fable request;
   `stale`, whose 5H pace line must be drawn otherwise than the live one's in English; and `fable` early in a cycle, at
   2026-12-03, where the week began before the cycle), at 1200 x 780 and 1060 x 640, each card's box on their tabs as on ALL and
-  nothing new past its room. What moves all the same is named in `SUBTAB_KNOWN`, and each entry fails the step where it
-  names a view it did not move in.
+  nothing new past its room. #126's recheck added the `held` state (ALL with one model row, the cost report's models cut to
+  one, at every size: each tab's line across that row's room, nothing past its card), on every tab the tabs on one line and
+  the row's foot on the title's (`SUBTAB_FOOT`: Federation's 2 px above it, by their baselines, and Empire's at 720 x 480 at
+  the title's top), or whole under the title where a `SUBTAB_KNOWN` head entry says so (`under`), and on 5H, 7D and the
+  scoped tab the cost card's own chart's text (`chartText()`). What moves all the same is named in `SUBTAB_KNOWN`, and each
+  entry fails the step where it names a view it did not move in.
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
   #125 found was the server's: a fresh server's listen backlog of 5 lost a page's first burst of font requests in about
