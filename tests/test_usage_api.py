@@ -213,6 +213,20 @@ def test_legacy_shape_maps_to_session_weekly_and_opus_scoped():
     assert snap.spend is None and snap.breakdown == [] and snap.breakdown_window_start is None
 
 
+def test_legacy_surface_windows_are_scoped_to_a_surface_not_a_model():
+    """#126's review: a reply without limits[] names its seven_day_<x> windows by their key. oauth_apps and cowork are ways
+    in, not models, so their scope is a surface's (the Overview gives a surface no sub-tab); any other x is a model's. The
+    labels are as before, so every identity keyed on them (alerts, the guard, usage.db) stays the same."""
+    reset = {"resets_at": "2026-10-28T19:59:59Z"}
+    raw = {"seven_day_opus": {"utilization": 9, **reset}, "seven_day_oauth_apps": {"utilization": 3, **reset},
+           "seven_day_cowork": {"utilization": 1, **reset}}
+    limits = ua.parse_usage(raw, T0).limits
+    assert [limit.label for limit in limits] == ["OPUS WEEKLY", "OAUTH APPS WEEKLY", "COWORK WEEKLY"]
+    assert [(limit.scope_model, limit.scope_surface) for limit in limits] == [
+        ("Opus", None), (None, "Oauth Apps"), (None, "Cowork")]
+    assert {(limit.kind, limit.group) for limit in limits} == {("weekly_scoped", "weekly")}
+
+
 def test_legacy_window_maps_locked_reason_and_dollars():
     raw = {"seven_day": {"utilization": 100, "resets_at": "2026-10-28T19:59:59Z",
                          "limit_dollars": 100, "used_dollars": 80, "remaining_dollars": 20,
