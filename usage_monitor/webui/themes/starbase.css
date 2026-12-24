@@ -2211,6 +2211,16 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 @media (min-width: 1001px) {
   :root[data-variant="republic"] .nm-head > .nm-subtabs { align-self: flex-start; margin-top: 8px; }
 }
+/* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs takes more lines than the title
+   (the head grows), the title and the tabs stand at the head's middle, so its contents stay centred as it grows, and the
+   sentence stands on the head's foot, not on the title's baseline (from there its second line hung below the title and grew
+   the head by 13 px more); the tabs keep their feet on the title's. A sentence of one line stands where the baseline put it,
+   to 0.1 px. English's head never grows and keeps the title's line on the sentence's first */
+@media (min-width: 1001px) {
+  :root:not(:lang(en))[data-variant="republic"] .nm-head:has(> .nm-subtabs) > .nm-h1 { align-self: center; }
+  :root:not(:lang(en))[data-variant="republic"] .nm-head > .nm-subtabs { align-self: center; }
+  :root:not(:lang(en))[data-variant="republic"] .nm-head:has(> .nm-subtabs) > .nm-sub { align-self: flex-end; }
+}
 :root[data-variant="republic"] .nm-h1 { font: var(--sb-fx) var(--sb-wh) 30px/1 var(--sb-f-display); letter-spacing: .22em; color: var(--sb-text); }
 :root[data-variant="republic"] .nm-sub { padding-right: 2px; font: var(--sb-fx) var(--sb-w) 13px/1.3 var(--sb-f-text); letter-spacing: .03em; color: var(--sb-dim); }
 /* the critical stripe lies along the page's top edge, so it takes no room from the cards */

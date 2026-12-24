@@ -302,7 +302,10 @@
 //           the sentence, the head no wider than its box and as tall as on ALL, the tabs on one line, and the row's foot where
 //           its look puts it on the title's line (SUBTAB_FOOT: the title's foot, or 1 or 2 px above it, or the title's top),
 //           or where a SUBTAB_KNOWN head entry says so (under), whole under the title (#126's recheck: Republic's and Dominion's
-//           rows coming undone); and at SUBTAB_WIDE (the multi-column windows:
+//           rows coming undone); outside English (subtabCentred, Chris's answer 3 of 2026-12-24: the heading's contents stay
+//           centred as it grows), where the sentence beside the title's line takes more room than the title, the title at the
+//           middle of the head's content box, and where the sentence or the row has a line of its own, the three together
+//           there; and at SUBTAB_WIDE (the multi-column windows:
 //           Chris, 2026-12-23, accepted moves at 720 x 480) every card's box as on ALL (B's promise, the plan's critic H1).
 //           What a language or a look moves all the same is named in SUBTAB_KNOWN (each must move where it is named, or the
 //           step fails). At each size, on every tab, nothing in the Overview's cards runs past its room (measure()) that does
@@ -1297,6 +1300,10 @@ const SUBTAB_KNOWN = [
     why: "#126: the sentence's two lines beside the row are 12 px each, as English's are in a short window, where they were 18: the head is shorter" },
   { kind: 'head', langs: ['es', 'tr'], looks: ['republic'], sizes: ['1200x780'], why: "#126: the sentence needs another line beside the row" },
   { kind: 'head', langs: ['tr'], looks: ['republic'], sizes: ['1060x640'], why: "#126: the sentence needs another line beside the row" },
+  // Chris's answer 3 (2026-12-24): outside English the title stands at the middle of a taller sentence beside the row, not on
+  // its first line's baseline, from where French's second line hung 13 px below the title, as it did before #126
+  { kind: 'head', langs: ['fr'], looks: ['republic'], sizes: ['1200x780'],
+    why: "#126: the title stands at the middle of the sentence's two lines (Chris's answer 3), which no longer hang below its baseline: the head is shorter" },
   // #126's review: early in a cycle (SUBTAB_STATES' early), outside English only. Before these the general entries below, so a
   // note names this cause where both match
   { kind: 'cards', langs: ['es', 'fr', 'tr'], looks: ['nostromo'], sizes: ['1060x640'], scopes: ['scoped'], states: ['early'], why: SUBTAB_EARLY },
@@ -1346,6 +1353,27 @@ const subtabFoot = (look, size) => { const f = SUBTAB_FOOT[look] || {}; return f
 // tab's under the pointer ('word'): Overseer, whose side lines mark the chosen tab alone. The other looks draw their own segments.
 const SUBTAB_HOVER = { overseer: 'word' };
 
+/* Chris's answer 3 on #126 (2026-12-24): the heading's contents stay centred as it grows. Outside English (English's head never
+ * grows with the row, and keeps its look's own alignment: Nostromo's title on the sentence's foot), where the sentence stands
+ * beside the title's line and takes more room than the title, the title stands at the middle of the head's content box (its
+ * row on its line, as SUBTAB_FOOT says); where the sentence or the row stands on a line of its own, the title, the row and the
+ * sentence together stand at its middle. Each within SUBTAB_TOLERANCE. */
+function subtabCentred(got, tag, lang) {
+  if (lang === 'en' || !got || !got.h1 || !got.sub || !got.headIn) { return; }
+  const mid = (got.headIn[1] + got.headIn[3]) / 2;
+  const off = (top, bottom) => Math.round(((top + bottom) / 2 - mid) * 10) / 10;
+  const beside = Math.min(got.h1[3], got.sub[3]) - Math.max(got.h1[1], got.sub[1]) > SUBTAB_TOLERANCE;
+  if (beside) {
+    if (got.sub[3] - got.sub[1] > got.h1[3] - got.h1[1] + SUBTAB_TOLERANCE && Math.abs(off(got.h1[1], got.h1[3])) > SUBTAB_TOLERANCE) {
+      fail(`${tag}: the title stands ${off(got.h1[1], got.h1[3])} px from the head's middle beside a sentence of ${Math.round((got.sub[3] - got.sub[1]) * 10) / 10} px (Chris's answer 3: centred)`);
+    }
+    return;
+  }
+  const parts = [got.h1, got.sub].concat(got.row ? [got.row] : []);
+  const top = Math.min(...parts.map((b) => b[1])), bottom = Math.max(...parts.map((b) => b[3]));
+  if (Math.abs(off(top, bottom)) > SUBTAB_TOLERANCE) { fail(`${tag}: the head's title, row and sentence stand ${off(top, bottom)} px from its middle (Chris's answer 3: centred)`); }
+}
+
 function subtabKnown(kind, lang, look, size, scope, state) {
   return SUBTAB_KNOWN.filter((k) => k.kind === kind && k.langs.includes(lang) && k.looks.includes(look) && k.sizes.includes(sizeName(size)) &&
     (!scope || !k.scopes || k.scopes.includes(scope)) && (!k.states || k.states.includes(state || 'fable')));
@@ -1394,6 +1422,7 @@ async function subtabsLook(browser, server, lang, look) {
             fail(`${tag}: the row's foot is ${foot} px from the title's foot, ${subtabFoot(look, size)} in this look`);
           }
         }
+        subtabCentred(got, tag, lang);
       };
       judge(all, 'all');
       // the plan's critic, M8: what runs past its room in the Overview's cards (measure()) on ALL, as shown and with the widest

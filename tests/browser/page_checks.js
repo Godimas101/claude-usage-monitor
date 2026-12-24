@@ -2768,8 +2768,8 @@ if (typeof module !== "undefined") {
   module.exports.TRIAL_STRESS = TRIAL_STRESS;
 }
 
-/* #126: the Overview's sub-tabs as the subtabs step reads them (page_probe.js): the head's box, the title's, the sentence's (and its
- * lines), the row's and each tab's (its word, whether it is cut, chosen, focused), every card's box in #main's coordinates, whether
+/* #126: the Overview's sub-tabs as the subtabs step reads them (page_probe.js): the head's box and its content box (headIn), the title's,
+ * the sentence's (and its lines), the row's and each tab's (its word, whether it is cut, chosen, focused), every card's box in #main's coordinates, whether
  * the row overlaps the title or the sentence, and whether the head runs past its own box. With today (args: true) the row is taken
  * out of the page for the reading and put back after it: the head as it was before #126. */
 function subTabsRead(today) {
@@ -2794,8 +2794,11 @@ function subTabsRead(today) {
     return Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5;
   };
   var shown = row && !today;
+  var hs = getComputedStyle(head), hb = box(head);
   var out = {
-    head: box(head), headH: r1(head.getBoundingClientRect().height), h1: h1 ? box(h1) : null, sub: sub ? box(sub) : null,
+    head: hb, headH: r1(head.getBoundingClientRect().height), h1: h1 ? box(h1) : null, sub: sub ? box(sub) : null,
+    // the head's content box (Chris's answer 3: its contents stand at its middle; a look's padding under its hairline is not head)
+    headIn: [hb[0], r1(hb[1] + parseFloat(hs.borderTopWidth) + parseFloat(hs.paddingTop)), hb[2], r1(hb[3] - parseFloat(hs.borderBottomWidth) - parseFloat(hs.paddingBottom))],
     subLines: sub && lh > 0 ? Math.round(sub.getBoundingClientRect().height / lh) : null, row: shown ? box(row) : null,
     tabs: shown ? Array.prototype.map.call(row.querySelectorAll('[role="tab"]'), function (t) {
       return { scope: t.getAttribute("data-scope"), word: t.textContent, box: box(t), cut: t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1,

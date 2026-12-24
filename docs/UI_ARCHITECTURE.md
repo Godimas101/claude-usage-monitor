@@ -1631,7 +1631,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   the row's foot on the title's (`SUBTAB_FOOT`: 1 px above it in Gates and Empire, which centre a shorter row in the title's
   line, 2 px in Federation, by their baselines, and in Empire at 720 x 480 the title's top), or whole under the title where
   a `SUBTAB_KNOWN` head entry says so (`under`), and on 5H, 7D and the scoped tab the cost card's own chart's text
-  (`chartText()`). What moves all the same is named in `SUBTAB_KNOWN`, and each
+  (`chartText()`). Chris's answer 3 (2026-12-24) added, outside English, the heading's contents centred as it grows
+  (`subtabCentred`): beside a sentence that takes more room than the title, the title at the middle of the head's content
+  box, and where the sentence or the row has a line of its own, the three together there. What moves all the same is named in `SUBTAB_KNOWN`, and each
   entry fails the step where it names a view it did not move in.
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
@@ -2786,7 +2788,11 @@ default browser instead, and the exit code says so (below).
   limit card is edged in Highlight (`BASE_CSS`). What still moves is named
   in the subtabs step of `tests/browser/page_probe.js` (`SUBTAB_KNOWN`, each one checked to happen where it is named): outside
   English, a sentence that needs another line beside the row makes the head taller on ALL (in Nostromo, Spanish's and Turkish's
-  two lines at 12 px make it shorter); and a title or note whose words on a tab are a little longer or shorter than ALL's
+  two lines at 12 px make it shorter), and the head's contents stay centred as it grows (Chris's answer 3, 2026-12-24): in
+  Nostromo, Night City and Republic the title and the row stand at the middle of a taller sentence outside English, where
+  those looks set them on its foot or its first line (Republic's sentence then stands on the head's foot, so French's two
+  lines at 1200 x 780 no longer hang 13 px below the title, and that head is shorter); English's head never grows and
+  keeps each look's own alignment; and a title or note whose words on a tab are a little longer or shorter than ALL's
   (5H's "this session" against "this cycle") goes under its title on one tab and not on the other in a narrow card, which
   moves the cards under it (in English at 1060 x 640 only, in five looks). A head that is taller with the row is as much
   taller when the first reading lands, before which the head has no row. At 720 x 480, one column, the cards may move
