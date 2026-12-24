@@ -2870,9 +2870,10 @@ parks until the overlay starts to leave (`FX.boot.begin()`, `end()`), so it play
 A script that holds its overlay back a moment, `ms` at most, parks it the same way with `FX.boot.hold(ms)`, which leaves a
 curtain that is up where it is (#81's review: Overseer waits for its case) and moves its failsafe to `ms` and a second
 (`HOLD_SLACK`) from then if that is later, never sooner (#81's recheck: a wait that began late, the first state about 3 s slow,
-lost its curtain to the 3.5 s failsafe, and the dashboard showed for a moment before the opening covered it). Overseer's curtain is its own (#81): its opening plays on the
-dashboard's case, so with `overseer.css` in (its `--ov-curtain`) and the case in (`#screen.ov-case-in`: until then the shared
-curtain holds, so the case is never shown while the page is still filling it in) the curtain shows that case dark, every
+lost its curtain to the 3.5 s failsafe, and the dashboard showed for a moment before the opening covered it). Overseer's
+curtain is its own (#81): its opening plays on the dashboard's case, so with `overseer.css` in (its `--ov-curtain`) and the
+case in (`#screen.ov-case-in`: until then the shared curtain holds,
+so the case is never shown while the page is still filling it in) the curtain shows that case dark, every
 screen covered and the LINK lamp out, the page and the readings undrawn and DATA HEALTH (and the knob group where the panel
 will reach it) waiting, nothing under the pointer, and the opening's first frame adds only its panel; a page whose sheet
 failed (#82's rescue puts Nostromo's in its place) keeps the shared curtain, which hides the whole page.
