@@ -166,6 +166,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-btn:hover:not(:disabled), .nm-seg button:hover:not(:disabled), .nm-refresh:hover:not(:disabled), .nm-sw button:hover { --oc: var(--nc-line); color: var(--nc-fg-hi); }
 .nm-btn:focus-visible, .nm-seg button:focus-visible, .nm-refresh:focus-visible, .nm-sw button:focus-visible { --oc: var(--nc-sel); --of: var(--nc-bg-2); color: var(--nc-fg-hi); outline: 1px solid var(--nc-sel); outline-offset: -3px; }
 .nm-btn.solid, .nm-seg button.on, .nm-sw button.on { --oc: var(--nc-on-line); --of: var(--nc-on-bg); color: var(--nc-on-fg); }
+/* a chosen segment under the pointer stays its solid plate: the hover's brighter word is for an outline (on Edgerun's yellow
+   plate it read 1.13 : 1; #126's review). The toolbar's segments and the Overview's sub-tabs both */
+.nm-seg button.on:hover:not(:disabled) { --oc: var(--nc-on-line); color: var(--nc-on-fg); }
 .nm-btn:disabled, .nm-btn[aria-disabled="true"], .nm-seg button:disabled, .nm-refresh:disabled { opacity: .45; cursor: default; }
 .nm-refresh { height: 20px; padding: 0 9px; font: 400 11px/1 var(--f-data); letter-spacing: .1em; color: var(--nc-fg-hi); }
 .nm-seg { display: inline-grid; grid-auto-flow: column; gap: 4px; }
