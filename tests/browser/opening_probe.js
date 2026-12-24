@@ -37,7 +37,10 @@
 //           asks for each: #81's second recheck saw the opening go up over a bare window, the whole case filling in under it
 //   open    the page opened in the look, nothing held back
 //   switch  the page opened in Nostromo (its opening seen), Overseer chosen on Settings' theme card (its own colour, Pip):
-//           its sheet, its fonts and the collar come with the switch. Run once a size, whatever --variants says
+//           its sheet, its fonts and the collar come with the switch. Run once a size, whatever --variants says. From the
+//           frame the look is switched to, the window holds as on a first open: the curtain in every frame, dark until the
+//           bare plate is in, the console once the case is (#81, Chris's answer 3 of 2026-12-24: before, the page showed in
+//           the look's colours with no case, then in its case, until the opening covered it)
 // An init script reads the page each animation frame until the overlay is in, and when it goes in. Two films of the opening are
 // taken: a CDP screencast at full size, which takes a frame only once the last one has been acknowledged, so it skips frames and
 // its first frame of the opening can come 25 to 150 ms in; and Chromium's trace screenshots, one for every frame the compositor
@@ -54,12 +57,14 @@
 //     font that the page asked for before the overlay went in came after it (their resource timing), or one the page asked for
 //     was still on its way when the run ended: so the case's pictures, the screens' grain and the print are all in for the
 //     opening's first painted frame;
-//   - (late, faces, parts, open) the curtain showed the case (.nm-content drawn under html[data-fx-boot]) before its keys, its
-//     fonts, its header's gauges and every picture of the case the sheet names on :root but the collar (their resource timing,
-//     read in each frame: #81's second recheck) were in;
-//   - (late, faces, parts, open) the curtain drew the bare plate (#screen's own ::before and ::after) while any picture they
-//     draw had not come (their resource timing, read in each frame: with slow files the plate filled in piece by piece under
-//     the curtain, #81's second recheck's F2);
+//   - a frame with the look on <html> before the overlay (every frame of a first open; on a switch, from the switch on) had no
+//     curtain (html[data-fx-boot]), so the window showed the look's sheet before its opening (#81, Chris's answer 3);
+//   - in such a frame the curtain showed the case (.nm-content drawn under html[data-fx-boot]) before its keys, its fonts, its
+//     header's gauges and every picture of the case the sheet names on :root but the collar (their resource timing, read in
+//     each frame: #81's second recheck) were in;
+//   - in such a frame the curtain drew the bare plate (#screen's own ::before and ::after) while any picture they draw had not
+//     come (their resource timing, read in each frame: with slow files the plate filled in piece by piece under the curtain,
+//     #81's second recheck's F2);
 //   - the case changed while the opening played. In the screencast: in a frame from its first of the opening to 2.10 s, more
 //     than CASE_PX of the case's pixels are more than LEVELS from the frame at 2.10 s in a channel. The case is every pixel but
 //     the screens' glass (the main screen and each covered screen 4 px inside its box, as the big screen and the covers stand:
@@ -211,7 +216,8 @@ const WATCH = ([ms, size, pictures]) => {
     }
     const named = new Set(performance.getEntriesByType('resource').map((e) => e.name));
     const plateOut = plate.filter((u) => !named.has(u));
-    return { t: Math.round(performance.now() * 10) / 10, boot: document.documentElement.getAttribute('data-fx-boot'),
+    return { t: Math.round(performance.now() * 10) / 10, theme: document.documentElement.getAttribute('data-theme'),
+      boot: document.documentElement.getAttribute('data-fx-boot'),
       content: content ? getComputedStyle(content).visibility : null, keys: keys ? keys.querySelectorAll('button').length : -1,
       chosen: !!document.querySelector('#variants button.on'), fonts: document.fonts ? document.fonts.status : null,
       gauges: document.querySelectorAll('.nm-gauge').length, missing: missing.length, first: missing[0] || null,
@@ -499,17 +505,23 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
     row.asked = { before: timings.filter((r) => r.start < at.t).length, after: after.map((r) => r.name + ' ' + r.start + '-' + r.end), open };
     if (after.length) fail(tag + ': ' + after.length + ' of the case\'s pictures and fonts asked for before the overlay came after it: ' + row.asked.after.slice(0, 6).join(', '));
     if (open.length) fail(tag + ': ' + open.length + ' of the case\'s pictures and fonts were still on their way when the run ended: ' + open.slice(0, 6).join(', '));
-    if (kase !== 'switch') {
-      const early = log.frames.filter((f) => f.boot && f.content === 'visible' &&
-        (f.keys !== 5 || !f.chosen || f.fonts === 'loading' || (width > 1000 && f.gauges !== 3) || f.missing));
-      const plated = log.frames.filter((f) => f.boot && f.plateDrawn && f.plateOut);
-      row.curtain = { frames: log.frames.length, shown: log.frames.filter((f) => f.boot && f.content === 'visible').length, early: early.length,
-        plate: log.frames.filter((f) => f.boot && f.plateDrawn).length, platedEarly: plated.length };
-      if (early.length) fail(tag + ': the curtain showed the case before it was in, first at ' + early[0].t + ' ms: ' + JSON.stringify(early[0]));
-      if (plated.length) {
-        fail(tag + ': the curtain drew the bare plate before its pictures were in, in ' + plated.length + ' frames, first at ' + plated[0].t + ' ms: ' +
-          plated[0].plateOut + ' of ' + plated[0].plate + ' missing, first ' + plated[0].plateFirst);
-      }
+    // the frames with the look on <html> before the overlay: every frame of a first open, a switch's from the switch on
+    const own = log.frames.filter((f) => f.theme === 'overseer');
+    const bare = own.filter((f) => !f.boot);
+    const early = own.filter((f) => f.boot && f.content === 'visible' &&
+      (f.keys !== 5 || !f.chosen || f.fonts === 'loading' || (width > 1000 && f.gauges !== 3) || f.missing));
+    const plated = own.filter((f) => f.boot && f.plateDrawn && f.plateOut);
+    row.curtain = { frames: own.length, bare: bare.length, shown: own.filter((f) => f.boot && f.content === 'visible').length, early: early.length,
+      plate: own.filter((f) => f.boot && f.plateDrawn).length, platedEarly: plated.length };
+    if (!own.length) fail(tag + ': no frame was read with the look on <html> before the overlay');
+    if (bare.length) {
+      fail(tag + ': the window showed the look with no curtain before its opening, in ' + bare.length + ' of ' + own.length + ' frames, first at ' +
+        bare[0].t + ' ms: ' + JSON.stringify(bare[0]));
+    }
+    if (early.length) fail(tag + ': the curtain showed the case before it was in, first at ' + early[0].t + ' ms: ' + JSON.stringify(early[0]));
+    if (plated.length) {
+      fail(tag + ': the curtain drew the bare plate before its pictures were in, in ' + plated.length + ' frames, first at ' + plated[0].t + ' ms: ' +
+        plated[0].plateOut + ' of ' + plated[0].plate + ' missing, first ' + plated[0].plateFirst);
     }
     if (!geo) {
       fail(tag + ': the overlay was gone by 2.10 s');

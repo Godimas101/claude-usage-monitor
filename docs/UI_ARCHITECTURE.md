@@ -2884,7 +2884,14 @@ once each, and marks `#screen` `fx-plate-in` once all have come (loaded, or fail
 look's motion sheet keeps the window dark (the case's hollow; the variant's background with another sheet in its place) and
 everything in it undrawn until then, or until `ov-case-in`. So the plate comes in whole; with nothing held back that is one
 dark frame, as before. Not decode() alone: it settles only after the compositor's next frames, which held a plate that had
-come for two frames more. Other looks' curtains hold nothing of the kind.
+come for two frames more. Other looks' curtains hold nothing of the kind. A switch to a look in `PLATED` whose opening is due
+raises its curtain too (#81, Chris's answer 3 of 2026-12-24: a switch into Overseer showed the look's sheet with no case,
+then the page in its case, until the opening covered it): `motion.js` watches `data-theme` and, in the microtask of the
+switch, before any frame draws the look, puts the curtain up with its 3.5 s failsafe and holds the plate, but only while the
+look's script has not decided on its opening (it is not loaded yet: `app.js` adds it with the switch, and it takes the
+curtain over as on a first open). Until the look's own sheet is in, the window is the variant's background; then it holds as
+on a first open. A switch away while that curtain is up takes it away at once; the same look written again is no switch,
+and no other look's curtain is raised or taken down there.
 Their words are the catalog's since #101 ("Languages", the looks' own words), with the same timings in every language:
 `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length. Once no opening is up, motion.js
 dispatches `mon:boot-done` on the document: in `end()`, right after it releases the parked entrance, and in `release()` when
@@ -3008,7 +3015,10 @@ capitals and never cased; a list that breaks the puzzle's rules (`listFits`) giv
 smallest, its lines close up once, before anything shows, until every row fits, but never past the type's own block (the pick's
 box): a screen too short for the 16 px type's lines takes the 12 px type first (`.is-small`), as a window 900 px wide or less
 does. On a switch to Overseer the same wait holds the hack for `overseer.css` (the screens measured where Overseer puts them)
-and the look's fonts, and the entrance waits with it, so it plays under the hand-over. A click, Esc, Enter or Space skips to the
+and the look's fonts, and the entrance waits with it, so it plays under the hand-over; it waits under the curtain `motion.js`
+raised with the switch, so the window holds as on a first open (dark, the bare plate, the dark console) and never shows the
+page in the look before its opening. A resize during the wait does not end it, on a switch as on a first open: nothing is
+measured until the overlay is built, and the console is the sheets' alone. A click, Esc, Enter or Space skips to the
 hand-over; a resize, a theme change, reduce motion or the failsafe takes it all away at once (the covers and the panel were
 measured in the old layout). It never plays once #82's rescue has put Nostromo's sheet in `overseer.css`'s place (`sheetLost()`:
 the theme's link names another sheet): the flag is set and the page shows, as under reduced motion.
@@ -3018,10 +3028,11 @@ which retired with that build's words. `tests/browser/opening_probe.js` (Playwri
 probes, not part of pytest; `--port`, `--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--out`, `CHROMIUM_PATH`) plays
 it on the page's own clock, which the tests and the frame captures do not: a first open with the themes list, every font and the
 collar each answered 250 ms late, one with the keys' pictures answered 450 ms late, one with the rest of the case's
-pictures answered 450 ms late (past half the wait), one with nothing held back, and a switch from Nostromo on Settings. It fails an overlay that
-goes in before the keys are drawn, while a font loads or before the collar has come; a picture of the case, the screens' grain
-or a font asked for before the overlay that comes after it (their resource timing), so whatever the opening's first painted
-frame shows of them is all there; a curtain that shows the case before it is in (its keys, its fonts, its gauges, and in each frame every
+pictures answered 450 ms late (past half the wait), one with nothing held back, and a switch from Nostromo on Settings. It fails
+a frame with the look on `<html>` and no curtain before the opening (on a switch, from the switch on), an overlay that goes in
+before the keys are drawn, while a font loads or before the collar has come; a picture of the case, the screens' grain or a font
+asked for before the overlay that comes after it (their resource timing), so whatever the opening's first painted frame shows of
+them is all there; a curtain that shows the case before it is in (its keys, its fonts, its gauges, and in each frame every
 picture of the case but the collar, by their resource timing: #81's second recheck found the probe blind to keys shown bare
 under the curtain), or that draws the bare plate (`#screen`'s own drawing) before every picture of it has come; a pixel of the
 case that changes while it plays; and a cover, the big screen or the panel more than 0.5 px off its place at 2.10 s. It films

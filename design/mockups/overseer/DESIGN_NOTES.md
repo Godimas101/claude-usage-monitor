@@ -691,17 +691,18 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
   it, once the case is in (its keys drawn, every picture of it in and its print's fonts loaded: until then the window is dark, then
   shows the bare plate in one step once the plate's own pictures are in, so nothing of the case fills in piece by piece, 14.7), the
   curtain is the same case, dark: every screen's face in `bezel`, the LINK lamp's lens out (`led_off`), the page and the readings
-  undrawn. The opening goes up once the access screen's collar and the screens' grain are in too. Then the main screen powers on to
-  the hack's dump on its own glass (its own fade and corners, #133, so nothing of it changes at the hand-over; the 1 px its collar
-  laps onto the glass stays the collar's, and so does each covered small screen's; the page waits undrawn under it until the
-  hand-over, since where the screen cuts the page at its edge the page lies on that px), and an access panel stands in DATA HEALTH's
-  box: ACCESS CODE REQUIRED printed on the metal as its small screen's label, the small screen (354 x 52 in its own collar, the
-  `access` part, 5) and TRIES printed above four of the case's lamps (3.7: the one exception to the lamp's colour). Where the panel
-  would stand too near the knob group (a window narrower than 1183 px: the fourth lamp's ring meets the knob's at 1175 px, and Chris
-  chose 8 px more, the lamps' own ring spacing, 14.7; and always at 1000 px or less, where DATA HEALTH is not shown) the knob, ACCENT
-  and the keys wait under it. At 2.15 s the panel gives DATA HEALTH (and the knob group) back in one step, and the instruments come on
-  as the overlay fades. Nothing on the metal moves, lights or changes while it plays: between the opening's last frame and the
-  dashboard at rest only the panel's box changes (4.8 % of the case's pixels at the default window).
+  undrawn. A switch into the look from another holds the same way from the switch on (14.7). The opening goes up once the access
+  screen's collar and the screens' grain are in too. Then the main screen powers on to the hack's dump on its own glass (its own fade
+  and corners, #133, so nothing of it changes at the hand-over; the 1 px its collar laps onto the glass stays the collar's, and so
+  does each covered small screen's; the page waits undrawn under it until the hand-over, since where the screen cuts the page at its
+  edge the page lies on that px), and an access panel stands in DATA HEALTH's box: ACCESS CODE REQUIRED printed on the metal as its
+  small screen's label, the small screen (354 x 52 in its own collar, the `access` part, 5) and TRIES printed above four of the case's
+  lamps (3.7: the one exception to the lamp's colour). Where the panel would stand too near the knob group (a window narrower than
+  1183 px: the fourth lamp's ring meets the knob's at 1175 px, and Chris chose 8 px more, the lamps' own ring spacing, 14.7; and
+  always at 1000 px or less, where DATA HEALTH is not shown) the knob, ACCENT and the keys wait under it. At 2.15 s the panel gives
+  DATA HEALTH (and the knob group) back in one step, and the instruments come on as the overlay fades. Nothing on the metal moves,
+  lights or changes while it plays: between the opening's last frame and the dashboard at rest only the panel's box changes (4.8 % of
+  the case's pixels at the default window).
 
 ## 13. The palette
 
@@ -888,6 +889,7 @@ The opening's three rounds of frames (#81, #84), as built:
 |---|---|---|---|
 | 1 | The knob group's reach while the opening plays: keep 1175 px, just above which the fourth try lamp's ring and the knob's all but touch, or let it wait below 1183 px | below 1183 px: then the knob's ring never stands nearer the fourth lamp's than the lamps' rings stand to each other (8 px); the default window (1184) does not change | the knob group waits in a window narrower than 1183 px, under the curtain too (12) |
 | 2 | The curtain on a first open: the bare plate until the case is complete, then the dark console, or the console from the start | the bare plate, then the console, as built | settled; the bare plate itself filled in piece by piece when its pictures were slow, so the window now stays dark until they are in and the plate comes in one step (12) |
+| 3 | A switch into Overseer from another look while the opening waits for the case (its fonts and pictures): the page in the look's case, as built, or the dark console | the dark console, as a first open shows it | a switch to the look raises the curtain with the switch, so the window is dark, then the bare plate, then the console, until the opening goes up; the frame with the look's sheet in and no case yet, which came first, is covered too; any other way out takes the curtain away at once, as on a first open (12) |
 
 ## 15. Left open
 

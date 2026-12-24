@@ -19,7 +19,8 @@
      data-fx             a figure whose characters the script draws (decode, roll): the ghost text
      data-fx-d           the ghost still has characters that are not locked
      data-fx-pend        a placeholder slot (num | bar | rail | chart) whose data has not arrived: the themes style it
-     html[data-fx-boot]  a boot is due and the theme's script has not taken over yet: the page is not drawn
+     html[data-fx-boot]  a boot is due and the theme's script has not taken over yet: the page is not drawn (on a first open,
+                         and on a switch to a look in motion.js's PLATED, Overseer, whose opening is due)
      #screen.fx-plate-in under the curtain of a look whose window holds its own drawing (motion.js's PLATED: Overseer's bare
                          plate), every picture of that drawing is decoded: its motion sheet may draw it, whole
    Everything that moves is transform, opacity, clip-path or a registered custom property on a tiny element. */

@@ -899,6 +899,7 @@
   var PLATED = { overseer: true };
   var PLATE = "fx-plate-in";
   var plate = null;                            // the plate held under a curtain: { id, pictures }, until the curtain goes
+  var switched = false;                        // the curtain that is up was raised by a switch to its look (below)
 
   /* The look's own sheet is in: the theme link's sheet names it (Chromium keeps the last sheet there until the next is in). A
    * page with no such link (a test's) has it. */
@@ -1036,6 +1037,7 @@
       window.clearTimeout(failsafe);
       failsafe = 0;
       plate = null;
+      switched = false;
       ROOT.removeAttribute("data-fx-boot");
       if (!boot.active) {
         bootDone();
@@ -1084,17 +1086,53 @@
    * loaded (it arrives after the first state), so the dashboard never shows for a few frames and then vanishes. A
    * failsafe lifts the curtain if that script never comes. A PLATED look's window holds its own drawing too, until its
    * pictures are in. */
+  function curtain(id) {
+    ROOT.setAttribute("data-fx-boot", id);
+    window.clearTimeout(failsafe);
+    failsafeAt = window.performance.now() + CURTAIN_MS;
+    failsafe = window.setTimeout(boot.release, CURTAIN_MS);
+    if (PLATED[id]) {
+      holdPlate(id);
+    }
+  }
+
   (function () {
     var id = ROOT.getAttribute("data-theme");
     if (boot.due(id)) {
-      ROOT.setAttribute("data-fx-boot", id);
-      failsafeAt = window.performance.now() + CURTAIN_MS;
-      failsafe = window.setTimeout(boot.release, CURTAIN_MS);
-      if (PLATED[id]) {
-        holdPlate(id);
-      }
+      curtain(id);
     }
   })();
+
+  /* A switch to a PLATED look whose opening is due raises that look's curtain too, as its first open does (#81, Chris's answer
+   * 3 of 2026-12-24: its sheet, its pictures and its fonts come after the switch, and the window showed the look's colours with
+   * no case, then the page in its case, before the opening covered it). Only while the look's script has not decided on its
+   * opening, as it is not loaded yet (app.js adds it with the switch, and it takes the curtain over as on a first open), and in
+   * a microtask of the switch, before any frame draws the look. A switch away while that curtain is up takes it away at once
+   * (the look's script, if it has come, ends its wait too). The same look written again (app.js, with each new state) is no
+   * switch; another look's curtain is never raised here, nor one taken down. */
+  var shownTheme = ROOT.getAttribute("data-theme");
+
+  function themeChanged() {
+    var now = ROOT.getAttribute("data-theme");
+    if (now === shownTheme) {
+      return;
+    }
+    shownTheme = now;
+    var up = ROOT.getAttribute("data-fx-boot");
+    if (up && switched && up !== now) {
+      boot.release();
+      up = null;
+    }
+    var fx = window.USAGE_MONITOR_THEME_FX;
+    if (!up && PLATED[now] && boot.due(now) && !(fx && fx[now])) {
+      curtain(now);
+      switched = true;
+    }
+  }
+
+  if (typeof window.MutationObserver === "function") {
+    new window.MutationObserver(themeChanged).observe(ROOT, { attributes: true, attributeFilter: ["data-theme"] });
+  }
 
   // ── reduced motion switched on while something plays ────────────────────────────
 

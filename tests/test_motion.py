@@ -2048,6 +2048,102 @@ def test_the_window_stays_dark_under_the_curtain_until_the_plate_is_in() -> None
 
 
 @ui_only
+def test_a_switch_into_overseer_shows_the_dark_console_while_its_wait_holds(engine: dict[str, Any]) -> None:
+    """#81 (Chris's answer 3 of 2026-12-24): a switch into Overseer from another look waits for its case as a first open does,
+    and while it waited the window showed the look's sheet with no case and no print, then the page in the case, before the
+    opening covered it. Now the switch raises Overseer's curtain in the task it is made in (motion.js, before the look's script
+    or sheet has come), so the window holds as a first open's does: dark while another look's sheet is still in and until the
+    bare plate's pictures are in (none is asked for before Overseer's sheet is in, then all 45 at the next frame), then the bare
+    plate whole, then the dark console once the case is in (ov-case-in: the case in place, every screen dark, the LINK lamp out,
+    nothing under the pointer, test_the_overseer_curtain_is_the_dark_console_and_a_failed_sheet_keeps_the_shared_one), and the
+    console goes in the step the overlay goes up. The page hears mon:boot-done once, at the hand-over. Here the sheet comes
+    40 ms after the switch and the script at 60, the plate's pictures at 96, the rest of the case at 296 and the collar then:
+    the overlay goes up at the next look."""
+    s = engine["overseerBoot"]["switchIn"]
+    flip, old, dark, plate, console, up = s["flip"], s["oldSheet"], s["dark"], s["plate"], s["console"], s["up"]
+    assert flip["curtain"] == "overseer" and not flip["plateIn"] and not flip["caseIn"] and not flip["up"] and flip["heard"] == [], flip
+    assert old["curtain"] == "overseer" and not old["plateIn"] and old["asked"] == 0, old
+    own, losses = overseer_plate_pictures()
+    assert sorted(s["plateAsked"]) == sorted(own + losses), s["plateAsked"]
+    assert dark["curtain"] == "overseer" and not dark["plateIn"] and not dark["caseIn"] and dark["active"] is True, dark
+    assert plate["curtain"] == "overseer" and plate["plateIn"] and not plate["caseIn"] and not plate["up"], plate
+    assert console["curtain"] == "overseer" and console["caseIn"] and not console["up"] and console["heard"] == [], console
+    assert s["upAt"] is not None and 296 < s["upAt"] <= 370, s["upAt"]
+    assert up["up"] and up["curtain"] is None and not up["caseIn"] and up["waiting"] and up["heard"] == [], up
+    assert s["beforeHandover"]["heard"] == [] and s["beforeHandover"]["up"]
+    handover = s["handover"]
+    assert handover["flag"] == "1" and handover["active"] is False and len(handover["heard"]) == 1, handover
+    assert handover["heard"][0][1] >= s["upAt"] + 2150 and not s["end"]["up"] and s["end"]["heard"] == handover["heard"]
+
+
+@ui_only
+def test_a_switchs_console_goes_at_once_on_every_other_way_out(engine: dict[str, Any]) -> None:
+    """#81 (Chris's answer 3): with the switch's console up (the case in, the collar not), a theme change, reduce motion or the
+    sheet failing (#82's rescue points the link at Nostromo's sheet; seen at the next look) takes the curtain and ov-case-in
+    away at once, no overlay ever goes up and the page hears mon:boot-done once, then; the flag is set for reduce motion and the
+    failed sheet, as on a first open, and not for a theme change (nothing was seen). At the wait's cap (the collar never comes)
+    the overlay goes up on what is there and the console goes in that step; mon:boot-done comes once, at its hand-over. A resize
+    does not end the wait, as on a first open (nothing is measured until the overlay is built, and the console is the sheets'
+    alone, so it follows the window): the console stays, the overlay goes up with the collar, the console gone in that step,
+    and a resize then takes the opening away at once, the flag set and mon:boot-done heard once. A switch away before the look's
+    script has come takes the curtain the switch raised away at once, with mon:boot-done once."""
+    o = engine["overseerBoot"]["switchOut"]
+    for how in o:
+        before = o[how]["before"]
+        assert before["curtain"] == "overseer" and before["caseIn"] and not before["up"] and before["heard"] == [], (how, before)
+    for how, flag in (("theme", None), ("reduced", "1"), ("failed", "1")):
+        at, end = o[how]["at"], o[how]["end"]
+        assert at["curtain"] is None and not at["caseIn"] and not at["up"] and at["flag"] == flag and at["active"] is False, (how, at)
+        assert len(at["heard"]) == 1 and (at["heard"][0][1] == at["t"] if how != "failed" else 296 < at["heard"][0][1] <= at["t"]), (how, at)
+        assert not end["up"] and end["heard"] == at["heard"] and end["flag"] == flag, (how, end)
+    capped = o["capped"]
+    assert capped["at"]["curtain"] == "overseer" and capped["at"]["caseIn"] and capped["at"]["heard"] == []
+    assert capped["upAt"] is not None and 600 <= capped["upAt"] <= 1000, capped["upAt"]
+    assert capped["up"]["up"] and capped["up"]["curtain"] is None and not capped["up"]["caseIn"] and capped["up"]["heard"] == []
+    assert len(capped["end"]["heard"]) == 1 and capped["end"]["heard"][0][1] >= capped["upAt"] + 2150 and capped["end"]["flag"] == "1"
+    resize = o["resize"]
+    assert resize["at"]["curtain"] == "overseer" and resize["at"]["caseIn"] and not resize["at"]["up"] and resize["at"]["heard"] == []
+    assert resize["shown"]["up"] and resize["shown"]["curtain"] is None and not resize["shown"]["caseIn"] and resize["shown"]["heard"] == []
+    cut = resize["cut"]
+    assert not cut["up"] and cut["flag"] == "1" and cut["heard"] == [["mon:boot-done", cut["t"]]] and resize["end"]["heard"] == cut["heard"]
+    away = engine["overseerBoot"]["switchAway"]
+    assert away["at"]["curtain"] is None and away["at"]["heard"] == [["mon:boot-done", 30]] and away["later"]["heard"] == away["at"]["heard"]
+    assert not away["later"]["up"] and away["later"]["curtain"] is None
+
+
+@ui_only
+def test_a_switch_raises_no_curtain_where_no_opening_will_play(engine: dict[str, Any]) -> None:
+    """#81 (Chris's answer 3): a switch into Overseer raises its curtain only when its opening is due and its script has yet to
+    decide on it: not when the opening was seen this session, nor under reduced motion, nor when overseer.js is already loaded
+    (it decided at its first start, and would not take a curtain over); the same look written on <html> again (app.js, with
+    each new state) is no switch; and a switch to another look raises no curtain (Gates': other looks are as they were)."""
+    n = engine["overseerBoot"]["noCurtain"]
+    assert n == {"seen": {"curtain": None, "heard": []}, "reduced": {"curtain": None, "heard": []}, "loaded": {"curtain": None, "heard": []},
+                 "again": {"curtain": None}, "gates": {"curtain": None}}, n
+
+
+def test_a_switch_into_overseer_shows_no_page_before_its_sheet_is_in() -> None:
+    """#81 (Chris's answer 3), asked of the sheets: between the switch and overseer.css coming in, another look's sheet is still
+    in (Nostromo's here), with Overseer on <html> and its curtain up. The window's own drawing and everything in it wait undrawn
+    and the window is the variant's background, so no frame shows the last look's page, or anything, in Overseer's colours; once
+    overseer.css is in, the same rules hold the window as on a first open (the case's hollow until the plate is in), and the
+    console is the first open's own rules: the curtain names no switch."""
+    tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
+    old = css_cascade.Sheet(read("themes/nostromo.css") + "\n" + read("motion.css") + "\n" + read("themes/overseer.motion.css"),
+                            tokens, 1184, 741)
+    node = css_cascade.node
+    path = ov_dashboard(fx_boot=True, case_in=False, plate_in=False)
+    screen = path[:3]
+    assert old.value(screen, "background") == tokens["--bg"], old.value(screen, "background")
+    for pseudo in ("::before", "::after"):
+        assert old.value(screen, "visibility", pseudo) == "hidden", pseudo
+    for child in ("div.nm-content", "div.nm-scan", "div.nm-vig", "div#boot.nm-boot", "div.nm-tip"):
+        assert old.value(screen + [node(child)], "visibility") == "hidden", child
+    curtain = [r.header for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and "data-fx-boot" in r.header]
+    assert curtain and not any("switch" in h for h in curtain)
+
+
+@ui_only
 def test_an_opening_given_up_while_it_waits_on_a_first_open_takes_the_curtain_away_at_once(engine: dict[str, Any]) -> None:
     """#81's recheck (RC3): the wait once ran only on a switch, where there is no curtain; on a first open it waits under one,
     so giving it up must take the curtain away too (stopWait() always releases it; with only end() when it had waited, the
@@ -2637,7 +2733,7 @@ class El {
 function world(opts) {
   opts = opts || {};
   const w = {
-    now: 0, frames: [], timers: [], timerId: 0, observers: [], mediaListeners: [], store: {}, reducedPref: !!opts.reducedPref,
+    now: 0, frames: [], timers: [], timerId: 0, observers: [], mediaListeners: [], store: Object.assign({}, opts.store), reducedPref: !!opts.reducedPref,
     listeners: {}, windowListeners: {}, hovering: []
   };
   const root = new El("html");
@@ -3293,8 +3389,12 @@ function overseerWorld(opts) {
     line: (key, values) => (key in own ? { text: fill(own[key], values), lang: page } : { text: fill(EN[key], values), lang: "en" }),
     english: (key) => ({ text: EN[key], lang: "en" })
   };
-  vm.runInContext(fs.readFileSync(path.join(webui, "themes", "overseer.js"), "utf8"), w.sandbox, { filename: "overseer.js" });
-  w.hooks = w.sandbox.USAGE_MONITOR_THEME_FX.overseer;
+  // the look's script, as app.js adds it: at once, or (opts.later) when the scenario calls w.load(), as after a switch
+  w.load = () => {
+    vm.runInContext(fs.readFileSync(path.join(webui, "themes", "overseer.js"), "utf8"), w.sandbox, { filename: "overseer.js" });
+    w.hooks = w.sandbox.USAGE_MONITOR_THEME_FX.overseer;
+  };
+  if (!opts.later) { w.load(); }
   w.screen = w.sandbox.document.getElementById("screen");
   w.overlay = () => w.screen.childNodes.filter((n) => n.nodeType === 1 && n.classList.contains("ov-boot"))[0] || null;
   w.key = (key) => (w.listeners.keydown || []).slice().forEach((fn) => fn({ type: "keydown", key }));
@@ -3757,6 +3857,131 @@ function overseerWorld(opts) {
   gw.advance(100);
   plateWait.gates = { curtain: gw.root.getAttribute("data-fx-boot"), asked: gatesAsked,
     plateIn: gw.sandbox.document.getElementById("screen").classList.contains("fx-plate-in") };
+  // a switch into the look (#81, Chris's answer 3 of 2026-12-24): the page shows Nostromo (its opening seen); app.js writes the
+  // look on <html> (w.flip) and points the theme link at overseer.css, whose sheet comes 40 ms later (until then the link's sheet
+  // is Nostromo's: w.sheetIn), and adds overseer.js, which comes at 60 ms and starts. Here the plate's pictures come at 96 ms,
+  // the keys', the rest of the case's and the grain at 200 (the console) and the collar at 300 (the overlay)
+  const SWITCH = { theme: "nostromo", store: { "nm-boot-session": "1" }, later: true, layout: true, unstyled: true,
+    sheet: "/static/themes/overseer.css", keys: 5, fonts: "loaded", collar: true, keyPictures: true, parts: true, plate: true, grain: true };
+  const switchTo = (opts) => {
+    const w = overseerWorld(Object.assign({}, SWITCH, opts));
+    w.sheetLink.sheet = { href: "http://127.0.0.1/static/themes/nostromo.css" };
+    w.flip = () => { w.root.setAttribute("data-theme", "overseer"); w.observers.forEach((o) => o.cb([])); };
+    w.sheetIn = () => { w.styled = true; w.sheetLink.sheet = { href: "http://127.0.0.1/static/themes/overseer.css" }; };
+    w.heardNow = (extra) => Object.assign(running(w), { heard: w.heard.slice() }, extra || {});
+    return w;
+  };
+  const begun = (opts) => {
+    const w = switchTo(opts);
+    w.flip();
+    w.advance(40);
+    w.sheetIn();
+    w.advance(60);
+    w.load();
+    w.hooks.start();
+    return w;
+  };
+  const sw2 = switchTo();
+  sw2.flip();
+  const switchIn = { flip: sw2.heardNow() };
+  sw2.advance(32);
+  switchIn.oldSheet = sw2.heardNow({ asked: sw2.pictures.length });     // the plate not asked for while Nostromo's sheet is in
+  sw2.sheetIn();
+  sw2.advance(48);
+  switchIn.plateAsked = sw2.pictures.map((p) => p.src);
+  sw2.advance(60);
+  sw2.load();
+  sw2.hooks.start();
+  sw2.advance(96);
+  switchIn.dark = sw2.heardNow();
+  sw2.plateIn(true);
+  switchIn.plate = sw2.heardNow();
+  sw2.facesIn(true);
+  sw2.partsIn(true);
+  sw2.grainIn(true);
+  sw2.advance(296);
+  switchIn.console = sw2.heardNow();
+  sw2.collarIn(true);
+  switchIn.upAt = until(sw2, 300, 600);
+  switchIn.up = sw2.heardNow();
+  sw2.advance(switchIn.upAt + 2140);
+  switchIn.beforeHandover = sw2.heardNow();
+  sw2.advance(switchIn.upAt + 2160);
+  switchIn.handover = sw2.heardNow();
+  sw2.advance(switchIn.upAt + 2600);
+  switchIn.end = sw2.heardNow();
+  // each way out of the switch's wait with the console up (296 ms): a theme change, reduce motion, the sheet failing (#82's
+  // rescue points the link at Nostromo's sheet: seen at the next look), a resize (nothing is measured yet: the console stays,
+  // and the opening goes up with the collar, then a resize takes it away at once), and the wait's cap (the collar never comes)
+  const switchOut = {};
+  for (const how of ["theme", "reduced", "failed", "resize", "capped"]) {
+    const w = begun();
+    w.plateIn(true);
+    w.facesIn(true);
+    w.partsIn(true);
+    w.grainIn(true);
+    w.advance(296);
+    const before = w.heardNow();
+    if (how === "theme") {
+      w.root.setAttribute("data-theme", "gates");
+      w.sheetLink.setAttribute("href", "/static/themes/gates.css");
+      w.observers.forEach((o) => o.cb([]));
+    } else if (how === "reduced") {
+      w.reducedPref = true;
+      w.mediaListeners.forEach((fn) => fn({ matches: true }));
+    } else if (how === "failed") {
+      w.sheetLink.setAttribute("href", "/static/themes/nostromo.css");
+      w.advance(360);                                         // the next look
+    } else if (how === "resize") {
+      w.fireWindow("resize");
+    }
+    const at = w.heardNow({ t: w.now });
+    let upAt = null;
+    let cut = null;
+    let shown = null;
+    if (how === "resize") {
+      w.collarIn(true);
+      upAt = until(w, w.now + 16, 800);
+      shown = w.heardNow();
+      w.advance(upAt + 100);
+      w.fireWindow("resize");
+      cut = w.heardNow({ t: w.now });
+    } else if (how === "capped") {
+      upAt = until(w, w.now + 16, 1400);
+    } else {
+      w.collarIn(true);
+    }
+    const up = w.heardNow();
+    w.advance(5000);
+    switchOut[how] = { before, at, upAt, shown, up, cut, end: w.heardNow() };
+  }
+  // a switch away before the look's script has come (30 ms): motion.js takes the curtain it raised away at once
+  const away = switchTo();
+  away.flip();
+  away.advance(30);
+  away.root.setAttribute("data-theme", "gates");
+  away.observers.forEach((o) => o.cb([]));
+  const switchAway = { at: away.heardNow({ t: away.now }) };
+  away.advance(4000);
+  switchAway.later = away.heardNow();
+  // no curtain on a switch: the look's opening seen this session; reduce motion on; its script already loaded (it decided on its
+  // opening); the same look written again (app.js, with each new state) after a first open's curtain went; a switch to Gates
+  const noCurtain = {};
+  for (const [name, opts] of [["seen", { store: { "nm-boot-session": "1", "ov-boot-session": "1" } }], ["reduced", { reducedPref: true }],
+    ["loaded", { later: false }]]) {
+    const w = switchTo(opts);
+    w.flip();
+    noCurtain[name] = { curtain: w.root.getAttribute("data-fx-boot"), heard: w.heard.slice() };
+  }
+  const again = overseerWorld({});
+  again.FX.boot.release();
+  again.root.setAttribute("data-theme", "overseer");
+  again.observers.forEach((o) => o.cb([]));
+  noCurtain.again = { curtain: again.root.getAttribute("data-fx-boot") };
+  const toGates = world({ theme: "nostromo", screen: true, store: { "nm-boot-session": "1" } });
+  toGates.root.setAttribute("data-theme", "gates");
+  toGates.observers.forEach((o) => o.cb([]));
+  noCurtain.gates = { curtain: toGates.root.getAttribute("data-fx-boot") };
   // an opening given up while it waits on a first open (#81's recheck): the curtain up, the keys not in (or the keys in and the
   // collar not: ov-case-in on); reduce motion is switched on, or another theme takes the page, at 120 ms. The curtain goes at
   // once, no overlay ever goes up and the page hears mon:boot-done once, then
@@ -3828,7 +4053,7 @@ function overseerWorld(opts) {
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
     short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, partWait, grainWait,
-    plateWait, abandoned, lateStart
+    plateWait, switchIn, switchOut, switchAway, noCurtain, abandoned, lateStart
   };
 }
 
