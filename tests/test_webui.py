@@ -1916,18 +1916,29 @@ def test_the_scoped_tab_counts_the_weekly_limits_window_and_at_most_four_rows(ch
 @ui_only
 def test_a_window_with_nothing_to_show_keeps_the_model_mix_as_tall_as_alls(checks: dict[str, Any]) -> None:
     """#126's review (R2): a window with no request of the scoped model, no open block, or no request yet says so in the model
-    mix over as many hidden rows as ALL shows (.nm-mix.is-held, the line taking no room of its own), so the card and the
-    row of cards under it keep their boxes. ALL's own card is as it always was."""
+    mix across as many hidden rows as ALL shows (.nm-mix.is-held), so the card and the row of cards under it keep their
+    boxes. ALL's own card is as it always was. #126's recheck (RC1): the line laid over the rows took no room of its own and
+    ran out of a card whose ALL showed one row, so the rows and the line now share one grid: row n of the room in grid row n,
+    the line across all of them (child n + 1 spans n rows, for every room ALL can show: MIX_ROWS), and the mix is ALL's
+    height while the line fits and taller only when it must be (the probe's held state reads it in every look)."""
     review = checks["subtabs"]["review"]
     rows = review["allModels"].count('<div class="nm-mrow">')
     assert rows == 4 and "is-held" not in review["allModels"]
     for key, line in (("heldNoFable", "No Fable requests on this PC in the 7-day window."), ("heldNoBlock", "No 5-hour block is open on this PC."),
                       ("heldEmpty", "No model mix yet.")):
         mix = review[key].split('<div class="nm-mix is-held">', 1)[1]
-        # the line after the rows it stands over, so a look's rule for the first row (Overseer's plate) sizes the first of them
+        # the line after the rows it stands across, so a look's rule for the first row (Overseer's plate) sizes the first of them
         assert mix.endswith(f'<p class="nm-empty">{line}</p></div></div></section>'), key
         assert mix.count('<div class="nm-mrow nm-room" aria-hidden="true">') == rows and '<div class="nm-mrow">' not in mix, key
-    assert ".nm-mix.is-held{position:relative}" in APP_CODE and ".nm-mix.is-held>.nm-empty{position:absolute;top:0;left:0;right:0;margin:0}" in APP_CODE
+    mix_rows = int(re.search(r"var MIX_ROWS = (\d+);", APP_CODE).group(1))
+    sheet = re.search(r"var BASE_CSS = \[(.*?)\]\.join\(", APP_CODE, re.S).group(1)
+    sheet = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', re.sub(r"(?m)^\s*//.*$", "", sheet)))
+    assert ".nm-mix.is-held{display:grid;grid-template-columns:minmax(0,1fr)}" in sheet and ".nm-mix.is-held>*{grid-column:1}" in sheet
+    assert ".nm-mix.is-held>.nm-empty{margin:0;align-self:start}" in sheet and "position:absolute" not in sheet.split(".nm-mix.is-held", 1)[1]
+    for n in range(1, mix_rows + 1):
+        assert f".nm-mix.is-held>.nm-mrow:nth-child({n}){{grid-row:{n}}}" in sheet, n
+        assert f".nm-mix.is-held>.nm-empty:nth-child({n + 1}){{grid-row:1/span {n}}}" in sheet, n
+    assert ".nm-mix.is-held>.nm-mrow:nth-child(%d)" % (mix_rows + 1) not in sheet
 
 
 @ui_only

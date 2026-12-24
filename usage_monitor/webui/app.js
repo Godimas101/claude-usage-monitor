@@ -159,7 +159,8 @@
  *             (.is-usage on 5H and the scoped tab: the limit's pace line, the usage service's readings, which a look greys
  *             with the limits when they are old; the chart host is .nm-daily.is-pace at the daily chart's height); the
  *             model mix keeps ALL's number of rows, those it lacks .nm-mrow.nm-room[aria-hidden] (hidden), and with nothing to
- *             show it is .nm-mix.is-held, its .nm-empty line over ALL's rows, all hidden (the structural sheet places it).
+ *             show it is .nm-mix.is-held, its .nm-empty line after ALL's rows, all hidden (the structural sheet stands the
+ *             line across the rows in one grid: the mix is ALL's height while the line fits, taller only when it must be).
  * Overview    .nm-cost > .nm-cost-l (.nm-hero, .nm-plan, .nm-tiles > .nm-tile > small + .nm-big) + .nm-cost-r
  *             (.nm-chart-t, .nm-chart > the daily chart host .nm-daily, whose --chart-daily-h and --chart-daily-gutter, in
  *             px, set the chart's height and its right gutter: 132 and 68 by default, a gutter of 0 drops the average's
@@ -422,9 +423,17 @@
     ".nm-cost.is-scope>.nm-cost-l{grid-row:1;grid-column:1}",
     ".nm-cost-room,.nm-cost-room *,.nm-mrow.nm-room,.nm-mrow.nm-room *{visibility:hidden!important;pointer-events:none}",
     // A window's model mix with nothing to show says why over ALL's rows, all hidden, so the card keeps ALL's box (#126's
-    // review): the line stands at the top of the rows' room and takes none of its own.
-    ".nm-mix.is-held{position:relative}",
-    ".nm-mix.is-held>.nm-empty{position:absolute;top:0;left:0;right:0;margin:0}",
+    // review). The rows and the line share one grid: row n of the room in grid row n, the line across all of them from the
+    // top (it follows the rows, so the line that is child n + 1 spans n rows; ALL shows at most MIX_ROWS, 4). The mix is
+    // then as tall as ALL's rows while the line fits beside them and grows only as much as a longer line needs, where a
+    // line laid over the rows ran out of a card whose ALL showed one row (#126's recheck).
+    ".nm-mix.is-held{display:grid;grid-template-columns:minmax(0,1fr)}",
+    ".nm-mix.is-held>*{grid-column:1}",
+    ".nm-mix.is-held>.nm-empty{margin:0;align-self:start}",
+    ".nm-mix.is-held>.nm-mrow:nth-child(1){grid-row:1}.nm-mix.is-held>.nm-mrow:nth-child(2){grid-row:2}" +
+      ".nm-mix.is-held>.nm-mrow:nth-child(3){grid-row:3}.nm-mix.is-held>.nm-mrow:nth-child(4){grid-row:4}",
+    ".nm-mix.is-held>.nm-empty:nth-child(2){grid-row:1/span 1}.nm-mix.is-held>.nm-empty:nth-child(3){grid-row:1/span 2}" +
+      ".nm-mix.is-held>.nm-empty:nth-child(4){grid-row:1/span 3}.nm-mix.is-held>.nm-empty:nth-child(5){grid-row:1/span 4}",
     // ... and under Windows' contrast themes the chosen sub-tab is a plate in the system's Highlight in every look (a look's own
     // mark, a fill or an edge, may not show there; the plan's critic, M5), and the chosen limit card is edged in it (a look's
     // fill, glow or rail is forced away there; #126's review)
@@ -3812,8 +3821,9 @@
   /* o (#126, a sub-tab's window): meta and name, as efficiencyCard's, and room: the rows ALL shows, so a window with fewer
    * holds the rest as hidden rows (.nm-room) and the card is as tall in a look whose rows take their cards' heights. A row
    * may be the other models together (other: true, a sub-tab's scoped mix), named by the page's words, not as a model. In a
-   * window with nothing to show (no row, or o.none: a line that says why), the line stands over ALL's rows, all hidden
-   * (.nm-mix.is-held), so the empty card keeps ALL's box too (#126's review). */
+   * window with nothing to show (no row, or o.none: a line that says why), the line stands across ALL's rows, all hidden
+   * (.nm-mix.is-held, one grid), so the empty card keeps ALL's box while the line fits beside them, and grows only as much
+   * as a longer line needs, never letting it run out of the card (#126's review and recheck). */
   function modelMixCard(n, o) {
     o = o || {};
     var rows = n.models;
@@ -3822,7 +3832,8 @@
     var held = line ? room : Math.max(0, room - rows.length);
     var roomRows = new Array(held + 1).join('<div class="nm-mrow nm-room" aria-hidden="true"><span class="k">&nbsp;</span><div class="nm-cells">' +
       cellsHTML(20, 0) + '</div><span class="v">&nbsp;</span></div>');
-    // the line after the rows it stands over, so a look's rule for the first row (Overseer's plate) sizes the first of them
+    // the line after the rows it stands across, so a look's rule for the first row (Overseer's plate) sizes the first of
+    // them, and the structural sheet knows by the line's place how many rows it spans
     var body = line
       ? roomRows + '<p class="nm-empty">' + htmlOf(line) + "</p>"
       : rows.map(function (r) {
@@ -4267,7 +4278,7 @@
   /* The model mix in a window: the window's models by share of its cost, or the scoped tab's model and the other models by
    * share of the week's cost (scopeNumbers). Its meta is ALL's with the window for the cycle ("share of cost, session"), its
    * name says it in every language (M7), and it keeps as many rows as ALL shows (room: n.models), so it keeps its box (H1),
-   * also when the window has nothing to show: x.none's line, or "No model mix yet.", over ALL's rows hidden. */
+   * also when the window has nothing to show: x.none's line, or "No model mix yet.", across ALL's rows hidden. */
   function scopeModelsCard(x, n) {
     var meta = x.scope === "session" ? tLine("overview.models.session") : tLine("overview.models.week");
     return modelMixCard({ models: x.models, loaded: true }, { meta: meta, name: t("overview.card.name", { name: t("overview.models.title"), meta: meta.text }),

@@ -315,9 +315,11 @@
 //           the first paint, at 1200 x 780: with 5H saved and the first state held back, the head and every card's box before
 //           the state lands and after, where a move must be one SUBTAB_KNOWN names (the head entries: before the first reading
 //           the head has no row; 5H's own card entries); and the states the fable scenario at the records' moment never draws
-//           (SUBTAB_STATES: no Fable request this week, an old reading, a week that began before the cycle), at SUBTAB_WIDE:
-//           every card's box on their tabs as on ALL, and nothing new past its room; in the old reading 5H's pace line is drawn
-//           otherwise than at the records' moment in the live reading (its look greys it with the limits; English).
+//           (SUBTAB_STATES: no Fable request this week, an old reading, a week that began before the cycle, and since #126's
+//           recheck ALL with one model row, at every size), at SUBTAB_WIDE: every card's box on their tabs as on ALL, and
+//           nothing new past its room (the held state at every size: a tab's line across ALL's one row grows its card, never
+//           runs out of it); in the old reading 5H's pace line is drawn otherwise than at the records' moment in the live
+//           reading (its look greys it with the limits; English).
 //
 // #112 adds the Overview's cost card (a step of its own, not among the default steps; its languages are COST_LANGS unless
 // --langs names them):
@@ -1515,17 +1517,34 @@ const SUBTAB_STATES = [
   { name: 'stale', scenario: 'stale', moment: MOMENT, scopes: ['session'], why: 'an old reading: the pace line greys with the limits' },
   { name: 'early', scenario: 'fable', moment: '2026-12-03T16:12:00Z', scopes: ['weekly', 'scoped'],
     why: 'early in a cycle: the week began before it, and a note under its share says from when it counts' },
+  // #126's recheck: ALL with one model row (the cycle's cost report answered with its first model alone), the room each tab's
+  // line stands across. At every size: a line longer than that room grows its card (at 720 x 480 the cards may move), never
+  // runs out of it
+  { name: 'held', scenario: 'normal', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'], modelRows: 1, everySize: true,
+    why: "ALL with one model row: each tab's model mix says why it has none across that one row's room" },
 ];
 
-/* One look in one state and language: at each of SUBTAB_WIDE, every card's box on the state's tabs as on ALL (moves named in
- * SUBTAB_KNOWN pass), nothing new past its room in the cards; in the old reading (English) 5H's pace line drawn otherwise than
- * in the live one. */
+/* The routes of a state that answers the page itself: the cycle's cost report with only its first modelRows models. */
+const subtabStateRoutes = (state) => (!state.modelRows ? null : async (page) => {
+  await page.route('**/api/analytics/cost*', async (route) => {
+    let body;
+    try { body = await (await route.fetch()).json(); } catch (e) { try { await route.continue(); } catch (e2) { /* closed */ } return; }
+    if (body && body.breakdowns && Array.isArray(body.breakdowns.by_model)) { body.breakdowns.by_model = body.breakdowns.by_model.slice(0, state.modelRows); }
+    try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); } catch (e) { /* closed */ }
+  });
+});
+
+/* One look in one state and language: at each of SUBTAB_WIDE (a state with everySize: at every size), every card's box on the
+ * state's tabs as on ALL at SUBTAB_WIDE (moves named in SUBTAB_KNOWN pass), nothing new past its room in the cards; in the
+ * old reading (English) 5H's pace line drawn otherwise than in the live one; with modelRows, ALL's model mix that many rows
+ * and each tab's held (.nm-mix.is-held), so the state draws what it is for. */
 async function subtabsStateLook(browser, server, state, lang, look) {
   const where = `subtabs/${state.name}/${lang}/${look}`;
   const shots = path.join(OUT, 'subtabs');
-  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIZES[0], clock: state.moment, settings: { dashboard_prefs: { overviewScope: 'all' } } });
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIZES[0], clock: state.moment,
+    settings: { dashboard_prefs: { overviewScope: 'all' } }, routes: subtabStateRoutes(state) });
   try {
-    for (const size of SIZES.filter((z) => SUBTAB_WIDE.includes(sizeName(z)))) {
+    for (const size of state.everySize ? SIZES : SIZES.filter((z) => SUBTAB_WIDE.includes(sizeName(z)))) {
       await resize(page, size);
       const at = `${where}/${sizeName(size)}`;
       const choose = async (scope) => { await page.click(`#main .nm-subtabs [data-scope="${scope}"]`); await settle(page, false); };
@@ -1534,14 +1553,18 @@ async function subtabsStateLook(browser, server, state, lang, look) {
       const all = await page.evaluate(CHECKS.subTabsRead, false);
       const cardOver = async () => (await page.evaluate(CHECKS.measure, LISTS)).over.filter((o) => o.at.includes('[data-card='));
       const allOver = await cardOver();
+      const mix = () => page.evaluate(() => ({ rows: document.querySelectorAll('#main #models .nm-mrow:not(.nm-room)').length,
+        held: !!document.querySelector('#main #models .nm-mix.is-held') }));
+      if (state.modelRows && (await mix()).rows !== state.modelRows) { fail(`${at}: ALL's model mix has ${(await mix()).rows} rows, not ${state.modelRows}`); }
       for (const scope of state.scopes.filter((s) => all.tabs.some((t) => t.scope === s))) {
         await choose(scope);
         const got = await page.evaluate(CHECKS.subTabsRead, false);
         if (Math.abs(got.headH - all.headH) > 0.5) { fail(`${at}/${scope}: the head is ${got.headH} px, ${all.headH} on ALL`); }
         (await cardOver()).filter((o) => !allOver.some((b) => b.at === o.at && b.kind === o.kind))
           .forEach((o) => fail(`${at}/${scope}: ${o.kind} ${o.at}${o.text ? ' (' + o.text + ')' : ''}`));
+        if (state.modelRows && !(await mix()).held) { fail(`${at}/${scope}: the model mix is not held (nothing to show was the state's point)`); }
         const moved = Object.keys(all.cards).filter((c) => !sameBox(all.cards[c], got.cards[c]));
-        if (moved.length) {
+        if (moved.length && SUBTAB_WIDE.includes(sizeName(size))) {
           const known = subtabKnown('cards', lang, look, size, scope, state.name);
           if (known.length) { subtabSaw(known, lang, look, size); notes.push(`${at}/${scope}: moves ${moved.join(' ')} (${known[0].why})`); }
           else { fail(`${at}/${scope}: moves ${moved.map((c) => `${c} ${JSON.stringify(all.cards[c])} -> ${JSON.stringify(got.cards[c])}`).join('; ')}`); }

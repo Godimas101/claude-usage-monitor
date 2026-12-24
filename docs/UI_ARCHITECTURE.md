@@ -2761,7 +2761,9 @@ default browser instead, and the exit code says so (below).
   its old reading counts this PC's own 5-hour block or last 7 days, and the cost card's note says so (7D's and the scoped
   tab's judged by the weekly limit, whose window the week is). The cards keep their boxes when the choice moves: the cost card
   keeps ALL's left column, hidden, in the cell its own column takes (`.nm-cost-room`), the model mix keeps ALL's number of rows
-  (`.nm-mrow.nm-room`), also when the window has nothing to show (its line stands over ALL's rows: `.nm-mix.is-held`),
+  (`.nm-mrow.nm-room`), also when the window has nothing to show (its line stands across ALL's rows in one grid,
+  `.nm-mix.is-held`: the mix is ALL's height while the line fits and grows only when it must, so a line longer than ALL's
+  one row grows its card and never runs out of it, #126's recheck),
   the pace line is drawn at the daily chart's height, each card's note says the window in about the words ALL's says the
   cycle, and the sentence beside the heading is the page's own on every tab (a sentence of each tab's own moved every card in
   a language where it took another line). Each look draws the row as its own segments, on the title's line (Gates beside its
