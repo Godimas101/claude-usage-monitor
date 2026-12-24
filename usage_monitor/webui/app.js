@@ -191,6 +191,9 @@
  *             numbers are not in (aria-busy=true). error: the report failed; the card shows its title and one .nm-error line
  *             in place of its contents, and the other cards are not affected. data-updating is on a card whose numbers are
  *             on screen and are being fetched again, only once that has taken over 600 ms (a quiet cue, never a blank).
+ *             data-ingesting is on Efficiency's pipeline card while the monitor reads its transcripts (state.ingest.running):
+ *             a backfill changes its numbers at every poll then, so a look that fades a number changed in place leaves the
+ *             card's alone (Overseer, #129).
  *   Marks     A figure (.nm-big .nm-stat-v .nm-stat-s .nm-mrow .v .nm-kv b .nm-facts spans .nm-pace spans .nm-story table
  *             cells .nm-odo-facts b .nm-cmp-n .nm-toolbar-n), a bar (.nm-cells .nm-ratio) or a chart (.nm-chart-host .mon-spark
  *             .mon-stack .nm-odo) whose value is not in carries data-pending (and aria-hidden). Its text is placeholder text
@@ -2660,8 +2663,8 @@
       ? '<div class="nm-card-t"><span class="nm-tag"' + lineAttrs(o.tag) + ">" + esc(lineText(o.tag)) + "</span>" + meta + sevWord(o.cls) + "</div>"
       : '<div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(o.title) + ">" + esc(lineText(o.title)) + "</h2>" + meta + sevWord(o.cls) + "</div>";
     return '<section class="nm-card' + (o.cls ? " " + o.cls : "") + '"' + (o.id ? ' id="' + o.id + '"' : "") +
-      ' aria-label="' + esc(lineText(o.label) || lineText(o.title) || lineText(o.tag) || "") + '" data-card="' + esc(o.key) + '"><div class="nm-card-in">' + head + o.body +
-      "</div></section>";
+      ' aria-label="' + esc(lineText(o.label) || lineText(o.title) || lineText(o.tag) || "") + '" data-card="' + esc(o.key) + '"' +
+      (o.ingesting ? ' data-ingesting=""' : "") + '><div class="nm-card-in">' + head + o.body + "</div></section>";
   }
 
   /* The heading of a page. Its words are the heading's and the sentence's own text, never in a span of their own: the themes'
@@ -5207,7 +5210,8 @@
   /* The pipeline card: how the monitor's own data is doing. The plan is named by its plan name ("Max 5x"), never by the
    * internal tier id the usage API reports. Its words are natural case: Nostromo and Night City set the card's rows in capitals
    * (#99's rule in nostromo.css), all but the last error, which is Python's own text, shown as it came (nm-data; English, and
-   * marked so off English). The link's words are the header's, in Gates its own (linkLine). */
+   * marked so off English). The link's words are the header's, in Gates its own (linkLine). While the monitor reads its
+   * transcripts the card carries data-ingesting (#129: Overseer does not fade its numbers changed in place then). */
   function pipelineCard(s) {
     var ingest = s && s.ingest ? s.ingest : null;
     var ingestLine = !ingest ? bareLine("--")
@@ -5227,7 +5231,8 @@
       [tLine("efficiency.pipeline.plan"), pipelinePlan(s)],
       [tLine("efficiency.pipeline.price"), price !== null ? tLine("efficiency.pipeline.per_month", { price: fmtPlanPrice(price) }) : tLine("efficiency.pipeline.price_unknown")]
     ];
-    return card({ key: "pipeline", title: tLine("efficiency.pipeline.title"), meta: tLine("efficiency.pipeline.meta"), cls: "span-6", body: kvGrid(kv) });
+    return card({ key: "pipeline", title: tLine("efficiency.pipeline.title"), meta: tLine("efficiency.pipeline.meta"), cls: "span-6", body: kvGrid(kv),
+      ingesting: !!(ingest && ingest.running) });
   }
 
   /* The models with no price row: their ids (data, marked as names off English), or the catalog's word for none, which

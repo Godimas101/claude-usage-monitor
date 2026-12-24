@@ -2306,14 +2306,17 @@ def test_overseers_numbers_fade_in_when_they_change_in_place_and_never_under_red
     puts .fx-land, the mark the sheet fades in over 150 ms, on each fresh number of its list: a card's big figure, a stat
     tile's figure, a mix row's value and a key-value grid's value, at once and for LAND_MS (on at 176 ms, gone by 208), as an
     arrival wears it. A number that shows what it showed, a placeholder, a line of words, a stat tile's sub-line and History's
-    comparison (it turns on a timer) do not fade. Under reduced motion (the setting, or the system's preference), in a hidden
-    page and once another look has the page, nothing fades, the arrival included, and the card still goes to the engine. A
-    page switch or a theme change (the entrance's cancel(main)) ends a fade that is still on."""
+    comparison (not filled in place: the sheet fades it as it turns) do not fade. Under reduced motion (the setting, or the
+    system's preference), in a hidden page and once another look has the page, nothing fades, the arrival included, and the
+    card still goes to the engine. In a card app.js marks data-ingesting (Efficiency's pipeline card while the monitor reads
+    its transcripts: a backfill changes its numbers at every poll; Chris, 2026-12-24) no number fades in place, and its arrival
+    still lands. A page switch or a theme change (the entrance's cancel(main)) ends a fade that is still on."""
     found = engine["overseerInPlace"]
     fades = ["big", "stat", "mix", "kv", "arriving"]
     assert found["moving"] == {"notices": 1, "at": fades, "held": fades, "after": [], "jobs": 0}
     for name in ("setting", "preference", "hidden", "elsewhere"):
         assert found[name] == {"notices": 1, "at": [], "held": [], "after": [], "jobs": 0}, name
+    assert found["ingesting"] == {"notices": 1, "at": ["arriving"], "held": ["arriving"], "after": [], "jobs": 0}
     assert found["cancelled"] == {"before": fades, "after": [], "jobs": 0}
 
 
@@ -2666,13 +2669,13 @@ def ov_numbers() -> list[str]:
 def test_overseers_numbers_that_change_in_place_fade_in_over_150_ms_on_opacity_and_never_under_reduced_motion() -> None:
     """#129 (the guide's 7: "a change in value fades the number over 150 ms"; motion stays on opacity, nothing loops, reduced
     motion stops everything). The numbers that count (overseer.js's NUMBERS) are the figures an arrival fades, motion.js's num
-    slots, all but History's comparison, which turns to the next one every 8 s on a timer: a card's big figure, a stat tile's
-    figure, a mix row's value and a key-value grid's value. Each of them, wearing .fx-land in a card in #main, is asked of the
-    page's sheets (a cascade): it fades in from opacity 0 (ovx-in, which animates opacity and nothing else) over 150 ms,
-    ease-out, with no delay, once (no iteration count) and filling backwards, so the new number never shows at full strength
-    before its fade, and no longhand of animation wins beside it; overseer.js keeps the mark on for the whole fade (LAND_MS).
-    Under reduced motion, the setting or the system's, nothing plays: the number changes at once. #81's arrival fade is the
-    same rule, left as it was (test_overseers_entrance_fades_the_head_...)."""
+    slots, all but History's comparison, which is not filled in place (it fades as it turns, the next test): a card's big
+    figure, a stat tile's figure, a mix row's value and a key-value grid's value. Each of them, wearing .fx-land in a card in
+    #main, is asked of the page's sheets (a cascade): it fades in from opacity 0 (ovx-in, which animates opacity and nothing
+    else) over 150 ms, ease-out, with no delay, once (no iteration count) and filling backwards, so the new number never shows
+    at full strength before its fade, and no longhand of animation wins beside it; overseer.js keeps the mark on for the whole
+    fade (LAND_MS). Under reduced motion, the setting or the system's, nothing plays: the number changes at once. #81's arrival
+    fade is the same rule, left as it was (test_overseers_entrance_fades_the_head_...)."""
     numbers = ov_numbers()
     slots = split_selectors(re.search(r'\n    num: "([^"]+)"', read("motion.js")).group(1))
     assert numbers == [slot for slot in slots if slot != ".nm-cmp-n"], (numbers, slots)
@@ -2692,6 +2695,34 @@ def test_overseers_numbers_that_change_in_place_fade_in_over_150_ms_on_opacity_a
             assert not [prop for prop in declared if prop.startswith("animation-")], (selector, setting, system, declared)
     keyframes = [r for r in CSS["themes/overseer.motion.css"] if r.header == "@keyframes ovx-in"]
     assert len(keyframes) == 1 and " ".join(keyframes[0].body.split()) == "from { opacity: 0; }"
+
+
+# History's comparison as app.js draws it on History's odometer card, drawn anew each time it turns (.is-in)
+CMP_PATH = ["body", "div#screen.nm-screen", "div.nm-content", "div.nm-app", "main#main.nm-main", "div.nm-pgrid",
+            "section#odometer.nm-card.wide", "div.nm-card-in", "div.nm-odo-row", "div#compare.nm-compare", "div.nm-cmp-body.is-in"]
+
+
+def test_historys_comparison_fades_in_when_it_turns_in_overseer_as_in_the_shipped_looks() -> None:
+    """#129 (Chris, 2026-12-24): History's comparison turns to the next one every 8 s (updateCompare on a timer, which app.js
+    keeps only with motion), and app.js draws it anew then, .nm-cmp-body marked is-in (none under reduced motion). Nostromo,
+    Night City and Gates have always faded it in by their own sheets; Overseer now does too, the way it fades a number that
+    changed in place: from opacity 0 (ovx-in) over 150 ms, ease-out, once, filling backwards, with no longhand beside it. Under
+    reduced motion, the setting or the system's, nothing plays in any of the four."""
+    for theme_id, variant in (("nostromo", "amber"), ("night_city", "blackwall"), ("gates", "blue"), ("overseer", "pip")):
+        for setting, system in ((False, False), (True, False), (False, True)):
+            sheet = css_cascade.Sheet(theme_page_css(theme_id), {}, 1200, 760,
+                                      features={"prefers-reduced-motion": "reduce" if system else "no-preference"})
+            html = css_cascade.node("html", data_theme=theme_id, data_variant=variant, **({"data_reduce_motion": "1"} if setting else {}))
+            path = [html] + [css_cascade.node(spec) for spec in CMP_PATH]
+            played = sheet.value(path, "animation")
+            where = (theme_id, setting, system)
+            if setting or system:
+                assert played == "none", where
+            elif theme_id == "overseer":
+                assert played == "ovx-in 150ms ease-out backwards", where
+                assert not [prop for prop in sheet.declared(path, len(path) - 1) if prop.startswith("animation-")], where
+            else:
+                assert played not in (None, "none") and "infinite" not in played, where
 
 
 # ── The Motion section's lists (docs/UI_ARCHITECTURE.md) ──────────────────────────
@@ -4288,7 +4319,7 @@ const IN_PLACE_FIGURES = [
   ["stat", ["div.nm-stats", "div.nm-stat", "div.nm-stat-v"], true],
   ["mix", ["div.nm-mix", "div.nm-mrow", "span.v"], true],
   ["kv", ["div.nm-kv-grid", "div.nm-kv", "b"], true],
-  ["compare", ["div.nm-compare", "div.nm-cmp-body", "div.nm-cmp-n"], true], // History's comparison, which turns on a timer
+  ["compare", ["div.nm-compare", "div.nm-cmp-body", "div.nm-cmp-n"], true], // History's comparison: the sheet fades it as it turns
   ["facts", ["div.nm-facts", "span"], true],                               // lines of words, which just appear
   ["story", ["p.nm-story"], true],
   ["sub", ["div.nm-stats", "div.nm-stat", "div.nm-stat-s"], true],
@@ -4354,7 +4385,9 @@ function inPlaceWorld(opts) {
     setting: run({}, (w) => w.root.setAttribute("data-reduce-motion", "1")),
     preference: run({ reducedPref: true }),
     hidden: run({}, (w) => { w.sandbox.document.visibilityState = "hidden"; }),
-    elsewhere: run({}, (w) => w.root.setAttribute("data-theme", "gates"))
+    elsewhere: run({}, (w) => w.root.setAttribute("data-theme", "gates")),
+    // Efficiency's pipeline card while the monitor reads its transcripts (#129: app.js marks it data-ingesting)
+    ingesting: run({}, (w) => { w.card.setAttribute("data-card", "pipeline"); w.card.setAttribute("data-ingesting", ""); })
   };
   // a page switch or a theme change: the entrance's cancel(main) ends a fade that is still on, as it ends an arrival's
   const cut = inPlaceWorld();
@@ -4720,7 +4753,10 @@ def test_on_the_real_page_only_the_numbers_that_changed_in_place_fade_and_none_u
     and nothing else on the page does: on Overview the card's figure, on Limits its figure and its meter's use, a mix row's
     value. The card's bar changed too but is no number; the facts, the other cards and the figures that kept their value do not
     fade. Under reduced motion, the setting or the system's, the page draws the new reading at once, calls no hook and nothing
-    fades."""
+    fades. Then Efficiency (Chris, 2026-12-24): while the monitor reads its transcripts the pipeline card carries
+    data-ingesting, and a count that moves on (its start, and the next count of a backfill, as at every poll) is drawn and
+    handed to the hook, and nothing on the page fades; once the reading is done the mark goes, and the values that changed
+    (the ingest's line and the last ingest's time) fade as any number does."""
     figures = {"overview": [("nm-big", "14%")], "limits": [("nm-big", "15%"), ("v", "15%")]}
     for page, faded in figures.items():
         seen = in_place["moving"][page]
@@ -4731,6 +4767,19 @@ def test_on_the_real_page_only_the_numbers_that_changed_in_place_fade_and_none_u
         for name in ("setting", "preference"):
             still = in_place[name][page]
             assert (still["faded"], still["announced"], still["drawn"]) == ([], [], faded[0][1]), (name, page, still)
+    for step, ingesting, changes in (("ingestStarts", True, 1), ("ingestRuns", True, 1), ("ingestEnds", False, 2)):
+        seen = in_place["moving"][step]
+        assert (seen["ingesting"], len(seen["changed"])) == (ingesting, changes), (step, seen)
+        assert [(card, first) for card, first, fresh in seen["announced"]] == [("pipeline", False)], (step, seen)
+        assert seen["announced"][0][2] >= changes, (step, seen)
+        if ingesting:
+            assert seen["faded"] == [], (step, seen)
+        else:
+            assert [(f["card"], f["cls"], f["text"]) for f in seen["faded"]] == [("pipeline", "", now) for _was, now in seen["changed"]], seen
+            assert all(0 < f["first"] <= 2000 and 150 <= f["last"] - f["first"] < 190 for f in seen["faded"]), seen["faded"]
+        for name in ("setting", "preference"):
+            still = in_place[name][step]
+            assert (still["faded"], still["announced"], still["ingesting"], still["changed"]) == ([], [], ingesting, seen["changed"]), (name, step)
 
 
 @ui_only

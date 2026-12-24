@@ -2,12 +2,13 @@
  *
  * Calm, as the style guide's section 7 asks: the page head and the cards fade in together over 300 ms and the bars fill once
  * from the left over 300 ms, and the header's needles rise from 0 with the entrance that opens the page (#127: app.js decides,
- * overseer.motion.css moves them); nothing moves after that but a needle that turns to a new reading (240 ms, #127) and a
- * number that changes in place (#129), nothing loops and nothing blinks. A figure whose data has just arrived fades in over
- * 150 ms, and so does a card's number that changed in place (NUMBERS). On the pointer a screen's lines brighten one step (a
- * card's outline and its head's rule, a tab's word) and the grey metal does not change. All of that is CSS: this script gives
- * the motion layer (motion.js) a director with no text effect, whose bars take the engine's 300 ms fill timing (barMs), and
- * says which numbers changed in place (arrived).
+ * overseer.motion.css moves them); nothing moves after that but a needle that turns to a new reading (240 ms, #127), a
+ * number that changes in place and History's comparison when it turns (#129), nothing loops and nothing blinks. A figure
+ * whose data has just arrived fades in over 150 ms, and so does a card's number that changed in place (NUMBERS) and the
+ * comparison when it turns (overseer.motion.css alone: app.js draws it anew). On the pointer a screen's lines brighten one
+ * step (a card's outline and its head's rule, a tab's word) and the grey metal does not change. All of that is CSS: this
+ * script gives the motion layer (motion.js) a director with no text effect, whose bars take the engine's 300 ms fill timing
+ * (barMs), and says which numbers changed in place (arrived).
  *
  * The opening is the terminal hack (the guide's 7.1, option B of #84 as Chris approved it): it plays on the dashboard's own
  * case, measured on the page laid out under the curtain, with no metal of its own, and goes up only once that case is in (the
@@ -76,10 +77,10 @@
 
   /* The numbers that fade when they change in place (#129; the guide's 7: "a change in value fades the number over 150 ms"):
    * the figures an arrival fades (motion.js's num slots) in a card that app.js fills in place: a card's big figure, a stat
-   * tile's figure, a mix row's value and a key-value grid's value. Not History's comparison: it turns to the next one every 8 s,
-   * on a timer, so its fade would come round again and again (the guide: nothing loops). What an arrival lets just appear (a
-   * line of words, a table cell) changes at once, and so do the header (its age ticks every second; its needles turn, #127)
-   * and the sidebar, which are not cards. */
+   * tile's figure, a mix row's value and a key-value grid's value. Not History's comparison, which is not filled in place: app.js
+   * draws it anew when it turns to the next one (every 8 s), marked .is-in, and overseer.motion.css fades it in then, as the
+   * shipped looks' sheets do (Chris, 2026-12-24). What an arrival lets just appear (a line of words, a table cell) changes at
+   * once, and so do the header (its age ticks every second; its needles turn, #127) and the sidebar, which are not cards. */
   var NUMBERS = ".nm-big, .nm-stat-v, .nm-mrow .v, .nm-kv-grid .nm-kv b";
 
   /* app.js's arrive(card, info): the card's numbers arrived or changed in place. The arrivals are the engine's (FX.noticeCard: a
@@ -87,11 +88,13 @@
    * one it showed), fades in over the same 150 ms, wearing .fx-land as long as an arrival does: the new number comes up from
    * nothing at once, and the old one never fades out first, which would hold a number the data no longer says. A number that
    * shows what it showed is not marked and does not fade. Nothing fades under reduced motion (app.js does not call this then
-   * either: the number changes at once), in a hidden page or once another look has the page. */
+   * either: the number changes at once), in a hidden page or once another look has the page. Nor in a card app.js marks
+   * data-ingesting, Efficiency's pipeline card while the monitor reads its transcripts: a backfill changes its numbers at every
+   * poll (Chris, 2026-12-24); once the reading is done they fade as the others do, and an arrival there still lands. */
   function arrived(card) {
     FX.noticeCard();
     if (!card || typeof card.querySelectorAll !== "function" || ROOT.getAttribute("data-theme") !== THEME || reducedMotion() ||
-        document.visibilityState === "hidden") {
+        document.visibilityState === "hidden" || card.hasAttribute("data-ingesting")) {
       return;
     }
     var main = document.getElementById("main");

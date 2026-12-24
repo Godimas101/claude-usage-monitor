@@ -1,6 +1,6 @@
 /* Overseer motion (#81): calm, the same in all five colours (the style guide's section 7). Nothing loops, nothing blinks and
-   nothing moves once the page is in but a header needle that turns to a new reading (#127) and a card's number that changes in
-   place, which fades in as an arrival does (#129).
+   nothing moves once the page is in but a header needle that turns to a new reading (#127), and a card's number that changes in
+   place and History's comparison when it turns, which fade in as an arrival does (#129).
      entrance   the page head and the cards fade in together over 300 ms (overseer.js: c0 0, step 0); each bar fills once
                 from the left over 300 ms, its lit cells opened as the engine's decelerate curve passes them (barMs 300: --gk-d
                 and --gk-l); a stacked bar grows from the left over 300 ms; a heat map comes in as one wipe, 4 ms a column and
@@ -11,7 +11,9 @@
                 its own start (.fx-land: --fx-c0 is 0)
      in place   a card's number whose value changed (overseer.js's NUMBERS, which app.js marks data-fresh) fades in the same
                 way, the new number from nothing over 150 ms (#129: the same .fx-land, as long); one that did not change does
-                not fade
+                not fade, nor does Efficiency's pipeline card while the monitor reads its transcripts (data-ingesting)
+     turn       History's comparison fades in over 150 ms when it turns to the next one (every 8 s: app.js draws it anew,
+                .nm-cmp-body.is-in), as the shipped looks fade it in theirs (#129)
      needle     a new reading turns a header gauge's needle to it over 240 ms, ease-out, whatever the distance (#127: app.js
                 changes the gauge's --ov-a in place, and overseer.css turns the needle by it); a rewritten row and a reading
                 that comes after the entrance stand each needle at its reading
@@ -48,6 +50,9 @@ html[data-theme="overseer"] :is(.fx-run, .fx-land) :is(.mon-calendar, .mon-matri
 /* ── arrival: a figure whose data has just come wears .fx-land for a moment (overseer.js) and fades in over 150 ms, and so does
    a card's number that changed in place (#129; the guide's 7: "a change in value fades the number over 150 ms") ── */
 html[data-theme="overseer"] #main :is(.nm-big, .nm-stat-v, .nm-mrow .v, .nm-kv b, .nm-cmp-n).fx-land { animation: ovx-in 150ms ease-out backwards; }
+/* History's comparison, drawn anew each time it turns to the next one (app.js's .is-in: none under reduced motion), fades in
+   the same way, the new one from nothing, as the shipped looks' sheets fade it in theirs (#129; Chris, 2026-12-24) */
+html[data-theme="overseer"] #main .nm-cmp-body.is-in { animation: ovx-in 150ms ease-out backwards; }
 
 /* ── the header's needles (#127): a new reading turns the needle there over 240 ms; the entrance that opens the dashboard raises
    it from 0 (-135 deg) to its reading over 300 ms. The rise names no end: it lands on the needle's own turn, so no rule ever

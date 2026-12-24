@@ -257,7 +257,9 @@ STALE, `{points} PTS, AHEAD OF PACE` / `ON PACE` / `UNDER PACE`, `PACE --`, PACE
 - **`reduce_motion`:** nothing moves in these figures. The guide's motion is the dashboard's: the boot is ticket #81's, and the
   needle's 240 ms turn to a new reading and its rise with the entrance that opens the dashboard are #127's, on the header's three
   gauges (7). The widget's PEAK needle jumps to a new reading, as every widget reading does (Chris, 2026-12-22). A number that
-  changes in place fades in over 150 ms on the dashboard's cards (#129); the widget's figures change at once.
+  changes in place fades in over 150 ms on the dashboard's cards (#129; not on Efficiency's pipeline card while the monitor
+  reads its transcripts), and so does History's comparison when it turns (Chris, 2026-12-24); the widget's figures change at
+  once.
 
 ### 3.11 Rooms, and what gives way
 

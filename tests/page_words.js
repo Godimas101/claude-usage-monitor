@@ -73,8 +73,9 @@
  *                                                            records' cases once the state is in, with gates.js held back
  *                                                            (#101: what the page stores, for runGatesHeld's test)
  *   node tests/page_words.js <webui folder> --in-place       prints what fades on Overseer's dashboard when a reading changes in
- *                                                            place (#129, runInPlace): with motion and under reduced motion;
- *                                                            not a record
+ *                                                            place (#129, runInPlace), and on Efficiency's pipeline card while
+ *                                                            the monitor reads its transcripts and once it is done: with motion
+ *                                                            and under reduced motion; not a record
  *
  * Both records have since gained one deliberate change, derived from them and never re-recorded (Chris on #98, 2026-11-27):
  * every Overview card subtitle carries its full text in a title. test_webui.py's
@@ -1903,6 +1904,13 @@ const IN_PLACE_PAGES = ["overview", "limits"];
 const IN_PLACE_SETTLE_MS = 3000;
 const IN_PLACE_OPEN_MS = 1000;
 const IN_PLACE_WATCH_MS = 2600;
+// Efficiency's pipeline card (#129, Chris 2026-12-24), its steps in turn: the monitor starts reading its transcripts, reads
+// on (a backfill's next count, as at every poll), and is done (the inputs' 4,210 files)
+const IN_PLACE_INGEST = [
+  ["ingestStarts", (ingest) => { Object.assign(ingest, { running: true, files_done: 1200 }); }],
+  ["ingestRuns", (ingest) => { ingest.files_done = 2400; }],
+  ["ingestEnds", (ingest) => { Object.assign(ingest, { running: false, files_done: 4210, last_duration_s: 12.5 }); }],
+];
 
 /* What fades on Overseer's dashboard when a reading changes in place: the real page with motion.js and overseer.js (load's
  * opts.motion) on a live Overview, left alone for IN_PLACE_SETTLE_MS, the clock moved a frame at a time (play). On each page of
@@ -1910,10 +1918,28 @@ const IN_PLACE_WATCH_MS = 2600;
  * that change on, each element of #main that wears .fx-land (the mark the sheet fades in over 150 ms) is kept as { card, cls
  * (without fx-land), text, first, last }: ms since the change when it was first and last seen with the mark; and each card the
  * page handed the look's arrive hook as [its key, info.first, info.fresh]; and the session card's figure as drawn at the end.
+ * Then Efficiency, opened from the menu, through IN_PLACE_INGEST, each step drawn by the next poll and watched the same way,
+ * with the pipeline card's data-ingesting at the end and its key-value values that changed ([before, after]).
  * With motion (moving), under the reduce motion setting (setting) and under the system's preference (preference). */
 async function runInPlace() {
   const out = { look: IN_PLACE_LOOK };
   const problems = [];
+  // from the change on: each element of main that wears .fx-land, as { card, cls, text, first, last } (ms since the change)
+  const watching = (view, main, t0) => {
+    const marks = new Map();
+    const watch = () => {
+      const ms = view.clock.now - t0;
+      main.querySelectorAll(".fx-land").forEach((el) => {
+        if (!marks.has(el)) {
+          const card = el.closest(".nm-card");
+          const cls = el.className.replace(/\bfx-land\b/, "").trim().split(/\s+/).join(" ");
+          marks.set(el, { card: card ? card.getAttribute("data-card") : null, cls, text: el.textContent.trim(), first: ms, last: ms });
+        }
+        marks.get(el).last = ms;
+      });
+    };
+    return { watch, faded: () => Array.from(marks.values()) };
+  };
   for (const [name, setting, moving] of [["moving", false, true], ["setting", true, true], ["preference", false, false]]) {
     const w = world();
     if (!w.themes.some((t) => t.id === IN_PLACE_LOOK.theme)) { w.themes.push(themeFromFile(IN_PLACE_LOOK.theme)); }
@@ -1948,23 +1974,28 @@ async function runInPlace() {
       session.percent = from + 1;
       session.fraction = session.percent / 100;
       w.serial += 1;                                      // a new ETag: the next poll is answered with the new reading
-      const t0 = view.clock.now;
-      const marks = new Map();
-      const watch = () => {
-        const ms = view.clock.now - t0;
-        main.querySelectorAll(".fx-land").forEach((el) => {
-          if (!marks.has(el)) {
-            const card = el.closest(".nm-card");
-            const cls = el.className.replace(/\bfx-land\b/, "").trim().split(/\s+/).join(" ");
-            marks.set(el, { card: card ? card.getAttribute("data-card") : null, cls, text: el.textContent.trim(), first: ms, last: ms });
-          }
-          marks.get(el).last = ms;
-        });
-      };
-      await play(view, IN_PLACE_WATCH_MS, watch, seen);
+      const watched = watching(view, main, view.clock.now);
+      await play(view, IN_PLACE_WATCH_MS, watched.watch, seen);
       const figure = main.querySelector('[data-card="limit-session"] .nm-big');
-      out[name][page] = { from, to: session.percent, faded: Array.from(marks.values()), announced: announced.slice(),
+      out[name][page] = { from, to: session.percent, faded: watched.faded(), announced: announced.slice(),
         drawn: figure ? figure.textContent.trim() : null };
+    }
+    // Efficiency's pipeline card through the ingest's steps
+    view.box.location.hash = "#efficiency";
+    view.box._fire(new D.Event("hashchange"), (e) => { throw e; });
+    await play(view, IN_PLACE_OPEN_MS, () => {}, seen);
+    const values = () => Array.from(main.querySelectorAll('[data-card="pipeline"] .nm-kv-grid .nm-kv b'), (el) => el.textContent.trim());
+    for (const [step, change] of IN_PLACE_INGEST) {
+      announced.length = 0;
+      const before = values();
+      change(st(w).ingest);
+      w.serial += 1;
+      const watched = watching(view, main, view.clock.now);
+      await play(view, IN_PLACE_WATCH_MS, watched.watch, seen);
+      const after = values();
+      const card = main.querySelector('[data-card="pipeline"]');
+      out[name][step] = { faded: watched.faded(), announced: announced.slice(), ingesting: card ? card.hasAttribute("data-ingesting") : null,
+        changed: after.map((text, i) => [before[i], text]).filter(([was, now]) => was !== now) };
     }
     seen.forEach((p) => problems.push(name + ": " + p));
   }

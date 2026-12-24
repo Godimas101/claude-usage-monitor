@@ -2537,12 +2537,13 @@ default browser instead, and the exit code says so (below).
   draws what stands in its place. Once in: `data-final` (a figure's final text), `data-fill` (a bar's 0 to 100) and, for what is
   new or changed in the last paint, `data-fresh`. A failed report replaces only its own cards' contents with one `.nm-error`
   line (and settles the toolbar note beside the window buttons, which is outside any card); `data-updating` marks a card whose
-  numbers are on screen and are being fetched again, only after 600 ms. The last good report of each page and window is kept
-  in memory (never persisted), so a revisit shows the old numbers at once and refreshes behind them. Refresh, and a saved
-  billing day or plan price, mark every report due (`invalidateStats`): each is fetched again at its next look whatever its
-  TTL or retry wait, unless a request for it is already on its way, whose answer then counts as the new fetch and clears
-  the mark (seen in #116, not built), and keeps the time its figures were fetched (`at`), which the stale banner counts
-  their age from (#116).
+  numbers are on screen and are being fetched again, only after 600 ms, and `data-ingesting` Efficiency's pipeline card while
+  the monitor reads its transcripts (#129: Overseer fades none of its numbers then). The last good report of each page and
+  window is kept in memory (never persisted), so a revisit shows the old numbers at once and refreshes behind them. Refresh,
+  and a saved billing day or plan price, mark every report due (`invalidateStats`): each is fetched again at its next look
+  whatever its TTL or retry wait, unless a request for it is already on its way, whose answer then counts as the new fetch
+  and clears the mark (seen in #116, not built), and keeps the time its figures were fetched (`at`), which the stale banner
+  counts their age from (#116).
   At 1280 px the card boxes
   are identical before and after the data lands in all three themes; a user with more or fewer rows than the placeholder shape
   (13 months, 9 built-in tools, 2 MCP servers, one scoped limit) sees a card resize when the data arrives. The Cost page is held
@@ -3057,12 +3058,12 @@ Dominion's wall never shows first.
 **Overseer (#81)** (`overseer.js`, `overseer.motion.css`) is calm, the same in all five colours (the style guide's 7): the
 page head and the cards fade in together over 300 ms (`c0` and `step` 0), each bar fills once from the left over 300 ms (the
 engine's `barMs` timing, the cells wiped as the decelerate curve passes them), a stacked bar grows from the left, and nothing
-moves after that but a header needle on a new reading and a number that changes in place; `total` is 400 for the heat maps'
-wipe. An arriving figure fades in over 150 ms. The hover is a held look on the screens only: a card's outline and its head's
-rule and tick step from `border_dim` to `border`, a tab's word to `text_bright` and its number one step up (to `text`, or to
-`text_bright` in the four colours where the two are one), in two steps over 120 ms; a page redrawn under a resting pointer
-(`fx-quiet`) shows the look with no transition; the grey metal (the case, the keys, the knob) has no motion rule (a key's face
-keeps frame.css's own `brightness(1.12)`).
+moves after that but a header needle on a new reading, a number that changes in place and History's comparison when it
+turns; `total` is 400 for the heat maps' wipe. An arriving figure fades in over 150 ms. The hover is a held look on the
+screens only: a card's outline and its head's rule and tick step from `border_dim` to `border`, a tab's word to `text_bright`
+and its number one step up (to `text`, or to `text_bright` in the four colours where the two are one), in two steps over
+120 ms; a page redrawn under a resting pointer (`fx-quiet`) shows the look with no transition; the grey metal (the case, the
+keys, the knob) has no motion rule (a key's face keeps frame.css's own `brightness(1.12)`).
 
 A number that changes in place (#129; the guide's 7: "a change in value fades the number over 150 ms") fades in as an arriving
 figure does: the new number comes up from nothing over 150 ms, ease-out, with no fade-out of the old one first, which would
@@ -3073,12 +3074,18 @@ fresh number of its list, `NUMBERS`, for `LAND_MS` (190 ms), owned by `#main`, s
 a theme change) ends it at once. `NUMBERS` is the figures an arrival fades, the engine's number slots, but History's
 comparison: a card's big figure (`.nm-big`), a stat tile's (`.nm-stat-v`), a mix row's value (`.nm-mrow .v`) and a key-value
 grid's value (`.nm-kv-grid .nm-kv b`), on the pages `app.js` fills as cards (Overview, Limits, Cost & value, Efficiency,
-History). The comparison turns to the next one every 8 s on a timer (`updateCompare`, outside the cards' fill), and a fade
-there would come round again and again. What an arrival lets just appear (a line of words, a table cell) changes at once, and
-so do the header (its age ticks every second; its needles turn, below), the sidebar, Settings and About (forms the page keeps
-in step by hand), the odometer's digits (they roll in every look) and the bars. A number that shows what it showed is not
-marked `data-fresh` and does not fade; nor does anything under reduced motion (`app.js` calls no `arrive` then), in a hidden
-page or once another look has the page. The widget's figures change at once, as every widget reading does.
+History). Efficiency's pipeline card fades none of them while the monitor reads its transcripts (Chris, 2026-12-24): a
+backfill changes its counts at every 2 s poll, so `app.js` marks the card `data-ingesting` while `state.ingest.running`, and
+the hook leaves a card with that mark alone (an arrival in it still lands); once the reading is done its changed numbers fade
+as the others do. History's comparison is not filled in place: it turns to the next one every 8 s on a timer
+(`updateCompare`, outside the cards' fill), drawn anew as `.nm-cmp-body.is-in` (no `is-in` under reduced motion), and
+`overseer.motion.css` fades it in over the same 150 ms from nothing when it does (Chris, 2026-12-24), as the shipped looks'
+sheets fade theirs in (over 550 ms in Nostromo and Night City, 350 in Gates). What an arrival lets just appear (a line
+of words, a table cell) changes at once, and so do the header (its age ticks every second; its needles turn, below), the
+sidebar, Settings and About (forms the page keeps in step by hand), the odometer's digits (they roll in every look) and the
+bars. A number that shows what it showed is not marked `data-fresh` and does not fade; nor does anything under reduced
+motion (`app.js` calls no `arrive` then), in a hidden page or once another look has the page. The widget's figures change at
+once, as every widget reading does.
 
 The header's three needles (#127) move twice, and only on the dashboard (the widget's PEAK needle jumps, as every widget
 reading does: Chris, 2026-12-22). A new reading turns a needle there over 240 ms, ease-out, whatever the distance: `app.js`
