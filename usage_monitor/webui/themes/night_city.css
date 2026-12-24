@@ -250,6 +250,14 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 /* the cursor block of the other themes becomes a pair of slanted signal bars after the title */
 .nm-cur { display: block; flex: none; width: 5px; height: 20px; margin-left: 16px; transform: skewX(-18deg); background: var(--nc-signal); box-shadow: 9px 0 0 var(--nc-signal), 18px 0 0 var(--nc-hair); }
 .nm-sub { max-width: 470px; text-align: right; font: 500 13px/1.3 var(--f-label); color: var(--nc-ink-2); }
+/* the Overview's sub-tabs (#126): the look's chamfered segments (the row is .nm-seg; the chosen one a solid plate), at the card
+   titles' 22 px, on the title's line right after its signal bars, their feet on its foot, over the head's hairline as the
+   title is; the sentence keeps the right. Nothing in the head grows */
+.nm-head > .nm-subtabs { flex: none; margin-right: auto; }
+.nm-subtabs [role="tab"] { height: 22px; padding: 0 10px; }
+/* the sentence takes the room left beside them, and goes under the title only when a word of it would not fit there */
+.nm-head:has(> .nm-subtabs) { flex-wrap: wrap; }
+.nm-head:has(> .nm-subtabs) > .nm-sub { flex: 1 1 0; }
 .nm-msg {
   position: relative; flex: none; display: flex; align-items: center; min-height: 26px; padding: 5px 12px; background: var(--nc-ink);
   box-shadow: inset 0 0 0 1px var(--nc-warn); font: 500 13px/1.35 var(--f-label); color: var(--nc-fg-hi);
@@ -277,6 +285,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-card.is-warn { --fr: var(--nc-warn); --br: var(--nc-warn); }
 .nm-card.is-crit { --fr: var(--nc-danger); --br: var(--nc-danger); }
 .nm-card.is-real { --fr: var(--nc-signal); --br: var(--nc-signal); }
+/* the limit card of the Overview's chosen sub-tab (#126, data-chosen): a signal line inside its edge, all round; its corner
+   brackets and its edge keep their colours (a warning's), and nothing moves */
+.nm-grid > .nm-card[data-chosen] > .nm-card-in { box-shadow: inset 0 0 0 1px var(--nc-signal); }
 .nm-card-t { display: flex; align-items: center; justify-content: space-between; column-gap: 10px; min-height: 16px; }
 /* a note too long for a narrow card drops under the title, right-aligned, and the card grows (#118: on the Overview too,
    whose rows grow with their cards); only a title row that holds a note wraps there */
@@ -430,6 +441,12 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-chart-host { width: 100%; min-width: 0; }
 .nm-chart-t { padding: 0; }
 .nm-daily { min-height: 132px; }
+/* #126, a sub-tab's window: the cost card keeps ALL's left column and the model mix the rows its window lacks, for their room,
+   hidden (app.js hides them too); the pace line in the cost card's chart half (.is-pace) stands where the daily chart stands, as
+   tall; that half draws the usage service's readings (.is-usage), which go grey with the limits when they are old */
+.nm-cost-room, .nm-mrow.nm-room { visibility: hidden; }
+.nm-daily.is-pace { min-height: 132px; }
+.nm-screen.is-stale .nm-cost-r.is-usage { --chart-line: var(--nc-stale); --chart-mark: var(--nc-stale); --chart-hot: var(--nc-stale); }
 .nm-pending { width: 100%; align-self: center; text-align: center; padding: 10px; box-shadow: inset 0 0 0 1px var(--nc-hair); font: 400 11px/1.5 var(--f-data); letter-spacing: .1em; color: var(--nc-ink-2); text-transform: uppercase; }
 .nm-kpi { display: flex; flex-direction: column; gap: 6px; }
 .nm-kpi .nm-kl { font: 700 12px/1.2 var(--f-label); letter-spacing: .16em; text-transform: uppercase; color: var(--nc-fg-hi); }
@@ -813,6 +830,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   .nm-main { --pin-b: 12px; }
   .nm-hazard { margin-top: -14px; }
   .nm-sub { max-width: 680px; }
+  /* #126: beside the Overview's sub-tabs the sentence has less room; where it takes two lines they are 15 px each, so the
+     head stays the title's 30 px and no card moves */
+  .nm-head:has(> .nm-subtabs) > .nm-sub { line-height: 15px; }
   .nm-grid { gap: 12px; grid-template-rows: minmax(min-content, calc((100% - 24px) * 182 / 583)) minmax(min-content, calc((100% - 24px) * 258 / 583)) minmax(min-content, calc((100% - 24px) * 143 / 583)); }
   .nm-grid .nm-card-in { padding-bottom: 10px; }
   .nm-grid > #cost .nm-card-in { padding-top: 18px; }
@@ -853,6 +873,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   .nm-pgrid > * { grid-column: 1 / -1 !important; }
   .nm-head { flex-direction: column; align-items: flex-start; }
   .nm-sub { text-align: left; }
+  /* #126: the sub-tabs stay beside the title, and the sentence goes under the two as it goes under the title alone */
+  .nm-head:has(> .nm-subtabs) { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+  .nm-head:has(> .nm-subtabs) > .nm-sub { flex-basis: 100%; }
   .nm-odo-row { grid-template-columns: minmax(0, 1fr); }
   .nm-compare { padding-left: 0; box-shadow: none; }
 }
