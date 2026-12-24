@@ -1283,9 +1283,10 @@ const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from AL
 // under its title on one and not the other. Listed for Chris (#126); the 720 x 480 card moves are his answer 2 and are not
 // checked.
 // Early in a cycle the week began before it: 7D's share is the whole cycle (100 %, wider than a share mid-cycle), so the words
-// beside a share take a line more in a narrow card, and a tile's label (AVG PER DAY, OF WEEK'S COST) takes two where ALL's
-// (TODAY, 7 DAYS) take one; the note that says from when it counts takes one line, where ALL's scale and its note stand.
-const SUBTAB_EARLY = "#126's review: early in a cycle the window's share and its words take more room than ALL's multiple and plan, and a tile's label two lines (outside English)";
+// beside a share have less room in a narrow card, and a tile's label (AVG PER DAY, OF WEEK'S COST) shares a tile's room with
+// ALL's (TODAY, 7 DAYS); the note that says from when it counts takes one line, where ALL's scale and its note stand. Since
+// Chris's answer 5 (2026-12-24) French, Spanish and Turkish use shorter words there (docs/l10n, for the native check), each on
+// one line at 1060 x 640, so no early entry is named but Turkish Gates', which no word holds (its why).
 const SUBTAB_KNOWN = [
   { kind: 'head', langs: ['fr'], looks: ['nostromo', 'night_city', 'edgerun', 'empire', 'republic'], sizes: ['1060x640'],
     why: "#126: French's sentence needs another line beside the row" },
@@ -1307,13 +1308,10 @@ const SUBTAB_KNOWN = [
   // its first line's baseline, from where French's second line hung 13 px below the title, as it did before #126
   { kind: 'head', langs: ['fr'], looks: ['republic'], sizes: ['1200x780'],
     why: "#126: the title stands at the middle of the sentence's two lines (Chris's answer 3), which no longer hang below its baseline: the head is shorter" },
-  // #126's review: early in a cycle (SUBTAB_STATES' early), outside English only. Before these the general entries below, so a
-  // note names this cause where both match
-  { kind: 'cards', langs: ['es', 'fr', 'tr'], looks: ['nostromo'], sizes: ['1060x640'], scopes: ['scoped'], states: ['early'], why: SUBTAB_EARLY },
-  { kind: 'cards', langs: ['tr'], looks: ['nostromo'], sizes: ['1200x780'], scopes: ['scoped'], states: ['early'], why: SUBTAB_EARLY },
-  { kind: 'cards', langs: ['es', 'tr'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['weekly', 'scoped'], states: ['early'], why: SUBTAB_EARLY },
-  { kind: 'cards', langs: ['es', 'fr', 'tr'], looks: ['republic'], sizes: ['1060x640'], scopes: ['weekly', 'scoped'], states: ['early'], why: SUBTAB_EARLY },
-  { kind: 'cards', langs: ['fr'], looks: ['night_city', 'edgerun'], sizes: ['1060x640'], scopes: ['weekly'], states: ['early'], why: SUBTAB_EARLY },
+  // #126's review: early in a cycle (SUBTAB_STATES' early). Before the general entries below, so a note names this cause where
+  // both match
+  { kind: 'cards', langs: ['tr'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['scoped'], states: ['early'],
+    why: "#126's review: early in a cycle, in Turkish, the scoped model's cost ($41,02) leaves its share no room beside it in Gates' narrow card, so the share and its two lines stand under the figure, 6 px taller than ALL's figure with its plan beside it (no word holds it)" },
   { kind: 'cards', langs: ['fr'], looks: ['dominion'], sizes: ['1200x780'], scopes: ['weekly'],
     why: "#126: in French 7D's cost title (cette semaine) takes another line than ALL's (ce cycle)" },
   { kind: 'cards', langs: ['pseudo'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['scoped'],
@@ -1322,8 +1320,6 @@ const SUBTAB_KNOWN = [
     why: "#126: in the pseudo-locale 5H's notes take another line than ALL's" },
   { kind: 'cards', langs: ['es'], looks: ['overseer'], sizes: ['1200x780'], scopes: ['weekly', 'scoped'],
     why: "#126: in Spanish the model mix's note (semana, where ALL's says ciclo) goes under its title" },
-  { kind: 'cards', langs: ['tr'], looks: ['nostromo'], sizes: ['1060x640'], scopes: ['scoped'],
-    why: "#126: in Turkish the scoped tab's cost card is 1.1 px taller than ALL's" },
 ];
 const subtabSeen = new Map();                  // an entry -> the views (lang|look|size) it was seen in
 // #126's recheck: where the row stands on the title's line, its foot minus the title's foot, px (SUBTAB_TOLERANCE either way):

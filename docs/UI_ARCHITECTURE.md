@@ -2793,7 +2793,10 @@ default browser instead, and the exit code says so (below).
   those looks set them on its foot or its first line (Republic's sentence then stands on the head's foot, so French's two
   lines at 1200 x 780 no longer hang 13 px below the title, and that head is shorter); English's head never grows and
   keeps each look's own alignment; and in another language a title or note whose words on a tab are longer than ALL's goes
-  under its title on one tab and not on the other in a narrow card, which moves the cards under it. In English no card moves
+  under its title on one tab and not on the other in a narrow card, which moves the cards under it. Early in a cycle, when
+  7D's share is the whole cycle, French, Spanish and Turkish use shorter words beside the share and in the tiles (Chris's
+  answer 5, 2026-12-24; `docs/l10n`, for the native check), each on one line at 1060 x 640, so the cost card keeps ALL's
+  height there; Turkish Gates' scoped tab still grows 6 px, its cost too wide for its share beside it. In English no card moves
   between tabs at 1200 x 780 or 1060 x 640 (Chris's answer 4, 2026-12-24: each card's note keeps the same line on every
   tab): the cost card's title and note and the cache and model mix cards' notes carry ALL's words for the same element
   (`data-room`, `allHeads`), which the structural sheet stands as a hidden line of no height under a note's own words (the
