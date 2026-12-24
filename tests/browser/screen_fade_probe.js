@@ -18,7 +18,7 @@
 //   CHROMIUM_PATH       a Chromium to launch instead of Playwright's own
 //
 // Per colour and window it loads the page with the opening due (a fresh session, motion on), stops the page's clock 0.7 s into
-// the opening and reads the opening's screen (.ov-b-scr) with its words hidden; then lets the opening end and reads the
+// the opening and reads the opening's big screen (.ov-b-big > .ov-b-scr) with its words hidden; then lets it end and reads the
 // dashboard's big screen (.nm-app's padding box: its 3 px border is the collar's) with everything in it hidden, so what is left
 // is the texture and the collar's metal. How it reads a screen (the guide's measure, recipe T3: the fade covers 0.11 of a
 // screen's height): a screenshot at 1x; each pixel's luminance (Rec. 709); its four 14 px corners left out; d, a pixel's
@@ -202,11 +202,11 @@ async function run(browser, url, variant, [width, height], result) {
     // the opening: its screen stands where the big screen is; the clock stops 0.7 s in, its fade-on (CSS, real time) ends
     let opening = null;
     try {
-      await page.waitForSelector('.ov-b-scr', { timeout: 20000 });
+      await page.waitForSelector('.ov-b-big > .ov-b-scr', { timeout: 20000 });
       const now = await page.evaluate(() => Date.now());
       await page.clock.pauseAt(now + OPENING_AT);
       await page.waitForTimeout(500);
-      opening = await page.evaluate(BOX, '.ov-b-scr');
+      opening = await page.evaluate(BOX, '.ov-b-big > .ov-b-scr');
     } catch (e) {
       fail(tag + ': the opening did not play (' + e.message.split('\n')[0] + ')');
     }

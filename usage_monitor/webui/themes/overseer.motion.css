@@ -21,13 +21,16 @@
                 a button's frame and word, a stat tile's frame. The grey metal (the case, the keys, the knob) does not change.
                 Nothing moves, so the looks read :hover as well as [data-fx-hot] (motion.js), and a card redrawn under a resting
                 pointer keeps its look with no transition (fx-quiet). Only where a pointer can hover.
-     opening    the terminal hack (the guide's 7.1; the numbers are OH's in overseer.js): grey metal with one screen in the big
-                screen's place, the screen fading on over 200 ms, the overlay fading out over 300 ms at the hand-over. Its
-                keyframes animate opacity alone; the print changes text, not a property. Its screen's texture is overseer.css's,
-                as every screen's is.
+     opening    the terminal hack (the guide's 7.1; the numbers are OH's in overseer.js), on the dashboard's own case: the big
+                screen in the main screen's place and the access panel in DATA HEALTH's, the screens and the lamps' lit lenses
+                fading on over 200 ms; at the hand-over the panel gives DATA HEALTH back in one step and the overlay fades out
+                over 300 ms. Before it, the curtain is the same dark console. Its keyframes animate opacity alone; the print
+                changes text, not a property. Its screens' texture is overseer.css's, as every screen's is; its print, its
+                collar and its lamps are the case's.
    Reduced motion stops all of it: overseer.css and motion.css end with the rule that takes every animation and transition away.
-   Colours come only from the theme's tokens: the variant's roles (--text, --text-bright, --text-dim, --bg, --border ...) and the
-   case's greys that overseer.css sets from overseer.json's extras.chrome (--ov-frame, --ov-frame-hi, --ov-frame-lo, --ov-bezel). */
+   Colours come only from the theme's tokens: the variant's roles (--text, --text-bright, --text-dim, --border-dim ...) and the
+   case's greys that overseer.css sets from overseer.json's extras.chrome (--ov-bezel, --ov-led-off), and the frame's hollow
+   (--os-inside). The case's parts are its variables (--os-access): a motion sheet names no file. */
 
 /* ── entrance: the head and the cards fade in together; the bars fill from the left ───────────────────────────────────── */
 html[data-theme="overseer"] .fx-run :is(.nm-head, .nm-toolbar, .nm-card) { animation: ovx-in 300ms ease-out backwards; }
@@ -92,33 +95,108 @@ html[data-theme="overseer"] .nm-main.fx-quiet .nm-card > .nm-card-in > .nm-card-
   html[data-theme="overseer"] #main .nm-btn:not(.solid):not(:disabled):is(:hover, [data-fx-hot]) { border-color: var(--text); color: var(--text-bright); }
 }
 
-/* ── the opening: the terminal hack. The overlay is the window's grey metal (frame, its 26 px corners and 1 px bevel); the lip
-   (bezel, 3 px) and the screen sit where the big screen is, placed in px by overseer.js. Until the overlay is up, the curtain
-   (motion.css) shows the case as it is. ── */
-html[data-theme="overseer"] .ov-boot { position: absolute; inset: 0; z-index: 90; overflow: hidden; cursor: default; border-radius: 26px;
-  background: var(--ov-frame); box-shadow: inset 1px 1px 0 var(--ov-frame-hi), inset -1px -1px 0 var(--ov-frame-lo); }
+/* ── the opening: the terminal hack (#81; option B, on the dashboard's own case). The overlay draws no metal: it plays on the
+   dashboard's case, every part in its place, and lays on it only what the opening needs, placed in px by overseer.js: the big
+   screen on the main screen's glass, dark until it powers on; covers that keep the dashboard's small screens dark and its LINK
+   lamp out; and the access panel in DATA HEALTH's box: the prompt printed on the metal (the case's print, .nm-lbl), a small
+   screen in a collar of the case's (--os-access) and four lamps in the case's rings (.os-lamp) with TRIES printed above them.
+   Only a screen and a lamp's lens light; the metal, the print, the collar and the rings never change or move. ── */
+html[data-theme="overseer"] .ov-boot { position: absolute; inset: 0; z-index: 90; overflow: hidden; cursor: default; }
 html[data-theme="overseer"] .ov-boot.is-leave { animation: ovx-out var(--ov-fade) ease both; pointer-events: none; }
-html[data-theme="overseer"] .ov-b-lip { position: absolute; padding: 3px; border-radius: 17px; background: var(--ov-bezel); }
-/* the screen: its texture (the variant's plateau, T3, scan lines 8 px apart) is overseer.css's; it fades on over 200 ms */
-html[data-theme="overseer"] .ov-b-scr { position: absolute; inset: 3px; border-radius: 14px; --ov-p: 8; animation: ovx-on var(--ov-on) ease-out both; }
-/* the text: Azeret Mono 500 on one fixed grid of lines, 16 px on 24 px lines inset 14 and 18 px; 12 px on 17 px lines inset 10
-   and 12 px in a window 900 px wide or less, and on a screen too short for the big type's lines (.is-small, overseer.js's
+/* a screen's box is its rim's outer box, as the case's screens are: a 3 px rim the collar's picture covers, clear here */
+html[data-theme="overseer"] .ov-b-lip { position: absolute; border: 3px solid transparent; border-radius: 9px; }
+/* a screen fills its rim's padding box; its texture is overseer.css's; it fades on over 200 ms */
+html[data-theme="overseer"] .ov-b-scr { position: absolute; inset: 0; animation: ovx-on var(--ov-on) ease-out both; }
+/* the big screen: the main screen's padding box with its 14 px corners, drawn by the main screen's own rule (overseer.css: its
+   fade, its corners and its scan lines 8 px apart), so its glass is the dashboard's to the pixel; under it the dark it powers on
+   from, which goes in one step at the hand-over, under the opaque screen */
+html[data-theme="overseer"] .ov-b-big > .ov-b-scr { border-radius: 14px; }
+html[data-theme="overseer"] .ov-b-off { position: absolute; inset: 0; border-radius: 14px; background: var(--ov-bezel); }
+/* the big screen's text: Azeret Mono 500 on one fixed grid of lines, 16 px on 24 px lines inset 14 and 18 px; 12 px on 17 px lines
+   inset 10 and 12 px in a window 900 px wide or less, and on a screen too short for the big type's lines (.is-small, overseer.js's
    fitLines). Stored in capitals, so never cased here; nothing wraps, nothing reflows. */
 html[data-theme="overseer"] .ov-h { --hf: 16px; --hl: 24px; position: absolute; inset: 14px 18px; overflow: hidden;
   font: 500 var(--hf)/var(--hl) var(--ov-num); letter-spacing: .02em; color: var(--text); white-space: pre; text-transform: none; }
-html[data-theme="overseer"] :is(.ov-h-ln, .ov-h-row, .ov-h-log > div) { height: var(--hl); flex: none; }
-html[data-theme="overseer"] .ov-h .off { visibility: hidden; }
+html[data-theme="overseer"] :is(.ov-h-hd, .ov-h-row) { height: var(--hl); flex: none; }
+html[data-theme="overseer"] :is(.ov-h, .ov-r) .off { visibility: hidden; }
 html[data-theme="overseer"] .ov-h-tb { color: var(--text-bright); }
-html[data-theme="overseer"] .ov-h-body { display: flex; gap: 2.5ch; }
-html[data-theme="overseer"] :is(.ov-h-col, .ov-h-log) { display: flex; flex-direction: column; }
+/* the head: one line, then the theme's rule with a gap (a card head's: a 1 px rule in border_dim that takes the rest, and a 3 x 7
+   end tick), printed in one step after the words; in a line too short for both, the rule shrinks to nothing first */
+html[data-theme="overseer"] .ov-h-hd { display: flex; align-items: center; }
+html[data-theme="overseer"] .ov-h-rule { flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 8px; }
+html[data-theme="overseer"] .ov-h-rule::before { content: ""; flex: 1 0 8px; height: 1px; margin-left: 1ch; background: var(--border-dim); }
+html[data-theme="overseer"] .ov-h-rule::after { content: ""; flex: none; width: 3px; height: 7px; background: var(--border-dim); }
+/* the dump: half a line under the head, three columns spread across the screen, at least 3ch apart, the three in at most 108ch
+   (a wide window's dump keeps the default window's spacing, at the left under the head) */
+html[data-theme="overseer"] .ov-h-body { display: flex; justify-content: space-between; gap: 3ch; max-width: 108ch; margin-top: calc(var(--hl) / 2); }
+html[data-theme="overseer"] .ov-h-col { display: flex; flex-direction: column; }
 html[data-theme="overseer"] .ov-h-a { color: var(--text-dim); }
-/* the word being guessed, in inverse video: one word at a time */
-html[data-theme="overseer"] .ov-h-w.is-sel { background: var(--text); color: var(--bg); }
-html[data-theme="overseer"] .ov-h-log { flex: 1; min-width: 0; justify-content: flex-end; overflow: hidden; }
-html[data-theme="overseer"] .ov-h-ok { color: var(--text-bright); }
-/* the four boxes, .62em x 1em, .5em apart; a spent box is hidden, not taken out */
-html[data-theme="overseer"] .ov-h-tries i { display: inline-block; width: .62em; height: 1em; margin-left: .5em; vertical-align: -.14em; background: var(--text); }
-html[data-theme="overseer"] .ov-h-tries i.gone { visibility: hidden; }
+/* the word being guessed: a thin box round it (2 px, 2 px out, as the focus ring's), in the screen's text colour, as the chosen
+   sub-tab's marks are (Chris, 2026-12-23), so it reads alike in all five colours; the word stays in text. Drawn round the word's
+   capitals (Azeret Mono's .698em cap height under its .937em ascent), so it stays inside the word's line; it stands in the spaces
+   either side of the word and takes no width; one word at a time; nothing reflows */
+html[data-theme="overseer"] .ov-h-w { position: relative; }
+html[data-theme="overseer"] .ov-h-w.is-sel::after { content: ""; position: absolute; left: -4px; right: -4px; top: calc(.239em - 4px);
+  height: calc(.698em + 8px); border: 2px solid var(--text); pointer-events: none; }
+/* the access panel, in DATA HEALTH's box: one row on the small screen's middle line */
+html[data-theme="overseer"] .ov-b-band { position: absolute; display: flex; align-items: center; pointer-events: none; }
+/* the prompt, printed on the metal as the small screen's label: the case's print (.nm-lbl), in DATA HEALTH's 112 px column, its
+   words wrapping (four lines fit the row); a wear of its own */
+html[data-theme="overseer"] .ov-b-ask { flex: none; width: 112px; margin: 0 10px 0 0; white-space: normal; --wear: -250px -30px; }
+/* the small screen: 360 x 58 with its rim, at every size of the window (the footer does not grow); its collar a part of the case's
+   own, laid over the rim as the case's collars are (10 px out at the sides, 12 above and below: the part's box), the hollow
+   behind it the case's inside; its screen with 6 px corners and scan lines 2 px apart, as the dashboard's small screens' */
+html[data-theme="overseer"] .ov-b-lip.ov-b-log { position: relative; flex: none; width: 360px; height: 58px; isolation: isolate;
+  background: var(--os-inside) padding-box; }
+html[data-theme="overseer"] .ov-b-log::after { content: ""; position: absolute; inset: -15px -13px; z-index: 1; pointer-events: none;
+  background: var(--os-access) 0 0 / 380px 82px no-repeat; }
+html[data-theme="overseer"] .ov-b-log > .ov-b-scr { border-radius: 6px; --ov-p: 2; }
+/* its text: Azeret Mono 500, 12 px on 14 px lines, three lines, inset 5 and 10 px (41 characters a line); aligned to the bottom, so
+   each entry pushes the lines above it up */
+html[data-theme="overseer"] .ov-r { position: absolute; inset: 5px 10px; display: flex; flex-direction: column; justify-content: flex-end;
+  overflow: hidden; font: 500 12px/14px var(--ov-num); letter-spacing: .02em; color: var(--text); white-space: pre; text-transform: none; }
+html[data-theme="overseer"] .ov-r > div { height: 14px; flex: none; }
+html[data-theme="overseer"] .ov-r-ok { color: var(--text-bright); }
+/* TRIES printed above the four lamps, as the footer prints a cell's label above it (the case's print, .nm-lbl, a wear of its own);
+   the lamps 16 px after the small screen, 2 px apart */
+html[data-theme="overseer"] .ov-b-tries { flex: none; margin-left: 16px; display: flex; flex-direction: column; align-items: flex-start; }
+html[data-theme="overseer"] .ov-b-lbl { margin: 0 0 4px; --wear: -330px -12px; }
+html[data-theme="overseer"] .ov-b-lamps { display: flex; gap: 2px; }
+/* a lamp: the case's (.os-lamp, overseer.css: its photographed ring, 24 px, and its 9 px lens in ok with its 1 px edge), placed
+   here and not drawn again. Under the lit lens, the out lens (led_off, the bezel's edge), which shows when a try is spent; the
+   lit lens fades on with the screens. Only the lens lights: no glow, no filter, and the ring never changes */
+html[data-theme="overseer"] .ov-b-lamp { margin: 0; }
+html[data-theme="overseer"] .ov-b-lamp::before { content: ""; position: absolute; inset: 7.5px; border: 1px solid var(--ov-bezel); border-radius: 50%; background: var(--ov-led-off); }
+html[data-theme="overseer"] .ov-b-lamp::after { animation: ovx-on var(--ov-on) ease-out both; }
+html[data-theme="overseer"] .ov-b-lamp.gone::after { visibility: hidden; }
+/* the dashboard's instruments while it plays: a cover (bezel) on each small screen's screen and an out lens (led_off, the bezel's
+   edge) on the LINK lamp's; the DATA HEALTH cells' covers show from the hand-over, when the cells are back. They go with the
+   overlay's fade, so the screens and the lamp come on as the page enters */
+html[data-theme="overseer"] .ov-c { position: absolute; display: block; pointer-events: none; }
+html[data-theme="overseer"] .ov-c-scr { border-radius: 6px; background: var(--ov-bezel); }
+html[data-theme="overseer"] .ov-c-lens { border: 1px solid var(--ov-bezel); border-radius: 50%; background: var(--ov-led-off); }
+html[data-theme="overseer"] .ov-boot:not(.is-leave) .ov-c-late { visibility: hidden; }
+/* the hand-over, in one step as the overlay starts to fade: the access panel goes, in the frame DATA HEALTH comes back in its place
+   (overseer.js), and the big screen's dark under its opaque screen; then the overlay fades, its covers and its big screen with it */
+html[data-theme="overseer"] .ov-boot.is-leave :is(.ov-b-band, .ov-b-off) { visibility: hidden; }
+/* what waits under the access panel while the opening plays (#screen.ov-wait, overseer.js): DATA HEALTH, and the knob, ACCENT and
+   the keys where the panel reaches them. The panel's last lamp ends 622 px into the page (22 + 112 + 10 + 360 + 16 + 102) and the
+   knob group starts 553 px before the page's right end, so they meet in a page narrower than 1175 px */
+html[data-theme="overseer"] #screen.ov-wait .nm-health { visibility: hidden; }
+@media (max-width: 1174.98px) {
+  html[data-theme="overseer"] #screen.ov-wait .nm-phos { visibility: hidden; }
+}
+/* the curtain, until overseer.js takes over (motion.css's hides the whole page): this look's is the same dark console in CSS alone,
+   so the opening's first frame adds only the access panel. The case's parts in place; the page, the readings and DATA HEALTH not
+   drawn, nor the knob group where the panel will reach it; every screen dark (bezel) and the lamp's lens out (led_off). Only
+   with overseer.css in (its --ov-curtain): a page whose sheet failed (#82's rescue) keeps the shared curtain */
+html[data-theme="overseer"][data-fx-boot="overseer"] .nm-content { visibility: var(--ov-curtain, hidden); }
+html[data-theme="overseer"][data-fx-boot="overseer"] :is(.nm-menu, .nm-main, .nm-health, .nm-gauge > svg, #uplink-text) { visibility: hidden; }
+html[data-theme="overseer"][data-fx-boot="overseer"] :is(.nm-app, .nm-gauge, .nm-uplink, #data-age) { background: var(--ov-bezel) padding-box; color: transparent; }
+html[data-theme="overseer"][data-fx-boot="overseer"] .nm-uplink .nm-alive::after { border: 1px solid var(--ov-bezel); background: var(--ov-led-off); }
+@media (max-width: 1174.98px) {
+  html[data-theme="overseer"][data-fx-boot="overseer"] .nm-phos { visibility: hidden; }
+}
 /* one steady block cursor (.6em x 1em): it never blinks and is never hidden; it takes no width, so no line reflows */
 html[data-theme="overseer"] .ov-cur { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: -.14em; }
 html[data-theme="overseer"] .ov-cur::before { content: ""; position: absolute; left: 0; top: 0; width: .6em; height: 1em; background: var(--text); }
@@ -126,6 +204,16 @@ html[data-theme="overseer"] .ov-h.is-small { --hf: 12px; --hl: 17px; inset: 10px
 @media (max-width: 900px) {
   html[data-theme="overseer"] .ov-h { --hf: 12px; --hl: 17px; inset: 10px 12px; }
 }
+/* Windows contrast themes: the case's pictures go (overseer.css), the access screen's collar with them, and the print loses its
+   wear; a lamp's two states stay apart, the lit lens a CanvasText disc and the out lens a Canvas disc with a CanvasText edge;
+   a cover is Canvas */
+@media (forced-colors: active) {
+  html[data-theme="overseer"] .ov-b-lamp::before,
+  html[data-theme="overseer"] .ov-b-lamp::after { forced-color-adjust: none; border-color: CanvasText; }
+  html[data-theme="overseer"] .ov-b-lamp::before { background: Canvas; }
+  html[data-theme="overseer"] .ov-b-lamp::after { background: CanvasText; }
+  html[data-theme="overseer"] .ov-b-log::after { content: none; }
+  html[data-theme="overseer"] .ov-c-scr { forced-color-adjust: none; background: Canvas; }
+}
 @keyframes ovx-on { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ovx-out { from { opacity: 1; } to { opacity: 0; } }
-

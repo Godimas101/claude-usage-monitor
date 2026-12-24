@@ -1875,7 +1875,7 @@ function wordHosts(hosts) {
  * in the real-web-view test's copy of the page) and keeps each look's boot at the frame tests/fixtures/
  * page_words_english_boots.json keeps: nostromo's once its log is typed (when #boot takes is-done), night_city's at access
  * granted (when .nc-b-grant takes is-on), gates' before it leaves (when .g-boot takes is-out), and (#81) overseer's once its
- * code is accepted (page_words_english_boots_added.json). The frame (bootCaught()):
+ * code is accepted (page_words_english_boots_b.json, option B's). The frame (bootCaught()):
  * {theme, text: each text node as drawn (its element's computed text-transform), words: each word element of the boot with
  * its words as drawn, its language, how many lines its words take and how far they run past their room (the box that cuts
  * them, else the boot's panel, else the window): [{sel, text, lang, lines, past}], stress: outside English, each element
@@ -1891,9 +1891,12 @@ function catchBoot() {
       [".nc-b-head .nc-b-plate", ".nc-b-title", ".nc-b-rev", ".nc-b-log .ln", ".nc-b-side .mh", ".nc-b-lab", ".nc-b-grant .nc-b-plate", ".nc-b-grant .tag"],
       [".nc-b-title", ".nc-b-rev"]],
     ["gates", ".g-boot", function (o) { return o.classList.contains("is-out"); }, ".g-boot", [".g-b-title", ".g-b-status"], []],
-    // #81: overseer's once its code is accepted (the log's last line, .ov-h-ok), before its fade; its lines never wrap (they are
-    // laid out once, whole), so it has no stress list: each header part, dump word and log line is measured in its room
-    ["overseer", ".ov-boot", function (o) { return !!o.querySelector(".ov-h-ok"); }, ".ov-h", [".ov-h-ln > span", ".ov-h-w", ".ov-h-log > div"], []]
+    // #81 (option B): overseer's once its code is accepted (the small screen's last line, .ov-r-ok), before its fade. Its lines
+    // never wrap (they are laid out once, whole) but the prompt's, in its column, so it has no stress list: each part of the
+    // head, dump word and line of the small screen is measured in its screen's text box, the prompt and TRIES in the overlay,
+    // and the prompt's lines are counted (boot_problems: four fit its row)
+    ["overseer", ".ov-boot", function (o) { return !!o.querySelector(".ov-r-ok"); }, ".ov-boot",
+      [".ov-h-hd > span", ".ov-h-w", ".ov-r > div", ".ov-b-ask", ".ov-b-lbl"], []]
   ];
   // twenty words of eight letters: far wider than any boot's panel, each word narrower than its line
   var LONG = new Array(21).join(" Wxyzabcd");

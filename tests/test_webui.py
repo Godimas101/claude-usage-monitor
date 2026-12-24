@@ -9746,17 +9746,21 @@ def test_the_theme_scripts_words_object_is_described_as_app_js_publishes_it() ->
     assert object_members(re.search(r"\nconst WORDS = \{(.*?)\n\};", stand_in, re.S).group(1)) == published
 
 
-# overseer's 10 boot keys (#81's boot, owner on #101, 2026-12-04): in en.json from #101 so the translations took them in one
-# pass. #81's boot reads every one, so the allowance of keys read by nothing (UNREAD_PAGE_KEYS) is empty.
-OVERSEER_BOOT_KEYS = tuple(f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "denied", "in_place",
-                                                                     "accepted", "words", "answer", "guesses"))
+# overseer's 9 boot keys (#81's boot, owner on #101, 2026-12-04; option B, Chris 2026-12-23, put miss and hit, one whole line
+# each, in place of denied, in_place and accepted). #81's boot reads every one, so the allowance of keys read by nothing
+# (UNREAD_PAGE_KEYS) is empty.
+OVERSEER_BOOT_KEYS = tuple(f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "words", "answer",
+                                                                     "guesses", "miss", "hit"))
+# the small screen's line (#81, option B): 41 characters of its 12 px Azeret Mono, tracked .02em (8.04 px a character), in its
+# 334 px (360 less its rim and its 10 px insets)
+OVERSEER_LINE_CHARS = 41
 UNREAD_PAGE_KEYS: tuple[str, ...] = ()
 
 
 def test_every_page_word_key_is_read() -> None:
     """#101: each key of a theme's own words (page.<theme id>.*) is read: by app.js (a literal key), by a theme script
     (theme_word_keys) or by the words sheet (i18n.PAGE_CSS_WORDS). overseer's boot keys were the one allowance until #81 built
-    the boot; overseer.js reads all ten now, and no key is left unread."""
+    the boot; overseer.js reads all nine now (option B's), and no key is left unread."""
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     page_keys = {key for key in english if key.startswith("page.")}
     app_keys = {key for _, key, _ in i18n_calls(strip_comments(APP_CODE))}
@@ -9767,22 +9771,25 @@ def test_every_page_word_key_is_read() -> None:
 
 @pytest.mark.parametrize("language", i18n.LANGUAGES)
 def test_overseers_boot_words_follow_their_list_rules(language: str) -> None:
-    """#101 (owner, 2026-12-04; #81's boot): overseer's 10 boot keys are in en.json, each with its note, and in each
-    language's catalog (#107), stored in the language's capitals and NFC. The word list is eleven words of one length, none twice, each of six letters at most (a slot's place plus the word's
-    length is at most 12, and the demo's slots start as late as 6), with one space between each; the code is one of them, and
-    so are the three guesses, the last of which is the code and the first two not. The name keeps a {version}; the in-place
-    count's figures are {n} and {len}, worked out by the page; no other key has a placeholder."""
+    """#101 (owner, 2026-12-04; #81's boot, option B): overseer's 9 boot keys are in en.json, each with its note, and in each
+    language's catalog (#107), stored in the language's capitals and NFC. The word list is eleven words of one length, none
+    twice, each of eight letters at most (a slot's place plus the word's length is at most 15, and option B's slots start as
+    late as 7: test_motion.py's test_every_languages_hack_list_fits_the_dumps_slots holds each slot), with one space between
+    each; the code is one of them, and so are the three guesses, the last of which is the code and the first two not, each
+    closer to it. The name keeps a {version}; a miss's line names the guess ({word}) and its letters in place ({n}, worked out
+    by the page), the hit's line the guess; no other key has a placeholder. Each line fits the small screen's 41 characters,
+    the list's longest word and the highest count in it."""
     notes = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     raw = json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
     for key in OVERSEER_BOOT_KEYS:
         value = raw[key]
         assert isinstance(value, str) and notes.get(f"_note.{key}"), key
-        shown = value.replace("{version}", "").replace("{n}", "").replace("{len}", "")
+        shown = value.replace("{version}", "").replace("{n}", "").replace("{word}", "")
         assert shown == casing.cased(shown, "upper", language) and unicodedata.normalize("NFC", value) == value, key
         assert "#81" in notes[f"_note.{key}"] and "capitals" in notes[f"_note.{key}"], key
     words = raw["page.overseer.boot.words"].split(" ")
     assert len(words) == 11 and len(set(words)) == 11 and len({len(word) for word in words}) == 1
-    assert all(word.isalpha() and len(word) <= 6 for word in words)
+    assert all(word.isalpha() and len(word) <= 8 for word in words)
     answer = raw["page.overseer.boot.answer"]
     guesses = raw["page.overseer.boot.guesses"].split(" ")
     assert answer in words and len(guesses) == 3 and all(guess in words for guess in guesses)
@@ -9791,15 +9798,35 @@ def test_overseers_boot_words_follow_their_list_rules(language: str) -> None:
     assert places == sorted(places) and 0 < places[0] < places[1] < len(answer), places          # each guess comes closer
     placeholders = {key: set(re.findall(r"\{(\w+)\}", raw[key])) for key in OVERSEER_BOOT_KEYS}
     assert placeholders.pop("page.overseer.boot.name") == {"version"}
-    assert placeholders.pop("page.overseer.boot.in_place") == {"n", "len"}
+    assert placeholders.pop("page.overseer.boot.miss") == {"word", "n"}
+    assert placeholders.pop("page.overseer.boot.hit") == {"word"}
     assert all(not names for names in placeholders.values()), placeholders
+    for retired in ("denied", "in_place", "accepted"):
+        assert f"page.overseer.boot.{retired}" not in raw and f"_note.page.overseer.boot.{retired}" not in notes, retired
+    longest = "W" * len(words[0])
+    for line in (raw["page.overseer.boot.miss"].replace("{word}", longest).replace("{n}", str(len(longest))),
+                 raw["page.overseer.boot.hit"].replace("{word}", longest)):
+        assert len(line) <= OVERSEER_LINE_CHARS, (len(line), line)
+
+
+def test_overseers_small_screen_lines_fit_in_the_pseudo_locale() -> None:
+    """#81 (option B): the pseudo-locale's lines fit the small screen too (its labels its own, padded and bracketed; its list
+    English's, as its bracketed list breaks the puzzle's rules): a miss's line, with English's longest word and the highest
+    count, and the hit's line, each 41 characters at most."""
+    pseudo = i18n.load_catalog(i18n.PSEUDO).own()
+    english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    longest = max(english["page.overseer.boot.words"].split(" "), key=len)
+    miss = pseudo["page.overseer.boot.miss"].replace("{word}", longest).replace("{n}", str(len(longest)))
+    hit = pseudo["page.overseer.boot.hit"].replace("{word}", longest)
+    assert miss.startswith("[") and len(miss) <= OVERSEER_LINE_CHARS and len(hit) <= OVERSEER_LINE_CHARS, (len(miss), len(hit))
 
 
 # The words today's boots and the nav decoration draw (#101's boots record), each run of words of a text node as drawn: the marks
 # between them (a line's "> ", its leader dots, the line ends) taken out, and night_city's matrix noise and counts, no words.
 BOOTS_RECORD_101 = json.loads((FIXTURES_DIR / "page_words_english_boots.json").read_text(encoding="utf-8"))
-# the boots added since (#81: Overseer's hack), whose English is new: a record of their own (tests/page_words.js --record-boots-added)
-BOOTS_ADDED_RECORD = json.loads((FIXTURES_DIR / "page_words_english_boots_added.json").read_text(encoding="utf-8"))
+# the boots added since (#81: Overseer's hack, option B), whose English is new: a record of their own (tests/page_words.js
+# --record-boots-b)
+BOOTS_B_RECORD = json.loads((FIXTURES_DIR / "page_words_english_boots_b.json").read_text(encoding="utf-8"))
 MATRIX_NOISE = {"BD", "E9", "1C", "55", "FF", "7A", "A1", "00"}
 # Theme-script literals that read like one of those words but are code (#100's FORMS_LITERALS_KEPT pattern), with the reason
 BOOT_LITERALS_KEPT = {("gates", "ok"): "gates.js: a chip's tone id (data-tone), not a word",
@@ -9808,13 +9835,14 @@ BOOT_LITERALS_KEPT = {("gates", "ok"): "gates.js: a chip's tone id (data-tone), 
 
 def drawn_phrases() -> set[str]:
     """The boots record's words as drawn and the CSS words record's words, each run with its spaces made single. A line's
-    prompt mark goes, with its space or without (Night City's "> JACK-IN", Overseer's log ">CODE ACCEPTED")."""
+    prompt mark goes, with its space or without (Night City's "> JACK-IN"), and so does the spaced middle dot between parts of
+    a line (Overseer's "LIMITS · CODE ACCEPTED", option B's), so each part is a phrase of its own."""
     phrases = set()
-    for boot in [*BOOTS_RECORD_101["boots"].values(), *BOOTS_ADDED_RECORD["boots"].values()]:
+    for boot in [*BOOTS_RECORD_101["boots"].values(), *BOOTS_B_RECORD["boots"].values()]:
         for markup in (boot["markup"], boot.get("deco", {}).get("markup", "")):
             for text in re.findall(r">([^<]+)<", markup):
                 for line in unescape(text).split("\n"):
-                    for part in re.split(r"\s*\.{3,}\s*", re.sub(r"^>\s?", "", line)):
+                    for part in re.split(r"\s*\.{3,}\s*|\s+\u00b7\s+", re.sub(r"^>\s?", "", line)):
                         part = " ".join(part.split())
                         if re.search(r"[A-Za-z]{2}", part) and part not in MATRIX_NOISE:
                             phrases.add(part)
@@ -9828,7 +9856,7 @@ def test_the_boots_take_their_words_from_the_catalog() -> None:
     (BOOT_LITERALS_KEPT, each with its reason)."""
     phrases = {phrase.casefold(): phrase for phrase in drawn_phrases()}
     assert {"getting your usage ready", "jacking in", "link established", "code matrix", "awaiting data"} <= set(phrases)
-    assert {"access code required", "tries left", "independent · unofficial", "tokens", "limits", "code accepted", "denied"} <= set(phrases)     # #81: Overseer's
+    assert {"access code required", "tries", "independent", "unofficial", "tokens", "limits", "code accepted", "denied", "1 in place"} <= set(phrases)     # #81: Overseer's, option B
     left = []
     for theme_id, source in THEME_JS.items():
         for literal in js_literals(strip_comments(source)):
@@ -10158,8 +10186,10 @@ def test_overseers_screens_each_fade_over_their_own_height() -> None:
     screens keep the fade of their own heights (the gauges 48 px, LINK and DATA AGE 26, the health cells 22) and scan lines 2 px
     apart, the health cells too, which sit in the big screen and took its 8. The shared rule keeps its weight, so a pending
     health cell keeps its texture (the placeholders' rule would make it a flat track block); a screen that is not live keeps the
-    stale plateau, and the big screen stays live on a stale page. The opening's screen keeps the shared fade of its own height
-    (overseer.js sets its --ov-h)."""
+    stale plateau, and the big screen stays live on a stale page. #81 (option B on the dashboard's case): the opening's big
+    screen, which stands on the main screen's box, is drawn by the main screen's own rule, the same glass layer for layer, so
+    nothing of it changes at the hand-over; the opening's small screen keeps the shared fade of its own height (overseer.js
+    sets its --ov-h)."""
     fade = "clamp(40px, (100vh - 170px) * .11, 96px)"
     plateau, stale = "PLATEAU", "color-mix(in srgb, STALE 18%, #000)"
     scan = "repeating-linear-gradient(rgb(0 0 0 / .18) 0 calc(2 * .35px), transparent calc(2 * .35px) calc(2 * 1px)) padding-box"
@@ -10186,9 +10216,12 @@ def test_overseers_screens_each_fade_over_their_own_height() -> None:
             assert (sheet.value(old[name], "--ov-hue"), sheet.value(old[name], "--ov-plateau")) == ("STALE", stale), name
             assert "STALE 6%" in grey[0] and grey[1:-1] == ov_layers(sheet, live[name])[1:-1] and grey[-1] == stale, (name, grey)
         assert ov_layers(sheet, old["main"]) == main
-        opening = ov_screen() + [css_node("div.ov-boot.is-on"), css_node("div.ov-b-lip"), css_node("div.ov-b-scr")]
-        assert sheet.declared(opening, len(opening) - 1).get("--ov-fade") == "calc(var(--ov-h, 26) * .11px)"
-        assert len(ov_layers(sheet, opening)) == 6 and ov_layers(sheet, opening)[-1] == plateau
+        big = ov_screen() + [css_node("div.ov-boot.is-on"), css_node("div.ov-b-lip.ov-b-big"), css_node("div.ov-b-scr")]
+        assert sheet.value(big, "--ov-fade") == fade and ov_layers(sheet, big) == main, ov_layers(sheet, big)
+        small = ov_screen() + [css_node("div.ov-boot.is-on"), css_node("div.ov-b-band"), css_node("div.ov-b-lip.ov-b-log"),
+                               css_node("div.ov-b-scr")]
+        assert sheet.declared(small, len(small) - 1).get("--ov-fade") == "calc(var(--ov-h, 26) * .11px)"
+        assert len(ov_layers(sheet, small)) == 6 and ov_layers(sheet, small)[-1] == plateau
 
 
 def test_overseers_gauges_bear_no_mark_and_the_plate_keeps_its_trefoil() -> None:

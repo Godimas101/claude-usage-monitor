@@ -56,6 +56,9 @@
   --ov-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cline x1='20' y1='5' x2='20' y2='1.5'/%3E%3C/svg%3E");
   /* charts.js reads this one in script: 0 draws solid bars, no pips */
   --chart-pips: 0;
+  /* the curtain before the opening shows the case as a dark console (overseer.motion.css, #81), only while this sheet is in: a
+     page whose sheet failed (#82's rescue, Nostromo's sheet in its place) keeps the shared curtain */
+  --ov-curtain: visible;
 }
 :root[data-variant="pip"] { --ov-fade-card: .93; }
 :root[data-variant="hotrod"] { --ov-fade-card: .85; }
@@ -697,11 +700,12 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 /* ── the seeded screen texture on every screen (DESIGN_NOTES 6: T3 at 75%; the CSS of the kit's .scr). The element is the rim's
    outer box (frame.css): its 3 px border is the collar's, the screen fills the padding box. --ov-h is the screen's height and
    --ov-p its scan pitch, in CSS px. A screen that is not live is grey: its plateau the stale plateau, its light the grey. The
-   opening's one screen (.ov-b-scr, #81: overseer.js sets its --ov-h, overseer.motion.css its 8 px pitch) is a screen too.
+   opening's small screen (.ov-b-log > .ov-b-scr, #81: overseer.js sets its --ov-h, overseer.motion.css its 2 px pitch) is a
+   screen too; its big screen stands in the main screen's place and is drawn by the main screen's rule below.
    This list weighs as much as its id (#data-age), so it beats any rule with no id, wherever that rule stands: the main
-   screen, which draws a fade and corners of its own, is not in it (#133), and must not be. Lowering the list's weight would
-   let the placeholders' rule make a pending health cell a flat block. ── */
-:is(.nm-gauge, .nm-uplink, #data-age, .nm-health .nm-kv b, .ov-b-scr) {
+   screen, which draws a fade and corners of its own, is not in it (#133), and must not be, nor the opening's big screen.
+   Lowering the list's weight would let the placeholders' rule make a pending health cell a flat block. ── */
+:is(.nm-gauge, .nm-uplink, #data-age, .nm-health .nm-kv b, .ov-b-log > .ov-b-scr) {
   --ov-hue: var(--text); --ov-plateau: var(--screen-plateau); --ov-fade: calc(var(--ov-h, 26) * .11px);
   background:
     radial-gradient(circle at 56% 36%, color-mix(in srgb, var(--ov-hue) 6%, transparent), transparent 55%) padding-box,
@@ -720,8 +724,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 }
 /* the main screen: 14 px corners on its 3 px rim, the hollow of the case showing past them (DESIGN_NOTES 5); its fade follows
    the window's height (0.11 of the screen's), its scan lines 8 px apart. It names its own hue and plateau, the live ones on
-   every page: only what the usage service said goes grey (12). */
-.nm-app {
+   every page: only what the usage service said goes grey (12). The opening's big screen, which stands on the main screen's
+   padding box (#81), is drawn by this same rule, so across the hand-over the glass is the same pixels. */
+.nm-app, .ov-b-big > .ov-b-scr {
   --ov-hue: var(--text); --ov-plateau: var(--screen-plateau);
   --ov-p: 8; --ov-fade: clamp(40px, (100vh - 170px) * .11, 96px);
   background:

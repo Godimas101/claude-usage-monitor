@@ -8914,7 +8914,7 @@ def test_settings_status_line_stays_in_view_in_the_real_web_view(tmp_path: Path,
 # ── #101: the boots, the CSS words and Gates' tooltips (real web view) ────────────
 
 BOOTS_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots.json"
-BOOTS_ADDED_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots_added.json"      # #81: Overseer's
+BOOTS_B_RECORD = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots_b.json"      # #81: Overseer's, option B
 CSS_WORDS_RECORD = Path(__file__).resolve().parent / "fixtures" / "css_words_english.json"
 WORD_TOLERANCE = 0.5                                                 # px a word may run past its room (page_probe.js's)
 # The CSS words a look draws in the words tests' views (page_checks.js' WORD_HOSTS' names): the critical scenario's cards (a
@@ -8930,14 +8930,18 @@ FRENCH_TEST_WORDS = {"page.night_city.chip.warn": "Limite proche", "page.night_c
 CAPS_DATE_WORD = re.compile(r"\b(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|MON|TUE|WED|THU|FRI|SAT|SUN)\b")
 
 
-# The boots whose words follow the window (#81: Overseer's dump has 16 rows on a tall big screen, 11 on a short one): held to
-# their record in the default window only, where it was made.
+# The boots whose words follow the window (#81, option B: Overseer's dump has 20 rows on a tall big screen, 12 on a short
+# one): held to their record in the default window only, where it was made.
 SIZED_BOOTS = frozenset({"overseer"})
+# #81 (option B): Overseer's prompt (.ov-b-ask) wraps in its 112 px column; four of its lines fit the access panel's 58 px row
+# (tests/browser/page_probe.js's PROMPT_LINES)
+PROMPT_LINES = 4
 
 
 def boot_problems(look: str, lang: str, caught: dict[str, Any] | None, size: list[int] | None = None) -> list[str]:
     """What bootCaught() found wrong with ``look``'s boot: none caught (a boot the page did not play under reduced motion is
-    the caller's to leave out, boots_played), another theme's, a word element run past its room, outside English night_city's
+    the caller's to leave out, boots_played), another theme's, a word element run past its room, Overseer's prompt on more
+    lines than its row holds (PROMPT_LINES), outside English night_city's
     heading and link name written long (the frame's stress) on one line or past their room, or the heading not written long,
     and in English its words as drawn not the boots record's (a boot of SIZED_BOOTS only in the default window)."""
     if not caught or not caught.get("installed"):
@@ -8952,6 +8956,8 @@ def boot_problems(look: str, lang: str, caught: dict[str, Any] | None, size: lis
         problems.append("no word element of the boot was measured")
     problems += [f"the boot's {w['sel']} {w['text'][:60]!r} runs {w['past']} px past its room" for w in frame["words"]
                  if w["past"] > WORD_TOLERANCE]
+    problems += [f"the boot's prompt {w['text'][:60]!r} takes {w['lines']} lines; {PROMPT_LINES} fit its row" for w in frame["words"]
+                 if w["sel"] == ".ov-b-ask" and w["lines"] > PROMPT_LINES]
     if lang != "en":
         stress = frame.get("stress") or []
         problems += [f"the boot's {w['sel']} written long takes {w['lines']} line(s) and runs {w['past']} px past its room (it wraps "
@@ -8959,7 +8965,7 @@ def boot_problems(look: str, lang: str, caught: dict[str, Any] | None, size: lis
         if frame["theme"] == "night_city" and not any(w["sel"] == ".nc-b-title" for w in stress):
             problems.append("the boot's heading was not written long")
     if lang == "en" and (look not in SIZED_BOOTS or size in (None, OVERFLOW_SIZES[0])):
-        boots = {**json.loads(BOOTS_RECORD.read_text(encoding="utf-8"))["boots"], **json.loads(BOOTS_ADDED_RECORD.read_text(encoding="utf-8"))["boots"]}
+        boots = {**json.loads(BOOTS_RECORD.read_text(encoding="utf-8"))["boots"], **json.loads(BOOTS_B_RECORD.read_text(encoding="utf-8"))["boots"]}
         want = boots[look]["text"]
         if frame["text"] != want:
             problems.append(f"the boot reads {frame['text'][:200]!r}, the record {want[:200]!r}")
@@ -9066,7 +9072,8 @@ def one_case_problems(lang: str, results: list[dict[str, Any]]) -> list[str]:
 def test_the_words_judges_find_what_they_should() -> None:
     """The judges of #101's real-web-view tests, without a window: a boot as the record has it, CSS words inside their rooms and
     the record's words as drawn pass; a boot not caught, another's, one run past or with other words, a word too wide, past its
-    box or on two lines, a look's word never drawn and a word drawn in other capitals fail, each once. Outside English
+    box or on two lines, a look's word never drawn and a word drawn in other capitals fail, each once, and so does Overseer's
+    prompt on more lines than its row holds (#81, option B). Outside English
     night_city's heading written long on one line or past its room, or not written long, a card's note beside its name (an
     Overview limit card's, as metaRows reads the Overview since #118), and no such card read fail, each once. A boot the
     page did not play under reduced motion is left out and the words are still
@@ -9097,11 +9104,15 @@ def test_the_words_judges_find_what_they_should() -> None:
     every = [host(word) for word in sorted(WORDS_SEEN["night_city"])]
     drawn = [{"drawn": w["drawn"], "case": w["case"]} for w in record]
     assert words_problems("night_city", "en", [boot(), page(every, drawn)]) == []
-    hack = json.loads(BOOTS_ADDED_RECORD.read_text(encoding="utf-8"))["boots"]["overseer"]["text"]             # #81
+    hack = json.loads(BOOTS_B_RECORD.read_text(encoding="utf-8"))["boots"]["overseer"]["text"]             # #81
     assert words_problems("overseer", "en", [boot(theme="overseer", text=hack, stress=[])]) == []
     assert len(words_problems("overseer", "en", [boot(theme="overseer", text=hack.replace("CODE ACCEPTED", "ACCESS GRANTED"), stress=[])])) == 1
-    short = boot(theme="overseer", text=hack[:400], stress=[])                       # 11 rows in a short window: its own dump
+    short = boot(theme="overseer", text=hack[:400], stress=[])                       # 12 rows in a short window: its own dump
     assert words_problems("overseer", "en", [dict(short, size=[720, 480])]) == [] and len(words_problems("overseer", "en", [short])) == 1
+    prompt = {"sel": ".ov-b-ask", "text": "ACCESS CODE REQUIRED", "lang": None, "lines": PROMPT_LINES, "past": 0}
+    assert words_problems("overseer", "fr", [boot(theme="overseer", text="other", stress=[], words=[prompt])]) == []
+    found = words_problems("overseer", "fr", [boot(theme="overseer", text="other", stress=[], words=[dict(prompt, lines=PROMPT_LINES + 1)])])
+    assert len(found) == 1 and "fit its row" in found[0], found                   # #81: the prompt's lines
     assert words_problems("night_city", "fr", [boot(text="other"), page(every)]) == []      # English's record is English's
     found = words_problems("night_city", "en", [boot(text="JACKING IN"), page(every, drawn)])
     assert len(found) == 1 and "the record" in found[0], found
@@ -9162,7 +9173,7 @@ def test_the_english_boots_are_read_at_the_records_version(tmp_path: Path, monke
     stand-in's words step starts its dev servers at it (tests/browser/page_probe.js, whose server takes the version it is
     given, or the repo's)."""
     held = json.loads(PAGE_WORDS_INPUTS.read_text(encoding="utf-8"))["state"]["version"]
-    hack = json.loads(BOOTS_ADDED_RECORD.read_text(encoding="utf-8"))["boots"]["overseer"]["text"]
+    hack = json.loads(BOOTS_B_RECORD.read_text(encoding="utf-8"))["boots"]["overseer"]["text"]
     assert f"CLAUDE USAGE MONITOR V{held} " in hack
     (tmp_path / "VERSION").write_text("9.9.9\n", encoding="utf-8")
     monkeypatch.setattr(devserver.paths, "resource_dir", lambda: tmp_path)

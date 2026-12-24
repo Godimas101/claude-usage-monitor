@@ -54,11 +54,12 @@
  *                                                            the code at 923f04d (a copy of it: git archive), refused once it
  *                                                            exists. --boots also plays the looks added since (#81: Overseer's
  *                                                            hack, ADDED_BOOTS), beside the record's, as "added"
- *   node tests/page_words.js <webui folder> --record-boots-added
- *                                                            writes tests/fixtures/page_words_english_boots_added.json: the
- *                                                            added looks' boots in English (#81: Overseer's words are new, so
- *                                                            the record is its own, made from the code that brought them),
- *                                                            refused once it exists
+ *   node tests/page_words.js <webui folder> --record-boots-b
+ *                                                            writes tests/fixtures/page_words_english_boots_b.json: the added
+ *                                                            looks' boots in English as option B of #81 draws Overseer's (its
+ *                                                            words are new, so the record is its own, made once from the code
+ *                                                            that built B), refused once it exists. It took the place of the
+ *                                                            first build's record (--record-boots-added), retired with it.
  *   node tests/page_words.js <webui folder> --gates-tips     prints Gates' chart tooltips (#101): every tooltip target of the
  *                                                            pages with charts, hovered, in both Gates looks (runGatesTips)
  *   node tests/page_words.js <webui folder> --record-gates-tips
@@ -124,7 +125,7 @@ const RECORD_PYTHON = PYTHON_FLAG === "--record-python";
 const PYTHON_ANSWERS = PYTHON_FLAG ? process.argv[process.argv.indexOf(PYTHON_FLAG) + 1] : null;
 const BOOTS = process.argv.includes("--boots");
 const RECORD_BOOTS = process.argv.includes("--record-boots");
-const RECORD_BOOTS_ADDED = process.argv.includes("--record-boots-added");
+const RECORD_BOOTS_B = process.argv.includes("--record-boots-b");
 const BOOT_PAGE = process.argv.includes("--catalog") ? JSON.parse(fs.readFileSync(process.argv[process.argv.indexOf("--catalog") + 1], "utf8")) : null;
 const GATES_TIPS = process.argv.includes("--gates-tips");
 const RECORD_GATES_TIPS = process.argv.includes("--record-gates-tips");
@@ -137,7 +138,7 @@ const FORMS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_forms
 const UPDATE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_update.json");
 const PYTHON_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_python.json");
 const BOOTS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_boots.json");
-const BOOTS_ADDED_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_boots_added.json");
+const BOOTS_B_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_boots_b.json");
 const GATES_TIPS_FIXTURE = path.join(__dirname, "fixtures", "gates_tips_english.json");
 const INPUTS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "page_words_inputs.json"), "utf8"));
 const NOW = Date.parse(INPUTS.now);
@@ -1795,7 +1796,7 @@ const BOOT_KEPT = {
   gates: (shots) => shots.filter((s) => !/\bis-out\b/.test(s.cls)).pop(),
   overseer: (shots) => shots.filter((s) => !/\bis-leave\b/.test(s.cls)).pop(),
 };
-// The looks whose boots came after the record (#81): played beside it, held to a record of their own (BOOTS_ADDED_FIXTURE).
+// The looks whose boots came after the record (#81): played beside it, held to a record of their own (BOOTS_B_FIXTURE).
 const ADDED_BOOTS = [{ name: "overseer", theme: "overseer", variant: "pip" }];
 const TYPED_STEPS = [1, 2, 67, 134, 135];         // nostromo's typed frames the record keeps (135 steps in English)
 const BOOT_PLAY_MS = 5000;
@@ -2640,25 +2641,27 @@ async function main() {
     process.stdout.write(JSON.stringify({ ...record, added, problems }));
     return;
   }
-  if (RECORD_BOOTS_ADDED) {
-    if (fs.existsSync(BOOTS_ADDED_FIXTURE)) {
-      throw new Error(BOOTS_ADDED_FIXTURE + " exists: the record is made once, from the code that brought the boots");
+  if (RECORD_BOOTS_B) {
+    if (fs.existsSync(BOOTS_B_FIXTURE)) {
+      throw new Error(BOOTS_B_FIXTURE + " exists: the record is made once, from the code that built option B");
     }
     const { added, problems } = await runBoots(null);
     if (problems.length) {
       throw new Error("the page met problems; nothing recorded:\n" + problems.slice(0, 20).join("\n"));
     }
     const record = {
-      _about: ["The English of the boots added since the boots record (#81: Overseer's terminal hack), whose words are new, so " +
-        "they have a record of their own. tests/page_words.js --record-boots-added on the code that brought them, with TZ=UTC: " +
-        "a fresh live page with motion.js and the look's theme script, motion not reduced, no session storage, the clock moved " +
-        "a frame (16 ms) at a time, the page at the inputs' version. Each look: its boot's theme and overlay, the frame kept " +
-        "(overseer's once its code is accepted, before its fade: ms since the page opened, text and attributes as drawn, markup " +
-        "with each text node as drawn), when the overlay went, how many frames changed it and the first. Never re-recorded."],
+      _about: ["The English of the boots added since the boots record (#81: Overseer's terminal hack, as option B draws it on " +
+        "the dashboard's own case, Chris 2026-12-23), whose words are new, so they have a record of their own; it took the " +
+        "place of the first build's record. tests/page_words.js --record-boots-b on the code that built option B, with " +
+        "TZ=UTC: a fresh live page with motion.js and the look's theme script, motion not reduced, no session storage, the " +
+        "clock moved a frame (16 ms) at a time, the page at the inputs' version. Each look: its boot's theme and overlay, the " +
+        "frame kept (overseer's once its code is accepted, before its fade: ms since the page opened, text and attributes as " +
+        "drawn, markup with each text node as drawn), when the overlay went, how many frames changed it and the first. Never " +
+        "re-recorded."],
       looks: ADDED_BOOTS, boots: added,
     };
-    fs.writeFileSync(BOOTS_ADDED_FIXTURE, formatBoots(record));
-    process.stdout.write(JSON.stringify({ recorded: BOOTS_ADDED_FIXTURE, looks: Object.keys(added).length }) + "\n");
+    fs.writeFileSync(BOOTS_B_FIXTURE, formatBoots(record));
+    process.stdout.write(JSON.stringify({ recorded: BOOTS_B_FIXTURE, looks: Object.keys(added).length }) + "\n");
     return;
   }
   if (GATES_TIPS || RECORD_GATES_TIPS) {

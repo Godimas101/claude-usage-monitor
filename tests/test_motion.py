@@ -929,31 +929,44 @@ def test_the_starbase_opening_flashes_once_and_can_be_skipped() -> None:
 
 
 # ── The Overseer opening: the terminal hack (#81) ────────────────────────────────────────────────────────────────────
+# Option B as Chris approved it (2026-12-23): the big screen holds a one-line head and the dump; the access panel (the prompt
+# printed on the metal, a small screen with its log, TRIES and four lamps) stands in DATA HEALTH's box; and it all plays on
+# the dashboard's own case, with no metal of its own (round 3's A).
 
-OVERSEER_KEYS = {name: f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "denied", "in_place", "accepted",
-                                                                     "words", "answer", "guesses")}
+OVERSEER_KEYS = {name: f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "words", "answer", "guesses",
+                                                                     "miss", "hit")}
+# the keys the first build read and option B retired (their words are in miss and hit now)
+OVERSEER_RETIRED_KEYS = ("denied", "in_place", "accepted")
+JUNK_B = "!@#$%^&*()-_=+[]{}<>~\\;:'\",./?"
+SLOTS_B = [[0, 2, 5], [0, 5, 2], [0, 8, 6], [1, 6, 3], [0, 11, 4], [1, 1, 7], [1, 9, 1], [2, 4, 5], [2, 1, 2], [2, 8, 7], [2, 11, 3]]
 
 
 def overseer_hack() -> dict[str, Any]:
-    """overseer.js's OH and HACK as numbers: the timeline, the dump's base, width, tries and the word slots."""
+    """overseer.js's OH, HACK and LOG as numbers: the timeline, the dump's regions, width, columns, rows, tries and word slots,
+    and the small screen's height."""
     code = strip_js_comments(read("themes/overseer.js"))
     oh = re.search(r"var OH = \{(.*?)\};", code, re.S).group(1)
     timeline = {k: json.loads(v) for k, v in re.findall(r"(\w+): (\[[\d, ]+\]|[\d.]+)", oh)}
     hack = re.search(r"var HACK = \{(.*?)\n  \};", code, re.S).group(1)
     slots = json.loads(re.search(r"slots: (\[\[.*?\]\])", hack, re.S).group(1))
-    numbers = {k: int(v, 0) for k, v in re.findall(r"\b(base|width|tries|rows|shortRows|tallAt|guesses): (0x[0-9A-F]+|\d+)", hack)}
+    numbers = {k: int(v, 0) for k, v in re.findall(r"\b(width|cols|tries|rows|shortRows|tallAt|guesses): (0x[0-9A-F]+|\d+)", hack)}
+    bases = [int(v, 0) for v in re.search(r"bases: \[([^\]]*)\]", hack).group(1).split(",")]
     junk = json.loads('"' + re.search(r'junk: "((?:[^"\\]|\\.)*)"', hack).group(1) + '"')
-    return {"OH": timeline, "slots": slots, "junk": junk, **numbers}
+    log = {k: int(v) for k, v in re.findall(r"(\w+): (\d+)", re.search(r"var LOG = \{(.*?)\};", code).group(1))}
+    return {"OH": timeline, "slots": slots, "junk": junk, "bases": bases, "LOG": log, **numbers}
 
 
 def hack_list_breaks(words: list[str], code: str, guesses: list[str], slots: list[list[int]], width: int, junk: str) -> list[str]:
-    """What breaks the puzzle's rules in a list (the catalog's notes, and overseer.js's listFits at run time)."""
+    """What breaks the puzzle's rules in a list (the catalog's notes, and overseer.js's listFits at run time): a word stands in
+    its slot with a space either side, so a slot's place is 1 or more and its place plus the word's length is under the row's
+    width."""
     found = []
     if len(words) != len(slots) or len(set(words)) != len(words):
         found.append("not eleven distinct words")
     if len({len(word) for word in words}) != 1:
         found.append("words of more than one length")
-    found += [f"{word} runs past its row ({slot[2]} + {len(word)} > {width})" for word, slot in zip(words, slots) if slot[2] + len(word) > width]
+    found += [f"{word} runs past its row ({slot[2]} + {len(word)} + 1 > {width})" for word, slot in zip(words, slots)
+              if slot[2] < 1 or slot[2] + len(word) + 1 > width]
     found += [f"{word} is not letters" for word in words if any(c.isspace() or c.isdigit() or c in junk for c in word)]
     if code not in words or len(guesses) != 3 or any(guess not in words for guess in guesses):
         found.append("the code or a guess is not a word of the list")
@@ -963,22 +976,26 @@ def hack_list_breaks(words: list[str], code: str, guesses: list[str], slots: lis
 
 
 def test_the_overseer_hack_guesses_three_words_and_ends_on_code_accepted() -> None:
-    """#81 (the guide's 7.1; the demo's OH, HACK, inPlace() and P.ov.buildHack): the timeline is OH, the screen on over 200 ms,
-    the header from 200 ms at 3.5 ms a step and 30 ms a line, a row every 12 ms, the guesses at 900, 1200 and 1500 ms typed 20 ms
-    a letter and entered 200 ms in, the hand-over at 2150 ms with a 300 ms fade, and the overlay removed at 2490 ms (the fade's
-    end and 40 ms); a click, Esc, Enter or Space skips to the fade (a resize too: the dump was laid out for the window). The
-    dump is seeded (no Math.random), from 0xC1A0, 12 a row, of 30 symbols, four tries; every word slot's row is under 11 and
-    fits six letters. The words are the catalog's keys, never English in the script: a miss logs denied and in_place filled
-    from inPlace(), the code logs accepted, last, and nothing says ACCESS GRANTED (Night City's). What it plays is
+    """#81 (the guide's 7.1; option B, Chris 2026-12-23): the timeline is OH, as before: the screens on over 200 ms, the head from
+    200 ms at 3.5 ms a step and 30 ms gaps, a row every 12 ms, the guesses at 900, 1200 and 1500 ms typed 20 ms a letter and
+    entered 200 ms in, the hand-over at 2150 ms with a 300 ms fade, the overlay removed at 2490 ms (the fade's end and 40 ms). A
+    click, Esc, Enter or Space skips to the fade; a resize ends it at once (cut). The dump is seeded (no Math.random): three
+    columns, each a region of its own (C1A0, 7E40, 3B10), 16 characters a row at 0x10 a row, of 30 symbols with ~ where | was,
+    so no upright stroke is junk; 20 rows from a 550 px big screen, else 12; four tries, as lamps; every word slot's row is
+    under 12 and its place 1 to 7, so a word of up to eight letters fits with a space either side. The words are the catalog's
+    keys, never English in the script: a miss logs one whole line, miss, its {n} from inPlace(), and puts out a lamp; the code
+    logs hit, last, in the input line's place; nothing says ACCESS GRANTED (Night City's). What it plays is
     test_the_overseer_opening_plays_once_hands_over_and_can_be_skipped."""
     hack = overseer_hack()
     assert hack["OH"] == {"on": 200, "print": 200, "perChar": 3.5, "lineGap": 30, "rowStep": 12, "guess": [900, 1200, 1500], "key": 20,
                           "enter": 200, "handover": 2150, "fade": 300, "removed": 2490}
     assert hack["OH"]["removed"] == hack["OH"]["handover"] + hack["OH"]["fade"] + 40
-    assert (hack["base"], hack["width"], hack["tries"], hack["rows"], hack["shortRows"], hack["tallAt"]) == (0xC1A0, 12, 4, 16, 11, 560)
-    assert hack["junk"] == "!@#$%^&*()-_=+[]{}<>|\\;:'\",./?" and len(set(hack["junk"])) == 30
-    assert hack["slots"] == [[0, 1, 3], [0, 3, 5], [0, 5, 1], [0, 7, 4], [0, 9, 2], [1, 0, 5], [1, 2, 0], [1, 4, 6], [1, 6, 2], [1, 8, 4], [1, 10, 1]]
-    assert all(row < 11 and place + 6 <= 12 for _, row, place in hack["slots"])
+    assert hack["bases"] == [0xC1A0, 0x7E40, 0x3B10]
+    assert (hack["width"], hack["cols"], hack["tries"], hack["rows"], hack["shortRows"], hack["tallAt"]) == (16, 3, 4, 20, 12, 550)
+    assert hack["junk"] == JUNK_B and len(set(hack["junk"])) == 30 and "|" not in hack["junk"]
+    assert hack["slots"] == SLOTS_B and len({tuple(slot[:2]) for slot in SLOTS_B}) == 11
+    assert all(row < hack["shortRows"] and 1 <= place and place + 8 + 1 <= hack["width"] for _, row, place in hack["slots"])
+    assert hack["LOG"] == {"h": 58, "under": 8}
     source = read("themes/overseer.js")
     code = strip_js_comments(source)
     assert "Math.random" not in code and "function hash(n)" in code and "FAILSAFE_MS = OH.removed + 500" in code
@@ -987,13 +1004,18 @@ def test_the_overseer_hack_guesses_three_words_and_ends_on_code_accepted() -> No
     on_key = re.search(r"function onKey\(event\) \{(.*?)\n    \}", code, re.S)
     assert on_key and set(re.findall(r'event\.key === ("[^"]*")', on_key.group(1))) == {'"Escape"', '"Enter"', '" "'}
     for heard in ('ov.addEventListener("click", onSkip);', 'document.addEventListener("keydown", onKey);',
-                  'window.addEventListener("resize", onSkip);'):
+                  'window.addEventListener("resize", cut);', 'window.removeEventListener("resize", cut);',
+                  "safeTimer = window.setTimeout(cut, FAILSAFE_MS);", "bootAbort = cut;"):
         assert heard in code, heard
     for key in OVERSEER_KEYS.values():
         assert f'word("{key}"' in code, key
-    assert re.search(r'word\("page\.overseer\.boot\.in_place", \{ n: inPlace\(g, list\.code\), len: g\.length \}\)', code)
+    for name in OVERSEER_RETIRED_KEYS:
+        assert f"page.overseer.boot.{name}" not in code, name
+    assert 'word("page.overseer.boot.miss", { word: "{word}", n: inPlace(g, list.code) })' in code
+    assert 'word("page.overseer.boot.hit", { word: "{word}" })' in code
     right = re.search(r"if \(right\) \{(.*?)\} else \{(.*?)\n        \}", code, re.S)
-    assert right and "accepted.text" in right.group(1) and "denied.text" in right.group(2) and "count.text" in right.group(2)
+    assert right and "boot.hit" in right.group(1) and "replaceChild(hit, input)" in right.group(1), right
+    assert "boot.miss" in right.group(2) and 'lamps[left].classList.add("gone")' in right.group(2)
     assert "ACCESS GRANTED" not in source.upper() and "page.night_city" not in code
     english = json.loads(read("i18n/en.json"))
     words = {w for key in OVERSEER_KEYS.values() for w in re.findall(r"[A-Z]{3,}", english[key])} - {"CLAUDE", "USAGE", "MONITOR"}
@@ -1004,19 +1026,24 @@ def test_the_overseer_hack_guesses_three_words_and_ends_on_code_accepted() -> No
     said -= {"claude", "usage", "monitor"}
     shown = [s for s in js_strings(code) if not s.startswith("page.") and (" " in s or s != s.lower())]
     found = [(s, w) for s in shown for w in said if re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", s.casefold())]
-    assert {"accepted", "code", "tries", "left"} <= said and not found, found
-    assert english[OVERSEER_KEYS["accepted"]] == "CODE ACCEPTED"
+    assert {"accepted", "code", "tries", "denied", "place"} <= said and not found, found
+    assert english[OVERSEER_KEYS["hit"]] == "{word} · CODE ACCEPTED" and english[OVERSEER_KEYS["tries"]] == "TRIES"
+    assert english[OVERSEER_KEYS["miss"]] == "{word} · DENIED · {n} IN PLACE"
+    for name in OVERSEER_RETIRED_KEYS:
+        assert f"page.overseer.boot.{name}" not in english and f"_note.page.overseer.boot.{name}" not in english, name
     places = [sum(a == b for a, b in zip(guess, english[OVERSEER_KEYS["answer"]])) for guess in english[OVERSEER_KEYS["guesses"]].split()]
-    assert places == [1, 4, 6]                                     # TOKENS 1/6, DIGITS 4/6, LIMITS the code
+    assert places == [1, 4, 6]                                     # TOKENS 1 IN PLACE, DIGITS 4 IN PLACE, LIMITS the code
     css = strip_css_comments(read("themes/overseer.motion.css"))
     assert re.search(r"\.ov-boot\.is-leave \{ animation: ovx-out var\(--ov-fade\) ease both;", css)
     assert re.search(r"\.ov-b-scr \{[^}]*animation: ovx-on var\(--ov-on\) ease-out both;", css)
+    assert re.search(r"\.ov-b-lamp::after \{ animation: ovx-on var\(--ov-on\) ease-out both; \}", css)
     boot = [r for r in CSS["themes/overseer.motion.css"] if r.header in ("@keyframes ovx-on", "@keyframes ovx-out")]
     assert len(boot) == 2 and all(set(re.findall(r"([a-z-]+)\s*:", r.body)) == {"opacity"} for r in boot)
-    # one steady cursor: no animation on it, never hidden; the word in inverse video; colours from tokens only
+    # one steady cursor: no animation on it, never hidden; the picked word boxed, not in inverse video
     cursor = [r for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".ov-cur" in r.header]
     assert cursor and not any(re.search(r"animation|visibility|opacity", r.body) for r in cursor)
-    assert re.search(r"\.ov-h-w\.is-sel \{ background: var\(--text\); color: var\(--bg\); \}", css)
+    picked = [r for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".is-sel" in r.header]
+    assert [r.header for r in picked] == ['html[data-theme="overseer"] .ov-h-w.is-sel::after'], [r.header for r in picked]
 
 
 OVERSEER_THEME = themes.get_theme("overseer")
@@ -1028,34 +1055,48 @@ def overseer_page_css() -> str:
     return "\n".join(read(name) for name in ("themes/overseer.css", "motion.css", "themes/overseer.motion.css"))
 
 
-def ov_hack(variant: str = "pip", small: bool = False) -> dict[str, tuple[list[css_cascade.Node], str | None]]:
-    """The hack's overlay as overseer.js builds it in #screen: {part: (its path from <html>, its pseudo-element)}. The grey metal
-    (.ov-boot) holds the lip (.ov-b-lip), the screen (.ov-b-scr) and the text (.ov-h, .is-small when the screen took the small
-    type). A header line (.ov-h-ln) holds its words as typed spans, the name and the version in .ov-h-tb, the rights line,
-    ACCESS CODE REQUIRED and TRIES LEFT in plain ones, and the four boxes (.ov-h-tries i, a spent one .gone); a dump row
-    (.ov-h-row, .off until it shows) holds its address (.ov-h-a), its junk as text and a word (.ov-h-w, .is-sel while it is
-    guessed); the log (.ov-h-log) holds a line for each entry, CODE ACCEPTED's .ov-h-ok, and the input line (.ov-h-in) with
-    the cursor (.ov-cur, whose block is its ::before)."""
+def ov_hack(variant: str = "pip", small: bool = False, leaving: bool = False) -> dict[str, tuple[list[css_cascade.Node], str | None]]:
+    """The opening as overseer.js builds it in #screen: {part: (its path from <html>, its pseudo-element)}. The overlay
+    (.ov-boot, .is-leave from the hand-over) holds the big screen (.ov-b-lip.ov-b-big: its dark, .ov-b-off, and its screen,
+    .ov-b-scr, with the text, .ov-h, .is-small when it took the small type), the access panel (.ov-b-band) and the covers
+    (.ov-c). The head (.ov-h-hd) holds its words as typed spans, the name and the version in .ov-h-tb, and the rule
+    (.ov-h-rule: its line the ::before, its end tick the ::after); a dump row (.ov-h-row, .off until it shows) holds its address
+    (.ov-h-a), its junk as text and a word (.ov-h-w, .is-sel while it is guessed: its box the ::after). The panel: the prompt
+    printed on the metal (.nm-lbl.ov-b-ask), the small screen (.ov-b-lip.ov-b-log: its collar the ::after; its screen, its log
+    .ov-r with a line for each entry, .ov-r-ln, the code's .ov-r-ok, and the input line, .ov-r-in, with the cursor .ov-cur,
+    whose block is its ::before), and TRIES (.nm-lbl.ov-b-lbl) over four lamps (.os-lamp.ov-b-lamp: the lit lens its ::after,
+    the out lens its ::before; a spent one .gone). A cover: .ov-c-scr on a screen (.ov-c-late on a DATA HEALTH cell), .ov-c-lens
+    on the LINK lamp."""
     node = css_cascade.node
     boot = [css_cascade.Node("html", attrs={"data-theme": "overseer", "data-variant": variant}), node("body"),
-            node("div#screen.nm-screen"), node("div.ov-boot.is-on")]
-    lip = boot + [node("div.ov-b-lip")]
-    screen = lip + [node("div.ov-b-scr")]
+            node("div#screen.nm-screen.ov-wait"), node("div.ov-boot.is-on.is-leave" if leaving else "div.ov-boot.is-on")]
+    big = boot + [node("div.ov-b-lip.ov-b-big")]
+    screen = big + [node("div.ov-b-scr")]
     text = screen + [node("div.ov-h.is-small" if small else "div.ov-h")]
-    line = text + [node("div.ov-h-ln")]
+    head = text + [node("div.ov-h-hd")]
     dump = text + [node("div.ov-h-body")]
     row = dump + [node("div.ov-h-col"), node("div.ov-h-row")]
-    log = dump + [node("div.ov-h-log")]
-    cursor = log + [node("div.ov-h-in"), node("span.ov-cur")]
-    parts = {"metal": boot, "lip": lip, "screen": screen, "text": text, "header line": line,
-             "name": line + [node("span.ov-h-tb"), node("span")], "rights": line + [node("span"), node("span")],
-             "box": line + [node("span.ov-h-tries"), node("i")], "spent box": line + [node("span.ov-h-tries"), node("i.gone")],
-             "dump": dump, "column": dump + [node("div.ov-h-col")], "row": row,
+    band = boot + [node("div.ov-b-band")]
+    lip = band + [node("div.ov-b-lip.ov-b-log")]
+    log = lip + [node("div.ov-b-scr"), node("div.ov-r")]
+    tries = band + [node("div.ov-b-tries")]
+    lamps = tries + [node("div.ov-b-lamps")]
+    cursor = log + [node("div.ov-r-in"), node("span.ov-cur")]
+    parts = {"overlay": boot, "big rim": big, "big dark": big + [node("div.ov-b-off")], "big screen": screen, "text": text,
+             "head": head, "name": head + [node("span.ov-h-tb"), node("span")], "rights": head + [node("span"), node("span")],
+             "rule": head + [node("span.ov-h-rule")], "dump": dump, "column": dump + [node("div.ov-h-col")], "row": row,
              "row not shown": dump + [node("div.ov-h-col"), node("div.ov-h-row.off")], "address": row + [node("span.ov-h-a")],
-             "word": row + [node("span.ov-h-w")], "guessed word": row + [node("span.ov-h-w.is-sel")], "log": log,
-             "log line": log + [node("div")], "accepted": log + [node("div.ov-h-ok")], "input line": log + [node("div.ov-h-in")],
-             "cursor": cursor}
-    return {**{name: (path, None) for name, path in parts.items()}, "cursor's block": (cursor, "::before")}
+             "word": row + [node("span.ov-h-w")], "picked word": row + [node("span.ov-h-w.is-sel")], "band": band,
+             "prompt": band + [node("span.nm-lbl.ov-b-ask")], "small rim": lip, "small screen": lip + [node("div.ov-b-scr")],
+             "log": log, "entry": log + [node("div.ov-r-ln")], "accepted": log + [node("div.ov-r-ln.ov-r-ok")],
+             "input line": log + [node("div.ov-r-in")], "cursor": cursor, "tries": tries,
+             "tries label": tries + [node("span.nm-lbl.ov-b-lbl")], "lamps": lamps, "lamp": lamps + [node("i.os-lamp.ov-b-lamp")],
+             "spent lamp": lamps + [node("i.os-lamp.ov-b-lamp.gone")], "cover": boot + [node("i.ov-c.ov-c-scr")],
+             "late cover": boot + [node("i.ov-c.ov-c-scr.ov-c-late")], "lens cover": boot + [node("i.ov-c.ov-c-lens")]}
+    return {**{name: (path, None) for name, path in parts.items()}, "cursor's block": (cursor, "::before"),
+            "rule's line": (parts["rule"], "::before"), "rule's tick": (parts["rule"], "::after"),
+            "box": (parts["picked word"], "::after"), "collar": (lip, "::after"), "lit lens": (parts["lamp"], "::after"),
+            "out lens": (parts["lamp"], "::before"), "spent lens": (parts["spent lamp"], "::after")}
 
 
 def inherited(sheet: css_cascade.Sheet, path: list[css_cascade.Node], prop: str) -> str | None:
@@ -1068,73 +1109,110 @@ def inherited(sheet: css_cascade.Sheet, path: list[css_cascade.Node], prop: str)
     return None
 
 
+def ov_dashboard(*parts: str, fx_boot: bool = False, waiting: bool = False) -> list[css_cascade.Node]:
+    """A path into the dashboard's case under the opening (index.html and app.js's Overseer header): <html> (data-fx-boot while
+    the curtain is up), #screen (.ov-wait while the opening plays) and .nm-content, then parts."""
+    node = css_cascade.node
+    attrs = {"data-theme": "overseer", "data-variant": "pip", **({"data-fx-boot": "overseer"} if fx_boot else {})}
+    return [css_cascade.Node("html", attrs=attrs), node("body"),
+            node("div#screen.nm-screen.ov-wait" if waiting else "div#screen.nm-screen"), node("div.nm-content")] + [node(p) for p in parts]
+
+
 def test_the_overseer_hack_wears_the_guides_colours_in_every_colour() -> None:
-    """#81 (the guide's 7.1, "Colour"): by token only, the same in all five colours. Asked of the page's sheets on the overlay
-    as overseer.js builds it, with each colour's tokens on the root: the metal is frame with its 1 px bevel, frame_hi above and
-    left and frame_lo below and right (overseer.json's chrome, overseer.css's greys); the lip is bezel; the screen is the
-    variant's plateau; the name and the version are text_bright; the rights line, ACCESS CODE REQUIRED, TRIES LEFT and the
-    boxes text; the addresses text_dim; the junk and the hidden words text; the word being guessed inverse video, a text ground
-    with bg letters; the log, the input line and the cursor text; CODE ACCEPTED text_bright. No rule of the hack is a colour's
-    own. Pip's addresses tell text_dim from text (in the other four the two are one, the guide's 2.3). #81's review: no test
-    held the table, so the metal in bezel with no bevel, the lip in frame, the name and the version, the addresses or CODE
-    ACCEPTED in the wrong token, and the cursor in text_bright all passed."""
+    """#81 (the guide's 7.1, "Colour"; option B on the dashboard's case): by token only, the same in all five colours, asked of
+    the page's sheets on the opening as overseer.js builds it, with each colour's tokens on the root. The overlay draws no metal:
+    no background and no shadow of its own, and the big screen's rim is clear (the case's own collar is under it). The big
+    screen's glass is the main screen's (its plateau, by the main screen's own rule), on a dark of bezel; the small screen's is
+    the variant's plateau in every screen's texture, in a collar of the case's own (the --os-access part) over the case's hollow
+    (inside). The name and the version are text_bright; the rights, the dump, the log and the input line text; the rule and its
+    tick border_dim; the addresses text_dim; CODE ACCEPTED's line text_bright; the cursor text. The picked word stays text and
+    its box is text, not the accent (Chris, 2026-12-23: as the chosen sub-tab's marks, so Rocket and Tesla, whose accent is not
+    their text, box it in text too). The prompt and TRIES are the case's print (.nm-lbl's ink). A lamp is the case's lamp: its
+    ring the frame's lamp picture, its lit lens ok, whatever the reading (the try lamps are the one exception to the lamp-colour
+    rule: they count tries, not the link), its out lens led_off with a bezel edge. The covers are bezel, the LINK lamp's out lens
+    led_off with a bezel edge. No rule of the opening is a colour's own."""
     chrome = OVERSEER_THEME.extras["chrome"]
     hack = [r.header for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".ov-" in r.header]
     assert hack and not [header for header in hack if "data-variant" in header]
     css = overseer_page_css()
-    roles = {"name": "--text-bright", "rights": "--text", "header line": "--text", "row": "--text", "address": "--text-dim",
-             "word": "--text", "log line": "--text", "input line": "--text", "accepted": "--text-bright"}
+    roles = {"name": "--text-bright", "rights": "--text", "head": "--text", "row": "--text", "address": "--text-dim",
+             "word": "--text", "picked word": "--text", "entry": "--text", "input line": "--text", "accepted": "--text-bright"}
     assert [v.id for v in OVERSEER_THEME.variants] == ["pip", "boy", "rocket", "hotrod", "tesla"]
     for variant in OVERSEER_THEME.variants:
         tokens = themes.css_variables(OVERSEER_THEME, variant)
         sheet = css_cascade.Sheet(css, tokens, 1184, 741)
-        part = {name: path for name, (path, _) in ov_hack(variant.id).items()}
-        assert sheet.value(part["metal"], "background") == chrome["frame"], variant.id
-        assert sheet.value(part["metal"], "box-shadow") == f"inset 1px 1px 0 {chrome['frame_hi']}, inset -1px -1px 0 {chrome['frame_lo']}"
-        assert sheet.value(part["lip"], "background") == chrome["bezel"], variant.id
-        assert sheet.value(part["screen"], "--ov-plateau") == tokens["--screen-plateau"], variant.id
-        assert sheet.value(part["screen"], "background").endswith(" padding-box, " + tokens["--screen-plateau"]), variant.id
+        part = ov_hack(variant.id)
+
+        def val(name: str, prop: str) -> str | None:
+            return sheet.value(part[name][0], prop, part[name][1])
+
+        assert val("overlay", "background") is None and val("overlay", "box-shadow") is None, variant.id
+        assert val("big rim", "background") is None and val("big rim", "border-color") == "transparent", variant.id
+        assert val("big dark", "background") == chrome["bezel"], variant.id
+        main = ov_dashboard("div.nm-app")
+        big = part["big screen"][0]
+        assert sheet.declared(big, len(big) - 1)["background"] == sheet.declared(main, len(main) - 1)["background"], variant.id
+        assert val("big screen", "background") == sheet.value(main, "background"), variant.id      # the main screen's own rule
+        assert val("big screen", "background").endswith(" padding-box, " + tokens["--screen-plateau"]), variant.id
+        assert val("small screen", "--ov-plateau") == tokens["--screen-plateau"] and val("small screen", "--ov-p") == "2", variant.id
+        assert val("small rim", "background") == f"{chrome['inside']} padding-box", variant.id
+        assert val("collar", "background") == 'url("/static/themes/overseer/parts/access.webp") 0 0 / 380px 82px no-repeat'
         for name, role in roles.items():
-            assert inherited(sheet, part[name], "color") == tokens[role], (variant.id, name, role)
-        assert sheet.value(part["box"], "background") == tokens["--text"], variant.id
-        guessed = (sheet.value(part["guessed word"], "background"), sheet.value(part["guessed word"], "color"))
-        assert guessed == (tokens["--text"], tokens["--bg"]), (variant.id, guessed)
-        assert sheet.value(part["cursor"], "background", "::before") == tokens["--text"], variant.id
+            assert inherited(sheet, part[name][0], "color") == tokens[role], (variant.id, name, role)
+        assert val("rule's line", "background") == val("rule's tick", "background") == tokens["--border-dim"], variant.id
+        assert (val("box", "border-width"), val("box", "border-style"), val("box", "border-color")) == ("2px", "solid", tokens["--text"])
+        assert val("picked word", "background") is None, variant.id                       # no inverse video
+        assert val("cursor's block", "background") == tokens["--text"], variant.id
+        ink = inherited(sheet, ov_dashboard("header.nm-bar", "div.nm-bar-r", "span.nm-lbl"), "color")
+        assert ink and inherited(sheet, part["prompt"][0], "color") == inherited(sheet, part["tries label"][0], "color") == ink
+        lamp = ov_dashboard("header.nm-bar", "div.nm-bar-r", "span.nm-uplink", "i.nm-alive")
+        ring = 'url("/static/themes/overseer/parts/lamp.webp") 0 0 / 24px 24px no-repeat'
+        assert val("lamp", "background") == sheet.value(lamp, "background") == ring, variant.id
+        assert val("lit lens", "background") == val("spent lens", "background") == tokens["--ok"], variant.id
+        assert val("spent lens", "visibility") == "hidden" and val("lit lens", "visibility") is None, variant.id
+        assert (val("out lens", "background"), val("out lens", "border-color")) == (chrome["led_off"], chrome["bezel"]), variant.id
+        assert val("cover", "background") == val("late cover", "background") == chrome["bezel"], variant.id
+        assert (val("lens cover", "background"), val("lens cover", "border-color")) == (chrome["led_off"], chrome["bezel"]), variant.id
     pip = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
-    assert pip["--text-dim"] != pip["--text"] != pip["--text-bright"] and chrome["frame"] != chrome["bezel"]
+    assert pip["--text-dim"] != pip["--text"] != pip["--text-bright"] and chrome["led_off"] != chrome["bezel"]
+    for variant in ("rocket", "tesla"):                    # the accent is not the text: the box is drawn in text, not the accent
+        tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant(variant))
+        assert tokens["--accent"] != tokens["--text"], variant
 
 
-def test_the_overseer_hacks_screen_is_laid_out_as_the_guide_draws_it() -> None:
-    """#81 (the guide's 7.1, "Layout"; 4.2 and 4.7), asked of the page's sheets on the overlay as overseer.js builds it: the metal
-    covers the window (inset 0) with its 26 px corners; the lip is 3 px with 17 px outer corners, the screen 3 px in with 14 px
-    corners (overseer.js places the lip in px where the big screen is measured: the node test of the measured place holds
-    that); the screen wears every screen's texture (overseer.css's T3 rule, as a gauge's) with the dashboard's scan pitch,
-    overseer.json's 8 px. The text is Azeret Mono 500, tracked .02em, never cased, and nothing wraps: 16 px on 24 px
-    lines inset 14 and 18 px, and 12 px on 17 px lines inset 10 and 12 px in a window 900 px wide or less and on a screen too
-    short for the big type (.is-small). Every header line, dump row and log line is one line high and never shrinks; the two
-    columns and the log stand 2.5ch apart, the log takes the rest of the width and is aligned to the bottom, so only it moves.
-    Nothing reflows: a line or a row is laid out at the start and shown in place (.off hides it), a spent box is hidden, not
-    taken out (the four .62em x 1em, .5em apart), and the cursor takes no width (its .6em x 1em block is its ::before). #81's
-    review: only captures proved these, so 20 px lines, insets of 24 and 28 px, tracking of .2em, weight 700, a scan pitch of
-    3, an untextured screen, boxes 1.2em wide, a spent box taken out, a cursor that takes width and a top-aligned log all
-    passed. The node world's text box (overseerWorld) is sized by these numbers."""
+def test_the_overseer_hacks_screens_are_laid_out_as_the_guide_draws_them() -> None:
+    """#81 (the guide's 7.1, "Layout"; option B on the dashboard's case), asked of the page's sheets on the opening as overseer.js
+    builds it. The overlay covers the window (inset 0) and draws no metal (no corners, no background, no shadow). A screen's box
+    is its rim's outer box, a clear 3 px rim with 9 px corners, as the case's screens are, and the screen fills its padding box:
+    the big one with the main screen's 14 px corners (overseer.js places its rim on the main screen's box: the node tests hold
+    the place), over a dark of its own; the small one with 6 px corners. The big screen's text is Azeret Mono 500, tracked
+    .02em, never cased, nothing wrapping: 16 px on 24 px lines inset 14 and 18 px; 12 px on 17 px lines inset 10 and 12 px in a
+    window 900 px wide or less and on a screen too short for the big type (.is-small); the head and every row one line high; the
+    head's rule takes the rest of the line, its line 1 px, its end tick 3 x 7 px; the three columns spread at least 3ch apart,
+    within 108ch, half a line under the head. The picked word's box stands round its capitals, 4 px out each side, 2 px wide,
+    and takes no width. The panel is one row in its box, on the small screen's middle line: the prompt in a 112 px column with
+    its words wrapping and 10 px after it; the small screen 360 x 58 with its rim, its collar laid 12 px over and under it and
+    10 px out at its sides (the 380 x 82 part: the ::after stands 15 and 13 px outside the rim's padding box); its log 12 px on
+    14 px lines inset 5 and 10 px, aligned to the bottom; 16 px, then TRIES 4 px over four 24 px lamps 2 px apart, a spent
+    lamp's lit lens hidden, not taken out, its out lens 9 px across where the lit one was. The cursor takes no width (its .6em x
+    1em block is its ::before). So the panel ends 600 px from its left: 622 px into the page."""
     tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
     css = overseer_page_css()
     sheets = {size: css_cascade.Sheet(css, tokens, *size) for size in ((1184, 741), (901, 741), (900, 741), (704, 441))}
     wide = sheets[(1184, 741)]
-    part = ov_hack()
 
     def own(sheet: css_cascade.Sheet, name: str, *props: str, small: bool = False) -> tuple[str | None, ...]:
         path, pseudo = ov_hack(small=small)[name]
         return tuple(sheet.value(path, prop, pseudo) for prop in props)
 
-    assert own(wide, "metal", "position", "inset", "border-radius", "overflow") == ("absolute", "0", "26px", "hidden")
-    assert own(wide, "lip", "position", "padding", "border-radius") == ("absolute", "3px", "17px")
-    assert own(wide, "screen", "position", "inset", "border-radius") == ("absolute", "3px", "14px")
-    gauge = part["metal"][0][:3] + [css_cascade.node("div.nm-content"), css_cascade.node("header.nm-bar"), css_cascade.node("b.nm-gauge")]
-    texture = wide.declared(part["screen"][0], len(part["screen"][0]) - 1).get("background")
-    assert texture and texture == wide.declared(gauge, len(gauge) - 1).get("background") and "var(--ov-p, 2)" in texture
-    assert wide.value(part["screen"][0], "--ov-p") == str(OVERSEER_THEME.extras["screen_texture"]["scan_pitch"]["dashboard"]) == "8"
+    assert own(wide, "overlay", "position", "inset", "overflow", "border-radius", "background", "box-shadow") == (
+        "absolute", "0", "hidden", None, None, None)
+    for rim in ("big rim", "small rim"):
+        assert own(wide, rim, "border-width", "border-style", "border-color", "border-radius") == ("3px", "solid", "transparent", "9px"), rim
+    assert own(wide, "big rim", "position", "padding") == ("absolute", None)
+    assert own(wide, "big screen", "position", "inset", "border-radius") == ("absolute", "0", "14px")
+    assert own(wide, "big dark", "position", "inset", "border-radius") == ("absolute", "0", "14px")
+    assert own(wide, "small screen", "position", "inset", "border-radius") == ("absolute", "0", "6px")
     big, little = ("500 16px/24px", "14px 18px", "24px"), ("500 12px/17px", "10px 12px", "17px")
     for size, small, want in (((1184, 741), False, big), ((901, 741), False, big), ((900, 741), False, little),
                               ((704, 441), False, little), ((1184, 741), True, little)):
@@ -1143,64 +1221,240 @@ def test_the_overseer_hacks_screen_is_laid_out_as_the_guide_draws_it() -> None:
         assert font.startswith(want[0] + ' "Azeret Mono"') and inset == want[1], (size, small, font, inset)
         assert own(sheet, "text", "letter-spacing", "text-transform", "white-space", "overflow", "position", small=small) == (
             ".02em", "none", "pre", "hidden", "absolute"), (size, small)
-        for name in ("header line", "row", "log line", "input line"):
+        for name in ("head", "row"):
             assert own(sheet, name, "height", "flex", small=small) == (want[2], "none"), (size, small, name)
     hidden = own(wide, "row not shown", "visibility", "display")
     assert hidden[0] == "hidden" and hidden[1] != "none", hidden
-    assert own(wide, "dump", "display", "gap") == ("flex", "2.5ch")
+    assert own(wide, "head", "display", "align-items") == ("flex", "center")
+    assert own(wide, "rule", "flex", "min-width", "overflow") == ("1 1 0", "0", "hidden")
+    assert own(wide, "rule's line", "content", "height", "flex", "margin-left") == ('""', "1px", "1 0 8px", "1ch")
+    assert own(wide, "rule's tick", "content", "width", "height", "flex") == ('""', "3px", "7px", "none")
+    assert own(wide, "dump", "display", "justify-content", "gap", "max-width", "margin-top") == (
+        "flex", "space-between", "3ch", "108ch", "calc(24px / 2)")
     assert own(wide, "column", "display", "flex-direction") == ("flex", "column")
-    assert own(wide, "log", "display", "flex-direction", "flex", "min-width", "justify-content", "overflow") == (
-        "flex", "column", "1", "0", "flex-end", "hidden")
-    assert own(wide, "box", "display", "width", "height", "margin-left") == ("inline-block", ".62em", "1em", ".5em")
-    assert own(wide, "spent box", "display", "visibility", "width") == ("inline-block", "hidden", ".62em")
+    assert own(wide, "word", "position") == ("relative",)
+    assert own(wide, "box", "content", "position", "left", "right", "top", "height", "border-width") == (
+        '""', "absolute", "-4px", "-4px", "calc(.239em - 4px)", "calc(.698em + 8px)", "2px")
+    assert own(wide, "band", "position", "display", "align-items") == ("absolute", "flex", "center")
+    assert own(wide, "prompt", "flex", "width", "margin", "white-space") == ("none", "112px", "0 10px 0 0", "normal")
+    assert own(wide, "small rim", "position", "flex", "width", "height") == ("relative", "none", "360px", "58px")
+    assert own(wide, "collar", "content", "position", "inset", "z-index") == ('""', "absolute", "-15px -13px", "1")
+    assert own(wide, "log", "position", "inset", "display", "flex-direction", "justify-content", "overflow", "white-space") == (
+        "absolute", "5px 10px", "flex", "column", "flex-end", "hidden", "pre")
+    assert own(wide, "log", "font")[0].startswith('500 12px/14px "Azeret Mono"')
+    for name in ("entry", "accepted", "input line"):
+        assert own(wide, name, "height", "flex") == ("14px", "none"), name
+    assert own(wide, "tries", "flex", "margin-left", "display", "flex-direction") == ("none", "16px", "flex", "column")
+    assert own(wide, "tries label", "margin") == ("0 0 4px",)
+    assert own(wide, "lamps", "display", "gap") == ("flex", "2px")
+    assert own(wide, "lamp", "width", "height", "margin", "display") == ("24px", "24px", "0", "block")
+    assert own(wide, "spent lamp", "display", "visibility", "width") == ("block", None, "24px")
+    assert own(wide, "out lens", "content", "position", "inset", "border-width", "border-radius") == ('""', "absolute", "7.5px", "1px", "50%")
+    assert own(wide, "lit lens", "inset", "border-radius") == ("7.5px", "50%")
     assert own(wide, "cursor", "display", "position", "width") == ("inline-block", "relative", "0")
     assert own(wide, "cursor's block", "content", "position", "left", "top", "width", "height") == (
         '""', "absolute", "0", "0", ".6em", "1em")
+    # the panel's widths, end to end: the prompt's column and its gap, the small screen, the gap, the four lamps 2 px apart
+    widths = [112 + 10, 360, 16, 4 * 24 + 3 * 2]
+    assert sum(widths) == 600 and 22 + sum(widths) == 622
+
+
+# The opening's rules (the motion sheet's .ov-* rules but the header needles' .ov-g-*, and the curtain's and the waiting
+# group's), and the motions they may have
+OV_OPENING_RULE = re.compile(r"\.ov-(?!g-)|data-fx-boot=\"overseer\"|#screen\.ov-wait")
+
+
+def ov_opening_rules() -> list[Any]:
+    return [r for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and OV_OPENING_RULE.search(r.header)]
+
+
+def test_the_overseer_opening_draws_no_metal_and_moves_nothing_on_it() -> None:
+    """#81 (option B on the dashboard's case; Chris: "lighting up metal parts" is out, lights are set into the metal): the overlay
+    draws no metal of its own (no background, no frame greys, none of the case's classes: the case under it is the dashboard's),
+    and the only motions of the opening are the screens' and the lit lenses' power-on (ovx-on, opacity) and the overlay's own
+    fade at the hand-over (ovx-out): no rule of the opening, the curtain's and the waiting group's among them, puts a filter, a
+    shadow, a text shadow, a transition or another animation on anything, so the metal, the print, the collar, the rings and
+    the knob never change while it plays. The case's parts are the frame's variables (the collar --os-access): the motion sheet
+    names no file."""
+    rules = ov_opening_rules()
+    assert len(rules) > 30
+    moving = {(r.header, prop, " ".join(value.split())) for r in rules for prop, value in declarations(r.body)
+              if prop.startswith(("animation", "transition", "filter", "box-shadow", "text-shadow", "backdrop-filter"))}
+    assert moving == {('html[data-theme="overseer"] .ov-boot.is-leave', "animation", "ovx-out var(--ov-fade) ease both"),
+                      ('html[data-theme="overseer"] .ov-b-scr', "animation", "ovx-on var(--ov-on) ease-out both"),
+                      ('html[data-theme="overseer"] .ov-b-lamp::after', "animation", "ovx-on var(--ov-on) ease-out both")}, moving
+    overlay = [r for r in rules if r.header == 'html[data-theme="overseer"] .ov-boot']
+    assert len(overlay) == 1 and not re.search(r"background|box-shadow|border", overlay[0].body), overlay
+    sheet = strip_css_comments(read("themes/overseer.motion.css"))
+    assert not re.search(r"--ov-frame|url\(", sheet) and "var(--os-access)" in sheet
+    code = strip_js_comments(read("themes/overseer.js"))
+    assert not re.search(r"os-(?:case|main|plate)|nm-screen", " ".join(js_strings(code)))
+    named = re.findall(r'--os-access: url\("/static/themes/overseer/parts/([\w-]+\.webp)"\);', read("themes/overseer.css"))
+    assert named == ["access.webp"]
+
+
+def test_the_overseer_curtain_is_the_dark_console_and_a_failed_sheet_keeps_the_shared_one() -> None:
+    """#81 (round 3's A, Chris 2026-12-23: the curtain before the opening is the same dark console in CSS): while the opening is
+    due and overseer.js has not taken over (html[data-fx-boot="overseer"]), the page shows its case, not motion.css's empty
+    window: the case's parts in place (the header, the main screen's collar, the knob and the keys), the page and the readings
+    not drawn (the tab row, the page, the gauges' faces, LINK's words), DATA HEALTH waiting for the access panel, every screen
+    dark (bezel, its words clear) and the LINK lamp's lens out (led_off, a bezel edge): so the opening's first frame adds only
+    the panel. Where the panel will reach the knob group (a page narrower than 1175 px), the knob group waits too. Only with
+    overseer.css in: its --ov-curtain lets the case show, and a page whose sheet failed (#82's rescue puts Nostromo's sheet in
+    its place) keeps the shared curtain, which hides the whole page. Without the boot due, none of it holds."""
+    tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
+    chrome = OVERSEER_THEME.extras["chrome"]
+    full = css_cascade.Sheet(overseer_page_css(), tokens, 1184, 741)
+    lost = css_cascade.Sheet(read("motion.css") + "\n" + read("themes/overseer.motion.css"), tokens, 1184, 741)
+    for due in (True, False):
+        content = ov_dashboard(fx_boot=due)
+        assert full.value(content, "visibility") == ("visible" if due else None), due
+        assert lost.value(content, "visibility") == ("hidden" if due else None), due     # the shared curtain: the whole page
+        for hidden in (["div.nm-app", "nav.nm-nav", "ol.nm-menu"], ["div.nm-app", "main.nm-main"], ["div.nm-app", "nav.nm-nav", "div.nm-health"],
+                       ["header.nm-bar", "div.nm-gap", "span", "b.nm-gauge", "svg"],
+                       ["header.nm-bar", "div.nm-bar-r", "span.nm-uplink", "span#uplink-text"]):
+            assert full.value(ov_dashboard(*hidden, fx_boot=due), "visibility") == ("hidden" if due else None), (due, hidden)
+        for screen in (["div.nm-app"], ["header.nm-bar", "div.nm-gap", "span", "b.nm-gauge"],
+                       ["header.nm-bar", "div.nm-bar-r", "span.nm-uplink"], ["header.nm-bar", "div.nm-bar-r", "span#data-age"]):
+            path = ov_dashboard(*screen, fx_boot=due)
+            got = (full.value(path, "background"), full.value(path, "color"))
+            assert (got == (f"{chrome['bezel']} padding-box", "transparent")) is due, (due, screen, got)
+        lens = ov_dashboard("header.nm-bar", "div.nm-bar-r", "span.nm-uplink", "i.nm-alive", fx_boot=due)
+        got = (full.value(lens, "background", "::after"), full.value(lens, "border-color", "::after"))
+        assert (got == (chrome["led_off"], chrome["bezel"])) is due, (due, got)
+        for metal in (["header.nm-bar"], ["header.nm-bar", "div.nm-brand"], ["div.nm-app", "nav.nm-nav", "div.nm-phos"]):
+            assert full.value(ov_dashboard(*metal, fx_boot=due), "visibility") is None, (due, metal)
+    for collar in ("::before", "::after"):                         # the main screen's collar is the case's, curtain or not
+        assert full.value(ov_dashboard("div.nm-app", fx_boot=True), "background", collar) == \
+            full.value(ov_dashboard("div.nm-app"), "background", collar) is not None, collar
+    assert re.search(r"--ov-curtain: visible;", read("themes/overseer.css"))
+
+
+# The knob group and the panel: the panel's last lamp ends 622 px into the page (22 + 600); the knob group (.nm-phos) starts
+# 553 px before the page's right end (its 534 px, 3 px into the main screen's rim, and the case's 19 px side). They meet below
+# 1175 px.
+KNOB_REACH = 1175
+
+
+def test_the_knob_group_waits_under_the_access_panel_wherever_the_panel_reaches_it() -> None:
+    """#81 (round 3's A; the critic's fix, 2026-12-23): while the opening plays (#screen.ov-wait) DATA HEALTH waits under the
+    access panel at every width, and the knob, ACCENT and the colour keys (.nm-phos) wait too wherever the panel reaches them:
+    a page narrower than 1175 px (the panel ends 622 px in, the knob group starts 553 px before the right end), not only at
+    1000 px or less, where DATA HEALTH is not shown. The curtain holds the same rule at the same widths, so the opening's first
+    frame never takes the knob group away (before, the curtain showed it from 1001 to 1174 px and the first frame hid it). The
+    numbers are the sheets': the panel's widths (the motion sheet), the knob group's width and place (overseer.css's .nm-phos)
+    and the case's side. Out of the opening (no ov-wait, no curtain) nothing waits."""
+    tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
+    css = overseer_page_css()
+    sheet = css_cascade.Sheet(css, tokens, 1184, 741)
+    part = ov_hack()
+    px = lambda name, prop: float(sheet.value(part[name][0], prop, part[name][1])[:-2])        # noqa: E731
+    lamp = px("lamp", "width")
+    panel = px("prompt", "width") + float(sheet.value(part["prompt"][0], "margin").split()[1][:-2]) + px("small rim", "width") + \
+        px("tries", "margin-left") + 4 * lamp + 3 * px("lamps", "gap")
+    side = float(sheet.value(ov_dashboard(), "padding").split()[1][:-2]) + \
+        float(sheet.value(ov_dashboard("div.nm-app"), "border-width")[:-2])     # the case's side and the rim: the panel's left
+    phos = ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-phos")
+    knob = side + float(sheet.value(phos, "right")[:-2]) + float(sheet.value(phos, "width")[:-2])    # its left, from the right end
+    assert (side, panel, knob) == (22, 600, 553) and side + panel + knob == KNOB_REACH
+    queries = {r.ancestors for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".nm-phos" in r.header}
+    assert queries == {("@media (max-width: 1174.98px)",)}, queries
+    for width in (704, 1000, 1001, 1100, 1174, KNOB_REACH, 1184, 1440):
+        here = css_cascade.Sheet(css, tokens, width, 741)
+        for due, waiting in ((True, False), (False, True)):
+            keys = here.value(ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-phos", fx_boot=due, waiting=waiting), "visibility")
+            health = here.value(ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-health", fx_boot=due, waiting=waiting), "visibility")
+            assert keys == ("hidden" if width < KNOB_REACH else None), (width, due, waiting, keys)
+            assert health == "hidden", (width, due, waiting, health)
+        assert here.value(ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-phos"), "visibility") is None, width
+        assert here.value(ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-health"), "visibility") is None, width
+
+
+def test_the_overseer_hand_over_gives_data_health_back_in_one_step() -> None:
+    """#81 (round 3's A): at 2150 ms, in the frame the overlay takes is-leave, the access panel goes in one step (no fade: it is
+    hidden, not faded), with the big screen's dark under its opaque screen, and DATA HEALTH is back in its place (overseer.js
+    takes ov-wait off #screen in the same frame: the node test holds it), its cells under covers that show from then and fade
+    with the overlay; the other covers and the big screen fade with it. Before the hand-over the cells' covers are not drawn
+    (the panel stands there). Nothing of the panel animates out."""
+    tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
+    sheet = css_cascade.Sheet(overseer_page_css(), tokens, 1184, 741)
+    for leaving in (False, True):
+        part = ov_hack(leaving=leaving)
+        for name in ("band", "big dark"):
+            assert sheet.value(part[name][0], "visibility") == ("hidden" if leaving else None), (leaving, name)
+        assert sheet.value(part["late cover"][0], "visibility") == (None if leaving else "hidden"), leaving
+        for name in ("cover", "lens cover", "big screen", "big rim"):
+            assert sheet.value(part[name][0], "visibility") is None, (leaving, name)
+        overlay = part["overlay"][0]
+        assert sheet.declared(overlay, len(overlay) - 1).get("animation") == ("ovx-out var(--ov-fade) ease both" if leaving else None)
+        for name in ("band", "prompt", "small rim", "lamp", "tries label"):
+            assert sheet.value(part[name][0], "animation") is None and sheet.value(part[name][0], "transition") is None, name
 
 
 @ui_only
 def test_the_overseer_opening_plays_once_hands_over_and_can_be_skipped(engine: dict[str, Any]) -> None:
-    """#81, on the small page with motion.js and overseer.js and the catalog's words, the clock moved a frame at a time: the
-    overlay is up at once (aria-hidden, the curtain gone, the entrance parked), the screen in the mockup grid's place (the page
-    has no layout here) with 16 rows; the header types from 200 ms, 3.5 ms a letter, and is printed by 604 ms, the rows show from 646 ms and all 16 by 826 ms, the
-    input line at 838 ms; TOKENS turns inverse at 900 ms, logs DENIED and 1/6 IN PLACE at 1100 ms and spends a box; DIGITS
-    4/6 at 1400; LIMITS logs CODE ACCEPTED, last, at 1700 and spends none; the hand-over at 2150 sets the flag and starts the
-    fade, and the overlay is gone by 2500. A variant change does not play it again. A click, Esc, Enter, Space or a resize
-    during the first guess goes to the fade at once (the print stops), the overlay gone 340 ms later; another key does
-    nothing. Reduce motion coming on mid-play, or during the fade, and a theme change take the overlay away at once and set
-    the flag; under reduced motion none plays and the flag is set; once seen, none plays."""
+    """#81 (option B on the dashboard's case), on the small page with motion.js and overseer.js and the catalog's words, the
+    clock moved a frame at a time. The overlay is up at once (aria-hidden, the curtain gone, the entrance parked) and holds the
+    big screen and the access panel and nothing else (no metal; the page has no layout here, so no covers, and the mockup
+    grid's place): the big screen's rim over its dark and its screen, which sets no height of its own (the main screen's rule
+    draws its glass and its fade); the panel 3 px in and 8 px under the big screen, 58 px tall: the prompt, the small screen
+    (52 px of glass inside its rim) and TRIES over four lamps, each the case's lamp. 20 rows in three columns from C1A0, 7E40
+    and 3B10, 16 characters a row, each word in its slot with a space either side, the only letters in the dump. The head
+    types from 200 ms, 3.5 ms a step (a letter, the version), its rule at 378.5 ms; the rows show from 420.5 ms and all 20 by
+    648.5, the input line at 678.5. TOKENS is picked at 900 ms, logs its one line (DENIED, 1 IN PLACE) at 1100 and the
+    rightmost lit lamp goes out; DIGITS 4 at 1400; LIMITS logs CODE ACCEPTED at 1700 in the input line's place, last, and puts
+    none out. Nothing changes from then to 2149 ms; at 2150 the hand-over sets the flag and starts the fade, and the page
+    enters under it; the overlay is gone by 2500. A variant change does not play it again. A click, Esc, Enter or Space during
+    the first guess goes to the fade at once (the print stops where it is), the overlay gone 340 ms later; a resize takes it
+    away at once, with no fade (the covers, the big screen and the panel were measured in the old layout); another key does
+    nothing. Reduce motion coming on mid-play or during the fade, and a theme change, take the overlay away at once and set the
+    flag; under reduced motion none plays and the flag is set; once seen, none plays."""
     b = engine["overseerBoot"]
     built = b["built"]
+    english = json.loads(read("i18n/en.json"))
     assert built["up"] and built["on"] and built["hidden"] == "true" and built["active"] is True
     assert built["curtainBefore"] == "overseer" and built["curtain"] is None and built["flag"] is None
-    assert built["times"] == ["200ms", "300ms"] and built["lip"] == ["18.00px", "84.00px", "1148.00px", "579.00px"] and built["screenH"] == "573"
-    assert built["rows"] == 16 and built["addresses"] == ["0xC1A0 ", "0xC254 ", "0xC260 ", "0xC314 "]   # the guide's columns at 16 rows
-    english = json.loads(read("i18n/en.json"))
-    assert built["words"] == english[OVERSEER_KEYS["words"]].split(" ")
-    assert all(len(row) == 12 for row in built["dump"]) and built["dump"][1] == "!.{TOKENS&]="     # left column, row 1, place 3
-    assert not re.search(r"[A-Za-z0-9]", re.sub("|".join(built["words"]), "", "".join(built["dump"])))
+    assert built["times"] == ["200ms", "300ms"] and built["overlay"] == "ov-boot is-on"
+    assert built["parts"] == ["ov-b-lip ov-b-big", "ov-b-band"], built["parts"]
+    assert built["big"] == ["18.00px", "84.00px", "1148.00px", "579.00px"] and built["bigParts"] == ["ov-b-off", "ov-b-scr"]
+    assert built["bigH"] is None
+    assert built["band"] == ["21.00px", "671.00px", "1145.00px", "58.00px"], built["band"]
+    assert built["panel"] == ["nm-lbl ov-b-ask", "ov-b-lip ov-b-log", "ov-b-tries"] and built["smallH"] == "52"
+    assert built["labels"] == [english[OVERSEER_KEYS["code"]], english[OVERSEER_KEYS["tries"]]]
+    assert built["lampClasses"] == ["os-lamp ov-b-lamp"] * 4 and built["lamps"] == 4
+    assert built["rows"] == 20 and built["addresses"] == ["C1A0  ", "C2D0  ", "7E40  ", "7F70  ", "3B10  ", "3C40  "]
+    listed = english[OVERSEER_KEYS["words"]].split(" ")
+    assert sorted(built["words"]) == sorted(listed) and built["slotted"] == dict(zip(listed, SLOTS_B)), built["slotted"]
+    assert len(built["dump"]) == 60 and all(len(row) == 16 for row in built["dump"])
+    junk = re.sub("|".join(f" {w} " for w in listed), "", "".join(built["dump"]))
+    assert set(junk) <= set(JUNK_B) and "|" not in "".join(built["dump"])
     at = b["at"]
     name = english[OVERSEER_KEYS["name"]].replace("{version}", "2.4.0") + " \u00b7 " + english[OVERSEER_KEYS["rights"]]
-    assert at["199"]["printed"][0] == "" and at["212"]["printed"][0] == "CLA"      # 203.5, 207 and 210.5 ms
-    assert at["604"]["printed"] == [name, english[OVERSEER_KEYS["code"]], "", english[OVERSEER_KEYS["tries"]], ""]
-    assert [at[t]["shown"] for t in ("634", "646", "826")] == [0, 1, 16]
-    assert at["826"]["log"] == [[">", "ov-h-in off", None]] and at["838"]["log"] == [[">", "ov-h-in", None]]
-    assert at["900"]["sel"] == ["TOKENS"] and at["1000"]["log"][-1][0] == ">TOKEN"
-    assert [line[0] for line in at["1101"]["log"]] == [">TOKENS", ">DENIED", ">1/6 IN PLACE", ">"] and at["1101"]["boxes"] == 3
-    assert at["1101"]["sel"] == [] and at["1195"]["boxes"] == 3
-    assert [line[0] for line in at["1401"]["log"][3:]] == [">DIGITS", ">DENIED", ">4/6 IN PLACE", ">"] and at["1401"]["boxes"] == 2
-    assert at["1612"]["sel"] == ["LIMITS"] and at["1612"]["log"][-1][0] == ">LIMIT"
-    assert at["1701"]["log"][-3:] == [[">LIMITS", "", None], [">CODE ACCEPTED", "ov-h-ok", None], [">", "ov-h-in", None]]
-    assert at["1701"]["boxes"] == 2 and at["2140"] == dict(at["1701"], printed=at["2140"]["printed"])
-    assert at["2140"]["flag"] is None and at["2140"]["active"] is True and not at["2140"]["leaving"]
-    assert b["handover"]["leaving"] and b["handover"]["flag"] == "1" and b["handover"]["active"] is False
-    assert b["beforeRemoved"]["up"] and not b["removed"]["up"] and not b["variantChange"]["up"]
-    for way in ("click", "Escape", "Enter", " ", "resize"):
+    assert at["199"]["printed"] == [""] and at["212"]["printed"] == ["CLA"]          # 203.5, 207 and 210.5 ms
+    assert at["377"]["printed"] == [name] and not at["377"]["rule"] and at["380"]["rule"]
+    assert [at[t]["shown"] for t in ("420", "421", "648", "649")] == [0, 1, 19, 20]
+    assert at["678"]["log"] == [[">", "ov-r-in off", None]] and at["679"]["log"] == [[">", "ov-r-in", None]]
+    assert at["679"]["sel"] == [] and at["900"]["sel"] == ["TOKENS"] and at["1000"]["log"] == [[">TOKEN", "ov-r-in", None]]
+    miss = english[OVERSEER_KEYS["miss"]]
+    first = [miss.replace("{word}", "TOKENS").replace("{n}", "1"), "ov-r-ln", None]
+    second = [miss.replace("{word}", "DIGITS").replace("{n}", "4"), "ov-r-ln", None]
+    assert at["1101"]["log"] == [first, [">", "ov-r-in", None]] and at["1101"]["sel"] == [] and at["1101"]["lamps"] == 3
+    assert at["1195"]["lamps"] == 3 and at["1401"]["log"] == [first, second, [">", "ov-r-in", None]] and at["1401"]["lamps"] == 2
+    assert at["1500"]["sel"] == ["LIMITS"] and at["1612"]["log"][-1] == [">LIMIT", "ov-r-in", None]
+    hit = [english[OVERSEER_KEYS["hit"]].replace("{word}", "LIMITS"), "ov-r-ln ov-r-ok", None]
+    assert at["1701"]["log"] == [first, second, hit] and at["1701"]["lamps"] == 2
+    for t in ("2140", "2149"):
+        assert at[t] == at["1701"] and not at[t]["leaving"] and at[t]["flag"] is None and at[t]["active"] is True, t
+    assert at["2150"]["leaving"] and at["2150"]["flag"] == "1" and at["2150"]["active"] is False
+    assert b["handover"]["leaving"] and b["beforeRemoved"]["up"] and not b["removed"]["up"] and not b["variantChange"]["up"]
+    for way in ("click", "Escape", "Enter", " "):
         skip = b["skips"][way]
         assert skip["at"]["leaving"] and skip["at"]["flag"] == "1" and skip["at"]["active"] is False, way
-        assert skip["typing"]["log"] == [[">TOKEN", "ov-h-in", None]], way             # the print stopped where it was
+        assert skip["typing"]["log"] == [[">TOKEN", "ov-r-in", None]], way             # the print stopped where it was
         assert skip["later"]["up"] and not skip["gone"]["up"], way
-    assert not b["skips"]["a"]["at"]["leaving"] and b["skips"]["a"]["gone"]["up"]
+    for when, state in b["skips"]["resize"].items():
+        assert not state["up"] and state["flag"] == "1" and state["active"] is False, when
+    assert not b["skips"]["a"]["at"]["leaving"] and b["skips"]["a"]["gone"]["up"] and b["skips"]["a"]["gone"]["flag"] is None
     for state in (b["reducedMidPlay"], b["reducedLeaving"], b["themeMidPlay"]):
         assert not state["up"] and state["flag"] == "1" and state["active"] is False
     assert b["reduced"]["up"] is False and b["reduced"]["flag"] == "1" and b["reduced"]["curtainBefore"] is None
@@ -1208,110 +1462,182 @@ def test_the_overseer_opening_plays_once_hands_over_and_can_be_skipped(engine: d
 
 
 @ui_only
+def test_data_health_waits_under_the_access_panel_until_the_hand_over_however_the_opening_ends(engine: dict[str, Any]) -> None:
+    """#81 (round 3's A): from the frame the overlay goes up, #screen carries ov-wait, under which the motion sheet keeps DATA
+    HEALTH undrawn, and the knob group where the panel reaches it
+    (test_the_knob_group_waits_under_the_access_panel_wherever_the_panel_reaches_it). It comes off in the frame that adds
+    is-leave, so DATA HEALTH is back in one step as the panel goes: waiting at 2149 ms, not at 2150. On a click, Esc, Enter or
+    Space it comes off with the skip's is-leave; on a resize, reduce motion, a theme change or the failsafe with the overlay,
+    at once. It is never put on when no opening plays: under reduced motion, once seen, with Nostromo's sheet standing in, or
+    while a theme just switched to waits for its sheet."""
+    b = engine["overseerBoot"]
+    assert b["built"]["waiting"] is True
+    for t in ("679", "1701", "2149"):
+        assert b["at"][t]["waiting"] and not b["at"][t]["leaving"], t
+    assert not b["at"]["2150"]["waiting"] and b["at"]["2150"]["leaving"]                # the same frame
+    assert not b["handover"]["waiting"] and not b["removed"]["waiting"]
+    for way in ("click", "Escape", "Enter", " "):
+        assert b["skips"][way]["at"]["leaving"] and not b["skips"][way]["at"]["waiting"], way
+    assert not b["skips"]["resize"]["at"]["up"] and not b["skips"]["resize"]["at"]["waiting"]
+    assert b["skips"]["a"]["at"]["waiting"] and b["skips"]["a"]["gone"]["waiting"]        # another key changes nothing
+    for name in ("reducedMidPlay", "reducedLeaving", "themeMidPlay", "reduced", "seen"):
+        assert not b[name]["waiting"], name
+    assert not b["sheets"]["lost"]["waiting"] and b["sheets"]["own"]["waiting"]
+    assert b["failsafe"]["before"]["waiting"] and not b["failsafe"]["after"]["waiting"]
+    w = b["waiting"]
+    assert not w["start"]["waiting"] and not w["sheet"]["waiting"] and w["up"]["waiting"] and w["beforeHandover"]["waiting"]
+    assert not w["handover"]["waiting"]
+    for how in ("theme", "reduced", "failed"):
+        assert not w[how]["at"]["waiting"] and not w[how]["later"]["waiting"], how
+
+
+@ui_only
+def test_a_resize_takes_the_overseer_opening_away_at_once_even_during_its_fade(engine: dict[str, Any]) -> None:
+    """#81 (round 3's critics): the covers, the big screen and the panel are placed by measure once, so a resize would leave them
+    off their screens for as long as the overlay stays. A resize during the first guess takes it all away at once
+    (test_the_overseer_opening_plays_once_hands_over_and_can_be_skipped), and so does one during the fade after a skip, where it
+    once did nothing (the skip had already started the fade): the overlay gone in that frame, the flag set and the entrance
+    played, and the window's resize listener gone with it."""
+    f = engine["overseerBoot"]["resizedInFade"]
+    assert f["before"]["up"] and f["before"]["leaving"] and f["before"]["flag"] == "1"
+    assert not f["at"]["up"] and f["at"]["flag"] == "1" and f["at"]["active"] is False
+    assert f["listening"] == 0
+
+
+@ui_only
+def test_the_overseer_opening_skips_itself_when_nostromos_sheet_stands_in_for_overseers(engine: dict[str, Any]) -> None:
+    """#81 (round 3's critics, with #82): when overseer.css does not load, app.js's rescue points the theme's link
+    (#theme-css) at Nostromo's sheet. The page is then not drawn as the case, so the opening would play over a page that is
+    not Overseer's: it is skipped as under reduced motion, with no overlay, the flag set and the curtain gone, so the page
+    shows at once. With the server's own link it plays. A sheet that fails while a theme just switched to is waiting for it
+    ends the wait the same way at the next look: the flag set, and no overlay ever."""
+    s = engine["overseerBoot"]["sheets"]
+    assert s["lost"]["curtainBefore"] == "overseer" and s["lost"]["curtain"] is None
+    assert not s["lost"]["up"] and s["lost"]["flag"] == "1" and s["lost"]["active"] is False
+    assert s["own"]["up"] and s["own"]["flag"] is None and s["own"]["active"] is True
+    failed = engine["overseerBoot"]["waiting"]["failed"]
+    for when in ("at", "later"):
+        assert not failed[when]["up"] and failed[when]["flag"] == "1" and failed[when]["active"] is False, when
+
+
+@ui_only
 def test_a_language_plays_its_own_hack_list_or_englishs_marked_as_english(engine: dict[str, Any]) -> None:
-    """#81: on a French page whose list keeps the rules, the dump holds French's words, unmarked, and the code logs French's
-    accepted line; a list that breaks them (a word longer than the rest, a word twice, words too long for their slots, the code
-    guessed first, a code that is no guess's last, a guess that is no word of the list, a word with a digit, one with a junk
-    symbol, the pseudo-locale's bracketed list) gives way to English's three, each word in the dump and each guess in the log
-    marked lang="en", while the labels stay the page's. The name and version are a brand mark (lang="en" translate="no")."""
+    """#81: on a French page whose list keeps the rules, the dump holds French's words, unmarked, each guess is French's and
+    the code's line is French's hit; a list that breaks them (a word longer than the rest, a word twice, words too long for
+    their slots, the code guessed first, a code that is no guess's last, a guess that is no word of the list, a word with a
+    digit, one with a junk symbol, the pseudo-locale's bracketed list) gives way to English's three, each word in the dump and
+    each guess in its line marked lang="en", while the lines, the prompt and TRIES stay the page's. Where the page keeps its
+    list but has no lines of its own, each line is English standing in (lang="en") and the French guess in it is marked as
+    French. The name and the version are a brand mark (lang="en" translate="no")."""
     lists = engine["overseerBoot"]["lists"]
     french = json.loads(read("i18n/fr.json"))
     english = json.loads(read("i18n/en.json"))
-    assert lists["french"]["words"] == [[w, None] for w in french[OVERSEER_KEYS["words"]].split(" ")]
-    assert lists["french"]["log"][-2:] == [[">" + french[OVERSEER_KEYS["accepted"]], "ov-h-ok", None], [">", "ov-h-in", None]]
+    labels = [[french[OVERSEER_KEYS["code"]], None], [french[OVERSEER_KEYS["tries"]], None]]
+    found = lists["french"]
+    assert sorted(found["words"]) == sorted([w, None] for w in french[OVERSEER_KEYS["words"]].split(" "))
+    assert found["guesses"] == [[g, None] for g in french[OVERSEER_KEYS["guesses"]].split(" ")]
+    code = french[OVERSEER_KEYS["answer"]]
+    assert found["log"][-1] == [french[OVERSEER_KEYS["hit"]].replace("{word}", code), "ov-r-ln ov-r-ok", None]
+    lines = lists["englishLines"]
+    assert sorted(lines["words"]) == sorted(found["words"]) and lines["guesses"] == [[g, "fr"] for g in french[OVERSEER_KEYS["guesses"]].split(" ")]
+    assert lines["log"][-1] == [english[OVERSEER_KEYS["hit"]].replace("{word}", code), "ov-r-ln ov-r-ok", "en"]
+    assert [line[2] for line in lines["log"]] == ["en"] * 3
     for name in ("long", "twice", "wide", "codeFirst", "notCode", "notWord", "digit", "symbol", "pseudo"):
-        assert lists[name]["words"] == [[w, "en"] for w in english[OVERSEER_KEYS["words"]].split(" ")], name
-        assert lists[name]["log"][-3] == [">" + english[OVERSEER_KEYS["answer"]], "", "en"], name
-        assert lists[name]["log"][-2] == [">" + french[OVERSEER_KEYS["accepted"]], "ov-h-ok", None], name
+        assert sorted(lists[name]["words"]) == sorted([w, "en"] for w in english[OVERSEER_KEYS["words"]].split(" ")), name
+        assert lists[name]["guesses"] == [[g, "en"] for g in english[OVERSEER_KEYS["guesses"]].split(" ")], name
+        hit = french[OVERSEER_KEYS["hit"]].replace("{word}", english[OVERSEER_KEYS["answer"]])
+        assert lists[name]["log"][-1] == [hit, "ov-r-ln ov-r-ok", None], name
     for found in lists.values():
         assert found["head"][:2] == [["CLAUDE USAGE MONITOR V", "en", "no"], ["2.4.0", "en", "no"]]
-        assert found["head"][3] == [french[OVERSEER_KEYS["rights"]], None, None]
+        assert found["head"][2:] == [[" \u00b7 ", None, None], [french[OVERSEER_KEYS["rights"]], None, None]]
+        assert found["labels"] == labels
 
 
 @ui_only
 def test_every_languages_print_ends_by_the_first_guess(engine: dict[str, Any]) -> None:
-    """#81 (the guide's 7.1, proposed and built): the header and the dump are printed, the input line shown, by 900 ms in every
-    language, before the first guess: English's 81 steps of 3.5 ms end at 837.5 ms (shown on the first frame after it); a
-    header too long for that types with a shorter step, as Spanish's 99 steps do, so its print still ends by 900. The
-    pseudo-locale's 124 steps are the longest: their sum lands a hair past 900 in floating point (900.0000000000007), and the
-    input line is held to the first guess's start, so it still shows before its word turns inverse (English's list plays
-    there: the pseudo-locale's breaks the rules)."""
+    """#81 (the guide's 7.1; option B): the head and the dump are printed, and the input line shown, before the first guess
+    (900 ms) in every language, the pseudo-locale's longest head among them: English's 50 steps of 3.5 ms and the rule end at
+    378.5 ms, the 20 rows at 648.5 and the input line shows at 678.5 (the first even frame after it here). No language needs the
+    squeeze any more (the head is one line), but a head too long for 3.5 ms a step still types faster so its print ends by the
+    first guess: an English page whose rights line is 150 letters long shows its input line before 900 ms, the whole head
+    printed and nothing picked yet."""
     ends = engine["overseerBoot"]["printEnd"]
-    assert set(ends) == {*i18n.LANGUAGES, i18n.PSEUDO}
+    assert set(ends) == {*i18n.LANGUAGES, i18n.PSEUDO, "squeezed"}
     for lang, end in ends.items():
-        assert end["shown"] is not None and end["shown"] <= 900, (lang, end["shown"])
-        catalog = json.loads(read(f"i18n/{'en' if lang == i18n.PSEUDO else lang}.json"))
-        first = catalog[OVERSEER_KEYS["guesses"]].split(" ")[0]
-        assert end["printed"] == end["head"] and end["sel"] == ([] if end["shown"] < 900 else [first]), (lang, end["sel"])    # the whole header
-    assert 838 <= ends["en"]["shown"] <= 840 and ends["es"]["shown"] > ends["en"]["shown"]
-    assert ends["es"]["shown"] == ends[i18n.PSEUDO]["shown"] == 900            # the squeezed prints end as the first guess starts
+        assert end["shown"] is not None and end["shown"] < 900, (lang, end["shown"])
+        assert end["printed"] == end["head"] and len(end["head"]) == 1 and end["sel"] == [], (lang, end["sel"])
+    assert ends["en"]["shown"] == 680 and ends["squeezed"]["shown"] > ends[i18n.PSEUDO]["shown"] > ends["en"]["shown"]
+    assert ends["squeezed"]["head"][0].endswith("X" * 150)
 
 
 @ui_only
 def test_every_language_logs_each_miss_with_its_letters_in_place_and_ends_on_its_code(engine: dict[str, Any]) -> None:
-    """#81's review: the counts are inPlace()'s in every language, not only English's (whose misses never match the code at
-    its first letter): each language's run logs each guess, then DENIED and its letters in place, worked out here from its own
-    list (French MODULE 5/6 against MODÈLE, Turkish SAYAÇ 1/5 against SINIR), or its accepted line for the code, last, with the
-    input line under it, and two boxes left. The pseudo-locale's labels are its own, its list English's."""
+    """#81's review, option B's lines: the counts are inPlace()'s in every language, not only English's: each language's run
+    logs one line for each miss, its miss with the guess and its letters in place, worked out here from its own list (French
+    MODULE 5 against MODÈLE, Turkish SAYAÇ 1 against SINIR), and its hit for the code, last, in the input line's place, with
+    two lamps left. The pseudo-locale's lines are its own, its list English's."""
     ends = engine["overseerBoot"]["printEnd"]
     english = json.loads(read("i18n/en.json"))
     for lang, end in ends.items():
+        if lang == "squeezed":
+            continue
         labels = i18n.load_catalog(i18n.PSEUDO).own() if lang == i18n.PSEUDO else json.loads(read(f"i18n/{lang}.json"))
         listed = english if lang == i18n.PSEUDO else labels
         code = listed[OVERSEER_KEYS["answer"]]
         want = []
         for guess in listed[OVERSEER_KEYS["guesses"]].split(" "):
-            want.append(">" + guess)
             if guess == code:
-                want.append(">" + labels[OVERSEER_KEYS["accepted"]])
+                want.append(labels[OVERSEER_KEYS["hit"]].replace("{word}", guess))
                 continue
             count = sum(a == b for a, b in zip(guess, code))
-            want += [">" + labels[OVERSEER_KEYS["denied"]],
-                     ">" + labels[OVERSEER_KEYS["in_place"]].replace("{n}", str(count)).replace("{len}", str(len(guess)))]
-        assert end["log"] == [*want, ">"] and end["boxes"] == 2, (lang, end["log"], want)
-    assert ">5/6 EN PLACE" in ends["fr"]["log"] and ">1/5 YERİNDE" in ends["tr"]["log"]           # a first letter in place
+            want.append(labels[OVERSEER_KEYS["miss"]].replace("{word}", guess).replace("{n}", str(count)))
+        assert end["log"] == want and end["lamps"] == 2, (lang, end["log"], want)
+    assert "MODULE · REFUSÉ · 5 EN PLACE" in ends["fr"]["log"] and "SAYAÇ · REDDEDİLDİ · 1 YERİNDE" in ends["tr"]["log"]
 
 
 @ui_only
-def test_a_short_big_screen_plays_the_eleven_row_dump(engine: dict[str, Any]) -> None:
-    """#81 (the guide's 7.1): where the big screen is under 560 px tall the dump has 11 rows, the least that shows every word
-    (each sits in a row under 11): the left column runs 0xC1A0 to 0xC218 and the right 0xC224 to 0xC29C, the right going on
-    from the left; every row is 12 characters of junk and its word; the input line shows one step after the last row (777.5 ms),
-    and the run ends on CODE ACCEPTED as at 16 rows. Played on the app's smallest page (704 x 441) with no layout: the mockup
-    grid's screen, 279 px tall."""
+def test_a_short_big_screen_plays_the_twelve_row_dump(engine: dict[str, Any]) -> None:
+    """#81 (option B): where the big screen, its rim included, is under 550 px tall the dump has 12 rows, the least that shows
+    every word (each sits in a row under 12): the columns run C1A0 to C250, 7E40 to 7EF0 and 3B10 to 3BC0, every row 16
+    characters; the 12th row shows at 552.5 ms, the input line one gap later (582.5 ms), and the run ends on CODE ACCEPTED with
+    two lamps lit, as at 20 rows. Played on the app's smallest page (704 x 441) with no layout: the mockup grid's screen, 279 px
+    tall."""
     short = engine["overseerBoot"]["short"]
     built, at = short["built"], short["at"]
     english = json.loads(read("i18n/en.json"))
-    assert built["lip"] == ["18.00px", "84.00px", "668.00px", "279.00px"] and built["rows"] == 11
-    assert built["addresses"] == ["0xC1A0 ", "0xC218 ", "0xC224 ", "0xC29C "]
-    assert built["words"] == english[OVERSEER_KEYS["words"]].split(" ")                 # all eleven, in their slots
-    assert all(len(row) == 12 for row in built["dump"]) and built["dump"][1] == "!.{TOKENS&]="
-    assert at["766"]["shown"] == 11 and at["776"]["log"][-1] == [">", "ov-h-in off", None] and at["778"]["log"][-1] == [">", "ov-h-in", None]
-    assert [line[0] for line in at["1701"]["log"][-3:]] == [">LIMITS", ">CODE ACCEPTED", ">"] and at["1701"]["boxes"] == 2
+    assert built["big"] == ["18.00px", "84.00px", "668.00px", "279.00px"] and built["rows"] == 12
+    assert built["addresses"] == ["C1A0  ", "C250  ", "7E40  ", "7EF0  ", "3B10  ", "3BC0  "]
+    assert sorted(built["words"]) == sorted(english[OVERSEER_KEYS["words"]].split(" "))      # all eleven, in their slots
+    assert at["550"]["shown"] == 11 and at["553"]["shown"] == 12
+    assert at["582"]["log"][-1] == [">", "ov-r-in off", None] and at["584"]["log"][-1] == [">", "ov-r-in", None]
+    assert at["1701"]["log"][-1] == [english[OVERSEER_KEYS["hit"]].replace("{word}", "LIMITS"), "ov-r-ln ov-r-ok", None]
+    assert at["1701"]["lamps"] == 2
 
 
 @ui_only
 def test_the_hacks_lines_close_only_as_far_as_its_type_and_a_short_screen_takes_the_small_type(engine: dict[str, Any]) -> None:
-    """#81's review: in a window shorter than the guide's smallest the screen's lines close up once, before anything shows,
-    until every line fits (fitLines), but never past the type's own block, which the guessed word's inverse video fills (19 px
-    at 16 px, 14 px at 12 px: Azeret Mono's ascent and descent): a screen too short for the big type's lines takes the small
-    type first (.is-small: 12 px on 17 px lines, inset 10 and 12 px, the 900 px rule's), as a wide, short window (1200 x 480)
-    once laid 16 px type on 15 px lines, each inverse word 2 px over its neighbours. On a laid-out page of each size (the big
-    screen 38 x 164 px less than the page, as Chromium measures it): the default window untouched; 1200 x 560 and 1200 x 541
-    close the big type's lines to 20 and 19 px; 1200 x 540 takes the small type, whose 17 px lines then fit; 1200 x 480
-    takes it and closes to 15 px, as the smallest window (720 x 480, already small) does."""
+    """#81's review (option B's one head line): in a window shorter than the guide's smallest the screen's lines close up once,
+    before anything shows, until the head, half a line and every row fit (fitLines), but never past the type's own block, which
+    the pick's box fills (19 px at 16 px, 14 px at 12 px: Azeret Mono's ascent and descent): a screen too short for the big
+    type's lines takes the small type first (.is-small: 12 px on 17 px lines, inset 10 and 12 px, the 900 px rule's). On a
+    laid-out page of each size (the big screen 38 x 164 px less than the page, as Chromium measures it): 1184 x 741 and 1184 x
+    714 (20 rows on exactly their room) untouched; 1184 x 713 drops to 12 rows; 1184 x 521 and 1184 x 455 close the big type's
+    lines to 23 and 19 px; 1184 x 454 takes the small type, whose 17 px lines then fit, as they do at 1184 x 441 and in the
+    smallest window (704 x 441, already small)."""
     fit = engine["overseerBoot"]["fit"]
     assert fit == {
-        "1184x741": {"rows": 16, "small": False, "hl": None, "size": "16px", "line": "24px", "room": 543},
-        "1184x521": {"rows": 11, "small": False, "hl": "20px", "size": "16px", "line": "20px", "room": 323},
-        "1184x502": {"rows": 11, "small": False, "hl": "19px", "size": "16px", "line": "19px", "room": 304},
-        "1184x501": {"rows": 11, "small": True, "hl": None, "size": "12px", "line": "17px", "room": 311},
-        "1184x441": {"rows": 11, "small": True, "hl": "15px", "size": "12px", "line": "15px", "room": 251},
-        "704x441": {"rows": 11, "small": False, "hl": "15px", "size": "12px", "line": "15px", "room": 251},
+        "1184x741": {"rows": 20, "small": False, "hl": None, "size": "16px", "line": "24px", "room": 543},
+        "1184x714": {"rows": 20, "small": False, "hl": None, "size": "16px", "line": "24px", "room": 516},
+        "1184x713": {"rows": 12, "small": False, "hl": None, "size": "16px", "line": "24px", "room": 515},
+        "1184x521": {"rows": 12, "small": False, "hl": "23px", "size": "16px", "line": "23px", "room": 323},
+        "1184x455": {"rows": 12, "small": False, "hl": "19px", "size": "16px", "line": "19px", "room": 257},
+        "1184x454": {"rows": 12, "small": True, "hl": None, "size": "12px", "line": "17px", "room": 264},
+        "1184x441": {"rows": 12, "small": True, "hl": None, "size": "12px", "line": "17px", "room": 251},
+        "704x441": {"rows": 12, "small": False, "hl": None, "size": "12px", "line": "17px", "room": 251},
     }, fit
     for found in fit.values():                                    # every line fits, and holds its type's block
         size, line = float(found["size"][:-2]), float(found["line"][:-2])
-        assert (5 + found["rows"]) * line <= found["room"] and line >= round(size * 1.2), found
+        assert (1.5 + found["rows"]) * line <= found["room"] and line >= round(size * 1.2), found
     sheet = CSS["themes/overseer.motion.css"]
     narrow = [r.body for r in sheet if r.header == 'html[data-theme="overseer"] .ov-h' and r.ancestors == ("@media (max-width: 900px)",)]
     short = [r.body for r in sheet if r.header == 'html[data-theme="overseer"] .ov-h.is-small' and not r.ancestors]
@@ -1320,38 +1646,66 @@ def test_the_hacks_lines_close_only_as_far_as_its_type_and_a_short_screen_takes_
 
 
 @ui_only
-def test_the_hacks_screen_takes_the_big_screens_measured_place_and_has_16_rows_from_a_560_px_lip(engine: dict[str, Any]) -> None:
-    """#81 (the guide's 7.1, "Layout"): on a page laid out under the curtain the lip is the big screen's box (.nm-app) as
-    measured, in #screen's own coordinates (the overlay is #screen's child), so the one screen is where the dashboard's big
-    screen is, at any size of the window and wherever #screen sits in it; the dump has 16 rows where that box, its lip included,
-    is 560 px tall or more, and 11 below it. #81's review: no test laid out a lip of exactly 560 px or looked at the lip's
-    place, so 11 rows at 560 px and the lip's x and y swapped both passed."""
-    assert engine["overseerBoot"]["placed"] == {
-        "1184x741": {"lip": ["19.00px", "85.00px", "1146.00px", "577.00px"], "rows": 16},
-        "1184x724": {"lip": ["19.00px", "85.00px", "1146.00px", "560.00px"], "rows": 16},
-        "1184x723": {"lip": ["19.00px", "85.00px", "1146.00px", "559.00px"], "rows": 11},
-        "704x441": {"lip": ["19.00px", "85.00px", "666.00px", "277.00px"], "rows": 11},
-        "1184x741 at 6,4": {"lip": ["19.00px", "85.00px", "1146.00px", "577.00px"], "rows": 16},
+def test_the_opening_stands_in_the_dashboards_own_places_as_measured_under_the_curtain(engine: dict[str, Any]) -> None:
+    """#81 (round 3's A): on a page laid out under the curtain the big screen's rim is the main screen's box (.nm-app) as
+    measured, in #screen's own coordinates (the overlay is #screen's child), so the one screen is where the dashboard's is at
+    any size of the window and wherever #screen sits in it; the dump has 20 rows where that box, its rim included, is 550 px
+    tall or more (a 1184 x 714 page) and 12 below it (1184 x 713). The access panel's band stands in DATA HEALTH's box (#health:
+    its left, its top and its 58 px) and runs to the big screen's right edge; in a page 1000 px wide or less, which shows no
+    DATA HEALTH, in the same place: 3 px in from the big screen's left, 8 px under it."""
+    assert {k: {n: v for n, v in found.items() if n in ("big", "rows", "band")} for k, found in engine["overseerBoot"]["placed"].items()} == {
+        "1184x741": {"big": ["19.00px", "85.00px", "1146.00px", "577.00px"], "rows": 20, "band": ["22.00px", "670.00px", "1143.00px", "58.00px"]},
+        "1184x714": {"big": ["19.00px", "85.00px", "1146.00px", "550.00px"], "rows": 20, "band": ["22.00px", "643.00px", "1143.00px", "58.00px"]},
+        "1184x713": {"big": ["19.00px", "85.00px", "1146.00px", "549.00px"], "rows": 12, "band": ["22.00px", "642.00px", "1143.00px", "58.00px"]},
+        "1440x900": {"big": ["19.00px", "85.00px", "1402.00px", "736.00px"], "rows": 20, "band": ["22.00px", "829.00px", "1399.00px", "58.00px"]},
+        "1000x741": {"big": ["19.00px", "85.00px", "962.00px", "577.00px"], "rows": 20, "band": ["22.00px", "670.00px", "959.00px", "58.00px"]},
+        "704x441": {"big": ["19.00px", "85.00px", "666.00px", "277.00px"], "rows": 12, "band": ["22.00px", "370.00px", "663.00px", "58.00px"]},
+        "1184x741 at 6,4": {"big": ["19.00px", "85.00px", "1146.00px", "577.00px"], "rows": 20, "band": ["22.00px", "670.00px", "1143.00px", "58.00px"]},
     }, engine["overseerBoot"]["placed"]
-    assert overseer_hack()["tallAt"] == 560
+    assert overseer_hack()["tallAt"] == 550
+
+
+@ui_only
+def test_the_opening_covers_the_dashboards_small_screens_and_puts_its_lamp_out(engine: dict[str, Any]) -> None:
+    """#81 (round 3's A): while the opening plays, the dashboard's instruments are dark. On a page laid out under the curtain the
+    overlay covers each small screen the page shows, 3 px inside the element's box (the screen inside its 3 px rim): the
+    header's three gauges, LINK and DATA AGE, and the four DATA HEALTH cells, whose covers show from the hand-over
+    (ov-c-late: the panel stands there until then); and it puts the LINK lamp out, a 9 px lens 7.5 px inside its 24 px ring.
+    Every cover is the overlay's own child, so it goes with the overlay's fade and the screens and the lamp come on as the page
+    enters. A screen the page does not show (the gauges and DATA HEALTH in a page 1000 px wide or less) gets none."""
+    placed = engine["overseerBoot"]["placed"]
+    gauge, cell = ["60.00px", "48.00px"], ["106.75px", "22.00px"]
+    assert placed["1184x741"]["covers"] == [
+        ["ov-c ov-c-scr", "363.45px", "11.00px", *gauge], ["ov-c ov-c-scr", "447.45px", "11.00px", *gauge],
+        ["ov-c ov-c-scr", "531.45px", "11.00px", *gauge], ["ov-c ov-c-scr", "784.38px", "29.00px", "128.00px", "26.00px"],
+        ["ov-c ov-c-scr", "992.00px", "29.00px", "60.00px", "26.00px"],
+        ["ov-c ov-c-scr ov-c-late", "145.00px", "695.55px", *cell], ["ov-c ov-c-scr ov-c-late", "265.75px", "695.55px", *cell],
+        ["ov-c ov-c-scr ov-c-late", "386.50px", "695.55px", *cell], ["ov-c ov-c-scr ov-c-late", "507.25px", "695.55px", *cell],
+        ["ov-c ov-c-lens", "765.38px", "37.50px", "9.00px", "9.00px"]], placed["1184x741"]["covers"]
+    assert placed["1184x741 at 6,4"]["covers"] == placed["1184x741"]["covers"]            # in #screen's own coordinates
+    for size in ("1000x741", "704x441"):
+        assert [c[0] for c in placed[size]["covers"]] == ["ov-c ov-c-scr", "ov-c ov-c-scr", "ov-c ov-c-lens"], size
+    for found in placed.values():
+        assert found["everyCover"] == len(found["covers"])                                  # all the overlay's own children
+    assert overseer_hack()["OH"]["handover"] == 2150
 
 
 @ui_only
 def test_a_theme_switched_to_overseer_keeps_the_entrance_for_the_hand_over_while_its_sheet_comes(engine: dict[str, Any]) -> None:
     """#81's review: a switch to Overseer finds the page laid out by the last theme's sheet, so the hack waits for overseer.css
-    (50 ms at a time, 600 at most) to measure the screen where Overseer puts it. The entrance waits with it (FX.boot.begin()
+    (50 ms at a time, 600 at most) to measure the screens where Overseer puts them. The entrance waits with it (FX.boot.begin()
     before the wait): when the sheet comes in, app.js redraws the page and asks for its entrance, which once played at once,
     before the overlay was up, and none was left for the hand-over. Here the sheet comes at 120 ms and the entrance is asked
     for then: it parks, the overlay goes up at the next look, and the entrance plays under the fade at the hand-over, 2150 ms
-    after the overlay. A theme change or reduce motion during the wait ends it at once (the flag set for reduce motion
-    only), and no overlay ever goes up."""
+    after the overlay. A theme change, reduce motion or the sheet failing (#82's rescue) during the wait ends it at once (the
+    flag set for reduce motion and the failed sheet only), and no overlay ever goes up."""
     w = engine["overseerBoot"]["waiting"]
     assert w["start"]["curtain"] is None and not w["start"]["up"] and w["start"]["active"] is True and not w["start"]["run"]
     assert not w["sheet"]["up"] and w["sheet"]["active"] is True and not w["sheet"]["run"]           # asked for, and parked
     assert w["upAt"] is not None and 120 <= w["upAt"] <= 200 and w["up"]["up"] and not w["up"]["run"]
     assert w["beforeHandover"]["up"] and not w["beforeHandover"]["leaving"] and not w["beforeHandover"]["run"]
     assert w["handover"]["leaving"] and w["handover"]["run"] and w["handover"]["flag"] == "1" and w["handover"]["active"] is False
-    for how, flag in (("theme", None), ("reduced", "1")):
+    for how, flag in (("theme", None), ("reduced", "1"), ("failed", "1")):
         assert w[how]["at"]["active"] is False and w[how]["at"]["flag"] == flag and not w[how]["at"]["up"], how
         assert not w[how]["later"]["up"] and w[how]["later"]["active"] is False, how
 
@@ -1359,8 +1713,8 @@ def test_a_theme_switched_to_overseer_keeps_the_entrance_for_the_hand_over_while
 @ui_only
 def test_the_overseer_failsafe_takes_the_overlay_away_when_the_hand_over_never_comes(engine: dict[str, Any]) -> None:
     """#81 (the guide's 7.1): whatever happens, the overlay goes at 2990 ms (its removal and 500). With the hand-over's timer
-    lost, the overlay is still up at 2980 ms with the entrance parked, and by 3000 it is gone, the flag set and the entrance
-    played."""
+    lost, the overlay is still up at 2980 ms with the entrance parked and DATA HEALTH waiting, and by 3000 it is gone, the flag
+    set, nothing waiting and the entrance played."""
     f = engine["overseerBoot"]["failsafe"]
     assert f["before"]["up"] and not f["before"]["leaving"] and f["before"]["active"] is True and not f["before"]["run"]
     assert not f["after"]["up"] and f["after"]["flag"] == "1" and f["after"]["active"] is False and f["after"]["run"]
@@ -1387,11 +1741,12 @@ def test_overseers_numbers_fade_in_when_they_change_in_place_and_never_under_red
 
 @pytest.mark.parametrize("language", [*i18n.LANGUAGES, i18n.PSEUDO])
 def test_every_languages_hack_list_fits_the_dumps_slots(language: str) -> None:
-    """#81 (the guide's 7.1, proposed and built): each language's list for Overseer's opening, as its catalog gives it, takes
-    HACK's word slots in order, the n-th word the n-th slot, and fits: eleven distinct words of one length, each of letters
-    only and inside its row (its slot's place plus its length at most 12), the code and three guesses among them, the last
-    guess the code and the first two not (hack_list_breaks, overseer.js's listFits). The pseudo-locale's longer, bracketed
-    list breaks them, so it plays English's (test_a_language_plays_its_own_hack_list_or_englishs_marked_as_english)."""
+    """#81 (the guide's 7.1, proposed and built; option B's rows): each language's list for Overseer's opening, as its catalog
+    gives it, takes HACK's word slots in order, the n-th word the n-th slot, and fits: eleven distinct words of one length, each
+    of letters only and inside its row with a space either side (its slot's place is 1 or more, and its place plus its length
+    at most 15), the code and three guesses among them, the last guess the code and the first two not (hack_list_breaks,
+    overseer.js's listFits). The pseudo-locale's longer, bracketed list breaks them, so it plays English's
+    (test_a_language_plays_its_own_hack_list_or_englishs_marked_as_english)."""
     hack = overseer_hack()
     catalog = i18n.load_catalog(language).own() if language == i18n.PSEUDO else json.loads(read(f"i18n/{language}.json"))
     breaks = hack_list_breaks(catalog[OVERSEER_KEYS["words"]].split(" "), catalog[OVERSEER_KEYS["answer"]],
@@ -1929,6 +2284,7 @@ function world(opts) {
   };
   sandbox.window = sandbox;
   sandbox.addEventListener = (type, fn) => { (w.windowListeners[type] = w.windowListeners[type] || []).push(fn); };
+  sandbox.removeEventListener = (type, fn) => { w.windowListeners[type] = (w.windowListeners[type] || []).filter((f) => f !== fn); };
   sandbox.performance = { now: () => w.now };
   sandbox.requestAnimationFrame = (cb) => { w.frames.push(cb); return w.frames.length; };
   sandbox.setTimeout = (fn, ms) => { const id = ++w.timerId; w.timers.push({ id, at: w.now + (ms || 0), fn }); return id; };
@@ -2394,13 +2750,17 @@ const EN = JSON.parse(fs.readFileSync(path.join(webui, "i18n", "en.json"), "utf8
 const PSEUDO_BOOT = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], "utf8")) : {};
 const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (m, k) => (values && k in values ? String(values[k]) : m));
 // opts.size: the page's size, [width, height] (the window less its frame), else the default window's. opts.layout: the page is
-// laid out, its big screen (.nm-app) where overseer.css puts it as Chromium measures it (19 px from the left, 85 from the top,
-// 38 px narrower and 164 shorter than the page), and the hack's text box as the motion sheet sizes it (inset 10 px with 12 px
-// type on 17 px lines in a page 900 px wide or less or with .is-small, else inset 14 px with 16 px type on 24 px lines; an
-// inline --hl over the lines; test_the_overseer_hacks_screen_is_laid_out_as_the_guide_draws_it holds the sheet to these).
-// opts.origin: where #screen sits in the window, [x, y] (else its top left corner). opts.switched: the theme was just switched
-// to (no curtain: that is a first load's). opts.unstyled: overseer.css is not in yet (no --ov-frame on the root) until the
-// scenario sets w.styled.
+// laid out as overseer.css lays it out and as Chromium measures it: the big screen (.nm-app) 19 px from the left, 85 from the top,
+// 38 px narrower and 164 shorter than the page; the header's three gauges (66 x 54, 84 px apart, round the page's middle), LINK
+// (134 x 32, its lamp's 24 px ring 23.5 px before it) and DATA AGE (66 x 32) at the right; in a page wider than 1000 px DATA
+// HEALTH (#health: from 22 px, 8 px under the big screen, 58 px tall, up to 545 px before the main screen's right edge) and its
+// four cells (112.75 x 28), which a page 1000 px wide or less does not show (no box); and the hack's text box as the motion
+// sheet sizes it (inset 10 px with 12 px type on 17 px lines in a page 900 px wide or less or with .is-small, else inset 14 px
+// with 16 px type on 24 px lines; an inline --hl over the lines; test_the_overseer_hacks_screens_are_laid_out_as_the_guide_draws_them
+// holds the sheet to these). opts.origin: where #screen sits in the window, [x, y] (else its top left corner). opts.switched:
+// the theme was just switched to (no curtain: that is a first load's). opts.unstyled: overseer.css is not in yet (no --ov-frame on
+// the root) until the scenario sets w.styled. opts.sheet: the theme link's href (#theme-css), as the server writes it
+// ("/static/themes/overseer.css") or #82's rescue leaves it when the sheet failed ("/static/themes/nostromo.css"); none by default.
 function overseerWorld(opts) {
   opts = opts || {};
   const w = world(Object.assign({ theme: "overseer", screen: true }, opts));
@@ -2425,18 +2785,40 @@ function overseerWorld(opts) {
     }
     return computed(el);
   };
+  const ids = {};
+  const lists = {};
+  if (opts.sheet) {
+    ids["theme-css"] = new El("link");
+    ids["theme-css"].setAttribute("href", opts.sheet);
+    w.sheetLink = ids["theme-css"];
+  }
   if (opts.layout) {
-    const app = new El("div");
-    const origin = opts.origin || [0, 0];
-    app.rect = { left: origin[0] + 19, top: origin[1] + 85, width: size[0] - 38, height: size[1] - 164 };
-    w.sandbox.document.getElementById("screen").rect = { left: origin[0], top: origin[1], width: size[0], height: size[1] };
+    const [W, H] = size;
+    const [ox, oy] = opts.origin || [0, 0];
+    const at = (tag, x, y, width, height) => { const e = new El(tag); e.rect = { left: ox + x, top: oy + y, width, height }; return e; };
+    const app = at("div", 19, 85, W - 38, H - 164);
+    w.sandbox.document.getElementById("screen").rect = { left: ox, top: oy, width: W, height: H };
     w.sandbox.document.querySelector = (sel) => (sel === ".nm-app" ? app : null);
+    const wide = W > 1000;
+    const gauges = [0, 1, 2].map((i) => (wide ? at("b", W / 2 - 231.55 + 84 * i, 8, 66, 54) : at("b", 0, 0, 0, 0)));
+    ids.uplink = at("span", W - 402.62, 26, 134, 32);
+    ids["data-age"] = at("span", W - 195, 26, 66, 32);
+    ids["uplink-dot"] = at("i", W - 426.12, 30, 24, 24);
+    ids.health = wide ? at("div", 22, H - 71, W - 589, 58) : at("div", 0, 0, 0, 0);
+    lists[".nm-gauge, #uplink, #data-age"] = gauges.concat([ids.uplink, ids["data-age"]]);
+    lists["#health .nm-kv b"] = [0, 1, 2, 3].map((i) => (wide ? at("b", 142 + 120.75 * i, H - 48.45, 112.75, 28) : at("b", 0, 0, 0, 0)));
+    lists["#uplink-dot"] = [ids["uplink-dot"]];
     const make = w.sandbox.document.createElement;
     w.sandbox.document.createElement = (t) => { const e = make(t); e.world = w; return e; };
-    // the text box: its screen is the lip less 3 px a side, the box the screen less its insets (.ov-h > .ov-b-scr > .ov-b-lip)
+    // the text box: its screen is the big screen's rim's padding box (the rim less 3 px a side), the box the screen less its
+    // insets (.ov-h > .ov-b-scr > .ov-b-lip.ov-b-big)
     w.boxHeight = (el) => (el.classList.contains("ov-h") && el.parentNode && el.parentNode.parentNode ?
       parseFloat(el.parentNode.parentNode.style.vars.height) - 6 - 2 * (small(el) ? 10 : 14) : undefined);
   }
+  const byId = w.sandbox.document.getElementById;
+  w.sandbox.document.getElementById = (id) => ids[id] || byId(id);
+  const hot = w.sandbox.document.querySelectorAll;
+  w.sandbox.document.querySelectorAll = (sel) => (sel in lists ? lists[sel].slice() : hot(sel));
   const own = opts.own || {};
   const page = opts.page || "en";
   w.sandbox.USAGE_MONITOR_WORDS = {
@@ -2456,15 +2838,20 @@ function overseerWorld(opts) {
     return found;
   };
   w.find = find;
+  w.box = (e) => ["left", "top", "width", "height"].map((k) => e.style.vars[k]);
   const printed = (n) => (n.nodeType === 3 ? n.nodeValue : n.classList.contains("off") ? "" : n.childNodes.map(printed).join(""));
   w.state = () => {
     const ov = w.overlay();
-    const log = find(ov, "ov-h-log")[0];
+    const log = find(ov, "ov-r")[0];
+    const rule = find(ov, "ov-h-rule")[0];
     return { up: !!ov, on: !!ov && ov.classList.contains("is-on"), leaving: !!ov && ov.classList.contains("is-leave"),
       flag: w.store["ov-boot-session"] || null, active: w.FX.boot.active, curtain: w.root.getAttribute("data-fx-boot"),
-      head: find(ov, "ov-h-ln").map((l) => l.textContent), printed: find(ov, "ov-h-ln").map(printed), shown: find(ov, "ov-h-row").filter((r) => !r.classList.contains("off")).length / 2,
+      waiting: w.screen.classList.contains("ov-wait"),
+      head: find(ov, "ov-h-hd").map((l) => l.textContent), printed: find(ov, "ov-h-hd").map(printed), rule: !!rule && !rule.classList.contains("off"),
+      shown: find(ov, "ov-h-row").filter((r) => !r.classList.contains("off")).length / 3,
       log: log ? log.children.map((l) => [l.textContent, l.className, l.getAttribute("lang")]) : null,
-      sel: find(ov, "is-sel").map((e) => e.textContent), boxes: ov ? find(ov, "ov-h-tries")[0].children.filter((i) => !i.classList.contains("gone")).length : null };
+      sel: find(ov, "is-sel").map((e) => e.textContent),
+      lamps: ov ? find(ov, "ov-b-lamp").filter((i) => !i.classList.contains("gone")).length : null };
   };
   return w;
 }
@@ -2472,16 +2859,28 @@ function overseerWorld(opts) {
   const played = overseerWorld();
   played.hooks.start();
   const ov = played.overlay();
-  const lip = ov.children[0];
+  const big = ov.children[0];
+  const band = played.find(ov, "ov-b-band")[0];
   const rows = played.find(ov, "ov-h-row");
+  const n = rows.length / 3;
   const built = Object.assign(played.state(), {
     curtainBefore: played.curtain, hidden: ov.getAttribute("aria-hidden"), times: [ov.style.vars["--ov-on"], ov.style.vars["--ov-fade"]],
-    lip: ["left", "top", "width", "height"].map((k) => lip.style.vars[k]), screenH: lip.children[0].style.vars["--ov-h"],
-    rows: rows.length / 2, addresses: [rows[0], rows[15], rows[16], rows[31]].map((r) => r.children[0].textContent),
-    dump: rows.map((r) => r.textContent.slice(7)), words: played.find(ov, "ov-h-w").map((e) => e.textContent)
+    overlay: ov.className, parts: ov.children.map((c) => c.className), big: played.box(big), bigParts: big.children.map((c) => c.className),
+    bigH: (big.children[1] && big.children[1].style.vars["--ov-h"]) || null, band: band ? played.box(band) : null,
+    panel: band ? band.children.map((c) => c.className) : null,
+    smallH: band && played.find(band, "ov-b-scr")[0] ? played.find(band, "ov-b-scr")[0].style.vars["--ov-h"] : null,
+    labels: ["ov-b-ask", "ov-b-lbl"].map((cls) => (played.find(band, cls)[0] || { textContent: null }).textContent),
+    lampClasses: played.find(ov, "ov-b-lamp").map((l) => l.className),
+    rows: n, addresses: [0, n - 1, n, 2 * n - 1, 2 * n, 3 * n - 1].map((i) => (rows[i] ? rows[i].children[0].textContent : null)),
+    dump: rows.map((r) => r.textContent.slice(6)), words: played.find(ov, "ov-h-w").map((e) => e.textContent),
+    // each word where it stands: [column, row, place in the row's 16 characters]
+    slotted: Object.fromEntries(played.find(ov, "ov-h-w").map((e) => {
+      const row = rows.indexOf(e.parentNode);
+      return [e.textContent, [Math.floor(row / n), row % n, e.parentNode.textContent.slice(6).indexOf(e.textContent)]];
+    }))
   });
   const at = {};
-  for (const t of [199, 212, 604, 634, 646, 826, 838, 900, 1000, 1101, 1195, 1401, 1500, 1612, 1701, 2140]) {
+  for (const t of [199, 212, 377, 380, 420, 421, 648, 649, 678, 679, 900, 1000, 1101, 1195, 1401, 1500, 1612, 1701, 2140, 2149, 2150]) {
     played.advance(t);
     at[t] = played.state();
   }
@@ -2510,6 +2909,15 @@ function overseerWorld(opts) {
     w.advance(1000 + 350);
     skips[way] = { at, typing, later, gone: w.state() };
   }
+  // a resize during the fade (after a click): the covers and the big screen go at once, not 340 ms on
+  const fading = overseerWorld();
+  fading.hooks.start();
+  fading.advance(1000);
+  (fading.overlay()._ls.click || []).slice().forEach((fn) => fn({ type: "click" }));
+  fading.advance(1100);
+  const midFade = fading.state();
+  fading.fireWindow("resize");
+  const resizedInFade = { before: midFade, at: fading.state(), listening: (fading.windowListeners.resize || []).length };
   const reducedMidPlay = overseerWorld();
   reducedMidPlay.hooks.start();
   reducedMidPlay.advance(600);
@@ -2529,6 +2937,13 @@ function overseerWorld(opts) {
   reduced.hooks.start();
   const seen = overseerWorld({ seen: true });
   seen.hooks.start();
+  // #82's rescue: overseer.css failed and Nostromo's sheet stands in; the server's own link plays as ever
+  const sheets = {};
+  for (const [name, sheet] of [["lost", "/static/themes/nostromo.css"], ["own", "/static/themes/overseer.css"]]) {
+    const w = overseerWorld({ sheet });
+    w.hooks.start();
+    sheets[name] = Object.assign(w.state(), { curtainBefore: w.curtain });
+  }
   // a page in another language: its own list where it keeps the rules; English's, marked lang="en", where it does not
   const FR = JSON.parse(fs.readFileSync(path.join(webui, "i18n", "fr.json"), "utf8"));
   const frOwn = {};
@@ -2537,85 +2952,102 @@ function overseerWorld(opts) {
   const bad = {
     french: {}, long: { "page.overseer.boot.words": FR["page.overseer.boot.words"].replace("BUDGET", "BUDGETS") },
     twice: { "page.overseer.boot.words": FR["page.overseer.boot.words"].replace("QUOTAS", "BUDGET") },
-    wide: { "page.overseer.boot.words": "ABCDEFG HIJKLMN OPQRSTU VWXYZAB CDEFGHI JKLMNOP QRSTUVW XYZABCD EFGHIJK LMNOPQR STUVWXY",
-            "page.overseer.boot.answer": "STUVWXY", "page.overseer.boot.guesses": "ABCDEFG HIJKLMN STUVWXY" },
+    wide: { "page.overseer.boot.words": "ABCDEFGHI JKLMNOPQR STUVWXYZA BCDEFGHIJ KLMNOPQRS TUVWXYZAB CDEFGHIJK LMNOPQRST UVWXYZABC DEFGHIJKL MNOPQRSTU",
+            "page.overseer.boot.answer": "MNOPQRSTU", "page.overseer.boot.guesses": "ABCDEFGHI JKLMNOPQR MNOPQRSTU" },
     codeFirst: { "page.overseer.boot.guesses": "MODÈLE MODULE MODÈLE" },
     notCode: { "page.overseer.boot.answer": "BUDGET" },
     // each of these breaks one rule alone: a guess that is no word of the list; a word with a digit; one with a junk symbol
     notWord: { "page.overseer.boot.guesses": "BUDGET MODULO MODÈLE" },
     digit: { "page.overseer.boot.words": FR["page.overseer.boot.words"].replace("QUOTAS", "QUO7AS") },
-    symbol: { "page.overseer.boot.words": FR["page.overseer.boot.words"].replace("QUOTAS", "QUOT@S") },
-    pseudo: { "page.overseer.boot.words": "[ŤŐĶĔŃŜ ßÛĎĞĔŤ one two]", "page.overseer.boot.answer": "[ĹÎМÎŤŜ]", "page.overseer.boot.guesses": "[ŤŐĶĔŃŜ]" }
+    symbol: { "page.overseer.boot.words": FR["page.overseer.boot.words"].replace("QUOTAS", "QUOT~S") },
+    pseudo: { "page.overseer.boot.words": "[ŤŐĶĔŃŜ ßÛĎĞĔŤ one two]", "page.overseer.boot.answer": "[ĹÎМÎŤŜ]", "page.overseer.boot.guesses": "[ŤŐĶĔŃŜ]" },
+    // French's list kept, but no line of its own: the miss and hit lines are English standing in
+    englishLines: {}
   };
   for (const name of Object.keys(bad)) {
-    const w = overseerWorld({ page: "fr", own: Object.assign({}, frOwn, bad[name]) });
+    const own = Object.assign({}, frOwn, bad[name]);
+    if (name === "englishLines") { delete own["page.overseer.boot.miss"]; delete own["page.overseer.boot.hit"]; }
+    const w = overseerWorld({ page: "fr", own });
     w.hooks.start();
     w.advance(2100);
     const ov = w.overlay();
+    const word = (line) => { const s = line.children.filter((c) => !c.classList.contains("ov-cur"))[0]; return s ? [s.textContent, s.getAttribute("lang")] : null; };
     lists[name] = { words: w.find(ov, "ov-h-w").map((e) => [e.textContent, e.getAttribute("lang")]), log: w.state().log,
-      head: w.find(ov, "ov-h-ln")[0].children.map((c) => [c.textContent, c.getAttribute("lang"), c.getAttribute("translate")]) };
+      guesses: (w.find(ov, "ov-r")[0] || { children: [] }).children.map(word),
+      head: (w.find(ov, "ov-h-hd")[0] || { children: [] }).children.filter((c) => !c.classList.contains("ov-h-rule") && !c.classList.contains("ov-cur"))
+        .map((c) => [c.textContent, c.getAttribute("lang"), c.getAttribute("translate")]),
+      labels: ["ov-b-ask", "ov-b-lbl"].map((cls) => { const e = w.find(ov, cls)[0]; return e ? [e.textContent, e.getAttribute("lang")] : null; }) };
   }
-  // every language's print ends by the first guess (900 ms): a header too long for English's 3.5 ms a step types faster (the
-  // pseudo-locale's longest: its labels are its own, its list English's); and the whole log each language's run leaves
+  // every language's print ends by the first guess (900 ms) (the pseudo-locale's labels are its own, its list English's), and
+  // the whole log each language's run leaves; and an English page whose rights line is 150 letters long (squeezed), a head too
+  // long for 3.5 ms a step, which types faster so its print still ends by then
   const printEnd = {};
-  for (const lang of ["en", "fr", "es", "tr", "pseudo"]) {
+  for (const lang of ["en", "fr", "es", "tr", "pseudo", "squeezed"]) {
     const mine = {};
     if (lang === "pseudo") {
       Object.assign(mine, PSEUDO_BOOT);
+    } else if (lang === "squeezed") {
+      mine["page.overseer.boot.rights"] = "X".repeat(150);
     } else if (lang !== "en") {
       const CAT = JSON.parse(fs.readFileSync(path.join(webui, "i18n", lang + ".json"), "utf8"));
       Object.keys(CAT).filter((k) => k.indexOf("page.overseer.boot.") === 0).forEach((k) => { mine[k] = CAT[k]; });
     }
-    const w = overseerWorld({ page: lang, own: mine });
+    const w = overseerWorld({ page: lang === "squeezed" ? "en" : lang, own: mine });
     w.hooks.start();
     let shown = null;
     for (let t = 600; t <= 900 && shown === null; t += 2) {
       w.advance(t);
       const st = w.state();
-      if (st.log && st.log[st.log.length - 1][1] === "ov-h-in") { shown = t; }
+      if (st.log && st.log[st.log.length - 1][1] === "ov-r-in") { shown = t; }
     }
     const st = w.state();
     w.advance(2100);
     const end = w.state();
-    printEnd[lang] = { shown, printed: st.printed, head: st.head, sel: st.sel, log: end.log.map((line) => line[0]), boxes: end.boxes };
+    printEnd[lang] = { shown, printed: st.printed, head: st.head, sel: st.sel, log: (end.log || []).map((line) => line[0]), lamps: end.lamps };
   }
-  // a big screen under 560 px tall (#81's review): the app's smallest page with no layout, so the mockup grid's 279 px screen
+  // a big screen under 550 px tall: the app's smallest page with no layout, so the mockup grid's 279 px screen
   const short = overseerWorld({ size: [704, 441] });
   short.hooks.start();
   const shortOv = short.overlay();
   const shortRows = short.find(shortOv, "ov-h-row");
+  const sn = shortRows.length / 3;
   const shortBuilt = Object.assign(short.state(), {
-    lip: ["left", "top", "width", "height"].map((k) => shortOv.children[0].style.vars[k]), rows: shortRows.length / 2,
-    addresses: [shortRows[0], shortRows[10], shortRows[11], shortRows[21]].map((r) => r && r.children[0].textContent),
-    dump: shortRows.map((r) => r.textContent.slice(7)), words: short.find(shortOv, "ov-h-w").map((e) => e.textContent)
+    big: short.box(shortOv.children[0]), rows: sn,
+    addresses: [0, sn - 1, sn, 2 * sn - 1, 2 * sn, 3 * sn - 1].map((i) => shortRows[i] && shortRows[i].children[0].textContent),
+    dump: shortRows.map((r) => r.textContent.slice(6)), words: short.find(shortOv, "ov-h-w").map((e) => e.textContent)
   });
   const shortAt = {};
-  for (const t of [766, 776, 778, 1701]) {
+  for (const t of [550, 553, 582, 584, 1701]) {
     short.advance(t);
     shortAt[t] = short.state();
   }
   // the text box on a laid-out page (#81's review): its lines close up only as far as the type's block, so a screen too short
   // for the big type's lines takes the small type first
   const fit = {};
-  for (const size of [[1184, 741], [1184, 521], [1184, 502], [1184, 501], [1184, 441], [704, 441]]) {
+  for (const size of [[1184, 741], [1184, 714], [1184, 713], [1184, 521], [1184, 455], [1184, 454], [1184, 441], [704, 441]]) {
     const w = overseerWorld({ size, layout: true });
     w.hooks.start();
     const ov = w.overlay();
     const box = w.find(ov, "ov-h")[0];
     const style = w.sandbox.getComputedStyle(box);
-    fit[size.join("x")] = { rows: w.find(ov, "ov-h-row").length / 2, small: box.classList.contains("is-small"),
+    fit[size.join("x")] = { rows: w.find(ov, "ov-h-row").length / 3, small: box.classList.contains("is-small"),
       hl: box.style.vars["--hl"] || null, size: style.fontSize, line: style.lineHeight, room: box.clientHeight };
   }
-  // where the screen sits (#81's review): on a laid-out page the lip is the big screen's box (.nm-app) as measured, in #screen's
-  // own coordinates (once with #screen 6 px right and 4 px down in the window), and the dump has 16 rows from a lip 560 px tall
-  // (a 1184 x 724 page) and 11 below it (1184 x 723)
+  // where the screens stand (#81's review; option B): on a laid-out page the big screen's rim is the main screen's box (.nm-app)
+  // as measured, in #screen's own coordinates (once with #screen 6 px right and 4 px down in the window), and the dump has 20 rows
+  // from a rim 550 px tall (a 1184 x 714 page) and 12 below it (1184 x 713); the access panel stands in DATA HEALTH's box, or,
+  // in a page 1000 px wide or less, which shows no DATA HEALTH, the same place under the big screen; and the dashboard's small
+  // screens and its lamp's lens are covered, each cover in the overlay
   const placed = {};
-  for (const [size, origin] of [[[1184, 741]], [[1184, 724]], [[1184, 723]], [[704, 441]], [[1184, 741], [6, 4]]]) {
+  for (const [size, origin] of [[[1184, 741]], [[1184, 714]], [[1184, 713]], [[1440, 900]], [[1000, 741]], [[704, 441]], [[1184, 741], [6, 4]]]) {
     const w = overseerWorld({ size, layout: true, origin });
     w.hooks.start();
     const ov = w.overlay();
     placed[size.join("x") + (origin ? " at " + origin.join(",") : "")] = {
-      lip: ["left", "top", "width", "height"].map((k) => ov.children[0].style.vars[k]), rows: w.find(ov, "ov-h-row").length / 2 };
+      big: w.box(ov.children[0]), rows: w.find(ov, "ov-h-row").length / 3,
+      band: w.find(ov, "ov-b-band").length ? w.box(w.find(ov, "ov-b-band")[0]) : null,
+      covers: ov.children.filter((c) => c.classList.contains("ov-c")).map((c) => [c.className, ...w.box(c)]),
+      everyCover: w.find(ov, "ov-c").length };
   }
   // a theme just switched to (#81's review): the page is laid out by the last theme's sheet and overseer.css is on its way, so
   // the hack waits for it; the sheet comes in at 120 ms, and app.js redraws the page and asks for its entrance at once
@@ -2639,16 +3071,22 @@ function overseerWorld(opts) {
   waiting.beforeHandover = running(sw);
   sw.advance(upAt + 2160);
   waiting.handover = running(sw);
-  for (const how of ["theme", "reduced"]) {                   // the wait ended by a theme change, or by reduce motion
-    const w = switchedIn();
+  // the wait ended by a theme change (the link names the next theme's sheet), by reduce motion, or by the sheet failing (#82:
+  // loadThemeCss points the link at Nostromo's sheet)
+  for (const how of ["theme", "reduced", "failed"]) {
+    const w = switchedIn({ sheet: "/static/themes/overseer.css" });
     w.hooks.start();
     w.advance(70);
     if (how === "theme") {
       w.root.setAttribute("data-theme", "gates");
+      w.sheetLink.setAttribute("href", "/static/themes/gates.css");
       w.observers.forEach((o) => o.cb([]));
-    } else {
+    } else if (how === "reduced") {
       w.reducedPref = true;
       w.mediaListeners.forEach((fn) => fn({ matches: true }));
+    } else {
+      w.sheetLink.setAttribute("href", "/static/themes/nostromo.css");
+      w.advance(130);                                         // the next look, 50 ms on
     }
     const at = w.state();
     w.styled = true;
@@ -2666,7 +3104,7 @@ function overseerWorld(opts) {
   lost.advance(3000);
   failsafe.after = running(lost);
   out.overseerBoot = {
-    built, at, handover, beforeRemoved, removed, variantChange, skips, lists, printEnd,
+    built, at, handover, beforeRemoved, removed, variantChange, skips, resizedInFade, lists, printEnd, sheets,
     reducedMidPlay: reducedMidPlay.state(), reducedLeaving: reducedLeaving.state(), themeMidPlay: themeMidPlay.state(),
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
@@ -3492,10 +3930,12 @@ BOOT_LOOKS = [{"name": "nostromo", "theme": "nostromo", "variant": "amber"},
               {"name": "gates-dark", "theme": "gates", "variant": "blue-dark"},
               {"name": "gates-light", "theme": "gates", "variant": "blue-light"}]
 BOOT_OVERLAYS = {"nostromo": "#boot", "night_city": ".nc-boot", "gates": ".g-boot"}
-# The boots added since that record (#81: Overseer's hack), whose English is new: a record of their own, made by
-# tests/page_words.js --record-boots-added from the code that brought them
-BOOTS_ADDED_FILE = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots_added.json"
-BOOTS_ADDED: dict[str, Any] = json.loads(BOOTS_ADDED_FILE.read_text(encoding="utf-8"))
+# The boots added since that record (#81: Overseer's hack), whose English is new: a record of their own, made once by
+# tests/page_words.js --record-boots-b from the code that built option B (Chris, 2026-12-23). The first build's record
+# (page_words_english_boots_added.json) retired with that build's words: nothing reads it.
+BOOTS_B_FILE = Path(__file__).resolve().parent / "fixtures" / "page_words_english_boots_b.json"
+BOOTS_B_SHA = "71a9b7779974de3ab0bb672d076ac7e2937a6fe0b1c524041c68541d69277d6b"
+BOOTS_B: dict[str, Any] = json.loads(BOOTS_B_FILE.read_text(encoding="utf-8"))
 NOSTROMO_LOG = ("CLAUDE USAGE MONITOR  //  ONBOARD COMPUTER  REV 2\n\n"
                 "> LINK ESTABLISHED ................. OK\n"
                 "> READING SESSION LOG .............. OK\n"
@@ -3575,33 +4015,49 @@ def test_the_boots_read_as_todays_english(boots_now: dict[str, Any]) -> None:
     assert not differences, f"{len(differences)} fields differ:\n" + "\n".join(differences[:10])
 
 
+def test_the_added_boots_record_is_as_its_recorder_made_it() -> None:
+    """#81 (option B): the added boots' record is never re-recorded or edited: the file is, byte for byte, what
+    tests/page_words.js --record-boots-b wrote on the code that built option B (in the recorder's LF form, whatever line ends
+    the checkout gave it). The first build's record is gone with its words."""
+    data = BOOTS_B_FILE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == BOOTS_B_SHA, "page_words_english_boots_b.json is not the file its recorder made"
+    assert not (BOOTS_B_FILE.parent / "page_words_english_boots_added.json").exists()
+
+
 def test_the_added_boots_record_is_whole() -> None:
-    """#81: Overseer's hack has a record of its own (its English is new, so the boots record of #101 cannot hold it): the
-    frame kept once the code is accepted, before the fade, 1712 ms in (the first frame after 1700), the overlay gone at 2490 ms
-    (the hand-over at 2150, a 300 ms fade and 40 ms), the first frame at once; its text the catalog's English: the name and
-    version, the rights line, the prompt, TRIES LEFT, the dump's eleven words, the log of three guesses and CODE ACCEPTED last,
-    with no ACCESS GRANTED."""
-    record = BOOTS_ADDED
-    assert record["_about"][0].startswith("The English of the boots added since") and "Never re-recorded" in record["_about"][0]
+    """#81 (option B): Overseer's hack has a record of its own (its English is new, so the boots record of #101 cannot hold
+    it): the frame kept once the code is accepted, before the fade, 1712 ms in (the first frame after 1700), the overlay gone at
+    2490 ms (the hand-over at 2150, a 300 ms fade and 40 ms), the first frame at once. Its text is the catalog's English as
+    drawn: the head's one line (the name and version, the rights line), the dump's 20 rows in three columns from C1A0, 7E40 and
+    3B10 with the eleven words, each with a space either side, then the access panel: the prompt, the small screen's three
+    lines (the two misses and CODE ACCEPTED, last) and TRIES; no ACCESS GRANTED. Its markup: the big screen, the panel with two
+    lamps lit and two spent, and the covers the recorder's page lays out (ten)."""
+    record = BOOTS_B
+    about = record["_about"][0]
+    assert about.startswith("The English of the boots added since") and "option B" in about and "Never re-recorded" in about
     assert record["looks"] == [{"name": "overseer", "theme": "overseer", "variant": "pip"}] and list(record["boots"]) == ["overseer"]
     boot = record["boots"]["overseer"]
     assert (boot["theme"], boot["overlay"], boot["ms"], boot["gone"], boot["first"]) == ("overseer", ".ov-boot", 1712, 2490, 0)
-    assert boot["attrs"] == [] and boot["markup"].startswith('<div class="ov-boot is-on" aria-hidden="true">')
+    assert boot["attrs"] == [] and boot["markup"].startswith('<div class="ov-boot is-on" aria-hidden="true"><div class="ov-b-lip ov-b-big">')
     english = json.loads(read("i18n/en.json"))
     word = lambda name: english[f"page.overseer.boot.{name}"]                                        # noqa: E731
-    assert boot["text"].startswith(word("name").replace("{version}", "2.3.0") + " \u00b7 " + word("rights") + word("code") + word("tries"))
-    assert all(w in boot["text"] for w in word("words").split(" ")) and "ACCESS GRANTED" not in boot["text"]
-    log = ">TOKENS>" + word("denied") + ">1/6 IN PLACE>DIGITS>" + word("denied") + ">4/6 IN PLACE>LIMITS>" + word("accepted") + ">"
-    assert boot["text"].endswith(log)
-    assert boot["markup"].count('class="ov-h-row"') == 32 and '<span class="ov-h-w is-sel">LIMITS</span>' in boot["markup"]
+    assert boot["text"].startswith(word("name").replace("{version}", "2.3.0") + " \u00b7 " + word("rights") + "C1A0  ")
+    assert all(f" {w} " in boot["text"] for w in word("words").split(" ")) and "ACCESS GRANTED" not in boot["text"]
+    lines = [word("miss").replace("{word}", "TOKENS").replace("{n}", "1"), word("miss").replace("{word}", "DIGITS").replace("{n}", "4"),
+             word("hit").replace("{word}", "LIMITS")]
+    assert boot["text"].endswith("3C40  " + boot["text"].split("3C40  ")[1][:16] + word("code") + "".join(lines) + word("tries"))
+    assert all(f"{base:X}  " in boot["text"] for base in (0xC1A0, 0xC2D0, 0x7E40, 0x7F70, 0x3B10, 0x3C40))
+    assert boot["markup"].count('class="ov-h-row"') == 60 and '<span class="ov-h-w is-sel">LIMITS</span>' in boot["markup"]
+    assert boot["markup"].count('<i class="os-lamp ov-b-lamp"></i>') == boot["markup"].count('<i class="os-lamp ov-b-lamp gone"></i>') == 2
+    assert boot["markup"].count('<i class="ov-c ') == 10
 
 
 @ui_only
 def test_the_added_boots_read_as_their_record(boots_now: dict[str, Any]) -> None:
     """#81: Overseer's hack as the page plays it now reads as its record has it, byte for byte (the frame kept, its text,
     attributes and markup as drawn, when the overlay went, its frames)."""
-    assert boots_now["problems"] == [] and list(boots_now["added"]) == list(BOOTS_ADDED["boots"])
-    for look, then in BOOTS_ADDED["boots"].items():
+    assert boots_now["problems"] == [] and list(boots_now["added"]) == list(BOOTS_B["boots"])
+    for look, then in BOOTS_B["boots"].items():
         now = boots_now["added"][look]
         assert {k: v for k, v in now.items() if v != then.get(k)} == {}, look
 
@@ -3609,27 +4065,34 @@ def test_the_added_boots_read_as_their_record(boots_now: dict[str, Any]) -> None
 @ui_only
 def test_the_overseer_boot_marks_english_on_another_page_and_shows_none_in_the_pseudo_locale(
         boots_elsewhere: dict[str, dict[str, Any]]) -> None:
-    """#81 (#101's rules): on a Turkish page whose catalog has none of the boot's words, every word element is marked lang="en"
-    (the name and version a brand mark, translate="no" too) and the boot reads as English's record, with no dotted İ; in the
-    pseudo-locale the labels are the pseudo-locale's, its bracketed list breaks the puzzle's rules so English's list plays,
-    every word of it marked lang="en", and the scan finds no English left (an element marked as English is not the page's)."""
+    """#81 (#101's rules; option B): on a Turkish page whose catalog has none of the boot's words, every word element is marked
+    lang="en" (the name and version a brand mark, translate="no" too) and the boot reads as English's record, with no dotted
+    \u0130: the rights line, the prompt, TRIES, the eleven words of the dump and each line of the small screen, whose guess is
+    English as its line is, so it takes no mark of its own. In the pseudo-locale the labels and the lines are the
+    pseudo-locale's, its bracketed list breaks the puzzle's rules so English's list plays, every word of it marked lang="en", in
+    the dump and in each line, and the scan finds no English left (an element marked as English is not the page's)."""
     import english_left
 
     tr = boots_elsewhere["tr"]["added"]["overseer"]
-    then = BOOTS_ADDED["boots"]["overseer"]
+    then = BOOTS_B["boots"]["overseer"]
     assert (tr["text"], tr["ms"], tr["gone"]) == (then["text"], then["ms"], then["gone"]) and "\u0130" not in tr["text"]
     assert '<span class="ov-h-tb" lang="en" translate="no"><span>CLAUDE USAGE MONITOR V</span>' in tr["markup"]
     english = json.loads(read("i18n/en.json"))
-    for name in ("rights", "code", "tries"):
-        assert f'<span lang="en"><span>{english["page.overseer.boot." + name]}</span>' in tr["markup"], name
+    assert f'<span lang="en"><span>{english["page.overseer.boot.rights"]}</span>' in tr["markup"]
+    for name, cls in (("code", "nm-lbl ov-b-ask"), ("tries", "nm-lbl ov-b-lbl")):
+        assert f'<span class="{cls}" lang="en">{english["page.overseer.boot." + name]}</span>' in tr["markup"], name
     for w in english["page.overseer.boot.words"].split(" "):
         assert re.search(rf'<span class="ov-h-w( is-sel)?" lang="en">{w}</span>', tr["markup"]), w
-    assert tr["markup"].count('<div lang="en">&gt;') == 7 and '<div class="ov-h-ok" lang="en">&gt;CODE ACCEPTED</div>' in tr["markup"]
+    assert tr["markup"].count('<div class="ov-r-ln" lang="en"><span>') == 2
+    assert '<div class="ov-r-ln ov-r-ok" lang="en"><span>LIMITS</span> \u00b7 CODE ACCEPTED' in tr["markup"]
     pseudo = boots_elsewhere["pseudo"]["added"]["overseer"]
     assert boots_elsewhere["pseudo"]["problems"] == []
-    assert i18n_pseudo("page.overseer.boot.code") in pseudo["text"] and i18n_pseudo("page.overseer.boot.accepted") in pseudo["text"]
+    for key in ("code", "tries"):
+        assert i18n_pseudo(f"page.overseer.boot.{key}") in pseudo["text"], key
+    assert i18n_pseudo("page.overseer.boot.hit").replace("{word}", "LIMITS") in pseudo["text"]
     for w in english["page.overseer.boot.words"].split(" "):
         assert re.search(rf'<span class="ov-h-w( is-sel)?" lang="en">{w}</span>', pseudo["markup"]), w
+    assert pseudo["markup"].count('<span lang="en">') == 3                                    # each guess in its line
     assert english_left.html_english(pseudo["markup"], "pseudo", (english_left.PRODUCT,)) == set()
 
 

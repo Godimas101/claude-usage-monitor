@@ -3842,7 +3842,7 @@ async function pythonRecordLook(browser, server, look) {
 // English's boots and CSS words as the code at 923f04d drew them (tests/page_words.js --record-boots and tests/css_case.js
 // --record-words made them on the small DOM; tests/test_motion.py and tests/test_webui.py hold the code to them there).
 const BOOTS_RECORD = Object.assign(JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_words_english_boots.json'), 'utf8')).boots,
-  JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_words_english_boots_added.json'), 'utf8')).boots);   // #81: Overseer's
+  JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_words_english_boots_b.json'), 'utf8')).boots);   // #81: Overseer's, option B
 const CSS_WORDS = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'css_words_english.json'), 'utf8')).words;
 const WORD_TOLERANCE = 0.5;                  // px a word may run past its room (a rounding of the browser's)
 // The CSS words each look draws (by WORD_HOSTS' names), which the step must find drawn somewhere in its views.
@@ -3852,9 +3852,12 @@ WORDS_DRAWN.edgerun = WORDS_DRAWN.night_city;
 // some view of each page must read one with its note (metaRows()), and the boots whose heading is written long outside
 // English (catchBoot's stress).
 const NOTE_ROWS = ['night_city', 'edgerun'];
-// The boots whose words follow the window (#81: Overseer's dump has 16 rows on a tall big screen, 11 on a short one): read as
-// their record in the default window only, where it was made.
+// The boots whose words follow the window (#81, option B: Overseer's dump has 20 rows on a tall big screen, 12 on a short
+// one): read as their record in the default window only, where it was made.
 const SIZED_BOOTS = ['overseer'];
+// #81 (option B): Overseer's prompt wraps in its column; four of its lines fit the access panel's row (test_server.py's
+// PROMPT_LINES)
+const PROMPT_LINES = 4;
 
 /* A look's boot in a language at a size: the page opened afresh with motion (a new session: the boot is due) and catchBoot()
  * before the page's scripts; its kept frame (bootCaught()). Every word element of the boot inside its room (WORD_TOLERANCE),
@@ -3876,6 +3879,8 @@ async function bootView(browser, server, lang, look, size) {
       }
       if (!frame.words.length) { fail(`${where}: no word element of the boot was measured`); }
       frame.words.filter((w) => w.past > WORD_TOLERANCE).forEach((w) => fail(`${where}: ${w.sel} "${w.text.slice(0, 60)}" runs ${w.past} px past its room`));
+      frame.words.filter((w) => w.sel === '.ov-b-ask' && w.lines > PROMPT_LINES).forEach((w) =>
+        fail(`${where}: the prompt "${w.text.slice(0, 60)}" takes ${w.lines} lines; ${PROMPT_LINES} fit its row`));
       if (lang !== 'en') {
         frame.stress.filter((w) => w.lines < 2 || w.past > WORD_TOLERANCE).forEach((w) =>
           fail(`${where}: ${w.sel} written long takes ${w.lines} line(s) and runs ${w.past} px past its room (it wraps inside it)`));

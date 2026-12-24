@@ -9,16 +9,21 @@
  * the motion layer (motion.js) a director with no text effect, whose bars take the engine's 300 ms fill timing (barMs), and
  * says which numbers changed in place (arrived).
  *
- * The opening is the terminal hack (the guide's 7.1, every number from the boot-openings demo): the window is grey metal with
- * one screen where the big screen sits, measured on the page laid out under the curtain. The screen powers on to a memory
- * dump, two columns of addresses and symbol junk with eleven words hidden in it; three guesses at the access code are typed
- * in turn, each miss logs how many letters are in the right place (inPlace(), worked out here, never stored) and spends a
- * box, and the third guess is the code: CODE ACCEPTED, and the dashboard takes over. About 2.5 s, no flash, no sound, the same
- * in all five colours. The dump is the same every run (a seeded hash, no Math.random) and nothing reflows: every line and row
- * is laid out at the start and shown in place. It plays once per browser session (ov-boot-session), never under reduced
- * motion, and a click, Esc, Enter or Space skips to the hand-over. Its words are the catalog's (window.USAGE_MONITOR_WORDS,
- * which app.js sets before it adds this file), stored in capitals and never cased here; a language's word list that breaks
- * the puzzle's rules gives way to English's, marked lang="en".
+ * The opening is the terminal hack (the guide's 7.1, option B of #84 as Chris approved it): it plays on the dashboard's own
+ * case, measured on the page laid out under the curtain, with no metal of its own. The dashboard's small screens are covered
+ * dark and its LINK lamp's lens is out; the big screen stands in the main screen's place on the same glass and powers on to a
+ * memory dump, three columns of addresses and symbol junk with eleven words hidden in it; the access panel stands in DATA
+ * HEALTH's box (which waits under it, and the knob group where the panel reaches it): the prompt printed on the metal, a
+ * small screen in a collar of the case's, and four lamps with TRIES printed above them. Three guesses at the access code are
+ * typed in turn on the small screen; each miss logs one line with how many letters are in the right place (inPlace(), worked
+ * out here, never stored) and puts out a lamp, and the third guess is the code: CODE ACCEPTED. At the hand-over the panel
+ * gives DATA HEALTH back in one step, and the dashboard's screens and lamp come on as the page enters. About 2.5 s, no flash,
+ * no sound, the same in all five colours. The dump is the same every run (a seeded hash, no Math.random) and nothing reflows:
+ * every line and row is laid out at the start and shown in place. It plays once per browser session (ov-boot-session), never
+ * under reduced motion or with Nostromo's sheet standing in for overseer.css (#82's rescue); a click, Esc, Enter or Space
+ * skips to the hand-over, and a resize ends it at once. Its words are the catalog's (window.USAGE_MONITOR_WORDS, which app.js
+ * sets before it adds this file), stored in capitals and never cased here; a language's word list that breaks the puzzle's
+ * rules gives way to English's, marked lang="en".
  *
  * Without motion.js it registers start alone, the page is complete and still, and no opening plays.
  */
@@ -95,24 +100,33 @@
 
   // ── the opening: the terminal hack ──────────────────────────────────────────────
 
-  /* Milliseconds from the start of the overlay (the guide's 7.1, the demo's OH): the screen fades on over 200 ms; the header
-   * types from 200 ms, 3.5 ms a step (a letter, the whole version, or the four boxes), 30 ms before each line after the first
-   * and once before the dump; a dump row every 12 ms, then the input line one step after the last; a guess starts at 900, 1200
-   * and 1500 ms, is typed 20 ms a letter and entered 200 ms after it starts; the hand-over at 2150 ms fades the overlay over
-   * 300 ms with the page's entrance under it, and the overlay goes 40 ms after the fade. */
+  /* Milliseconds from the start of the overlay (the guide's 7.1, the demo's OH): the screens fade on over 200 ms (the lamps'
+   * lit lenses with them); the big screen's head types from 200 ms, 3.5 ms a step (a letter, the whole version, or the rule);
+   * 30 ms before the dump and before the small screen's input line; a dump row every 12 ms; a guess starts at 900, 1200 and
+   * 1500 ms, is typed 20 ms a letter and entered 200 ms after it starts; the hand-over at 2150 ms gives DATA HEALTH back in one
+   * step (the access panel and the big screen's dark go) and fades the overlay over 300 ms with the page's entrance under it,
+   * and the overlay goes 40 ms after the fade. */
   var OH = { on: 200, print: 200, perChar: 3.5, lineGap: 30, rowStep: 12, guess: [900, 1200, 1500], key: 20, enter: 200,
     handover: 2150, fade: 300, removed: 2490 };
   var FAILSAFE_MS = OH.removed + 500;        // the overlay goes whatever happens
 
-  /* The dump (the demo's HACK): addresses from 0xC1A0, 12 a row; each row 12 characters of junk from 30 symbols (no letter
-   * and no digit, so the words are the only letters in it); four tries. The list's n-th word takes the n-th slot
-   * [column, row, position in the row]; every slot's row is under 11, so the short window's 11 rows show them all. 16 rows
-   * where the big screen, its lip included, is at least 560 px tall, else 11. */
+  /* The dump: three columns, each row an address (four hex digits and two spaces, no 0x) and 16 characters of junk from 30
+   * symbols (no letter and no digit, so the words are the only letters in it, and no upright | either: ~ stands in its place,
+   * so an upright stroke on the screen is never junk); addresses 0x10 a row, each column in a region of its own (C1A0, 7E40 and
+   * 3B10: three windows on memory, not one run of it). A word stands with a space either side (the pick's box sits in those
+   * spaces). The list's n-th word takes the n-th slot [column, row, position in the row]; every slot's row is under 12, so the
+   * short screen's 12 rows show them all, and every position is 1 to 7, so a word of up to 8 letters fits (position + length
+   * + 1 <= 16). 20 rows where the big screen, its rim included, is at least 550 px tall, else 12. Four tries, as lamps. */
   var HACK = {
-    base: 0xC1A0, width: 12, tries: 4, rows: 16, shortRows: 11, tallAt: 560, guesses: 3,
-    junk: "!@#$%^&*()-_=+[]{}<>|\\;:'\",./?",
-    slots: [[0, 1, 3], [0, 3, 5], [0, 5, 1], [0, 7, 4], [0, 9, 2], [1, 0, 5], [1, 2, 0], [1, 4, 6], [1, 6, 2], [1, 8, 4], [1, 10, 1]]
+    bases: [0xC1A0, 0x7E40, 0x3B10], width: 16, cols: 3, tries: 4, rows: 20, shortRows: 12, tallAt: 550, guesses: 3,
+    junk: "!@#$%^&*()-_=+[]{}<>~\\;:'\",./?",
+    slots: [[0, 2, 5], [0, 5, 2], [0, 8, 6], [1, 6, 3], [0, 11, 4], [1, 1, 7], [1, 9, 1], [2, 4, 5], [2, 1, 2], [2, 8, 7], [2, 11, 3]]
   };
+  /* The access panel's small screen: 58 px tall with its rim, three 14 px lines of 12 px type. The panel stands in DATA HEALTH's
+   * box, the footer's 58 px row 8 px under the main screen's collar (in a window with no DATA HEALTH, 1000 px wide or less, the
+   * same place); its widths (the label's 112 px column, the small screen's 360, the lamps' 102, the gaps of 10 and 16 px) are
+   * the motion sheet's. */
+  var LOG = { h: 58, under: 8 };
   var SEED = 77000;
   var JOIN = " \u00b7 ";                      // the spaced middle dot between the name and the rights line: a mark, not a word
   /* The default window's page, for a page that cannot be measured (the demo's fallback grid reads the window) */
@@ -173,8 +187,9 @@
   }
 
   /* The puzzle's list, held to its rules (the catalog's notes; tests/test_motion.py holds every language's): eleven words, one
-   * length, none twice, each fitting its slot (its place plus its length at most 12) and made of letters only (no junk symbol,
-   * digit or space); the code and three guesses among them, the last guess the code and the first two not. */
+   * length, none twice, each fitting its slot with a space either side (its place plus its length at most 15) and made of
+   * letters only (no junk symbol, digit or space); the code and three guesses among them, the last guess the code and the
+   * first two not. */
   function listFits(words, code, guesses) {
     if (words.length !== HACK.slots.length || guesses.length !== HACK.guesses) {
       return false;
@@ -183,7 +198,7 @@
     var seen = {};
     for (var n = 0; n < words.length; n++) {
       var w = words[n];
-      if (!w || w.length !== size || seen["$" + w] || HACK.slots[n][2] + size > HACK.width || /[\s\d]/.test(w)) {
+      if (!w || w.length !== size || seen["$" + w] || HACK.slots[n][2] + size + 1 > HACK.width || /[\s\d]/.test(w)) {
         return false;
       }
       for (var c = 0; c < w.length; c++) {
@@ -238,7 +253,18 @@
     }
   }
 
-  /* The big screen's box in #screen, lip included, as the page is laid out (hidden) under the curtain; else the mockup grid's:
+  /* overseer.css did not load and #82's rescue (app.js) put Nostromo's sheet in its place: the theme's link names another sheet
+   * than this look's. The page is not drawn as the case, so no opening plays over it: the flag is set and the page shows, as
+   * under reduced motion. A page with no such link (a test's) has lost nothing. */
+  var SHEET = "/static/themes/" + THEME + ".css";
+
+  function sheetLost() {
+    var link = document.getElementById("theme-css");
+    var href = link && typeof link.getAttribute === "function" ? link.getAttribute("href") : null;
+    return !!href && href !== SHEET;
+  }
+
+  /* The big screen's box in #screen, rim included, as the page is laid out (hidden) under the curtain; else the mockup grid's:
    * 18 px from the left, 84 from the top, the window's width less 36 and its height less 162. laidOut: a real layout. A box
    * under 200 px is none (the smallest window's big screen is about 316 px tall): a page with no layout engine answers so. */
   var LAID_OUT = 200;
@@ -257,112 +283,181 @@
     return { x: 18, y: 84, w: w - 36, h: h - 162, laidOut: false };
   }
 
+  function place(node, x, y, w, h) {
+    node.style.setProperty("left", x.toFixed(2) + "px");
+    node.style.setProperty("top", y.toFixed(2) + "px");
+    node.style.setProperty("width", w.toFixed(2) + "px");
+    node.style.setProperty("height", h.toFixed(2) + "px");
+  }
+
+  /* An element's box in #screen's coordinates; null when it has none (not shown, or a page with no layout). */
+  function boxIn(node, screen) {
+    if (!node || typeof node.getBoundingClientRect !== "function" || !screen.getBoundingClientRect) {
+      return null;
+    }
+    var b = node.getBoundingClientRect();
+    var s = screen.getBoundingClientRect();
+    return b.width > 0 && b.height > 0 ? { x: b.left - s.left, y: b.top - s.top, w: b.width, h: b.height } : null;
+  }
+
+  /* Where the access panel stands: DATA HEALTH's box, from its printed heading's column on (the row runs on to the big screen's
+   * right edge); in a window with no DATA HEALTH (1000 px wide or less) the same place, from the big screen: 3 px in from its
+   * left (its rim), 8 px under it, 58 px tall. */
+  function footBox(r, screen) {
+    var hb = boxIn(document.getElementById("health"), screen);
+    if (hb) {
+      return { x: hb.x, y: hb.y, w: r.x + r.w - hb.x, h: hb.h };
+    }
+    return { x: r.x + 3, y: r.y + r.h + LOG.under, w: r.w - 3, h: LOG.h };
+  }
+
+  /* The dashboard's instruments stay dark while the opening plays: a cover (the bezel's dark) on each small screen's screen, 3 px
+   * inside its rim (the header's gauges, LINK and DATA AGE, and the DATA HEALTH cells, whose covers show only from the hand-over:
+   * the access panel stands in their place until then), and an out lens (led_off) on the LINK lamp's 9 px lens, 7.5 px inside
+   * its ring. They are the overlay's, so they go with its fade, and the screens and the lamp come on as the page enters. A
+   * screen that is not shown (the gauges and DATA HEALTH in a window 1000 px wide or less) has no box and gets no cover.
+   * [selector, the cover's classes, how far inside the element's box] */
+  var COVERS = [[".nm-gauge, #uplink, #data-age", "ov-c ov-c-scr", 3], ["#health .nm-kv b", "ov-c ov-c-scr ov-c-late", 3],
+    ["#uplink-dot", "ov-c ov-c-lens", 7.5]];
+
+  function coverDashboard(ov, screen) {
+    COVERS.forEach(function (c) {
+      Array.prototype.forEach.call(document.querySelectorAll(c[0]), function (node) {
+        var b = boxIn(node, screen);
+        if (b) {
+          var cover = el("i", c[1]);
+          place(cover, b.x + c[2], b.y + c[2], b.w - 2 * c[2], b.h - 2 * c[2]);
+          ov.appendChild(cover);
+        }
+      });
+    });
+  }
+
+  /* What waits under the access panel while the opening plays: #screen carries this class, and the motion sheet keeps DATA
+   * HEALTH undrawn under it, and the knob, ACCENT and the keys too where the panel reaches them (a page narrower than about
+   * 1175 px), as the curtain does. They come back in one step at the hand-over (leave(): the frame that adds is-leave), or at
+   * once when the opening ends otherwise (hide()). */
+  var WAIT = "ov-wait";
+
+  /* A run of words typed a letter a step into a line (or the whole run in one step): its spans and its steps. */
+  function typer(at, cur, line, s, t, per) {
+    var seg = el("span", s.cls || "");
+    var on = el("span");
+    var off = el("span", "off", s.text);
+    seg.appendChild(on);
+    seg.appendChild(off);
+    markWord(seg, s.lang, s.brand);
+    line.appendChild(seg);
+    var put = function (c) {
+      return function () {
+        on.textContent = s.text.slice(0, c);
+        off.textContent = s.text.slice(c);
+        seg.insertBefore(cur, off);
+      };
+    };
+    if (s.whole) {
+      t += per;
+      at(t, put(s.text.length));
+    } else {
+      for (var c = 1; c <= s.text.length; c++) {
+        t += per;
+        at(t, put(c));
+      }
+    }
+    return t;
+  }
+
   /* The overlay and its steps: [{ t, fn }] in time order, and what the steps and the hand-over reach. Its markup holds no words:
-   * they go in as text, each element marked on another language's page. */
-  function buildBoot(r, list) {
+   * they go in as text, each element marked on another language's page. It draws no metal: under it is the dashboard's case. */
+  function buildBoot(r, list, screen) {
     var rows = r.h >= HACK.tallAt ? HACK.rows : HACK.shortRows;
     var ov = el("div", "ov-boot");
     ov.setAttribute("aria-hidden", "true");
     ov.style.setProperty("--ov-on", OH.on + "ms");
     ov.style.setProperty("--ov-fade", OH.fade + "ms");
-    var lip = el("div", "ov-b-lip");
-    lip.style.setProperty("left", r.x.toFixed(2) + "px");
-    lip.style.setProperty("top", r.y.toFixed(2) + "px");
-    lip.style.setProperty("width", r.w.toFixed(2) + "px");
-    lip.style.setProperty("height", r.h.toFixed(2) + "px");
+    // the big screen, in the main screen's place: its rim the case's own collar (the overlay's is clear), its glass drawn by the
+    // main screen's rule (overseer.css), and under it the dark it powers on from
+    var big = el("div", "ov-b-lip ov-b-big");
+    place(big, r.x, r.y, r.w, r.h);
+    big.appendChild(el("div", "ov-b-off"));
     var scr = el("div", "ov-b-scr");
-    scr.style.setProperty("--ov-h", String(Math.round(r.h - 6)));
     var box = el("div", "ov-h");
     scr.appendChild(box);
-    lip.appendChild(scr);
-    ov.appendChild(lip);
+    big.appendChild(scr);
+    ov.appendChild(big);
+    // the access panel, in DATA HEALTH's box, on the small screen's middle line: the prompt printed on the metal as the small
+    // screen's label, the small screen in its collar, and TRIES printed above four lamps
+    var foot = footBox(r, screen);
+    var band = el("div", "ov-b-band");
+    place(band, foot.x, foot.y, foot.w, foot.h);
+    var code = word("page.overseer.boot.code");
+    var ask = el("span", "nm-lbl ov-b-ask", code.text);
+    markWord(ask, code.lang);
+    band.appendChild(ask);
+    var logLip = el("div", "ov-b-lip ov-b-log");
+    var logScr = el("div", "ov-b-scr");
+    logScr.style.setProperty("--ov-h", String(LOG.h - 6));
+    var log = el("div", "ov-r");
+    logScr.appendChild(log);
+    logLip.appendChild(logScr);
+    band.appendChild(logLip);
+    var triesBox = el("div", "ov-b-tries");
+    var tryWord = word("page.overseer.boot.tries");
+    var label = el("span", "nm-lbl ov-b-lbl", tryWord.text);
+    markWord(label, tryWord.lang);
+    triesBox.appendChild(label);
+    var lampRow = el("div", "ov-b-lamps");
+    var lamps = [];
+    for (var k = 0; k < HACK.tries; k++) {
+      var lamp = el("i", "os-lamp ov-b-lamp");           // the case's lamp: its ring and its 9 px lens are overseer.css's
+      lampRow.appendChild(lamp);
+      lamps.push(lamp);
+    }
+    triesBox.appendChild(lampRow);
+    band.appendChild(triesBox);
+    ov.appendChild(band);
+    coverDashboard(ov, screen);
 
     var steps = [];
     var at = function (t, fn) { steps.push({ t: t, fn: fn }); };
     var cur = el("span", "ov-cur");
 
-    // the header: five lines; a word typed a letter a step, the version whole in one step, the four boxes in one
+    // the head: one line, the name and the version, the rights, then the theme's rule with its end tick (one step)
     var version = WORDS && typeof WORDS.version === "function" ? String(WORDS.version() || "") : "";
     var name = word("page.overseer.boot.name", { version: "{version}" });
-    var cut = name.text.indexOf("{version}");
-    var before = cut >= 0 ? name.text.slice(0, cut) : name.text;
-    var after = cut >= 0 ? name.text.slice(cut + 9) : "";
+    var split = name.text.indexOf("{version}");
+    var before = split >= 0 ? name.text.slice(0, split) : name.text;
+    var after = split >= 0 ? name.text.slice(split + 9) : "";
     var rights = word("page.overseer.boot.rights");
-    var code = word("page.overseer.boot.code");
-    var tryWord = word("page.overseer.boot.tries");
-    var tries = el("span", "ov-h-tries off");
-    for (var k = 0; k < HACK.tries; k++) {
-      tries.appendChild(el("i"));
-    }
-    var head = [
-      [{ text: before, cls: "ov-h-tb", brand: true }, { text: version, cls: "ov-h-tb", whole: true, brand: true },
-        { text: after, cls: "ov-h-tb", brand: true }, { text: JOIN }, { text: rights.text, lang: rights.lang }],
-      [{ text: code.text, lang: code.lang }],
-      [],
-      [{ text: tryWord.text, lang: tryWord.lang }, { boxes: true }],
-      []
-    ];
-    var letters = 0;
-    head.forEach(function (line) {
-      line.forEach(function (s) { letters += s.boxes || s.whole ? 1 : s.text.length; });
-    });
-    /* A header too long to be printed by the first guess types faster, so the print still ends by then (the demo's first draft
-     * caps its typing so; English's 81 steps leave room for about 17 more). */
-    var fixed = OH.print + head.length * OH.lineGap + (rows + 1) * OH.rowStep;
-    var per = Math.min(OH.perChar, (OH.guess[0] - fixed) / Math.max(1, letters));
+    var head = [{ text: before, cls: "ov-h-tb", brand: true }, { text: version, cls: "ov-h-tb", whole: true, brand: true },
+      { text: after, cls: "ov-h-tb", brand: true }, { text: JOIN }, { text: rights.text, lang: rights.lang }];
+    var letters = 1;                         // the rule
+    head.forEach(function (s) { letters += s.whole ? 1 : s.text.length; });
+    /* A head too long to be printed by the first guess types faster, so the print still ends by then (no language needs it). */
+    var fixed = OH.print + 2 * OH.lineGap + rows * OH.rowStep;
+    var per = Math.min(OH.perChar, (OH.guess[0] - fixed) / Math.max(1, letters + 1));
     var t = OH.print;
-    head.forEach(function (line, li) {
-      var ln = el("div", "ov-h-ln");
-      box.appendChild(ln);
-      if (li) {
-        t += OH.lineGap;
-        at(t, function () { ln.appendChild(cur); });
-      } else {
-        ln.appendChild(cur);
+    var hd = el("div", "ov-h-hd");
+    box.appendChild(hd);
+    hd.appendChild(cur);
+    head.forEach(function (s) {
+      if (s.text) {
+        t = typer(at, cur, hd, s, t, per);
       }
-      line.forEach(function (s) {
-        if (s.boxes) {
-          ln.appendChild(tries);
-          t += per;
-          at(t, function () { tries.classList.remove("off"); ln.appendChild(cur); });
-          return;
-        }
-        if (!s.text) {
-          return;
-        }
-        var seg = el("span", s.cls || "");
-        var on = el("span");
-        var off = el("span", "off", s.text);
-        seg.appendChild(on);
-        seg.appendChild(off);
-        markWord(seg, s.lang, s.brand);
-        ln.appendChild(seg);
-        var put = function (c) {
-          return function () {
-            on.textContent = s.text.slice(0, c);
-            off.textContent = s.text.slice(c);
-            seg.insertBefore(cur, off);
-          };
-        };
-        if (s.whole) {
-          t += per;
-          at(t, put(s.text.length));
-        } else {
-          for (var c = 1; c <= s.text.length; c++) {
-            t += per;
-            at(t, put(c));
-          }
-        }
-      });
     });
+    var rule = el("span", "ov-h-rule off");
+    hd.appendChild(rule);
+    t += per;
+    at(t, function () { rule.classList.remove("off"); });
 
-    // the dump: two columns of addresses and junk, a word in its slot, shown a row (left and right) at a time
+    // the dump: three columns of addresses and junk, a word in its slot with a space either side, shown a row (every column)
+    // at a time
     var body = el("div", "ov-h-body");
-    var cols = [el("div", "ov-h-col"), el("div", "ov-h-col")];
-    var log = el("div", "ov-h-log");
-    body.appendChild(cols[0]);
-    body.appendChild(cols[1]);
-    body.appendChild(log);
+    var cols = [];
+    for (var cc = 0; cc < HACK.cols; cc++) {
+      cols.push(el("div", "ov-h-col"));
+      body.appendChild(cols[cc]);
+    }
     box.appendChild(body);
     var placed = {};
     var wordEl = {};
@@ -374,57 +469,75 @@
     });
     var rowEls = [];
     for (var ri = 0; ri < rows; ri++) {
-      for (var ci = 0; ci < 2; ci++) {
+      var line = [];
+      for (var ci = 0; ci < HACK.cols; ci++) {
         var row = el("div", "ov-h-row off");
         var junk = "";
         for (var j = 0; j < HACK.width; j++) {
           junk += HACK.junk.charAt(Math.floor(hash(SEED + ci * 1000 + ri * 31 + j) * HACK.junk.length));
         }
-        var address = el("span", "ov-h-a", "0x" + (HACK.base + (ci * rows + ri) * HACK.width).toString(16).toUpperCase() + " ");
+        var address = el("span", "ov-h-a", (HACK.bases[ci] + ri * HACK.width).toString(16).toUpperCase() + "  ");
         address.setAttribute("translate", "no");               // a figure in hex, in no language
         row.appendChild(address);
         var p = placed[ci + ":" + ri];
         if (p) {
-          row.appendChild(document.createTextNode(junk.slice(0, p.at)));
+          row.appendChild(document.createTextNode(junk.slice(0, p.at - 1) + " "));
           var we = el("span", "ov-h-w", p.word);
           markWord(we, list.lang);
           wordEl["$" + p.word] = we;
           row.appendChild(we);
-          row.appendChild(document.createTextNode(junk.slice(p.at + p.word.length)));
+          row.appendChild(document.createTextNode(" " + junk.slice(p.at + p.word.length + 1)));
         } else {
           row.appendChild(document.createTextNode(junk));
         }
         cols[ci].appendChild(row);
-        rowEls.push(row);
+        line.push(row);
       }
+      rowEls.push(line);
     }
     t += OH.lineGap;
-    for (ri = 0; ri < rows; ri++) {
+    rowEls.forEach(function (line) {
       t += OH.rowStep;
-      (function (a, b) {
-        at(t, function () { a.classList.remove("off"); b.classList.remove("off"); a.appendChild(cur); });
-      })(rowEls[ri * 2], rowEls[ri * 2 + 1]);
-    }
-    // the input line at the foot of the log, where each guess is typed
-    var input = el("div", "ov-h-in off");
+      at(t, function () {
+        line.forEach(function (row) { row.classList.remove("off"); });
+        line[line.length - 1].appendChild(cur);
+      });
+    });
+
+    // the small screen: its input line, where each guess is typed (its label, the prompt, is printed on the metal)
+    t += OH.lineGap;
+    var input = el("div", "ov-r-in off");
     var typed = el("span", "", "");
     markWord(typed, list.lang);
     input.appendChild(document.createTextNode(">"));
     input.appendChild(typed);
     log.appendChild(input);
-    t += OH.rowStep;
-    /* never after the first guess starts: a squeezed header's steps add up in floating point, and the sum can land a hair
-     * past it (the pseudo-locale's 124 steps end at 900.0000000000007 ms) */
+    /* never after the first guess starts (a squeezed print's steps add up in floating point) */
     at(Math.min(t, OH.guess[0]), function () { input.classList.remove("off"); input.appendChild(cur); });
 
-    // the guesses: the word in inverse video, typed, entered; a miss logs DENIED and its letters in place and spends a box
-    var denied = word("page.overseer.boot.denied");
-    var accepted = word("page.overseer.boot.accepted");
+    // the guesses: the word picked (a thin box round it), typed, entered. A miss logs one line (the word, DENIED and its letters
+    // in place) above the input line, and the rightmost lit lamp goes out. The code's line takes the input line's place, so the
+    // screen ends on the whole log, the two misses and CODE ACCEPTED, and the lamps stay as they are
     var left = HACK.tries;
-    var logLine = function (text, lang, cls) {
-      var line = el("div", cls || "", ">" + text);
-      markWord(line, lang);
-      log.insertBefore(line, input);
+    /* One whole line of the catalog's per entry (the guess is its {word}); the guess goes in as a span of its own, marked with
+     * its list's language on another language's page where that is not the line's (English's list in the page's line, or
+     * the page's list in a line that is English standing in). */
+    var entry = function (said, g, cls) {
+      var ln = el("div", "ov-r-ln" + (cls ? " " + cls : ""));
+      var gap = said.text.indexOf("{word}");
+      var w = el("span", "", g);
+      markWord(ln, said.lang);
+      if (WORDS && WORDS.page !== "en" && list.lang && list.lang !== said.lang) {
+        w.setAttribute("lang", list.lang);
+      }
+      if (gap < 0) {
+        ln.textContent = said.text;
+      } else {
+        ln.appendChild(document.createTextNode(said.text.slice(0, gap)));
+        ln.appendChild(w);
+        ln.appendChild(document.createTextNode(said.text.slice(gap + 6)));
+      }
+      return ln;
     };
     list.guesses.forEach(function (g, gi) {
       var t0 = OH.guess[gi];
@@ -434,18 +547,17 @@
         (function (c) { at(t0 + c * OH.key, function () { typed.textContent = g.slice(0, c); }); })(c);
       }
       at(t0 + OH.enter, function () {
-        logLine(g, list.lang);
         if (right) {
-          logLine(accepted.text, accepted.lang, "ov-h-ok");
+          var hit = entry(word("page.overseer.boot.hit", { word: "{word}" }), g, "ov-r-ok");
+          log.replaceChild(hit, input);
+          hit.appendChild(cur);
         } else {
-          logLine(denied.text, denied.lang);
-          var count = word("page.overseer.boot.in_place", { n: inPlace(g, list.code), len: g.length });
-          logLine(count.text, count.lang);
+          log.insertBefore(entry(word("page.overseer.boot.miss", { word: "{word}", n: inPlace(g, list.code) }), g), input);
           wordEl["$" + g].classList.remove("is-sel");
           left -= 1;
-          tries.children[left].classList.add("gone");
+          lamps[left].classList.add("gone");
+          typed.textContent = "";
         }
-        typed.textContent = "";
       });
     });
     steps.sort(function (a, b) { return a.t - b.t; });
@@ -453,11 +565,11 @@
   }
 
   /* The app's window is a little smaller than the demo's (WebView2's frame), so its big screen can be shorter than the guide's
-   * smallest (318 px at 720 x 480): there the lines close up, once, before anything shows, until the five header lines and
-   * every row fit. A line never closes past the type's own block, which the guessed word's inverse video fills (Azeret Mono's
-   * ascent and descent: 19 px tall at 16 px, 14 px at 12 px; LINE_MIN_EM rounds to those): a screen too short for the big
-   * type's lines takes the small type first (.is-small, the 900 px rule's 12 px on 17 px lines), as the narrow window does,
-   * so a wide, short window does not lay one row's block over the next. */
+   * smallest (318 px at 720 x 480): there the lines close up, once, before anything shows, until the head, half a line and
+   * every row fit. A line never closes past the type's own block, which the pick's box fills (Azeret Mono's ascent and descent:
+   * 19 px tall at 16 px, 14 px at 12 px; LINE_MIN_EM rounds to those): a screen too short for the big type's lines takes the
+   * small type first (.is-small, the 900 px rule's 12 px on 17 px lines), as the narrow window does, so a wide, short window
+   * does not lay one row's box over the next. */
   var LINE_MIN_EM = 1.2;
 
   function fitLines(built) {
@@ -465,7 +577,7 @@
       return;
     }
     try {
-      var lines = 5 + built.rows;
+      var lines = 1.5 + built.rows;          // the one head line, half a line, the rows
       var box = built.box;
       var measure = function () {
         var style = window.getComputedStyle(box);
@@ -489,7 +601,7 @@
   }
 
   function playBoot(screen, list) {
-    var built = buildBoot(bigScreen(screen), list);
+    var built = buildBoot(bigScreen(screen), list, screen);
     var ov = built.ov;
     var steps = built.steps;
     var next = 0;
@@ -503,9 +615,6 @@
     function cleanup() {
       ov.removeEventListener("click", onSkip);
       document.removeEventListener("keydown", onKey);
-      if (window.removeEventListener) {
-        window.removeEventListener("resize", onSkip);
-      }
     }
 
     function stop() {
@@ -513,12 +622,17 @@
       FX.jobs.cancel(ov);                    // the print stops where it is
     }
 
+    /* The overlay goes, and what waited under the access panel is back. */
     function hide() {
       window.clearTimeout(handTimer);
       window.clearTimeout(hideTimer);
       window.clearTimeout(safeTimer);
       cleanup();
+      if (window.removeEventListener) {
+        window.removeEventListener("resize", cut);
+      }
       stop();
+      screen.classList.remove(WAIT);
       ov.classList.remove("is-on");
       if (ov.parentNode) {
         ov.parentNode.removeChild(ov);
@@ -526,8 +640,9 @@
       bootAbort = null;
     }
 
-    /* The hand-over, at its time or on a skip: the flag is set, the overlay fades over 300 ms with the page's entrance under it,
-     * and it goes 40 ms after the fade. */
+    /* The hand-over, at its time or on a skip: the flag is set; in one frame the access panel goes, DATA HEALTH (and the knob
+     * group, where the panel reached it) is back in its place and the overlay starts to fade over 300 ms, with the page's
+     * entrance under it; it goes 40 ms after the fade. */
     function leave() {
       if (left) {
         return;
@@ -537,12 +652,25 @@
       cleanup();
       stop();
       FX.boot.mark(THEME);
+      screen.classList.remove(WAIT);
       ov.classList.add("is-leave");
       FX.boot.end();                         // the page enters under the fading overlay
       hideTimer = window.setTimeout(hide, OH.fade + 40);
     }
 
-    /* A click, Esc, Enter or Space; and a resize of the window, whose layout the dump was fixed to at the start. */
+    /* Gone at once, with no fade: the theme changed or reduce motion was switched on (bootAbort), the failsafe, or a resize of
+     * the window, whose layout the covers, the big screen and the panel were measured in (during the fade too). The flag is set
+     * and the page enters, if the hand-over had not. */
+    function cut() {
+      if (!left) {
+        left = true;
+        FX.boot.mark(THEME);
+        FX.boot.end();
+      }
+      hide();
+    }
+
+    /* A click, Esc, Enter or Space. */
     function onSkip() { leave(); }
 
     function onKey(event) {
@@ -555,9 +683,10 @@
     ov.addEventListener("click", onSkip);
     document.addEventListener("keydown", onKey);
     if (window.addEventListener) {
-      window.addEventListener("resize", onSkip);
+      window.addEventListener("resize", cut);
     }
     screen.appendChild(ov);
+    screen.classList.add(WAIT);
     fitLines(built);
     FX.boot.begin();                           // the overlay covers the page: the curtain goes, the entrance waits
     t0 = window.performance.now();
@@ -576,23 +705,8 @@
       cancel: function () { stopped = true; }
     });
     handTimer = window.setTimeout(leave, OH.handover);
-    safeTimer = window.setTimeout(function () {
-      if (!left) {
-        left = true;
-        FX.boot.mark(THEME);
-        FX.boot.end();
-      }
-      hide();
-    }, FAILSAFE_MS);
-    /* the theme changed or reduce motion was switched on while it plays: gone at once, with no fade */
-    bootAbort = function () {
-      if (!left) {
-        left = true;
-        FX.boot.mark(THEME);
-        FX.boot.end();
-      }
-      hide();
-    };
+    safeTimer = window.setTimeout(cut, FAILSAFE_MS);
+    bootAbort = cut;
   }
 
   /* Once per page load: a variant change, or the theme coming back, never plays it again. */
@@ -602,7 +716,7 @@
     }
     bootChecked = true;
     var screen = document.getElementById("screen");
-    if (reducedMotion()) {
+    if (reducedMotion() || sheetLost()) {
       FX.boot.mark(THEME);                     // no overlay, flag set, the page at once
       FX.boot.release();
       return;
@@ -615,15 +729,16 @@
     /* A page laid out by another theme's sheet (a theme just switched to): wait for overseer.css, 50 ms at a time and 600 ms
      * at most, so the screen is measured where Overseer puts it. The entrance waits with it (FX.boot.begin(); a switch has no
      * curtain to lift): the sheet coming in redraws the page and asks for its entrance, which would otherwise play before the
-     * overlay is up, and none would be left for the hand-over. A theme change or reduce motion ends the wait at once
-     * (bootAbort), and FX.boot.end() lets the entrance that waited play if it still may. */
+     * overlay is up, and none would be left for the hand-over. A theme change, reduce motion or the sheet failing (#82's rescue
+     * puts Nostromo's in its place) ends the wait at once (bootAbort, or the next look), and FX.boot.end() lets the entrance that
+     * waited play if it still may. */
     var waited = 0;
     var timer = 0;
     var stopWait = function () {
       window.clearTimeout(timer);
       bootAbort = null;
-      if (ROOT.getAttribute("data-theme") === THEME && reducedMotion()) {
-        FX.boot.mark(THEME);                   // reduce motion: no opening, the flag set as at the start
+      if (ROOT.getAttribute("data-theme") === THEME && (reducedMotion() || sheetLost())) {
+        FX.boot.mark(THEME);                   // no opening, the flag set as at the start
       }
       if (waited) {
         FX.boot.end();
@@ -632,7 +747,7 @@
       }
     };
     var go = function () {
-      if (ROOT.getAttribute("data-theme") !== THEME || reducedMotion()) {
+      if (ROOT.getAttribute("data-theme") !== THEME || reducedMotion() || sheetLost()) {
         stopWait();
         return;
       }
