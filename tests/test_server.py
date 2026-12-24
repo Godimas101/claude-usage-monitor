@@ -9165,6 +9165,22 @@ def test_the_words_judges_find_what_they_should() -> None:
     assert len(one_case_problems("fr", [{"page": "history", "settled": True, "case": dict(case, natural=[])}])) == 1
 
 
+def test_the_boot_catcher_holds_overseers_prompt_and_tries_to_their_own_rooms() -> None:
+    """#81's review: catchBoot() (page_checks.js) measures a boot's word against the box that cuts it, else the whole overlay,
+    and nothing cuts Overseer's prompt or TRIES: the prompt is printed on the metal in a 112 px column, its words wrapping
+    there, and TRIES above the four lamps' 102 px. So a word wider than its column, or a TRIES far wider than the lamps (one of
+    239 px ran 128 px over the knob group), passed the real-web-view words tests and the headless stand-in alike. The look's
+    entry names their rooms: the prompt its own box (":self"), TRIES the lamps' row beside it, and a word is measured against
+    its room's content box; a room it names that is not beside it fails the word. A reading of the source: the judges
+    (words_problems here, bootView in page_probe.js) fail a word past its room, as test_the_words_judges_find_what_they_should
+    holds; tests/test_webui.py's test_overseers_prompt_and_tries_fit_their_rooms_in_every_language holds today's words."""
+    source = page_checks_function("catchBoot")
+    entry = re.search(r'\["overseer", "\.ov-boot",.*?\]\], \[\]\]', source, re.S)
+    assert entry and '[".ov-b-ask", ":self"]' in entry.group(0) and '[".ov-b-lbl", ".ov-b-lamps"]' in entry.group(0)
+    assert re.search(r'entry\[1\] === ":self" \? el : el\.parentElement\.querySelector\(entry\[1\]\)', source)
+    assert "var clip = inner(room || clipOf(el, panel));" in source and "past: 1e6" in source
+
+
 def test_the_english_boots_are_read_at_the_records_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """#81's review: Overseer's hack prints the dev server's version in its first line (its state's, read from the repo's
     VERSION file), and its record holds the version of page_words.js' frozen inputs (page_words_inputs.json), so a release's
@@ -9216,7 +9232,8 @@ def test_the_boots_and_css_words_read_as_todays_english_in_the_real_web_view(tmp
     """#101 moved the boots' words and the ten CSS content words into the catalog (natural case, capitals from each look's
     stylesheet or, for the CSS words, written in the language's capitals by the words sheet). In WebView2, in English, with
     motion (a boot plays once a session: a fresh window is a new one): the look's boot, caught at the frame its record keeps
-    (catchBoot, before the page's scripts), reads as tests/fixtures/page_words_english_boots.json's, each text node as drawn;
+    (catchBoot, before the page's scripts), reads as tests/fixtures/page_words_english_boots.json's (Overseer's:
+    page_words_english_boots_b.json, #81), each text node as drawn;
     each CSS word of tests/fixtures/css_words_english.json, read on its host (a warning card, a held chart: one made for the
     reading where the page has none) through its computed content and the pseudo-element's computed text-transform, draws the
     record's words; and nothing the words tests measure runs past its room (words_problems). Where Windows asks for reduced

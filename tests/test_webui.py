@@ -9752,8 +9752,10 @@ def test_the_theme_scripts_words_object_is_described_as_app_js_publishes_it() ->
 OVERSEER_BOOT_KEYS = tuple(f"page.overseer.boot.{name}" for name in ("name", "rights", "code", "tries", "words", "answer",
                                                                      "guesses", "miss", "hit"))
 # the small screen's line (#81, option B): 41 characters of its 12 px Azeret Mono, tracked .02em (8.04 px a character), in its
-# 334 px (360 less its rim and its 10 px insets)
+# 334 px (360 less its rim and its 10 px insets); the code's line (hit) one less, for the steady cursor that follows it (its
+# 0.6 em block, 7.2 px: #81's review cut it by 2.84 px after a 41-character line)
 OVERSEER_LINE_CHARS = 41
+OVERSEER_HIT_CHARS = OVERSEER_LINE_CHARS - 1
 UNREAD_PAGE_KEYS: tuple[str, ...] = ()
 
 
@@ -9777,8 +9779,8 @@ def test_overseers_boot_words_follow_their_list_rules(language: str) -> None:
     late as 7: test_motion.py's test_every_languages_hack_list_fits_the_dumps_slots holds each slot), with one space between
     each; the code is one of them, and so are the three guesses, the last of which is the code and the first two not, each
     closer to it. The name keeps a {version}; a miss's line names the guess ({word}) and its letters in place ({n}, worked out
-    by the page), the hit's line the guess; no other key has a placeholder. Each line fits the small screen's 41 characters,
-    the list's longest word and the highest count in it."""
+    by the page), the hit's line the guess; no other key has a placeholder. A miss's line fits the small screen's 41
+    characters, the hit's 40 (the cursor's block follows it), with the list's longest word and the highest count in it."""
     notes = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     raw = json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
     for key in OVERSEER_BOOT_KEYS:
@@ -9804,21 +9806,61 @@ def test_overseers_boot_words_follow_their_list_rules(language: str) -> None:
     for retired in ("denied", "in_place", "accepted"):
         assert f"page.overseer.boot.{retired}" not in raw and f"_note.page.overseer.boot.{retired}" not in notes, retired
     longest = "W" * len(words[0])
-    for line in (raw["page.overseer.boot.miss"].replace("{word}", longest).replace("{n}", str(len(longest))),
-                 raw["page.overseer.boot.hit"].replace("{word}", longest)):
-        assert len(line) <= OVERSEER_LINE_CHARS, (len(line), line)
+    miss = raw["page.overseer.boot.miss"].replace("{word}", longest).replace("{n}", str(len(longest)))
+    hit = raw["page.overseer.boot.hit"].replace("{word}", longest)
+    assert len(miss) <= OVERSEER_LINE_CHARS and len(hit) <= OVERSEER_HIT_CHARS, (len(miss), miss, len(hit), hit)
+    for key, room in (("miss", OVERSEER_LINE_CHARS), ("hit", OVERSEER_HIT_CHARS)):           # the notes say so
+        assert f"{room} characters" in notes[f"_note.page.overseer.boot.{key}"], key
 
 
 def test_overseers_small_screen_lines_fit_in_the_pseudo_locale() -> None:
     """#81 (option B): the pseudo-locale's lines fit the small screen too (its labels its own, padded and bracketed; its list
     English's, as its bracketed list breaks the puzzle's rules): a miss's line, with English's longest word and the highest
-    count, and the hit's line, each 41 characters at most."""
+    count, 41 characters at most, and the hit's line 40 (the cursor's block follows it)."""
     pseudo = i18n.load_catalog(i18n.PSEUDO).own()
     english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
     longest = max(english["page.overseer.boot.words"].split(" "), key=len)
     miss = pseudo["page.overseer.boot.miss"].replace("{word}", longest).replace("{n}", str(len(longest)))
     hit = pseudo["page.overseer.boot.hit"].replace("{word}", longest)
-    assert miss.startswith("[") and len(miss) <= OVERSEER_LINE_CHARS and len(hit) <= OVERSEER_LINE_CHARS, (len(miss), len(hit))
+    assert miss.startswith("[") and len(miss) <= OVERSEER_LINE_CHARS and len(hit) <= OVERSEER_HIT_CHARS, (len(miss), len(hit))
+
+
+# The prompt's column and the lamps' row (#81, option B; the motion sheet's .ov-b-ask and .ov-b-lamps), in px
+OVERSEER_PROMPT_PX = 112
+OVERSEER_TRIES_PX = 4 * 24 + 3 * 2
+
+
+@pytest.mark.parametrize("language", [*i18n.LANGUAGES, i18n.PSEUDO])
+def test_overseers_prompt_and_tries_fit_their_rooms_in_every_language(language: str) -> None:
+    """#81's review: the opening's prompt (page.overseer.boot.code) is printed on the metal in a 112 px column, its words
+    wrapping there, four lines at most (PROMPT_LINES, test_server.py), and TRIES (page.overseer.boot.tries) above the four
+    lamps, 102 px (four 24 px rings 2 px apart). Nothing cuts either, so a word too wide for its room would run past it, TRIES
+    over the knob group. Measured as the page prints them: the case's print (.nm-lbl), IBM Plex Sans Condensed at its
+    heaviest print weight (600; 500 at 1x), 11 px, tracked .08em a letter, without kerning (a little wider than Chromium draws
+    them), the prompt's words laid in lines as a browser wraps them. In every language, and in the pseudo-locale, padded and
+    bracketed. (Chromium at 1x: TRIES 32.6 px in English, the widest INTENTOS 55.5 px; the prompt on two lines everywhere.)"""
+    from PIL import ImageFont
+
+    face = ImageFont.truetype(str(WEBUI / "fonts" / "ibmplexsanscondensed" / "IBMPlexSansCondensed-SemiBold.ttf"), 11)
+    tracked = lambda text: face.getlength(text) + 11 * 0.08 * len(text)             # noqa: E731
+    english = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    words = i18n.load_catalog(i18n.PSEUDO).own() if language == i18n.PSEUDO else \
+        json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+    tries = words.get("page.overseer.boot.tries", english["page.overseer.boot.tries"])
+    prompt = words.get("page.overseer.boot.code", english["page.overseer.boot.code"])
+    assert tracked(tries) <= OVERSEER_TRIES_PX, (tries, round(tracked(tries), 1))
+    lines: list[str] = []
+    for word in prompt.split(" "):
+        assert tracked(word) <= OVERSEER_PROMPT_PX, (word, round(tracked(word), 1))
+        if lines and tracked(lines[-1] + " " + word) <= OVERSEER_PROMPT_PX:
+            lines[-1] += " " + word
+        else:
+            lines.append(word)
+    assert len(lines) <= 4, lines
+    motion = (WEBUI / "themes" / "overseer.motion.css").read_text(encoding="utf-8")       # the rooms are the sheet's
+    assert re.search(r"\.ov-b-ask \{ flex: none; width: 112px;", motion) and re.search(r"\.ov-b-lamps \{ display: flex; gap: 2px; \}", motion)
+    assert re.search(r"\.ov-b-lamp \{ margin: 0; \}", motion) and ".nm-gap i, .nm-lbl { font: var(--os-print-weight) 11px/1.1 var(--ov-txt); letter-spacing: .08em;" in \
+        (WEBUI / "themes" / "overseer.css").read_text(encoding="utf-8")
 
 
 # The words today's boots and the nav decoration draw (#101's boots record), each run of words of a text node as drawn: the marks

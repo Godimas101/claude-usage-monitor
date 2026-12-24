@@ -233,7 +233,7 @@
   "page.overseer.boot.guesses": "TOKENS DIGITS LIMITS",
   "_note.page.overseer.boot.miss": "Overseer's boot (#81): one whole line on the small screen after a wrong guess: the guess ({word}, a word of page.overseer.boot.words as written there), that it is denied, and how many of its letters are in their right place ({n}, a figure the page works out from the list). The middle dots are marks. The small screen holds 41 characters a line, the word included. Stored in capitals, as every word of Overseer's boot: the page never changes their case.",
   "page.overseer.boot.miss": "{word} · DENIED · {n} IN PLACE",
-  "_note.page.overseer.boot.hit": "Overseer's boot (#81): the small screen's last line, when the guess ({word}, as in page.overseer.boot.words) is the code. Not Night City's page.night_city.boot.granted. The small screen holds 41 characters a line. Stored in capitals, as every word of Overseer's boot: the page never changes their case.",
+  "_note.page.overseer.boot.hit": "Overseer's boot (#81): the small screen's last line, when the guess ({word}, as in page.overseer.boot.words) is the code. Not Night City's page.night_city.boot.granted. The small screen holds 41 characters a line, and the steady cursor follows this one: 40 characters, the word included. Stored in capitals, as every word of Overseer's boot: the page never changes their case.",
   "page.overseer.boot.hit": "{word} · CODE ACCEPTED",
   "_note.page.overseer.brand": "Overseer's dashboard (#80): the brand printed on the metal at the top left of the header, in large letters over the product's name. Stored in capitals: the page never changes its case. About 200 px at 24 px.",
   "page.overseer.brand": "USAGE",

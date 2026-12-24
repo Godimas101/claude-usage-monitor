@@ -1877,8 +1877,9 @@ function wordHosts(hosts) {
  * granted (when .nc-b-grant takes is-on), gates' before it leaves (when .g-boot takes is-out), and (#81) overseer's once its
  * code is accepted (page_words_english_boots_b.json, option B's). The frame (bootCaught()):
  * {theme, text: each text node as drawn (its element's computed text-transform), words: each word element of the boot with
- * its words as drawn, its language, how many lines its words take and how far they run past their room (the box that cuts
- * them, else the boot's panel, else the window): [{sel, text, lang, lines, past}], stress: outside English, each element
+ * its words as drawn, its language, how many lines its words take and how far they run past their room (the room its entry
+ * names, #81's review: Overseer's prompt its own column, TRIES the lamps' row; else the box that cuts them, else the boot's
+ * panel, else the window): [{sel, text, lang, lines, past}], stress: outside English, each element
  * of the look's stress list shown (night_city's heading and link name, which wrap there) with words far longer than its
  * room added (LONG), measured the same way and put back, one at a time: [{sel, lines, past}]}. */
 function catchBoot() {
@@ -1893,10 +1894,13 @@ function catchBoot() {
     ["gates", ".g-boot", function (o) { return o.classList.contains("is-out"); }, ".g-boot", [".g-b-title", ".g-b-status"], []],
     // #81 (option B): overseer's once its code is accepted (the small screen's last line, .ov-r-ok), before its fade. Its lines
     // never wrap (they are laid out once, whole) but the prompt's, in its column, so it has no stress list: each part of the
-    // head, dump word and line of the small screen is measured in its screen's text box, the prompt and TRIES in the overlay,
-    // and the prompt's lines are counted (boot_problems: four fit its row)
+    // head, dump word and line of the small screen is measured in its screen's text box; the prompt, printed on the metal, in
+    // its own 112 px column (":self": a word wider than the column runs past it), and TRIES over the four lamps' 102 px (the
+    // row .ov-b-lamps beside it: a longer word would run over the knob group), neither of which cuts what runs past; and the
+    // prompt's lines are counted (boot_problems: four fit its row). [selector, the room]: a room given by its selector is
+    // looked for beside the element (in its parent)
     ["overseer", ".ov-boot", function (o) { return !!o.querySelector(".ov-r-ok"); }, ".ov-boot",
-      [".ov-h-hd > span", ".ov-h-w", ".ov-r > div", ".ov-b-ask", ".ov-b-lbl"], []]
+      [".ov-h-hd > span", ".ov-h-w", ".ov-r > div", [".ov-b-ask", ":self"], [".ov-b-lbl", ".ov-b-lamps"]], []]
   ];
   // twenty words of eight letters: far wider than any boot's panel, each word narrower than its line
   var LONG = new Array(21).join(" Wxyzabcd");
@@ -1922,8 +1926,9 @@ function catchBoot() {
     return panel;
   };
   // an element's runs of ink (not white space, which pre-wrap lets hang past a line's end) as drawn: how many lines they take
-  // and how far they run past its room; null when none is drawn
-  var measured = function (el, panel) {
+  // and how far they run past its room (room: the box whose content box it is, else the box that cuts it); null when none is
+  // drawn
+  var measured = function (el, panel, room) {
     var rects = [];
     var walk = function (n) {
       if (n.nodeType === 1) { Array.prototype.forEach.call(n.childNodes, walk); return; }
@@ -1939,7 +1944,7 @@ function catchBoot() {
     };
     walk(el);
     if (!rects.length) { return null; }
-    var clip = inner(clipOf(el, panel));
+    var clip = inner(room || clipOf(el, panel));
     var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
     var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
     var tops = [];
@@ -1949,9 +1954,16 @@ function catchBoot() {
   var frame = function (boot, overlay) {
     var panel = overlay.querySelector(boot[3]) || overlay;
     var words = [];
-    boot[4].forEach(function (sel) {
+    boot[4].forEach(function (entry) {
+      var sel = typeof entry === "string" ? entry : entry[0];
       Array.prototype.forEach.call(overlay.querySelectorAll(sel), function (el) {
-        var m = measured(el, panel);
+        var room = typeof entry === "string" ? null : entry[1] === ":self" ? el : el.parentElement.querySelector(entry[1]);
+        if (typeof entry !== "string" && !room) {
+          // the room it is held to is not beside it: a word measured against nothing passes nothing (a million px past it)
+          words.push({ sel: sel, text: drawn(el), lang: null, lines: 0, past: 1e6 });
+          return;
+        }
+        var m = measured(el, panel, room);
         if (!m) { return; }
         var marked = el.closest("[lang]");
         words.push({ sel: sel, text: drawn(el), lang: marked ? marked.getAttribute("lang") : null, lines: m.lines, past: m.past });
