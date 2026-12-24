@@ -8293,7 +8293,7 @@ def test_the_new_capitals_come_from_css_on_the_statistics_pages(checks: dict[str
     "Not open", the pipeline card's rows (Nostromo's new rule; Night City sets every row's value in capitals already) and a
     model list's "None", in Nostromo, Night City and Edgerun; Gates shows them as written. A session's title stays data in its
     own case everywhere, and the pipeline's last error (the monitor's own text, nm-data) stays as it came in Nostromo, as it
-    did, and in capitals in Night City, as it was."""
+    did, and in capitals in Night City, as it was. Starbase sets the model list's "None" in capitals too (#73)."""
     caps = checks["stats99"]["caps"]
     assert set(caps) == {"nostromo", "night_city", "edgerun", "gates-dark", "gates-light"}
     for look, found in caps.items():
@@ -8308,7 +8308,7 @@ def test_the_new_capitals_come_from_css_on_the_statistics_pages(checks: dict[str
     rules = [line for theme in THEME_IDS for line in THEME_CSS[theme].splitlines()
              if re.search(r"nm-closed|nm-none|nm-data|data-card=\"(?:windows|pipeline)\"\] \.nm-(?:table|kv)", line) and "text-transform" in line
              and 'data-card="guard"' not in line]                # #100's guard rule names nm-data too: its own test holds it
-    assert len(rules) == 7, rules                       # Nostromo's three, Night City's three, Gates' one
+    assert len(rules) == 8, rules                       # Nostromo's three, Night City's three, Gates' one, Starbase's one
     assert not any(re.search(r":(?!not\()[a-z-]+", line.split("{")[0]) for line in rules), rules     # classes, attributes and :not() alone
 
 
