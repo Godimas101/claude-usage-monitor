@@ -1106,10 +1106,11 @@ def test_static_files_get_the_right_content_type(make_server: Any, path: str, ct
 
 def test_the_overseer_frames_parts_are_served_as_webp_from_the_webui() -> None:
     """#80: the dashboard's case is WebP parts under webui/themes/overseer/parts, which the sheet names by /static/ paths; the
-    server sends them as image/webp (with nosniff, a part sent as anything else would not draw), as the real webui has them."""
+    server sends them as image/webp (with nosniff, a part sent as anything else would not draw), as the real webui has them:
+    the case's 115 and the opening's access screen's collar (#81)."""
     assert server_mod._CONTENT_TYPES[".webp"] == "image/webp"
     parts = sorted((server_mod.default_webui_dir() / "themes" / "overseer" / "parts").glob("*.webp"))
-    assert len(parts) == 115 and all(part.read_bytes()[8:12] == b"WEBP" for part in parts)
+    assert len(parts) == 116 and all(part.read_bytes()[8:12] == b"WEBP" for part in parts)
 
 
 def test_fonts_are_cached_but_webui_files_revalidate(make_server: Any) -> None:

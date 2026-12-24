@@ -9877,7 +9877,8 @@ def test_overseers_sheet_holds_the_approved_frame_as_it_is() -> None:
     """#80: the window's metal is design/mockups/overseer/frame/dashboard/frame.css, which Chris approved (DESIGN_NOTES 12):
     overseer.css holds it whole, its rules unchanged but the keys' press (tests/overseer_frame.py: behind the reduced-motion
     guards, #120), with its parts' paths made the app's (/static/themes/overseer/parts), and every part it names is in the
-    webui, byte for byte the approved part."""
+    webui, byte for byte the approved part: the case's 115, and since #81 the opening's access screen's collar (access.webp,
+    drawn by build_parts.py from the same photographs, parts.json and the frame's list), which only the opening lays."""
     frame = (OVERSEER_DESIGN / "frame" / "dashboard" / "frame.css").read_text(encoding="utf-8")
     served = frame.replace('url("../parts/', 'url("/static/themes/overseer/parts/')
     for old, new in overseer_frame.PRESSES:            # the keys' press behind the reduced-motion guards (#120), and nothing else
@@ -9886,7 +9887,7 @@ def test_overseers_sheet_holds_the_approved_frame_as_it_is() -> None:
     assert served != frame and served in THEME_CSS["overseer"]
     named = set(re.findall(r'url\("/static/themes/overseer/parts/([a-z0-9-]+\.webp)"\)', THEME_CSS["overseer"]))
     shipped = {path.name for path in (WEBUI / "themes" / "overseer" / "parts").iterdir()}
-    assert len(named) == 115 and named == shipped
+    assert len(named) == 116 and named == shipped and "access.webp" in named
     for name in named:
         assert (WEBUI / "themes" / "overseer" / "parts" / name).read_bytes() == (OVERSEER_DESIGN / "frame" / "parts" / name).read_bytes(), name
     # the screens' grain and mottle, the tile texture.py writes (DESIGN_NOTES 6), and the parts' licence and sources beside them

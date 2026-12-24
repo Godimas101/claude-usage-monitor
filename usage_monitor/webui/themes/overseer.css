@@ -163,6 +163,7 @@
   --os-cell-c-left: url("/static/themes/overseer/parts/cell-c-left.webp");
   --os-cell-c-right: url("/static/themes/overseer/parts/cell-c-right.webp");
   --os-cell-mid: url("/static/themes/overseer/parts/cell-mid.webp");
+  --os-access: url("/static/themes/overseer/parts/access.webp");
   --os-key-refresh-ring: url("/static/themes/overseer/parts/key-refresh-ring.webp");
   --os-key-refresh: url("/static/themes/overseer/parts/key-refresh.webp");
   --os-key-refresh-pressed: url("/static/themes/overseer/parts/key-refresh-pressed.webp");

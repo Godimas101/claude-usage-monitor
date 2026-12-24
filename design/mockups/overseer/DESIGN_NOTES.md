@@ -280,7 +280,7 @@ PEAK, LINK, UPDATED and PLAN have no shipped word near enough to draft. The dash
 
 ## 4. The weathered case
 
-The case is `frame/`: 134 parts drawn at 200 % from ten CC0 photo sets, the rules for laying them, and two builders. Its
+The case is `frame/`: 135 parts drawn at 200 % from ten CC0 photo sets, the rules for laying them, and two builders. Its
 [README](frame/README.md) has the rules; this is what each surface takes from it. None of it changes with the colour.
 
 | Surface | Builder | What the case holds | Size |
@@ -324,6 +324,7 @@ its plateau with the texture (section 6). Fill the hollow behind a screen with `
 | Dashboard DATA AGE | 60 x 26, collar 66 x 32 | 6 | `age-left`, `age-right` | 2 |
 | Dashboard health cell | flex, up to 260, x 22; collar + 6 | 6 | `cell-a/b/c`, ends that differ from their neighbours | 2 |
 | Dashboard main | `19..W-19, 85..H-79`, with a 3 px rim | 14 | `main-*` edges, corners and bites | 8 |
+| The opening's access screen (#81) | 354 x 52, collar 360 x 58, in the footer's row where DATA HEALTH stands | 6 | `access`, one part, drawn whole as a gauge's (`build_parts.py`, the health cells' light and dirt) | 2 |
 
 ## 6. The screen texture
 

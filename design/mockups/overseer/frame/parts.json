@@ -168,6 +168,7 @@
   "cell-c-left": {"file": "parts/cell-c-left.webp", "w": 56, "h": 52, "kind": "small screen", "repeat": "none"},
   "cell-c-right": {"file": "parts/cell-c-right.webp", "w": 44, "h": 52, "kind": "small screen", "repeat": "none"},
   "cell-mid": {"file": "parts/cell-mid.webp", "w": 192, "h": 52, "kind": "small screen", "repeat": "x"},
+  "access": {"file": "parts/access.webp", "w": 380, "h": 82, "kind": "small screen", "repeat": "none", "note": "The opening's access screen (#81), not a part of the case at rest: overseer.motion.css lays it on the screen in DATA HEALTH's place while the opening plays."},
   "key-refresh-ring": {"file": "parts/key-refresh-ring.webp", "w": 116, "h": 54, "kind": "key ring", "repeat": "none"},
   "key-refresh": {"file": "parts/key-refresh.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
   "key-refresh-pressed": {"file": "parts/key-refresh-pressed.webp", "w": 92, "h": 30, "kind": "key face", "repeat": "none"},
@@ -417,7 +418,8 @@
     "at": [8, 12],
     "min_width": 78,
     "order": "a, b, c, a: neighbours differ"
-   }
+   },
+   "access": {"part": "access", "box": [360, 58], "at": [10, 12], "resizes": false, "note": "The opening's small screen (#81), standing in the footer's 58 px row where DATA HEALTH is; only while the opening plays."}
   },
   "keys": {
    "box": [92, 30],

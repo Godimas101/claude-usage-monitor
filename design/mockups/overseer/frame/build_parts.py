@@ -1340,6 +1340,10 @@ def catalogue():
         add(f"cell-{'abc'[i]}-left", small_screen(o, 6 + i, 3.4, a, {**SOFT_FOOT, "right": 6}, .9, words), kind="small screen")
         add(f"cell-{'abc'[i]}-right", small_screen(o, 6 + i, 3.4, b, {**SOFT_FOOT, "left": 6}, .9), kind="small screen")
     add("cell-mid", small_mid(711.5, 28, 3.4, 8, 192, R(0, 699.5, 192, 52), .9, 5), kind="small screen", repeat="x")
+    # the opening's access screen (#81): 360 x 58 with its rim, where the footer's DATA HEALTH stands while the opening plays (its
+    # box fills the footer's 58 px row, from 8 px under the main screen's collar), drawn whole as a gauge's collar is, in the
+    # health cells' light and dirt
+    add("access", small_screen(Box(141, 689, 360, 58, 9), 16, 3.4, R(131, 677, 380, 82), SOFT_FOOT, .9), kind="small screen")
 
     # keys, knob, screws, lamp
     for name, (n, x, y) in KEYS.items():

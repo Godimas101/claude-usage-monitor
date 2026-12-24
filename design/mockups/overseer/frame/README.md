@@ -11,7 +11,7 @@ This is a mock-up. Nothing in the app uses it yet.
 
 | Path | What it is |
 |---|---|
-| `parts/` | 134 pictures (lossless WebP with alpha, drawn at 200%), used by every surface |
+| `parts/` | 135 pictures (lossless WebP with alpha, drawn at 200%), used by every surface; `access` only by the dashboard's opening |
 | `parts.json` | size and kind of each part, the rules, and where each part goes |
 | `build_parts.py` | draws the parts from ten free photo sets (a design tool: the app never runs it) |
 | `SOURCES.json`, `LICENSE-TEXTURES.md` | the photo sets, all CC0, with the sha256 of every file used |
@@ -33,6 +33,11 @@ a part.
 2. Two beds of mud beside the lower corners, then the big losses of paint along the edges, the header's seam with its mud, the screws.
 3. The main screen's collar: edges, corners, bites. Then the small screens, the keys, the knob, the lamp's ring.
 4. Printed words, with a wear mask. The screens are the app's own.
+
+**The dashboard's opening** (#81) plays on this case: the dashboard's screens are dark under it, and its access screen, 360 x 58
+with its rim, stands in the footer's row where DATA HEALTH is. Its collar is one part of its own, `access` (380 x 82, the box 10 px in
+from the left and 12 from the top), drawn whole as a gauge's is, in the health cells' light and dirt; the opening's sheet lays it
+(`--os-access`). It is not a part of the case at rest: the demo page does not load it.
 
 A key is a ring (the same in every state) and a face (normal, pressed). The chosen colour key **stays pushed in**: the pressed face,
 a little smaller and darker, with a black gap above it. It takes no colour, because painted metal does not glow (Chris, 2026-12-17).
@@ -76,9 +81,9 @@ and the label (`print_label`). `Frame.image` is shared: never draw on it.
 
 | | |
 |---|---|
-| `parts/` | 134 files, 1,223,586 bytes |
+| `parts/` | 135 files, 1,254,280 bytes |
 | `desktop/parts/` + `dashboard/noise-grain.png` | 123,402 + 77,050 bytes |
-| Together | 1.42 MB (budget 1.5 MB) |
+| Together | 1.45 MB (budget 1.5 MB) |
 | `frame.css` | 50 KB; the demo page loads 115 pictures |
 | First draw in a new process | widget 45 to 56 ms, hover card 36 to 39 ms, strip 23 to 36 ms |
 | Cached draw, with a copy | 0.4 ms or less |
