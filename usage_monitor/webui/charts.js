@@ -78,6 +78,9 @@
   // One character of chart text in px, generously: a theme may uppercase and space it (Nostromo's is 7.7). Only the
   // estimate: textWidth() asks the page for the real width and falls back to this where there is no page to ask.
   var CHAR_W = 7.9;
+  // #126: px kept between two x labels of a chart whose labels are thinned in every language (xLabelsShown's thin): about a
+  // space of chart text, so two hours never read as one ("8 PM9 PM").
+  var THIN_GAP = 6;
 
   var STYLE = [
     "[hidden]{display:none!important}",
@@ -384,17 +387,20 @@
   /* Which x labels a line chart draws, one boolean a tick. English draws every one, as it always has (its labels fit
    * the page's fonts). Another language's can be wider (French "DIM." "LUN."): the first and the last are kept, and
    * each label between, in order, is drawn only when it does not overlap one already kept (touching is fine); its grid
-   * line stays. X gives a tick's x; the first label starts there, the last ends there, the others are centred. */
-  function xLabelsShown(ticks, X) {
+   * line stays. X gives a tick's x; the first label starts there, the last ends there, the others are centred. thin: the
+   * same rule in English too, for a chart narrower than its labels (#126: the Overview's cost card draws a limit's pace in
+   * half a card, where English's hours collided), and there two labels keep a space's width (THIN_GAP) between them. */
+  function xLabelsShown(ticks, X, thin) {
     var shown = ticks.map(function () { return true; });
-    if (ENGLISH || ticks.length < 3) {
+    if ((ENGLISH && !thin) || ticks.length < 3) {
       return shown;
     }
     var last = ticks.length - 1;
+    var gap = thin ? THIN_GAP / 2 : 0;
     var box = function (t, i) {
       var tw = textWidth(t.label, "mon-linechart", false), x = X(t.t);
       var l = i === 0 ? x : i === last ? x - tw : x - tw / 2;
-      return { l: l, r: l + tw };
+      return { l: l - gap, r: l + tw + gap };
     };
     var kept = [box(ticks[0], 0), box(ticks[last], last)];
     for (var i = 1; i < last; i++) {
@@ -408,7 +414,8 @@
   }
 
   /* opts: width, height, label, xMin, xMax, yMin, yMax,
-   *   yTicks [{v, label, limit}], xTicks [{t, label}], marks [{t, label}],
+   *   yTicks [{v, label, limit}], xTicks [{t, label}], thin (thin the x labels by width in every language: xLabelsShown),
+   *   marks [{t, label}],
    *   series [{kind: "actual" | "forecast" | "ideal", points: [[t, v], ...], tips: [..] or marks: [{i, tip}], markers,
    *            endLabel, endTip (a forecast only: text above its last point, which is where it reaches the limit, and the
    *            tooltip that point takes)}]
@@ -440,7 +447,7 @@
         '<text class="mon-t is-end" x="' + f1(left - 8) + '" y="' + f1(y + 4) + '">' + esc(t.label) + "</text>";
     });
     var ticks = opts.xTicks || [];
-    var shown = xLabelsShown(ticks, X);
+    var shown = xLabelsShown(ticks, X, !!opts.thin);
     ticks.forEach(function (t, i) {
       var x = X(t.t);
       var anchor = i === 0 ? "" : i === ticks.length - 1 ? " is-end" : " is-mid";
