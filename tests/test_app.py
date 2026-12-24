@@ -17,7 +17,9 @@ import json
 import logging
 import os
 import re
+import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -4513,3 +4515,203 @@ def test_no_file_under_tests_defines_a_function_or_class_twice():
             twice += [f"{path.relative_to(folder).as_posix()}: {where}{name}"
                       for name, count in sorted(names.items()) if count > 1]
     assert twice == []
+
+
+# ── The plain run starts no node (#135) ───────────────────────────────────────
+# tests/node_guard.py, which tests/conftest.py installs for the whole plain run beside the console guard (Chris, 2026-12-24).
+# Nothing these tests start is node: the node on their PATH is an empty file, so a start that got past the guard would fail
+# with an OSError before anything ran.
+
+PLAIN = pytest.mark.skipif(os.environ.get("USAGE_MONITOR_UI_TESTS") == "1",
+                           reason="the gated run (USAGE_MONITOR_UI_TESTS=1) is the one whose tests start node")
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+@pytest.fixture
+def stand_in_node(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """node.exe, an empty file and no program, in a folder that is all of PATH: "node" by name and shutil.which find it."""
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    (folder / "node.exe").write_bytes(b"")
+    monkeypatch.setenv("PATH", str(folder))
+    return folder / "node.exe"
+
+
+def test_the_node_guard_is_on_in_the_plain_run_and_off_in_the_gated_one():
+    import node_guard
+    assert node_guard.installed() is (os.environ.get("USAGE_MONITOR_UI_TESTS") != "1")
+
+
+@PLAIN
+@pytest.mark.parametrize("how", ["by name", "by name, in a command line", "found by shutil.which", "as Popen's executable"])
+def test_the_plain_run_refuses_node_before_its_process_exists(how, stand_in_node):
+    """#135: a test that starts node itself, by name or by the path shutil.which finds, fails in the plain run: the start is
+    refused before the process exists, and conftest.py fails the test for it. The refusal names the line that made it."""
+    import node_guard
+    starts = {
+        "by name": lambda: subprocess.run(["node", "--version"], capture_output=True, creationflags=NO_WINDOW),
+        "by name, in a command line": lambda: subprocess.run("node --version", capture_output=True, creationflags=NO_WINDOW),
+        "found by shutil.which": lambda: subprocess.run([shutil.which("node"), "--version"], capture_output=True,
+                                                        creationflags=NO_WINDOW),
+        "as Popen's executable": lambda: subprocess.Popen(["tool", "--version"], executable=str(stand_in_node),
+                                                          creationflags=NO_WINDOW),
+    }
+    with node_guard.refusals() as refused:
+        with pytest.raises(AssertionError, match="the plain run starts no node"):
+            starts[how]()
+    assert len(refused) == 1 and refused[0].startswith("test_app.py:"), refused
+    assert refused[0].endswith(", a start of node in the plain run"), refused
+
+
+@PLAIN
+def test_the_plain_run_refuses_the_node_that_english_left_py_finds_itself(stand_in_node, tmp_path, monkeypatch):
+    """#135: tests/english_left.py finds node itself (shutil.which), past every helper of the test files, and runs the
+    dashboard's scan under it. In the plain run that start is refused too, so a test that reached it without ui_only would
+    fail. (Its dev server is a stand-in here: nothing is served.)"""
+    import english_left
+    import node_guard
+
+    class Idle:
+        url = "http://127.0.0.1:9/"
+
+        def start(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(english_left, "scan_server", lambda scenario, folder: (Idle(), Idle()))
+    with node_guard.refusals() as refused:
+        with pytest.raises(AssertionError, match="the plain run starts no node"):
+            english_left.scan_dashboard("normal", ["status"], tmp_path)
+    assert len(refused) == 1 and refused[0].startswith("english_left.py:"), refused
+
+
+@PLAIN
+def test_the_plain_run_refuses_node_in_english_left_pys_own_python_too(stand_in_node, tmp_path, monkeypatch):
+    """#135: english_left.dashboard() (and record()) runs the scan in a Python of its own (--here), where no conftest runs.
+    While the guard is on here, english_left.py carries it into that Python: the node english_left finds there is refused
+    before it starts, and the refusal comes back to this process, where it fails the test that ran the scan (even one that
+    swallowed the scan's error), and the scan fails. (That Python's dev server starts and stops, its folders under
+    tmp_path; nothing is served.)"""
+    import english_left
+    import node_guard
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.setenv(name, str(tmp_path))                               # the scan's own temporary folder
+    with node_guard.refusals() as refused:
+        with pytest.raises(RuntimeError, match="the dashboard scan's own Python tried to start node, and the plain run"):
+            english_left.dashboard()
+    assert len(refused) == 1 and refused[0].startswith("english_left.py:"), refused
+    assert refused[0].endswith(", a start of node in the plain run"), refused
+
+
+def test_english_left_carries_the_guard_into_its_own_python_only_while_it_is_on(monkeypatch):
+    """english_left._pinned starts the scan's own Python with node_guard.ENV set while the guard is on in this process (the
+    plain run), and never otherwise (by hand, or the gated run, whose scans run node), even when the shell has it set."""
+    import english_left
+    import node_guard
+    carried: list[str | None] = []
+
+    def run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        carried.append(kwargs["env"].get(node_guard.ENV))
+        return subprocess.CompletedProcess(args, 0, stdout="{}", stderr="")
+
+    monkeypatch.setattr(english_left.subprocess, "run", run)
+    monkeypatch.setenv(node_guard.ENV, "1")
+    was = node_guard.installed()
+    try:
+        node_guard.install()
+        english_left._pinned("widgets")
+        node_guard.uninstall()
+        english_left._pinned("widgets")
+    finally:
+        if was:
+            node_guard.install()
+        else:
+            node_guard.uninstall()
+    assert carried == ["1", None]
+
+
+@PLAIN
+def test_a_refused_node_that_the_code_swallows_still_fails_the_test(stand_in_node):
+    """As with the console guard: the refusal is recorded either way, and conftest.py calls fail_if_refused_since() after every
+    test, so a start of node that a broad except swallowed still fails the test that made it."""
+    import node_guard
+    with node_guard.refusals() as refused:
+        mark = len(node_guard.violations)
+        try:
+            subprocess.run(["node", "--version"], capture_output=True, creationflags=NO_WINDOW)
+        except Exception:
+            pass                                                              # what a broad except in the code under test does
+        with pytest.raises(pytest.fail.Exception, match="the plain run refused a start of node"):
+            node_guard.fail_if_refused_since(mark)
+    assert len(refused) == 1
+
+
+@PLAIN
+def test_conftest_fails_the_test_and_the_run_for_a_refused_start_of_node(request, stand_in_node, monkeypatch):
+    """conftest.py's half of the guard, driven as pytest drives it, on a record of this test's own: no_node_in_the_plain_run
+    passes a test that started no node and, when it ends, fails one a start of node was refused in, even when the code
+    swallowed the error; pytest_sessionfinish fails the run for any refusal, one no test was running for too (collection, a
+    module or session fixture), and leaves a stopped run as it is; pytest_terminal_summary names each."""
+    import conftest
+    import net_guard
+    import node_guard
+    hooks = request.config.hook
+    assert conftest.pytest_sessionfinish in [hook.function for hook in hooks.pytest_sessionfinish.get_hookimpls()]
+    assert conftest.pytest_terminal_summary in [hook.function for hook in hooks.pytest_terminal_summary.get_hookimpls()]
+    watch = request._fixturemanager.getfixturedefs("no_node_in_the_plain_run", request.node)[-1].func
+    monkeypatch.setattr(node_guard, "violations", [])                         # the record of this test's own
+    outside = conftest._Outside()
+    outside.end = len(net_guard.violations)
+    monkeypatch.setattr(conftest, "OUTSIDE", outside)                         # and no step off loopback in it
+    written: list[str] = []
+    reporter = types.SimpleNamespace(write_sep=lambda _char, title, **_markup: written.append(title),
+                                     write_line=lambda text, **_markup: written.append(text.strip()))
+
+    def run_ends(status: pytest.ExitCode) -> Any:
+        session = types.SimpleNamespace(exitstatus=status)
+        conftest.pytest_sessionfinish(session, status)
+        return session.exitstatus
+
+    assert run_ends(pytest.ExitCode.OK) == pytest.ExitCode.OK                 # nothing refused: the run passes
+    conftest.pytest_terminal_summary(reporter, pytest.ExitCode.OK, request.config)
+    assert written == []                                                      # and nothing is said
+    with node_guard.refusals() as refused:
+        quiet = watch()
+        next(quiet)
+        next(quiet, None)                                                     # a test that started no node ends
+        loud = watch()
+        next(loud)
+        try:
+            subprocess.run(["node", "--version"], capture_output=True, creationflags=NO_WINDOW)
+        except AssertionError:
+            pass                                                              # swallowed, as a broad except would
+        with pytest.raises(pytest.fail.Exception, match="the plain run refused a start of node"):
+            next(loud)
+        with pytest.raises(AssertionError, match="the plain run starts no node"):
+            subprocess.run("node --version", capture_output=True, creationflags=NO_WINDOW)      # while no test runs
+        ended = [run_ends(pytest.ExitCode.OK), run_ends(pytest.ExitCode.INTERRUPTED)]
+        conftest.pytest_terminal_summary(reporter, pytest.ExitCode.OK, request.config)
+    assert ended == [pytest.ExitCode.TESTS_FAILED, pytest.ExitCode.INTERRUPTED]
+    assert len(refused) == 2 and all(line.startswith("test_app.py:") for line in refused), refused
+    assert written[0].startswith("a start of node refused in the plain run") and written[1:] == refused, written
+
+
+def test_the_node_guard_reads_the_program_of_every_kind_of_start():
+    """node_guard.programs, the names of what a start runs: its executable, its command's first word (a list's first item,
+    or a command line's, quoted or not) and the command cmd /c or /k runs (shell=True). An argument named node is no start
+    of node, and nodemon is not node: only node is refused (the plain run's own Python and git children start as before)."""
+    import node_guard
+    programs = node_guard.programs
+    assert programs(None, ["node", "--version"]) == ["node"]
+    assert programs(None, "node --version") == ["node"]
+    assert programs(None, '"C:\\Program Files\\nodejs\\node.EXE" tests\\english_scan.js') == ["node.exe"]
+    assert programs(None, 'C:\\WINDOWS\\system32\\cmd.exe /c "node --version"') == ["cmd.exe", "node"]
+    assert programs("C:/nodejs/node.exe", "tool --version") == ["node.exe", "tool"]
+    assert programs("C:/Python314/python.exe", None) == ["python.exe"]
+    assert programs(None, ["C:/tools/nodemon.cmd", "run"]) == ["nodemon.cmd"]
+    assert programs(None, ["git", "log", "--", "node"]) == programs(None, "git log -- node") == ["git"]

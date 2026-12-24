@@ -120,10 +120,10 @@ python main.py            (console: Ctrl+C quits, errors print)     or    launch
 - The dashboard scripts (`app.js`, `charts.js`, `formats.js`, `motion.js`) are tested by running them under node:
   `tests/webui_checks.js` loads all but `motion.js` with a fake DOM and the test hook at the end of `app.js`
   (`tests/test_webui.py` asserts on it); `tests/test_motion.py` runs `motion.js`, the motion stylesheets and each theme
-  script. They start node, so they are gated with `USAGE_MONITOR_UI_TESTS=1`; `tests.yml` runs them once more with it set
-  (`tests/test_webui.py`, `tests/test_motion.py`, `tests/test_english_left.py`), so CI covers them. A test that only
-  runs the frame dump in a fresh Python (the golden frames, the widgets' English scan, the width budgets' measures)
-  opens no window and is not gated.
+  script. They start node, so they are gated with `USAGE_MONITOR_UI_TESTS=1` and the plain run refuses node
+  (`tests/node_guard.py`, #135); `tests.yml` runs them once more with it set (`tests/test_webui.py`, `tests/test_motion.py`,
+  `tests/test_english_left.py`), so CI covers them. A test that only runs the frame dump in a fresh Python (the golden
+  frames, the widgets' English scan, the width budgets' measures) opens no window and is not gated.
   A check that reads a script's source for a phrase proves the phrase is there, not that the script works: where the claim
   is behaviour, run the script.
 - **No display text outside the catalogs**, and every offered language has every key (`CONTRIBUTING.md`, "Text and

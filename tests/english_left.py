@@ -47,7 +47,8 @@ one (devserver.DEV_SUPPORTERS, #121), whose tiers and names are data, taken out 
 off its dev server.
 
 Both halves run in a fresh Python with the time zone pinned (the dev server's clock and the page's are pinned too), so
-a record made here matches one made on CI.
+a record made here matches one made on CI. In the plain run of the tests that Python refuses node, as the tests' own
+process does (tests/node_guard.py, #135).
 
     python tests/english_left.py widgets       the widgets' English, as JSON: each entry and where it was first seen
     python tests/english_left.py dashboard     the dashboard's English, the same way (needs node)
@@ -77,6 +78,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 import net_guard  # noqa: E402   (tests/, beside this file: on sys.path as a script and under pytest)
+import node_guard  # noqa: E402
 import update_check  # noqa: E402
 from usage_monitor import i18n  # noqa: E402
 from usage_monitor.data import details  # noqa: E402
@@ -816,10 +818,20 @@ def theme_words_english(folder: Path) -> dict[str, str]:
 # ── Running ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _pinned(half: str) -> dict[str, str]:
-    """``python tests/english_left.py --here HALF`` in a fresh Python with the time zone pinned, importing this repo."""
+    """``python tests/english_left.py --here HALF`` in a fresh Python with the time zone pinned, importing this repo. While
+    tests/node_guard.py is on here (the plain run of the tests, #135) that Python refuses node too: what it refused is
+    recorded here as well, so conftest.py fails the test that ran the scan, and the scan fails."""
+    env = {name: value for name, value in os.environ.items() if name != node_guard.ENV}
+    if node_guard.installed():
+        env[node_guard.ENV] = "1"
     done = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--here", half], cwd=REPO,
-                          env={**os.environ, "TZ": PINNED_TZ, "PYTHONPATH": str(REPO)}, capture_output=True,
+                          env={**env, "TZ": PINNED_TZ, "PYTHONPATH": str(REPO)}, capture_output=True,
                           encoding="utf-8", timeout=2400, check=False, creationflags=NO_WINDOW)
+    refused = node_guard.record_child(done.stderr or "")
+    if refused:
+        raise RuntimeError(f"the {half} scan's own Python tried to start node, and the plain run starts no node (only "
+                           "USAGE_MONITOR_UI_TESTS=1 runs the tests that need it; gate the test with ui_only):\n  "
+                           + "\n  ".join(refused))
     if done.returncode:
         raise RuntimeError(f"the {half} scan failed:\n{done.stderr[-3000:]}")
     return json.loads(done.stdout)
@@ -855,6 +867,9 @@ def record(halves: Sequence[str] = HALVES, allow_new: bool = False) -> tuple[dic
 
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "--here" and argv[1] in HALVES:
+        if os.environ.get(node_guard.ENV) == "1":                  # _pinned, while the plain run's guard is on (#135)
+            sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[union-attr]   # as _pinned reads it
+            node_guard.install(echo=sys.stderr)
         sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
         print(json.dumps(_widgets_english() if argv[1] == "widgets" else _dashboard_english(), ensure_ascii=False))
         return 0
