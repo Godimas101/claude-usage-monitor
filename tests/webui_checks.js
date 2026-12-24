@@ -5212,7 +5212,9 @@ async function linkBack() {
   // the name rule (Chris's answer of 2026-12-24): the row's name or id holds the scope's name, whatever the case and the
   // separators. Every model of the price list by its name and its id, today's ids, ids with a date or a provider's prefix and
   // suffix and the older ids that put the family after the version, each against each family the price list names (in the
-  // usage API's case, and in capitals and lower case); then names written together, longer scopes and the empty ones
+  // usage API's case, and in capitals and lower case); then names written together, longer scopes, underscores and runs of
+  // separators (each run one space, in the row's name and in the scope's: fable_5_1, Fable  5.1, claude--fable--5,
+  // Fable -_. 5 and fable__5..1), and the empty ones
   const priced = JSON.parse(fs.readFileSync(path.join(webui, "..", "data", "pricing.json"), "utf8")).models;
   const families = Array.from(new Set(priced.map((m) => m.name.split(" ")[0])));
   const ids = priced.map((m) => m.name).concat(priced.map((m) => m.id), ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5",
@@ -5224,7 +5226,9 @@ async function linkBack() {
   })));
   sub.match = [["Fable 5.1", "Fable"], ["Fable5", "Fable"], ["claude-fable5", "Fable"], ["Fabled", "Fable"], ["claude-fabled-1", "Fable"],
     ["fable_5_1", "FABLE"], ["Opus 4.1", "Opus 4"], ["claude-opus-4-1-20250805", "Opus 4.1"], ["claude-opus-4-1-20250805", "opus-4.1"],
-    ["us.anthropic.claude-opus-4-1-20250805-v1:0", "Opus 4.1"], ["Opus 4.1", "Opus 4.5"], ["Opus 5.5", "Fable"], ["Mythos 5.1", "Fable"],
+    ["us.anthropic.claude-opus-4-1-20250805-v1:0", "Opus 4.1"], ["fable_5_1", "Fable 5.1"], ["claude_opus_4_1", "Opus 4.1"],
+    ["Fable  5.1", "Fable 5.1"], ["claude--fable--5", "Fable 5"], ["Fable -_. 5", "Fable 5"], ["Fable 5.1", "fable__5..1"],
+    ["Opus 4.1", "Opus 4.5"], ["Opus 5.5", "Fable"], ["Mythos 5.1", "Fable"],
     ["", "Fable"], ["Fable 5.1", ""], ["Fable 5.1", " - "]].map(([key, model]) => [key, model, P.scopeMatch(key, model)]);
   sub.shares = [0.04, 2.44, 9.96, 10, 26.4, 100, null].map((v) => P.fmtShare(v));
   // the page in each scope: the cards' states and needs, the cost card's parts, the cards that keep their windows

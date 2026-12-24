@@ -1794,7 +1794,9 @@ def test_the_scoped_tab_counts_every_row_whose_name_or_id_holds_its_models_name(
     provider's prefix and suffix, the older ids that put the family after the version (claude-3-opus), each against each
     family the price list names, in the usage API's case, in capitals and in lower case: a row counts for its own family and
     no other. Then names written together (Fable5, claude-fable5), Fabled (Fable is in it), a longer scope (Opus 4 holds Opus
-    4.1; claude-opus-4-1-20250805 holds Opus 4.1 and opus-4.1), and the empty ones."""
+    4.1; claude-opus-4-1-20250805 holds Opus 4.1 and opus-4.1), underscores as separators (fable_5_1 and claude_opus_4_1 hold
+    Fable 5.1 and Opus 4.1), a run of separators as one space in the row's name and in the scope's (Fable  5.1,
+    claude--fable--5 and Fable -_. 5 hold theirs, Fable 5.1 holds fable__5..1), and the empty ones."""
     sub = checks["subtabs"]
     priced = json.loads((WEBUI.parent / "data" / "pricing.json").read_text(encoding="utf-8"))["models"]
     family_of = {m["name"]: m["name"].split()[0] for m in priced} | {m["id"]: m["name"].split()[0] for m in priced}
@@ -1808,8 +1810,8 @@ def test_the_scoped_tab_counts_every_row_whose_name_or_id_holds_its_models_name(
     assert len(seen) == len(family_of) * len(families) * 3                       # every row, each family in three cases
     for (key, model), got in seen.items():
         assert got is (family_of[key] == model.capitalize()), (key, model)
-    assert [m[2] for m in sub["match"]] == [True, True, True, True, True, True, True, True, True, True, False, False, False,
-                                            False, False, False]
+    wrong = [(key, model, got) for i, (key, model, got) in enumerate(sub["match"]) if got is not (i < 16)]   # 16 hold, 6 do not
+    assert len(sub["match"]) == 22 and wrong == []
 
 
 @ui_only
