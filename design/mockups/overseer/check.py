@@ -146,20 +146,26 @@ def paused_icons(vid: str, size: int, icons: dict) -> list[str]:
 # ── The trefoil means critical, and nothing else (Chris, 2026-12-18) ─────────
 
 def trefoils(vid: str) -> list[str]:
-    """Where a figure shows the trefoil (on a plate, or faint on a gauge), something on it is critical; where nothing is, it
-    shows none. A grey widget keeps an old critical row's word and its trefoil, in grey; a grey strip shows the link's word."""
+    """Where a figure shows the trefoil, something on it is critical; where nothing is, it shows none. It stands on a plate
+    alone, never on a gauge's face (Chris, 2026-12-23, #131: the faint one came off; the kit follows the app, 2026-12-24). A
+    grey widget keeps an old critical row's word and its trefoil, in grey; a grey strip shows the link's word."""
     bad = []
     uses = lambda html: html.count('href="#ov-trefoil"')            # noqa: E731
+    off_plate = lambda html: uses(html) - html.count('<svg class="tref"')     # noqa: E731  (a plate's mark: trefoil(10, "tref"))
     for name in samples.WIDGET_STATES:
         model = samples.model(name)
         want = any(kit.severity(model, row) == "critical" for row in model.rows)
         if bool(uses(kit.widget(model))) != want:
             bad.append(f"the widget {name}: {uses(kit.widget(model))} trefoils, and {'a' if want else 'no'} critical row")
+        if off_plate(kit.widget(model)):
+            bad.append(f"the widget {name}: {off_plate(kit.widget(model))} trefoils off a plate")
     for name in samples.HOVER_STATES:
         model = samples.model(name)
         want = any(kit.severity(model, row) == "critical" for row in model.rows)
         if bool(uses(kit.widget(model, hover=True))) != want:
             bad.append(f"the hover card {name}: {uses(kit.widget(model, hover=True))} trefoils, and {'a' if want else 'no'} critical row")
+        if off_plate(kit.widget(model, hover=True)):
+            bad.append(f"the hover card {name}: {off_plate(kit.widget(model, hover=True))} trefoils off a plate")
     for name, state in samples.STRIP_STATES.items():
         model = samples.model(state)
         want = not model.stale and kit.worst(model) == "critical"
@@ -167,9 +173,10 @@ def trefoils(vid: str) -> list[str]:
             bad.append(f"the strip {name}: a trefoil {'missing' if want else 'where nothing is critical'}")
     for kind in ("normal", "severity", "stale"):
         html, cards = kit.overview(vid, kind), samples.LIMIT_CARDS[kind]
-        want = sum(card[-1] == "critical" for card in cards) * (2 if kind != "stale" else 1)     # its card's plate and its gauge
-        if uses(html) != want:
-            bad.append(f"the overview {kind}: {uses(html)} trefoils, not {want} (one per critical card, one per critical gauge)")
+        want = sum(card[-1] == "critical" for card in cards)                                     # its card's plate
+        if uses(html) != want or off_plate(html):
+            bad.append(f"the overview {kind}: {uses(html)} trefoils, {off_plate(html)} off a plate, not {want} (one per critical "
+                       "card, none on a gauge)")
     return bad
 
 

@@ -4386,12 +4386,19 @@ async function refreshStale() {
     unpriced_models: [], windows: {}, burn: null });
   // The gauges' row as the browser holds it (#127, in the way of fakeBlock): writing its markup makes an element for each
   // b.nm-gauge in it (the tag's attributes in any order, its style's custom properties, whether it holds the needle and the
-  // needle's line, the caption after it), which keeps its own data-sev, classes and --ov-a when the page changes them in place.
+  // needle's line, the caption after it), which keeps its own attributes, classes and --ov-a when the page changes them in
+  // place. Its marks are the attributes it carries but its class and style (#131: none, since a gauge marks no severity).
   // The row counts its writes, and each gauge its style writes.
   const attrsOf = (text) => Object.fromEntries([...String(text).matchAll(/([\w-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]]));
   const gaugeOf = (tag, inner, captionTag, caption) => {
     const attrs = attrsOf(tag);
     const el = element("gauge");
+    const marks = new Set();
+    const set = el.setAttribute;
+    const unset = el.removeAttribute;
+    el.setAttribute = (k, v) => { if (k !== "class" && k !== "style") { marks.add(k); } set(k, v); };
+    el.removeAttribute = (k) => { marks.delete(k); unset(k); };
+    el.marks = () => [...marks].sort();
     for (const [k, v] of Object.entries(attrs)) {
       if (k !== "class" && k !== "style") { el.setAttribute(k, v); }
     }
@@ -4410,7 +4417,7 @@ async function refreshStale() {
     el.needle = line ? attrsOf(line[1]) : null;
     el.querySelector = (sel) => (sel === ".ov-g-needle" && line ? { line: el.needle } : null);
     el.caption = [caption, attrsOf(captionTag)];
-    el.read = () => ({ classes: [...classes].sort(), sev: el.getAttribute("data-sev") || "", turn: props["--ov-a"] || null, needle: el.needle });
+    el.read = () => ({ classes: [...classes].sort(), marks: el.marks(), turn: props["--ov-a"] || null, needle: el.needle });
     return el;
   };
   const fakeGap = (gap) => {
@@ -4469,12 +4476,13 @@ async function refreshStale() {
   };
   const healthWord = (html) => ((/<b class="(?:ok|is-down)"(?: lang="[^"]*")?><i[^>]*><\/i>([^<]*)<\/b>/.exec(html) || [])[1] || null);
   // one reading of the header: [the LINK screen's word, data-status, #uplink's class, #screen is-stale, data-plate, the health
-  // cell's word, each gauge's data-sev ("" for none), read from the gauges as they are now (#127: it changes in place)]
+  // cell's word, each gauge's marks (its attributes but class and style), read from the gauges as they are now (#127: they
+  // change in place)]
   const read = (h) => {
     const gap = h.part(".nm-gap");
     return [h.els["uplink-text"].textContent, h.els.uplink.getAttribute("data-status"), h.els.uplink.className, h.classes.has("is-stale"),
       h.screen.getAttribute("data-plate"), healthWord(h.els.health.innerHTML),
-      gap ? gap.gauges().map((g) => g.getAttribute("data-sev") || "") : null];
+      gap ? gap.gauges().map((g) => g.marks()) : null];
   };
   const show = (page, h, code, limits) => {
     const P = page.api;
@@ -4500,9 +4508,9 @@ async function refreshStale() {
   R.worst.secondCritical = show(page, h, "live", NORMAL.concat([limit("weekly_scoped", 95, "critical", OPUS)]));
   R.worst.pausedSecondCritical = show(page, h, "paused", NORMAL.concat([limit("weekly_scoped", 95, "critical", OPUS)]));
   R.worst.none = show(page, h, "live", []);
-  // #128: a limit the usage guard holds on reads critical for the plate (the lamp's colour, the thumb) and its gauge, live and
-  // paused, as its card's cap plate does; no plate while the readings are old (stale, the page's lost link); armed and a hold
-  // on no limit shown change nothing. The session is normal (13 % at a cap of 10), the others too
+  // #128: a limit the usage guard holds on reads critical for the plate (the lamp's colour, the thumb), live and paused, as its
+  // card's cap plate does (its gauge marks nothing, #131); no plate while the readings are old (stale, the page's lost link);
+  // armed and a hold on no limit shown change nothing. The session is normal (13 % at a cap of 10), the others too
   const HELD_NORMAL = [limit("session", 13, "normal"), limit("weekly_all", 20, "normal"), limit("weekly_scoped", 6, "normal", FABLE)];
   const guardBlock = (state, name) => ({ state, over: state === "holding" ? [{ name, label: name, percent: 13, cap: 10, resets_at: null }] : [],
     resume_at: null, policy: { enabled: true, session_cap: 10 } });
@@ -4629,7 +4637,7 @@ async function refreshStale() {
   const session = (percent, severity) => limit("session", percent, severity || "normal");
   const NO_SESSION = limit("session", null, "normal", { placeholder: true });
   // #127: a new reading turns the same needle. The plan's steps (T2) on a fresh page and header: after each state, how many times
-  // the row has been written, each gauge as it is now (its classes, data-sev, --ov-a and needle line), the captions and each
+  // the row has been written, each gauge as it is now (its classes, its marks, --ov-a and needle line), the captions and each
   // gauge's style writes; and the same state drawn by a fresh page, whose row is written once, so a row turned in place can be
   // held to the row a rewrite draws. Then the first steps again on the pseudo-locale's page, the turns at the scale's edges and
   // the gauge's drawing.
@@ -4660,7 +4668,8 @@ async function refreshStale() {
       ["s3", "live", [session(72, "warning"), weekly(25), fable(6)]],
       ["s4", "live", [session(95, "critical"), weekly(25), fable(6)]],
       ["s5", "stale", [session(95, "critical"), weekly(25), fable(6)]],
-      // every gauge in place, not only the session's: each one turns, takes a severity, changes it and drops it
+      // every gauge in place, not only the session's: each one turns as its reading takes a severity, changes it and drops it
+      // (which marks nothing on the gauge, #131)
       ["week", "live", [session(95, "critical"), weekly(80, "warning"), fable(6)]],               // the week alone; live again
       ["both", "live", [session(95, "critical"), weekly(96, "critical"), fable(85, "warning")]],  // the week and the scoped limit
       ["all", "live", [session(40), weekly(25), fable(96, "critical")]],                          // all three at once
@@ -4984,9 +4993,9 @@ async function refreshStale() {
 // while the link is lost (tick's renderPage, which raises no held card then); the link back, answered 304; another 304, the
 // header's link word written over first, so a header drawn again would show; the link lost again, the minute's redraw, and
 // the link back with a new state, answered 200. Each reading: #uplink-text's words, #uplink's data-status and class,
-// #uplink-dot's class, #screen's is-stale and data-plate, Overseer's gauges' data-sev ("" for none; no gauge in another look),
-// whether #refresh is disabled, the health box's link row [its class, its words], the held cards (data-held) and how many times
-// the page was drawn (mon:page-rendered, which renderPage sends).
+// #uplink-dot's class, #screen's is-stale and data-plate, Overseer's gauges' marks (each one's attributes but class and style;
+// no gauge in another look), whether #refresh is disabled, the health box's link row [its class, its words], the held cards
+// (data-held) and how many times the page was drawn (mon:page-rendered, which renderPage sends).
 async function linkBack() {
   const shell = fs.readFileSync(path.join(webui, "index.html"), "utf8");
   const LOOKS = [["nostromo", "amber"], ["night_city", "blackwall"], ["gates", "blue-dark"]].concat(
@@ -5032,7 +5041,8 @@ async function linkBack() {
         return {
           word: doc.getElementById("uplink-text").textContent, status: up.getAttribute("data-status"), uplink: up.className,
           dot: doc.getElementById("uplink-dot").className, stale: screen.classList.contains("is-stale"), plate: screen.getAttribute("data-plate"),
-          gauges: Array.from(doc.querySelectorAll(".nm-gap .nm-gauge"), (el) => el.getAttribute("data-sev") || ""),
+          gauges: Array.from(doc.querySelectorAll(".nm-gap .nm-gauge"),
+            (el) => Array.from(el.attributes, (a) => a.name).filter((name) => name !== "class" && name !== "style").sort()),
           refresh: doc.getElementById("refresh").disabled, health: row ? [row.className, row.textContent] : null,
           held: Array.from(doc.querySelectorAll("#main [data-held]"), (el) => el.getAttribute("data-card")), renders,
         };

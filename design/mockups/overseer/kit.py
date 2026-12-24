@@ -237,17 +237,16 @@ def _th(p: float) -> float:
     return -135 + 270 * max(0.0, min(100.0, p)) / 100
 
 
-def gauge(value: float | None, ghost: bool = False) -> str:
+def gauge(value: float | None) -> str:
     """The needle gauge: a 270 degree scale, 0 at the lower left, 100 at the lower right; warning arc 70 to 90, critical arc 90
-    to 100; ticks at 0, 25, 50, 75 and 100, longer zone ticks at 70 and 90. ``ghost`` lays a faint trefoil on the face: only when
-    critical, since the trefoil means critical and nothing else. No reading: no needle. The style guide's gauge_svg, with its scale
-    drawn once (SYMBOLS)."""
-    ghost_svg = '<use class="g-ghost" href="#ov-trefoil" x="22.6" y="18.6" width="18.8" height="18.8"/>' if ghost else ""
+    to 100; ticks at 0, 25, 50, 75 and 100, longer zone ticks at 70 and 90. No mark of its reading on the face: the needle
+    stands in the arc's zone, and the plates and the lamp say critical (Chris, 2026-12-23, #131: the faint trefoil came off; the
+    kit follows the app, 2026-12-24). No reading: no needle. The style guide's gauge_svg, with its scale drawn once (SYMBOLS)."""
     needle = ""
     if value is not None:
         nx, ny = _pt(32, 28, 19, _th(value))
         needle = f'<line class="g-needle" x1="32" y1="28" x2="{nx:.1f}" y2="{ny:.1f}"/>'
-    return (f'<svg class="gauge" viewBox="0 0 64 50" aria-hidden="true"><use href="#ov-arcs"/>{ghost_svg}<use href="#ov-ticks"/>'
+    return (f'<svg class="gauge" viewBox="0 0 64 50" aria-hidden="true"><use href="#ov-arcs"/><use href="#ov-ticks"/>'
             f'{needle}<circle class="g-hub" cx="32" cy="28" r="3"/></svg>')
 
 
@@ -492,8 +491,7 @@ def widget(model: WidgetModel, *, hover: bool = False, options: Sequence[str] = 
         h = widget_height(len(model.rows), lines)
         f = fr.widget_frame(300, h, 1.0)
         peak = max((row.percent for row in model.rows if row.percent is not None), default=None)
-        ghost = worst(model) == "critical" and not model.stale          # the trefoil means critical, and nothing else
-        peak_html = (f'{gauge(peak, ghost)}<span class="w-peak-v">{WORDS["peak"]} '
+        peak_html = (f'{gauge(peak)}<span class="w-peak-v">{WORDS["peak"]} '
                      f'{f"{whole(peak)}%" if peak is not None else "--"}</span>')
         main = msg_html + f'<div class="w-rows">{rows}</div>' + band(model, lang)
         body = (screen(f.screens["peak"], 30, 2, peak_html, "w-peak") + screen(f.screens["main"], f.screens["main"].size[1], 3, main, "w-main")
@@ -886,17 +884,17 @@ def shell(variant_id: str, page: str, main: str, *, status: str = "live", age: s
           severities: tuple[str, str, str] = ("normal", "normal", "normal"), names: str = "", height: int = 760) -> str:
     """The dashboard's window: the header (brand, three gauge screens, LINK, DATA AGE, REFRESH), the main screen with the nav and
     the page, and the footer (DATA HEALTH, the colour switch). Every metal part is the frame's (.os-* hooks of frame.css). A
-    gauge carries the faint trefoil when its limit is critical, and only then. The readings are old when the link is not live or
-    paused, as the widget's (paused keeps their colours, 3.7). The LINK lamp is lit, paused the disc with a gap down its middle, or
-    a hollow ring when the readings are old; lit or paused, it takes the colour of the worst plate the limits show (plate_of,
-    lamp_tone, as every lamp: Chris, 2026-12-18)."""
+    gauge marks no severity (#131). The readings are old when the link is not live or paused, as the widget's (paused keeps
+    their colours, 3.7). The LINK lamp is lit, paused the disc with a gap down its middle, or a hollow ring when the readings
+    are old; lit or paused, it takes the colour of the worst plate the limits show (plate_of, lamp_tone, as every lamp: Chris,
+    2026-12-18)."""
     old = status not in ("live", "paused")
     led = "is-hollow" if old else cls(status == "paused" and "is-paused", lamp_tone(status, plate_of(severities, old)))
     all_normal = status == "live" and all(sev == "normal" for sev in severities)
     word = WORDS["status"][status]
-    dials = "".join(f'<div class="dg"><span class="lip os-gauge"><span class="scr t3 scr-dial">{gauge(value, sev == "critical" and not old)}</span></span>'
+    dials = "".join(f'<div class="dg"><span class="lip os-gauge"><span class="scr t3 scr-dial">{gauge(value)}</span></span>'
                     f'<span class="pr dg-k os-print" style="{WEAR[f"g{k}"]}">{cap}</span></div>'
-                    for k, (cap, value, sev) in enumerate(zip(("5H", "7D", "FABLE 7D"), gauges, severities)))
+                    for k, (cap, value) in enumerate(zip(("5H", "7D", "FABLE 7D"), gauges)))
     nav = ('<i class="ico"></i>' + "".join(f'<a class="{"on" if name == page else ""}"><b>{i:02d}</b><span>{escape(name)}</span></a>'
                                           for i, name in enumerate(NAV, 1)) + '<i class="ico"></i>')
     mark = thumb() if all_normal else ""          # beside the word, centred in the room it leaves on its screen (overseer.css)

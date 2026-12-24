@@ -45,8 +45,6 @@
 /* the arcs and ticks are the symbols #ov-arcs and #ov-ticks (kit.py): border_dim, warn, alert; text_dim, text_bright */
 .gauge .g-needle { stroke: var(--text-bright); stroke-width: 2; }
 .gauge .g-hub { fill: var(--text-bright); }
-/* the faint trefoil on a gauge's face: critical only, as the trefoil means critical and nothing else */
-.gauge .g-ghost { fill: var(--alert); opacity: .16; }
 .thumb { display: block; flex: none; }
 .thumb { fill: var(--ok); }
 .tri { display: block; flex: none; width: 0; height: 0; border: solid transparent; border-width: 0 3px 5px; border-bottom-color: var(--plate-ink); }

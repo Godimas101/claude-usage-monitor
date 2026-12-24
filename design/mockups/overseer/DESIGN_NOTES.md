@@ -18,7 +18,7 @@ on the screens was drawn after that, from the style guide's round 3 and the deci
 | [7](#7-the-marks) | The needle gauge, the bracketed tab, rules with gaps, the inverted top row, the boxed band, the link lamp, the trefoil and the thumb |
 | [8](#8-floating-widget) · [9](#9-hover-card) · [10](#10-taskbar-strip) · [11](#11-tray-icon) · [12](#12-dashboard) | One recipe per surface |
 | [13](#13-the-palette) | The draft palette and its check |
-| [14](#14-decided-here) | What these mockups decided that the guide did not, and Chris's answers, from 2026-12-18 to 2026-12-23 |
+| [14](#14-decided-here) | What these mockups decided that the guide did not, and Chris's answers, from 2026-12-18 to 2026-12-24 |
 | [15](#15-left-open) | What is still open |
 
 ## 1. How to read the numbers
@@ -149,7 +149,7 @@ Always a word and a shape besides the colour.
 | Row label (when it is the highest row) | plate in `warn` | plate in `alert` |
 | Word on the row | `▲ WARNING`: a plate in `warn`, an ink triangle 6 x 5 | `☢ CRITICAL`: a plate in `alert`, an ink trefoil 10 px |
 | Bar | fill in `warn`, 10 px, 1 px `border` | fill in `alert`, 12 px, a 3 px double border in `alert` |
-| PEAK gauge, dashboard gauges | nothing: the arc's zone and the needle | a faint trefoil on its face, in `alert` (7) |
+| PEAK gauge, dashboard gauges | nothing: the arc's zone and the needle | nothing either: the needle in the critical arc (7; 14.8) |
 | Strip | fill in `warn`; the `▲ WARN` plate filling the slot's box; the lamp lit in `warn` (10.2) | fill in `alert` in a 3 px double border (1 px line, 1 px gap, 1 px line); the `☢ CRIT` plate filling the box; the lamp lit in `alert` |
 | Tray | the bolt in `warn` (paused: the pause icon) | the bolt (paused: the pause icon) in `alert`, and the plate's rim in `alert` instead of steel (11) |
 | Dashboard card | the 40 px number in `warn`, `▲ WARNING` plate | the number in `alert`, `☢ CRITICAL` plate, the double-bordered bar |
@@ -157,9 +157,9 @@ Always a word and a shape besides the colour.
 
 The numbers of the widget, the hover card and the strip stay in `text`: small words in `warn` fall under 4.5:1 on two screens.
 
-**The trefoil means critical and nothing else, on every screen** (Chris, 2026-12-18). It stands on a critical or a cap plate, and
-faint on a gauge whose reading is critical; never in warning, never on the tray. `check.py` holds every widget, hover card, strip and
-Overview to it.
+**The trefoil means critical and nothing else, on every screen** (Chris, 2026-12-18). It stands on a critical or a cap plate and
+nowhere else: never in warning, never on a gauge's face (the faint one there came off on 2026-12-23, 14.8), never on the tray.
+`check.py` holds every widget, hover card, strip and Overview to it.
 
 ### 3.7 The link
 
@@ -361,9 +361,10 @@ numbers. Every value comes from an integer hash of (x, y, seed): no random modul
 The track arc in `border_dim`, the warning arc from 70 to 90 in `warn`, the critical arc from 90 to 100 in `alert`, all stroke 3. Ticks
 at 0, 25, 50, 75 and 100 from r−7 to r−4, stroke 1.5, `text_dim`; longer zone ticks at 70 and 90 from r−9 to r−2, stroke 1.5, `text_bright`.
 The needle from the centre to r−4, stroke 2, `text_bright`; the hub a 3 px radius disc. The angle of p is −135° + 270° x p / 100, 0° straight up,
-clockwise. In critical, and only then, a trefoil of radius 9 lies on the face at 16 % opacity, in `alert`. The guide's 4.6 drew it
-in warning too, in `warn`; Chris chose critical only (2026-12-18), so the trefoil means critical and nothing else. On the widget the box is
-drawn 34 x 24 at `178, 13` (scale 0.48, centred); on the dashboard 52 x 40 in its 60 x 48 screen (scale 0.8125). No reading: no needle.
+clockwise. Nothing on the face marks the reading: the guide's 4.6 laid a faint trefoil there in warning and critical, Chris kept it
+for critical alone (2026-12-18) and then took it off (2026-12-23, 14.8), so the needle in the critical arc, the plates and the lamp
+say critical. On the widget the box is drawn 34 x 24 at `178, 13` (scale 0.48, centred); on the dashboard 52 x 40 in its 60 x 48
+screen (scale 0.8125). No reading: no needle.
 
 **The needle's motion (#127),** on the dashboard only. Its needle is drawn upright and turned about the centre to its angle (the gauge's
 `--ov-a`). A new reading turns it there over 240 ms, ease-out, along the dial. The entrance that opens the dashboard (an open, a reload,
@@ -399,8 +400,8 @@ reading's plate (3.7).
 **The trefoil and the thumb.** Both are polygons in a 24-unit box ([`marks.py`](marks.py)), drawn once on the page as SVG symbols.
 
 - **The trefoil** is the guide's: a disc of 0.2 R and three 60° blades from 0.5 R to R, centred at 180°, 60° and −60° (one blade points
-  down). It marks critical and nothing else: 10 px on a critical or a cap plate, in `plate_ink`; a faint 18.8 px one on the face of a
-  gauge whose reading is critical. It is not on the tray.
+  down). It marks critical and nothing else: 10 px on a critical or a cap plate, in `plate_ink`, and nowhere else (no faint one on a
+  gauge's face since 2026-12-23, 14.8). It is not on the tray.
 - **The thumb** was redrawn after the review (Chris, 2026-12-18: the first one was not clear). Two straight-edged parts: a cuff 4.5 x 10.5
   units, a gap of 1.5, and a fist 15 x 12 whose thumb rises 9 units above the knuckles, 7.5 units wide at its root and 5.25 at its top,
   leaning 3 units to the right. Corners are cut by 1.5 units; there are no finger lines (filled pixel by pixel at 16 px, the first
@@ -687,8 +688,8 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
   cards when the sign-in has expired; the cost, cache and model mix the PC counted keep their colours. Under Windows' contrast themes
   the chosen tab is a plate in the system's Highlight and the chosen limit card has a 2 px Highlight edge inside its strokes (every
   look's).
-- **Severity:** a warning and a critical card (3.6). The header gauges show 78 and 93 %; only the 93 % gauge, critical, carries the
-  faint trefoil (Chris, 2026-12-18). The LINK lamp lights in `alert`, the worst plate's colour, as every lamp does (3.7).
+- **Severity:** a warning and a critical card (3.6). The header gauges show 78 and 93 %, with nothing on their faces (14.8): the
+  critical card's plate carries the trefoil, and the LINK lamp lights in `alert`, the worst plate's colour, as every lamp does (3.7).
 - **The sign-in expired:** only what the usage service said goes grey, and there all of it does: the three limit cards, WHERE THE WEEK WENT,
   the header's gauge screens, the LINK screen, the DATA AGE screen and the health cells LINK and UPDATED, with a hollow lamp: the age
   is the age of the service's reading. What the PC counted keeps its colours: cost, cache, model mix, burn rate. The message, in `stale`
@@ -774,8 +775,9 @@ grey screen, `PEAK 13%` at 4.545:1 (#abadae on #404141, all five); on the old ca
 
 What the guide left open or did not cover, and what these mockups chose. Chris reviewed them on 2026-12-18 (14.1), and the second
 round the same day (14.2), and followed it up the same day (14.3). On 2026-12-21 he answered the skin's QA (14.4), on 2026-12-22
-the strip's (14.5), on 2026-12-23 he chose how the dashboard's opening looks (14.6), and on 2026-12-24 he answered three questions
-on the opening as built (14.7). What his answers did not settle is still his to keep or change.
+the strip's (14.5), on 2026-12-23 he chose how the dashboard's opening looks (14.6), on 2026-12-24 he answered three
+questions on the opening as built (14.7), and he took the faint trefoil off the gauges on 2026-12-23, which these figures
+follow since 2026-12-24 (14.8). What his answers did not settle is still his to keep or change.
 
 1. **The widget does not grow when critical** (2). The guide's 263 px critical widget is 261.
 2. **The strip keeps one width per height and language** (2, 3.11, 10), with one slot for one mark: the thumb, WARN, CRIT, or the link's
@@ -915,6 +917,13 @@ The opening's three rounds of frames (#81, #84), as built:
 | 1 | The knob group's reach while the opening plays: keep 1175 px, just above which the fourth try lamp's ring and the knob's all but touch, or let it wait below 1183 px | below 1183 px: then the knob's ring never stands nearer the fourth lamp's than the lamps' rings stand to each other (8 px); the default window (1184) does not change | the knob group waits in a window narrower than 1183 px, under the curtain too (12) |
 | 2 | The curtain on a first open: the bare plate until the case is complete, then the dark console, or the console from the start | the bare plate, then the console, as built | settled; the bare plate itself filled in piece by piece when its pictures were slow, so the window now stays dark until they are in and the plate comes in one step (12) |
 | 3 | A switch into Overseer from another look while the opening waits for the case (its fonts and pictures): the page in the look's case, as built, or the dark console | the dark console, as a first open shows it | a switch to the look raises the curtain with the switch, so the window is dark, then the bare plate, then the console, until the opening goes up; the frame with the look's sheet in and no case yet, which came first, is covered too, and so is a switch back to the look after leaving it before its script had come (#81's review); any other way out takes the curtain away as on a first open: at once if the look's script has come, else as soon as it comes (12) |
+
+### 14.8 Chris's answers on the gauges' trefoil, 2026-12-23 and 2026-12-24
+
+| # | The question | Answer | What changed |
+|---|---|---|---|
+| 1 | The faint trefoil on the face of a critical gauge, which the name and IP check (#84) singled out | take it off (2026-12-23): the needle stands in the critical arc, the plates carry the trefoil and the lamp lights in `alert` | gone from the widget's PEAK gauge and the dashboard's three gauges in the app (#131); the CRITICAL and CAP plates keep theirs (3.6, 7) |
+| 2 | These figures, which still drew it | the kit follows the app (2026-12-24) | `kit.py`'s gauge lays no trefoil and `overseer.css` has no rule for one; `check.py` finds every trefoil on a plate, one per critical card on the Overview; the figures built again (3.6, 7, 12) |
 
 ## 15. Left open
 

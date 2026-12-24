@@ -328,6 +328,26 @@ def test_the_trefoil_means_critical_and_nothing_else(variant: str) -> None:
             assert _trefoils(shown, variant, surface)[1] == 0, (name, surface)
 
 
+def test_the_kits_figures_lay_no_trefoil_on_a_gauge_either() -> None:
+    """#131 (Chris, 2026-12-24: the kit follows the app): the approved figures (design/mockups/overseer/kit.py) draw the trefoil
+    on plates alone, as the skin does. The widget's PEAK gauge and the dashboard's three gauges carry none in any state or model
+    the kit's rules are asked on, and a critical plate keeps its own (a plate's mark is kit.trefoil(10, "tref"))."""
+    kit = _kit()
+    uses = lambda html: html.count('href="#ov-trefoil"')          # noqa: E731
+    for name, shown in _swept(kit).items():
+        for hover in (False, True):
+            html = kit.widget(shown, hover=hover)
+            assert uses(html) == html.count('<svg class="tref"'), (name, hover)
+    assert uses(kit.widget(model("critical"))) == 1
+    for kind in ("normal", "severity", "stale"):
+        html = kit.overview("pip", kind)
+        gauges = re.findall(r'<svg class="gauge".*?</svg>', html)
+        assert len(gauges) == 3 and not [gauge for gauge in gauges if "ov-trefoil" in gauge], kind
+        critical = sum(card[-1] == "critical" for card in kit.samples.LIMIT_CARDS[kind])
+        assert uses(html) == html.count('<svg class="tref"') == critical, kind
+    assert sum(card[-1] == "critical" for card in kit.samples.LIMIT_CARDS["severity"]) == 1
+
+
 def test_a_severity_is_a_colour_a_word_and_a_shape() -> None:
     """WARNING on a warn plate with a triangle, CRITICAL on an alert plate with the trefoil; the bar's fill in the same colour,
     the critical one 12 px in a double border; the label's plate in it on the highest row."""

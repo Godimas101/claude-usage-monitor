@@ -369,9 +369,9 @@ is the over entry's, else the policy's for the limit's kind, else none, each a n
 is `.is-crit` and carries `data-held`.
 In Starbase and Overseer its plate (`span.nm-sev`) says the widget's row word, `widget.<theme>.cap.tag` with the percent
 written with no space (CAP 95%), or the theme's HOLD where the guard names no cap, and Overseer's header counts a held limit
-as critical: its plate (the LINK lamp's colour, the thumb) and that limit's gauge, while the readings are live or paused. In
-Nostromo, Night City and Gates the card says it in `span.nm-cap` after its title, the word its widget draws after the held
-row's name:
+as critical: its plate (the LINK lamp's colour, the thumb), while the readings are live or paused (its gauge marks no
+severity, #131). In Nostromo, Night City and Gates the card says it in `span.nm-cap` after its title, the word its widget
+draws after the held row's name:
 Nostromo's outlined CAP 95% and Gates' alert Cap 95% badge with the language's own percent (nothing where the guard names
 no cap, as on their widgets), Night City's chip CAP 95, a bare number, or HOLD, in its critical chip's place (the chip's CSS
 word gives way, and the screen-reader word `sevWord` writes for it is left out: the cap says it); Starbase's and Overseer's
@@ -2024,19 +2024,20 @@ tray's bolt by hand at 16, 20, 24 and 32 px. The lamp is steady: nothing reads `
 (`design/mockups/overseer/frame/dashboard/frame.css`, "Markup the header needs"), so `app.js` writes, while the look is
 Overseer (`overseerLook()`):
 the brand's big word `b.nm-brand-k` (`page.overseer.brand`, USAGE) first in `.nm-brand`; `div.nm-gap[aria-hidden]` after
-the brand, three needle gauges for the session, the week and the first scoped limit (`b.nm-gauge[data-sev]` over its
-caption `i`, the widget's window words), three empty ones before the first reading so the row does not move. A gauge's
+the brand, three needle gauges for the session, the week and the first scoped limit (`b.nm-gauge` over its caption `i`, the
+widget's window words), three empty ones before the first reading so the row does not move. A gauge marks no severity (#131:
+its `data-sev` went with the faint trefoil the sheet drew by it); the plates and the lamp say it. A gauge's
 needle (`line.ov-g-needle`) is drawn upright, and the sheet turns it about the hub by the gauge's `--ov-a`, the reading's
-angle to a tenth of a degree (#127). The row is written again only when its shape changes (its markup less `data-sev`,
-`--ov-a` and the rise's mark: a needle that comes or goes, a caption, its fainter letter, a gauge more or less), which stands
-every needle at its reading; a new reading or severity is written in place on the same gauges, so the needle turns from where
+angle to a tenth of a degree (#127). The row is written again only when its shape changes (its markup less `--ov-a` and the
+rise's mark: a needle that comes or goes, a caption, its fainter letter, a gauge more or less), which stands
+every needle at its reading; a new reading is written in place on the same gauges, so the needle turns from where
 it stood (`overseer.motion.css`, 240 ms). `.fx-rise` marks each gauge with a needle for 440 ms when the entrance that opens
 the dashboard starts (see "Motion", Overseer); and the
 printed `span.nm-lbl[data-lbl=link|age]` before `#uplink` and `#data-age` (LINK, and DATA AGE, `page.overseer.age`), the
 age's screen then holding the age alone (`ageLine`). The LINK screen and the health box's LINK cell say the widget's
 status word (`OVERSEER_WORDS`, `widget.overseer.*`; the page's lost link is the offline word in both). `#screen` carries
 `data-plate` (none, warning, critical), the worst severity of every limit while the readings are live or paused (a limit
-the usage guard holds on is critical there, and so is its gauge, #128), which
+the usage guard holds on is critical there, #128), which
 lights the lamp in that plate's colour and lets the thumb stand beside LIVE only when every limit is normal; the lamp's
 shape follows `#uplink[data-status]` alone (a paused link is `is-down` too). `#uplink` carries `data-held` while the usage
 guard holds on a limit as the limit cards read it (`heldOf`, #128: never on old readings), and the sheet lays a live or

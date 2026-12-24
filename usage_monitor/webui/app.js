@@ -43,14 +43,14 @@
  *             after #data-age, its words as its own text (GUARD; HOLD and the time left), there only while the guard is on.
  *             Overseer (#80) prints its header on the metal of its case: while it is the look the header also holds
  *             b.nm-brand-k (the brand's big word, page.overseer.brand) first in .nm-brand, div.nm-gap[aria-hidden] after
- *             .nm-brand (a span each for the session, the week and a scoped limit: b.nm-gauge[data-sev][style=--ov-a] > the
+ *             .nm-brand (a span each for the session, the week and a scoped limit: b.nm-gauge[style=--ov-a] > the
  *             needle gauge's svg, and i, the window's caption; the needle, line.ov-g-needle, is drawn upright and --ov-a is
  *             its turn, the reading's angle, which a new reading changes on the same element, so the needle turns there
  *             (#127); .fx-rise on each gauge with a needle while the entrance that opens the dashboard plays, #127), and
  *             span.nm-lbl[data-lbl=link|age] before #uplink and #data-age (LINK and DATA AGE, printed; #data-age then holds
  *             the age alone); #uplink-text and the health box's link row say the widget's status word; #screen carries
  *             data-plate (none, warning, critical: the worst severity plate of every limit, while the readings are live or
- *             paused; a limit the usage guard holds on counts as critical, #128, and so does its gauge's data-sev); #uplink
+ *             paused; a limit the usage guard holds on counts as critical, #128; a gauge marks no severity, #131); #uplink
  *             carries data-held while the guard holds on a limit as the limit cards read it (heldOf, never on old readings),
  *             and the sheet lays a live or paused lamp at half its opacity then (#130). A printed
  *             word that is one demo.css measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries data-ov-fade, its
@@ -8972,10 +8972,12 @@
    * then, as the widget's, the hover card's and the strip's lamps are on a hold (DESIGN_NOTES 3.8, #130). Before the first
    * reading the row holds three empty gauges, so it does not move when the reading comes.
    * A needle turns to a new reading (#127): it is drawn upright and the sheet turns it by its gauge's --ov-a (overseerTurn).
-   * The row is written again only when its shape changes, the markup less data-sev, --ov-a and .fx-rise (a needle that comes
-   * or goes, a caption, its fainter letter, a gauge more or less), and a rewritten row stands every needle at its reading. A
-   * new reading or severity alone is written in place, on the same elements, so overseer.motion.css turns the needle from where
-   * it stood to the new reading over 240 ms (ease-out; none under reduced motion).
+   * The row is written again only when its shape changes, the markup less --ov-a and .fx-rise (a needle that comes or goes, a
+   * caption, its fainter letter, a gauge more or less), and a rewritten row stands every needle at its reading. A new reading
+   * alone is written in place, on the same elements, so overseer.motion.css turns the needle from where it stood to the new
+   * reading over 240 ms (ease-out; none under reduced motion). A gauge marks no severity: its needle stands in the arc's zone,
+   * and the plates and the lamp say critical (#131, Chris 2026-12-24: its severity mark went with the faint trefoil the sheet
+   * drew by it).
    * In every other look none of this is there: the look's leaving takes it all away. */
   var OV_GAUGE_SCALE = null;
   function overseerScale() {
@@ -9088,16 +9090,15 @@
       slots.push({ limit: null, word: overseerWord("gauge.scoped_unnamed") });    // before the first reading: the row keeps its three places
     }
     // a limit the usage guard holds on reads critical, as its card's cap plate and the widget's held row do (#128; DESIGN_NOTES
-    // 3.7: the plate, the lamp, the thumb and its gauge agree with the plates; heldOf is null while the readings are old)
+    // 3.7: the plate, the lamp and the thumb agree with the plates; heldOf is null while the readings are old)
     var reading = function (limit) {
       return limit && !limit.placeholder && num(limit.percent) !== null ? (heldOf(limit) ? "critical" : severityOf(limit)) : "normal";
     };
-    // each gauge: what changes in place (its severity, its needle's turn) and the rest of its markup, which is the row's shape
+    // each gauge: what changes in place (its needle's turn) and the rest of its markup, which is the row's shape
     var parts = slots.map(function (slot, i) {
-      var severity = reading(slot.limit);
       var percent = slot.limit && !slot.limit.placeholder ? num(slot.limit.percent) : null;
       var fade = i === 2 && overseerFadeOf(slot.word.text, "fable-7d") ? ' data-ov-fade="fable-7d"' : "";
-      return { sev: severity !== "normal" && !old ? severity : "", turn: percent !== null ? overseerTurn(percent) : "",
+      return { turn: percent !== null ? overseerTurn(percent) : "",
         rest: ">" + overseerGauge(percent) + "</b><i" + lineAttrs(slot.word) + fade + ">" + esc(slot.word.text) + "</i></span>" };
     });
     var shape = parts.map(function (p) { return '<span><b class="nm-gauge"' + p.rest; }).join("");
@@ -9107,17 +9108,10 @@
     if (gap.getAttribute("data-sig") !== shape || gauges.length !== parts.length) {
       gap.setAttribute("data-sig", shape);
       gap.innerHTML = parts.map(function (p) {
-        return '<span><b class="nm-gauge"' + (p.sev ? ' data-sev="' + p.sev + '"' : "") + (p.turn ? ' style="--ov-a:' + p.turn + '"' : "") + p.rest;
+        return '<span><b class="nm-gauge"' + (p.turn ? ' style="--ov-a:' + p.turn + '"' : "") + p.rest;
       }).join("");
     } else {
       parts.forEach(function (p, i) {                  // the same gauges: a new reading turns the same needle
-        if ((gauges[i].getAttribute("data-sev") || "") !== p.sev) {
-          if (p.sev) {
-            gauges[i].setAttribute("data-sev", p.sev);
-          } else {
-            gauges[i].removeAttribute("data-sev");
-          }
-        }
         overseerTurnTo(gauges[i], p.turn);
       });
     }

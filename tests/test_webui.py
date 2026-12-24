@@ -10751,13 +10751,16 @@ def test_overseers_screens_each_fade_over_their_own_height() -> None:
 
 def test_overseers_gauges_bear_no_mark_and_the_plate_keeps_its_trefoil() -> None:
     """#131 (Chris, 2026-12-23), asked of the cascade: a header gauge's face bears no mark of its reading, as the widget's PEAK
-    gauge bears none. Whatever severity app.js gives a gauge (data-sev), live or paused, its ::before has no content, so no box
-    is drawn there. A critical limit card's plate keeps its trefoil, 10 px in the plate's ink, held or not."""
+    gauge bears none. A gauge as app.js writes it, live or paused, has no content in its ::before, so no box is drawn there;
+    and the page gives it no severity to read (Chris, 2026-12-24: data-sev went with the faint trefoil, so neither app.js nor
+    Overseer's sheets and script name it). A critical limit card's plate keeps its trefoil, 10 px in the plate's ink, held or
+    not."""
     sheet = ov_sheet(root_vars={**OV_VARS, "--plate-ink": "INK"})
     for status in OV_LIVE:
-        for sev in ("", "warning", "critical"):
-            gauge = ov_screens(status)["gauge"][:-1] + [css_node("b.nm-gauge", **({"data_sev": sev} if sev else {}))]
-            assert sheet.value(gauge, "content", "::before") in (None, "none"), (status, sev)
+        gauge = ov_screens(status)["gauge"][:-1] + [css_node("b.nm-gauge")]
+        assert sheet.value(gauge, "content", "::before") in (None, "none"), status
+    named = {name: read(name) for name in ("app.js", "themes/overseer.css", "themes/overseer.motion.css", "themes/overseer.js")}
+    assert [name for name, text in named.items() if "data-sev" in text] == []
     for held in (False, True):
         plate = held_title("overseer", "en", held) + [css_node("span.nm-sev")]
         mark = sheet.declared(plate, len(plate) - 1, "::before")
@@ -10775,8 +10778,9 @@ def test_overseers_header_follows_each_link_state(checks: dict[str, Any]) -> Non
     """#80 (review T1, N2): renderChrome in each link state, in Overseer. The LINK screen and the health box's LINK cell say
     the widget's one word for the state (the page's own lost link is no link, its word in both places, in French too);
     #uplink carries the state in data-status and is "is-down" unless live; #screen is stale (grey) unless live or paused,
-    and carries data-plate only while the readings are live or paused; the gauges mark their own readings' severity only
-    then. The look's leaving takes the header's parts, the plate and the fainter letter's marks away."""
+    and carries data-plate only while the readings are live or paused; the gauges carry no attribute but their class and
+    style (the needle's turn) in any state, though the session's reading is at a warning (#131, Chris 2026-12-24: a gauge
+    marks no severity). The look's leaving takes the header's parts, the plate and the fainter letter's marks away."""
     for code, word in OV_STATUS_WORDS.items():
         assert ENGLISH_CATALOG[f"widget.overseer.status.{code}"] == word
     got = checks["overseerHooks"]
@@ -10784,8 +10788,7 @@ def test_overseers_header_follows_each_link_state(checks: dict[str, Any]) -> Non
         status = "offline" if code == "lost" else code
         live = code in OV_LIVE
         assert got["states"][code] == [OV_STATUS_WORDS[status], status, "nm-uplink" + ("" if code == "live" else " is-down"), not live,
-                                       "critical" if live else None, OV_STATUS_WORDS[status],
-                                       ["warning", "", ""] if live else ["", "", ""]], code
+                                       "critical" if live else None, OV_STATUS_WORDS[status], [[], [], []]], code
     french = json.loads((WEBUI / "i18n" / "fr.json").read_text(encoding="utf-8"))
     lost = got["words"]["fr"]["lost"]
     assert lost[0] == lost[5] == french["widget.overseer.status.offline"] and lost[1] == "offline"
@@ -10801,8 +10804,8 @@ def test_overseers_plate_takes_the_worst_of_every_limit(checks: dict[str, Any]) 
     worst = checks["overseerHooks"]["worst"]
     assert [worst[name][4] for name in ("normal", "secondWarning", "secondCritical", "pausedSecondCritical", "none")] == [
         "none", "warning", "critical", "critical", "none"]
-    assert all(worst[name][6] == ["", "", ""] for name in ("normal", "secondWarning", "secondCritical", "pausedSecondCritical"))
-    assert worst["none"][6] == ["", ""]
+    assert all(worst[name][6] == [[], [], []] for name in ("normal", "secondWarning", "secondCritical", "pausedSecondCritical"))
+    assert worst["none"][6] == [[], []]
 
 
 @ui_only
@@ -10810,7 +10813,7 @@ def test_overseers_header_keeps_three_places_before_the_first_reading(checks: di
     """#80 (review N5): before the first reading the gauges' row holds three empty gauges (the session, the week and a
     scoped limit's place), so the centred row does not move when the reading comes; the link reads loading."""
     first = checks["overseerHooks"]["first"]
-    assert first[:2] == [OV_STATUS_WORDS["loading"], "loading"] and first[6] == ["", "", ""]
+    assert first[:2] == [OV_STATUS_WORDS["loading"], "loading"] and first[6] == [[], [], []]
 
 
 OV_UPRIGHT = {"x1": "32", "y1": "28", "x2": "32", "y2": "9"}      # the needle, from the hub to r-4, before it is turned
@@ -10820,47 +10823,47 @@ OV_UPRIGHT = {"x1": "32", "y1": "28", "x2": "32", "y2": "9"}      # the needle, 
 def test_overseers_needles_turn_in_place_to_a_new_reading(checks: dict[str, Any]) -> None:
     """#127 (T2, T3; the guide's 7: a change in value moves the needle to its new position over 240 ms): the needle is drawn
     upright and turned by its gauge's --ov-a, the reading's angle to a tenth of a degree (DESIGN_NOTES 7; just under 50 % is
-    0.0, not -0.0). renderChrome writes the gauges' row again only when its shape changes, the markup less data-sev and --ov-a
-    (a needle that comes or goes, a caption, a gauge more or less); a new reading or severity, and readings gone stale, are
-    written in place on the same gauges, so the sheet turns the same needle (the harness's row makes its gauges from the markup
-    it is given and counts its writes, and each gauge its style writes). Every gauge is held to it, not only the session's:
-    the week's and the scoped limit's each turn, take a severity, change it and drop it in place, alone, two together and all
-    three at once (week, both, all, scoped). A reading past the scale's end, or a change under a tenth of a degree, writes
+    0.0, not -0.0). renderChrome writes the gauges' row again only when its shape changes, the markup less --ov-a (a needle
+    that comes or goes, a caption, a gauge more or less); a new reading, and readings gone stale, are written in place on the
+    same gauges, so the sheet turns the same needle (the harness's row makes its gauges from the markup it is given and counts
+    its writes, and each gauge its style writes). Every gauge is held to it, not only the session's: the week's and the scoped
+    limit's each turn in place as their readings take a severity, change it and drop it, alone, two together and all three at
+    once (week, both, all, scoped), and no gauge carries an attribute but its class and style in any step (#131, Chris
+    2026-12-24: a gauge marks no severity). A reading past the scale's end, or a change under a tenth of a degree, writes
     nothing; a row that has not one gauge a slot is written again whatever its data-sig says. After every step the gauges and
     captions are what a fresh page draws for the same state in one write, in English and in the pseudo-locale (long captions,
     no fainter letter). The look's leaving takes the row, and its return writes a new one, every needle at its reading."""
     needle = checks["overseerHooks"]["needle"]
     steps = needle["steps"]
-    expected = {  # step: (the row's writes so far, each gauge's --ov-a, its data-sev, its style writes so far)
-        "s0": (1, [None, None, None], ["", "", ""], [0, 0, 0]),
-        "s1": (2, ["-27.0deg", "-81.0deg", "-118.8deg"], ["", "", ""], [0, 0, 0]),
-        "s2": (2, ["27.0deg", "-67.5deg", "-118.8deg"], ["", "", ""], [1, 1, 0]),
-        "s3": (2, ["59.4deg", "-67.5deg", "-118.8deg"], ["warning", "", ""], [2, 1, 0]),
-        "s4": (2, ["121.5deg", "-67.5deg", "-118.8deg"], ["critical", "", ""], [3, 1, 0]),
-        "s5": (2, ["121.5deg", "-67.5deg", "-118.8deg"], ["", "", ""], [3, 1, 0]),
-        "week": (2, ["121.5deg", "81.0deg", "-118.8deg"], ["critical", "warning", ""], [3, 2, 0]),
-        "both": (2, ["121.5deg", "124.2deg", "94.5deg"], ["critical", "critical", "warning"], [3, 3, 1]),
-        "all": (2, ["-27.0deg", "-67.5deg", "124.2deg"], ["", "", "critical"], [4, 4, 2]),
-        "scoped": (2, ["-27.0deg", "-67.5deg", "0.0deg"], ["", "", ""], [4, 4, 3]),
-        "s6": (3, ["-27.0deg", "-81.0deg", "-27.0deg"], ["", "", ""], [0, 0, 0]),
-        "s7": (4, [None, "-81.0deg", "-27.0deg"], ["", "", ""], [0, 0, 0]),
-        "over": (5, ["135.0deg", "-81.0deg", "-27.0deg"], ["critical", "", ""], [0, 0, 0]),
-        "further": (5, ["135.0deg", "-81.0deg", "-27.0deg"], ["critical", "", ""], [0, 0, 0]),
-        "back": (5, ["-27.0deg", "-81.0deg", "-27.0deg"], ["", "", ""], [1, 0, 0]),
-        "hair": (5, ["-27.0deg", "-81.0deg", "-27.0deg"], ["", "", ""], [1, 0, 0]),
-        "two": (6, ["-27.0deg", "-81.0deg"], ["", ""], [0, 0]),
-        "lost": (8, ["-27.0deg", "-81.0deg"], ["", ""], [0, 0]),      # its gauges written over (7), then the row again
-        "s8": (1, ["27.0deg", "-67.5deg", "-118.8deg"], ["", "", ""], [0, 0, 0]),
+    expected = {  # step: (the row's writes so far, each gauge's --ov-a, its style writes so far)
+        "s0": (1, [None, None, None], [0, 0, 0]),
+        "s1": (2, ["-27.0deg", "-81.0deg", "-118.8deg"], [0, 0, 0]),
+        "s2": (2, ["27.0deg", "-67.5deg", "-118.8deg"], [1, 1, 0]),
+        "s3": (2, ["59.4deg", "-67.5deg", "-118.8deg"], [2, 1, 0]),
+        "s4": (2, ["121.5deg", "-67.5deg", "-118.8deg"], [3, 1, 0]),
+        "s5": (2, ["121.5deg", "-67.5deg", "-118.8deg"], [3, 1, 0]),
+        "week": (2, ["121.5deg", "81.0deg", "-118.8deg"], [3, 2, 0]),
+        "both": (2, ["121.5deg", "124.2deg", "94.5deg"], [3, 3, 1]),
+        "all": (2, ["-27.0deg", "-67.5deg", "124.2deg"], [4, 4, 2]),
+        "scoped": (2, ["-27.0deg", "-67.5deg", "0.0deg"], [4, 4, 3]),
+        "s6": (3, ["-27.0deg", "-81.0deg", "-27.0deg"], [0, 0, 0]),
+        "s7": (4, [None, "-81.0deg", "-27.0deg"], [0, 0, 0]),
+        "over": (5, ["135.0deg", "-81.0deg", "-27.0deg"], [0, 0, 0]),
+        "further": (5, ["135.0deg", "-81.0deg", "-27.0deg"], [0, 0, 0]),
+        "back": (5, ["-27.0deg", "-81.0deg", "-27.0deg"], [1, 0, 0]),
+        "hair": (5, ["-27.0deg", "-81.0deg", "-27.0deg"], [1, 0, 0]),
+        "two": (6, ["-27.0deg", "-81.0deg"], [0, 0]),
+        "lost": (8, ["-27.0deg", "-81.0deg"], [0, 0]),      # its gauges written over (7), then the row again
+        "s8": (1, ["27.0deg", "-67.5deg", "-118.8deg"], [0, 0, 0]),
     }
     assert list(steps) == list(expected)
 
     def holds(name: str, got: dict[str, Any], drawn: dict[str, Any]) -> None:
-        writes, turns, sevs, style_writes = expected[name]
-        assert (got["writes"], [g["turn"] for g in got["gauges"]], [g["sev"] for g in got["gauges"]], got["styleWrites"]) == (
-            writes, turns, sevs, style_writes), name
+        writes, turns, style_writes = expected[name]
+        assert (got["writes"], [g["turn"] for g in got["gauges"]], got["styleWrites"]) == (writes, turns, style_writes), name
         for gauge in got["gauges"]:          # a needle is the upright line and has a turn; a gauge with no needle has none
             assert gauge["needle"] in (OV_UPRIGHT, None) and (gauge["needle"] is None) == (gauge["turn"] is None), name
-            assert gauge["classes"] == ["nm-gauge"], name
+            assert gauge["classes"] == ["nm-gauge"] and gauge["marks"] == [], name
         assert drawn["writes"] == 1 and (drawn["gauges"], drawn["captions"]) == (got["gauges"], got["captions"]), name
 
     for name in expected:
@@ -11517,16 +11520,17 @@ def test_the_held_chip_is_each_sheets_own() -> None:
 @ui_only
 def test_overseers_header_takes_a_hold_as_critical(checks: dict[str, Any]) -> None:
     """#128 (DESIGN_NOTES 3.7: no lamp disagrees with another lamp or with the plates): in Overseer's header a limit the guard
-    holds on reads critical, as its card's cap plate does: #screen's data-plate (the LINK lamp's colour, the thumb) and that
-    limit's gauge, while the readings are live or paused, though the limit is normal (13 % at a cap of 10). Old readings show no
-    plate; armed, and a hold on a limit the reading does not have, change nothing."""
+    holds on reads critical, as its card's cap plate does: #screen's data-plate (the LINK lamp's colour, the thumb), while the
+    readings are live or paused, though the limit is normal (13 % at a cap of 10); its gauge, as every gauge, carries no mark
+    (#131, Chris 2026-12-24). Old readings show no plate; armed, and a hold on a limit the reading does not have, change
+    nothing."""
     held = checks["overseerHooks"]["held"]
     for name in ("live", "paused"):
-        assert (held[name][4], held[name][6]) == ("critical", ["critical", "", ""]), name
+        assert (held[name][4], held[name][6]) == ("critical", [[], [], []]), name
     for name in ("stale", "lost"):
-        assert (held[name][4], held[name][6]) == (None, ["", "", ""]), name
+        assert (held[name][4], held[name][6]) == (None, [[], [], []]), name
     for name in ("armed", "other"):
-        assert (held[name][4], held[name][6]) == ("none", ["", "", ""]), name
+        assert (held[name][4], held[name][6]) == ("none", [[], [], []]), name
 
 
 @ui_only
@@ -11639,10 +11643,10 @@ def test_the_first_answer_after_a_lost_link_draws_the_header_and_the_page_again(
     set the link up, so the header said the link was lost until the state next changed, and the next minute's redraw put the
     held card back under that header (in Overseer its cap plate, while #screen had no plate). The real page polled through
     poll(), in every look and with the monitor's status live, paused (the guard holds on the session: its card is held, and
-    Overseer's plate and gauge are critical) and stale (no held card, no plate): after the 304 the header, the gauges, the
-    health box's link row and the held cards are what they were before the link went, the page drawn once more; a 304 with
-    the link up draws neither (the header's link word, written over before it, stays); and a 200 after a lost link does the
-    same as the 304."""
+    Overseer's plate is critical; its gauges mark nothing, #131) and stale (no held card, no plate): after the 304 the header,
+    the gauges, the health box's link row and the held cards are what they were before the link went, the page drawn once
+    more; a 304 with the link up draws neither (the header's link word, written over before it, stays); and a 200 after a lost
+    link does the same as the 304."""
     got = checks["linkBack"]
     assert list(got) == [*SHIPPED_LOOKS, *STARBASE_VARIANTS, OVERSEER_LOOK]
     for look, by_status in got.items():
@@ -11655,13 +11659,13 @@ def test_the_first_answer_after_a_lost_link_draws_the_header_and_the_page_again(
             assert (first["status"], first["stale"], first["refresh"]) == (status, old, False), where
             assert first["held"] == ([] if old else ["limit-session"]), where
             if look == OVERSEER_LOOK:
-                assert (first["plate"], first["gauges"]) == ((None, ["", "", ""]) if old else ("critical", ["critical", "", ""])), where
+                assert (first["plate"], first["gauges"]) == (None if old else "critical", [[], [], []]), where
             else:
                 assert (first["plate"], first["gauges"]) == (None, []), where
             # the failed poll: the header alone says the link is lost; the page is drawn again only by the minute's redraw
             assert (lost["status"], lost["stale"], lost["plate"], lost["refresh"]) == ("offline", True, None, True), where
             assert lost["word"] != first["word"] and lost["health"] != first["health"], where
-            assert lost["gauges"] == (["", "", ""] if look == OVERSEER_LOOK else []), where
+            assert lost["gauges"] == ([[], [], []] if look == OVERSEER_LOOK else []), where
             assert (lost["held"], lost["renders"]) == (first["held"], first["renders"]), where
             assert link_header(minute) == link_header(lost) and (minute["held"], minute["renders"]) == ([], lost["renders"] + 1), where
             # the link back, answered 304: the header and the page as they were before the link went
