@@ -5056,4 +5056,191 @@ async function linkBack() {
   out.linkBack = result;
 }
 
+// ── the Overview's sub-tabs (#126): which tabs show, the row's markup and keys, the choice kept, each window's numbers ──
+{
+  const L = load();
+  const P = L.api;
+  const Q = P.S;
+  const T = Date.now();
+  const HOUR = 3600 * 1000;
+  const iso = (ms) => new Date(ms).toISOString();
+  const lim = (kind, label, percent, scope, extra) => Object.assign({ kind, label, percent, severity: "normal",
+    window_seconds: kind === "session" ? 18000 : 604800, resets_at: iso(T + (kind === "session" ? 3 : 50) * HOUR), scope_model: scope || null,
+    allowance_pct: scope ? 50 : null, used_pct_of_weekly: scope ? 0 : null }, extra || {});
+  // TokenTotals as the state sends them: input 1,000, cache reads 9,000 (a 90 % hit), output 4,000 with 1,000 thinking
+  const totals = (cost, requests) => ({ requests, input: 1000, output: 4000, cache_read: 9000, cache_write: 0, thinking: 1000,
+    cost_usd: cost, nocache_cost_usd: cost * 1.5, total_tokens: 14000 });
+  const windows = () => ({
+    all: { totals: totals(900, 9000) },
+    session: { start: iso(T - 2 * HOUR), end: iso(T + 3 * HOUR), totals: totals(12, 60),
+      by_model: { "Opus 5.5": totals(9, 40), "Sonnet 5.5": totals(3, 20) } },
+    week: { start: iso(T - 118 * HOUR), end: iso(T + 50 * HOUR), totals: totals(200, 900),
+      by_model: { "Opus 5.5": totals(150, 600), "Fable 5.1": totals(30, 200), "Fable 5": totals(10, 50), "claude-fable-6": totals(5, 10),
+        "Fabled 1": totals(5, 40) } },
+  });
+  const FULL = () => [lim("session", "SESSION", 27), lim("weekly_all", "WEEKLY", 21), lim("weekly_scoped", "FABLE WEEKLY", 4, "Fable")];
+  const state = (limits, extra) => Object.assign({ status: "live", plan: { name: "Max 5x", monthly_price_usd: 100 }, windows: windows(),
+    ingest: null, unpriced_models: [], usage: limits === null ? null : { limits, breakdown: [], spend: null } }, extra || {});
+  const put = (s) => { Q.data = s ? { state: s, model_names: {} } : null; Q.stats = {}; Q.settings = {}; Q.noActivity = false; Q.ui.overviewScope = "all"; };
+  const tabsOf = () => P.overviewTabs().map((t) => [t.scope, t.word.text, t.window.text]);
+  const sub = {};
+  // which tabs show
+  sub.tabs = {};
+  put(null); sub.tabs.noState = tabsOf(); sub.headNoState = P.pageHead("overview");
+  put(state(null)); sub.tabs.noUsage = tabsOf();
+  put(state([])); sub.tabs.noLimits = tabsOf();
+  put(state(FULL())); sub.tabs.full = tabsOf();
+  put(state(FULL())); Q.noActivity = true; sub.tabs.limitsOnly = tabsOf(); Q.noActivity = false;
+  put(state(FULL().slice(0, 2))); sub.tabs.noScoped = tabsOf();
+  put(state(FULL().slice(0, 1))); sub.tabs.sessionOnly = tabsOf();
+  put(state(FULL().slice(2))); sub.tabs.scopedOnly = tabsOf();
+  put(state(FULL().slice(0, 2).concat([lim("weekly_scoped", "CLAUDE CODE WEEKLY", 9, null, { scope_surface: "claude_code" })]))); sub.tabs.surface = tabsOf();
+  put(state(FULL().slice(0, 2).concat([lim("weekly_scoped", "", 9)]))); sub.tabs.unnamed = tabsOf();
+  put(state(FULL().slice(0, 2).concat([lim("seven_day_cowork", "COWORK", 9, "Cowork"), lim("weekly_scoped", "FABLE WEEKLY", 4, "Fable")]))); sub.tabs.legacyFirst = tabsOf();
+  put(state(FULL().concat([lim("weekly_scoped", "OPUS WEEKLY", 30, "Opus")]))); sub.tabs.twoScoped = tabsOf();
+  put(state(FULL().slice(0, 2).concat([lim("weekly_scoped", "SCOPED", 0, "-", { placeholder: true })]))); sub.tabs.placeholder = tabsOf();
+  // the row's markup, ALL chosen and 5H chosen; the grid as the tab panel
+  put(state(FULL()));
+  sub.head = P.pageHead("overview");
+  sub.gridAll = P.buildModel("overview").grid;
+  Q.ui.overviewScope = "session";
+  sub.headSession = P.pageHead("overview");
+  sub.gridSession = P.buildModel("overview").grid;
+  put(state(FULL().slice(0, 2)));
+  sub.gridNoScoped = P.buildModel("overview").grid;
+  put(state(null));
+  sub.gridNoUsage = P.buildModel("overview").grid;
+  // a chosen tab whose limit goes: the page counts ALL, and the choice is kept
+  put(state(FULL()));
+  Q.ui.overviewScope = "scoped";
+  sub.scopeWithScoped = P.overviewScope();
+  Q.data.state.usage.limits = FULL().slice(0, 2);
+  sub.scopeWithoutScoped = P.overviewScope();
+  sub.keptChoice = Q.ui.overviewScope;
+  sub.headWithoutScoped = P.pageHead("overview");
+  // the keys: Left and Right round the ends, Home and End; Up and Down, and a key with a modifier, are the page's
+  put(state(FULL()));
+  const sent = [];
+  L.box.fetch = (url, opts) => { sent.push({ url: String(url), body: JSON.parse(opts.body) }); return new Promise(() => {}); };
+  const focused = [];
+  const tabEls = P.OVERVIEW_SCOPES.map((scope) => {
+    const el = element("ov-tab-" + scope);
+    el.setAttribute("data-scope", scope);
+    el.setAttribute("role", "tab");
+    el.focus = (opts) => focused.push([scope, !!(opts && opts.preventScroll)]);
+    L.elements["ov-tab-" + scope] = el;
+    return el;
+  });
+  const row = { querySelectorAll: () => tabEls };
+  tabEls.forEach((el) => { el.parentNode = row; el.closest = (sel) => (sel === '.nm-subtabs [role="tab"]' ? el : null); });
+  const press = (from, key, mods) => {
+    Q.ui.overviewScope = from;
+    let prevented = false;
+    const handled = P.subTabKey(Object.assign({ key, target: tabEls[P.OVERVIEW_SCOPES.indexOf(from)], preventDefault: () => { prevented = true; } }, mods || {}));
+    return { handled, prevented, chosen: Q.ui.overviewScope, focus: focused.splice(0), saved: sent.splice(0).map((m) => m.body) };
+  };
+  sub.keys = {
+    rightFromAll: press("all", "ArrowRight"), leftFromAll: press("all", "ArrowLeft"), rightFromLast: press("scoped", "ArrowRight"),
+    home: press("weekly", "Home"), end: press("session", "End"), down: press("all", "ArrowDown"), up: press("weekly", "ArrowUp"),
+    ctrlRight: press("all", "ArrowRight", { ctrlKey: true }), shiftRight: press("all", "ArrowRight", { shiftKey: true }),
+    altLeft: press("weekly", "ArrowLeft", { altKey: true }), enter: press("all", "Enter"), tab: press("all", "Tab"),
+    notATab: (() => { Q.ui.overviewScope = "all"; return P.subTabKey({ key: "ArrowRight", target: { closest: () => null }, preventDefault() {} }); })(),
+  };
+  // a click (chooseScope): the tab takes the focus first, the choice is saved once, choosing it again saves nothing, and a
+  // scope that is not one of the four is refused
+  Q.ui.overviewScope = "all";
+  P.chooseScope("weekly", true);
+  sub.click = { chosen: Q.ui.overviewScope, focus: focused.splice(0), saved: sent.splice(0).map((m) => [m.url.replace(/\?.*$/, ""), m.body]) };
+  P.chooseScope("weekly", true);
+  sub.clickAgain = { chosen: Q.ui.overviewScope, focus: focused.splice(0), saved: sent.splice(0).length };
+  P.chooseScope("fable", true);
+  sub.clickBogus = { chosen: Q.ui.overviewScope, focus: focused.splice(0), saved: sent.splice(0).length };
+  // the choice from the page's prefs: a known value taken, another dropped
+  P.loadPrefs({ overviewScope: "session" });
+  sub.loadedSession = Q.ui.overviewScope;
+  P.loadPrefs({ overviewScope: "FABLE" });
+  sub.loadedBogus = Q.ui.overviewScope;
+  // each window's numbers: the cost report of a cycle that began 3 days ago, with its rows by model
+  const report = P.skelCost();
+  report.skeleton = false;
+  report.windows.cycle.cost_usd = 600;
+  report.value.cycle_start = iso(T - 72 * HOUR);
+  report.breakdowns.by_model = [{ model: "claude-opus-5-5", name: "Opus 5.5", cost_usd: 500, share: 500 / 600 },
+    { model: "claude-fable-5-1", name: "Fable 5.1", cost_usd: 24, share: 0.04 }, { model: "claude-fable-6", name: "claude-fable-6", cost_usd: 6, share: 0.01 },
+    { model: "claude-sonnet-5-5", name: "Sonnet 5.5", cost_usd: 70, share: 70 / 600 }];
+  const day = (offset) => new Date(T - offset * 24 * HOUR).toISOString().slice(0, 10);
+  report.week_days = [{ date: day(4), start: iso(T - 118 * HOUR), requests: 100, cost_usd: 20 }, { date: day(3), start: null, requests: 200, cost_usd: 40 },
+    { date: day(2), start: null, requests: 200, cost_usd: 50 }, { date: day(1), start: null, requests: 200, cost_usd: 50 }, { date: day(0), start: null, requests: 200, cost_usd: 40 }];
+  const withReport = (limits) => {
+    put(state(limits));
+    const e = P.statEntry("cost", { window: "cycle" });
+    e.data = JSON.parse(JSON.stringify(report)); e.digest = "d"; e.at = T;
+  };
+  const numbers = (scope) => {
+    const x = P.scopeNumbers(scope, P.costNumbers());
+    return { start: x.start, own: x.own, open: x.open, none: x.none ? x.none.html : "", cost: x.cost, requests: x.requests, hit: x.hit,
+      thinking: x.thinking, saved: x.saved, models: x.models.map((m) => [m.name, m.other ? "other" : m.id, Math.round(m.share * 10) / 10]),
+      share: x.share === null ? null : Math.round(x.share * 10) / 10, from: x.from, cycle: x.cycle, weekCost: x.weekCost, name: x.name };
+  };
+  withReport(FULL());
+  sub.numbers = { session: numbers("session"), weekly: numbers("weekly"), scoped: numbers("scoped") };
+  sub.cycleStart = Date.parse(report.value.cycle_start);
+  // the cycle began before the 5-hour window: no clip, the window's own share
+  report.value.cycle_start = iso(T - 1 * HOUR);
+  withReport(FULL());
+  sub.numbersLateCycle = { session: numbers("session"), weekly: numbers("weekly"), scoped: numbers("scoped") };
+  sub.lateCycleStart = Date.parse(report.value.cycle_start);
+  report.value.cycle_start = iso(T - 72 * HOUR);
+  // the cycle's cost not in yet (no report; a billing day set, so no month stands in): no share, and the card holds its slot
+  put(state(FULL()));
+  Q.settings = { billing_day: 15 };
+  sub.numbersNoCycle = numbers("session");
+  // no 5-hour block open (an old reading whose reset passed, nothing in the last 5 hours), and no Fable request this week
+  withReport(FULL());
+  Q.data.state.windows.session = null;
+  sub.numbersNoBlock = numbers("session");
+  withReport(FULL());
+  Q.data.state.windows.week.by_model = { "Opus 5.5": totals(150, 600) };
+  sub.numbersNoFable = numbers("scoped");
+  // the session's reading is old: its window ended, and the monitor counts this PC's own block
+  withReport(FULL());
+  Q.data.state.usage.limits[0].resets_at = iso(T - 1 * HOUR);
+  Q.data.state.windows.session.start = iso(T - 30 * 60 * 1000); Q.data.state.windows.session.end = iso(T + 270 * 60 * 1000);
+  sub.numbersOwn = numbers("session");
+  sub.ownMeta = (/<span class="nm-meta-t"[^>]*>([^<]*)<\/span>/.exec(P.scopeCostCard(P.scopeNumbers("session", P.costNumbers()), P.costNumbers(), P.statEntry("pacing"))) || [])[1];
+  // the name rule (Chris's answer 7): a model's name or the model's and a space, or an unpriced id's words
+  sub.match = [["Fable 5.1", "Fable"], ["Fable 5", "Fable"], ["Fable", "Fable"], ["fable 5.1", "FABLE"], ["claude-fable-6", "Fable"],
+    ["claude-fable-6-20270101", "Fable"], ["Fabled", "Fable"], ["Fabled 1", "Fable"], ["claude-fabled-1", "Fable"], ["Opus 5.5", "Fable"],
+    ["", "Fable"], ["Fable 5.1", ""], ["Fable 5.1", "Fable 5"]].map(([key, model]) => [key, model, P.scopeMatch(key, model)]);
+  sub.shares = [0.04, 2.44, 9.96, 10, 26.4, 100, null].map((v) => P.fmtShare(v));
+  // the page in each scope: the cards' states and needs, the cost card's parts, the cards that keep their windows
+  withReport(FULL());
+  const page = (scope) => {
+    Q.ui.overviewScope = scope;
+    const model = P.buildModel("overview");
+    const cards = {};
+    const walk = (parts) => parts.forEach((p) => { if (p.grid) { walk(p.parts); } else if (p.card) { cards[p.key] = { state: p.state, needs: p.needs.map((e) => e.key), html: p.html }; } });
+    walk(model.cards);
+    return { grid: model.grid, cards };
+  };
+  sub.pages = {};
+  for (const scope of P.OVERVIEW_SCOPES) { sub.pages[scope] = page(scope); }
+  // the 7D chart's days and the 5H pace chart's frame (the pacing report not in: the chart's frame; failed: its words)
+  sub.weekChart = P.weekChart(P.scopeNumbers("weekly", P.costNumbers()));
+  sub.charts = Object.keys(Q.charts || {}).filter((k) => /cost|week|pace|daily/.test(k));
+  const pe = P.statEntry("pacing");
+  pe.error = { status: 502, message: "bad gateway" }; pe.data = null;
+  sub.paceFailed = P.scopeChart(P.scopeNumbers("session", P.costNumbers()), pe);
+  pe.error = null;
+  sub.paceWaiting = P.scopeChart(P.scopeNumbers("session", P.costNumbers()), pe);
+  // a French page: the scoped tab is a name (translate="no"), the others the catalog's words
+  {
+    const F = load(null, { MonitorI18n: { language: "fr", strings: { "overview.tabs.all": "Tout", "overview.tabs.weekly": "7J" }, fallback: EN_CATALOG.fallback } }).api;
+    F.S.data = { state: state(FULL()), model_names: {} };
+    sub.headFrench = F.pageHead("overview");
+  }
+  L.box.fetch = () => { throw new Error("no network in the script tests"); };
+  out.subtabs = sub;
+}
+
 failures().then(updateSaid).then(updateFrenchLines).then(updateCase).then(guardPolling).then(guardActions).then(signInActions).then(colourSaves).then(planHint).then(staleTexts).then(updateProgress).then(stats99).then(forms100).then(refreshStale).then(linkBack).then(() => console.log(JSON.stringify(out)), (error) => { console.error(error && error.stack ? error.stack : String(error)); process.exit(1); });

@@ -483,7 +483,9 @@ def test_notes_do_not_describe_colours_in_terms_a_theme_may_invert() -> None:
 
 
 def test_the_cost_figure_tells_the_theme_its_length_and_nostromo_fits_it() -> None:
-    assert 'style="--n:\' + heroText.length' in function_body(APP_CODE, "costCard")
+    # ALL's left column (costLeft, #126: a sub-tab's cost card keeps it hidden for its room) and a window's (scopeCostCard)
+    assert 'style="--n:\' + heroText.length' in function_body(APP_CODE, "costLeft")
+    assert 'style="--n:\' + heroText.length' in function_body(APP_CODE, "scopeCostCard")
     assert '--n:<characters>' in APP_DOC                       # documented for the other stylists
     assert "container-type: inline-size" in CSS and "100cqw" in CSS and "var(--n" in CSS
     # the plan text beside the figure may wrap rather than run across the divider into the chart
@@ -1636,9 +1638,11 @@ def test_an_old_nerds_link_still_opens_the_efficiency_page(checks: dict[str, Any
 @ui_only
 def test_the_dashboards_choices_come_from_the_page_and_are_saved_in_the_monitors_settings(checks: dict[str, Any]) -> None:
     """#54: the page reads the choices the server put in it, and saves each change through POST /api/settings."""
-    loaded = {"costWindow": "month", "efficiencyWindow": "week", "folderMode": "launch", "calMetric": "cost", "matrixMetric": "cost"}
+    loaded = {"costWindow": "month", "efficiencyWindow": "week", "folderMode": "launch", "calMetric": "cost", "matrixMetric": "cost",
+              "overviewScope": "all"}
     assert checks["prefsAfterOldNameAlone"] == {"costWindow": "cycle", "efficiencyWindow": "cycle", "folderMode": "folder",
-                                                "calMetric": "cost", "matrixMetric": "cost"}   # nerdsWindow is not carried over
+                                                "calMetric": "cost", "matrixMetric": "cost",
+                                                "overviewScope": "all"}   # nerdsWindow is not carried over
     assert checks["loadedPrefs"] == loaded                          # an unknown value ("bogus") and an old name are skipped
     assert checks["loadedPrefsAfterJunk"] == loaded                 # nothing that is not a set of choices changes them
     assert checks["prefChoices"] == {name: list(values) for name, values in server.DASHBOARD_PREF_CHOICES.items()}
@@ -1652,8 +1656,182 @@ def test_the_dashboards_choices_come_from_the_page_and_are_saved_in_the_monitors
     assert checks["segmentShown"]["folderMode"] == "folder"
     assert checks["savedPrefsFromMeta"] == {"costWindow": "week", "calMetric": "tokens", "folderMode": "nope"}
     assert checks["prefsFromMeta"] == {"costWindow": "week", "efficiencyWindow": "cycle", "folderMode": "folder",
-                                       "calMetric": "tokens", "matrixMetric": "cost"}
+                                       "calMetric": "tokens", "matrixMetric": "cost", "overviewScope": "all"}
     assert checks["savedPrefsBadMeta"] is None and checks["savedPrefsEmptyMeta"] is None
+
+
+# ── The Overview's sub-tabs (#126) ────────────────────────────────────────────────────────────────────────────
+
+SUB_ALL = ["all", "All", "every limit window"]
+SUB_SESSION = ["session", "5H", "5-hour window"]
+SUB_WEEKLY = ["weekly", "7D", "7-day window"]
+SUB_SCOPED = ["scoped", "Fable", "its weekly limit"]
+
+
+@ui_only
+def test_the_overviews_sub_tabs_show_while_a_limit_is_reported_and_this_pc_has_claude_code(checks: dict[str, Any]) -> None:
+    """Chris's answers on #126: ALL, 5H while the session limit is reported, 7D while the weekly one is, and one tab for the
+    first scoped limit, named by its model as the usage API names it. No row (the page as it always was) before the first
+    state, without a usage reply, with no limit, or while this PC has no Claude Code activity (the plan's critic, M1: every
+    tab's cards would say there is nothing to count); no scoped tab for a scope that is not a weekly limit's model (M2: a
+    surface, an unnamed scope, a legacy window that comes first, the placeholder before the reply)."""
+    tabs = checks["subtabs"]["tabs"]
+    assert tabs["noState"] == tabs["noUsage"] == tabs["noLimits"] == tabs["limitsOnly"] == []
+    assert tabs["full"] == tabs["twoScoped"] == [SUB_ALL, SUB_SESSION, SUB_WEEKLY, SUB_SCOPED]   # one tab, the first's
+    for case in ("noScoped", "surface", "unnamed", "legacyFirst", "placeholder"):
+        assert tabs[case] == [SUB_ALL, SUB_SESSION, SUB_WEEKLY], case
+    assert tabs["sessionOnly"] == [SUB_ALL, SUB_SESSION] and tabs["scopedOnly"] == [SUB_ALL, SUB_SCOPED]
+    assert "nm-subtabs" not in checks["subtabs"]["headNoState"] and checks["subtabs"]["gridNoUsage"] is None
+
+
+@ui_only
+def test_the_sub_tabs_are_a_tab_list_with_one_tab_stop_whose_panel_is_the_overviews_grid(checks: dict[str, Any]) -> None:
+    """The tab pattern (the plan's 2): the row is a tab list named "Limit window", each tab a button with role tab, the chosen
+    one selected and the only Tab stop, each naming the grid it controls, which is the tab panel the chosen tab labels. A tab
+    holds its word as its own text (a look sets its case) and again in data-word; its name is its word and the window it
+    counts, the word first (WCAG 2.5.3). The heading and the sentence stay the page's own on every tab (the plan's critic,
+    H1). On a French page the scoped tab is a name (translate="no") and English's words are marked."""
+    sub = checks["subtabs"]
+    for head, chosen in ((sub["head"], "all"), (sub["headSession"], "session")):
+        page = Markup(head)
+        row = [a for a in page.find("div") if a.get("role") == "tablist"]
+        assert row == [{"class": "nm-subtabs nm-seg", "role": "tablist", "aria-label": "Limit window"}]
+        tabs = page.find("button")
+        assert [t["data-scope"] for t in tabs] == ["all", "session", "weekly", "scoped"]
+        for tab, (scope, word, window) in zip(tabs, (SUB_ALL, SUB_SESSION, SUB_WEEKLY, SUB_SCOPED)):
+            on = scope == chosen
+            assert tab == {"type": "button", "role": "tab", "id": f"ov-tab-{scope}", "data-scope": scope, "data-fid": f"ov-tab-{scope}",
+                           **({"class": "on"} if on else {}), "aria-selected": "true" if on else "false", "aria-controls": "ov-panel",
+                           "tabindex": "0" if on else "-1", "aria-label": f"{word}, {window}", "data-word": word}
+        assert "".join(page.text) == "OverviewAll5H7DFableSession telemetry for the current window. Pace is usage against elapsed time."
+        assert head.index('<h1 class="nm-h1">') < head.index('class="nm-subtabs') < head.index('<p class="nm-sub">')
+    assert sub["gridAll"] == {"id": "ov-panel", "role": "tabpanel", "aria-labelledby": "ov-tab-all"}
+    assert sub["gridSession"] == {"id": "ov-panel", "role": "tabpanel", "aria-labelledby": "ov-tab-session"}
+    assert sub["gridNoScoped"] == sub["gridAll"]
+    french = {t["data-scope"]: t for t in Markup(sub["headFrench"]).find("button")}
+    assert french["scoped"]["translate"] == "no" and "lang" not in french["scoped"]           # a name: never translated
+    assert french["all"]["aria-label"] == "Tout, every limit window" and "lang" not in french["all"]
+    assert french["session"]["lang"] == "en" and "translate" not in french["session"]       # English's word, marked
+
+
+@ui_only
+def test_the_sub_tabs_keys_are_left_right_home_and_end_and_the_choice_is_kept(checks: dict[str, Any]) -> None:
+    """Automatic activation (the plan's 2): Left and Right choose the tab before or after, round the ends, Home and End the
+    first and the last; the tab takes the focus before the page is drawn again (so it keeps it) and the choice is saved
+    with the dashboard's others, alone. Up and Down are the page's to scroll (the plan's critic, M6), and a key with a
+    modifier, Enter (the button's own click) and Tab are not the row's. A click chooses once; choosing the chosen tab saves
+    nothing; a scope that is not one of the four is refused. A tab that goes (its limit no longer reported) shows ALL and
+    keeps the choice (M1)."""
+    sub = checks["subtabs"]
+    keys = sub["keys"]
+    for name, to in (("rightFromAll", "session"), ("leftFromAll", "scoped"), ("rightFromLast", "all"), ("home", "all"), ("end", "scoped")):
+        assert keys[name] == {"handled": True, "prevented": True, "chosen": to, "focus": [[to, True]],
+                              "saved": [{"dashboard_prefs": {"overviewScope": to}}]}, name
+    for name, stays in (("down", "all"), ("up", "weekly"), ("ctrlRight", "all"), ("shiftRight", "all"), ("altLeft", "weekly"),
+                        ("enter", "all"), ("tab", "all")):
+        assert keys[name] == {"handled": False, "prevented": False, "chosen": stays, "focus": [], "saved": []}, name
+    assert keys["notATab"] is False
+    assert sub["click"] == {"chosen": "weekly", "focus": [["weekly", True]], "saved": [["/api/settings", {"dashboard_prefs": {"overviewScope": "weekly"}}]]}
+    assert sub["clickAgain"] == {"chosen": "weekly", "focus": [["weekly", True]], "saved": 0}
+    assert sub["clickBogus"] == {"chosen": "weekly", "focus": [], "saved": 0}
+    assert sub["loadedSession"] == "session" and sub["loadedBogus"] == "session"           # loadPrefs drops what is not a scope
+    assert sub["scopeWithScoped"] == "scoped" and sub["scopeWithoutScoped"] == "all" and sub["keptChoice"] == "scoped"
+    assert 'data-scope="scoped"' not in sub["headWithoutScoped"] and 'id="ov-tab-all" data-scope="all" data-fid="ov-tab-all" class="on"' in sub["headWithoutScoped"]
+    # the row's keys come before the page's own, and a click on a tab before the segments'
+    handler = APP_CODE[APP_CODE.index('main.addEventListener("keydown"'):]
+    assert handler.index("if (subTabKey(event)) {") < handler.index('"alert-add"') < handler.index('closest(\'.nm-subtabs [role="tab"][data-scope]\')') < handler.index('closest("button[data-seg]")')
+
+
+@ui_only
+def test_each_sub_tab_counts_its_window_and_the_scoped_tab_its_models_rows(checks: dict[str, Any]) -> None:
+    """Chris's answers 4, 5 and 7 on #126: 5H and 7D count the state's session and week windows as the monitor counts them on
+    this PC (the requests, cost, cache hit rate, thinking share, caching saved and the top models); the scoped tab counts the
+    week's rows whose model is the scope's (Fable 5.1 and Fable 5, an unpriced claude-fable-6; never Fabled), its model mix
+    those rows and the other models together, by share of the week's cost, the largest first (the plan's critic, L2). The
+    share of the cycle: the window's cost over the cycle's so far; a window that began before the cycle counts from the
+    cycle's start (Chris, 2026-12-23: H2), where a session or a week holds the whole cycle so far and the scoped tab its
+    model's rows of the cycle. No cycle cost yet: no share. No block open, or no request of the model: a line in words."""
+    sub = checks["subtabs"]
+    session, weekly, scoped = (sub["numbers"][k] for k in ("session", "weekly", "scoped"))
+    assert {k: session[k] for k in ("cost", "requests", "hit", "thinking", "saved", "share", "from", "cycle", "own", "open", "none")} == {
+        "cost": 12, "requests": 60, "hit": 0.9, "thinking": 0.25, "saved": 6, "share": 2, "from": None, "cycle": 600, "own": False,
+        "open": True, "none": ""}
+    assert session["models"] == [["Opus 5.5", "Opus 5.5", 75], ["Sonnet 5.5", "Sonnet 5.5", 25]]
+    assert {k: weekly[k] for k in ("cost", "requests", "share", "from")} == {"cost": 200, "requests": 900, "share": 100, "from": sub["cycleStart"]}
+    assert weekly["models"] == [["Opus 5.5", "Opus 5.5", 75], ["Fable 5.1", "Fable 5.1", 15], ["Fable 5", "Fable 5", 5],
+                                ["claude-fable-6", "claude-fable-6", 2.5]]
+    assert {k: scoped[k] for k in ("cost", "requests", "hit", "saved", "weekCost", "name", "share", "from")} == {
+        "cost": 45, "requests": 260, "hit": 0.9, "saved": 22.5, "weekCost": 200, "name": "Fable", "share": 5, "from": sub["cycleStart"]}
+    assert scoped["models"] == [["", "other", 77.5], ["Fable 5.1", "Fable 5.1", 15], ["Fable 5", "Fable 5", 5],
+                                ["claude-fable-6", "claude-fable-6", 2.5]]                  # Fabled 1 is among the others
+    late = sub["numbersLateCycle"]
+    assert [late[k]["share"] for k in ("session", "weekly", "scoped")] == [100, 100, 5]
+    assert {late[k]["from"] for k in ("session", "weekly", "scoped")} == {sub["lateCycleStart"]}
+    assert sub["numbersNoCycle"]["share"] is None and sub["numbersNoCycle"]["cycle"] is None
+    block, fable = sub["numbersNoBlock"], sub["numbersNoFable"]
+    assert block["open"] is False and block["cost"] is None and block["none"] == "No 5-hour block is open on this PC."
+    assert fable["cost"] is None and fable["models"] == [] and fable["none"] == "No Fable requests on this PC in the 7-day window."
+    assert sub["numbersOwn"]["own"] is True and sub["ownMeta"] == "this PC&#39;s own block · at list prices"
+    assert [m[2] for m in sub["match"]] == [True, True, True, True, True, True, False, False, False, False, False, False, False]
+    assert sub["shares"] == ["0.0%", "2.4%", "10.0%", "10%", "26%", "100%", "--"]
+
+
+@ui_only
+def test_a_sub_tab_recounts_three_cards_and_leaves_the_rest_as_they_are(checks: dict[str, Any]) -> None:
+    """B, re-scope (Chris's answers 1, 5 and 6 on #126): on 5H, 7D and the scoped tab the cost, cache and model mix cards count
+    the window, and only the chosen limit's card is marked (data-chosen; on 7D the weekly card alone, the plan's critic, L1);
+    WHERE THE WEEK WENT and BURN RATE are as on ALL, byte for byte. The cost card shows the window's share of the cycle in
+    place of the plan's multiple, and its tiles as drawn: REQUESTS and AVG PER HOUR (5H), TODAY and AVG PER DAY (7D), REQUESTS
+    and OF WEEK'S COST (the scoped tab). ALL's left column stays in the card, hidden, so the card keeps its height (H1). Its
+    chart half is the limit's pace line on 5H and the scoped tab (the usage service's: .is-usage, M4), the week's days on 7D.
+    The model mix keeps ALL's rows (hidden where the window has fewer). The window's cards say so in their names (M7)."""
+    pages = checks["subtabs"]["pages"]
+    keys = ["limit-session", "limit-weekly", "limit-scoped", "cost", "efficiency", "models", "surfaces", "burn"]
+    for scope, page in pages.items():
+        assert list(page["cards"]) == keys, scope
+        for key in ("surfaces", "burn"):
+            assert page["cards"][key] == pages["all"]["cards"][key], (scope, key)
+        chosen = [key for key in keys if "data-chosen" in page["cards"][key]["html"]]
+        assert chosen == {"all": [], "session": ["limit-session"], "weekly": ["limit-weekly"], "scoped": ["limit-scoped"]}[scope]
+        assert all(card["state"] == "ready" for card in page["cards"].values()), scope
+    assert pages["all"]["cards"]["cost"]["needs"] == ["cost?window=cycle", "history"] and "is-scope" not in pages["all"]["cards"]["cost"]["html"]
+    tiles = {"session": ["Requests", "Avg per hour"], "weekly": ["Today", "Avg per day"], "scoped": ["Requests", "Of week's cost"]}
+    titles = {"session": "API-equivalent cost, this session", "weekly": "API-equivalent cost, this week", "scoped": "Fable cost, this week"}
+    for scope in ("session", "weekly", "scoped"):
+        cost = pages[scope]["cards"]["cost"]
+        assert cost["needs"] == (["cost?window=cycle"] if scope == "weekly" else ["cost?window=cycle", "pacing"])
+        html = cost["html"]
+        assert html.startswith(f'<section class="nm-card wide" id="cost" aria-label="{titles[scope]}" data-scope="{scope}" data-card="cost"')
+        room, own = html.split('<div class="nm-cost-l nm-cost-room" aria-hidden="true">', 1)[1].split('<div class="nm-cost-l">', 1)
+        assert "Your plan" in room and "Your plan" not in own and "nm-ratio" not in own and "×" not in own   # no plan multiple
+        # the week began before the cycle (3 days ago): its share counts from the cycle's start; the session (2 hours) did not
+        assert ("Of this cycle, counted from" in own) == (scope != "session") and "Of this cycle" in own and "$600.00 so far" in own
+        assert [unescape(t) for t in re.findall(r"<small>([^<]*)</small>", own)] == tiles[scope]
+        assert ('class="nm-cost-r is-usage"' in html) == (scope != "weekly")
+        assert ("% of the limit" in html) == (scope != "weekly") and ("Daily · this week" in html) == (scope == "weekly")
+    session_models = pages["session"]["cards"]["models"]["html"]
+    assert session_models.count('<div class="nm-mrow">') == 2 and session_models.count('<div class="nm-mrow nm-room" aria-hidden="true">') == 2
+    names = {scope: [re.search(r'aria-label="([^"]*)"', pages[scope]["cards"][key]["html"]).group(1) for key in ("efficiency", "models")]
+             for scope in ("session", "weekly", "scoped")}
+    assert names == {"session": ["Cache and thinking, this session", "Model mix, share of cost, session"],
+                     "weekly": ["Cache and thinking, this week", "Model mix, share of cost, week"],
+                     "scoped": ["Cache and thinking, Fable only", "Model mix, share of cost, week"]}
+
+
+@ui_only
+def test_the_seven_day_chart_and_the_pace_line_in_the_cost_card(checks: dict[str, Any]) -> None:
+    """7D's chart is the cost report's days of the weekly window (week_days, the first counted from the window's start: the
+    plan's critic, M3), with the daily chart's kind of note (the largest day); 5H's is the session's pace line at the daily
+    chart's height (a host of .nm-daily, H1), titled as the limit's usage (M4); until the pacing report answers it is the
+    chart's frame, and when it fails, the Limits page's words."""
+    sub = checks["subtabs"]
+    week = Markup(sub["weekChart"])
+    assert "".join(week.text) == "Daily · this weekTop $50.00"                         # as ALL's daily chart writes its top
+    assert [a["class"] for a in week.find("div") if "nm-chart-host" in (a.get("class") or "")] == ["nm-chart-host nm-daily"]
+    waiting = Markup(sub["paceWaiting"])
+    assert "".join(waiting.text) == "SESSION · usage% of the limit"
+    assert [a for a in waiting.find("div") if "nm-chart-host" in (a.get("class") or "")][0]["class"] == "nm-chart-host nm-daily is-pace"
+    assert 'class="nm-error" role="status"' in sub["paceFailed"] and "Statistics could not be loaded" in sub["paceFailed"]
 
 
 def page_scripts() -> dict[str, str]:
@@ -6002,6 +6180,29 @@ def test_the_page_shows_todays_english_in_every_look(page_words: dict[str, Any])
     assert first_frames == FIRST_FRAMES_MAIN
     assert sorted(brand) == sorted((f"{case}|{look}|overview", *BRAND_FIRST) for case in BEFORE_STATE
                                    for look in ("gates-dark", "gates-light"))
+
+
+@ui_only
+def test_the_overviews_sub_tabs_read_as_the_catalog_words_them_in_every_look(page_words: dict[str, Any]) -> None:
+    """#126: the records were made before the Overview's sub-tabs, so both readers of the page's words (page_words.js's
+    region and the stand-in's regions) read the row apart from the heading's region, which holds the heading and the
+    sentence as recorded (the test above, byte for byte). The row itself, as each look draws it: ALL, 5H, 7D and FABLE in the
+    looks' capitals, Gates as written, and the names a screen reader reads, in every view of the main record whose Overview
+    has a limit and Claude Code activity; none before the first state, without a sign-in or without activity, and no FABLE
+    without a scoped limit."""
+    rows = page_words["subtabs"]
+    names = [["aria-label", "Limit window"], ["aria-label", "All, every limit window"], ["aria-label", "5H, 5-hour window"],
+             ["aria-label", "7D, 7-day window"], ["aria-label", "Fable, its weekly limit"]]
+    overviews = {key for key in page_views(page_words) if key.endswith("|overview")}
+    without = {key.split("|")[0] for key in overviews - set(rows)}
+    assert without == {"before-state", "before-state-tick", "first-poll-failed", "no-activity", "status-no-credentials"}
+    for key, row in rows.items():
+        case, look, page = key.split("|")
+        assert page == "overview" and key in overviews, key
+        scoped = case != "scoped-none"
+        words = ["All", "5H", "7D"] + (["Fable"] if scoped else [])
+        assert row["text"] == "".join(words if look.startswith("gates") else [w.upper() for w in words]), key
+        assert row["attrs"] == (names if scoped else names[:4]), key
 
 
 def test_the_later_record_holds_the_answers_the_first_lacked() -> None:

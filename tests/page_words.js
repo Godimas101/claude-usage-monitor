@@ -1322,7 +1322,9 @@ async function open(view, key) {
 const RULES = {};
 const rulesOf = (theme) => (RULES[theme] = RULES[theme] || CSS_CASE.caseRules(webui, theme));
 
-/* The text of root as drawn in the look (each text node in its element's case) and its attributes people read. */
+/* The text of root as drawn in the look (each text node in its element's case) and its attributes people read. The
+ * Overview's sub-tabs (#126, .nm-subtabs in its heading) are read apart (subTabsOf): the records were made before them, and
+ * their region is the heading and the sentence alone, as it was; the row's words are held to the catalog by test_webui.py. */
 function region(root, rules, memo) {
   let text = "";
   const attrs = [];
@@ -1332,7 +1334,7 @@ function region(root, rules, memo) {
       text += CSS_CASE.shownIn(node.data, host && host.nodeType === 1 ? CSS_CASE.caseOf(host, rules, memo).value : "none");
       return;
     }
-    if (node.nodeType !== 1 || node.localName === "script" || node.localName === "style") {
+    if (node.nodeType !== 1 || node.localName === "script" || node.localName === "style" || (node !== root && node.classList.contains("nm-subtabs"))) {
       return;
     }
     TEXT_ATTRS.forEach((name) => { if (node.hasAttribute(name)) { attrs.push([name, node.getAttribute(name)]); } });
@@ -1340,6 +1342,21 @@ function region(root, rules, memo) {
   };
   walk(root);
   return { text, attrs };
+}
+
+/* An element's markup (innerHTML) without the Overview's sub-tabs (#126), which the records were made before (region). */
+function withoutSubTabs(el) {
+  let html = el.innerHTML;
+  el.children.forEach((c) => { if (c.classList.contains("nm-subtabs")) { html = html.replace(c.outerHTML, ""); } });
+  return html;
+}
+
+/* The Overview's sub-tabs (#126) in a view, read as region reads a region (their words as drawn, their names), or null. */
+function subTabsOf(view, rules, memo) {
+  const main = view.doc.getElementById("main");
+  let row = null;
+  main.children.forEach((el) => { if (el.classList.contains("nm-head")) { el.children.forEach((c) => { if (c.classList.contains("nm-subtabs")) { row = c; } }); } });
+  return row ? region(row, rules, memo) : null;
 }
 
 /* The page's parts in #main by the keys app.js gives them, or for the two form pages (Settings, About) by their place. cards:
@@ -1412,6 +1429,7 @@ async function run(cases, opts) {
   const problems = [];
   const marked = [];
   const requests = {};
+  const subtabs = {};
   for (const c of cases) {
     for (const look of opts.looks || LOOKS) {
       for (const [i, page] of c.pages.entries()) {
@@ -1435,6 +1453,8 @@ async function run(cases, opts) {
           Object.keys(shown).forEach((name) => { shown[name].gates = after[name] ? after[name].text : null; });
         }
         views[key] = shown;
+        const row = subTabsOf(view, rulesOf(look.theme), new Map());
+        if (row) { subtabs[key] = row; }
         // a card holding an element marked translate (a name's span): English's cards had none before #98
         mainParts(view.doc, page, opts.cards).forEach(([name, el]) => {
           if (name.startsWith("card:") && el.querySelectorAll("*").some((d) => d.hasAttribute("translate"))) { marked.push(key + " " + name); }
@@ -1443,7 +1463,7 @@ async function run(cases, opts) {
       }
     }
   }
-  return { views, problems, marked, requests };
+  return { views, problems, marked, requests, subtabs };
 }
 
 // The markup kept of a region whose words from Python sit in parts of it: the guard card's live status and its setup block (its
@@ -1483,7 +1503,7 @@ async function runPython(cases) {
         html[key] = {};
         parts.forEach(([name, el]) => {
           views[key][name] = region(el, rules, memo);
-          html[key][name] = PY_MARKUP[name] ? PY_MARKUP[name].map((sel) => el.querySelector(sel).innerHTML).join("\n") : el.innerHTML;
+          html[key][name] = PY_MARKUP[name] ? PY_MARKUP[name].map((sel) => el.querySelector(sel).innerHTML).join("\n") : withoutSubTabs(el);
         });
         seen.forEach((p) => problems.push(key + ": " + p));
       }
@@ -2828,7 +2848,7 @@ async function main() {
     process.stdout.write(JSON.stringify({ recorded: MORE_FIXTURE, views: Object.keys(views).length, strings: more.strings.length }) + "\n");
     return;
   }
-  const { views, problems, marked } = await run(CASES);
+  const { views, problems, marked, subtabs } = await run(CASES);
   const record = {
     _about: ["The dashboard's English before #98 moved its words into the catalog: tests/page_words.js on the code at c05f45d, " +
       "with TZ=UTC. Each view is case|look|page; each region [text, attributes] (and, in Gates before the first state, the text " +
@@ -2851,7 +2871,7 @@ async function main() {
   const more = await run(MORE_CASES);
   more.problems.forEach((p) => problems.push(p));
   process.stdout.write(JSON.stringify({ ...record, problems, marked: marked.concat(more.marked), first, entrance: moving,
-    more: { cases: MORE_CASES.map((c) => ({ name: c.name, pages: c.pages })), ...pack(more.views) } }));
+    more: { cases: MORE_CASES.map((c) => ({ name: c.name, pages: c.pages })), ...pack(more.views) }, subtabs }));
 }
 
 main().catch((e) => {

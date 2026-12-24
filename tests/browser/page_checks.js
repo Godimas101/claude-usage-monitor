@@ -435,8 +435,9 @@ function regions(args) {
         if (chart) { chart.chart += shown; } else { parts[parts.length - 1] += shown; }
         return;
       }
+      // the Overview's sub-tabs (#126) are read apart, as page_words.js reads them (its region): the records were made before them
       if (node.nodeType !== 1 || node.localName === 'script' || node.localName === 'style' || node.id === 'nc-deco' ||
-          (node.classList && node.classList.contains('nc-deco'))) { return; }
+          (node.classList && (node.classList.contains('nc-deco') || (node !== root && node.classList.contains('nm-subtabs'))))) { return; }
       ATTRS.forEach((name) => { if (node.hasAttribute(name)) { attrs.push([name, node.getAttribute(name)]); } });
       let inner = chart;
       if (!chart && node.localName === 'svg' && node.classList.contains('mon-chart')) {
@@ -2766,3 +2767,56 @@ if (typeof module !== "undefined") {
   module.exports.trialChecks = trialChecks;              // #115
   module.exports.TRIAL_STRESS = TRIAL_STRESS;
 }
+
+/* #126: the Overview's sub-tabs as the subtabs step reads them (page_probe.js): the head's box, the title's, the sentence's (and its
+ * lines), the row's and each tab's (its word, whether it is cut, chosen, focused), every card's box in #main's coordinates, whether
+ * the row overlaps the title or the sentence, and whether the head runs past its own box. With today (args: true) the row is taken
+ * out of the page for the reading and put back after it: the head as it was before #126. */
+function subTabsRead(today) {
+  var main = document.getElementById("main");
+  var head = main ? main.querySelector(".nm-head") : null;
+  if (!head) { return null; }
+  var row = head.querySelector(".nm-subtabs");
+  var next = row ? row.nextSibling : null;
+  if (today && row) { row.remove(); }
+  var origin = main.getBoundingClientRect();
+  var dx = main.scrollLeft - origin.left, dy = main.scrollTop - origin.top;
+  var r1 = function (v) { return Math.round(v * 10) / 10; };
+  var box = function (el) { var b = el.getBoundingClientRect(); return [r1(b.left + dx), r1(b.top + dy), r1(b.right + dx), r1(b.bottom + dy)]; };
+  var sub = head.querySelector(".nm-sub");
+  var h1 = head.querySelector(".nm-h1");
+  var lh = sub ? parseFloat(getComputedStyle(sub).lineHeight) : 0;
+  var cards = {};
+  Array.prototype.forEach.call(main.querySelectorAll(".nm-grid > [data-card]"), function (c) { cards[c.getAttribute("data-card")] = box(c); });
+  var over = function (a, b) {
+    if (!a || !b) { return false; }
+    var p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+    return Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5;
+  };
+  var shown = row && !today;
+  var out = {
+    head: box(head), headH: r1(head.getBoundingClientRect().height), h1: h1 ? box(h1) : null, sub: sub ? box(sub) : null,
+    subLines: sub && lh > 0 ? Math.round(sub.getBoundingClientRect().height / lh) : null, row: shown ? box(row) : null,
+    tabs: shown ? Array.prototype.map.call(row.querySelectorAll('[role="tab"]'), function (t) {
+      return { scope: t.getAttribute("data-scope"), word: t.textContent, box: box(t), cut: t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1,
+        on: t.getAttribute("aria-selected") === "true", focused: document.activeElement === t };
+    }) : [],
+    overTitle: shown ? over(row, h1) : false, overSub: shown ? over(row, sub) : false, wide: head.scrollWidth > head.clientWidth + 1,
+    cards: cards
+  };
+  if (today && row) { head.insertBefore(row, next); }
+  return out;
+}
+
+/* The chosen tab's and an unchosen tab's colours (#126's subtabs step, under forced colours): [chosen, other], each
+ * [background, color, border-left-color]. */
+function subTabsColours() {
+  var pick = function (sel) {
+    var t = document.querySelector(sel);
+    if (!t) { return null; }
+    var cs = getComputedStyle(t);
+    return [cs.backgroundColor, cs.color, cs.borderLeftColor];
+  };
+  return [pick('#main .nm-subtabs [aria-selected="true"]'), pick('#main .nm-subtabs [aria-selected="false"]')];
+}
+if (typeof module !== "undefined") { module.exports.subTabsRead = subTabsRead; module.exports.subTabsColours = subTabsColours; }    // #126
