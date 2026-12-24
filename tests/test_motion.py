@@ -1820,8 +1820,10 @@ def test_the_overseer_wait_asks_for_every_keys_pictures_the_sheet_names() -> Non
     its face and its pressed face), REFRESH's and the five colours', Boy before Pip: a key added to the sheet without its name
     in the list, or a name the sheet does not set, fails here."""
     script = read("themes/overseer.js")
-    keys = json.loads(re.search(r"var KEYS = (\[[^\]]*\]);", script).group(1))
-    ends = json.loads(re.search(r"KEYS\.forEach\(function \(key\) \{\s*(\[[^\]]*\])\.forEach", script).group(1))
+    listed = re.search(r"var KEYS = (\[[^\]]*\]);", script)
+    endings = re.search(r"KEYS\.forEach\(function \(key\) \{\s*(\[[^\]]*\])\.forEach", script)
+    assert listed and endings, "overseer.js lists no keys whose pictures its wait decodes"
+    keys, ends = json.loads(listed.group(1)), json.loads(endings.group(1))
     named = [f"--os-key-{key}{end}" for key in keys for end in ends]
     assert keys == ["refresh", "boy", "pip", "rocket", "hotrod", "tesla"] and ends == ["-ring", "", "-pressed"]
     pictures = overseer_root_key_pictures()
