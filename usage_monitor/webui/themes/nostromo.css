@@ -140,14 +140,6 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
    only when a word of it would not fit there, so nothing runs past the head */
 .nm-head:has(> .nm-subtabs) { flex-wrap: wrap; }
 .nm-head:has(> .nm-subtabs) > .nm-sub { flex: 1 1 0; }
-/* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs takes more lines than the title
-   (the head grows), the title and the tabs stand at the head's middle, so its contents stay centred as it grows; the tabs keep
-   their feet on the title's (4 px: the title's 26 less their 22). English's head never grows and keeps the title's foot on the
-   sentence's. In a narrow window the sentence has a line of its own and there is nothing beside the title to centre on */
-@media (min-width: 1001px) {
-  :root:not(:lang(en)) .nm-head:has(> .nm-subtabs) > .nm-h1 { align-self: center; }
-  :root:not(:lang(en)) .nm-head > .nm-subtabs { align-self: center; margin-top: 4px; }
-}
 .nm-msg { flex: none; display: flex; align-items: center; min-height: 28px; padding: 6px 10px; background: var(--crt);
   border: 1px dashed var(--label); font: 600 11px/1.4 var(--f-body); letter-spacing: .08em; color: var(--label); text-transform: uppercase; }
 .nm-msg b { color: var(--main); font-weight: 600; margin-right: 8px; }
@@ -785,3 +777,11 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root:lang(tr) .nm-odo-facts b[data-pending] { min-width: calc(6ch + .12em); }
 :root:lang(tr) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: calc(8ch + .16em); }
 :root:lang(tr) .nm-odo-facts > span:last-child b[data-pending] { min-width: calc(3ch + .06em); }
+/* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs takes more lines than the title
+   (the head grows), the title and the tabs stand at the head's middle, so its contents stay centred as it grows; the tabs keep
+   their feet on the title's (4 px: the title's 26 less their 22). English's head never grows and keeps the title's foot on the
+   sentence's. In a narrow window the sentence has a line of its own and there is nothing beside the title to centre on */
+@media (min-width: 1001px) {
+  :root:not(:lang(en)) .nm-head:has(> .nm-subtabs) > .nm-h1 { align-self: center; }
+  :root:not(:lang(en)) .nm-head > .nm-subtabs { align-self: center; margin-top: 4px; }
+}

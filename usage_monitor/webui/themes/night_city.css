@@ -261,14 +261,6 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 /* the sentence takes the room left beside them, and goes under the title only when a word of it would not fit there */
 .nm-head:has(> .nm-subtabs) { flex-wrap: wrap; }
 .nm-head:has(> .nm-subtabs) > .nm-sub { flex: 1 1 0; }
-/* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs takes more lines than the title
-   (the head grows), the title and the tabs stand at the middle of the head above its hairline, so its contents stay centred
-   as it grows; the tabs keep their feet on the title's (8 px: the title's 30 less their 22). English's head never grows and
-   keeps the title on the sentence's foot. In a narrow window the sentence has a line of its own */
-@media (min-width: 1001px) {
-  :root:not(:lang(en)) .nm-head:has(> .nm-subtabs) > .nm-h1 { align-self: center; }
-  :root:not(:lang(en)) .nm-head > .nm-subtabs { align-self: center; margin-top: 8px; }
-}
 .nm-msg {
   position: relative; flex: none; display: flex; align-items: center; min-height: 26px; padding: 5px 12px; background: var(--nc-ink);
   box-shadow: inset 0 0 0 1px var(--nc-warn); font: 500 13px/1.35 var(--f-label); color: var(--nc-fg-hi);
@@ -1016,3 +1008,11 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root:not(:lang(en)) .nm-help > b { white-space: normal; overflow-wrap: break-word; }
 /* Turkish's output tokens are two characters longer ("216,2 Mn"): the line wraps before the report lands, not when (#108) */
 :root:lang(tr) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: 7ch; }
+/* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs takes more lines than the title
+   (the head grows), the title and the tabs stand at the middle of the head above its hairline, so its contents stay centred
+   as it grows; the tabs keep their feet on the title's (8 px: the title's 30 less their 22). English's head never grows and
+   keeps the title on the sentence's foot. In a narrow window the sentence has a line of its own */
+@media (min-width: 1001px) {
+  :root:not(:lang(en)) .nm-head:has(> .nm-subtabs) > .nm-h1 { align-self: center; }
+  :root:not(:lang(en)) .nm-head > .nm-subtabs { align-self: center; margin-top: 8px; }
+}
