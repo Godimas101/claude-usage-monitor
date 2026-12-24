@@ -3017,7 +3017,7 @@ under the curtain); a pixel of the case that changes while it plays; and a cover
 full size, which skips frames while the last one is unacknowledged, so its first frame of the opening comes 25 to 150 ms in
 (there a pixel outside the screens' glass, the lamps' lenses and the anti-aliased rim of the case's rounded corners may not
 change from that frame to 2.10 s; Chromium draws that rim a few levels apart from one raster of the case's layer to the
-next, and one px of it at the window's top failed about two switches in five), and Chromium's trace screenshots, one for
+next, and one px of it at the window's top failed nearly half the switches), and Chromium's trace screenshots, one for
 every frame the compositor draws from the opening's first, at about 0.42 of the size in JPEG (there the case less the boxes
 that change while it plays, each grown 16 px for JPEG's blocks, may not change). #81's recheck found the first 25 to 150 ms
 unseen: the keys' faces came in there.

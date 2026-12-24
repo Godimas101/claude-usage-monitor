@@ -62,11 +62,11 @@
 //     the 1 px the collars lap onto the glass is case; the access screen inside its rim), the lamps' lenses (9 px and a px
 //     round them) and the anti-aliased rim of the case's rounded corners (RIM px each side of each arc: Chromium draws those
 //     px a few levels apart from one raster of the case's layer to the next, #81's second recheck: on a switch at 1184 x 741
-//     the px at 1161,0, where the top right arc meets the window's top, went from 80 to 89 and back as the layer was drawn
-//     again for the overlay and for the 1 s tick). In the trace: in a frame from the opening's first painted one to 2.10 s,
-//     more than CASE_PX of the case's pixels are more than TRACE_LEVELS from the trace frame at 2.10 s; there the case leaves
-//     out the boxes that change while it plays (the big screen, the access screen, the try lamps), each grown by TRACE_GROW px
-//     of the small frame for JPEG's blocks, and the mark;
+//     the px at 1161,0, where the top right arc meets the window's top, went from 80 to 89 as the overlay went up and back
+//     about a second later, in nearly half the switches). In the trace: in a frame from the opening's first painted one to
+//     2.10 s, more than CASE_PX of the case's pixels are more than TRACE_LEVELS from the trace frame at 2.10 s; there the case
+//     leaves out the boxes that change while it plays (the big screen, the access screen, the try lamps), each grown by
+//     TRACE_GROW px of the small frame for JPEG's blocks, and the mark;
 //   - at 2.10 s a cover is off its screen (4 px inside the box; the LINK lamp's 7.5 px inside its ring), the big screen off the
 //     main screen's box or the access panel off DATA HEALTH's, by more than 0.5 px.
 'use strict';
