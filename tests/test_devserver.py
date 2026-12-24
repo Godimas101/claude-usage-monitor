@@ -194,9 +194,9 @@ def test_the_critical_scenario_is_at_risk_of_hitting_the_limit(started: Callable
 
 def test_the_states_session_and_week_are_what_the_reports_count(started: Callable[..., ApiServer]) -> None:
     """#126 (the plan's critic, M8): the Overview's 5H and 7D sub-tabs read the state's windows, and ALL's tiles read the cost
-    report, so the dev server's state counts its session and week from the invented year, as the monitor counts its own: the
-    same bounds, totals and split by model as the report's windows."""
-    server = started()
+    report, so in the ``fable`` scenario the dev server's state counts its session and week from the invented year, as the
+    monitor counts its own: the same bounds, totals and split by model as the report's windows."""
+    server = started("fable")
     cost = get_json(server, "/api/analytics/cost")                 # builds the invented year
     state = get_json(server, "/api/state")["state"]
     for name in ("session", "week"):
@@ -210,6 +210,16 @@ def test_the_states_session_and_week_are_what_the_reports_count(started: Callabl
         assert list(split) == sorted(split, key=lambda model: -split[model]["cost_usd"]), name       # by display name, largest first
     assert sum(day["cost_usd"] for day in cost["week_days"]) == pytest.approx(cost["windows"]["week"]["cost_usd"])
     assert state["windows"]["month"]["totals"]["cost_usd"] == pytest.approx(1659.14, abs=0.05)        # the rest stay made up
+
+
+def test_the_other_scenarios_keep_the_made_up_session_and_week_the_records_read(started: Callable[..., ApiServer]) -> None:
+    """#126: outside ``fable`` the state's windows are the made-up ones they always were, as the page's records read them (the
+    English layout record's views whose reports failed show the made-up week in the cost card's 7 DAYS tile)."""
+    server = started()
+    get_json(server, "/api/analytics/cost")                         # the invented year is built, and changes nothing here
+    windows = get_json(server, "/api/state")["state"]["windows"]
+    assert windows["week"]["totals"]["cost_usd"] == pytest.approx(412.55)
+    assert windows["session"]["totals"]["cost_usd"] == pytest.approx(31.07)
 
 
 def test_the_fable_scenario_is_the_approved_figure_with_fable_in_the_week(started: Callable[..., ApiServer]) -> None:

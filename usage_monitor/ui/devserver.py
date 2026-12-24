@@ -21,9 +21,11 @@ the owner's ~/.claude, the app data folder or Claude Code is ever read or touche
 Fable 5.1 and Fable 5 in the current week, so the Overview's FABLE sub-tab has requests to count. Every other scenario's year has
 none, as it always had (the page's records were made from it): there FABLE says it found no Fable request.
 
-With the invented year (no ``--db``), the state's session and week windows are counted from it as the monitor counts its own
-(data/service.py's ``_window``: totals and the split by model), once it is built, so the Overview's 5H and 7D sub-tabs agree
-with the reports. Until then, and with ``--db``, they are the made-up figures below.
+In ``fable``, with the invented year (no ``--db``), the state's session and week windows are counted from it as the monitor
+counts its own (data/service.py's ``_window``: totals and the split by model), once it is built, so the Overview's 5H and 7D
+sub-tabs agree with the reports. Every other scenario keeps the made-up windows below, as it always had: the page's records
+read them (the English layout record's views whose reports failed show the made-up week in the cost card's 7 DAYS tile), so
+there 5H and 7D show the made-up figures beside ALL's counted ones.
 
 Two scenarios are for someone who uses Claude on the web or in the app and has no Claude Code on this PC (#28). ``no_login``
 has no sign-in: the status is no_credentials, with no limits and no plan, and the ingest has finished with no file to read.
@@ -532,10 +534,11 @@ class SyntheticHistory:
     def counted(self, state: MonitorState) -> MonitorState:
         """``state`` with its session and week windows counted from the invented year as the monitor counts its own (#126):
         data/service.py's ``_window`` (the totals and the split by model) over the bounds the monitor takes, the usage API's
-        windows while their reset is ahead. So the Overview's 5H and 7D sub-tabs say what the reports say. The made-up
-        windows stay until the year is built, and in a scenario with no Claude Code (#28), whose windows are empty."""
+        windows while their reset is ahead. So the Overview's 5H and 7D sub-tabs say what the reports say. Only in the
+        ``fable`` scenario: every other scenario's made-up windows are what the page's records were made from (the module's
+        docstring). The made-up windows stay until the year is built."""
         usage = state.usage
-        if self._scenario in NO_TRANSCRIPTS or usage is None:
+        if self._scenario != "fable" or usage is None:
             return state
         moment = state.updated_at
         live = dataclasses.replace(usage, limits=[limit for limit in usage.limits
