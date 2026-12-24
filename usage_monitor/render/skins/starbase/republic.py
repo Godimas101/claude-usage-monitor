@@ -631,10 +631,10 @@ def _value(board: Board, ask: Ask, reading: Reading, x: float) -> None:
 def _lamp(board: Board, ask: Ask, x: float) -> None:
     """The link as a key: pink, barred, hollow, broken or half filled. While the guard holds, a barred red key has its place."""
     view, pal, key = ask.view, ask.pal, _Key(x, 10, 9, 12)
-    if view.holding:
-        x = board.width - 33.5
-        _fill(board, _Key(x, 8, 20, 16), pal.alert)
-        _fill(board, _Key(x + 4.5, 14.5, 11, 3), pal.ink)
+    if view.holding:                        # 17 px wide: 2 px or more clear of a red keystone beside it (5.6)
+        x = board.width - 30.5
+        _fill(board, _Key(x, 8, 17, 16), pal.alert)
+        _fill(board, _Key(x + 4.5, 14.5, 8, 3), pal.ink)
         return
     if ask.clear:                           # its gaps are black, never the taskbar
         _fill(board, _Key(x - 2, 8, 13, 16), pal.surface)

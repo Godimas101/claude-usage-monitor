@@ -488,6 +488,52 @@ def test_republics_rate_limit_lamp_is_ten_px_and_meets_the_keys_foot(scale: floa
     assert fill == list(range(fill[0], round(22 * scale))), (scale, stale)     # whole down to the key's foot line
 
 
+def _red_shapes(image: Image.Image) -> list[list[tuple[int, int]]]:
+    """The red shapes of a picture, 8-connected, of 15 device px or more: a px is red where, over black, its red is over 70 and
+    half as much again as its green and its blue."""
+    pixels, (width, height) = image.convert("RGBA").load(), image.size
+    todo = set()
+    for y in range(height):
+        for x in range(width):
+            r, g, b, a = pixels[x, y]
+            if r * a > 70 * 255 and r > 1.5 * g and r > 1.5 * b:
+                todo.add((x, y))
+    shapes = []
+    while todo:
+        queue = [todo.pop()]
+        shape = list(queue)
+        while queue:
+            x, y = queue.pop()
+            for near in ((x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                if near in todo:
+                    todo.discard(near)
+                    shape.append(near)
+                    queue.append(near)
+        if len(shape) >= 15:
+            shapes.append(shape)
+    return shapes
+
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_republics_hold_key_stands_clear_of_the_keystone_beside_it(scale: float) -> None:
+    """While the guard holds, the strip's red hold key (5.6: key(W−30.5, 8, 17, 16), barred by key(W−26, 14.5, 8, 3)) stands
+    2 device px or more clear of every other red shape, at every taskbar height: with the week held that is 7D's keystone,
+    beside it. The recipe's first key, 3 px wider to the left, came within 1 px of it and read as one shape with it (#73)."""
+    for state in ("guard_hold_weekly", "guard_hold_session"):
+        for height in dump.TASKBAR_HEIGHTS_AT_1X:
+            shapes = _red_shapes(strip("republic", model(state), height, scale))
+            hold = max(shapes, key=lambda shape: max(x for x, _ in shape))
+            left: dict[int, int] = {}
+            for x, y in hold:
+                left[y] = min(x, left.get(y, x))
+            assert max(x for x, _ in hold) - min(left.values()) <= (17 + 16 * republic.LEAN + 2) * scale, (state, height)
+            rest = [point for shape in shapes if shape is not hold for point in shape]
+            if state == "guard_hold_weekly":
+                assert rest, height             # 7D's keystone
+            gaps = [max(abs(x - u), abs(y - v)) - 1 for u, v in rest for y, x in left.items()]
+            assert min(gaps, default=99) >= 2, (state, height, min(gaps))
+
+
 @pytest.mark.parametrize("scale", SCALES)
 def test_dominions_two_halves_mirror_each_other(scale: float) -> None:
     """Below the head all but the words is one half and its mirror image, to the px, at every scale; on the strip too, where the

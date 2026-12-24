@@ -853,7 +853,7 @@ key's `k` is its word + 15: 237 in English.
 |---|---|
 | Warning | Value and cells in `warn`. Clear the inner outline under them with `key(v−2, 27, 45, 1)` in `surface`, then a rule `key(v−2, 28, 45, 1.5)` |
 | Critical | Value and cells in `alert`. Before them, a keystone over the inner outline: `wide_foot(v−3.5, 3.5, v+46, 29.5, 3.5)` in `alert`, then `(v+1.5, 5) (v+41, 5) (v+44.5, 28) (v−2, 28)` in `surface`. The value moves to `v+1.5`, so its first digit clears the line; 100% stays at `v`, and so do the cells |
-| Guard holding | The item over its cap is critical. The lamp gives its place to `key(W−33.5, 8, 20, 16)` in `alert`, barred by `key(W−29, 14.5, 11, 3)` in ink |
+| Guard holding | The item over its cap is critical. The lamp gives its place to `key(W−30.5, 8, 17, 16)` in `alert`, barred by `key(W−26, 14.5, 8, 3)` in ink: 2 px or more clear of 7D's keystone when the week holds, at every scale and bar |
 | Stale | Keys, values and cells in `stale`, the warning rule and the critical keystone too: they keep their shape, not their colour. The lamp is a `key_ring`, 2 px |
 | No link | The same greys; the lamp without its middle 4 px (y 14 to 18), broken in two |
 | Rate limit | The same greys; the 2 px ring with its lower half filled |
