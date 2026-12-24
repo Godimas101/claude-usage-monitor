@@ -18,7 +18,7 @@ on the screens was drawn after that, from the style guide's round 3 and the deci
 | [7](#7-the-marks) | The needle gauge, the bracketed tab, rules with gaps, the inverted top row, the boxed band, the link lamp, the trefoil and the thumb |
 | [8](#8-floating-widget) · [9](#9-hover-card) · [10](#10-taskbar-strip) · [11](#11-tray-icon) · [12](#12-dashboard) | One recipe per surface |
 | [13](#13-the-palette) | The draft palette and its check |
-| [14](#14-decided-here) | What these mockups decided that the guide did not, and Chris's answers, from 2026-12-18 to 2026-12-22 |
+| [14](#14-decided-here) | What these mockups decided that the guide did not, and Chris's answers, from 2026-12-18 to 2026-12-23 |
 | [15](#15-left-open) | What is still open |
 
 ## 1. How to read the numbers
@@ -214,6 +214,10 @@ Overview to it.
   the slot says it, with the band's word in the outline of the slot's box: STALE, NO LINK or WAIT (10.2). `check.py` holds the app's rule
   (`docs/UI_ARCHITECTURE.md`, Lamp kinds) on every strip, at 1x and 2x: any two of those three, and paused against live and against
   each of them, differ by at least 16 x scale² pixels.
+- **The opening's try lamps are the one exception** (#81, option B; Chris, 2026-12-23). The four lamps under TRIES in the dashboard's
+  opening (12) count tries, not the link: each lights its lens in `ok` for a try left, whatever the reading, and a spent one shows
+  its out lens (`led_off`, a `bezel` edge). Only the lens changes; the ring and the metal never do. They stand only while the
+  opening plays, when every reading is covered, so no lamp of theirs stands beside a plate it could disagree with.
 
 ### 3.8 The usage guard
 
@@ -682,6 +686,16 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
 - **The two pages' numbers do not agree.** The Overview's are Starbase's invented sample (`samples.py`), so the themes compare side by
   side; History's are the app's dev data. Both happen to say TODAY $32.01 and TOP $61.62, but the Overview's seven days are $226 and
   History's $280.28, and the 30-day columns differ.
+- **The opening plays on this case** (#81, option B as Chris approved it on 2026-12-23; the app's, not drawn in a figure here). Before
+  it, the curtain is the same case, dark: every screen's face in `bezel`, the LINK lamp's lens out (`led_off`), the page and the
+  readings undrawn. Then the main screen powers on to the hack's dump on its own glass (its own fade and corners, #133, so nothing
+  of it changes at the hand-over), and an access panel stands in DATA HEALTH's box: ACCESS CODE REQUIRED printed on the metal as
+  its small screen's label, the small screen (354 x 52 in its own collar, the `access` part, 5) and TRIES printed above four of
+  the case's lamps (3.7: the one exception to the lamp's colour). Where the panel reaches the knob group (a window narrower than
+  1175 px, and always at 1000 px or less, where DATA HEALTH is not shown) the knob, ACCENT and the keys wait under it. At 2.15 s
+  the panel gives DATA HEALTH (and the knob group) back in one step, and the instruments come on as the overlay fades. Nothing on
+  the metal moves, lights or changes while it plays: between the opening's last frame and the dashboard at rest only the panel's
+  box changes (4.8 % of the case's pixels at the default window).
 
 ## 13. The palette
 
@@ -737,8 +751,9 @@ grey screen, `PEAK 13%` at 4.545:1 (#abadae on #404141, all five); on the old ca
 ## 14. Decided here
 
 What the guide left open or did not cover, and what these mockups chose. Chris reviewed them on 2026-12-18 (14.1), and the second
-round the same day (14.2), and followed it up the same day (14.3). On 2026-12-21 he answered the skin's QA (14.4), and on 2026-12-22
-the strip's (14.5). What his answers did not settle is still his to keep or change.
+round the same day (14.2), and followed it up the same day (14.3). On 2026-12-21 he answered the skin's QA (14.4), on 2026-12-22
+the strip's (14.5), and on 2026-12-23 he chose how the dashboard's opening looks (14.6). What his answers did not settle is still
+his to keep or change.
 
 1. **The widget does not grow when critical** (2). The guide's 263 px critical widget is 261.
 2. **The strip keeps one width per height and language** (2, 3.11, 10), with one slot for one mark: the thumb, WARN, CRIT, or the link's
@@ -790,6 +805,13 @@ the strip's (14.5). What his answers did not settle is still his to keep or chan
     English. A rule, not a case for one language: with the drafts only Spanish moves, as it lacks 8.6 px and grows 10, not 9
     (318 / 278, a 58 px box, not 57); French's 18 and Turkish's 10 were even already. In the app the pseudo-locale moves too, from 19
     to 20 (10.2).
+23. **The dashboard's opening plays on the case** (12; #81, option B, 14.6): no metal of its own, the case's instruments dark, the
+    access panel in DATA HEALTH's box and the knob group waiting under it where the panel reaches it, the curtain the same dark case.
+    The guide's 7.1 drew the opening on a plain grey plate of its own; on the case, the hand-over changes only the panel's box.
+24. **The opening's small screen has a collar of its own** (5; 14.6): the `access` part, drawn with `frame/build_parts.py` from the
+    same photographs as a gauge's collar, whole (360 x 58), with the health cells' light and dirt.
+25. **The try lamps count tries** (3.7; 14.6): lit in `ok` whatever the reading, the one exception to every lamp lighting in its
+    reading's plate colour (item 20).
 
 ### 14.1 Chris's answers, 2026-12-18
 
@@ -844,6 +866,15 @@ the strip's (14.5). What his answers did not settle is still his to keep or chan
 | 1 | Keep the full translated WARN and CRIT words (ATTENTION and CRITIQUE, AVISO and CRÍTICO, DİKKAT and KRİTİK), which widen the strip by 9 to 18 px | keep them for now; the translators can still shorten them | settled; nothing to change (3.11; 15, other languages) |
 | 2 | Round Spanish's 57 px slot box up to an even 58 px, so the thumb sits exactly in the middle | yes: 58 px, the thumb exactly in the middle as in English; the strip grows 10 px in Spanish instead of 9 | made a rule: the plate grows by what the widest slot word lacks, rounded up to an even number of px (3.11, 10.2; 14, item 22). Spanish 318 / 278, a 58 px box; French and Turkish as they were; the app's pseudo-locale 20 px, not 19. `check.py` holds the box even in every language, `tests/test_skin_overseer_strip.py` the skin's box and the thumb's middle |
 
+### 14.6 Chris's choices for the dashboard's opening, 2026-12-23
+
+The opening's three rounds of frames (#81, #84), as built:
+
+| Round | What he chose | Where |
+|---|---|---|
+| 2 | The picked word marked with a thin box in `text`, not the accent, the word in `text`; ACCESS CODE REQUIRED printed on the metal as the small screen's label; the small screen's three lines, a miss's line with the word and its letters in place, the last CODE ACCEPTED; four lamps with TRIES printed above them, only their lenses lighting, in `ok`; the dump's three columns each in an address range of its own (C1A0, 7E40, 3B10), `~` in the junk in place of `\|`; the guide's timings | 3.7; 14, item 25; the app's 7.1 |
+| 3 | A: the opening on the dashboard's own case, its small screens dark and its lamp out, the big screen on the main screen's glass, the access panel in DATA HEALTH's box giving it back in one step at 2.15 s, the knob group waiting under it where it reaches it; the curtain the same dark case; a collar of the case's for the small screen | 5; 12; 14, items 23 and 24 |
+
 ## 15. Left open
 
 - **For Chris to look at:** the thumb in the middle of its cell's empty room (7; 14.4, answer 1), and the header's LINK screen, which
@@ -877,5 +908,6 @@ the strip's (14.5). What his answers did not settle is still his to keep or chan
   the figures' check reads it on the page, and finds the grey screen's brightest pixel). The thumb on the tray (32) is settled: no
   thumb on the tray, the bolt. So is the 16 px thumb (23): redrawn in round 1, and Chris kept it in round 2 (14.2, answer 2).
 - **The Pillow and CSS textures** still differ as the guide's 4.7 says (item 28). The pictures here are CSS.
-- **Not drawn:** the Limits page, the other four pages, the controls, focus and hover states, the boot and the motion (#81).
+- **Not drawn:** the Limits page, the other four pages, the controls, focus and hover states and the motion. The dashboard's opening
+  (#81) is built in the app on this case (12; 14.6), with no figure here.
 - **Seen in headless Chromium only**, at 1x and 2x pictures of the metal. Not on a real taskbar or in the app's window.
