@@ -1565,7 +1565,18 @@ function rooms() {
   Array.prototype.forEach.call(document.querySelectorAll(".nm-menu a"), function (a) {
     var words = a.querySelector("span");
     if (!shown(a) || !words) { return; }
-    var room = inner(a).right - words.getBoundingClientRect().left;
+    // the free width the words may take: from the tab's content box, or past the number before them on their line and its gap,
+    // to the tab's right. A look may push its words to the tab's end or centre them (Starbase's Federation and Dominion), where
+    // the words' own left gives their width, not their room
+    var w = words.getBoundingClientRect(), start = inner(a).left, before = words.previousElementSibling;
+    if (shown(before)) {
+      var b = before.getBoundingClientRect();
+      if (b.bottom > w.top && b.top < w.bottom && b.right <= w.left + 0.5) {
+        start = Math.max(start, b.right + (parseFloat(getComputedStyle(before).marginRight) || 0) +
+          (parseFloat(getComputedStyle(a).columnGap) || 0) + (parseFloat(getComputedStyle(words).marginLeft) || 0));
+      }
+    }
+    var room = inner(a).right - Math.min(w.left, start);
     out.nav.push({ page: a.getAttribute("data-page"), room: px(room), caps: caps(words, room) });
   });
   Array.prototype.forEach.call(document.querySelectorAll("#main .nm-grid .nm-card"), function (card) {
@@ -2318,9 +2329,10 @@ function trialChecks(stress) {
       return el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (cls.length ? "." + cls.join(".") : "") +
         (el.hasAttribute("data-action") ? "[" + el.getAttribute("data-action") + "]" : "");
     };
-    // How far an element's own content, its words and the boxes of the elements in it, runs past its padding box at a side.
-    // scrollWidth counts a look's drawn plate too (a pseudo-element set inside a button, a slanted key's corners), which is
-    // not content (#73's QA, pages-13)
+    // How far an element's own content, its words and the elements in it (each by its margin box, the place the layout gave
+    // it), runs past its padding box at a side. scrollWidth counts a look's drawn plate too (a pseudo-element set inside a
+    // button, a slanted key's corners) and a button's box round its plate (Empire's, whose negative margins keep the plate
+    // on the line), which is not content (#73's QA, pages-13)
     var spill = function (el) {
       var b = el.getBoundingClientRect();
       var left = b.left + el.clientLeft, right = left + el.clientWidth, most = 0;
@@ -2332,7 +2344,8 @@ function trialChecks(stress) {
             range.selectNodeContents(n);
             rects = range.getClientRects();
           } else if (n.nodeType === 1 && n.getClientRects().length) {
-            rects = [n.getBoundingClientRect()];
+            var q = n.getBoundingClientRect(), m = getComputedStyle(n);
+            rects = [{ left: q.left - (parseFloat(m.marginLeft) || 0), right: q.right + (parseFloat(m.marginRight) || 0), width: q.width }];
             walk(n);
           }
           Array.prototype.forEach.call(rects, function (q) { if (q.width > 0) { most = Math.max(most, q.right - right, left - q.left); } });
