@@ -3002,10 +3002,17 @@ holds its English (its words are new, so the boots record of #101 cannot), made 
 build's words. `tests/browser/opening_probe.js` (Playwright for node, `NODE_PATH` as for the other probes, not part of
 pytest; `--port`, `--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--out`, `CHROMIUM_PATH`) plays it on the
 page's own clock, which the tests and the frame captures do not: a first open with the themes list, every font and the
-collar each answered 250 ms late, one with nothing held back, and a switch from Nostromo on Settings. It fails an overlay that
-goes in before the keys are drawn, while a font loads or before the collar has come; a curtain that shows the case before
-it is in; a pixel of the case (outside the screens' glass and the lamps' lenses) that changes in a frame Chromium paints
-from the overlay's first to 2.10 s; and a cover, the big screen or the panel more than 0.5 px off its place at 2.10 s.
+collar each answered 250 ms late, one with the keys' pictures answered 150 ms late, one with nothing held back, and a switch
+from Nostromo on Settings. It fails an overlay that goes in before the keys are drawn, while a font loads or before the
+collar has come; a picture of the case or a font asked for before the overlay that comes after it (their resource timing),
+so whatever the opening's first painted frame shows of them is all there; a curtain that shows the case before it is in; a
+pixel of the case that changes while it plays; and a cover, the big screen or the panel more than 0.5 px off its place at
+2.10 s. It films the opening twice, as no one film has every frame at full size: a CDP screencast at full size, which skips
+frames while the last one is unacknowledged, so its first frame of the opening comes 25 to 150 ms in (there a pixel outside
+the screens' glass and the lamps' lenses may not change from that frame to 2.10 s), and Chromium's trace screenshots, one
+for every frame the compositor draws from the opening's first, at about 0.42 of the size in JPEG (there the case less the
+boxes that change while it plays, each grown 16 px for JPEG's blocks, may not change). #81's recheck found the first 25 to
+150 ms unseen: the keys' faces came in there.
 
 In every theme a heat map comes in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms, from
 `--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo, Night City and Starbase and on the decelerate curve with a
