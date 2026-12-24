@@ -2112,14 +2112,76 @@ def test_a_switchs_console_goes_at_once_on_every_other_way_out(engine: dict[str,
 
 
 @ui_only
+def test_a_switchs_curtain_waits_for_the_looks_script_when_reduce_motion_or_a_failed_sheet_comes_first(engine: dict[str, Any]) -> None:
+    """#81 (the review of Chris's answer 3): reduce motion switched on, or overseer.css failing (#82's rescue points the link at
+    Nostromo's sheet), after a switch into Overseer and before overseer.js has come: the curtain the switch raised stays until
+    the script comes, as a first open's does, and goes in the step it comes, whose first check sets the flag (no opening plays);
+    the page hears mon:boot-done once, then. So "at once" holds from the script's coming: before it, nothing would say the
+    opening is over (the script's own check would announce it a second time when it came), and the look's sheet may not be in.
+    A script that never comes leaves the curtain to its failsafe, 3.5 s after the switch, as on a first open."""
+    e = engine["overseerBoot"]["switchEarly"]
+    for how in ("reduced", "failed"):
+        at, before, came, end = e[how]["at"], e[how]["before"], e[how]["came"], e[how]["end"]
+        assert at["curtain"] == "overseer" and at["heard"] == [] and at["flag"] is None, (how, at)
+        assert before["curtain"] == "overseer" and before["heard"] == [] and not before["up"], (how, before)
+        assert came["curtain"] is None and came["flag"] == "1" and came["heard"] == [["mon:boot-done", 300]] and not came["up"], (how, came)
+        assert end["curtain"] is None and not end["up"] and end["heard"] == came["heard"] and end["flag"] == "1", (how, end)
+    lost = e["noScript"]
+    assert lost["before"]["curtain"] == "overseer" and lost["before"]["heard"] == [], lost["before"]
+    after = lost["after"]
+    assert after["curtain"] is None and len(after["heard"]) == 1 and 3500 <= after["heard"][0][1] <= 3510 and after["flag"] is None, after
+
+
+@ui_only
+def test_a_switch_back_before_the_opening_shows_the_dark_console_once_the_script_has_come(engine: dict[str, Any]) -> None:
+    """#81 (the review of Chris's answer 3): a switch into Overseer, away again before overseer.js had come, then back once it had.
+    The script came while Nostromo was shown, so app.js never started it; on the switch back app.js starts it in the switch's own
+    task, before motion.js hears of the switch, and its wait for the case is on by then. motion.js took a loaded script for one
+    that had decided, so it raised no curtain: the window showed the look's sheet with no case, then the page in its case, before
+    the opening covered it. Now it asks the script (pending(): its one check not made, or its wait on), so the curtain is up from
+    the switch back and the window holds as on a first open: dark while Nostromo's sheet is still in (nothing asked for), dark
+    until the plate's pictures are in, the bare plate whole, the dark console once the case is in, and the curtain goes in the step
+    the overlay goes up; no step from the switch back to the overlay shows the look with neither. The page hears mon:boot-done at
+    the switch away (no opening was up then) and once more at the hand-over. A script loaded and never started when motion.js
+    hears of a switch (an order app.js does not make) has its check still to make: the curtain goes up, and it takes it over."""
+    b = engine["overseerBoot"]["switchBack"]
+    gone = [["mon:boot-done", 20]]
+    assert b["away"]["curtain"] is None and b["away"]["heard"] == gone, b["away"]
+    back = b["back"]
+    assert back["curtain"] == "overseer" and not back["plateIn"] and not back["caseIn"] and not back["up"] and back["heard"] == gone, back
+    assert b["bare"] == [], b["bare"]
+    assert b["loaded"]["registered"] and b["loaded"]["pending"] and b["loaded"]["curtain"] is None and not b["loaded"]["active"], b["loaded"]
+    started = b["started"]
+    assert started["pending"] and started["active"] is True and started["curtain"] is None and not started["up"], started
+    assert b["oldSheet"]["curtain"] == "overseer" and b["oldSheet"]["asked"] == 0 and not b["oldSheet"]["plateIn"], b["oldSheet"]
+    assert b["dark"]["curtain"] == "overseer" and not b["dark"]["plateIn"] and not b["dark"]["caseIn"], b["dark"]
+    assert b["plate"]["curtain"] == "overseer" and b["plate"]["plateIn"] and not b["plate"]["caseIn"], b["plate"]
+    assert b["console"]["curtain"] == "overseer" and b["console"]["caseIn"] and not b["console"]["up"] and b["console"]["heard"] == gone
+    assert b["upAt"] is not None and 620 < b["upAt"] <= 700, b["upAt"]
+    up = b["up"]
+    assert up["up"] and up["curtain"] is None and not up["caseIn"] and up["heard"] == gone and not b["pendingUp"], up
+    end = b["end"]
+    assert not end["up"] and end["flag"] == "1" and len(end["heard"]) == 2 and end["heard"][0] == gone[0], end
+    assert end["heard"][1][1] >= b["upAt"] + 2150, end["heard"]
+    assert b["unstarted"]["curtain"] == "overseer" and b["unstarted"]["pending"] and b["unstarted"]["heard"] == [], b["unstarted"]
+    assert b["unstartedUpAt"] is not None and b["unstartedUp"]["curtain"] is None and b["unstartedUp"]["up"], b["unstartedUp"]
+
+
+@ui_only
 def test_a_switch_raises_no_curtain_where_no_opening_will_play(engine: dict[str, Any]) -> None:
-    """#81 (Chris's answer 3): a switch into Overseer raises its curtain only when its opening is due and its script has yet to
-    decide on it: not when the opening was seen this session, nor under reduced motion, nor when overseer.js is already loaded
-    (it decided at its first start, and would not take a curtain over); the same look written on <html> again (app.js, with
-    each new state) is no switch; and a switch to another look raises no curtain (Gates': other looks are as they were)."""
+    """#81 (Chris's answer 3): a switch into Overseer raises its curtain only when its opening is due and still to come: not when
+    the opening was seen this session, nor under reduced motion, nor when overseer.js has made its one check of the page load and
+    has no wait on (a switch in, its wait ended by a switch away, then back: app.js starts the script with the switch back, which
+    plays nothing, so a curtain would stand to its 3.5 s failsafe; and the page hears nothing more); the same look written on
+    <html> again (app.js, with each new state) is no switch; and a switch to another look raises no curtain (Gates': other looks
+    are as they were)."""
     n = engine["overseerBoot"]["noCurtain"]
-    assert n == {"seen": {"curtain": None, "heard": []}, "reduced": {"curtain": None, "heard": []}, "loaded": {"curtain": None, "heard": []},
-                 "again": {"curtain": None}, "gates": {"curtain": None}}, n
+    decided = n["decided"]
+    rest = {name: found for name, found in n.items() if name != "decided"}
+    assert rest == {"seen": {"curtain": None, "heard": []}, "reduced": {"curtain": None, "heard": []},
+                    "again": {"curtain": None}, "gates": {"curtain": None}}, rest
+    heard = [["mon:boot-done", 100]]
+    assert decided == {"curtain": None, "heard": heard, "pending": False, "later": {"up": False, "curtain": None, "heard": heard}}, decided
 
 
 def test_a_switch_into_overseer_shows_no_page_before_its_sheet_is_in() -> None:
@@ -3964,15 +4026,137 @@ function overseerWorld(opts) {
   const switchAway = { at: away.heardNow({ t: away.now }) };
   away.advance(4000);
   switchAway.later = away.heardNow();
-  // no curtain on a switch: the look's opening seen this session; reduce motion on; its script already loaded (it decided on its
-  // opening); the same look written again (app.js, with each new state) after a first open's curtain went; a switch to Gates
+  // reduce motion switched on (20 ms), or the sheet failing (30 ms: #82's rescue points the link at Nostromo's sheet), after a
+  // switch and before the look's script has come (300 ms): the curtain stays, as a first open's does, and goes in the step the
+  // script comes, which sets the flag; the page hears mon:boot-done once, then. A script that never comes leaves the curtain
+  // to its failsafe, 3.5 s after the switch
+  const switchEarly = {};
+  for (const how of ["reduced", "failed"]) {
+    const w = switchTo();
+    w.flip();
+    if (how === "reduced") {
+      w.advance(20);
+      w.reducedPref = true;
+      w.mediaListeners.forEach((fn) => fn({ matches: true }));
+    } else {
+      w.advance(30);
+      w.sheetLink.setAttribute("href", "/static/themes/nostromo.css");
+    }
+    const at = w.heardNow({ t: w.now });
+    w.advance(40);
+    if (how === "reduced") { w.sheetIn(); }                   // (the failed sheet's place holds Nostromo's)
+    w.advance(299);
+    const before = w.heardNow({ t: w.now });
+    w.advance(300);
+    w.load();
+    w.hooks.start();
+    const came = w.heardNow({ t: w.now });
+    w.advance(4000);
+    switchEarly[how] = { at, before, came, end: w.heardNow() };
+  }
+  const scriptless = switchTo();
+  scriptless.flip();
+  scriptless.advance(40);
+  scriptless.sheetIn();
+  scriptless.plateIn(true);
+  scriptless.advance(3490);
+  switchEarly.noScript = { before: scriptless.heardNow({ t: scriptless.now }) };
+  scriptless.advance(3510);
+  switchEarly.noScript.after = scriptless.heardNow({ t: scriptless.now });
+  // a switch away before the look's script has come, and back once it has (#81's review of Chris's answer 3): the script comes at
+  // 60 ms while Nostromo is shown, so app.js starts nothing; at 500 the switch back, as app.js makes it in one task (the look on
+  // <html>, the link pointed at overseer.css, the script found loaded and started: its one check made and its wait on), heard by
+  // motion.js in the microtask after it. The sheet comes at 540, the plate's pictures at 572, the rest of the case at 572 too, the
+  // collar at 620: the overlay goes up at the next look. Every 16 ms step from the switch back to the overlay is read (bare: one
+  // with the look on <html>, no curtain and no overlay)
+  const bareTo = (w, to, bare) => {
+    while (w.now < to) {
+      w.advance(Math.min(to, w.now + 16));
+      const s = w.state();
+      if (w.root.getAttribute("data-theme") === "overseer" && !s.curtain && !s.up) { bare.push(w.now); }
+    }
+  };
+  const pendingOf = (w) => (typeof w.hooks.pending === "function" ? w.hooks.pending() : null);   // the script's own say
+  const back = switchTo();
+  back.flip();
+  back.advance(20);
+  back.root.setAttribute("data-theme", "nostromo");
+  back.sheetLink.setAttribute("href", "/static/themes/nostromo.css");
+  back.observers.forEach((o) => o.cb([]));
+  const switchBack = { away: back.heardNow({ t: back.now }) };
+  back.advance(60);
+  back.load();                                                  // app.js's onload: another look is shown, so no start()
+  switchBack.loaded = back.heardNow({ registered: !!back.hooks, pending: pendingOf(back) });
+  back.advance(500);
+  back.root.setAttribute("data-theme", "overseer");
+  back.sheetLink.setAttribute("href", "/static/themes/overseer.css");
+  back.hooks.start();
+  switchBack.started = back.heardNow({ pending: pendingOf(back) });
+  back.observers.forEach((o) => o.cb([]));
+  switchBack.back = back.heardNow({ t: back.now });
+  const backBare = [];
+  bareTo(back, 540, backBare);
+  switchBack.oldSheet = back.heardNow({ asked: back.pictures.length });
+  back.sheetIn();
+  bareTo(back, 572, backBare);
+  switchBack.dark = back.heardNow();
+  back.plateIn(true);
+  switchBack.plate = back.heardNow();
+  back.facesIn(true);
+  back.partsIn(true);
+  back.grainIn(true);
+  bareTo(back, 620, backBare);
+  switchBack.console = back.heardNow();
+  back.collarIn(true);
+  switchBack.upAt = null;
+  while (switchBack.upAt === null && back.now < 1000) {
+    bareTo(back, back.now + 16, backBare);
+    if (back.overlay()) { switchBack.upAt = back.now; }
+  }
+  switchBack.bare = backBare;
+  switchBack.up = back.heardNow();
+  switchBack.pendingUp = pendingOf(back);
+  back.advance(switchBack.upAt + 2600);
+  switchBack.end = back.heardNow();
+  // the script loaded and never started when motion.js hears of a switch (an order app.js does not make: the script's own say
+  // decides): its one check is still to be made, so the curtain goes up, and the script, started then, takes it over
+  const unstarted = switchTo({ later: false });
+  unstarted.flip();
+  switchBack.unstarted = unstarted.heardNow({ pending: pendingOf(unstarted) });
+  unstarted.hooks.start();
+  unstarted.advance(40);
+  unstarted.sheetIn();
+  unstarted.advance(60);
+  unstarted.plateIn(true);
+  unstarted.facesIn(true);
+  unstarted.partsIn(true);
+  unstarted.grainIn(true);
+  unstarted.collarIn(true);
+  switchBack.unstartedUpAt = until(unstarted, 76, 400);
+  switchBack.unstartedUp = unstarted.heardNow();
+  // no curtain on a switch: the look's opening seen this session; reduce motion on; its script loaded and its one check made (a
+  // switch in, its wait ended by a switch away at 100 ms, then back at 200: app.js starts the script with the switch, which plays
+  // nothing, the builder's question 2); the same look written again (app.js, with each new state) after a first open's curtain
+  // went; a switch to Gates
   const noCurtain = {};
-  for (const [name, opts] of [["seen", { store: { "nm-boot-session": "1", "ov-boot-session": "1" } }], ["reduced", { reducedPref: true }],
-    ["loaded", { later: false }]]) {
+  for (const [name, opts] of [["seen", { store: { "nm-boot-session": "1", "ov-boot-session": "1" } }], ["reduced", { reducedPref: true }]]) {
     const w = switchTo(opts);
     w.flip();
     noCurtain[name] = { curtain: w.root.getAttribute("data-fx-boot"), heard: w.heard.slice() };
   }
+  const decided = begun();
+  decided.advance(100);
+  decided.root.setAttribute("data-theme", "nostromo");
+  decided.sheetLink.setAttribute("href", "/static/themes/nostromo.css");
+  decided.observers.forEach((o) => o.cb([]));
+  decided.advance(200);
+  decided.root.setAttribute("data-theme", "overseer");
+  decided.sheetLink.setAttribute("href", "/static/themes/overseer.css");
+  decided.hooks.start();
+  decided.observers.forEach((o) => o.cb([]));
+  noCurtain.decided = { curtain: decided.root.getAttribute("data-fx-boot"), heard: decided.heard.slice(), pending: pendingOf(decided) };
+  decided.advance(1500);
+  noCurtain.decided.later = { up: !!decided.overlay(), curtain: decided.root.getAttribute("data-fx-boot"), heard: decided.heard.slice() };
   const again = overseerWorld({});
   again.FX.boot.release();
   again.root.setAttribute("data-theme", "overseer");
@@ -4053,7 +4237,7 @@ function overseerWorld(opts) {
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
     short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, partWait, grainWait,
-    plateWait, switchIn, switchOut, switchAway, noCurtain, abandoned, lateStart
+    plateWait, switchIn, switchOut, switchAway, switchEarly, switchBack, noCurtain, abandoned, lateStart
   };
 }
 

@@ -2783,7 +2783,7 @@ when, and draw the characters of a figure that types, decodes or rolls in.
 | `webui/motion.js` | The engine, `window.USAGE_MONITOR_FX`: one `requestAnimationFrame` loop for every character-level job (`typer`, `decoder`, `roller`), ghost text, the pending and arrival watcher, `FX.director(cfg)`, the boot curtain (and the window's own drawing it holds for a look in `PLATED`) and the reduced-motion listener |
 | `webui/motion.css` | What every theme shares: the ghost text, the typing cursor, `@property --t`, `.fx-land`, the boot curtain and the reduced-motion guard. It holds no colour and no timing |
 | `webui/themes/<id>.motion.css` | The theme's look: entrance, hover, placeholders, arrival and boot. Every rule is scoped by `html[data-theme="<id>"]`, colours come only from the theme's tokens |
-| `webui/themes/<id>.js` | The theme's director: registers `window.USAGE_MONITOR_THEME_FX[id] = { start, enter, cancel, arrive }` and plays the boot |
+| `webui/themes/<id>.js` | The theme's director: registers `window.USAGE_MONITOR_THEME_FX[id] = { start, enter, cancel, arrive }` and plays the boot (Overseer's also `pending`, which `motion.js` asks on a switch to it: is its opening still to come) |
 
 **Hooks (`app.js` calls them; the header comment of `app.js` is the contract).** `start()` runs once the theme's script has
 loaded and again whenever the theme is applied. `enter(main, page)`: the page just drawn into `#main` is due its entrance (a
@@ -2882,16 +2882,23 @@ the bare plate, `#screen`'s own `::before` and `::after`, filled in under it ove
 (Overseer) `motion.js` asks, at the curtain's first frame with the look's own sheet in, for every picture those two draw (45),
 once each, and marks `#screen` `fx-plate-in` once all have come (loaded, or failed, which holds nothing; or decoded); the
 look's motion sheet keeps the window dark (the case's hollow; the variant's background with another sheet in its place) and
-everything in it undrawn until then, or until `ov-case-in`. So the plate comes in whole; with nothing held back that is one
-dark frame, as before. Not decode() alone: it settles only after the compositor's next frames, which held a plate that had
+everything in it undrawn until then, or until `ov-case-in`. So the plate comes in whole: the window stays dark until the
+plate's last picture is in, a frame or two (about 0.03 s) longer than when the plate filled in as its pictures came, then
+shows the whole plate. Not decode() alone: it settles only after the compositor's next frames, which held a plate that had
 come for two frames more. Other looks' curtains hold nothing of the kind. A switch to a look in `PLATED` whose opening is due
 raises its curtain too (#81, Chris's answer 3 of 2026-12-24: a switch into Overseer showed the look's sheet with no case,
 then the page in its case, until the opening covered it): `motion.js` watches `data-theme` and, in the microtask of the
 switch, before any frame draws the look, puts the curtain up with its 3.5 s failsafe and holds the plate, but only while the
-look's script has not decided on its opening (it is not loaded yet: `app.js` adds it with the switch, and it takes the
-curtain over as on a first open). Until the look's own sheet is in, the window is the variant's background; then it holds as
-on a first open. A switch away while that curtain is up takes it away at once; the same look written again is no switch,
-and no other look's curtain is raised or taken down there.
+look's opening is still to come: its script is not loaded yet (`app.js` adds it with the switch, and it takes the curtain
+over as on a first open), or the script says so (Overseer's `pending()`: its one check of the page load not made, or its wait
+for the case on). That the script is loaded does not say it has decided (#81's review of answer 3): one that came while
+another look was shown was never started, and on the switch back `app.js` starts it in the switch's own task, before
+`motion.js` hears of the switch, so its wait was on with nothing over the page. Until the look's own sheet is in, the window
+is the variant's background; then it holds as on a first open. A theme change, reduce motion or the sheet failing ends that
+curtain at once if the look's script has come (it ends its wait); before that, as on a first open, the curtain stays until
+the script comes and makes its first check, which sets the flag (reduced motion, a failed sheet) and takes the curtain away,
+or until its failsafe if it never comes. A switch away while that curtain is up takes it away at once; the same look written
+again is no switch, and no other look's curtain is raised or taken down there.
 Their words are the catalog's since #101 ("Languages", the looks' own words), with the same timings in every language:
 `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length. Once no opening is up, motion.js
 dispatches `mon:boot-done` on the document: in `end()`, right after it releases the parked entrance, and in `release()` when

@@ -216,9 +216,10 @@ html[data-theme="overseer"][data-fx-boot="overseer"] .nm-uplink .nm-alive::after
    (#screen's ::before and ::after: the plate, its edges and screws, the losses, 45 of the case's pictures) and everything in the
    window wait undrawn under the curtain, the window the case's dark hollow, until motion.js has decoded the plate's pictures
    (#screen.fx-plate-in) or overseer.js the whole case's (ov-case-in); with slow files the plate filled in over 7 to 12 frames.
-   With nothing held back it is one dark frame, as it always was. With another sheet in overseer.css's place (#82's rescue), or
-   still in (a switch to the look, whose curtain motion.js raises with the switch, until overseer.css is in), the window is the
-   variant's background and the plate is not looked for */
+   With nothing held back the window is dark until the plate's last picture is in, a frame or two (about 0.03 s) longer than
+   when the plate filled in as its pictures came, then shows the whole plate. With another sheet in overseer.css's place (#82's
+   rescue), or still in (a switch to the look, whose curtain motion.js raises with the switch, until overseer.css is in), the
+   window is the variant's background and the plate is not looked for */
 html[data-theme="overseer"][data-fx-boot="overseer"] #screen:not(.fx-plate-in):not(.ov-case-in) { background: var(--os-inside, var(--bg)); }
 html[data-theme="overseer"][data-fx-boot="overseer"] #screen:not(.fx-plate-in):not(.ov-case-in)::before,
 html[data-theme="overseer"][data-fx-boot="overseer"] #screen:not(.fx-plate-in):not(.ov-case-in)::after,

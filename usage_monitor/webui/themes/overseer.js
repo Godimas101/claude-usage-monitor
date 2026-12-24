@@ -139,6 +139,7 @@
 
   var bootChecked = false;
   var bootAbort = null;
+  var bootWaits = false;                     // the opening waits for its case (maybeBoot): a curtain may stand over it
 
   /* A seeded integer hash in place of Math.random (the demo's), so every run shows the same dump. */
   function hash(n) {
@@ -888,6 +889,7 @@
     var stopWait = function () {
       window.clearTimeout(timer);
       bootAbort = null;
+      bootWaits = false;
       screen.classList.remove(CASE);
       if (ROOT.getAttribute("data-theme") === THEME && (reducedMotion() || sheetLost())) {
         FX.boot.mark(THEME);                   // no opening, the flag set as at the start
@@ -917,12 +919,14 @@
         if (!waited) {
           FX.boot.hold(WAIT_MS);
           bootAbort = stopWait;
+          bootWaits = true;
         }
         waited += STEP_MS;
         timer = window.setTimeout(go, STEP_MS);
         return;
       }
       bootAbort = null;
+      bootWaits = false;
       playBoot(screen, list);
     };
     go();
@@ -937,6 +941,15 @@
     }
     FX.watch(document.getElementById("main"));
     maybeBoot();
+  }
+
+  /* Whether the opening is still to come: this page load's one check is not made yet, or its wait for the case is on. motion.js
+   * asks it on a switch to this look, and raises its curtain only then (#81, Chris's answer 3 of 2026-12-24; its review): that the
+   * script is loaded does not say it has decided. A script that came while another look was shown was never started; on the
+   * switch back app.js starts it in the switch's own task, before motion.js hears of the switch, so its check is made by then
+   * and its wait on. */
+  function pending() {
+    return !bootChecked || bootWaits;
   }
 
   if (typeof window.MutationObserver === "function") {
@@ -961,5 +974,6 @@
     window.USAGE_MONITOR_THEME_FX.overseer.enter = dir.enter;
     window.USAGE_MONITOR_THEME_FX.overseer.cancel = dir.cancel;
     window.USAGE_MONITOR_THEME_FX.overseer.arrive = arrived;
+    window.USAGE_MONITOR_THEME_FX.overseer.pending = pending;
   }
 })();

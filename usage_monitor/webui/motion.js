@@ -1105,12 +1105,29 @@
 
   /* A switch to a PLATED look whose opening is due raises that look's curtain too, as its first open does (#81, Chris's answer
    * 3 of 2026-12-24: its sheet, its pictures and its fonts come after the switch, and the window showed the look's colours with
-   * no case, then the page in its case, before the opening covered it). Only while the look's script has not decided on its
-   * opening, as it is not loaded yet (app.js adds it with the switch, and it takes the curtain over as on a first open), and in
-   * a microtask of the switch, before any frame draws the look. A switch away while that curtain is up takes it away at once
-   * (the look's script, if it has come, ends its wait too). The same look written again (app.js, with each new state) is no
-   * switch; another look's curtain is never raised here, nor one taken down. */
+   * no case, then the page in its case, before the opening covered it). Only while the look's opening is still to come
+   * (openingToCome), and in a microtask of the switch, before any frame draws the look. A switch away while that curtain is up
+   * takes it away at once (the look's script, if it has come, ends its wait too). The same look written again (app.js, with
+   * each new state) is no switch; another look's curtain is never raised here, nor one taken down. */
   var shownTheme = ROOT.getAttribute("data-theme");
+
+  /* A look's opening is still to come: its script is not loaded yet (app.js adds it with the switch, and it takes the curtain
+   * over as on a first open), or the script says so (its pending(): its one check not made, or its wait for its case on). A
+   * loaded script has not always decided (#81's review of answer 3): one that came while another look was shown was never
+   * started, and app.js starts it with the switch back, in the switch's own task, so by the time this hears of the switch its
+   * wait is on, with nothing over the page. A loaded script with no pending() has decided. */
+  function openingToCome(id) {
+    var fx = window.USAGE_MONITOR_THEME_FX;
+    var hooks = fx && fx[id];
+    if (!hooks) {
+      return true;
+    }
+    try {
+      return typeof hooks.pending === "function" && !!hooks.pending();
+    } catch (e) {
+      return false;
+    }
+  }
 
   function themeChanged() {
     var now = ROOT.getAttribute("data-theme");
@@ -1123,8 +1140,7 @@
       boot.release();
       up = null;
     }
-    var fx = window.USAGE_MONITOR_THEME_FX;
-    if (!up && PLATED[now] && boot.due(now) && !(fx && fx[now])) {
+    if (!up && PLATED[now] && boot.due(now) && openingToCome(now)) {
       curtain(now);
       switched = true;
     }
