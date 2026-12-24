@@ -2839,7 +2839,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* the usage guard (2.8, 6.7), the markup's mark after the data age: armed, GUARD in white on an unlit notched plate 14 px
    after the age (grey while the link is not live); holding, HOLD and the time left in ink on a red plate in the place of the
    product's name, between the name's wings, red too (the hold is never old: it keeps its colours). Holding, its plate is
-   the element's ::before and its wings its ::after, so its words stay the markup's. Below 1200 px an armed bar runs in a
+   the element's ::before and its wings its ::after, so its words stay the markup's. Below 1170 px an armed bar runs in a
    row, and below 1120 px every bar does (narrower windows, at the end). */
 :root[data-variant="dominion"] #guard-mark { position: relative; flex: none; height: 18px; margin-left: -12px; padding: 0 8px; background: var(--sb-surface-2); color: var(--sb-bright);
   font: var(--sb-fx) var(--sb-wb) 11px/18px var(--sb-f-text); letter-spacing: .04em; white-space: nowrap; clip-path: var(--dm-cut4); }
@@ -3348,17 +3348,17 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 
 /* ── narrower windows ────────────────────────────────────────────────────────────────────────────────────────────────────
    Below the approved width a limit's chip gives up 2 px of air at each end first (6.8; a browser with calc-size() does that
-   only for a chip that needs it, at any width). Below 1120 px (below 1200 px while the guard is armed) the name no longer
+   only for a chip that needs it, at any width). Below 1120 px (below 1170 px while the guard is armed) the name no longer
    stands on the axis with the link and the age before it: the three run in a row from the screen's left end, Refresh at the
    right. From 1000 px the nav is a row of small screens over the page (the common layer's), its name and the health and
    accent screens leave, and the title bar is one screen. */
 @media (max-width: 1199px) {
   :root[data-variant="dominion"] .nm-grid > [data-limit] .nm-facts > span:not([class]) { padding: 0 5px; }
 }
-/* while the guard is armed its plate stands after the age, and below the approved width that leaves the longest link word
-   and age (NO LOGIN, DATA AGE 59 M) no room before the name's wing: there the name, the link, the age and the plate run in
-   a row from the screen's left end, as below 1120 px */
-@media (min-width: 1120px) and (max-width: 1199px) {
+/* while the guard is armed its plate stands after the age. The longest link word and age (NO LOGIN, DATA AGE 59 M) leave
+   16 px before the name's wing in the default window and 9 px at 1170, so the name keeps the axis down to there (#73); below
+   1170 px the name, the link, the age and the plate run in a row from the screen's left end, as below 1120 px */
+@media (min-width: 1120px) and (max-width: 1169px) {
   :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-bar { display: flex; align-items: center; padding-left: 226px; }
   :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-brand { position: relative; left: auto; flex: none; height: 36px; display: flex; align-items: center; transform: none; }
   :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-bar-r { position: relative; left: auto; right: auto; flex: 1 1 auto; min-width: 0; height: 36px; margin-left: 16px; }

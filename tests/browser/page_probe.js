@@ -407,6 +407,8 @@ const STATS_STATES = ['normal', 'stale', 'status-offline', 'link-lost', 'reports
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(DATA, { recursive: true });
 
+// Starbase's four looks (#73), each a variant of the theme starbase
+const STARBASE_LOOKS = ['starbase-federation', 'starbase-empire', 'starbase-republic', 'starbase-dominion'];
 const LOOK = {
   nostromo: { settings: { theme_id: 'nostromo', theme_variant: 'amber' }, caps: true },
   night_city: { settings: { theme_id: 'night_city', theme_variant: 'blackwall' }, caps: true },
@@ -2393,6 +2395,8 @@ const AGE_GAPS = [
   { looks: ['nostromo'], langs: 'all', below: 801 },                     // as at c05f45d: Nostromo hides the data age under 801 px
   { looks: ['nostromo'], langs: 'not-en', below: 1001 },                 // outside English it goes under 1101 px
   { looks: ['night_city', 'edgerun'], langs: 'not-en', below: 801 },     // outside English it goes under 801 px
+  { looks: STARBASE_LOOKS, langs: 'all', below: 801 },                   // #73: Starbase's four as Nostromo, under 801 px
+  { looks: STARBASE_LOOKS, langs: 'not-en', below: 1001 },               // and outside English under 1001 px
 ];
 const ageGap = (look, lang, width) => AGE_GAPS.some((g) => g.looks.includes(look) && (g.langs === 'all' || lang !== 'en') && width < g.below);
 const HEADER_WIDTHS = [704, 744, 784, 801, 820, 840, 860, 880, 900, 920, 940, 960, 980, 1000, 1020, 1044, 1064, 1084, 1104, 1124, 1144, 1164, 1184];
