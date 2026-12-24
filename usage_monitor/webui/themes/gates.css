@@ -192,6 +192,16 @@ html[data-g-swatches] .nm-sw button.on { border-color: var(--surface); box-shado
 .nm-h1 { font: 600 28px/34px var(--g-display); color: var(--text-bright); }
 .nm-cur { display: none; }
 .nm-sub { margin-top: 2px; max-width: 78ch; font: 400 14px/20px var(--g-font); color: var(--text-dim); }
+/* the Overview's sub-tabs (#126, Chris's answer 8): the look's pivot (the row is .nm-seg: text tabs, the chosen one with its
+   accent underline), beside the title on its 34 px line, so the head is as tall as before and nothing moves; the sentence
+   stays under the two, as it stands under the title alone */
+.nm-head:has(> .nm-subtabs) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; }
+.nm-head:has(> .nm-subtabs) > .nm-sub { grid-column: 1 / -1; }
+.nm-head > .nm-subtabs { justify-self: start; flex-wrap: nowrap; }
+/* the chosen tab's word is semibold, as a chosen segment's is; each tab is as wide as its word in semibold (a hidden copy,
+   data-word), so no word moves when the choice does */
+.nm-subtabs [role="tab"] { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; }
+.nm-subtabs [role="tab"]::before { content: attr(data-word); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
 .nm-msg { flex: none; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px;
   background: color-mix(in srgb, var(--warn) 12%, var(--surface)); font: 400 13px/20px var(--g-font); color: var(--text); }
 .nm-msg b { font-weight: 600; color: var(--text-bright); }
@@ -202,6 +212,9 @@ html[data-g-swatches] .nm-sw button.on { border-color: var(--surface); box-shado
 .nm-card { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface);
   border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 1px 2px var(--g-shadow); }
 .nm-card.wide { grid-column: span 2; }
+/* the limit card of the Overview's chosen sub-tab (#126, data-chosen): selected, an accent edge two px thick (its border and a
+   ring inside the shadow's place), unlike the focus ring, which stands off the card; nothing moves */
+.nm-grid > .nm-card[data-chosen] { border-color: var(--g-accent); box-shadow: 0 0 0 1px var(--g-accent), 0 1px 2px var(--g-shadow); }
 .nm-card-in { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
 .nm-card-t { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 20px; }
 .nm-tag, .nm-ttl { margin: 0; padding: 0; background: none; font: 600 14px/20px var(--g-font); letter-spacing: 0; color: var(--text-bright); white-space: nowrap; }
@@ -347,6 +360,12 @@ html[data-g-icons] .nm-card-t:not(.nm-chart-t) > .nm-ttl::before, html[data-g-ic
 .nm-chart { position: relative; flex: 1; min-height: 132px; display: flex; align-items: center; }
 .nm-chart-host { width: 100%; min-width: 0; }
 .nm-daily { min-height: 132px; }
+/* #126, a sub-tab's window: the cost card keeps ALL's left column and the model mix the rows its window lacks, for their room,
+   hidden (app.js hides them too); the pace line in the cost card's chart half (.is-pace) stands where the daily chart stands, as
+   tall; that half draws the usage service's readings (.is-usage), which go grey with the limits when they are old */
+.nm-cost-room, .nm-mrow.nm-room { visibility: hidden; }
+.nm-daily.is-pace { min-height: 132px; }
+.nm-screen.is-stale .nm-cost-r.is-usage { --chart-line: var(--stale); --chart-mark: var(--stale); --chart-hot: var(--stale); }
 .nm-pending { width: 100%; align-self: center; text-align: center; padding: 12px; border: 1px dashed var(--g-stroke); border-radius: 4px; font: 400 13px/20px var(--g-font); color: var(--text-dim); }
 .nm-chart-t .nm-ttl { font-size: 13px; font-weight: 600; }
 
@@ -776,6 +795,7 @@ html[data-g-swatches] .nm-variants .nm-btn[aria-pressed="true"]::before { box-sh
   .nm-toggle input:checked + .box { background: Highlight; border-color: Highlight; }
   .nm-toggle input:checked + .box::after { background: HighlightText; }
   .nm-seg button.on::after, .nm-menu a.on::after { forced-color-adjust: none; background: Highlight; }
+  .nm-grid > .nm-card[data-chosen] { border-color: Highlight; }
   .nm-theme[aria-pressed="true"], .nm-variants .nm-btn[aria-pressed="true"] { outline: 2px solid Highlight; }
   .nm-alive { forced-color-adjust: none; background: Highlight; box-shadow: none; }
   .nm-alive.is-off { background: Canvas; box-shadow: inset 0 0 0 1.5px CanvasText; }
