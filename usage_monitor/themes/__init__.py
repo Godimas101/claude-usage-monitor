@@ -12,7 +12,7 @@ Selection (resolve)
                  Night City: blackwall, relic, edgerun, mox.
                  Gates: an accent id (system, blue, teal, purple, rose, orange, green).
                  Starbase: federation, empire, republic, dominion.
-                 Overseer: pip, boy, rocket, hotrod, tesla.
+                 Overseer: boy, pip, rocket, hotrod, tesla.
   theme_mode     Gates only: "system" (the default), "light" or "dark".
   v1 "theme"     read only while theme_id is unset. migrate_v1() copies it into theme_id and
                  theme_variant once, and after that the old name is never read again.
