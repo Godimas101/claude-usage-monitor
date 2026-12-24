@@ -5209,10 +5209,23 @@ async function linkBack() {
   Q.data.state.windows.session.start = iso(T - 30 * 60 * 1000); Q.data.state.windows.session.end = iso(T + 270 * 60 * 1000);
   sub.numbersOwn = numbers("session");
   sub.ownMeta = (/<span class="nm-meta-t"[^>]*>([^<]*)<\/span>/.exec(P.scopeCostCard(P.scopeNumbers("session", P.costNumbers()), P.costNumbers(), P.statEntry("pacing"))) || [])[1];
-  // the name rule (Chris's answer 7): a model's name or the model's and a space, or an unpriced id's words
-  sub.match = [["Fable 5.1", "Fable"], ["Fable 5", "Fable"], ["Fable", "Fable"], ["fable 5.1", "FABLE"], ["claude-fable-6", "Fable"],
-    ["claude-fable-6-20270101", "Fable"], ["Fabled", "Fable"], ["Fabled 1", "Fable"], ["claude-fabled-1", "Fable"], ["Opus 5.5", "Fable"],
-    ["", "Fable"], ["Fable 5.1", ""], ["Fable 5.1", "Fable 5"]].map(([key, model]) => [key, model, P.scopeMatch(key, model)]);
+  // the name rule (Chris's answer of 2026-12-24): the row's name or id holds the scope's name, whatever the case and the
+  // separators. Every model of the price list by its name and its id, today's ids, ids with a date or a provider's prefix and
+  // suffix and the older ids that put the family after the version, each against each family the price list names (in the
+  // usage API's case, and in capitals and lower case); then names written together, longer scopes and the empty ones
+  const priced = JSON.parse(fs.readFileSync(path.join(webui, "..", "data", "pricing.json"), "utf8")).models;
+  const families = Array.from(new Set(priced.map((m) => m.name.split(" ")[0])));
+  const ids = priced.map((m) => m.name).concat(priced.map((m) => m.id), ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5",
+    "claude-haiku-5-5", "claude-opus-4-1-20250805", "us.anthropic.claude-opus-4-1-20250805-v1:0", "claude-opus-4-1@20250805",
+    "claude-3-opus", "claude-3-7-sonnet", "CLAUDE-HAIKU-4-5"]);
+  sub.matchFamilies = [];
+  ids.forEach((key) => families.forEach((family) => [family, family.toUpperCase(), family.toLowerCase()].forEach((model) => {
+    sub.matchFamilies.push([key, model, P.scopeMatch(key, model)]);
+  })));
+  sub.match = [["Fable 5.1", "Fable"], ["Fable5", "Fable"], ["claude-fable5", "Fable"], ["Fabled", "Fable"], ["claude-fabled-1", "Fable"],
+    ["fable_5_1", "FABLE"], ["Opus 4.1", "Opus 4"], ["claude-opus-4-1-20250805", "Opus 4.1"], ["claude-opus-4-1-20250805", "opus-4.1"],
+    ["us.anthropic.claude-opus-4-1-20250805-v1:0", "Opus 4.1"], ["Opus 4.1", "Opus 4.5"], ["Opus 5.5", "Fable"], ["Mythos 5.1", "Fable"],
+    ["", "Fable"], ["Fable 5.1", ""], ["Fable 5.1", " - "]].map(([key, model]) => [key, model, P.scopeMatch(key, model)]);
   sub.shares = [0.04, 2.44, 9.96, 10, 26.4, 100, null].map((v) => P.fmtShare(v));
   // the page in each scope: the cards' states and needs, the cost card's parts, the cards that keep their windows
   withReport(FULL());

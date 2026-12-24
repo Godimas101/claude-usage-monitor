@@ -2754,9 +2754,11 @@ default browser instead, and the exit code says so (below).
   (#126's recheck). The choice is `overviewScope` in `dashboard_prefs`; a tab that
   goes (its limit no longer reported) shows ALL and keeps the choice. ALL draws the page as it always was. On 5H, 7D and the scoped tab the
   limit card of that window carries `data-chosen`, and the cost, cache and model mix cards count the window from the state
-  (`windows.session` and `windows.week`, with `by_model`; `scopeNumbers`): the scoped tab counts the week's rows whose model
-  is the scope's (`scopeMatch`: the name, or the name and a space, then more; an unpriced id by its words, so `claude-fable-6`
-  counts and `Fabled` never does), and its model mix is those rows and the other models together, the largest first, at
+  (`windows.session` and `windows.week`, with `by_model`; `scopeNumbers`): the scoped tab counts the week's rows whose name or
+  id has the scope's name in it, whatever the case and the separators (`scopeMatch`, Chris's answer of 2026-12-24: both
+  lower-cased, every run of spaces, `-`, `_` and `.` one space, then the row's text holds the scope's; the app counts Claude's
+  models only, so `Fable 5.1`, an unpriced `claude-fable-5-2`, `us.anthropic.claude-fable-5-2-v1:0` and `Fable5` are all
+  Fable), and its model mix is those rows and the other models together, the largest first, at
   most four rows as every model mix (`MIX_ROWS`). The
   cost card shows the window's share of the billing cycle so far in place of the plan's multiple (`scopeShare`: a window that
   began before the cycle counts from the cycle's start: H2), and when it did, a note under the share says so, "Counted from

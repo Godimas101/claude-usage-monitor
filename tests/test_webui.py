@@ -1754,8 +1754,9 @@ def test_the_sub_tabs_keys_are_left_right_home_and_end_and_the_choice_is_kept(ch
 def test_each_sub_tab_counts_its_window_and_the_scoped_tab_its_models_rows(checks: dict[str, Any]) -> None:
     """Chris's answers 4, 5 and 7 on #126: 5H and 7D count the state's session and week windows as the monitor counts them on
     this PC (the requests, cost, cache hit rate, thinking share, caching saved and the top models); the scoped tab counts the
-    week's rows whose model is the scope's (Fable 5.1 and Fable 5, an unpriced claude-fable-6; never Fabled), its model mix
-    those rows and the other models together, by share of the week's cost, the largest first (the plan's critic, L2). The
+    week's rows whose name holds the scope's (Chris, 2026-12-24: Fable 5.1, Fable 5, an unpriced claude-fable-6 and Fabled 1, as
+    anything with Fable in its name is Fable), its model mix those rows and the other models together, by share of the week's
+    cost, the largest first, at most four (the plan's critic, L2: Fabled 1's 2.5 % is the fifth). The
     share of the cycle: the window's cost over the cycle's so far; a window that began before the cycle counts from the
     cycle's start (Chris, 2026-12-23: H2), where a session or a week holds the whole cycle so far and the scoped tab its
     model's rows of the cycle. No cycle cost yet: no share. No block open, or no request of the model: a line in words."""
@@ -1769,9 +1770,9 @@ def test_each_sub_tab_counts_its_window_and_the_scoped_tab_its_models_rows(check
     assert weekly["models"] == [["Opus 5.5", "Opus 5.5", 75], ["Fable 5.1", "Fable 5.1", 15], ["Fable 5", "Fable 5", 5],
                                 ["claude-fable-6", "claude-fable-6", 2.5]]
     assert {k: scoped[k] for k in ("cost", "requests", "hit", "saved", "weekCost", "name", "share", "from")} == {
-        "cost": 45, "requests": 260, "hit": 0.9, "saved": 22.5, "weekCost": 200, "name": "Fable", "share": 5, "from": sub["cycleStart"]}
-    assert scoped["models"] == [["", "other", 77.5], ["Fable 5.1", "Fable 5.1", 15], ["Fable 5", "Fable 5", 5],
-                                ["claude-fable-6", "claude-fable-6", 2.5]]                  # Fabled 1 is among the others
+        "cost": 50, "requests": 300, "hit": 0.9, "saved": 25, "weekCost": 200, "name": "Fable", "share": 5, "from": sub["cycleStart"]}
+    assert scoped["models"] == [["", "other", 75], ["Fable 5.1", "Fable 5.1", 15], ["Fable 5", "Fable 5", 5],
+                                ["claude-fable-6", "claude-fable-6", 2.5]]                  # Fabled 1 counts: the fifth row
     late = sub["numbersLateCycle"]
     assert [late[k]["share"] for k in ("session", "weekly", "scoped")] == [100, 100, 5]
     assert {late[k]["from"] for k in ("session", "weekly", "scoped")} == {sub["lateCycleStart"]}
@@ -1780,8 +1781,35 @@ def test_each_sub_tab_counts_its_window_and_the_scoped_tab_its_models_rows(check
     assert block["open"] is False and block["cost"] is None and block["none"] == "No 5-hour block is open on this PC."
     assert fable["cost"] is None and fable["models"] == [] and fable["none"] == "No Fable requests on this PC in the 7-day window."
     assert sub["numbersOwn"]["own"] is True and sub["ownMeta"] == "this PC&#39;s own block · at list prices"
-    assert [m[2] for m in sub["match"]] == [True, True, True, True, True, True, False, False, False, False, False, False, False]
     assert sub["shares"] == ["0.0%", "2.4%", "10.0%", "10%", "26%", "100%", "--"]
+
+
+@ui_only
+def test_the_scoped_tab_counts_every_row_whose_name_or_id_holds_its_models_name(checks: dict[str, Any]) -> None:
+    """Chris's answer of 2026-12-24 on #126 (it widens his answer 7): a row counts for the scoped tab when its name or id has
+    the scope's name in it, whatever the case and the separators. Both are lower-cased, every run of spaces, hyphens,
+    underscores and full stops is one space, and then the row's text holds the scope's. The app counts Claude's models only,
+    so anything with Fable in its name is Fable, and the same for every other family. Held against every model of the price
+    list by its name and by its id, today's ids (claude-fable-5-2 is not in the price list yet), ids with a date or a
+    provider's prefix and suffix, the older ids that put the family after the version (claude-3-opus), each against each
+    family the price list names, in the usage API's case, in capitals and in lower case: a row counts for its own family and
+    no other. Then names written together (Fable5, claude-fable5), Fabled (Fable is in it), a longer scope (Opus 4 holds Opus
+    4.1; claude-opus-4-1-20250805 holds Opus 4.1 and opus-4.1), and the empty ones."""
+    sub = checks["subtabs"]
+    priced = json.loads((WEBUI.parent / "data" / "pricing.json").read_text(encoding="utf-8"))["models"]
+    family_of = {m["name"]: m["name"].split()[0] for m in priced} | {m["id"]: m["name"].split()[0] for m in priced}
+    family_of |= {"claude-fable-5-2": "Fable", "claude-opus-5-5": "Opus", "claude-sonnet-5-5": "Sonnet", "claude-haiku-5-5": "Haiku",
+                  "claude-opus-4-1-20250805": "Opus", "us.anthropic.claude-opus-4-1-20250805-v1:0": "Opus", "claude-opus-4-1@20250805": "Opus",
+                  "claude-3-opus": "Opus", "claude-3-7-sonnet": "Sonnet", "CLAUDE-HAIKU-4-5": "Haiku"}
+    families = sorted({m["name"].split()[0] for m in priced})
+    assert families == ["Fable", "Haiku", "Mythos", "Opus", "Sonnet"]
+    assert "claude-fable-5-2" not in {m["id"] for m in priced}
+    seen = {(key, model): got for key, model, got in sub["matchFamilies"]}
+    assert len(seen) == len(family_of) * len(families) * 3                       # every row, each family in three cases
+    for (key, model), got in seen.items():
+        assert got is (family_of[key] == model.capitalize()), (key, model)
+    assert [m[2] for m in sub["match"]] == [True, True, True, True, True, True, True, True, True, True, False, False, False,
+                                            False, False, False]
 
 
 @ui_only

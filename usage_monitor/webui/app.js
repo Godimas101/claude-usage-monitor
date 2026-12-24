@@ -3997,20 +3997,17 @@
     return out;
   }
 
-  /* Whether a model's row of the week counts for a scoped limit's model (Chris's answer 7 on #126): its name is the model's, or
-   * the model's and a space, then more (Fable 5.1 and Fable 5 for Fable; never Fabled). A model the pricing table does not know
-   * yet is keyed by its id (data/service.py's _by_model), which counts when one of its words is the model's (claude-fable-6), so
-   * a new Fable's requests and tokens are not left out (the plan's critic, M2). English's rules, as the names are English. */
+  /* Whether a model's row counts for a scoped limit's model (Chris's answer of 2026-12-24 on #126, which widened his answer 7):
+   * the row's name or id has the model's name in it, whatever the case and the separators. Both are lower-cased by English's
+   * rules (the names are English) and every run of spaces, hyphens, underscores and full stops is one space; the row counts
+   * when its text then holds the model's. The app counts Claude's models only, so anything with Fable in its name is Fable:
+   * Fable 5.1, claude-fable-5-2, us.anthropic.claude-fable-5-2-v1:0 and a name written together (Fable5) all count, and an id
+   * the price list does not know yet (data/service.py's _by_model keys it by its id) is not left out (the plan's critic, M2). */
   function scopeMatch(key, model) {
-    var name = FMT.lower(String(key || ""), "en");
-    var want = FMT.lower(String(model || ""), "en").trim();
-    if (!want || !name) {
-      return false;
-    }
-    if (name === want || name.indexOf(want + " ") === 0) {
-      return true;
-    }
-    return name.indexOf(" ") < 0 && name.split(/[-_.]/).indexOf(want) >= 0;
+    var words = function (text) { return FMT.lower(String(text || ""), "en").replace(/[\s_.-]+/g, " ").trim(); };
+    var name = words(key);
+    var want = words(model);
+    return !!want && !!name && name.indexOf(want) >= 0;
   }
 
   /* The cost of the billing cycle so far and when it began, as the cost card's ALL counts it (costNumbers: the cost report's
