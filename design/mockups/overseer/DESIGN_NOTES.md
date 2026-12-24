@@ -687,10 +687,10 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
   side; History's are the app's dev data. Both happen to say TODAY $32.01 and TOP $61.62, but the Overview's seven days are $226 and
   History's $280.28, and the 30-day columns differ.
 - **The opening plays on this case** (#81, option B as Chris approved it on 2026-12-23; the app's, not drawn in a figure here). Before
-  it, once the case is in (its keys drawn and its print's fonts loaded: until then the window shows the bare plate, as every look's
-  curtain does, so the case never fills in piece by piece), the curtain is the same case, dark: every screen's face in `bezel`, the
-  LINK lamp's lens out (`led_off`), the page and the readings undrawn. The opening goes up once the access screen's collar is in
-  too. Then the main screen powers on to the hack's dump on its own glass (its own fade and corners, #133, so nothing
+  it, once the case is in (its keys drawn with their pictures and its print's fonts loaded: until then the window shows the bare
+  plate, as every look's curtain does, so the case never fills in piece by piece), the curtain is the same case, dark: every
+  screen's face in `bezel`, the LINK lamp's lens out (`led_off`), the page and the readings undrawn. The opening goes up once
+  the access screen's collar is in too. Then the main screen powers on to the hack's dump on its own glass (its own fade and corners, #133, so nothing
   of it changes at the hand-over; the 1 px its collar laps onto the glass stays the collar's, and so does each covered small
   screen's; the page waits undrawn under it until the hand-over, since where the screen cuts the page at its edge the page
   lies on that px), and an access panel stands in DATA HEALTH's box: ACCESS CODE REQUIRED printed on the metal as

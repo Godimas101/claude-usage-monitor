@@ -11,8 +11,9 @@
  *
  * The opening is the terminal hack (the guide's 7.1, option B of #84 as Chris approved it): it plays on the dashboard's own
  * case, measured on the page laid out under the curtain, with no metal of its own, and goes up only once that case is in (the
- * colour keys, the fonts, the access screen's collar: caseIn() and collarIn()), so nothing on the metal changes while it
- * plays; the curtain shows the case dark only from then (#screen.ov-case-in). The dashboard's small screens are covered
+ * colour keys and every key's pictures, the fonts, the access screen's collar: caseIn(), keysIn() and collarIn()), so nothing
+ * on the metal changes while it plays; the curtain shows the case dark only from then (#screen.ov-case-in, once the keys with
+ * their pictures and the fonts are in). The dashboard's small screens are covered
  * dark and its LINK lamp's lens is out; the big screen stands in the main screen's place on the same glass and powers on to a
  * memory dump, three columns of addresses and symbol junk with eleven words hidden in it; the access panel stands in DATA
  * HEALTH's box (which waits under it, and the knob group where the panel reaches it): the prompt printed on the metal, a
@@ -269,14 +270,24 @@
   /* What the overlay waits for, past the sheet (#81's review): the case finished under the curtain, and the access screen's
    * collar decoded, so nothing on the metal changes once it is up. The colour keys come with the themes list, which app.js
    * asks for with the first state, as it asks for this script: a key coming in under a playing opening brought the knob's
-   * turn to it and its lit tick with it. The case's fonts are asked for once its sheet lays the page out (font-display:
-   * block): one that came in after the covers were placed moved LINK, its lamp and the gauges from under them. The collar's
-   * picture is the one part of the case no rule names before the overlay is built: asked for then, it showed a bare hole
-   * first. A page with no keys' row, no font set or no Image (a test's) waits for none of them. */
+   * turn to it and its lit tick with it. Their pictures (each key's ring, face and pressed face) were then asked for only once
+   * its button was drawn, and came a frame or more after it (#81's recheck): the curtain showed the keys as bare words for a
+   * frame, and with the pictures late the opening went up over bare keys whose faces then came in under it. The case's fonts
+   * are asked for once its sheet lays the page out (font-display: block): one that came in after the covers were placed moved
+   * LINK, its lamp and the gauges from under them. The collar's picture is the one part of the case no rule names before the
+   * overlay is built: asked for then, it showed a bare hole first. A page with no keys' row, no font set or no Image (a
+   * test's) waits for none of them. */
   var WAIT_MS = 600;
   var STEP_MS = 50;
   /* #screen's mark once the case is in: the curtain may show it (overseer.motion.css) */
   var CASE = "ov-case-in";
+  /* The keys whose pictures the sheet names on :root (--os-key-<key>-ring, --os-key-<key>, --os-key-<key>-pressed): REFRESH and
+   * the five colours (tests/test_motion.py holds the list to the sheet's names) */
+  var KEYS = ["refresh", "boy", "pip", "rocket", "hotrod", "tesla"];
+  var KEY_PICTURES = [];
+  KEYS.forEach(function (key) {
+    ["-ring", "", "-pressed"].forEach(function (end) { KEY_PICTURES.push("--os-key-" + key + end); });
+  });
 
   function cssVar(name) {
     try {
@@ -292,27 +303,52 @@
     return (!keys || !!(keys.children && keys.children.length)) && (!fonts || fonts.status !== "loading");
   }
 
-  var collar = null;                           // the collar's picture: null not asked for yet, false on its way, true in
-
-  function collarIn() {
-    if (collar === null) {
-      collar = true;
-      var url = /url\(\s*["']?([^"')]+)/.exec(cssVar("--os-access"));
-      if (url && typeof window.Image === "function") {
-        try {
-          var picture = new window.Image();
-          picture.src = url[1];
-          if (typeof picture.decode === "function") {
-            collar = false;
-            picture.decode().then(function () { collar = true; }, function () { collar = true; });   // a failed one holds nothing
+  /* The pictures these custom properties on :root name, each asked for once (at the first look with the sheet in) and decoded:
+   * the answer is true once every one of them is in. A picture that fails holds nothing, and a page with no Image, or a name
+   * the sheet does not set, waits for none. Each is kept while it loads. */
+  function pictures(names) {
+    var left = -1;                             // -1: not asked for yet; else how many are still on their way
+    var kept = [];
+    return function () {
+      if (left < 0) {
+        left = 0;
+        names.forEach(function (name) {
+          var url = /url\(\s*["']?([^"')]+)/.exec(cssVar(name));
+          var picture = null;
+          if (!url || typeof window.Image !== "function") {
+            return;
           }
-        } catch (e) {
-          collar = true;
-        }
+          try {
+            picture = new window.Image();
+            picture.src = url[1];
+          } catch (e) {
+            return;
+          }
+          if (typeof picture.decode !== "function") {
+            return;
+          }
+          kept.push(picture);
+          left += 1;
+          var settled = false;
+          var done = function () {
+            if (!settled) {
+              settled = true;
+              left -= 1;
+            }
+          };
+          try {
+            picture.decode().then(done, done);
+          } catch (e) {
+            done();
+          }
+        });
       }
-    }
-    return collar;
+      return left === 0;
+    };
   }
+
+  var collarIn = pictures(["--os-access"]);      // the access screen's collar
+  var keysIn = pictures(KEY_PICTURES);           // the keys' rings and faces
 
   /* The big screen's box in #screen, rim included, as the page is laid out (hidden) under the curtain; else the mockup grid's:
    * 18 px from the left, 84 from the top, the window's width less 36 and its height less 162. laidOut: a real layout. A box
@@ -807,15 +843,16 @@
     }
     /* The overlay goes up once the case is in, looked at every 50 ms and for 600 ms at most (then it plays with what is
      * there): overseer.css (a theme just switched to finds the page laid out by the last theme's sheet, and would measure the
-     * screens where that one put them), the keys and the fonts (caseIn), and the collar (collarIn, asked for as soon as the
-     * sheet names it). Each look lays the page out first (bigScreen measures it), so the fonts the page needs are asked for
-     * by then; a page with no layout waits for none of it. Once the case is in the curtain may show it (#screen.ov-case-in:
-     * the dark console); until then a first open keeps the shared curtain, which hides the page while it is still being
-     * filled in. The entrance waits with it (FX.boot.hold(): it parks as under the overlay, and a curtain that is up stays):
-     * the sheet coming in redraws the page and asks for its entrance, which would otherwise play before the overlay is up,
-     * and none would be left for the hand-over. A theme change, reduce motion or the sheet failing (#82's rescue puts
-     * Nostromo's in its place) ends the wait at once (bootAbort, or the next look): the curtain goes, and FX.boot.end() lets
-     * the entrance that waited play if it still may. */
+     * screens where that one put them), the keys and the fonts (caseIn), the keys' pictures (keysIn) and the collar
+     * (collarIn), both asked for as soon as the sheet names them. Each look lays the page out first (bigScreen measures it),
+     * so the fonts the page needs are asked for by then; a page with no layout waits for none of it. Once the keys with
+     * their pictures and the fonts are in, the curtain may show the case (#screen.ov-case-in: the dark console); until then
+     * a first open keeps the shared curtain, which hides the page while it is still being filled in. The entrance waits with
+     * it (FX.boot.hold(): it parks as under the overlay, and a curtain that is up stays): the sheet coming in redraws the
+     * page and asks for its entrance, which would otherwise play before the overlay is up, and none would be left for the
+     * hand-over. A theme change, reduce motion or the sheet failing (#82's rescue puts Nostromo's in its place) ends the wait
+     * at once (bootAbort, or the next look): the curtain goes, and FX.boot.end() lets the entrance that waited play if it
+     * still may. */
     var waited = 0;
     var timer = 0;
     var stopWait = function () {
@@ -837,11 +874,11 @@
       }
       var ready = !bigScreen(screen).laidOut;          // a page with no layout (a test's) draws nothing to wait for
       if (!ready && styled()) {
-        ready = collarIn();
-        if (caseIn()) {
+        var collared = collarIn();                     // both asked for at the first look with the sheet in
+        var faced = keysIn();
+        if (faced && caseIn()) {
           screen.classList.add(CASE);
-        } else {
-          ready = false;
+          ready = collared;
         }
       }
       if (!ready && waited < WAIT_MS) {
