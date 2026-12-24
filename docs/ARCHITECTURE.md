@@ -306,7 +306,9 @@ class UsageClient:
   window end by up to a second between fetches).
 - `parse_usage` prefers `limits[]`, attaches `weekly_scoped_shares` by `limit_index`, maps
   legacy `five_hour` / `seven_day` onto session / weekly (`locked_reason`, `*_dollars`), and
-  falls back to legacy windows when `limits[]` is absent. Null codename windows are ignored.
+  falls back to legacy windows when `limits[]` is absent. Null codename windows are ignored. A legacy
+  `seven_day_<x>` window is a `weekly_scoped` limit scoped to the model `x` ("Opus"), except `oauth_apps` and
+  `cowork`, which are ways in, not models: their scope is a surface's (`scope_surface`), and the label is the same.
 - Plans: `max` + `*_max_5x` → "Max 5x" $100; `*_max_20x` → "Max 20x" $200; `pro` → "Pro" $20;
   others → name from the type, price `None` (user can override in settings).
 

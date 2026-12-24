@@ -479,11 +479,12 @@ catalog key (`i18n._KEY`), which is what a build without its catalog files would
   shows its pages for a PC with no Claude Code activity. `fable` (#126) is `normal`'s page with a few Fable requests in the
   synthetic history's last week (Fable 5.1 and Fable 5, added after the year the others have, so every other scenario's history
   and the records made from it stay as they were) and the scoped limit at 4 %, so the Overview's FABLE sub-tab has numbers to
-  count. In `fable`, without `--db`, the fake state's session and week windows are what the synthetic history counts
-  (`SyntheticHistory.counted`: the data service's own `_window` over its session bounds and `windows.week`), so a sub-tab reads
-  the same figures as the cost report (the plan's critic, M8). The other scenarios keep their made-up windows, as the page's
-  records read them (the English layout record's views whose reports failed show the made-up week in the cost card's 7 DAYS
-  tile), so there 5H and 7D show made-up figures beside ALL's counted ones. A refresh (the Refresh button, *Check again*) moves the fake
+  count. In `fable`, without `--db`, the fake state's session, week and today windows are what the synthetic history counts
+  (`SyntheticHistory.counted`: the data service's own `_window` over its session bounds, `windows.week` and `windows.today`), so
+  a sub-tab reads the same figures as the cost report (the plan's critic, M8). The other scenarios keep their made-up windows,
+  as the page's records read them (the English layout record's views whose reports failed show the made-up week in the cost
+  card's 7 DAYS tile), so there 5H and 7D show made-up figures beside ALL's counted ones; their session and week end at the
+  limits' resets, as a live reading's do, so 5H and 7D name the limit's window there (#126's review). A refresh (the Refresh button, *Check again*) moves the fake
   state's `updated_at` by a millisecond, as a real cycle publishes a new one, so the page sees the cycle it asked for.
   The usage guard works in every scenario: its verdict is the real `agent/guard.py` on the fake
   limits and the dev settings, so arming it or changing a cap shows at once. The `guard` scenario
@@ -1614,8 +1615,14 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   (`subTabsStress()`: costStress's widest money figure in the hero and the money tiles, a share of 9.9 % or 100 %, 99,999
   requests; ALL read with the same figures), the cost card's fit checks for each tab (the plan's critic, M8); and in English
   once a look, Right from ALL not choosing 5H with
-  the focus kept on it through the repaint, a focused tab drawn as an unfocused one, or under forced colours the chosen
-  tab's ground an unchosen one's. What moves all the same is named in `SUBTAB_KNOWN`, and each entry fails the step where it
+  the focus kept on it through the repaint, a focused tab drawn as an unfocused one, under forced colours the chosen
+  tab's ground an unchosen one's or the chosen limit card edged as an unchosen one, or, with the focus on FABLE, a reading
+  without its limit leaving the focus anywhere but on the chosen tab, ALL. #126's review added, in every language and look:
+  the first paint at 1200 x 780 (5H saved, the first state held back: the head's or a card's move when it lands), and the
+  states the `fable` scenario at the records' moment never draws (`SUBTAB_STATES`: `normal`, whose week has no Fable request;
+  `stale`, whose 5H pace line must be drawn otherwise than the live one's in English; and `fable` early in a cycle, at
+  2026-12-03, where the week began before the cycle), at 1200 x 780 and 1060 x 640, each card's box on their tabs as on ALL and
+  nothing new past its room. What moves all the same is named in `SUBTAB_KNOWN`, and each entry fails the step where it
   names a view it did not move in.
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
@@ -2725,34 +2732,49 @@ default browser instead, and the exit code says so (below).
   2026-12-23). `overviewTabs()` decides the row: none before the first state, without a usage reply, with no limit, or while
   this PC has no Claude Code activity (`limitsOnly()`: every tab's cards would say so; the plan's critic, M1); 5H while the
   session limit is reported, 7D while the weekly one is, and the scoped tab only for a `weekly_scoped` limit with a
-  `scope_model` that is not the placeholder (`scopedTabLimit()`: a surface's scope, an unnamed one or a legacy window has no
-  model whose requests the page could count; M2). The row is `div.nm-subtabs.nm-seg[role=tablist]` of `button[role=tab]`s
+  `scope_model`, no `scope_surface`, that is not the placeholder (`scopedTabLimit()`: a surface's scope or an unnamed one has no
+  model whose requests the page could count; M2). A reply without `limits[]` names its `seven_day_<x>` windows by their key:
+  the parser takes `oauth_apps` and `cowork` for surfaces (`usage_api._legacy_window`, #126's review), so they have no tab, and
+  any other `x` (`opus`) for a model. The row is `div.nm-subtabs.nm-seg[role=tablist]` of `button[role=tab]`s
   with a roving `tabindex`, each `aria-controls` the grid, which is then `#ov-panel[role=tabpanel]`, labelled by the chosen
   tab (`reconcile` sets the grid's attributes, `gridAttrs`). Left and Right choose the tab before or after (round the ends),
   Home and End the first and last; Up and Down stay the page's (M6). The tab takes the focus before the page is drawn again,
-  so `replaceHtml` keeps it there (`data-fid`). The choice is `overviewScope` in `dashboard_prefs`; a tab that goes (its limit
-  no longer reported) shows ALL and keeps the choice. ALL draws the page as it always was. On 5H, 7D and the scoped tab the
+  so `replaceHtml` keeps it there (`data-fid`); a tab that goes while it has the focus hands it to the row's chosen tab
+  (`replaceHtml`, #126's review), never to the page's body. The choice is `overviewScope` in `dashboard_prefs`; a tab that
+  goes (its limit no longer reported) shows ALL and keeps the choice. ALL draws the page as it always was. On 5H, 7D and the scoped tab the
   limit card of that window carries `data-chosen`, and the cost, cache and model mix cards count the window from the state
   (`windows.session` and `windows.week`, with `by_model`; `scopeNumbers`): the scoped tab counts the week's rows whose model
   is the scope's (`scopeMatch`: the name, or the name and a space, then more; an unpriced id by its words, so `claude-fable-6`
-  counts and `Fabled` never does), and its model mix is those rows and the other models together, the largest first. The
+  counts and `Fabled` never does), and its model mix is those rows and the other models together, the largest first, at
+  most four rows as every model mix (`MIX_ROWS`). The
   cost card shows the window's share of the billing cycle so far in place of the plan's multiple (`scopeShare`: a window that
-  began before the cycle counts from the cycle's start, and the line says so: H2), with REQUESTS and AVG PER HOUR (5H), TODAY
-  and AVG PER DAY (7D), or REQUESTS and OF WEEK'S COST (the scoped tab); its chart half is the limit's pace line on 5H and the
+  began before the cycle counts from the cycle's start: H2), and when it did, a note under the share says so, "Counted from
+  {date}." (`overview.cost.counted_from`, one line, the date kept whole), where ALL's scale and its note stand, so the words
+  beside the share keep their two lines (#126's review); while the cycle's cost is on its way the share holds
+  its slot, and when its report failed with no month of the monitor's to stand in (a billing day is set) the share is "--"
+  and the line beside it the card's short failed line. The tiles are REQUESTS and AVG PER HOUR (5H), TODAY
+  and AVG PER DAY (7D: TODAY is today's part of the window, its own cost on the week's first day, whose reset came after local
+  midnight), or REQUESTS and OF WEEK'S COST (the scoped tab); its chart half is the limit's pace line on 5H and the
   scoped tab (the usage service's readings: `.nm-cost-r.is-usage`, which every look greys with the limits when the reading
   is old; M4), drawn at the daily chart's height (`.nm-daily.is-pace`), and the weekly window's days on 7D (the cost
-  report's `week_days`; M3). A window that has ended with its old reading counts this PC's own 5-hour block or last 7 days,
-  and the cost card's note says so. The cards keep their boxes when the choice moves: the cost card keeps ALL's left column,
-  hidden, in the cell its own column takes (`.nm-cost-room`), the model mix keeps ALL's number of rows (`.nm-mrow.nm-room`),
+  report's `week_days`; M3; the first column's tip says from what time of its day it counts). A window that has ended with
+  its old reading counts this PC's own 5-hour block or last 7 days, and the cost card's note says so (7D's and the scoped
+  tab's judged by the weekly limit, whose window the week is). The cards keep their boxes when the choice moves: the cost card
+  keeps ALL's left column, hidden, in the cell its own column takes (`.nm-cost-room`), the model mix keeps ALL's number of rows
+  (`.nm-mrow.nm-room`), also when the window has nothing to show (its line stands over ALL's rows: `.nm-mix.is-held`),
   the pace line is drawn at the daily chart's height, each card's note says the window in about the words ALL's says the
   cycle, and the sentence beside the heading is the page's own on every tab (a sentence of each tab's own moved every card in
   a language where it took another line). Each look draws the row as its own segments, on the title's line (Gates beside its
-  title in a grid; Dominion in its crown), so in English the head is no taller with it at any size. What still moves is named
+  title in a grid; Dominion in its crown, where a row that cannot stand beside the title goes whole onto a line of its own
+  under it; Republic's on the title's foot and Federation's on its line whatever the sentence takes beside them), so in
+  English the head is no taller with it at any size. Under forced colours the chosen tab is a Highlight plate and the chosen
+  limit card is edged in Highlight (`BASE_CSS`). What still moves is named
   in the subtabs step of `tests/browser/page_probe.js` (`SUBTAB_KNOWN`, each one checked to happen where it is named): outside
   English, a sentence that needs another line beside the row makes the head taller on ALL (in Nostromo, Spanish's and Turkish's
   two lines at 12 px make it shorter); and a title or note whose words on a tab are a little longer or shorter than ALL's
   (5H's "this session" against "this cycle") goes under its title on one tab and not on the other in a narrow card, which
-  moves the cards under it (in English at 1060 x 640 only, in five looks). At 720 x 480, one column, the cards may move
+  moves the cards under it (in English at 1060 x 640 only, in five looks). A head that is taller with the row is as much
+  taller when the first reading lands, before which the head has no row. At 720 x 480, one column, the cards may move
   between tabs (Chris, 2026-12-23).
 - **Ids, not words (#90, part 3).** `app.js` decides nothing from English text on the page, and since #101 neither does
   `gates.js`, which re-cases nothing. Every card carries `data-card="<key>"`: `card({key, ...})` writes it, every card

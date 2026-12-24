@@ -684,7 +684,8 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
   on 7D the weekly card alone.
   On 5H and FABLE the cost card's chart half is the limit's pace line (the usage service's readings), which goes grey with the limit
   cards when the sign-in has expired; the cost, cache and model mix the PC counted keep their colours. Under Windows' contrast themes
-  the chosen tab is a plate in the system's Highlight (every look's).
+  the chosen tab is a plate in the system's Highlight and the chosen limit card has a 2 px Highlight edge inside its strokes (every
+  look's).
 - **Severity:** a warning and a critical card (3.6). The header gauges show 78 and 93 %; only the 93 % gauge, critical, carries the
   faint trefoil (Chris, 2026-12-18). The LINK lamp lights in `alert`, the worst plate's colour, as every lamp does (3.7).
 - **The sign-in expired:** only what the usage service said goes grey, and there all of it does: the three limit cards, WHERE THE WEEK WENT,
