@@ -7,6 +7,7 @@ skip only a Windows font that is not installed here. Settings files are written 
 from __future__ import annotations
 
 import dataclasses
+import html
 import importlib
 import json
 import logging
@@ -123,26 +124,59 @@ def test_overseers_tables_keyed_by_colour_list_them_in_the_variants_order(shippe
 
 
 REPO = Path(__file__).resolve().parent.parent
-# the short words that join two names ("X and Y"); a note in brackets after a name, such as "(the default)", is part of its item
+# the short words that join two names ("X and Y", "X and then Y"); a note in brackets after a name, such as "(the default)", is
+# part of its item
 ORDER_JOINS = ("and", "or", "nor", "then", "to", "vs", "versus", "plus", "with", "before", "after")
+# an HTML tag: it opens with a letter or a slash, so "a < b" in code is no tag (see _as_shown)
+MARKUP_TAG = re.compile(r"</?[a-z][^<>]*>", re.IGNORECASE)
 
 
 def _names_in_the_retired_order(first: str, second: str) -> re.Pattern[str]:
     """The second colour's name, or its possessive, and then the first's, in any case: one right after the other as in a list (any
-    marks, spaces or line breaks between, or a short note in brackets after the name), or joined by a short word. Built from the
-    ids, so no file spells the pair to find it. Each way through is one run of marks, so a long run of them costs no more than
-    its length."""
+    marks, spaces or line breaks between, or a short note in brackets after the name), or joined by one or two short words. A
+    name may stand in an id, with the rest of the id after it (a figure's "-widget-stale3", up to eight parts) or before it (a
+    class's "v-", up to four), so a list of ids counts too. Built from the ids, so no file spells the pair to find it. Each way
+    through is one run of marks, and the rest of an id is taken whole or not at all, so a long run of marks, a long id or a
+    long chain of the name costs no more than its length."""
     marks = r"[^a-z0-9]*"
-    listed = rf"{marks}(?:\b(?:{'|'.join(ORDER_JOINS)})\b{marks})?"
-    noted = r"[^a-z0-9(]*\([^()\n]{0,40}\)[^a-z0-9]*"
-    return re.compile(rf"(?<![a-z0-9]){second}(?:['\u2019]s)?(?:{listed}|{noted}){first}(?![a-z0-9])", re.IGNORECASE)
+    joined = rf"(?:\b(?:{'|'.join(ORDER_JOINS)})\b{marks}){{0,2}}"
+    between = rf"(?:{marks}|[^a-z0-9(]*\([^()\n]{{0,40}}\)[^a-z0-9]*){joined}"
+    tail = r"(?:['\u2019]s|(?>(?:[-_][a-z0-9]+){1,8}))?"              # a possessive, or the rest of an id (atomic: all of it)
+    head = r"(?:(?<![a-z0-9])[a-z0-9]+[-_]){0,4}"                      # the start of an id, from the start of a word
+    return re.compile(rf"(?<![a-z0-9]){second}{tail}{between}{head}{first}(?![a-z0-9])", re.IGNORECASE)
+
+
+def _as_shown(text: str) -> str:
+    """The text as a page shows it: each HTML tag a space (with the line breaks it held, so the lines keep their numbers) and each
+    character reference the character, so two names with only tags or an &nbsp; between them stand side by side."""
+    return html.unescape(MARKUP_TAG.sub(lambda tag: " " + "\n" * tag.group(0).count("\n"), text))
+
+
+def _places_in_the_retired_order(root: Path, retired: re.Pattern[str]) -> tuple[int, list[str]]:
+    """Every text file git tracks in the repo at root, read as it is on disk and again as a page shows it (_as_shown): how many
+    were read, and each line where the pattern matches, as path:line: text."""
+    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8")
+    read, places = 0, {}
+    for path in [root / name for name in listed.split("\0") if name]:
+        data = path.read_bytes() if path.is_file() else b""
+        if not data or b"\0" in data:
+            continue                                                     # gone from the disk, or a picture or a font
+        read += 1
+        text = data.decode("utf-8", errors="replace")
+        for seen in (text, _as_shown(text)):
+            for match in retired.finditer(seen):
+                at = f"{path.relative_to(root).as_posix()}:{seen.count(chr(10), 0, match.start()) + 1}"
+                places.setdefault(at, f"{at}: {match.group(0)!r}")
+    return read, list(places.values())
 
 
 def test_every_tracked_text_file_puts_boy_before_pip(shipped: dict[str, themes.Theme]) -> None:
     """#132: Boy leads Overseer's colours. Wherever the two names stand together, Boy comes first: in the app, the docs, the
     design kit, captions, alt text, tests, code and comments. Side by side the other way they read as another product's
-    registered name (the name check, #84). Every text file git tracks is read as it is on disk, and none may name the two in that
-    order, in a list or joined by a short word. A file that needs to say the rule says it with Boy first."""
+    registered name (the name check, #84). Every text file git tracks is read as it is on disk and again as a page shows it, and
+    none may name the two in that order: in a list, of the names or of ids such as a figure's, or joined by a short word. A file
+    that needs to say the rule says it with Boy first."""
     first, second = OVERSEER_IDS[:2]
     names = {variant.id: variant.name for variant in shipped["overseer"].variants}
     lead, follow = names[first], names[second]
@@ -151,25 +185,28 @@ def test_every_tracked_text_file_puts_boy_before_pip(shipped: dict[str, themes.T
     found = [f"{follow}, {lead}", f"{follow} (the default), {lead}", f"`{second}` (default), `{first}`", f'"{second}", "{first}"',
              f"{follow.upper()}, {lead.upper()}", f"{follow} and {lead}", f"{follow}'s, {lead}'s", f"{follow}-{lead}", second + first,
              f'"{second}": "{follow}",\n      "{first}"', f"| {follow} | {lead} |", f"#{second}, #{first}", f"{second}=(11, 701), {first}",
-             f'("{second}", "{follow}"), ("{first}", "{lead}")', f"{follow} or {lead}", f"{follow}/{lead}", f"{second}_{first}"]
-    left = [f"{lead}, {follow}", f"{lead} (the default), {follow}", f"{second}-widget-stale3,{first}-widget-normal3",
-            f"{follow} install {lead}", f"{follow}s, {lead}", f"x{second}, {first}", f"{second}, {first}hood",
-            second + " ()" * 4000 + " x"]                                    # a long run of marks: no match, and soon
-    assert [text for text in found if not retired.search(text)] == [] and [text for text in left if retired.search(text)] == []
-    listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z"], capture_output=True, check=True,
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8")
-    files = [REPO / name for name in listed.split("\0") if name]
-    read, hits = 0, []
-    for path in files:
-        data = path.read_bytes() if path.is_file() else b""
-        if not data or b"\0" in data:
-            continue                                                         # gone from the disk, or a picture or a font
-        read += 1
-        text = data.decode("utf-8", errors="replace")
-        hits += [f"{path.relative_to(REPO).as_posix()}:{text.count(chr(10), 0, match.start()) + 1}: {match.group(0)!r}"
-                 for match in retired.finditer(text)]
+             f'("{second}", "{follow}"), ("{first}", "{lead}")', f"{follow} or {lead}", f"{follow}/{lead}", f"{second}_{first}",
+             f"{follow} (the default) and {lead}", f"{follow}, and then {lead}",
+             # ids with more to them, as in the theme board's and the kit's figure lists, and a page's classes
+             f"fig={second}-tray,{first}-tray", f"{second}-widget-stale3,{first}-widget-normal3", f".v-{second}, .v-{first}",
+             # only markup between, as in the frame's key rows and in final.html
+             f"{follow}&nbsp;{lead}", f"{follow}<br>{lead}", f"<b>{follow.upper()}</b><b>{lead.upper()}</b>",
+             f"{follow}&#x2019;s and {lead}&rsquo;s", f'<button data-accent="{second}"><span>{follow.upper()}</span></button>\n'
+             f'<button class="key on"\n  data-accent="{first}"><span>{lead.upper()}</span></button>']
+    left = [f"{lead}, {follow}", f"{lead} (the default), {follow}", f"{follow} install {lead}", f"{follow}s, {lead}",
+            f"x{second}, {first}", f"{second}, {first}hood", f"{first}-tray,{second}-tray", f"{second}-cow{first}",
+            f"{second}line-{first}", f"<b>{follow}</b> install <b>{lead}</b>", f"{second} < 3 and {first} > 2",
+            f'<button data-accent="{first}">{lead.upper()}</button><button data-accent="{second}">{follow.upper()}</button>',
+            # a long run of marks, a long id, a long chain of the name: no match, and soon
+            second + " ()" * 4000 + " x", second + "-x" * 4000 + " x", f"{second}-" * 4000 + " x"]
+
+    def caught(text: str) -> bool:
+        return bool(retired.search(text) or retired.search(_as_shown(text)))
+
+    assert [text for text in found if not caught(text)] == [] and [text for text in left if caught(text)] == []
+    read, places = _places_in_the_retired_order(REPO, retired)
     assert read > 300, read                                                  # the tree was read, not an empty list
-    assert hits == [], "Boy comes before Pip (#132):\n" + "\n".join(hits)
+    assert places == [], "Boy comes before Pip (#132):\n" + "\n".join(places)
 
 
 def test_the_default_variant_of_each_theme(shipped: dict[str, themes.Theme]) -> None:

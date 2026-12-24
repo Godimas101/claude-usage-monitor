@@ -1943,8 +1943,10 @@ without them.
 
 **Overseer (#75)** has five variants, one grey instrument case with screens in five colours: `boy` (the default), `pip`,
 `rocket`, `hotrod` and `tesla`, all dark. Boy leads (#132): wherever the two names stand together, Boy comes first (side by
-side the other way they read as another product's registered name, #84), and `tests/test_themes.py` holds every tracked text
-file to it. The case's greys are one set for all five (`extras.chrome`); each variant adds the
+side the other way they read as another product's registered name, #84). `tests/test_themes.py` reads every text file git
+tracks, as written and as a page shows it (each HTML tag a space, each character reference its character), and fails on the
+two the other way round in a list, of the names or of ids such as a figure's, or joined by a short word. The case's greys are
+one set for all five (`extras.chrome`); each variant adds the
 ink on a lit plate and its screen's three tones (`extras.variant_tokens`: `plate_ink`, `screen_plateau`, `screen_edge`,
 `screen_hi`, explained in `extras.token_meaning`). Its faces are Azeret Mono for numbers and IBM Plex Sans Condensed for
 words (#76), both bundled; Plex's files ship as they came (Reserved Font Name "Plex"), and Azeret Mono is one variable file
