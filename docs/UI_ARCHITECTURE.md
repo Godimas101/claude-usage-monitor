@@ -1942,7 +1942,9 @@ the waiting ones with no sign-in too. `tests/test_webui.py` ("Starbase's hooks")
 without them.
 
 **Overseer (#75)** has five variants, one grey instrument case with screens in five colours: `boy` (the default), `pip`,
-`rocket`, `hotrod` and `tesla`, all dark. The case's greys are one set for all five (`extras.chrome`); each variant adds the
+`rocket`, `hotrod` and `tesla`, all dark. Boy leads (#132): wherever the two names stand together, Boy comes first (side by
+side the other way they read as another product's registered name, #84), and `tests/test_themes.py` holds every tracked text
+file to it. The case's greys are one set for all five (`extras.chrome`); each variant adds the
 ink on a lit plate and its screen's three tones (`extras.variant_tokens`: `plate_ink`, `screen_plateau`, `screen_edge`,
 `screen_hi`, explained in `extras.token_meaning`). Its faces are Azeret Mono for numbers and IBM Plex Sans Condensed for
 words (#76), both bundled; Plex's files ship as they came (Reserved Font Name "Plex"), and Azeret Mono is one variable file

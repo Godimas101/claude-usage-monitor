@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import shutil
+import subprocess
 import sys
 import types
 from collections.abc import Callable, Iterator
@@ -119,6 +120,56 @@ def test_overseers_tables_keyed_by_colour_list_them_in_the_variants_order(shippe
         assert tuple(extras[table]) == OVERSEER_IDS, table
     raw = _raw("overseer")
     assert [v["id"] for v in raw["variants"] if v["default"]] == [OVERSEER_IDS[0]] == [raw["variants"][0]["id"]]
+
+
+REPO = Path(__file__).resolve().parent.parent
+# the short words that join two names ("X and Y"); a note in brackets after a name, such as "(the default)", is part of its item
+ORDER_JOINS = ("and", "or", "nor", "then", "to", "vs", "versus", "plus", "with", "before", "after")
+
+
+def _names_in_the_retired_order(first: str, second: str) -> re.Pattern[str]:
+    """The second colour's name, or its possessive, and then the first's, in any case: one right after the other as in a list (any
+    marks, spaces or line breaks between, or a short note in brackets after the name), or joined by a short word. Built from the
+    ids, so no file spells the pair to find it. Each way through is one run of marks, so a long run of them costs no more than
+    its length."""
+    marks = r"[^a-z0-9]*"
+    listed = rf"{marks}(?:\b(?:{'|'.join(ORDER_JOINS)})\b{marks})?"
+    noted = r"[^a-z0-9(]*\([^()\n]{0,40}\)[^a-z0-9]*"
+    return re.compile(rf"(?<![a-z0-9]){second}(?:['\u2019]s)?(?:{listed}|{noted}){first}(?![a-z0-9])", re.IGNORECASE)
+
+
+def test_every_tracked_text_file_puts_boy_before_pip(shipped: dict[str, themes.Theme]) -> None:
+    """#132: Boy leads Overseer's colours. Wherever the two names stand together, Boy comes first: in the app, the docs, the
+    design kit, captions, alt text, tests, code and comments. Side by side the other way they read as another product's
+    registered name (the name check, #84). Every text file git tracks is read as it is on disk, and none may name the two in that
+    order, in a list or joined by a short word. A file that needs to say the rule says it with Boy first."""
+    first, second = OVERSEER_IDS[:2]
+    names = {variant.id: variant.name for variant in shipped["overseer"].variants}
+    lead, follow = names[first], names[second]
+    retired = _names_in_the_retired_order(first, second)
+    # what it finds, and what it leaves, made from the names here so that this file holds neither order of the pair
+    found = [f"{follow}, {lead}", f"{follow} (the default), {lead}", f"`{second}` (default), `{first}`", f'"{second}", "{first}"',
+             f"{follow.upper()}, {lead.upper()}", f"{follow} and {lead}", f"{follow}'s, {lead}'s", f"{follow}-{lead}", second + first,
+             f'"{second}": "{follow}",\n      "{first}"', f"| {follow} | {lead} |", f"#{second}, #{first}", f"{second}=(11, 701), {first}",
+             f'("{second}", "{follow}"), ("{first}", "{lead}")', f"{follow} or {lead}", f"{follow}/{lead}", f"{second}_{first}"]
+    left = [f"{lead}, {follow}", f"{lead} (the default), {follow}", f"{second}-widget-stale3,{first}-widget-normal3",
+            f"{follow} install {lead}", f"{follow}s, {lead}", f"x{second}, {first}", f"{second}, {first}hood",
+            second + " ()" * 4000 + " x"]                                    # a long run of marks: no match, and soon
+    assert [text for text in found if not retired.search(text)] == [] and [text for text in left if retired.search(text)] == []
+    listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z"], capture_output=True, check=True,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8")
+    files = [REPO / name for name in listed.split("\0") if name]
+    read, hits = 0, []
+    for path in files:
+        data = path.read_bytes() if path.is_file() else b""
+        if not data or b"\0" in data:
+            continue                                                         # gone from the disk, or a picture or a font
+        read += 1
+        text = data.decode("utf-8", errors="replace")
+        hits += [f"{path.relative_to(REPO).as_posix()}:{text.count(chr(10), 0, match.start()) + 1}: {match.group(0)!r}"
+                 for match in retired.finditer(text)]
+    assert read > 300, read                                                  # the tree was read, not an empty list
+    assert hits == [], "Boy comes before Pip (#132):\n" + "\n".join(hits)
 
 
 def test_the_default_variant_of_each_theme(shipped: dict[str, themes.Theme]) -> None:
