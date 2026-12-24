@@ -1360,54 +1360,91 @@ def test_the_overseer_curtain_is_the_dark_console_and_a_failed_sheet_keeps_the_s
     assert re.search(r"--ov-curtain: visible;", read("themes/overseer.css"))
 
 
-# The knob group and the panel: the panel's last lamp ends 622 px into the page (22 + 600); the knob group (.nm-phos) starts
-# 553 px before the page's right end (its 534 px, 3 px into the main screen's rim, and the case's 19 px side), so the last lamp's
-# ring meets the knob's at 1175 px. The knob group waits 8 px further (Chris, 2026-12-24), the try lamps' ring spacing: their
-# 2 px gap and the 3 px each ring's picture leaves clear either side. The test below works it out from the sheets and the
-# lamp's picture.
+# The knob group and the panel (Chris, 2026-12-24): the knob group waits under the panel wherever the knob's ring would stand
+# nearer the fourth try lamp's ring than the try lamps' rings stand to each other: 8 px of metal between two lamps' rings, on the
+# lamps' middle row, as the page draws them. The panel's last lamp ends 622 px into the page (22 + 600); the knob group
+# (.nm-phos) starts 553 px before the page's right end (its 534 px, 3 px into the main screen's rim, and the case's 19 px side);
+# the knob's ring, drawn by its ::before, reaches 3 px before that box on that row, and the lamp's ring leaves 3 px of its box
+# clear, so the rings meet at 1175 px and stand 8 px apart at 1183. The test below works it out from the sheets and both pictures.
 KNOB_REACH = 1183
 
 
-def lamp_ring_clear(lamp_px: float) -> tuple[float, float]:
-    """The px of a lamp's box (lamp_px wide, .os-lamp's) its ring's picture leaves clear at the left and at the right, on its
-    middle row: up to and after the ring's half-opaque edge (alpha 128 of 255). The picture is drawn at 200%."""
+def drawn_ring(name: str, size: tuple[float, float], row: int) -> list[int]:
+    """The px of a box of size px (its columns from 0 at its left) that the opaque part of a picture of the case
+    (parts/<name>.webp, drawn into the box at 200%) covers on the box's row `row` (from 0 at its top), as the page draws it: each
+    px shows the mean of the picture's 2 x 2 px under it, and is the picture's where that mean alpha is at least half (128 of
+    255). The box stands on whole px, as Chromium snaps it."""
     from PIL import Image
-    with Image.open(WEBUI / "themes" / "overseer" / "parts" / "lamp.webp") as picture:
-        rgba = picture.convert("RGBA")
-    width, height = rgba.size
-    ring = [x for x in range(width) if rgba.getpixel((x, height // 2))[3] >= 128]
-    scale = lamp_px / width
-    return ring[0] * scale, (width - 1 - ring[-1]) * scale
+    with Image.open(WEBUI / "themes" / "overseer" / "parts" / f"{name}.webp") as picture:
+        alpha = picture.convert("RGBA").getchannel("A")
+    assert alpha.size == (2 * size[0], 2 * size[1]), (name, alpha.size, size)
+    return [x for x in range(int(size[0]))
+            if sum(alpha.getpixel((2 * x + i, 2 * row + j)) for i in (0, 1) for j in (0, 1)) >= 4 * 128]
+
+
+def calc_px(value: str) -> float:
+    """A length as the sheet resolves it, in px: "24px", or one sum or difference of two ("calc(22px - 80px)")."""
+    found = re.fullmatch(r"calc\(\s*(-?[\d.]+)px\s*([-+])\s*(-?[\d.]+)px\s*\)", value)
+    if found:
+        return float(found[1]) + (1 if found[2] == "+" else -1) * float(found[3])
+    assert value.endswith("px"), value
+    return float(value[:-2])
 
 
 def test_the_knob_group_waits_under_the_access_panel_wherever_the_panel_would_stand_too_near_it() -> None:
-    """#81 (round 3's A; the critic's fix, 2026-12-23; Chris's answer of 2026-12-24): while the opening plays (#screen.ov-wait)
-    DATA HEALTH waits under the access panel at every width, and the knob, ACCENT and the colour keys (.nm-phos) wait too wherever
-    the panel would stand too near them: a page narrower than 1183 px, not only at 1000 px or less, where DATA HEALTH is not
-    shown. The panel ends 622 px in and the knob group starts 553 px before the right end, so the fourth lamp's ring meets the
-    knob's at 1175 px; Chris chose to let the knob group wait 8 px further, the try lamps' own ring spacing (their 2 px gap and
-    the 3 px each ring's picture leaves clear either side), so the knob's ring never stands nearer the fourth lamp's than the
-    lamps' rings stand to each other. The curtain holds the same rule at the same widths, by the same query, so the opening's
-    first frame never takes the knob group away (before #81's critic, the curtain showed it from 1001 to 1174 px and the first
-    frame hid it). The numbers are the sheets': the panel's widths (the motion sheet), the knob group's width and place
-    (overseer.css's .nm-phos), the case's side, and the lamp's ring picture. Out of the opening (no ov-wait, no curtain) nothing
-    waits."""
+    """#81 (round 3's A; the critic's fix, 2026-12-23; Chris's answer of 2026-12-24; its review): while the opening plays
+    (#screen.ov-wait) DATA HEALTH waits under the access panel at every width, and the knob, ACCENT and the colour keys (.nm-phos)
+    wait too wherever the panel would stand too near them: a page narrower than 1183 px, not only at 1000 px or less, where DATA
+    HEALTH is not shown. Chris chose that the knob's ring never stand nearer the fourth try lamp's ring than the try lamps' rings
+    stand to each other. Measured as the page draws them, on the lamps' middle row (the panel stands in DATA HEALTH's box, TRIES
+    over the lamps, the two centred in it; .nm-phos stands at the same top): the px of metal between two lamps' rings (their 2 px
+    gap and what each ring's picture leaves clear of its box) and between the fourth lamp's ring and the knob's (drawn by
+    .nm-phos's ::before, its picture placed by the box's --os-knob-x and --os-knob-y and the knob's layer of its background).
+    The knob group may show from the first width where the second is at least the first: 1183 px, with 7 px at 1182 and 9 at
+    1184 (the review's browser films: 8 and 9 px of metal at 1183 and 1184, and the lamps' 8). So a change to either picture,
+    to the knob's place or to the panel's widths moves the reach, and fails here until the query follows. (The first version read
+    the lamp's picture alone and took the knob group's box for the knob's ring.) The curtain holds the same rule at the same
+    widths, by the same query, so the opening's first frame never takes the knob group away (before #81's critic, the curtain
+    showed it from 1001 to 1174 px and the first frame hid it). Out of the opening (no ov-wait, no curtain) nothing waits."""
     tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
     css = overseer_page_css()
     sheet = css_cascade.Sheet(css, tokens, 1184, 741)
     part = ov_hack()
-    px = lambda name, prop: float(sheet.value(part[name][0], prop, part[name][1])[:-2])        # noqa: E731
-    lamp = px("lamp", "width")
+    px = lambda name, prop: calc_px(sheet.value(part[name][0], prop, part[name][1]))        # noqa: E731
+    lamp, lamp_h, gap = px("lamp", "width"), px("lamp", "height"), px("lamps", "gap")
     panel = px("prompt", "width") + float(sheet.value(part["prompt"][0], "margin").split()[1][:-2]) + px("small rim", "width") + \
-        px("tries", "margin-left") + 4 * lamp + 3 * px("lamps", "gap")
+        px("tries", "margin-left") + 4 * lamp + 3 * gap
     side = float(sheet.value(ov_dashboard(), "padding").split()[1][:-2]) + \
         float(sheet.value(ov_dashboard("div.nm-app"), "border-width")[:-2])     # the case's side and the rim: the panel's left
     phos = ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-phos")
-    knob = side + float(sheet.value(phos, "right")[:-2]) + float(sheet.value(phos, "width")[:-2])    # its left, from the right end
-    left, right = lamp_ring_clear(lamp)
-    spacing = right + px("lamps", "gap") + left                   # between two lamps' rings
-    assert (side, panel, knob) == (22, 600, 553) and (left, right, spacing) == (3, 3, 8)
-    assert side + panel + knob + spacing == KNOB_REACH
+    health = ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-health")
+    knob = side + calc_px(sheet.value(phos, "right")) + calc_px(sheet.value(phos, "width"))    # its box's left, from the right end
+    # the lamps' middle row, in the panel's box (DATA HEALTH's, whose top .nm-phos shares): TRIES (its type's line) and its gap,
+    # then the lamps, the two centred in the box's height
+    assert sheet.value(health, "top") == sheet.value(phos, "top") and sheet.value(part["band"][0], "align-items") == "center"
+    assert sheet.value(part["tries"][0], "flex-direction") == "column"
+    label = re.search(r"([\d.]+)px/([\d.]+)", sheet.value(part["tries label"][0], "font"))
+    label_h = float(label[1]) * float(label[2])
+    label_gap = calc_px(sheet.value(part["tries label"][0], "margin").split()[2])
+    lamp_top = (calc_px(sheet.value(health, "height")) - (label_h + label_gap + lamp_h)) / 2 + label_h + label_gap
+    middle = round(lamp_top + lamp_h / 2)
+    ring = drawn_ring("lamp", (lamp, lamp_h), middle - round(lamp_top))
+    left, right = ring[0], lamp - 1 - ring[-1]                     # the lamp's box clear of its ring, either side
+    spacing = right + gap + left                                   # the metal between two lamps' rings
+    # the knob: its picture's box in .nm-phos's (the ::before's place, and the knob's layer of its background)
+    layer = re.search(r'url\("[^"]*/knob\.webp"\) (-?[\d.]+)px (-?[\d.]+)(?:px)? / ([\d.]+)px ([\d.]+)px',
+                      sheet.value(phos, "background", "::before"))
+    knob_x = calc_px(sheet.value(phos, "left", "::before")) + float(layer[1])
+    knob_y = calc_px(sheet.value(phos, "top", "::before")) + float(layer[2])
+    knob_ring = drawn_ring("knob", (float(layer[3]), float(layer[4])), middle - round(knob_y))
+    first = knob_x + knob_ring[0]                                  # the knob's ring's first px, from .nm-phos's left
+    # the metal on that row between the fourth lamp's ring (its last px: side + panel - 1 - right) and the knob's, in a page this wide
+    metal = lambda width: (width - knob + first) - (side + panel - 1 - right) - 1        # noqa: E731
+    assert (side, panel, knob) == (22, 600, 553), (side, panel, knob)
+    assert (round(lamp_top, 2), middle, middle - round(lamp_top)) == (25.05, 37, 12) and (left, right, spacing) == (3, 3, 8)
+    assert (knob_x, knob_y, knob_ring[0], first) == (-10, -2, 7, -3), (knob_x, knob_y, knob_ring[:1], first)
+    assert (metal(1182), metal(KNOB_REACH), metal(1184)) == (7, 8, 9)
+    assert next(width for width in range(1000, 1400) if metal(width) >= spacing) == KNOB_REACH
     queries = {r.ancestors for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".nm-phos" in r.header}
     assert queries == {(f"@media (max-width: {KNOB_REACH - 1}.98px)",)}, queries
     phos_rules = [r.header for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".nm-phos" in r.header]
