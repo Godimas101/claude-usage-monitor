@@ -50,9 +50,10 @@
 //   - the opening did not play, or the page raised an error;
 //   - the overlay went in before the colour keys were drawn (#variants' buttons, the chosen one pressed), while a font was
 //     loading (document.fonts.status), or before the collar's picture had come (its resource timing);
-//   - a picture of the case (parts/) or a font that the page asked for before the overlay went in came after it (their resource
-//     timing), or one the page asked for was still on its way when the run ended: so the case's pictures and print are all in
-//     for the opening's first painted frame;
+//   - a picture of the case (parts/), the screens' grain (noise-grain.png, which overseer.css names on :root as --ov-grain) or a
+//     font that the page asked for before the overlay went in came after it (their resource timing), or one the page asked for
+//     was still on its way when the run ended: so the case's pictures, the screens' grain and the print are all in for the
+//     opening's first painted frame;
 //   - (late, faces, parts, open) the curtain showed the case (.nm-content drawn under html[data-fx-boot]) before its keys, its
 //     fonts, its header's gauges and every picture of the case the sheet names on :root but the collar (their resource timing,
 //     read in each frame: #81's second recheck) were in;
@@ -100,9 +101,10 @@ const AT = 2100;                         // ms into the opening: its last frame 
 const SLACK = 0.5;                       // px a cover, the big screen or the panel may be off
 const MARK = 8;                          // px: the frames' mark in the window's top left corner
 const RIM = 1.5;                         // px each side of the arc of the case's rounded corners left out of the screencast's case
-const ASKED = /\/static\/(themes\/overseer\/parts\/|fonts\/)/;     // the case's pictures and the fonts
+const ASKED = /\/static\/(themes\/overseer\/parts\/|themes\/overseer\/noise-grain\.png|fonts\/)/;   // the case's pictures, the grain, the fonts
 // Every picture of the case the sheet names on :root (the block build_css.py writes) but the access screen's collar, which no
-// rule shows before the overlay: the curtain may show the case only once all of them are in
+// rule shows before the overlay: the curtain may show the case only once all of them are in (the screens' grain, --ov-grain, is
+// not among them: the curtain keeps every screen dark, so only the overlay waits for it, as for the collar)
 const CASE_PICTURES = (() => {
   const sheet = fs.readFileSync(path.join(REPO, 'usage_monitor', 'webui', 'themes', 'overseer.css'), 'utf8');
   const named = [...sheet.matchAll(/--os-[\w-]+: url\("\/static\/(themes\/overseer\/parts\/[\w-]+\.webp)"\);/g)].map((m) => m[1]);

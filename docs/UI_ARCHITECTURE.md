@@ -2964,8 +2964,10 @@ recheck: asked for only once the themes list drew the buttons, they came a frame
 the keys as bare words for a frame), every other picture of the case named there is too (`partsIn()`: the plate, its edges
 and screws, the screens' collars, the knob, the lamp and the wear, asked for at the same look; #81's second recheck: they
 were trusted to come first, as the sheet asks for them as soon as it applies, and with them slow the opening went up over a
-bare window and the whole case filled in under it; the curtain then shows the case, `ov-case-in`) and the collar's picture
-is decoded (`collarIn()`), the entrance parked meanwhile and the curtain kept up past the 600 ms (`FX.boot.hold(600)`); a
+bare window and the whole case filled in under it; the curtain then shows the case, `ov-case-in`), and the collar's picture
+and the screens' grain (`--ov-grain`, which the sheet names on `:root` as it names the case's pictures; the curtain keeps every
+screen dark, so only the overlay waits for it) are decoded (`collarIn()`, `grainIn()`), the entrance parked meanwhile and the
+curtain kept up past the 600 ms (`FX.boot.hold(600)`); a
 page with no layout waits for none of it. The
 dashboard's small screens are covered dark (`.ov-c-scr`, 4 px inside each element's box, inside the 1 px each collar's
 picture laps onto its glass, which stays the collar's: the header's gauges, LINK, DATA AGE and, from the hand-over, the DATA
@@ -3008,9 +3010,9 @@ pytest; `--port`, `--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--ou
 page's own clock, which the tests and the frame captures do not: a first open with the themes list, every font and the
 collar each answered 250 ms late, one with the keys' pictures answered 150 ms late, one with the rest of the case's
 pictures answered 250 ms late, one with nothing held back, and a switch from Nostromo on Settings. It fails an overlay that
-goes in before the keys are drawn, while a font loads or before the collar has come; a picture of the case or a font asked
-for before the overlay that comes after it (their resource timing), so whatever the opening's first painted frame shows of
-them is all there; a curtain that shows the case before it is in (its keys, its fonts, its gauges, and in each frame every
+goes in before the keys are drawn, while a font loads or before the collar has come; a picture of the case, the screens' grain
+or a font asked for before the overlay that comes after it (their resource timing), so whatever the opening's first painted
+frame shows of them is all there; a curtain that shows the case before it is in (its keys, its fonts, its gauges, and in each frame every
 picture of the case but the collar, by their resource timing: #81's second recheck found the probe blind to keys shown bare
 under the curtain); a pixel of the case that changes while it plays; and a cover, the big screen or the panel more than
 0.5 px off its place at 2.10 s. It films the opening twice, as no one film has every frame at full size: a CDP screencast at

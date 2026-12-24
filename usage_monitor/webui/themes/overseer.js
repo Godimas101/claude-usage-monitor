@@ -11,22 +11,22 @@
  *
  * The opening is the terminal hack (the guide's 7.1, option B of #84 as Chris approved it): it plays on the dashboard's own
  * case, measured on the page laid out under the curtain, with no metal of its own, and goes up only once that case is in (the
- * colour keys, every picture of the case, the fonts, the access screen's collar: caseIn(), keysIn(), partsIn() and collarIn()),
- * so nothing on the metal changes while it plays; the curtain shows the case dark only from then (#screen.ov-case-in, once the
- * keys, the case's pictures and the fonts are in). The dashboard's small screens are covered
- * dark and its LINK lamp's lens is out; the big screen stands in the main screen's place on the same glass and powers on to a
- * memory dump, three columns of addresses and symbol junk with eleven words hidden in it; the access panel stands in DATA
- * HEALTH's box (which waits under it, and the knob group where the panel reaches it): the prompt printed on the metal, a
- * small screen in a collar of the case's, and four lamps with TRIES printed above them. Three guesses at the access code are
- * typed in turn on the small screen; each miss logs one line with how many letters are in the right place (inPlace(), worked
- * out here, never stored) and puts out a lamp, and the third guess is the code: CODE ACCEPTED. At the hand-over the panel
- * gives DATA HEALTH back in one step, and the dashboard's screens and lamp come on as the page enters. About 2.5 s, no flash,
- * no sound, the same in all five colours. The dump is the same every run (a seeded hash, no Math.random) and nothing reflows:
- * every line and row is laid out at the start and shown in place. It plays once per browser session (ov-boot-session), never
- * under reduced motion or with Nostromo's sheet standing in for overseer.css (#82's rescue); a click, Esc, Enter or Space
- * skips to the hand-over, and a resize ends it at once (a font that comes in late places its covers again). Its words are
- * the catalog's (window.USAGE_MONITOR_WORDS, which app.js sets before it adds this file), stored in capitals and never cased
- * here; a language's word list that breaks the puzzle's rules gives way to English's, marked lang="en".
+ * colour keys, every picture of the case, the fonts, the access screen's collar and the screens' grain: caseIn(), keysIn(),
+ * partsIn(), collarIn() and grainIn()), so nothing on the metal or the glass changes while it plays; the curtain shows the case
+ * dark only from then (#screen.ov-case-in, once the keys, the case's pictures and the fonts are in). The dashboard's small
+ * screens are covered dark and its LINK lamp's lens is out; the big screen stands in the main screen's place on the same glass
+ * and powers on to a memory dump, three columns of addresses and symbol junk with eleven words hidden in it; the access panel
+ * stands in DATA HEALTH's box (which waits under it, and the knob group where the panel reaches it): the prompt printed on the
+ * metal, a small screen in a collar of the case's, and four lamps with TRIES printed above them. Three guesses at the access
+ * code are typed in turn on the small screen; each miss logs one line with how many letters are in the right place (inPlace(),
+ * worked out here, never stored) and puts out a lamp, and the third guess is the code: CODE ACCEPTED. At the hand-over the
+ * panel gives DATA HEALTH back in one step, and the dashboard's screens and lamp come on as the page enters. About 2.5 s, no
+ * flash, no sound, the same in all five colours. The dump is the same every run (a seeded hash, no Math.random) and nothing
+ * reflows: every line and row is laid out at the start and shown in place. It plays once per browser session (ov-boot-session),
+ * never under reduced motion or with Nostromo's sheet standing in for overseer.css (#82's rescue); a click, Esc, Enter or Space
+ * skips to the hand-over, and a resize ends it at once (a font that comes in late places its covers again). Its words are the
+ * catalog's (window.USAGE_MONITOR_WORDS, which app.js sets before it adds this file), stored in capitals and never cased here;
+ * a language's word list that breaks the puzzle's rules gives way to English's, marked lang="en".
  *
  * Without motion.js it registers start alone, the page is complete and still, and no opening plays.
  */
@@ -268,17 +268,20 @@
   }
 
   /* What the overlay waits for, past the sheet (#81's review): the case finished under the curtain, and the access screen's
-   * collar decoded, so nothing on the metal changes once it is up. The colour keys come with the themes list, which app.js
-   * asks for with the first state, as it asks for this script: a key coming in under a playing opening brought the knob's
-   * turn to it and its lit tick with it. Their pictures (each key's ring, face and pressed face) were then asked for only once
-   * its button was drawn, and came a frame or more after it (#81's recheck): the curtain showed the keys as bare words for a
-   * frame, and with the pictures late the opening went up over bare keys whose faces then came in under it. The rest of the
-   * case's pictures (the plate, its edges and screws, the screens' collars, the knob, the lamp, the wear) were trusted to come
-   * first, as the sheet asks for them as soon as it applies (#81's second recheck): with them slow, the opening went up over a
-   * bare window and the whole case filled in under it. The case's fonts are asked for once its sheet lays the page out
-   * (font-display: block): one that came in after the covers were placed moved LINK, its lamp and the gauges from under them.
-   * The collar's picture is the one part of the case no rule names before the overlay is built: asked for then, it showed a
-   * bare hole first. A page with no keys' row, no font set or no Image (a test's) waits for none of them. */
+   * collar and the screens' grain decoded, so nothing on the metal or the glass changes once it is up. The colour keys come
+   * with the themes list, which app.js asks for with the first state, as it asks for this script: a key coming in under a
+   * playing opening brought the knob's turn to it and its lit tick with it. Their pictures (each key's ring, face and pressed
+   * face) were then asked for only once its button was drawn, and came a frame or more after it (#81's recheck): the curtain
+   * showed the keys as bare words for a frame, and with the pictures late the opening went up over bare keys whose faces then
+   * came in under it. The rest of the case's pictures (the plate, its edges and screws, the screens' collars, the knob, the
+   * lamp, the wear) were trusted to come first, as the sheet asks for them as soon as it applies (#81's second recheck): with
+   * them slow, the opening went up over a bare window and the whole case filled in under it. The case's fonts are asked for
+   * once its sheet lays the page out (font-display: block): one that came in after the covers were placed moved LINK, its lamp
+   * and the gauges from under them. The collar's picture is the one part of the case no rule names before the overlay is built:
+   * asked for then, it showed a bare hole first. The screens' grain (--ov-grain, the tile every screen's glass is drawn with)
+   * is waited for as the collar is, before the overlay but not before the curtain's case, which keeps every screen dark:
+   * nothing held it, and with every file slow it was the one picture that could still come in under a playing opening, on the
+   * big screen and the access screen. A page with no keys' row, no font set or no Image (a test's) waits for none of them. */
   var WAIT_MS = 600;
   var STEP_MS = 50;
   /* #screen's mark once the case is in: the curtain may show it (overseer.motion.css) */
@@ -367,6 +370,7 @@
   }
 
   var collarIn = pictures(["--os-access"]);      // the access screen's collar
+  var grainIn = pictures(["--ov-grain"]);        // the screens' grain
   var keysIn = pictures(KEY_PICTURES);           // the keys' rings and faces
   var partsIn = pictures(PART_PICTURES);         // the rest of the case
 
@@ -864,18 +868,17 @@
     /* The overlay goes up once the case is in, looked at every 50 ms and for 600 ms at most (then it plays with what is
      * there): overseer.css (a theme just switched to finds the page laid out by the last theme's sheet, and would measure the
      * screens where that one put them), the keys and the fonts (caseIn), the keys' pictures (keysIn), the rest of the case's
-     * (partsIn) and the collar (collarIn), all asked for as soon as the sheet names them. Each look lays the page out first
-     * (bigScreen measures it), so the fonts the page needs are asked for by then; a page with no layout waits for none of it.
-     * Once the keys, every picture of the case but the collar and the fonts are in, the curtain may show the case
-     * (#screen.ov-case-in: the dark console); until then
-     * a first open keeps the shared curtain, which hides the page while it is still being filled in. The entrance waits with
-     * it (FX.boot.hold(WAIT_MS): it parks as under the overlay, and a curtain that is up stays up, its failsafe moved past
-     * the wait's 600 ms: a wait that began late, the first state slow to come, lost its curtain to the 3.5 s failsafe and
-     * showed the dashboard before the opening, #81's recheck): the sheet coming in redraws the page and asks for its
-     * entrance, which would otherwise play before the overlay is up, and none would be left for the hand-over. A theme
-     * change, reduce motion or the sheet failing (#82's rescue puts Nostromo's in its place) ends the wait at once
-     * (bootAbort, or the next look): the curtain goes, and FX.boot.end() lets the entrance that waited play if it still
-     * may. */
+     * (partsIn), the collar (collarIn) and the screens' grain (grainIn), all asked for as soon as the sheet names them. Each
+     * look lays the page out first (bigScreen measures it), so the fonts the page needs are asked for by then; a page with no
+     * layout waits for none of it. Once the keys, every picture of the case but the collar and the fonts are in, the curtain
+     * may show the case (#screen.ov-case-in: the dark console); until then a first open keeps the shared curtain, which hides
+     * the page while it is still being filled in. The entrance waits with it (FX.boot.hold(WAIT_MS): it parks as under the
+     * overlay, and a curtain that is up stays up, its failsafe moved past the wait's 600 ms: a wait that began late, the first
+     * state slow to come, lost its curtain to the 3.5 s failsafe and showed the dashboard before the opening, #81's recheck):
+     * the sheet coming in redraws the page and asks for its entrance, which would otherwise play before the overlay is up, and
+     * none would be left for the hand-over. A theme change, reduce motion or the sheet failing (#82's rescue puts Nostromo's in
+     * its place) ends the wait at once (bootAbort, or the next look): the curtain goes, and FX.boot.end() lets the entrance
+     * that waited play if it still may. */
     var waited = 0;
     var timer = 0;
     var stopWait = function () {
@@ -898,11 +901,12 @@
       var ready = !bigScreen(screen).laidOut;          // a page with no layout (a test's) draws nothing to wait for
       if (!ready && styled()) {
         var collared = collarIn();                     // all asked for at the first look with the sheet in
+        var grained = grainIn();
         var faced = keysIn();
         var parted = partsIn();
         if (faced && parted && caseIn()) {
           screen.classList.add(CASE);
-          ready = collared;
+          ready = collared && grained;
         }
       }
       if (!ready && waited < WAIT_MS) {

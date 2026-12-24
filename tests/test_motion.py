@@ -1907,6 +1907,41 @@ def test_the_curtain_and_the_opening_wait_for_the_rest_of_the_cases_pictures(eng
     assert w["failedUpAt"] is not None and w["failedUpAt"] <= 80, w["failedUpAt"]
 
 
+OV_GRAIN = "/static/themes/overseer/noise-grain.png"
+
+
+def test_the_screens_grain_is_named_on_root_and_the_opening_waits_for_it_by_that_name() -> None:
+    """#81 (the lead's call after the second recheck): the screens' grain (noise-grain.png, the tile every screen's glass is
+    drawn with) was a 117th picture that neither the opening's wait nor the opening probe's rule held. Its two rules named the
+    file itself and nothing named it on :root, so the wait, which reads the pictures' names there, could not ask for it: asked
+    for about 100 ms before the overlay, it was in 3 to 5 ms after the page asked, by luck. overseer.css names it on :root
+    (--ov-grain) as the case's pictures are named, both rules draw it by that name and no rule names the file; overseer.js
+    decodes it before the overlay goes up (grainIn, with the collar), not before the curtain's case, which keeps every screen
+    dark (test_the_opening_waits_for_the_screens_grain)."""
+    css = strip_css_comments(read("themes/overseer.css"))
+    roots = "".join(r.body for r in css_rules(read("themes/overseer.css")) if r.header == ":root" and not r.ancestors)
+    assert re.findall(r'--ov-grain: url\("([^"]+)"\);', roots) == [OV_GRAIN], "overseer.css names no grain on :root"
+    assert css.count("var(--ov-grain) 0 0 / 256px 256px padding-box") == 2 and css.count("noise-grain.png") == 1
+    script = read("themes/overseer.js")
+    assert 'var grainIn = pictures(["--ov-grain"]);' in script and "ready = collared && grained;" in script
+
+
+@ui_only
+def test_the_opening_waits_for_the_screens_grain(engine: dict[str, Any]) -> None:
+    """#81 (the lead's call after the second recheck): the screens' grain is asked for at the first look with the sheet in,
+    with the case's 116 pictures (117 in all), and decoded before the overlay goes up. Here every other picture of the case,
+    the keys and the fonts are in at 30 ms and the grain comes at 450: at 446 ms the curtain shows the case (the grain is drawn
+    only on glass, which the curtain keeps dark) and no overlay is up; the grain comes and the overlay goes up at the next look.
+    A grain that does not decode holds nothing."""
+    w = engine["overseerBoot"]["grainWait"]
+    assert OV_GRAIN in w["asked"] and w["asks"] == 117, w["asked"]
+    held = w["held"]
+    assert held["caseIn"] and not held["up"] and held["curtain"] == "overseer" and held["active"] is True, held
+    assert w["upAt"] is not None and 450 < w["upAt"] <= 520, w["upAt"]
+    assert w["up"]["up"] and w["up"]["curtain"] is None and not w["up"]["run"]
+    assert w["failedUpAt"] is not None and w["failedUpAt"] <= 80, w["failedUpAt"]
+
+
 @ui_only
 def test_an_opening_given_up_while_it_waits_on_a_first_open_takes_the_curtain_away_at_once(engine: dict[str, Any]) -> None:
     """#81's recheck (RC3): the wait once ran only on a switch, where there is no curtain; on a first open it waits under one,
@@ -3010,17 +3045,20 @@ const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (m, k) => (val
 // an Image to decode it, w.collarIn(true) decoded, w.collarIn(false) failed (w.pictures: each picture asked for); opts.keyPictures
 // (#81's recheck), every key's pictures named on :root as overseer.css names them (KEY_URLS) and an Image to decode them,
 // w.facesIn(true) decoded, w.facesIn(false) failed; opts.parts (#81's second recheck), the rest of the case's pictures named
-// there (PART_URLS: all but the keys' and the collar), w.partsIn(true) decoded, w.partsIn(false) failed. A picture settled stays
-// so for any asked for later.
+// there (PART_URLS: all but the keys' and the collar), w.partsIn(true) decoded, w.partsIn(false) failed; opts.grain, the screens'
+// grain named there as overseer.css names it (--ov-grain, GRAIN), w.grainIn(true) decoded, w.grainIn(false) failed. A picture
+// settled stays so for any asked for later.
 const ACCESS = 'url("/static/themes/overseer/parts/access.webp")';
 const KEY_URLS = {};
 const PART_URLS = {};
+let GRAIN = "";
 {
   const declared = /(--os-[\w-]+):\s*(url\("[^"]+"\))/g;
   const sheet = fs.readFileSync(path.join(webui, "themes", "overseer.css"), "utf8");
   for (let m = declared.exec(sheet); m; m = declared.exec(sheet)) {
     if (m[1].startsWith("--os-key-")) { KEY_URLS[m[1]] = m[2]; } else if (m[1] !== "--os-access") { PART_URLS[m[1]] = m[2]; }
   }
+  GRAIN = (/--ov-grain:\s*(url\("[^"]+"\))/.exec(sheet) || ["", ""])[1];
 }
 function overseerWorld(opts) {
   opts = opts || {};
@@ -3046,7 +3084,8 @@ function overseerWorld(opts) {
   w.sandbox.getComputedStyle = (el) => {
     if (el === w.root) {
       return { getPropertyValue: (k) => (k === "--ov-frame" && w.styled ? "set" : k === "--os-access" && opts.collar && w.styled ? ACCESS :
-        k in KEY_URLS && opts.keyPictures && w.styled ? KEY_URLS[k] : k in PART_URLS && opts.parts && w.styled ? PART_URLS[k] : "") };
+        k in KEY_URLS && opts.keyPictures && w.styled ? KEY_URLS[k] : k in PART_URLS && opts.parts && w.styled ? PART_URLS[k] :
+        k === "--ov-grain" && opts.grain && w.styled ? GRAIN : "") };
     }
     if (opts.layout && el.classList && el.classList.contains("ov-h")) {
       return { fontSize: small(el) ? "12px" : "16px", lineHeight: el.style.vars["--hl"] || (small(el) ? "17px" : "24px") };
@@ -3073,7 +3112,7 @@ function overseerWorld(opts) {
     w.sandbox.document.fonts = w.fonts;
     w.fontsIn = () => { w.fonts.status = "loaded"; (heard.loadingdone || []).slice().forEach((fn) => fn({ type: "loadingdone" })); };
   }
-  if (opts.collar || opts.keyPictures || opts.parts) {
+  if (opts.collar || opts.keyPictures || opts.parts || opts.grain) {
     w.pictures = [];
     const settled = [];                                      // [which, ok], the last settled first
     const outcome = (src) => { const s = settled.filter(([which]) => which.test(src))[0]; return s ? s[1] : undefined; };
@@ -3091,6 +3130,7 @@ function overseerWorld(opts) {
     w.collarIn = (ok) => settle(/\/access\.webp$/, ok);
     w.facesIn = (ok) => settle(/\/key-[\w-]+\.webp$/, ok);
     w.partsIn = (ok) => settle(/\/parts\/(?!key-|access\.)[\w-]+\.webp$/, ok);
+    w.grainIn = (ok) => settle(/\/noise-grain\.png$/, ok);
   }
   if (opts.layout) {
     const [W, H] = size;
@@ -3509,6 +3549,31 @@ function overseerWorld(opts) {
   brokenParts.advance(30);
   brokenParts.partsIn(false);
   partWait.failedUpAt = until(brokenParts, 46, 400);
+  // the screens' grain (the lead's call after #81's second recheck): every other picture of the case, the keys and the fonts in
+  // at 30 ms and the grain at 450 ms; the curtain shows the case (the grain is drawn only on glass, which the curtain keeps dark)
+  // and the overlay waits for it; a grain that does not decode holds nothing
+  const grained = Object.assign({ grain: true }, whole);
+  const grainy = overseerWorld(grained);
+  grainy.hooks.start();
+  const grainWait = { asked: grainy.pictures.map((p) => p.src) };
+  grainWait.asks = grainy.pictures.length;
+  grainy.advance(30);
+  grainy.facesIn(true);
+  grainy.partsIn(true);
+  grainy.collarIn(true);
+  grainy.advance(446);
+  grainWait.held = running(grainy);
+  grainy.grainIn(true);
+  grainWait.upAt = until(grainy, 450, 700);
+  grainWait.up = running(grainy);
+  const brokenGrain = overseerWorld(grained);
+  brokenGrain.collarIn(true);
+  brokenGrain.facesIn(true);
+  brokenGrain.partsIn(true);
+  brokenGrain.hooks.start();
+  brokenGrain.advance(30);
+  brokenGrain.grainIn(false);
+  grainWait.failedUpAt = until(brokenGrain, 46, 400);
   // an opening given up while it waits on a first open (#81's recheck): the curtain up, the keys not in (or the keys in and the
   // collar not: ov-case-in on); reduce motion is switched on, or another theme takes the page, at 120 ms. The curtain goes at
   // once, no overlay ever goes up and the page hears mon:boot-done once, then
@@ -3579,8 +3644,8 @@ function overseerWorld(opts) {
     reducedMidPlay: reducedMidPlay.state(), reducedLeaving: reducedLeaving.state(), themeMidPlay: themeMidPlay.state(),
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
-    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, partWait, abandoned,
-    lateStart
+    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, partWait, grainWait,
+    abandoned, lateStart
   };
 }
 

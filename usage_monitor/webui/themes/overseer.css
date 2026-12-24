@@ -54,6 +54,9 @@
   --ov-thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1.50,12.00 L6.00,12.00 L6.00,22.50 L1.50,22.50ZM7.50,12.00 L10.50,3.00 L12.00,1.50 L14.25,1.50 L15.75,3.00 L15.00,10.50 L21.00,10.50 L22.50,12.00 L22.50,21.00 L21.00,22.50 L9.00,22.50 L7.50,21.00Z'/%3E%3C/svg%3E");
   --ov-ticks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cline x1='7.01' y1='27.50' x2='3.98' y2='29.25'/%3E%3Cline x1='7.01' y1='12.50' x2='3.98' y2='10.75'/%3E%3Cline x1='20.00' y1='5.00' x2='20.00' y2='1.50'/%3E%3Cline x1='32.99' y1='12.50' x2='36.02' y2='10.75'/%3E%3Cline x1='32.99' y1='27.50' x2='36.02' y2='29.25'/%3E%3C/svg%3E");
   --ov-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cline x1='20' y1='5' x2='20' y2='1.5'/%3E%3C/svg%3E");
+  /* the screens' grain and mottle (DESIGN_NOTES 6: the tile texture.py writes), drawn on every screen's glass below; named here
+     as the case's pictures are named, so the opening's wait (overseer.js) holds it as it holds them (#81) */
+  --ov-grain: url("/static/themes/overseer/noise-grain.png");
   /* charts.js reads this one in script: 0 draws solid bars, no pips */
   --chart-pips: 0;
   /* the curtain before the opening shows the case as a dark console (overseer.motion.css, #81), only while this sheet is in: a
@@ -717,7 +720,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
       rgb(0 0 0 / .148) calc(var(--ov-fade) * .75), transparent var(--ov-fade) calc(100% - var(--ov-fade)),
       rgb(0 0 0 / .148) calc(100% - var(--ov-fade) * .75), rgb(0 0 0 / .475) calc(100% - var(--ov-fade) * .5),
       rgb(0 0 0 / .8) calc(100% - var(--ov-fade) * .25), rgb(0 0 0 / .95)) padding-box,
-    url("/static/themes/overseer/noise-grain.png") 0 0 / 256px 256px padding-box,
+    var(--ov-grain) 0 0 / 256px 256px padding-box,
     repeating-linear-gradient(rgb(0 0 0 / .18) 0 calc(var(--ov-p, 2) * .35px), transparent calc(var(--ov-p, 2) * .35px) calc(var(--ov-p, 2) * 1px)) padding-box,
     var(--ov-plateau);
   background-clip: padding-box;
@@ -743,7 +746,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
       rgb(0 0 0 / .148) calc(var(--ov-fade) * .75), transparent var(--ov-fade) calc(100% - var(--ov-fade)),
       rgb(0 0 0 / .148) calc(100% - var(--ov-fade) * .75), rgb(0 0 0 / .475) calc(100% - var(--ov-fade) * .5),
       rgb(0 0 0 / .8) calc(100% - var(--ov-fade) * .25), rgb(0 0 0 / .95)) padding-box,
-    url("/static/themes/overseer/noise-grain.png") 0 0 / 256px 256px padding-box,
+    var(--ov-grain) 0 0 / 256px 256px padding-box,
     repeating-linear-gradient(rgb(0 0 0 / .18) 0 2.8px, transparent 2.8px 8px) padding-box,
     var(--ov-plateau);
   background-clip: padding-box;

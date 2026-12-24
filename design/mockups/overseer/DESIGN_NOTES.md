@@ -346,7 +346,8 @@ numbers. Every value comes from an integer hash of (x, y, seed): no random modul
 | Scan lines | a dark band of 35 % of the pitch, 18 % darker | pitch in logical px x `k`: 3 on the widget and the hover card, 2 on PEAK, the strip and the dashboard's small screens, 8 on the dashboard's main screen |
 
 - The CSS takes its grain and mottle from `frame/dashboard/noise-grain.png`, 256 px. `texture.py <folder>` writes the same tile, byte for byte,
-  and the other two (streak, scratch) that T4 would use.
+  and the other two (streak, scratch) that T4 would use. The app's dashboard sheet names the tile on `:root` (`--ov-grain`), as it
+  names the case's pictures, so the opening waits for it too (#81).
 - **Legibility** is measured against each screen's brightest point, `screen_hi`, not its average (13). `check.py` measures it again on the
   figures: every word against what lies behind its own ink.
 - **Cache** a screen's texture once per variant, size, scale and state (live or stale), as the guide's 9.2 says.
@@ -688,19 +689,18 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
   History's $280.28, and the 30-day columns differ.
 - **The opening plays on this case** (#81, option B as Chris approved it on 2026-12-23; the app's, not drawn in a figure here). Before
   it, once the case is in (its keys drawn, every picture of it in and its print's fonts loaded: until then the window shows the bare
-  plate, as every look's curtain does, so the case never fills in piece by piece), the curtain is the same case, dark: every
-  screen's face in `bezel`, the LINK lamp's lens out (`led_off`), the page and the readings undrawn. The opening goes up once
-  the access screen's collar is in too. Then the main screen powers on to the hack's dump on its own glass (its own fade and
-  corners, #133, so nothing of it changes at the hand-over; the 1 px its collar laps onto the glass stays the collar's, and
-  so does each covered small screen's; the page waits undrawn under it until the hand-over, since where the screen cuts the
-  page at its edge the page lies on that px),
-  and an access panel stands in DATA HEALTH's box: ACCESS CODE REQUIRED printed on the metal as
-  its small screen's label, the small screen (354 x 52 in its own collar, the `access` part, 5) and TRIES printed above four of
-  the case's lamps (3.7: the one exception to the lamp's colour). Where the panel reaches the knob group (a window narrower than
-  1175 px, and always at 1000 px or less, where DATA HEALTH is not shown) the knob, ACCENT and the keys wait under it. At 2.15 s
-  the panel gives DATA HEALTH (and the knob group) back in one step, and the instruments come on as the overlay fades. Nothing on
-  the metal moves, lights or changes while it plays: between the opening's last frame and the dashboard at rest only the panel's
-  box changes (4.8 % of the case's pixels at the default window).
+  plate, as every look's curtain does, so the case never fills in piece by piece), the curtain is the same case, dark: every screen's
+  face in `bezel`, the LINK lamp's lens out (`led_off`), the page and the readings undrawn. The opening goes up once the access
+  screen's collar and the screens' grain are in too. Then the main screen powers on to the hack's dump on its own glass (its own fade
+  and corners, #133, so nothing of it changes at the hand-over; the 1 px its collar laps onto the glass stays the collar's, and so
+  does each covered small screen's; the page waits undrawn under it until the hand-over, since where the screen cuts the page at its
+  edge the page lies on that px), and an access panel stands in DATA HEALTH's box: ACCESS CODE REQUIRED printed on the metal as its
+  small screen's label, the small screen (354 x 52 in its own collar, the `access` part, 5) and TRIES printed above four of the case's
+  lamps (3.7: the one exception to the lamp's colour). Where the panel reaches the knob group (a window narrower than 1175 px, and
+  always at 1000 px or less, where DATA HEALTH is not shown) the knob, ACCENT and the keys wait under it. At 2.15 s the panel gives
+  DATA HEALTH (and the knob group) back in one step, and the instruments come on as the overlay fades. Nothing on the metal moves,
+  lights or changes while it plays: between the opening's last frame and the dashboard at rest only the panel's box changes (4.8 % of
+  the case's pixels at the default window).
 
 ## 13. The palette
 
