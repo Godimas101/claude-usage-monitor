@@ -287,7 +287,7 @@
   "overview.efficiency.scoped": "yalnızca {name}",
   "overview.models.session": "maliyet payı, oturum",
   "overview.models.week": "maliyet payı, hafta",
-  "overview.models.other": "Diğer modeller",
+  "overview.models.other": "Diğer",
   "overview.scope.no_session": "Bu bilgisayarda açık 5 saatlik blok yok.",
   "overview.scope.no_scoped": "7 günlük dönemde bu bilgisayarda {name} isteği yok.",
   "plan.unknown": "Bilinmeyen plan",

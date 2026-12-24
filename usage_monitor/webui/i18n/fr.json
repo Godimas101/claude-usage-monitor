@@ -291,7 +291,7 @@
   "overview.efficiency.scoped": "{name} uniquement",
   "overview.models.session": "part du coût, session",
   "overview.models.week": "part du coût, semaine",
-  "overview.models.other": "Autres modèles",
+  "overview.models.other": "Autres",
   "overview.scope.no_session": "Aucun bloc de 5 heures ouvert sur ce PC.",
   "overview.scope.no_scoped": "Aucune requête {name} sur ce PC dans la fenêtre de 7 jours.",
   "plan.unknown": "Forfait inconnu",

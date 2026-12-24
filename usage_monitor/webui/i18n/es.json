@@ -291,7 +291,7 @@
   "overview.efficiency.scoped": "solo {name}",
   "overview.models.session": "proporción del costo, sesión",
   "overview.models.week": "proporción del costo, semana",
-  "overview.models.other": "Otros modelos",
+  "overview.models.other": "Otros",
   "overview.scope.no_session": "No hay ningún bloque de 5 horas abierto en este equipo.",
   "overview.scope.no_scoped": "No hay solicitudes de {name} en este equipo en el período de 7 días.",
   "plan.unknown": "Plan desconocido",
