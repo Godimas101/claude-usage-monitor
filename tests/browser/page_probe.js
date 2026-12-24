@@ -293,15 +293,19 @@
 //           height never dropping (a sideways scrollbar for a moment), never wider inside than its inner width, the tab
 //           never past its inner edge (jitterProblem).
 //
-// #126 adds the Overview's sub-tabs (a step of its own, not among the default steps; its languages are SUBTAB_LANGS and its
-// looks SUBTAB_LOOKS, Overseer's and Starbase's four with the others, unless --langs or --looks name them):
+// #126 adds the Overview's sub-tabs (a step of its own, not among the default steps; its languages are SUBTAB_LANGS, each the
+// app has and the pseudo-locale, and its looks SUBTAB_LOOKS, Overseer's and Starbase's four with the others, unless --langs or
+// --looks name them):
 //   subtabs  The Overview in the dev server's fable scenario (its FABLE tab has requests), with reduced motion, at each size,
 //           every tab chosen in turn (subTabsRead(), page_checks.js): on ALL the head as tall as with the row taken out of the
 //           page (as before #126) and every card's box as then; on every tab no tab cut, the row over neither the title nor
 //           the sentence, the head no wider than its box and as tall as on ALL; and at SUBTAB_WIDE (the multi-column windows:
 //           Chris, 2026-12-23, accepted moves at 720 x 480) every card's box as on ALL (B's promise, the plan's critic H1).
 //           What a language or a look moves all the same is named in SUBTAB_KNOWN (each must move where it is named, or the
-//           step fails). In English at the default window, once a look: Right from ALL chooses 5H and keeps the keyboard's
+//           step fails). At each size, on every tab, nothing in the Overview's cards runs past its room (measure()) that does
+//           not on ALL, as shown and with the widest figures in the cost card (subTabsStress, page_checks.js: the hero and
+//           money tiles costStress's widest figure, a share 9.9 % or 100 %, 99,999 requests; ALL read with costStress's
+//           widest too): the cost card's fit checks for each tab (the plan's critic, M8). In English at the default window, once a look: Right from ALL chooses 5H and keeps the keyboard's
 //           focus on it through the repaint, and the focused tab is drawn otherwise than when it is not (its ring); under
 //           forced colours the chosen tab's colours are not an unchosen one's. English's views are saved at every size,
 //           the others at 1200 x 780 (<out>/subtabs/<lang>-<look>-<size>-<scope>.png).
@@ -1239,7 +1243,7 @@ function writeLayoutRecord(file, failed) {
 // ── step subtabs (#126): the Overview's sub-tabs ────────────────────────────────────────────────────────────────────────
 
 const SUBTAB_LOOKS = ['nostromo', 'night_city', 'edgerun', 'gates-dark', 'gates-light', 'overseer', 'federation', 'empire', 'republic', 'dominion'];
-const SUBTAB_LANGS = ['en', 'pseudo', 'fr'];
+const SUBTAB_LANGS = ['en', 'pseudo', 'fr', 'es', 'tr'];        // every language the app has, and the pseudo-locale
 const SUBTAB_WIDE = ['1200x780', '1060x640'];
 const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from ALL's, or from before #126
 // What moves all the same, each {kind, langs, looks, sizes, scopes, why}: kind 'head' (on ALL the head is taller than without
@@ -1258,6 +1262,10 @@ const SUBTAB_KNOWN = [
   { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'night_city', 'edgerun', 'federation', 'empire', 'republic', 'dominion'], sizes: ['1060x640'],
     why: "#126: the pseudo-locale's sentence needs another line beside the row" },
   { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'dominion'], sizes: ['720x480'], why: "#126: the pseudo-locale's head needs another line for the row" },
+  { kind: 'head', langs: ['es', 'tr'], looks: ['nostromo'], sizes: ['1200x780'],
+    why: "#126: the sentence's two lines beside the row are 12 px each, as English's are in a short window, where they were 18: the head is shorter" },
+  { kind: 'head', langs: ['es', 'tr'], looks: ['republic'], sizes: ['1200x780'], why: "#126: the sentence needs another line beside the row" },
+  { kind: 'head', langs: ['tr'], looks: ['republic'], sizes: ['1060x640'], why: "#126: the sentence needs another line beside the row" },
   { kind: 'cards', langs: ['en'], looks: ['night_city', 'republic'], sizes: ['1060x640'], scopes: ['weekly', 'scoped'],
     why: "#126: the model mix's note (share of cost, week) fits beside its title, where ALL's (share of cost, cycle) goes under it" },
   { kind: 'cards', langs: ['en'], looks: ['edgerun'], sizes: ['1060x640'], scopes: ['session'],
@@ -1278,6 +1286,14 @@ const SUBTAB_KNOWN = [
     why: "#126: in the pseudo-locale the scoped tab's cost title takes one line fewer than ALL's" },
   { kind: 'cards', langs: ['pseudo'], looks: ['overseer'], sizes: ['1200x780', '1060x640'], scopes: ['session'],
     why: "#126: in the pseudo-locale 5H's notes take another line than ALL's" },
+  { kind: 'cards', langs: ['es'], looks: ['overseer'], sizes: ['1200x780'], scopes: ['weekly', 'scoped'],
+    why: "#126: in Spanish the model mix's note (semana, where ALL's says ciclo) goes under its title" },
+  { kind: 'cards', langs: ['tr'], looks: ['night_city', 'empire'], sizes: ['1200x780'], scopes: ['session', 'weekly', 'scoped'],
+    why: "#126: in Turkish the model mix's note on a tab fits beside its title, where ALL's goes under it" },
+  { kind: 'cards', langs: ['tr'], looks: ['dominion'], sizes: ['1200x780'], scopes: ['session', 'weekly', 'scoped'],
+    why: "#126: in Turkish a window's cost title takes one line fewer than ALL's" },
+  { kind: 'cards', langs: ['tr'], looks: ['nostromo'], sizes: ['1060x640'], scopes: ['scoped'],
+    why: "#126: in Turkish the scoped tab's cost card is 1.1 px taller than ALL's" },
 ];
 const subtabSeen = new Map();                  // an entry -> the views (lang|look|size) it was seen in
 
@@ -1317,6 +1333,19 @@ async function subtabsLook(browser, server, lang, look) {
         if (Math.abs(got.headH - all.headH) > 0.5) { fail(`${tag}: the head is ${got.headH} px, ${all.headH} on ALL`); }
       };
       judge(all, 'all');
+      // the plan's critic, M8: what runs past its room in the Overview's cards (measure()) on ALL, as shown and with the widest
+      // figures in the cost card (subTabsStress, as costStress writes ALL's), which a tab may show too; anything more on a tab fails
+      const cardOver = async () => (await page.evaluate(CHECKS.measure, LISTS)).over.filter((o) => o.at.includes('[data-card='));
+      const stressed = async () => {
+        const wrote = await costAsk(page, 'subTabsStress("widest")');
+        const over = wrote ? (await cardOver()).filter((o) => o.at.includes('[data-card=cost]')) : [];
+        await costAsk(page, 'subTabsStress("put-back")');
+        return { wrote, over };
+      };
+      const fresh = (list, base) => list.filter((o) => !base.some((b) => b.at === o.at && b.kind === o.kind));
+      const allOver = await cardOver();
+      const allStress = await stressed();
+      if (!allStress.wrote) { fail(`${at}: no cost card to write the widest figures into`); }
       const headMoved = Math.abs(all.headH - today.headH) > 0.5;
       const cardsMoved = Object.keys(today.cards).filter((c) => !sameBox(today.cards[c], all.cards[c]));
       if (headMoved || cardsMoved.length) {
@@ -1332,6 +1361,11 @@ async function subtabsLook(browser, server, lang, look) {
         if (!got.tabs.some((t) => t.scope === scope && t.on)) { fail(`${at}/${scope}: the tab is not chosen after a click`); }
         const moved = Object.keys(all.cards).filter((c) => !sameBox(all.cards[c], got.cards[c]));
         view.moved[scope] = moved;
+        fresh(await cardOver(), allOver).forEach((o) => fail(`${at}/${scope}: ${o.kind} ${o.at}${o.text ? ' (' + o.text + ')' : ''}`));
+        const tight = await stressed();
+        if (!tight.wrote) { fail(`${at}/${scope}: no cost card to write the widest figures into`); }
+        fresh(tight.over, allStress.over).forEach((o) => fail(`${at}/${scope}: with the widest figures (${JSON.stringify(tight.wrote)}) ${o.kind} ${o.at}`));
+        view.widest = Object.assign(view.widest || {}, { [scope]: tight.wrote });
         if (moved.length && SUBTAB_WIDE.includes(sizeName(size))) {
           const known = subtabKnown('cards', lang, look, size, scope);
           if (known.length) { subtabSaw(known, lang, look, size); notes.push(`${at}/${scope}: moves ${moved.join(' ')} (${known[0].why})`); }

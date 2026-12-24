@@ -1605,11 +1605,15 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   least, and skips, saying so, where Windows reduces motion or every window is the narrow layout. `test_webui.py` holds
   `night_city`'s rules (`test_the_sidebar_rules_keep_night_citys_tabs_inside_it`).
   #126's subtabs step (`--steps subtabs`, not a default step) opens the Overview in the dev server's `fable` scenario in
-  English, the pseudo-locale and French, in every look (Overseer and Starbase's four with the others: `SUBTAB_LOOKS`), at
+  every language the app has and the pseudo-locale, in every look (Overseer and Starbase's four with the others: `SUBTAB_LOOKS`), at
   the three sizes, and chooses each sub-tab in turn (`subTabsRead()`). It fails: on ALL, the head taller than with the row
   taken out, or a card's box other than then; on any tab, a tab's word cut, the row over the title or the sentence, the head
   wider than its box or another height than on ALL; at 1200 x 780 and 1060 x 640, a card's box other than on ALL (B's
-  promise; at 720 x 480 Chris accepted moves, 2026-12-23); and in English once a look, Right from ALL not choosing 5H with
+  promise; at 720 x 480 Chris accepted moves, 2026-12-23); at every size, anything in the Overview's cards that runs past its
+  room (`measure()`) on a tab and not on ALL, as shown and with the widest figures written into the cost card
+  (`subTabsStress()`: costStress's widest money figure in the hero and the money tiles, a share of 9.9 % or 100 %, 99,999
+  requests; ALL read with the same figures), the cost card's fit checks for each tab (the plan's critic, M8); and in English
+  once a look, Right from ALL not choosing 5H with
   the focus kept on it through the repaint, a focused tab drawn as an unfocused one, or under forced colours the chosen
   tab's ground an unchosen one's. What moves all the same is named in `SUBTAB_KNOWN`, and each entry fails the step where it
   names a view it did not move in.
@@ -2744,8 +2748,9 @@ default browser instead, and the exit code says so (below).
   cycle, and the sentence beside the heading is the page's own on every tab (a sentence of each tab's own moved every card in
   a language where it took another line). Each look draws the row as its own segments, on the title's line (Gates beside its
   title in a grid; Dominion in its crown), so in English the head is no taller with it at any size. What still moves is named
-  in the subtabs step of `tests/browser/page_probe.js` (`SUBTAB_KNOWN`, each one checked to happen where it is named): in
-  French and the pseudo-locale, a sentence that needs another line beside the row makes the head taller on ALL; and a title
+  in the subtabs step of `tests/browser/page_probe.js` (`SUBTAB_KNOWN`, each one checked to happen where it is named): outside
+  English, a sentence that needs another line beside the row makes the head taller on ALL (in Nostromo, Spanish's and Turkish's
+  two lines at 12 px make it shorter); and a title
   or note whose words on a tab are a little longer or shorter than ALL's (5H's "this session" against "this cycle") goes under
   its title on one tab and not on the other in a narrow card, which moves the cards under it (in English at 1060 x 640 only,
   in five looks). At 720 x 480, one column, the cards may move between tabs (Chris, 2026-12-23).

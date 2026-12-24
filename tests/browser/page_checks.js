@@ -2819,4 +2819,60 @@ function subTabsColours() {
   };
   return [pick('#main .nm-subtabs [aria-selected="true"]'), pick('#main .nm-subtabs [aria-selected="false"]')];
 }
-if (typeof module !== "undefined") { module.exports.subTabsRead = subTabsRead; module.exports.subTabsColours = subTabsColours; }    // #126
+/* #126's subtabs step (the plan's critic, M8): the cost card with the widest figures the chosen sub-tab's window can show, as
+ * costStress writes ALL's: the hero and each money tile the widest money figure costStress picks (in English the wider of
+ * "$99.9K" and "$99.9M"; elsewhere of those and COST_WIDEST's three), the share of the cycle and a share tile the wider of
+ * 9.9 % and 100 %, a count of requests 99,999 (a week of very heavy use); on ALL its multiple 99.9x, as costStress writes
+ * it, so that the two are read alike. "put-back" writes back what was there. Returns what was written, or null with no
+ * card. Evaluated with this file's source (costAsk), as costStress is. */
+function subTabsStress(mode) {
+  if (mode === "put-back") {
+    var back = window.__subTabsStressBack;
+    window.__subTabsStressBack = null;
+    if (back) { back(); }
+    return null;
+  }
+  var tab = document.querySelector('#main .nm-subtabs [aria-selected="true"]');
+  var scope = tab ? tab.getAttribute("data-scope") : "all";
+  var left = document.querySelector("#main #cost .nm-cost-l:not(.nm-cost-room)");
+  var hero = left && left.querySelector(".nm-hero > .nm-big.h");
+  var plan = left && left.querySelector(".nm-hero > .nm-plan > .nm-big.m");
+  var figs = left ? Array.prototype.map.call(left.querySelectorAll(".nm-tiles > .nm-tile"), function (t) { return t.querySelector(".nm-big"); }) : [];
+  if (!hero || figs.length !== 2 || !figs[0] || !figs[1]) { return null; }
+  var F = window.MonitorFormats.active();
+  var outside = document.documentElement.lang !== "en";
+  var kept = [hero, figs[0], figs[1]].concat(plan ? [plan] : []).map(function (el) { return [el, el.innerHTML]; });
+  var style = hero.getAttribute("style");
+  window.__subTabsStressBack = function () {
+    kept.forEach(function (k) { k[0].innerHTML = k[1]; });
+    if (style === null) { hero.removeAttribute("style"); } else { hero.setAttribute("style", style); }
+  };
+  var widest = function (el, list) {
+    var best = -1, pick = null;
+    var range = document.createRange();
+    list.forEach(function (s) {
+      el.textContent = s;
+      range.selectNodeContents(el);
+      var w = range.getBoundingClientRect().width;
+      if (w > best) { best = w; pick = s; }
+    });
+    return pick;
+  };
+  var money = widest(figs[0], [F.usd("99.9", { scale: 3, tight: true }), F.usd("99.9", { scale: 6, tight: true })]
+    .concat(outside ? [COST_WIDEST.fr, COST_WIDEST.es, COST_WIDEST.tr] : []));
+  var share = function (el) { return widest(el, [F.percent("9.9"), F.percent("100")]); };
+  var kinds = scope === "session" ? ["count", "money"] : scope === "scoped" ? ["count", "share"] : ["money", "money"];
+  var out = { scope: scope, hero: money, plan: null, tiles: [] };
+  hero.textContent = money;
+  hero.style.setProperty("--n", String(money.length));
+  if (plan) { out.plan = scope === "all" ? F.number("99.9") + "\u00d7" : share(plan); plan.textContent = out.plan; }
+  figs.forEach(function (el, i) {
+    var s = kinds[i] === "count" ? F.number(99999) : kinds[i] === "share" ? share(el) : money;
+    el.textContent = s;
+    out.tiles.push(s);
+  });
+  return out;
+}
+if (typeof module !== "undefined") {                                                                              // #126
+  module.exports.subTabsRead = subTabsRead; module.exports.subTabsColours = subTabsColours; module.exports.subTabsStress = subTabsStress;
+}
