@@ -37,6 +37,11 @@ P = i18n.pseudo_text
 
 
 def node() -> str:
+    """The node executable, which each dashboard scan's test asks for first. A machine without it skips; CI (CI=true) fails
+    instead. The plain run never gets here, as in test_webui.py (#135): a test that starts node is ui_only, so one that
+    reaches this without USAGE_MONITOR_UI_TESTS=1 lacks the mark, and fails before node starts."""
+    if not UI_TESTS:
+        pytest.fail("this test starts node, which the plain run never does: give it @ui_only (USAGE_MONITOR_UI_TESTS=1)")
     found = shutil.which("node")
     if found is None:
         if os.environ.get("CI"):

@@ -2999,7 +2999,11 @@ updateBar().then(() => console.log(JSON.stringify(out)), (error) => { console.er
 
 def node_binary() -> str:
     """The node executable. A machine without it skips these tests; CI (CI=true) fails instead, since a skipped
-    script test is exactly how a broken script once shipped green."""
+    script test is exactly how a broken script once shipped green. The plain run never gets here, as in test_webui.py
+    (#135): a test that starts node is ui_only, so one that reaches this without USAGE_MONITOR_UI_TESTS=1 lacks the mark,
+    and fails before node starts (test_every_test_that_starts_node_is_gated_once finds it in the source too)."""
+    if not UI_TESTS:
+        pytest.fail("this test starts node, which the plain run never does: give it @ui_only (USAGE_MONITOR_UI_TESTS=1)")
     node = shutil.which("node")
     if node is None:
         if os.environ.get("CI"):

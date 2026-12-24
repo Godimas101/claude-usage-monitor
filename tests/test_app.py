@@ -4490,13 +4490,26 @@ def test_no_file_under_tests_defines_a_function_or_class_twice():
     """#135: this file defined test_nothing_is_announced_while_the_update_check_is_off twice, the tracker's (Updates) and the
     wired app's (Update notices). Python keeps the last def of a name, so pytest never saw the first and nothing said so.
     Every .py file under tests/, a helper module and conftest.py among them, defines each function and class once at its
-    top level, where pytest finds its tests and fixtures."""
+    top level, where pytest finds its tests and fixtures, and once in each class's body, where a test class keeps its tests
+    and a later def hides the first the same way. A def that takes its name again on purpose is not counted: a property's
+    setter, getter or deleter (@name.setter), and an @overload."""
     folder = Path(__file__).resolve().parent
     files = sorted(path for path in folder.rglob("*.py") if "__pycache__" not in path.parts)
     assert {"conftest.py", "test_app.py", "test_webui.py"} <= {path.name for path in files}
+
+    def on_purpose(node):
+        return any(isinstance(mark, ast.Attribute) and isinstance(mark.value, ast.Name) and mark.value.id == node.name
+                   and mark.attr in ("setter", "getter", "deleter") or ast.unparse(mark) in ("overload", "typing.overload")
+                   for mark in node.decorator_list)
+
     twice = []
     for path in files:
-        names = collections.Counter(node.name for node in ast.parse(path.read_text(encoding="utf-8")).body
-                                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)))
-        twice += [f"{path.relative_to(folder).as_posix()}: {name}" for name, count in sorted(names.items()) if count > 1]
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        bodies = [("", tree.body)] + [(f"{cls.name}.", cls.body) for cls in ast.walk(tree) if isinstance(cls, ast.ClassDef)]
+        for where, body in bodies:
+            names = collections.Counter(node.name for node in body
+                                        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                                        and not on_purpose(node))
+            twice += [f"{path.relative_to(folder).as_posix()}: {where}{name}"
+                      for name, count in sorted(names.items()) if count > 1]
     assert twice == []
