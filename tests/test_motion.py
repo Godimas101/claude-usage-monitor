@@ -795,7 +795,7 @@ def test_overseers_hover_lights_the_screens_one_step_up_in_every_colour_and_neve
         assert {prop for prop, _ in declarations(rule.body)} <= {"border-color", "background-color", "color"}, rule.header
     theme = json.loads((paths.resource_dir() / "usage_monitor" / "themes" / "overseer.json").read_text(encoding="utf-8"))
     css = read("themes/overseer.css") + "\n" + read("themes/overseer.motion.css")
-    assert [v["id"] for v in theme["variants"]] == ["pip", "boy", "rocket", "hotrod", "tesla"]
+    assert [v["id"] for v in theme["variants"]] == ["boy", "pip", "rocket", "hotrod", "tesla"]
     for variant in theme["variants"]:
         tokens = {"--" + name.replace("_", "-"): colour for name, colour in variant["colors"].items()}
         sheet = css_cascade.Sheet(css, tokens, 1184, 741, {"hover": "hover"})
@@ -1142,7 +1142,7 @@ def test_the_overseer_hack_wears_the_guides_colours_in_every_colour() -> None:
     css = overseer_page_css()
     roles = {"name": "--text-bright", "rights": "--text", "head": "--text", "row": "--text", "address": "--text-dim",
              "word": "--text", "picked word": "--text", "entry": "--text", "input line": "--text", "accepted": "--text-bright"}
-    assert [v.id for v in OVERSEER_THEME.variants] == ["pip", "boy", "rocket", "hotrod", "tesla"]
+    assert [v.id for v in OVERSEER_THEME.variants] == ["boy", "pip", "rocket", "hotrod", "tesla"]
     for variant in OVERSEER_THEME.variants:
         tokens = themes.css_variables(OVERSEER_THEME, variant)
         sheet = css_cascade.Sheet(css, tokens, 1184, 741)

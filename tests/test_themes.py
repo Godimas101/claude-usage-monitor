@@ -40,7 +40,7 @@ NOSTROMO_NAMES = ("RAY TUBE", "TERMINAL", "STATIC", "ALERT", "CRYO", "PLASMA")
 NOSTROMO_RETIRED = {"cyan": "blue", "orange": "amber"}       # 2.2: too close to Blue and Amber
 NIGHT_CITY_IDS = ("blackwall", "relic", "edgerun", "mox")
 STARBASE_IDS = ("federation", "empire", "republic", "dominion")
-OVERSEER_IDS = ("pip", "boy", "rocket", "hotrod", "tesla")
+OVERSEER_IDS = ("boy", "pip", "rocket", "hotrod", "tesla")       # #132: Boy leads, and is the default
 V1_NAMES = {
     "Default": "amber", "Red": "red", "Blue": "blue", "Green": "green",
     "Purple": "purple", "Cyan": "blue", "Orange": "amber", "White": "white",
@@ -110,9 +110,20 @@ def test_retired_nostromo_ids_are_gone_from_every_per_variant_table(shipped: dic
         assert set(extras[table]) == set(NOSTROMO_IDS), table
 
 
+def test_overseers_tables_keyed_by_colour_list_them_in_the_variants_order(shipped: dict[str, themes.Theme]) -> None:
+    """#132: Boy leads the five colours and is the default. The theme file's tables keyed by colour (extras.accent_map and
+    extras.variant_tokens) list them in the variants' own order, Boy first, so no list of the five in the file reads another
+    way."""
+    extras = shipped["overseer"].extras
+    for table in ("accent_map", "variant_tokens"):
+        assert tuple(extras[table]) == OVERSEER_IDS, table
+    raw = _raw("overseer")
+    assert [v["id"] for v in raw["variants"] if v["default"]] == [OVERSEER_IDS[0]] == [raw["variants"][0]["id"]]
+
+
 def test_the_default_variant_of_each_theme(shipped: dict[str, themes.Theme]) -> None:
     assert {theme_id: theme.default_variant.id for theme_id, theme in shipped.items()} == {
-        "nostromo": "amber", "night_city": "blackwall", "gates": "system-dark", "starbase": "federation", "overseer": "pip"}
+        "nostromo": "amber", "night_city": "blackwall", "gates": "system-dark", "starbase": "federation", "overseer": "boy"}
 
 
 def test_all_themes_matches_the_shipped_folder(shipped: dict[str, themes.Theme]) -> None:
@@ -355,7 +366,7 @@ def test_unknown_or_missing_variants_use_the_theme_default() -> None:
     assert themes.resolve({"theme_id": "nostromo", "theme_variant": "pink"})[1].id == "amber"
     assert themes.resolve({"theme_id": "night_city", "theme_variant": "nope"})[1].id == "blackwall"
     assert themes.resolve({"theme_id": "starbase", "theme_variant": "blackwall"})[1].id == "federation"
-    assert themes.resolve({"theme_id": "overseer", "theme_variant": "blackwall"})[1].id == "pip"
+    assert themes.resolve({"theme_id": "overseer", "theme_variant": "blackwall"})[1].id == "boy"
     theme, variant = themes.resolve({"theme_id": "no-such-theme", "theme_variant": "red"})
     assert (theme.id, variant.id) == ("nostromo", "red")
 
@@ -1021,12 +1032,12 @@ def test_only_the_accepted_variant_sits_close_to_a_nostromo_text(shipped: dict[s
 
 # The colours of the approved look: each variant's roles in ROLES' order, then its own tokens by name.
 APPROVED_OVERSEER = {
-    "pip": ("#040b03 #184416 #205a1d #00c400 #009a00 #14ff17 #d0ffcb #00e900 "
-            "#14ff17 #009c03 #14ff17 #ffa41c #ffe600 #001f00 #14ff1733 #cfd1d3",
-            "plate_ink #040b03 screen_plateau #184416 screen_edge #010301 screen_hi #2c5f2b"),
     "boy": ("#0d0800 #513000 #6c4000 #db9403 #b16f00 #ffb642 #ffeabb #ffb642 "
             "#ffb642 #a5762d #ffb642 #ff7b40 #ffe600 #261000 #ffb64233 #cfd1d3",
             "plate_ink #0d0800 screen_plateau #241d0b screen_edge #070502 screen_hi #413722"),
+    "pip": ("#040b03 #184416 #205a1d #00c400 #009a00 #14ff17 #d0ffcb #00e900 "
+            "#14ff17 #009c03 #14ff17 #ffa41c #ffe600 #001f00 #14ff1733 #cfd1d3",
+            "plate_ink #040b03 screen_plateau #184416 screen_edge #010301 screen_hi #2c5f2b"),
     "rocket": ("#0f0504 #3a1210 #4a1915 #e5847c #b55d53 #f97872 #ffb3a9 #f97872 "
                "#e24953 #b8202a #f97872 #ffa41c #ffe600 #2f0503 #f9787233 #cfd1d3",
                "plate_ink #0f0504 screen_plateau #3a1210 screen_edge #050201 screen_hi #542a29"),
@@ -1049,7 +1060,7 @@ def test_overseer_keeps_the_colours_that_were_approved(variant_id: str, shipped:
     assert set(variant.colors) == set(ROLES)
     names, values = tokens.split()[::2], tokens.split()[1::2]
     assert variant.extras == dict(zip(names, values, strict=True))
-    assert (variant.mode, variant.default) == ("dark", variant_id == "pip")
+    assert (variant.mode, variant.default) == ("dark", variant_id == "boy")
 
 
 def test_overseer_under_the_fallback_sheet_keeps_that_sheets_own_names(shipped: dict[str, themes.Theme]) -> None:

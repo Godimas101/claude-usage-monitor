@@ -59,25 +59,25 @@
   },
   "variants": [
     {
-      "id": "pip",
-      "name": "Pip",
-      "default": true,
-      "mode": "dark",
-      "colors": {
-        "bg": "#040b03", "surface": "#184416", "surface_alt": "#205a1d", "border": "#00c400", "border_dim": "#009a00",
-        "text": "#14ff17", "text_bright": "#d0ffcb", "text_dim": "#00e900", "accent": "#14ff17", "accent_alt": "#009c03",
-        "ok": "#14ff17", "warn": "#ffa41c", "alert": "#ffe600", "track": "#001f00", "glow": "#14ff1733", "stale": "#cfd1d3"
-      }
-    },
-    {
       "id": "boy",
       "name": "Boy",
-      "default": false,
+      "default": true,
       "mode": "dark",
       "colors": {
         "bg": "#0d0800", "surface": "#513000", "surface_alt": "#6c4000", "border": "#db9403", "border_dim": "#b16f00",
         "text": "#ffb642", "text_bright": "#ffeabb", "text_dim": "#ffb642", "accent": "#ffb642", "accent_alt": "#a5762d",
         "ok": "#ffb642", "warn": "#ff7b40", "alert": "#ffe600", "track": "#261000", "glow": "#ffb64233", "stale": "#cfd1d3"
+      }
+    },
+    {
+      "id": "pip",
+      "name": "Pip",
+      "default": false,
+      "mode": "dark",
+      "colors": {
+        "bg": "#040b03", "surface": "#184416", "surface_alt": "#205a1d", "border": "#00c400", "border_dim": "#009a00",
+        "text": "#14ff17", "text_bright": "#d0ffcb", "text_dim": "#00e900", "accent": "#14ff17", "accent_alt": "#009c03",
+        "ok": "#14ff17", "warn": "#ffa41c", "alert": "#ffe600", "track": "#001f00", "glow": "#14ff1733", "stale": "#cfd1d3"
       }
     },
     {
@@ -119,8 +119,8 @@
     "codename_visible": false,
     "checked": "The colours Chris approved with the mockups (#74, 2026-12-18). tests/test_themes.py holds every colour rule in all five variants and pins the values; each contrast and dE number is computed with themes/colour.py.",
     "accent_map": {
-      "pip": "Pip",
       "boy": "Boy",
+      "pip": "Pip",
       "rocket": "Rocket",
       "hotrod": "Hot Rod",
       "tesla": "Tesla"
@@ -147,8 +147,8 @@
       "screen_hi": "the screen's brightest point, under the light: every word on a screen reads on it"
     },
     "variant_tokens": {
-      "pip": { "plate_ink": "#040b03", "screen_plateau": "#184416", "screen_edge": "#010301", "screen_hi": "#2c5f2b" },
       "boy": { "plate_ink": "#0d0800", "screen_plateau": "#241d0b", "screen_edge": "#070502", "screen_hi": "#413722" },
+      "pip": { "plate_ink": "#040b03", "screen_plateau": "#184416", "screen_edge": "#010301", "screen_hi": "#2c5f2b" },
       "rocket": { "plate_ink": "#0f0504", "screen_plateau": "#3a1210", "screen_edge": "#050201", "screen_hi": "#542a29" },
       "hotrod": { "plate_ink": "#0e050b", "screen_plateau": "#582243", "screen_edge": "#040203", "screen_hi": "#6f3b5b" },
       "tesla": { "plate_ink": "#02050c", "screen_plateau": "#0f1d4b", "screen_edge": "#010104", "screen_hi": "#293762" }

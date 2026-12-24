@@ -1402,8 +1402,9 @@
   }
 
   /* The page's Overseer variant (#80), "" in any other look. One look in five colours: the variant changes the palette only, so
-   * the page writes the same markup in all five. A variant the page does not know reads as the default, pip. */
-  var OVERSEER_VARIANTS = ["pip", "boy", "rocket", "hotrod", "tesla"];
+   * the page writes the same markup in all five. A variant the page does not know reads as the default, boy (#132: Boy leads
+   * the five and is the default, as in the theme file). */
+  var OVERSEER_VARIANTS = ["boy", "pip", "rocket", "hotrod", "tesla"];
   function overseerLook() {
     var root = document.documentElement;
     if (root.getAttribute("data-theme") !== "overseer") {

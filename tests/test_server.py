@@ -1947,8 +1947,8 @@ def test_real_theme_loader_serves_the_shipped_themes(make_server: Any,
         (vid, vid.upper()) for vid in ("federation", "empire", "republic", "dominion")]
     assert starbase["default_variant"] == "federation" and all(v["css_vars"]["--bg"] for v in starbase["variants"])
     assert [(v["accent"], v["name"]) for v in overseer["variants"]] == [
-        ("pip", "Pip"), ("boy", "Boy"), ("rocket", "Rocket"), ("hotrod", "Hot Rod"), ("tesla", "Tesla")]
-    assert overseer["default_variant"] == "pip" and all(v["css_vars"]["--bg"] for v in overseer["variants"])
+        ("boy", "Boy"), ("pip", "Pip"), ("rocket", "Rocket"), ("hotrod", "Hot Rod"), ("tesla", "Tesla")]
+    assert overseer["default_variant"] == "boy" and all(v["css_vars"]["--bg"] for v in overseer["variants"])     # #132
     state = json.loads(request(server, "GET", "/api/state")[2])
     assert state["theme"]["id"] == "nostromo"
     assert state["theme"]["css_vars"]["--bg"] == "#090909"

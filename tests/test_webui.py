@@ -4045,7 +4045,7 @@ def test_the_colour_buttons_say_each_colours_name(checks: dict[str, Any]) -> Non
     assert labels["nightCity"] == ["BLACKWALL", "RELIC", "EDGERUN", "MOX"]                   # its names are its ids
     assert labels["gates"] == ["SYSTEM", "BLUE", "TEAL", "PURPLE", "ROSE", "ORANGE", "GREEN"]  # a dark and a light variant each
     assert labels["starbase"] == [name.upper() for name in STARBASE_NAMES] == ["FEDERATION", "EMPIRE", "REPUBLIC", "DOMINION"]
-    assert labels["overseer"] == [name.upper() for name in OVERSEER_NAMES] == ["PIP", "BOY", "ROCKET", "HOT ROD", "TESLA"]
+    assert labels["overseer"] == [name.upper() for name in OVERSEER_NAMES] == ["BOY", "PIP", "ROCKET", "HOT ROD", "TESLA"]
     assert labels["retired"] == "CYAN" and labels["noTheme"] == "AMBER"
 
 
@@ -4068,7 +4068,7 @@ def test_the_sidebar_names_nostromos_phosphors_and_keeps_the_short_labels_elsewh
     # #82: Overseer's five keys say its colours' names in full, under ACCENT (its sheet prints it beside the knob); a tooltip
     # would only say the colour's id, so none does ("hotrod" on HOT ROD)
     overseer = Markup(sidebar["overseer"]["html"]).find("button")
-    assert sidebar["overseer"]["label"] == "Accent" and Markup(sidebar["overseer"]["html"]).text == ["PIP", "BOY", "ROCKET", "HOT ROD", "TESLA"]
+    assert sidebar["overseer"]["label"] == "Accent" and Markup(sidebar["overseer"]["html"]).text == ["BOY", "PIP", "ROCKET", "HOT ROD", "TESLA"]
     assert [b["data-accent"] for b in overseer] == OVERSEER_IDS and all("title" not in b for b in overseer)
     assert [b["aria-pressed"] for b in overseer] == ["false", "false", "false", "true", "false"]
     # a page with no theme yet, and a theme the table does not know: ACCENT, its colours' codes and tooltips, as before
@@ -9977,8 +9977,10 @@ def test_overseers_case_greys_are_the_theme_files_chrome() -> None:
         assert re.search(rf"--ov-{name.replace('_', '-')}: {value};", css), name
     assert re.search(r":root \{[^}]*--ov-fade-old: \.75;[^}]*--ov-fade-card: \.75;", css)
     assert ':root[data-variant="pip"] { --ov-fade-card: .93; }' in css and ':root[data-variant="hotrod"] { --ov-fade-card: .85; }' in css
-    assert [v.id for v in OVERSEER_THEME.variants] == ["pip", "boy", "rocket", "hotrod", "tesla"]
-    assert re.search(r'var OVERSEER_VARIANTS = \["pip", "boy", "rocket", "hotrod", "tesla"\];', APP)
+    # #132: Boy leads the five and is the default, so a variant the page does not know (OVERSEER_VARIANTS[0]) reads as Boy
+    assert [v.id for v in OVERSEER_THEME.variants] == ["boy", "pip", "rocket", "hotrod", "tesla"]
+    assert OVERSEER_THEME.default_variant.id == OVERSEER_THEME.variants[0].id == "boy"
+    assert re.search(r'var OVERSEER_VARIANTS = \["boy", "pip", "rocket", "hotrod", "tesla"\];', APP)
 
 
 def test_overseers_words_on_the_page_are_the_catalogs() -> None:
@@ -10444,10 +10446,10 @@ def test_overseers_needles_rise_with_the_entrance_that_opens_the_dashboard(check
 @ui_only
 def test_overseers_colour_keys_carry_the_colours_names(checks: dict[str, Any]) -> None:
     """#80 (review D1; guide 4.8, 5.5, 5.6 and every approved figure): Overseer's five colour keys carry the colours' names in
-    full, PIP, BOY, ROCKET, HOT ROD, TESLA (the theme file's names in capitals; a 92 px key leaves its word 76 px), the chosen
+    full, BOY, PIP, ROCKET, HOT ROD, TESLA (the theme file's names in capitals; a 92 px key leaves its word 76 px), the chosen
     one marked on; Nostromo's phosphors are named as they were."""
     keys = checks["overseerHooks"]["keys"]
-    assert keys["overseer"] == [["PIP", ""], ["BOY", ""], ["ROCKET", "on"], ["HOT ROD", ""], ["TESLA", ""]]
+    assert keys["overseer"] == [["BOY", ""], ["PIP", ""], ["ROCKET", "on"], ["HOT ROD", ""], ["TESLA", ""]]
     assert [name for name, _ in keys["overseer"]] == [v.name.upper() for v in OVERSEER_THEME.variants]
     assert [name for name, _ in keys["nostromo"]] == ["RAY TUBE", "TERMINAL", "STATIC", "ALERT", "CRYO", "PLASMA"]
 

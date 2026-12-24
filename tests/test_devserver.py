@@ -700,7 +700,7 @@ def test_a_database_without_a_state_reading_still_shows_the_fake_states_limits(
     ("gates/blue-light", "gates", "blue-light"),
     ("starbase", "starbase", "federation"),
     ("starbase/dominion", "starbase", "dominion"),
-    ("overseer", "overseer", "pip"),
+    ("overseer", "overseer", "boy"),                    # #132: the default
     ("overseer/hotrod", "overseer", "hotrod"),
     (" nostromo/white ", "nostromo", "white"),
 ])
@@ -721,7 +721,7 @@ def test_an_unknown_theme_lists_the_known_ones() -> None:
     ("nostromo", "nostromo", "amber", "dark"),
     ("starbase", "starbase", "federation", "dark"),
     ("starbase/republic", "starbase", "republic", "dark"),
-    ("overseer", "overseer", "pip", "dark"),
+    ("overseer", "overseer", "boy", "dark"),
     ("overseer/tesla", "overseer", "tesla", "dark"),
 ])
 def test_the_theme_is_what_the_page_starts_in(started: Callable[..., ApiServer], spec: str, theme_id: str,
