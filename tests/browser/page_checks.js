@@ -2894,7 +2894,24 @@ function subTabsPace() {
   var h = getComputedStyle(half), l = getComputedStyle(line);
   return { stroke: l.stroke, lineOpacity: l.opacity, lineFilter: l.filter, opacity: h.opacity, filter: h.filter };
 }
+/* #126 (Chris's answer 2 of 2026-12-24): what an element draws besides its words, and its words' colour, for the subtabs step's
+ * hover check: {color, background, shadow, outline, each border (its width and style, and its colour where it is drawn), and
+ * the content of ::before and ::after}, or null with no element. */
+function subTabsDrawn(sel) {
+  var el = document.querySelector(sel);
+  if (!el) { return null; }
+  var cs = getComputedStyle(el);
+  var side = function (s) {
+    var w = cs.getPropertyValue("border-" + s + "-width"), style = cs.getPropertyValue("border-" + s + "-style");
+    return w + " " + style + (parseFloat(w) > 0 && style !== "none" ? " " + cs.getPropertyValue("border-" + s + "-color") : "");
+  };
+  return { color: cs.color, background: cs.backgroundColor + " " + cs.backgroundImage, shadow: cs.boxShadow,
+    outline: cs.outlineStyle === "none" ? "none" : cs.outlineStyle + " " + cs.outlineWidth + " " + cs.outlineColor,
+    top: side("top"), right: side("right"), bottom: side("bottom"), left: side("left"),
+    before: getComputedStyle(el, "::before").content, after: getComputedStyle(el, "::after").content };
+}
 if (typeof module !== "undefined") {                                                                              // #126
   module.exports.subTabsRead = subTabsRead; module.exports.subTabsColours = subTabsColours; module.exports.subTabsStress = subTabsStress;
   module.exports.subTabsCardEdges = subTabsCardEdges; module.exports.subTabsPace = subTabsPace;                  // #126's review
+  module.exports.subTabsDrawn = subTabsDrawn;                                                                       // Chris's answer 2
 }

@@ -897,15 +897,15 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
    12 px apart, their foot 2 px above the title's. Every tab's word is in text, and so are the chosen one's two 2 px side
    strokes, with 3 px of padding (Chris, 2026-12-23: the strokes alone mark it, never text_bright). An unchosen tab keeps the
    strokes' room as padding, 5 px a side, so no word moves when the choice does, and a contrast theme draws no stroke where
-   none is meant (the plan's critic, M5). The pointer on an unchosen tab shows where its strokes would stand, in border_dim;
-   nothing moves. The focus ring is the look's (2 px accent, 2 px out). The row is .nm-seg too (app.js: the other looks draw
-   their segments there); here these rules outrank the segments' outlined plates */
+   none is meant (the plan's critic, M5). The pointer on an unchosen tab only brightens its word to text_bright, as it does a
+   page tab's (Chris, 2026-12-24: the strokes mark the chosen tab alone); nothing moves. The focus ring is the look's (2 px
+   accent, 2 px out). The row is .nm-seg too (app.js: the other looks draw their segments there); here these rules outrank
+   the segments' outlined plates */
 .nm-head > .nm-subtabs { order: 1; flex: none; display: flex; align-items: flex-end; gap: 12px; padding-bottom: 2px; }
 .nm-subtabs [role="tab"] { box-sizing: border-box; height: 11px; margin: 0; padding: 0 5px; border: 0; background: none; cursor: pointer;
   font: 600 11px/11px var(--ov-txt); letter-spacing: .1em; color: var(--text); text-transform: uppercase; white-space: nowrap; }
-.nm-subtabs [role="tab"]:hover { color: var(--text); }
 .nm-subtabs [role="tab"].on { padding: 0 3px; border: solid var(--text); border-width: 0 2px; background: none; color: var(--text); }
-.nm-subtabs [role="tab"]:not(.on):hover { box-shadow: inset 2px 0 var(--border-dim), inset -2px 0 var(--border-dim); }
+.nm-subtabs [role="tab"]:not(.on):hover { color: var(--text-bright); }
 .nm-msg { flex: none; display: flex; align-items: center; gap: 8px; align-self: flex-start; max-width: 100%; min-height: 20px; padding: 2px 6px;
   border: solid var(--text-bright); border-width: 0 2px; font: 600 12px/16px var(--ov-txt); letter-spacing: .05em; color: var(--text-bright); text-transform: uppercase; }
 .nm-msg b { font-weight: 700; }

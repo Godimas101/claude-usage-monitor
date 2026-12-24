@@ -310,7 +310,9 @@
 //           money tiles costStress's widest figure, a share 9.9 % or 100 %, 99,999 requests; ALL read with costStress's
 //           widest too): the cost card's fit checks for each tab (the plan's critic, M8); and on 5H, 7D and the scoped tab the
 //           cost card's own chart's text past nothing and over nothing (chartText(), #126's recheck: the pace line's hours
-//           thinned). In English at the default window, once a look: Right from ALL chooses 5H and keeps the keyboard's
+//           thinned). In English at the default window, once a look: in Overseer (SUBTAB_HOVER) the pointer on an unchosen
+//           tab changes its word's colour alone, to a page tab's under the pointer, and draws no line, edge, plate or ring
+//           (Chris's answer 2 of 2026-12-24); Right from ALL chooses 5H and keeps the keyboard's
 //           focus on it through the repaint, and the focused tab is drawn otherwise than when it is not (its ring); under
 //           forced colours the chosen tab's colours are not an unchosen one's and the chosen limit card is edged otherwise
 //           than an unchosen one (#126's review); with the focus on FABLE, a reading without its limit (the probe answers the
@@ -1340,6 +1342,9 @@ const subtabSeen = new Map();                  // an entry -> the views (lang|lo
 // coming undone in Republic, Federation or Dominion: the row below the title's line, or the crown's row on two or three lines).
 const SUBTAB_FOOT = { federation: { all: -2 }, empire: { all: -1, '720x480': -10 }, 'gates-dark': { all: -1 }, 'gates-light': { all: -1 } };
 const subtabFoot = (look, size) => { const f = SUBTAB_FOOT[look] || {}; return f[sizeName(size)] !== undefined ? f[sizeName(size)] : f.all || 0; };
+// Chris's answer 2 on #126 (2026-12-24): the looks where the pointer on an unchosen tab changes its word's colour alone, to a page
+// tab's under the pointer ('word'): Overseer, whose side lines mark the chosen tab alone. The other looks draw their own segments.
+const SUBTAB_HOVER = { overseer: 'word' };
 
 function subtabKnown(kind, lang, look, size, scope, state) {
   return SUBTAB_KNOWN.filter((k) => k.kind === kind && k.langs.includes(lang) && k.looks.includes(look) && k.sizes.includes(sizeName(size)) &&
@@ -1437,6 +1442,25 @@ async function subtabsLook(browser, server, lang, look) {
       }
       await choose('all');
       result.subtabs[at] = view;
+    }
+    if (lang === 'en' && SUBTAB_HOVER[look]) {
+      // Chris's answer 2 (2026-12-24): the pointer on an unchosen tab (5H, ALL chosen) changes its word's colour alone, to a
+      // page tab's under the pointer, as it does a page tab's: no line, edge, plate or ring drawn, so the side lines mark the
+      // chosen tab alone
+      await resize(page, [1200, 780]);
+      const nav = '.nm-menu a:not(.on)';
+      const park = async () => { await page.mouse.move(2, 2); await page.waitForTimeout(250); };
+      const drawn = async (sel, hot) => { if (hot) { await page.hover(sel); await page.waitForTimeout(250); } else { await park(); } return page.evaluate(CHECKS.subTabsDrawn, sel); };
+      const [tabRest, tabHot, navRest, navHot] = [await drawn('#main #ov-tab-session', false), await drawn('#main #ov-tab-session', true),
+        await drawn(nav, false), await drawn(nav, true)];
+      await park();
+      if (!tabRest || !navRest) { fail(`${where}: no unchosen tab or page tab to point at`); }
+      else {
+        Object.keys(tabRest).filter((k) => k !== 'color' && tabHot[k] !== tabRest[k])
+          .forEach((k) => fail(`${where}: the pointer on an unchosen tab changes its ${k} (${tabRest[k]} -> ${tabHot[k]}); only its word may brighten (Chris's answer 2)`));
+        if (tabHot.color === tabRest.color) { fail(`${where}: the pointer on an unchosen tab leaves its word ${tabRest.color}, where a page tab's turns ${navHot.color}`); }
+        else if (tabHot.color !== navHot.color) { fail(`${where}: the pointer turns an unchosen tab's word ${tabHot.color}, a page tab's ${navHot.color}`); }
+      }
     }
     if (lang === 'en') {
       // the keyboard: Right from ALL chooses 5H, which keeps the focus through the repaint, and the focus is drawn

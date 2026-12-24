@@ -676,8 +676,9 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
   needs a place in the app's markup).
 - **The Overview's sub-tabs, as built (#126):** ALL, 5H, 7D and FABLE after the title, on its line, before the head's rule: Plex 600 at
   11 px, .10em, 12 px apart, their foot 2 px above the title's, every word in `text`; the chosen one between two 2 px strokes in `text`
-  with 3 px of padding, an unchosen one with 5 px of padding a side (7); the pointer on an unchosen tab draws its strokes in
-  `border_dim`, and nothing moves. The focus ring is the page's (2 px `accent`, 2 px out). The head stays 24 px tall: outside English a
+  with 3 px of padding, an unchosen one with 5 px of padding a side (7); the pointer on an unchosen tab only brightens its word
+  to `text_bright`, as it does a nav item's, and nothing moves (Chris, 2026-12-24: the strokes mark the chosen tab alone). The
+  focus ring is the page's (2 px `accent`, 2 px out). The head stays 24 px tall: outside English a
   sentence that needs two lines beside the row takes lines of 12 px, and in a window narrower than 1000 px English's stays beside the row
   in two such lines, where another language's goes under the title as it did. On 5H, 7D or FABLE the limit card of that window is
   bracketed: 2 px strokes in `text` at its two sides in place of its 1 px edge there, its padding 1 px less, so nothing in it moves;
@@ -841,6 +842,9 @@ on the opening as built (14.7). What his answers did not settle is still his to 
 27. **The chosen sub-tab is marked by its strokes alone** (7, 12; #126): Chris, 2026-12-23, on #126: the two
     2 px side strokes and the word both in `text`, never `text_bright`, and every tab keeps the strokes' room so no word moves. The
     approved figure drew the chosen tab and its strokes in `text_bright` and the unchosen tabs 4 px narrower.
+28. **The pointer only brightens an unchosen sub-tab's word** (12; #126): Chris, 2026-12-24, on #126: to `text_bright`, as the
+    pointer brightens a nav item's word, so the side strokes mark the chosen tab alone. Before, the pointer drew the unchosen
+    tab's strokes in `border_dim`, and for a moment two tabs looked bracketed.
 
 ### 14.1 Chris's answers, 2026-12-18
 
