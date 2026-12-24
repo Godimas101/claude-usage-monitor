@@ -5292,7 +5292,7 @@ async function linkBack() {
   withReport(FULL());
   Q.data.state.windows.week = null;
   review.noWeek = { weekly: P.scopeNumbers("weekly", P.costNumbers()).none, scoped: (P.scopeNumbers("scoped", P.costNumbers()).none || {}).html || "" };
-  // a window with nothing to show: its model mix says why over ALL's rows, hidden (no Fable request; no block open; an open
+  // a window with nothing to show: its model mix says why across ALL's rows, hidden (no Fable request; no block open; an open
   // session with no request yet)
   withReport(FULL());
   Q.data.state.windows.week.by_model = { "Opus 5.5": totals(150, 600) };
@@ -5342,6 +5342,20 @@ async function linkBack() {
     recheck.paceSpecs[scope] = { sizes: spec ? spec.sizes : null, drawn: drawn.slice() };
   }
   L.charts.line = realLine;
+  // the NOW mark's label beside its line: after it, or before it within 40 px of the plot's right edge (where English's NOW
+  // has turned since #99) and wherever it would run past the plot (French MAINTENANT in the cost card's half). A chart 200 px
+  // wide, its plot from 44 to 186 px; a mark 60 px from the plot's edge with ten capitals (60 px at this measure) and with
+  // English's NOW (18 px), and NOW 30 px from the edge
+  const markAt = (label, fromEdge) => {
+    const svg = String(L.charts.line({ width: 200, height: 132, xMin: 0, xMax: 142, yMin: 0, yMax: 100, yTicks: [{ v: 0, label: "0%" }, { v: 100, label: "100%" }],
+      marks: [{ t: 142 - fromEdge, label }], series: [{ kind: "actual", points: [[0, 0], [60, 30]] }] }));
+    const plot = /<line class="mon-grid" x1="([\d.]+)" x2="([\d.]+)"/.exec(svg);
+    const line = /<line class="mon-now" x1="([\d.]+)"/.exec(svg);
+    const text = /<text class="mon-t is-strong( is-end)?" x="([\d.]+)"[^>]*>([^<]*)<\/text>/.exec(svg);
+    return { plot: plot ? [+plot[1], +plot[2]] : null, line: line ? +line[1] : null, end: !!(text && text[1]), x: text ? +text[2] : null,
+      text: text ? text[3] : null, width: label.length * pxPerChar };
+  };
+  recheck.nowMarks = { long: markAt("MAINTENANT", 60), now: markAt("NOW", 60), nearEdge: markAt("NOW", 30) };
   // the note's date and its full stop, in each language: the first day of each month as the cost card writes it after "Counted
   // from" (scopeCostCard, the 7D tab's card early in a cycle), and through each of the catalog's fills; French's short months
   // end in a full stop of their own (déc.), and no line may end in two
@@ -5373,12 +5387,19 @@ async function linkBack() {
         htmlLine: A.tHtmlLine("overview.cost.counted_from", { date }).html };
     });
   }
-  // the rule itself, on a line of its own: a value's full stop where the line's follows, and nowhere else
+  // the rule itself, on a line of its own: a value's full stop where the line's follows, and nowhere else; and in a plural
+  // entry's fill and the language trial's (tHtmlPlural, trialWord), whose lines can end in a value and a full stop as
+  // French's and Turkish's trial line does ("{language}."): a made-up plural line, as a French page's own string (an English
+  // page reads the English catalog alone) and as one of the monitor's words
+  const notSaved = { one: "Not saved, {count} field: {reason}.", other: "Not saved, {count} fields: {reason}." };
+  const ownPage = load(null, { MonitorI18n: { language: "fr", strings: { "settings.field.not_saved": notSaved }, fallback: EN_CATALOG.fallback } }).api;
   recheck.oneStop = {
     before: P.t("settings.field.not_saved", { reason: "it was refused." }),
     inside: P.t("settings.field.not_saved", { reason: "v2.4. it was refused" }),
     notBefore: P.t("limits.chart.label", { readings: "3 readings.", forecast: "100% at 9 PM." }),
     html: P.tHtml("settings.field.not_saved", { reason: "it was refused." }),
+    plural: ownPage.tHtmlPlural("settings.field.not_saved", 2, { reason: "it was refused." }),
+    trial: (P.trialWord({ text: notSaved, lang: "en" }, 2, { reason: "it was refused." }) || {}).html,
   };
   L.box.fetch = () => { throw new Error("no network in the script tests"); };
   sub.review = review;

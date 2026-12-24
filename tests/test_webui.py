@@ -1947,7 +1947,9 @@ def test_a_dates_full_stop_never_doubles_the_lines_own(checks: dict[str, Any]) -
     sept., oct., nov., déc.), and "Comptée depuis le {date}." read "1 déc.." early in most cycles. A value that ends in a full
     stop where the line's own follows it loses its own, in every catalog fill (oneStop): so no language doubles a date's
     stop, here the cost card's note early in a cycle (scopeCostCard) for the first day of each month, in every language the
-    app has, and every fill's text of the same line; a stop inside a value, or one where the line goes on, stays."""
+    app has, and every fill's text of the same line; a stop inside a value, or one where the line goes on, stays. A plural
+    entry's fill and the language trial's (tHtmlPlural, trialWord) keep one stop too, on a made-up plural line: their real
+    lines can end so (French's and Turkish's trial line end in {language} and a stop)."""
     counted = checks["subtabs"]["recheck"]["countedFrom"]
     assert set(counted) == {"en", "fr", "es", "tr"}
     for lang, months in counted.items():
@@ -1961,7 +1963,8 @@ def test_a_dates_full_stop_never_doubles_the_lines_own(checks: dict[str, Any]) -
     assert counted["fr"][11]["card"] == "Comptée depuis le 1\u00a0DÉC." and counted["en"][11]["card"] == "Counted from DEC\u00a01."
     assert checks["subtabs"]["recheck"]["oneStop"] == {
         "before": "Not saved: it was refused.", "inside": "Not saved: v2.4. it was refused.",
-        "notBefore": "3 readings. 100% at 9 PM.", "html": "Not saved: it was refused."}
+        "notBefore": "3 readings. 100% at 9 PM.", "html": "Not saved: it was refused.",
+        "plural": "Not saved, 2 fields: it was refused.", "trial": "Not saved, 2 fields: it was refused."}
 
 
 @ui_only
@@ -1973,6 +1976,25 @@ def test_the_cost_cards_pace_line_is_thinned_where_it_is_built(checks: dict[str,
     for scope in ("session", "scoped"):
         assert specs[scope]["drawn"] == [{"thin": True, "height": 132}], scope
         assert specs[scope]["sizes"] == {"height": ["--chart-daily-h", 132], "gutter": ["--chart-daily-gutter", 68]}, scope
+
+
+@ui_only
+def test_the_now_marks_label_turns_before_its_line_where_it_would_run_past_the_plot(checks: dict[str, Any]) -> None:
+    """#126's recheck: French MAINTENANT (the NOW mark) ran 7 px past the cost card's pace chart, half a card wide, because
+    a label turned before its line only within 40 px of the plot's right edge (where English's NOW has turned since #99). It
+    now turns wherever it would run past the plot as well: ten capitals 60 px from the edge stand before their line, inside
+    the plot. English's NOW at that spot stays after its line, and 30 px from the edge turns, as it always has."""
+    marks = checks["subtabs"]["recheck"]["nowMarks"]
+    for name, edge in (("long", 60), ("now", 60), ("nearEdge", 30)):
+        mark = marks[name]
+        assert mark["plot"] and mark["plot"][1] - mark["line"] == pytest.approx(edge, abs=0.1), (name, mark)
+    long, now, near = marks["long"], marks["now"], marks["nearEdge"]
+    assert long["text"] == "MAINTENANT" and long["end"] and long["x"] == pytest.approx(long["line"] - 4), long
+    assert now["text"] == "NOW" and not now["end"] and now["x"] == pytest.approx(now["line"] + 4), now
+    assert near["text"] == "NOW" and near["end"] and near["x"] == pytest.approx(near["line"] - 4), near
+    for name, mark in marks.items():
+        left, right = (mark["x"] - mark["width"], mark["x"]) if mark["end"] else (mark["x"], mark["x"] + mark["width"])
+        assert mark["plot"][0] <= left and right <= mark["plot"][1], (name, mark)          # no text past the plot
 
 
 @ui_only
