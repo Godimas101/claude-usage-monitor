@@ -245,16 +245,18 @@ def _is_bounds(value: Any) -> bool:
             and _is_bounds_w(value["w"]) and _is_bounds_h(value["h"]))
 
 
-# The dashboard's own choices (#54): its Cost and Efficiency windows, the folder grouping and two chart metrics. They are kept
-# in the settings, because the page's own storage does not last: the dashboard window runs pywebview in private mode (its
-# default), which keeps nothing once the window closes, and the browser fallback's origin has a new port on every run. The
-# same names and values as PREF_CHOICES in app.js, which tests/test_webui.py checks.
+# The dashboard's own choices (#54): its Cost and Efficiency windows, the folder grouping, two chart metrics and the Overview's
+# sub-tab (#126: all, or the limit window the page counts). They are kept in the settings, because the page's own storage does
+# not last: the dashboard window runs pywebview in private mode (its default), which keeps nothing once the window closes, and
+# the browser fallback's origin has a new port on every run. The same names and values as PREF_CHOICES in app.js, which
+# tests/test_webui.py checks.
 DASHBOARD_PREF_CHOICES: dict[str, tuple[str, ...]] = {
     "costWindow": analytics.WINDOW_NAMES,
     "efficiencyWindow": analytics.WINDOW_NAMES,
     "folderMode": ("folder", "launch"),
     "calMetric": ("cost", "tokens"),
     "matrixMetric": ("cost", "requests"),
+    "overviewScope": ("all", "session", "weekly", "scoped"),
 }
 
 

@@ -369,8 +369,35 @@ def cost_report(store: Store, pricing: Pricing, *, now: datetime, usage: UsageSn
         },
         "top_sessions_week": _sessions(store, pricing, week_start, week_end,
                                        TOP_SESSIONS_WEEK),
+        "week_days": _window_days(store, week_start, week_end, now, tz),
         "spend": _spend(usage),
     })
+
+
+def _window_days(store: Store, start: datetime | None, end: datetime | None, now: datetime,
+                 tz: tzinfo | None) -> list[dict]:
+    """The local days of a window up to today, each with its requests and cost, as the Overview's 7D chart draws them (#126).
+
+    The window's first day counts from the window's start, not from its midnight, and the last day stops at the window's
+    end, so the days add up to the window's own totals. One query: the window's requests in 15-minute buckets (the WHERE
+    clause cuts the bucket the start falls in), each bucket on one local day (zone offsets are multiples of a bucket).
+    """
+    if start is None or end is None or end <= start:
+        return []
+    first = start.astimezone(tz).date()
+    last = min(now.astimezone(tz).date(), (end - timedelta(microseconds=1)).astimezone(tz).date())
+    if last < first:
+        return []
+    acc: dict[date, list[float]] = {}
+    for epoch, (requests, cost_usd, _tokens) in _buckets(store, _LIGHT, start, end):
+        _tally(acc, _local(epoch, tz).date(), (requests, cost_usd))
+    out = []
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
+        requests, cost_usd = acc.get(day, (0, 0.0))
+        out.append({"date": day.isoformat(), "start": _iso(start) if offset == 0 else None,
+                    "requests": int(requests), "cost_usd": cost_usd})
+    return out
 
 
 def _on_bucket_edge(moment: datetime | None) -> bool:

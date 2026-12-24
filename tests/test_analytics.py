@@ -287,6 +287,55 @@ def test_window_totals_match_the_hand_sums(data):
     assert windows["all"]["tokens"]["total"] == 7 * M
 
 
+def weekly_usage(resets_at: datetime) -> UsageSnapshot:
+    return UsageSnapshot(fetched_at=NOW, limits=[
+        Limit(kind="weekly_all", group="weekly", percent=21.0, severity=None, resets_at=resets_at, is_active=True,
+              label="WEEKLY", window_seconds=604800)])
+
+
+def test_the_week_days_start_with_the_weekly_window_and_add_up_to_it():
+    """#126 (the plan's critic, M3): the Overview's 7D chart draws the weekly window's local days. Its first day counts from the
+    window's start, not from that day's midnight, so the days add up to the week's own totals, and a day before today with
+    nothing in it is still a day of the window."""
+    store = Store(":memory:")
+    store.add_items([
+        rec("before", dt(10, 15, 10), inp=M),                     # Oct 15 10:00: the window's first day, before it began
+        rec("first", dt(10, 15, 20), inp=M),                      # 20:00, after the start at 18:53:30
+        rec("mid", dt(10, 18, 9), model=SONNET, out=M),
+        rec("today", dt(10, 20, 11), model=HAIKU, out=M),
+    ], PRICING)
+    report = cost(store, usage=weekly_usage(datetime(2026, 10, 22, 18, 53, 30, tzinfo=UTC)))
+    week, days = report["windows"]["week"], report["week_days"]
+    assert week["start"] == "2026-10-15T18:53:30Z" and week["requests"] == 3
+    assert [d["date"] for d in days] == ["2026-10-15", "2026-10-16", "2026-10-17", "2026-10-18", "2026-10-19", "2026-10-20"]
+    assert days[0] == {"date": "2026-10-15", "start": "2026-10-15T18:53:30Z", "requests": 1, "cost_usd": pytest.approx(4.0)}
+    assert all(d["start"] is None for d in days[1:])
+    assert [d["requests"] for d in days] == [1, 0, 0, 1, 0, 1]
+    assert sum(d["requests"] for d in days) == week["requests"]
+    assert sum(d["cost_usd"] for d in days) == pytest.approx(week["cost_usd"])
+    jsonable(report)
+    store.close()
+
+
+def test_the_week_days_are_the_zones_local_days():
+    """A day is a local day of the report's zone, as the history report's are: 03:00 UTC is the evening before in Toronto."""
+    eastern = timezone(timedelta(hours=-4))
+    store = Store(":memory:")
+    store.add_items([rec("late", dt(10, 19, 3), inp=M), rec("noon", dt(10, 19, 16), inp=M)], PRICING)
+    days = cost(store, usage=weekly_usage(dt(10, 22, 12)), tz=eastern)["week_days"]
+    assert days[0]["date"] == "2026-10-15" and days[0]["start"] == "2026-10-15T12:00:00Z"
+    assert {d["date"]: d["requests"] for d in days if d["requests"]} == {"2026-10-18": 1, "2026-10-19": 1}
+    store.close()
+
+
+def test_without_a_weekly_reading_the_week_days_are_the_last_7_days_and_an_empty_store_has_them_too():
+    store = Store(":memory:")
+    days = cost(store)["week_days"]
+    assert [d["date"] for d in days][0] == "2026-10-13" and days[-1]["date"] == "2026-10-20"
+    assert days[0]["start"] == "2026-10-13T12:00:00Z" and all(d["requests"] == 0 and d["cost_usd"] == 0 for d in days)
+    store.close()
+
+
 def test_breakdowns_sum_to_the_window_totals(data):
     report = cost(data)
     cycle = report["windows"]["cycle"]

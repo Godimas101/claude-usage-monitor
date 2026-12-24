@@ -422,6 +422,24 @@ def test_a_saved_choice_is_merged_into_the_held_ones(make_server: Any, settings:
     assert status == 200 and reply["settings"]["dashboard_prefs"] is None
 
 
+def test_the_overviews_sub_tab_is_kept_with_the_other_choices(make_server: Any, settings: Settings) -> None:
+    """#126: the Overview's sub-tab is a choice like Cost & value's window: all, or the session's, the week's or the scoped
+    limit's window, by those four names (never the tab's word or the scoped model's name), merged into the held choices and
+    put in the page."""
+    settings.set("dashboard_prefs", {"costWindow": "week"})
+    server, _ = make_server()
+    assert server_mod.DASHBOARD_PREF_CHOICES["overviewScope"] == ("all", "session", "weekly", "scoped")
+    for scope in ("session", "weekly", "scoped", "all"):
+        status, reply = post_json(server, "/api/settings", {"dashboard_prefs": {"overviewScope": scope}})
+        assert status == 200 and reply["settings"]["dashboard_prefs"] == {"costWindow": "week", "overviewScope": scope}
+    for word in ("fable", "FABLE", "5H", "7D", "ALL", "", "week"):
+        assert post_json(server, "/api/settings", {"dashboard_prefs": {"overviewScope": word}})[0] == 400, word
+    assert settings.get("dashboard_prefs") == {"costWindow": "week", "overviewScope": "all"}
+    post_json(server, "/api/settings", {"dashboard_prefs": {"overviewScope": "weekly"}})
+    page = request(server, "GET", "/")[2].decode("utf-8")
+    assert '{&quot;costWindow&quot;:&quot;week&quot;,&quot;overviewScope&quot;:&quot;weekly&quot;}' in page
+
+
 def test_the_dashboards_choices_survive_a_restart_on_a_new_port(webui: Path, tmp_path: Path) -> None:
     """#54: the page's own storage does not last (pywebview's private mode; the browser fallback's port is new on every run),
     so the choices live in the settings file.
@@ -1422,6 +1440,8 @@ ACCEPTED: list[dict[str, Any]] = [
     {"dashboard_prefs": {"costWindow": "week", "efficiencyWindow": "all", "folderMode": "launch", "calMetric": "tokens",
                          "matrixMetric": "requests"}},
     {"dashboard_prefs": {"costWindow": "session"}},
+    {"dashboard_prefs": {"overviewScope": "session"}},
+    {"dashboard_prefs": {"overviewScope": "scoped", "costWindow": "cycle"}},
     {"dashboard_prefs": {}},
     {"dashboard_prefs": None},
     {"theme_id": "gates", "theme_variant": "blue-light", "theme_mode": "light"},
@@ -1490,6 +1510,8 @@ REJECTED: list[tuple[str, bytes]] = [
     ("choices with an unknown name", b'{"dashboard_prefs": {"nerdsWindow": "week"}}'),
     ("a choice with an unknown value", b'{"dashboard_prefs": {"costWindow": "year"}}'),
     ("a choice that is not text", b'{"dashboard_prefs": {"calMetric": 1}}'),
+    ("an Overview sub-tab that is not one of its four", b'{"dashboard_prefs": {"overviewScope": "fable"}}'),
+    ("an Overview sub-tab by its word", b'{"dashboard_prefs": {"overviewScope": "5H"}}'),
     ("choices as a list", b'{"dashboard_prefs": ["cost"]}'),
     ("choices as text", b'{"dashboard_prefs": "week"}'),
     ("not an object", b'[1, 2]'),
@@ -2270,7 +2292,8 @@ PRICING = Pricing.load()
 MILLION = 1_000_000
 REPORT_NAMES = ["cost", "efficiency", "pacing", "history", "sessions"]
 REPORT_KEYS: dict[str, set[str]] = {
-    "cost": {"basis", "windows", "plan", "value", "monthly", "breakdowns", "top_sessions_week", "spend"},
+    "cost": {"basis", "windows", "plan", "value", "monthly", "breakdowns", "top_sessions_week", "spend",
+             "week_days"},                                     # the weekly window's days, for the Overview's 7D tab (#126)
     "efficiency": {"start", "end", "basis", "cache", "thinking", "context", "compactions", "active_days", "tools",
                    "productivity", "effort", "api_errors", "web"},
     "pacing": {"now", "session", "weekly", "scoped"},

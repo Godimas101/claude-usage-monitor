@@ -192,6 +192,52 @@ def test_the_critical_scenario_is_at_risk_of_hitting_the_limit(started: Callable
     assert pacing["session"]["percent"] == 93.0
 
 
+def test_the_states_session_and_week_are_what_the_reports_count(started: Callable[..., ApiServer]) -> None:
+    """#126 (the plan's critic, M8): the Overview's 5H and 7D sub-tabs read the state's windows, and ALL's tiles read the cost
+    report, so the dev server's state counts its session and week from the invented year, as the monitor counts its own: the
+    same bounds, totals and split by model as the report's windows."""
+    server = started()
+    cost = get_json(server, "/api/analytics/cost")                 # builds the invented year
+    state = get_json(server, "/api/state")["state"]
+    for name in ("session", "week"):
+        window, report = state["windows"][name], cost["windows"][name]
+        assert window["start"][:19] == report["start"][:19] and window["end"][:19] == report["end"][:19], name
+        assert window["totals"]["requests"] == report["requests"] > 0, name
+        assert window["totals"]["cost_usd"] == pytest.approx(report["cost_usd"]), name
+        assert window["totals"]["cache_read"] == report["tokens"]["cache_read"], name
+        split = window["by_model"]
+        assert split and sum(row["requests"] for row in split.values()) == report["requests"], name
+        assert list(split) == sorted(split, key=lambda model: -split[model]["cost_usd"]), name       # by display name, largest first
+    assert sum(day["cost_usd"] for day in cost["week_days"]) == pytest.approx(cost["windows"]["week"]["cost_usd"])
+    assert state["windows"]["month"]["totals"]["cost_usd"] == pytest.approx(1659.14, abs=0.05)        # the rest stay made up
+
+
+def test_the_fable_scenario_is_the_approved_figure_with_fable_in_the_week(started: Callable[..., ApiServer]) -> None:
+    """#126: the Overview's FABLE sub-tab counts the week's models whose name is the scoped limit's model, so the ``fable``
+    scenario's invented year has Fable 5.1 and Fable 5 sessions in this week, and its limits are the approved figure's. The
+    other scenarios' year has none, as before (the page's records were made from it)."""
+    server = started("fable")
+    get_json(server, "/api/analytics/cost")
+    state = get_json(server, "/api/state")["state"]
+    assert [limit["percent"] for limit in state["usage"]["limits"]] == [27.0, 21.0, 4.0]
+    assert state["usage"]["limits"][2]["scope_model"] == "Fable"
+    week = state["windows"]["week"]["by_model"]
+    assert {"Fable 5.1", "Fable 5"} <= set(week) and week["Fable 5.1"]["requests"] > week["Fable 5"]["requests"] > 0
+    assert not any(name.startswith("Fable") for name in state["windows"]["session"]["by_model"])
+    normal = started()
+    get_json(normal, "/api/analytics/cost")
+    assert not any(name.startswith("Fable") for name in get_json(normal, "/api/state")["state"]["windows"]["week"]["by_model"])
+
+
+def test_the_fable_scenario_adds_its_sessions_after_the_year_the_others_have() -> None:
+    plain = devserver._History(NOW, scale=SMALL_YEAR).build()
+    fable = devserver._History(NOW, scale=SMALL_YEAR, fable=True).build()
+    assert fable[:len(plain)] == plain
+    added = [item for item in fable[len(plain):] if isinstance(item, m.RequestRecord) and not item.is_subagent]
+    assert {item.model for item in added} == {"claude-fable-5-1", "claude-fable-5"}
+    assert all(NOW - timedelta(hours=51) < item.ts < NOW for item in added)
+
+
 def test_the_synthetic_year_is_the_same_every_time(monkeypatch: pytest.MonkeyPatch) -> None:
     counts = []
     for _ in range(2):
@@ -429,10 +475,10 @@ def assert_nothing_counted(server: ApiServer) -> None:
 
 
 def test_the_scenarios_of_someone_with_no_claude_code_end_the_list_and_the_usage_line_names_them() -> None:
-    assert devserver.SCENARIOS == ("normal", "warning", "critical", "stale", "refused", "guard", *NO_CLAUDE_CODE)
+    assert devserver.SCENARIOS == ("normal", "warning", "critical", "stale", "refused", "guard", "fable", *NO_CLAUDE_CODE)
     assert devserver.NO_TRANSCRIPTS == NO_CLAUDE_CODE
     docstring = " ".join((devserver.__doc__ or "").split())
-    assert "--scenario normal|warning|critical|stale|refused|guard|no_login|limits_only" in docstring
+    assert "--scenario normal|warning|critical|stale|refused|guard|fable|no_login|limits_only" in docstring
     assert all(f"``{name}``" in docstring for name in NO_CLAUDE_CODE), "each is explained in the module's docstring"
 
 

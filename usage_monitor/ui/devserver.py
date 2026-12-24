@@ -1,7 +1,7 @@
 """Dev helper: the real webui on the local API, fed by a fake MonitorState (no Win32, no tray).
 
     python -m usage_monitor.ui.devserver --port 8765
-        --scenario normal|warning|critical|stale|refused|guard|no_login|limits_only [--db PATH] [--theme ID[/VARIANT]]
+        --scenario normal|warning|critical|stale|refused|guard|fable|no_login|limits_only [--db PATH] [--theme ID[/VARIANT]]
         [--lang ID] [--update-demo [ok|stall|fail|unknown]] [--offline] [--language-trial PREVIOUS [--trial-countdown S]]
 
 Used for Playwright checks and design review. Settings go to USAGE_MONITOR_APPDATA_DIR (or a temporary
@@ -16,6 +16,14 @@ the one that holds: the guard is armed and the session is past its cap, two sess
 (Resume now releases it). Their files live in a folder of the dev server's own, and "Install" and "Remove" run the
 real agent/setup.py on a sandbox (a settings file in the dev folder and a claude that lives in memory), so nothing of
 the owner's ~/.claude, the app data folder or Claude Code is ever read or touched.
+
+``fable`` (#126) is the Overview's approved figure: the limits at 27, 21 and 4 % and, in the invented year, a few sessions of
+Fable 5.1 and Fable 5 in the current week, so the Overview's FABLE sub-tab has requests to count. Every other scenario's year has
+none, as it always had (the page's records were made from it): there FABLE says it found no Fable request.
+
+With the invented year (no ``--db``), the state's session and week windows are counted from it as the monitor counts its own
+(data/service.py's ``_window``: totals and the split by model), once it is built, so the Overview's 5H and 7D sub-tabs agree
+with the reports. Until then, and with ``--db``, they are the made-up figures below.
 
 Two scenarios are for someone who uses Claude on the web or in the app and has no Claude Code on this PC (#28). ``no_login``
 has no sign-in: the status is no_credentials, with no limits and no plan, and the ingest has finished with no file to read.
@@ -80,6 +88,7 @@ from usage_monitor.agent import guard as agent_guard
 from usage_monitor.agent import sessions as agent_sessions
 from usage_monitor.agent import setup as agent_setup
 from usage_monitor.data import details
+from usage_monitor.data import windows as win
 from usage_monitor.data.models import (
     ApiErrorEvent,
     ApiStatus,
@@ -102,6 +111,7 @@ from usage_monitor.data.models import (
     WindowStats,
 )
 from usage_monitor.data.pricing import Pricing
+from usage_monitor.data.service import _session_bounds, _window
 from usage_monitor.data.store import Store
 from usage_monitor.data.details import Detail, english
 from usage_monitor.data.usage_api import _clock
@@ -112,7 +122,7 @@ from usage_monitor.ui.server import ApiServer, open_statistics_store
 log = get_logger(__name__)
 
 # "refused" is a sign-in the usage API turned down with HTTP 403 (#55): its help asks for /login, not for a message.
-SCENARIOS = ("normal", "warning", "critical", "stale", "refused", "guard", "no_login", "limits_only")
+SCENARIOS = ("normal", "warning", "critical", "stale", "refused", "guard", "fable", "no_login", "limits_only")
 # Scenarios of someone who uses Claude on the web or in the app (#28): no Claude Code transcript on this PC, so nothing is counted.
 NO_TRANSCRIPTS = ("no_login", "limits_only")
 _SESSION_S = 5 * 3600
@@ -132,6 +142,7 @@ _SCENARIO_PCT = {
     "stale": (13, 2, 0),
     "refused": (13, 2, 0),
     "guard": (96, 58, 12),          # the session is past the guard's 95 % cap, the week and Fable are not
+    "fable": (27, 21, 4),           # #126: the Overview's approved figure, with Fable requests in the week
     "no_login": (0, 0, 0),          # no limits at all: there is no sign-in to read them with
     "limits_only": (13, 2, 0),      # the limits of the normal scenario
 }
@@ -235,7 +246,7 @@ def fake_state(scenario: str, now: datetime) -> MonitorState:
     if scenario in NO_TRANSCRIPTS:      # the same windows with nothing in them; all-time starts at the first request, and there is none
         windows = {name: WindowStats(name=name, start=w.start, end=w.end) for name, w in windows.items()}
         windows["all"] = WindowStats(name="all", start=None, end=None)
-    burn_by_scenario = {"normal": (1240.0, 6.10, "NORMAL"), "warning": (2140.0, 10.40, "FAST"),
+    burn_by_scenario = {"normal": (1240.0, 6.10, "NORMAL"), "fable": (1240.0, 6.10, "NORMAL"), "warning": (2140.0, 10.40, "FAST"),
                         "critical": (3400.0, 17.20, "VERY FAST"), "guard": (3400.0, 17.20, "VERY FAST"),
                         "stale": (0.0, 0.0, "IDLE"), "refused": (0.0, 0.0, "IDLE"), "no_login": (0.0, 0.0, "IDLE"),
                         "limits_only": (0.0, 0.0, "IDLE")}
@@ -312,6 +323,9 @@ _EFFORTS = ((None, 10), ("low", 8), ("medium", 30), ("high", 35), ("xhigh", 17))
 _RECENT_MODELS = (("claude-opus-5-5", 50), ("claude-sonnet-5-5", 25), ("claude-haiku-5-5", 10), ("claude-haiku-4-5", 15))
 _OLDER_MODELS = (("claude-opus-4-8", 45), ("claude-sonnet-4-6", 30), ("claude-haiku-4-5", 25))
 _SUBAGENT_MODELS = ("claude-haiku-4-5", "claude-haiku-5-5", "claude-sonnet-5-5")
+# The ``fable`` scenario's sessions (#126): hours before now, the model, its requests. All three lie in the fake state's 7-day
+# window (it began 97 hours ago) and before its session window (it began 93 minutes ago).
+_FABLE_SESSIONS = ((50, "claude-fable-5-1", 26), (26, "claude-fable-5-1", 30), (5, "claude-fable-5", 8))
 _FORCED_ACTIVE = ((0, 8), (60, 85), (150, 158))     # day offsets from today: a current streak and two long ones
 _FORCED_IDLE = ((9, 9), (59, 59), (86, 88), (200, 214), (330, 345))
 _WEEKDAY_ODDS = (0.82, 0.82, 0.82, 0.82, 0.8, 0.45, 0.3)
@@ -326,9 +340,10 @@ class _History:
     """Invents a year of Claude Code use as transcript items: sessions with their requests, tool calls,
     errors, code changes, pull requests, compactions and titles. Deterministic for a given ``now``."""
 
-    def __init__(self, now: datetime, seed: int = HISTORY_SEED, scale: float = 1.0) -> None:
+    def __init__(self, now: datetime, seed: int = HISTORY_SEED, scale: float = 1.0, fable: bool = False) -> None:
         self.now = now
         self.scale = scale                  # shrinks every session's request count (the tests build a small year)
+        self.fable = fable                  # the ``fable`` scenario: Fable's sessions too, drawn after the rest (#126)
         self.rng = random.Random(seed)
         self.items: list[Any] = []
         self._n = 0                     # one counter for every id, so keys never collide
@@ -344,6 +359,10 @@ class _History:
                         self._session(start, offset)
         self._session(self.now - timedelta(minutes=LIVE_SESSION_MINUTES), 0,
                       requests=max(10, round(48 * self.scale)), model="claude-opus-5-5")
+        if self.fable:
+            # Drawn last, so every item before them is the one the other scenarios have.
+            for hours, model, requests in _FABLE_SESSIONS:
+                self._session(self.now - timedelta(hours=hours), 0, requests=max(3, round(requests * self.scale)), model=model)
         return self.items
 
     def _active(self, offset: int, day: date) -> bool:
@@ -482,6 +501,7 @@ class SyntheticHistory:
         self._ready: Store | None = None
         self._live: Store | None = None
         self._synced: tuple[Any, ...] | None = None
+        self._pricing: Pricing | None = None
 
     def warm(self) -> None:
         """Build the Store now instead of on the first statistics request."""
@@ -509,13 +529,35 @@ class SyntheticHistory:
                 return
             self._synced = key
 
+    def counted(self, state: MonitorState) -> MonitorState:
+        """``state`` with its session and week windows counted from the invented year as the monitor counts its own (#126):
+        data/service.py's ``_window`` (the totals and the split by model) over the bounds the monitor takes, the usage API's
+        windows while their reset is ahead. So the Overview's 5H and 7D sub-tabs say what the reports say. The made-up
+        windows stay until the year is built, and in a scenario with no Claude Code (#28), whose windows are empty."""
+        usage = state.usage
+        if self._scenario in NO_TRANSCRIPTS or usage is None:
+            return state
+        moment = state.updated_at
+        live = dataclasses.replace(usage, limits=[limit for limit in usage.limits
+                                                  if limit.resets_at is not None and limit.resets_at > moment])
+        with self._lock:
+            store = self._live or self._ready
+            if store is None or self._pricing is None:
+                return state
+            try:
+                found = {"session": _window(store, self._pricing, "session", _session_bounds(store, moment, live)),
+                         "week": _window(store, self._pricing, "week", win.week(moment, live))}
+            except sqlite3.Error:       # the server closed this Store; the made-up windows stand in
+                return state
+        return dataclasses.replace(state, windows={**state.windows, **found})
+
     def _build(self) -> Store:
         now = self._now()
         began = datetime.now()
         store = Store(":memory:")
         # No transcript at all for someone who has no Claude Code here; the usage readings below are still stored, as a poll does.
-        items = [] if self._scenario in NO_TRANSCRIPTS else _History(now, scale=self._scale).build()
-        pricing = Pricing.load()
+        items = [] if self._scenario in NO_TRANSCRIPTS else _History(now, scale=self._scale, fable=self._scenario == "fable").build()
+        pricing = self._pricing = Pricing.load()
         for start in range(0, len(items), CHUNK):
             store.add_items(items[start:start + CHUNK], pricing)
         state = fake_state(self._scenario, now)
@@ -818,6 +860,7 @@ def make_server(scenario: str, port: int, settings_dir: Path | None = None, *, d
             current = dataclasses.replace(current, updated_at=current.updated_at + timedelta(milliseconds=refreshes[0]))
         if history is not None:
             history.sync(current)
+            current = history.counted(current)
         guard = fake_guard(current, settings, moment)
         if guard_sessions is not None:
             guard_sessions.sync(guard, moment)
