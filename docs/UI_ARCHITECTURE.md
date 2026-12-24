@@ -3009,8 +3009,8 @@ once by `tests/page_words.js --record-boots-b` from the code that built option B
 which retired with that build's words. `tests/browser/opening_probe.js` (Playwright for node, `NODE_PATH` as for the other
 probes, not part of pytest; `--port`, `--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--out`, `CHROMIUM_PATH`) plays
 it on the page's own clock, which the tests and the frame captures do not: a first open with the themes list, every font and the
-collar each answered 250 ms late, one with the keys' pictures answered 150 ms late, one with the rest of the case's
-pictures answered 250 ms late, one with nothing held back, and a switch from Nostromo on Settings. It fails an overlay that
+collar each answered 250 ms late, one with the keys' pictures answered 450 ms late, one with the rest of the case's
+pictures answered 450 ms late (past half the wait), one with nothing held back, and a switch from Nostromo on Settings. It fails an overlay that
 goes in before the keys are drawn, while a font loads or before the collar has come; a picture of the case, the screens' grain
 or a font asked for before the overlay that comes after it (their resource timing), so whatever the opening's first painted
 frame shows of them is all there; a curtain that shows the case before it is in (its keys, its fonts, its gauges, and in each frame every

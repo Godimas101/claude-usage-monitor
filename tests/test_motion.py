@@ -1864,17 +1864,18 @@ def test_the_curtain_and_the_opening_wait_for_the_keys_pictures(engine: dict[str
     faces came in under it. Now every key's pictures the sheet names on :root (REFRESH's and the five colours', 18) are asked
     for at the first look with the sheet in, with the collar, all at once and once only, and decoded in the same wait: the case
     is in (ov-case-in: the curtain may show it) only once they are, so the console's first frame shows the faces, and the
-    overlay goes up with them. Here the keys come at 80 ms, the fonts and the collar at 150: at 296 ms, the keys' pictures
-    still on their way, nothing shows (no ov-case-in, the curtain up, no overlay); they come at 300 and the overlay goes up at
-    the next look. With the keys' pictures in first and the collar late, the curtain shows the case as soon as they are, and
-    the overlay goes up with the collar. A picture that does not decode holds nothing."""
+    overlay goes up with them. Here the keys come at 80 ms, the fonts and the collar at 150: at 446 ms, the keys' pictures
+    still on their way, nothing shows (no ov-case-in, the curtain up, no overlay); they come then and the overlay goes up at
+    the next look. They come past half the wait's 600 ms (#81's second recheck, F1: at 300 ms a wait that stopped waiting for
+    them after 300 passed). With the keys' pictures in first and the collar late, the curtain shows the case as soon as they
+    are, and the overlay goes up with the collar. A picture that does not decode holds nothing."""
     w = engine["overseerBoot"]["keyWait"]
     held = w["held"]
     assert not held["up"] and not held["caseIn"] and held["curtain"] == "overseer" and held["active"] is True, held
     wanted = ["/static/themes/overseer/parts/access.webp", *overseer_root_key_pictures().values()]
     assert sorted(w["asked"]) == sorted(wanted) and w["asks"] == 19, w["asked"]
     assert not w["start"]["up"] and not w["start"]["caseIn"] and w["start"]["curtain"] == "overseer"
-    assert w["upAt"] is not None and 300 < w["upAt"] <= 370, w["upAt"]
+    assert w["upAt"] is not None and 446 < w["upAt"] <= 520, w["upAt"]
     assert w["up"]["up"] and w["up"]["curtain"] is None and not w["up"]["run"]
     assert not w["noFaces"]["caseIn"] and not w["noFaces"]["up"] and w["noFaces"]["curtain"] == "overseer"
     assert w["faces"]["caseIn"] and not w["faces"]["up"] and w["faces"]["curtain"] == "overseer"
@@ -1915,15 +1916,16 @@ def test_the_curtain_and_the_opening_wait_for_the_rest_of_the_cases_pictures(eng
     sheet asks for them as soon as it applies, before the keys': held back 300 ms, the opening went up over a bare window and
     the whole case filled in under it. Now every picture the sheet names on :root is asked for at the first look with the sheet
     in, all at once and once only, and decoded in the same wait. Here the keys, the fonts, the keys' pictures and the collar are
-    in at 30 ms: at 296, the rest still on its way, nothing shows (no ov-case-in, the curtain up, no overlay); they come at 300
-    and the overlay goes up at the next look. With them in and the collar late, the curtain shows the case as soon as they are,
-    and the overlay goes up with the collar. A part that does not decode holds nothing."""
+    in at 30 ms: at 446, the rest still on its way, nothing shows (no ov-case-in, the curtain up, no overlay); they come then
+    and the overlay goes up at the next look: past half the wait's 600 ms, so a wait that stops waiting for them after 300 ms
+    fails (#81's second recheck, F1). With them in and the collar late, the curtain shows the case as soon as they are, and
+    the overlay goes up with the collar. A part that does not decode holds nothing."""
     w = engine["overseerBoot"]["partWait"]
     held = w["held"]
     assert not held["up"] and not held["caseIn"] and held["curtain"] == "overseer" and held["active"] is True, held
     every = overseer_root_pictures()
     assert len(every) == 116 and sorted(w["asked"]) == sorted(every.values()) and w["asks"] == 116, w["asked"]
-    assert w["upAt"] is not None and 300 < w["upAt"] <= 370, w["upAt"]
+    assert w["upAt"] is not None and 446 < w["upAt"] <= 520, w["upAt"]
     assert w["up"]["up"] and w["up"]["curtain"] is None and not w["up"]["run"]
     assert w["console"]["caseIn"] and not w["console"]["up"] and w["console"]["curtain"] == "overseer", w["console"]
     assert w["collarUpAt"] is not None and 160 < w["collarUpAt"] <= 240, w["collarUpAt"]
@@ -3506,7 +3508,8 @@ function overseerWorld(opts) {
   // the keys' pictures (#81's recheck): the themes list's buttons asked for their rings and faces only once drawn, a frame or more
   // late. Every key's pictures the sheet names on :root are asked for at the first look with the sheet in, with the collar, and
   // decoded in the same wait: the case is in (the curtain may show it) only once they are, and the overlay goes up with them.
-  // Here the keys come at 80 ms, the fonts and the collar at 150, the keys' pictures at 300
+  // Here the keys come at 80 ms, the fonts and the collar at 150, the keys' pictures at 446 (past half the wait's 600 ms, so a
+  // wait that stops waiting for them early is caught: #81's second recheck's F1)
   const faces = overseerWorld({ layout: true, keys: 0, fonts: "loading", collar: true, keyPictures: true });
   faces.hooks.start();
   const keyWait = { asked: faces.pictures.map((p) => p.src), start: running(faces) };
@@ -3515,10 +3518,10 @@ function overseerWorld(opts) {
   faces.advance(150);
   faces.fontsIn();
   faces.collarIn(true);
-  faces.advance(296);
+  faces.advance(446);
   keyWait.held = running(faces);
   faces.facesIn(true);
-  keyWait.upAt = until(faces, 300, 600);
+  keyWait.upAt = until(faces, 450, 700);
   keyWait.up = running(faces);
   keyWait.asks = faces.pictures.length;
   // the keys' pictures in first and the collar late: the curtain shows the case once they are, the overlay waits for the collar
@@ -3541,8 +3544,8 @@ function overseerWorld(opts) {
   // the rest of the case's pictures (#81's second recheck): the sheet asks for them as soon as it applies, before the keys', and
   // they were trusted to come first. Every picture the sheet names on :root is asked for at the first look with the sheet in and
   // decoded in the same wait: here the keys, the fonts, the keys' pictures and the collar are in at 30 ms and the rest of the
-  // case's pictures come at 300; with them in and the collar late, the curtain shows the case and the overlay waits for the
-  // collar; a part that does not decode holds nothing
+  // case's pictures come at 446 (past half the wait, as the keys' pictures above); with them in and the collar late, the curtain
+  // shows the case and the overlay waits for the collar; a part that does not decode holds nothing
   const whole = { layout: true, keys: 5, fonts: "loaded", collar: true, keyPictures: true, parts: true };
   const rest = overseerWorld(whole);
   rest.hooks.start();
@@ -3550,10 +3553,10 @@ function overseerWorld(opts) {
   rest.advance(30);
   rest.facesIn(true);
   rest.collarIn(true);
-  rest.advance(296);
+  rest.advance(446);
   partWait.held = running(rest);
   rest.partsIn(true);
-  partWait.upAt = until(rest, 300, 600);
+  partWait.upAt = until(rest, 450, 700);
   partWait.up = running(rest);
   partWait.asks = rest.pictures.length;
   const shown = overseerWorld(whole);

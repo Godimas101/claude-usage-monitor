@@ -91,8 +91,11 @@ const RUNS = +opt('runs', '2');
 const APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-opening-'));
 
 const LATE_MS = 250;                     // how long the late case holds each answer (inside overseer.js' 600 ms wait)
-const FACES_MS = 150;                    // how long the faces case holds each key's picture
-const PARTS_MS = 250;                    // how long the parts case holds each of the rest of the case's pictures
+// how long the faces case holds each key's picture, and the parts case each of the rest of the case's pictures: each comes
+// past half the wait's 600 ms (#81's second recheck, F1: held only about 300 ms into it, a wait that stopped waiting for them
+// after 300 ms passed), and well before its end
+const FACES_MS = 450;
+const PARTS_MS = 450;
 const LEVELS = 8;                        // a pixel of the case that moves more than this in a channel has changed
 const TRACE_LEVELS = 24;                 // the same in a trace frame (JPEG)
 const TRACE_GROW = 16;                   // px of a trace frame round each box that changes while the opening plays (JPEG's blocks)
