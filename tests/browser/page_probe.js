@@ -314,8 +314,9 @@
 //           widest too): the cost card's fit checks for each tab (the plan's critic, M8); and on 5H, 7D and the scoped tab the
 //           cost card's own chart's text past nothing and over nothing (chartText(), #126's recheck: the pace line's hours
 //           thinned). In English at the default window, once a look: in Overseer (SUBTAB_HOVER) the pointer on an unchosen
-//           tab changes its word's colour alone, to a page tab's under the pointer, and draws no line, edge, plate or ring
-//           (Chris's answer 2 of 2026-12-24); Right from ALL chooses 5H and keeps the keyboard's
+//           tab changes its word's colour alone, to a page tab's under the pointer, and draws no line, edge, plate, ring,
+//           underline or glow, and neither fades, blurs, thickens nor moves (subTabsDrawn; Chris's answer 2 of 2026-12-24;
+//           LOOKS opens Overseer in Pip); Right from ALL chooses 5H and keeps the keyboard's
 //           focus on it through the repaint, and the focused tab is drawn otherwise than when it is not (its ring); under
 //           forced colours the chosen tab's colours are not an unchosen one's and the chosen limit card is edged otherwise
 //           than an unchosen one (#126's review); with the focus on FABLE, a reading without its limit (the probe answers the
@@ -1455,8 +1456,8 @@ async function subtabsLook(browser, server, lang, look) {
     }
     if (lang === 'en' && SUBTAB_HOVER[look]) {
       // Chris's answer 2 (2026-12-24): the pointer on an unchosen tab (5H, ALL chosen) changes its word's colour alone, to a
-      // page tab's under the pointer, as it does a page tab's: no line, edge, plate or ring drawn, so the side lines mark the
-      // chosen tab alone
+      // page tab's under the pointer, as it does a page tab's: no line, edge, plate, ring, underline or glow drawn, and no fade,
+      // filter, weight or move (subTabsDrawn), so the side lines mark the chosen tab alone
       await resize(page, [1200, 780]);
       const nav = '.nm-menu a:not(.on)';
       const park = async () => { await page.mouse.move(2, 2); await page.waitForTimeout(250); };

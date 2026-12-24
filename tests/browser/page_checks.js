@@ -2898,8 +2898,10 @@ function subTabsPace() {
   return { stroke: l.stroke, lineOpacity: l.opacity, lineFilter: l.filter, opacity: h.opacity, filter: h.filter };
 }
 /* #126 (Chris's answer 2 of 2026-12-24): what an element draws besides its words, and its words' colour, for the subtabs step's
- * hover check: {color, background, shadow, outline, each border (its width and style, and its colour where it is drawn), and
- * the content of ::before and ::after}, or null with no element. */
+ * hover check: {color, background, shadow, outline, each border (its width and style, and its colour where it is drawn), the
+ * content of ::before and ::after, and what else would draw on its word or move it: its underline or other line, its words'
+ * glow (text-shadow), filter, opacity and weight, and its box (left, top, width, height, as text)}, or null with no element.
+ * The last six since a review of the answer found an underline or a glow passing the hover check (#126, 2026-12-24). */
 function subTabsDrawn(sel) {
   var el = document.querySelector(sel);
   if (!el) { return null; }
@@ -2908,10 +2910,14 @@ function subTabsDrawn(sel) {
     var w = cs.getPropertyValue("border-" + s + "-width"), style = cs.getPropertyValue("border-" + s + "-style");
     return w + " " + style + (parseFloat(w) > 0 && style !== "none" ? " " + cs.getPropertyValue("border-" + s + "-color") : "");
   };
+  var b = el.getBoundingClientRect();
+  var r1 = function (v) { return Math.round(v * 10) / 10; };
   return { color: cs.color, background: cs.backgroundColor + " " + cs.backgroundImage, shadow: cs.boxShadow,
     outline: cs.outlineStyle === "none" ? "none" : cs.outlineStyle + " " + cs.outlineWidth + " " + cs.outlineColor,
     top: side("top"), right: side("right"), bottom: side("bottom"), left: side("left"),
-    before: getComputedStyle(el, "::before").content, after: getComputedStyle(el, "::after").content };
+    before: getComputedStyle(el, "::before").content, after: getComputedStyle(el, "::after").content,
+    line: cs.textDecorationLine, glow: cs.textShadow, filter: cs.filter, opacity: cs.opacity, weight: cs.fontWeight,
+    box: [r1(b.left), r1(b.top), r1(b.width), r1(b.height)].join(" ") };
 }
 if (typeof module !== "undefined") {                                                                              // #126
   module.exports.subTabsRead = subTabsRead; module.exports.subTabsColours = subTabsColours; module.exports.subTabsStress = subTabsStress;
