@@ -305,7 +305,10 @@
 //           rows coming undone); outside English (subtabCentred, Chris's answer 3 of 2026-12-24: the heading's contents stay
 //           centred as it grows), where the sentence beside the title's line takes more room than the title, the title at the
 //           middle of the head's content box, and where the sentence or the row has a line of its own, the three together
-//           there; and at SUBTAB_WIDE (the multi-column windows:
+//           there; on ALL, where the head keeps its height with the row, its title where it stood before #126, or where a
+//           SUBTAB_KNOWN title entry says the centring moved it (outside English it also stands the title at the middle of a
+//           head that did not grow: Nostromo's of 36 px, which English's same head keeps on the sentence's foot; Chris's to
+//           keep or not); and at SUBTAB_WIDE (the multi-column windows:
 //           Chris, 2026-12-23, accepted moves at 720 x 480) every card's box as on ALL (B's promise, the plan's critic H1).
 //           What a language or a look moves all the same is named in SUBTAB_KNOWN (each must move where it is named, or the
 //           step fails). At each size, on every tab, nothing in the Overview's cards runs past its room (measure()) that does
@@ -1271,8 +1274,10 @@ const SUBTAB_LANGS = ['en', 'pseudo', 'fr', 'es', 'tr'];        // every languag
 const SUBTAB_WIDE = ['1200x780', '1060x640'];
 const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from ALL's, or from before #126
 // What moves all the same, each {kind, langs, looks, sizes, scopes, states, why}: kind 'head' (on ALL the head is taller than
-// without the row, so every card under it moves; and as much when the first reading lands, before which the head has no row) or
-// 'cards' (at a wide size a tab moves a card from where it stands on ALL). states: the SUBTAB_STATES it is seen in (none: any,
+// without the row, so every card under it moves; and as much when the first reading lands, before which the head has no row),
+// 'cards' (at a wide size a tab moves a card from where it stands on ALL) or 'title' (on ALL the head keeps its height with the
+// row, but its title stands more than SUBTAB_TOLERANCE from where it stood without it: no card moves; Chris's answer 3's
+// centring outside English, where the head did not grow). states: the SUBTAB_STATES it is seen in (none: any,
 // as words move it whatever the state). Each must be seen in every view it names (each of its langs, looks and sizes; for
 // 'cards' on one of its scopes at least), or the step fails. under (a head entry): the row stands on a line of its own under
 // the title there; everywhere else it stands on the title's line (SUBTAB_FOOT).
@@ -1309,6 +1314,13 @@ const SUBTAB_KNOWN = [
   // its first line's baseline, from where French's second line hung 13 px below the title, as it did before #126
   { kind: 'head', langs: ['fr'], looks: ['republic'], sizes: ['1200x780'],
     why: "#126: the title stands at the middle of the sentence's two lines (Chris's answer 3), which no longer hang below its baseline: the head is shorter" },
+  // ... and where the head keeps its height: Nostromo's sentence takes three lines of 12 px beside the row where it took two of
+  // 18 without it (36 px both ways), and the title, on the sentence's foot before #126 as on English's same head at
+  // 1060 x 640, stands 5 px higher, at the middle. Whether such a head keeps English's alignment is a question for Chris (#126)
+  { kind: 'title', langs: ['fr'], looks: ['nostromo'], sizes: ['1200x780'],
+    why: "#126: the head keeps its 36 px, and the title stands at the middle of the sentence's three lines (Chris's answer 3), 5 px above its foot, where English's same head keeps it" },
+  { kind: 'title', langs: ['es', 'tr'], looks: ['nostromo'], sizes: ['1060x640'],
+    why: "#126: the head keeps its 36 px, and the title stands at the middle of the sentence's three lines (Chris's answer 3), 5 px above its foot, where English's same head keeps it" },
   // #126's review: early in a cycle (SUBTAB_STATES' early). Before the general entries below, so a note names this cause where
   // both match
   { kind: 'cards', langs: ['tr'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['scoped'], states: ['early'],
@@ -1338,8 +1350,9 @@ const SUBTAB_HOVER = { overseer: 'word' };
 /* Chris's answer 3 on #126 (2026-12-24): the heading's contents stay centred as it grows. Outside English (English's head never
  * grows with the row, and keeps its look's own alignment: Nostromo's title on the sentence's foot), where the sentence stands
  * beside the title's line and takes more room than the title, the title stands at the middle of the head's content box (its
- * row on its line, as SUBTAB_FOOT says); where the sentence or the row stands on a line of its own, the title, the row and the
- * sentence together stand at its middle. Each within SUBTAB_TOLERANCE. */
+ * row on its line, as SUBTAB_FOOT says), whether or not the head grew (SUBTAB_KNOWN's title entries name where it did not);
+ * where the sentence or the row stands on a line of its own, the title, the row and the sentence together stand at its middle.
+ * Each within SUBTAB_TOLERANCE. */
 function subtabCentred(got, tag, lang) {
   if (lang === 'en' || !got || !got.h1 || !got.sub || !got.headIn) { return; }
   const mid = (got.headIn[1] + got.headIn[3]) / 2;
@@ -1426,6 +1439,17 @@ async function subtabsLook(browser, server, lang, look) {
         const known = subtabKnown('head', lang, look, size);
         if (known.length) { subtabSaw(known, lang, look, size); notes.push(`${at}: ALL's head ${today.headH} -> ${all.headH} px (${known[0].why})`); }
         else { fail(`${at}: on ALL the head is ${all.headH} px, ${today.headH} before #126${cardsMoved.length ? '; cards moved: ' + cardsMoved.join(' ') : ''}`); }
+      }
+      // a head that keeps its height with the row keeps its title where it stood before #126 (its middle against the head's
+      // content box's), unless a SUBTAB_KNOWN title entry names the view (answer 3's centring where the head did not grow)
+      if (!headMoved && all.h1 && today.h1 && all.headIn && today.headIn) {
+        const titleOff = (got) => ((got.h1[1] + got.h1[3]) - (got.headIn[1] + got.headIn[3])) / 2;
+        const shift = Math.round((titleOff(all) - titleOff(today)) * 10) / 10;
+        if (Math.abs(shift) > SUBTAB_TOLERANCE) {
+          const known = subtabKnown('title', lang, look, size);
+          if (known.length) { subtabSaw(known, lang, look, size); notes.push(`${at}: ALL's title ${shift} px from where it stood before #126, the head ${all.headH} px both ways (${known[0].why})`); }
+          else { fail(`${at}: on ALL the head keeps its ${all.headH} px with the row, but its title stands ${shift} px from where it stood before #126`); }
+        }
       }
       if (lang === 'en' || sizeName(size) === '1200x780') { await page.screenshot({ path: path.join(shots, `${lang}-${look}-${sizeName(size)}-all.png`) }); }
       for (const scope of all.tabs.map((t) => t.scope).filter((s) => s !== 'all')) {

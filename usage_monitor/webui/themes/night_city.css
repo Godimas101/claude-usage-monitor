@@ -1008,10 +1008,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root:not(:lang(en)) .nm-help > b { white-space: normal; overflow-wrap: break-word; }
 /* Turkish's output tokens are two characters longer ("216,2 Mn"): the line wraps before the report lands, not when (#108) */
 :root:lang(tr) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: 7ch; }
-/* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs takes more lines than the title
-   (the head grows), the title and the tabs stand at the middle of the head above its hairline, so its contents stay centred
-   as it grows; the tabs keep their feet on the title's (8 px: the title's 30 less their 22). English's head never grows and
-   keeps the title on the sentence's foot. In a narrow window the sentence has a line of its own */
+/* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs is taller than the title (in
+   every language today, where the head grows), the title stands at the middle of the head above its hairline, so its
+   contents stay centred as it grows; the tabs keep their feet on the title's (8 px: the title's 30 less their 22). English's
+   head never grows and keeps the title on the sentence's foot. In a narrow window the sentence has a line of its own */
 @media (min-width: 1001px) {
   :root:not(:lang(en)) .nm-head:has(> .nm-subtabs) > .nm-h1 { align-self: center; }
   :root:not(:lang(en)) .nm-head > .nm-subtabs { align-self: center; margin-top: 8px; }

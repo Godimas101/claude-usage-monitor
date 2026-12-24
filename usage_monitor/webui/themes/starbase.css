@@ -3576,11 +3576,12 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root:not(:lang(en)) :is([data-variant="republic"] .nm-brand) { letter-spacing: .08em; }
   :root:not(:lang(en)) :is([data-variant="republic"] .nm-brand)::before { letter-spacing: .14em; }
 }
-/* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs takes more lines than the title
-   (the head grows), the title and the tabs stand at the head's middle, so its contents stay centred as it grows, and the
-   sentence stands on the head's foot, not on the title's baseline (from there its second line hung below the title and grew
-   the head by 13 px more); the tabs keep their feet on the title's. A sentence of one line stands where the baseline put it,
-   to 0.1 px. English's head never grows and keeps the title's line on the sentence's first */
+/* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs takes more lines than the title,
+   the title stands at the head's middle, so its contents stay centred as it grows, and the sentence stands on the head's foot,
+   not on the title's baseline (from there its second line hung below the title and made the head 13 px taller: French's at
+   1200 x 780, which the row does not grow, is now 13 px shorter than before #126); the tabs keep their feet on the title's. A
+   sentence of one line stands where the baseline put it, to 0.1 px. English's head never grows and keeps the title's line on
+   the sentence's first */
 @media (min-width: 1001px) {
   :root:not(:lang(en)) :is([data-variant="republic"] .nm-head:has(> .nm-subtabs) > .nm-h1) { align-self: center; }
   :root:not(:lang(en)) :is([data-variant="republic"] .nm-head > .nm-subtabs) { align-self: center; }

@@ -1633,8 +1633,12 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   a `SUBTAB_KNOWN` head entry says so (`under`), and on 5H, 7D and the scoped tab the cost card's own chart's text
   (`chartText()`). Chris's answer 3 (2026-12-24) added, outside English, the heading's contents centred as it grows
   (`subtabCentred`): beside a sentence that takes more room than the title, the title at the middle of the head's content
-  box, and where the sentence or the row has a line of its own, the three together there. What moves all the same is named in `SUBTAB_KNOWN`, and each
-  entry fails the step where it names a view it did not move in.
+  box, and where the sentence or the row has a line of its own, the three together there. On ALL a head that keeps its
+  height with the row keeps its title where it stood before #126, unless a `SUBTAB_KNOWN` `title` entry names the view: the
+  centring cannot tell whether a head grew, and outside English it also stands the title at the middle of Nostromo's 36 px
+  heads (French at 1200 x 780, Spanish and Turkish at 1060 x 640), 5 px above the sentence's foot, where English's same head
+  keeps it. Whether those keep English's alignment is a question for Chris on #126. What moves all the same is named in
+  `SUBTAB_KNOWN`, and each entry fails the step where it names a view it did not move in.
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
   #125 found was the server's: a fresh server's listen backlog of 5 lost a page's first burst of font requests in about
@@ -2789,11 +2793,15 @@ default browser instead, and the exit code says so (below).
   in the subtabs step of `tests/browser/page_probe.js` (`SUBTAB_KNOWN`, each one checked to happen where it is named): outside
   English, a sentence that needs another line beside the row makes the head taller on ALL (in Nostromo, Spanish's and Turkish's
   two lines at 12 px make it shorter), and the head's contents stay centred as it grows (Chris's answer 3, 2026-12-24): in
-  Nostromo, Night City and Republic the title and the row stand at the middle of a taller sentence outside English, where
-  those looks set them on its foot or its first line (Republic's sentence then stands on the head's foot, so French's two
-  lines at 1200 x 780 no longer hang 13 px below the title, and that head is shorter); English's head never grows and
-  keeps each look's own alignment; and in another language a title or note whose words on a tab are longer than ALL's goes
-  under its title on one tab and not on the other in a narrow card, which moves the cards under it. Early in a cycle, when
+  Nostromo, Night City and Republic the title stands at the middle of a taller sentence outside English, the row on its
+  foot, where those looks set them on the sentence's foot or its first line (Republic's sentence then stands on the head's
+  foot, so French's two lines at 1200 x 780 no longer hang 13 px below the title, and that head is shorter). A sheet cannot
+  tell whether the head grew, so the title also stands at the middle of Nostromo's heads that the row leaves at 36 px
+  (French at 1200 x 780, Spanish and Turkish at 1060 x 640), 5 px above where English's same head at 1060 x 640 keeps it, on
+  the sentence's foot (`SUBTAB_KNOWN`'s `title` entries; whether those keep English's alignment is a question for Chris).
+  English's head never grows and keeps each look's own alignment; and in another language a title or note whose words on a
+  tab are longer than ALL's goes under its title on one tab and not on the other in a narrow card, which moves the cards
+  under it. Early in a cycle, when
   7D's share is the whole cycle, French, Spanish and Turkish use shorter words beside the share and in the tiles (Chris's
   answer 5, 2026-12-24; `docs/l10n`, for the native check), each on one line at 1060 x 640, so the cost card keeps ALL's
   height there; Turkish Gates' scoped tab still grows 6 px, its cost too wide for its share beside it. In English no card moves
