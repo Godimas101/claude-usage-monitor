@@ -224,6 +224,13 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-h1 { font: var(--sb-fx) var(--sb-wh) 26px/1 var(--sb-f-display); letter-spacing: .06em; color: var(--sb-accent); white-space: nowrap; text-transform: uppercase; }
 .nm-cur { display: none; }       /* the typed heading's cursor is Nostromo's */
 .nm-sub { max-width: 520px; text-align: right; font: var(--sb-fx) var(--sb-w) 12px/1.45 var(--sb-f-text); letter-spacing: .02em; color: var(--sb-dim); }
+/* the Overview's sub-tabs (#126): each variant's segments (the row is .nm-seg; the chosen one in the variant's accent), on the
+   title's line right after it; the sentence keeps its place. Nothing in the head grows (a variant sizes them below) */
+.nm-head > .nm-subtabs { flex: none; margin-right: auto; }
+.nm-subtabs [role="tab"] { height: 22px; padding: 0 10px; }
+/* the sentence takes the room left beside them, and goes under the title only when a word of it would not fit there */
+.nm-head:has(> .nm-subtabs) { flex-wrap: wrap; }
+.nm-head:has(> .nm-subtabs) > .nm-sub { flex: 1 1 0; }
 /* a status banner: the link is not live (the sign-in help grows out of it, below) */
 .nm-msg { flex: none; display: flex; align-items: center; gap: 10px; min-height: 26px; padding: 5px 12px; background: var(--sb-surface-2);
   box-shadow: inset 6px 0 0 var(--sb-stale); font: var(--sb-fx) var(--sb-w) 12px/1.4 var(--sb-f-text); letter-spacing: .02em; color: var(--sb-text); }
@@ -245,6 +252,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 
 /* ── cards ──────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .nm-card { position: relative; min-width: 0; min-height: 0; background: var(--sb-card-bg); border: 1px solid var(--sb-card-edge); border-radius: var(--sb-radius); }
+/* the limit card of the Overview's chosen sub-tab (#126, data-chosen): its edge in the accent (each variant marks it in its
+   own shape below); nothing moves, and an old reading greys it with the card */
+.nm-grid > .nm-card[data-chosen] { border-color: var(--sb-accent); }
 .nm-card.wide { grid-column: span 2; }
 .nm-card-in { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 10px; overflow: hidden; }
 .nm-card-t { display: flex; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 18px; }
@@ -350,6 +360,12 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-chart-host { width: 100%; min-width: 0; }
 .nm-chart-t { padding: 0; }
 .nm-daily { min-height: 110px; }
+/* #126, a sub-tab's window: the cost card keeps ALL's left column and the model mix the rows its window lacks, for their room,
+   hidden (app.js hides them too); the pace line in the cost card's chart half (.is-pace) stands where the daily chart stands, as
+   tall (a variant's own lift of the columns' labels is not its); that half draws the usage service's readings (.is-usage),
+   which go grey with the limits when they are old (the stale block below) */
+.nm-cost-room, .nm-mrow.nm-room { visibility: hidden; }
+.nm-daily.is-pace { min-height: 110px; }
 .nm-pending { width: 100%; align-self: center; padding: 10px; text-align: center; border: 1px dashed var(--sb-border-dim);
   font: var(--sb-fx) var(--sb-wb) 11px/1.5 var(--sb-f-text); letter-spacing: .08em; color: var(--sb-dim); text-transform: uppercase; }
 .nm-kpi { display: flex; flex-direction: column; gap: 5px; }
@@ -673,7 +689,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-screen.is-stale .nm-uplink, .nm-screen.is-stale #data-age { color: var(--sb-stale); }
 .nm-screen.is-stale .nm-alive { background: none; box-shadow: inset 0 0 0 1.5px var(--sb-stale); }
 .nm-screen.is-stale .nm-health b[data-updated] { color: var(--sb-stale); }
-html .nm-screen.is-stale :is([data-limit], [data-card^="limit-"], [data-card="surfaces"], [data-card="credits"]),
+html .nm-screen.is-stale :is([data-limit], [data-card^="limit-"], [data-card="surfaces"], [data-card="credits"], .nm-cost-r.is-usage),
 html .nm-screen.is-stale #guard-live:has(.nm-chip.is-crit) .nm-kv-grid > .nm-kv:first-child {
   --sb-text: var(--sb-stale-ink);
   --sb-bright: var(--sb-stale-ink);
@@ -768,6 +784,9 @@ html .nm-screen.is-stale #guard-live:has(.nm-chip.is-crit) .nm-kv-grid > .nm-kv:
   .nm-pgrid > * { grid-column: 1 / -1 !important; }
   .nm-head { flex-direction: column; align-items: flex-start; gap: 6px; }
   .nm-sub { text-align: left; }
+  /* #126: the sub-tabs stay beside the title, and the sentence goes under the two as it goes under the title alone */
+  .nm-head:has(> .nm-subtabs) { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+  .nm-head:has(> .nm-subtabs) > .nm-sub { flex-basis: 100%; }
   .nm-odo-row { grid-template-columns: minmax(0, 1fr); }
   .nm-compare { border-left: 0; padding-left: 0; }
 }
@@ -921,6 +940,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="federation"] .nm-main { --pin-b: 10px; }
 :root[data-variant="federation"] .nm-hazard { display: none; }
 :root[data-variant="federation"] .nm-head { align-items: baseline; justify-content: flex-start; gap: 16px; }
+/* #126: the Overview's sub-tabs are the variant's pills, between the title and the sentence (which keeps its place after
+   them), centred on the title's line: on its baseline they would hang below it and grow the head */
+:root[data-variant="federation"] .nm-head > .nm-subtabs { margin-right: 0; align-self: center; }
 :root[data-variant="federation"] .nm-h1 { font: var(--sb-fx) var(--sb-wb) 30px/30px var(--sb-f-display); letter-spacing: .1em; color: var(--sb-chrome-6); }
 :root[data-variant="federation"] .nm-sub { max-width: none; text-align: left; font: var(--sb-fx) 400 12px/12px var(--sb-f-text); letter-spacing: .04em; color: var(--sb-dim); }
 
@@ -934,6 +956,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* a card's head: the title's lilac half-pill, a filler that gives way first, the meta's blue half-pill */
 :root[data-variant="federation"] .nm-card-t { justify-content: flex-start; column-gap: 3px; min-height: 18px; }
 :root[data-variant="federation"] .nm-card-t::after { content: ""; order: 1; flex: 1 1 0; min-width: 8px; height: 18px; background: var(--sb-border-dim); }
+/* #126: the chosen sub-tab's limit card lights its title bar in the accent */
+:root[data-variant="federation"] .nm-grid > .nm-card[data-chosen] > .nm-card-in > .nm-card-t::after { background: var(--sb-accent); }
 :root[data-variant="federation"] .nm-card-t:not(:has(> :nth-child(2):not(.nm-sr)))::after { border-radius: 0 9px 9px 0; }
 :root[data-variant="federation"] :is(.nm-tag, .nm-ttl) { order: 0; padding: 0 10px 0 12px; border-radius: 9px 0 0 9px; background: var(--sb-accent-2); color: var(--sb-ink);
   font: var(--sb-fx) var(--sb-wb) 12px/18px var(--sb-f-text); letter-spacing: .07em; }
@@ -1556,6 +1580,11 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* the critical stripe is not drawn: red is structure here, and a critical card says its state with its lamp and its plate */
 :root[data-variant="empire"] .nm-hazard { display: none; }
 :root[data-variant="empire"] .nm-head { align-items: center; gap: 16px; min-height: 34px; padding: 0 2px; }
+/* #126: the Overview's sub-tabs are the variant's 34 px plates, as tall as the head's own line; in a narrow window, where the
+   title's line is the title's 28 px, they are the cards' 26 px plates */
+@media (max-width: 1000px) {
+  :root[data-variant="empire"] .nm-subtabs [role="tab"] { --sb-e-c: 5.2px; height: 26px; padding: 5px 16.62px 4px; font-size: 10px; letter-spacing: .08em; }
+}
 /* the page heading is yellow too; it never sits beside a reading */
 :root[data-variant="empire"] .nm-h1 { color: var(--sb-warn); font: var(--sb-fx) 800 28px/1 var(--sb-f-display); letter-spacing: .14em; }
 :root[data-variant="empire"] .nm-sub { color: var(--sb-dim); font: var(--sb-fx) 600 12px/1.35 var(--sb-f-text); letter-spacing: .02em; }
@@ -1566,6 +1595,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   clip-path: polygon(0 0, 100% 0, calc(100% - 2.9px) 100%, 2.9px 100%); }
 :root[data-variant="empire"] .nm-card::after { content: ""; position: absolute; left: 0; right: 0; top: 5px; bottom: 0; border: 1px solid var(--sb-card-edge); border-top: 0; pointer-events: none; }
 :root[data-variant="empire"] .nm-card.is-real::after { border-color: var(--sb-accent); }
+/* #126: the chosen sub-tab's limit card lights its top strip in the accent */
+:root[data-variant="empire"] .nm-grid > .nm-card[data-chosen]::before { background: var(--sb-accent); }
 /* numbers being fetched again, slowly: the card's outline lights */
 :root[data-variant="empire"] .nm-card[data-updating]::after { border-color: var(--sb-text); }
 :root[data-variant="empire"] .nm-card-in { gap: 6px; padding: 5px 14px 12px; }
@@ -1697,6 +1728,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="empire"] .nm-daily { --chart-daily-h: 211px; --chart-daily-gutter: 0; position: relative; }
 /* its dates 4 px closer to the bars, as drawn */
 :root[data-variant="empire"] .nm-daily .mon-t { transform: translateY(-4px); }
+:root[data-variant="empire"] .nm-daily.is-pace .mon-t { transform: none; }      /* #126: the pace line's text keeps its own places */
 :root[data-variant="empire"] .mon-columns .mon-track { fill: none; }
 :root[data-variant="empire"] .mon-columns .mon-mark { fill: var(--sb-dim); }
 :root[data-variant="empire"] .mon-columns .mon-hot { fill: var(--sb-accent); }
@@ -2160,6 +2192,13 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* ── the page: its head, the status banner, the critical stripe ─────────────────────────────────────────────────────────── */
 :root[data-variant="republic"] .nm-main { gap: 12px; padding: 6px 9px 12px 17px; --pin-b: 12px; }
 :root[data-variant="republic"] .nm-head { align-items: baseline; margin-left: 6px; }
+/* #126: the Overview's sub-tabs stand on the title's foot (on its baseline they would hang below it and grow the head) */
+:root[data-variant="republic"] .nm-head > .nm-subtabs { align-self: flex-end; }
+/* and where the sentence has too little room beside them for one line, it takes two of 15 px on the title's foot (on the
+   baseline its second line would hang below the title) */
+@media (min-width: 1001px) and (max-width: 1100px) {
+  :root[data-variant="republic"] .nm-head:has(> .nm-subtabs) > .nm-sub { align-self: flex-end; line-height: 15px; }
+}
 :root[data-variant="republic"] .nm-h1 { font: var(--sb-fx) var(--sb-wh) 30px/1 var(--sb-f-display); letter-spacing: .22em; color: var(--sb-text); }
 :root[data-variant="republic"] .nm-sub { padding-right: 2px; font: var(--sb-fx) var(--sb-w) 13px/1.3 var(--sb-f-text); letter-spacing: .03em; color: var(--sb-dim); }
 /* the critical stripe lies along the page's top edge, so it takes no room from the cards */
@@ -2194,6 +2233,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* real money's card is framed in pink; a card that warns, in the warning's colour (a limit card's frame stays cyan: its
    figure carries the severity) */
 :root[data-variant="republic"] .nm-card.is-real::before { background: var(--sb-accent); }
+/* #126: the chosen sub-tab's limit card draws its frame in the accent */
+:root[data-variant="republic"] .nm-grid > .nm-card[data-chosen]::before { background: var(--sb-accent); }
 :root[data-variant="republic"] .nm-card.is-warn:not([data-limit])::before { background: var(--sb-warn); }
 :root[data-variant="republic"] .nm-card.is-crit:not([data-limit])::before { background: var(--sb-alert); }
 :root[data-variant="republic"] .nm-card[data-updating]::before { background: var(--sb-text); }
@@ -2937,6 +2978,15 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="dominion"] .nm-h1::before { left: 0; -webkit-mask: var(--dm-wing) center / 100% 100% no-repeat; mask: var(--dm-wing) center / 100% 100% no-repeat; }
 :root[data-variant="dominion"] .nm-h1::after { right: 0; -webkit-mask: var(--dm-wing-r) center / 100% 100% no-repeat; mask: var(--dm-wing-r) center / 100% 100% no-repeat; }
 :root[data-variant="dominion"] .nm-sub { position: relative; max-width: none; text-align: center; color: var(--sb-dim); font: var(--sb-fx) var(--sb-w) 11px/13px var(--sb-f-text); letter-spacing: 0; }
+/* #126: the chosen sub-tab's limit card runs both its rails in the accent */
+:root[data-variant="dominion"] .nm-grid > .nm-card[data-chosen] { --dm-mag: var(--sb-accent); --dm-rail: var(--sb-accent); }
+/* #126: the Overview's sub-tabs stand in the crown on the title's line, after it, the two centred together; the crown widens
+   to hold them where it must (never past the page) and the sentence keeps the crown's own 528 px, so it takes the lines it
+   always took and the crown is as tall as before */
+:root[data-variant="dominion"] .nm-head:has(> .nm-subtabs) { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center;
+  column-gap: 12px; row-gap: 5px; width: fit-content; min-width: min(600px, 100%); }
+:root[data-variant="dominion"] .nm-head:has(> .nm-subtabs) > .nm-sub { grid-column: 1 / -1; justify-self: center; max-width: 528px; }
+:root[data-variant="dominion"] .nm-head > .nm-subtabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
 
 /* ── cards: a screen each; the title stands on a ledge at the left, the note on the mirrored ledge at the right, and the
    ledges' blades sweep down toward the axis ─────────────────────────────────────────────────────────────────────────── */
