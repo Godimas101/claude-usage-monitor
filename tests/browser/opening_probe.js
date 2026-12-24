@@ -36,8 +36,9 @@
 //           plate, its edges and screws, the screens' collars, the knob, the lamp, the wear) answered PARTS_MS after the page
 //           asks for each: #81's second recheck saw the opening go up over a bare window, the whole case filling in under it
 //   open    the page opened in the look, nothing held back
-//   switch  the page opened in Nostromo (its opening seen), Overseer chosen on Settings' theme card (its default colour, Boy, #132):
-//           its sheet, its fonts and the collar come with the switch. Run once a size, whatever --variants says. From the
+//   switch  the page opened in Nostromo (its opening seen), Overseer chosen on Settings' theme card, which opens it in its default
+//           colour (the one its theme file marks "default": Boy, #132): its sheet, its fonts and the collar come with the
+//           switch. Run once a size, whatever --variants says. From the
 //           frame the look is switched to, the window holds as on a first open: the curtain in every frame, dark until the
 //           bare plate is in, the console once the case is (#81, Chris's answer 3 of 2026-12-24: before, the page showed in
 //           the look's colours with no case, then in its case, until the opening covered it)
@@ -56,6 +57,8 @@
 //
 // Exit code 1 and "VERDICT: FAIL" when, in any run:
 //   - the opening did not play, or the page raised an error;
+//   - the overlay went in with the page in another colour than the run's (<html>'s data-variant, and the key pressed): the one
+//     --variants set, or on a switch the theme file's default (#132);
 //   - the overlay went in before the colour keys were drawn (#variants' buttons, the chosen one pressed), while a font was
 //     loading (document.fonts.status), or before the collar's picture had come (its resource timing);
 //   - a picture of the case (parts/), the screens' grain (noise-grain.png, which overseer.css names on :root as --ov-grain) or a
@@ -126,6 +129,14 @@ const CASE_PICTURES = (() => {
   const sheet = fs.readFileSync(path.join(REPO, 'usage_monitor', 'webui', 'themes', 'overseer.css'), 'utf8');
   const named = [...sheet.matchAll(/--os-[\w-]+: url\("\/static\/(themes\/overseer\/parts\/[\w-]+\.webp)"\);/g)].map((m) => m[1]);
   return named.filter((p) => !p.endsWith('/access.webp'));
+})();
+// The look's default colour, the variant its theme file marks "default" (the theme's default_variant): Settings' theme card
+// opens the look in it, so the switch cases must open in it (#132: Boy)
+const DEFAULT_VARIANT = (() => {
+  const theme = JSON.parse(fs.readFileSync(path.join(REPO, 'usage_monitor', 'themes', 'overseer.json'), 'utf8'));
+  const marked = theme.variants.find((v) => v.default === true);
+  if (!marked) throw new Error('overseer.json marks no variant "default"');
+  return marked.id;
 })();
 
 function startServer() {
@@ -225,10 +236,12 @@ const WATCH = ([ms, size, pictures]) => {
     }
     const named = new Set(performance.getEntriesByType('resource').map((e) => e.name));
     const plateOut = plate.filter((u) => !named.has(u));
+    const on = document.querySelector('#variants button.on');
     return { t: Math.round(performance.now() * 10) / 10, theme: document.documentElement.getAttribute('data-theme'),
+      variant: document.documentElement.getAttribute('data-variant'), pressed: on ? on.getAttribute('data-accent') : null,
       boot: document.documentElement.getAttribute('data-fx-boot'),
       content: content ? getComputedStyle(content).visibility : null, keys: keys ? keys.querySelectorAll('button').length : -1,
-      chosen: !!document.querySelector('#variants button.on'), fonts: document.fonts ? document.fonts.status : null,
+      chosen: !!on, fonts: document.fonts ? document.fonts.status : null,
       gauges: document.querySelectorAll('.nm-gauge').length, missing: missing.length, first: missing[0] || null,
       plate: plate.length, plateDrawn, plateHalf, plateOut: plateOut.length, plateFirst: plateOut[0] ? plateOut[0].replace(/^.*\/static\//, '') : null };
   };
@@ -519,8 +532,13 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
     const log = await page.evaluate(() => window.__opening);
     const at = log.at;
     Object.assign(row, { at, geometry: geo });
-    console.log([tag.padEnd(28), 'up at ' + at.t + ' ms', 'keys ' + at.keys + (at.chosen ? ' (one pressed)' : ''), 'fonts ' + at.fonts,
+    console.log([tag.padEnd(28), 'up at ' + at.t + ' ms', 'in ' + at.variant,
+      'keys ' + at.keys + (at.chosen ? ' (' + at.pressed + ' pressed)' : ''), 'fonts ' + at.fonts,
       'collar ' + (at.collar === null ? 'not in' : 'in at ' + at.collar + ' ms')].join(' | '));
+    // the page is in the run's colour as the opening goes up: the one chosen, or on a switch the look's default (#132)
+    if (at.variant !== variant || at.pressed !== variant) {
+      fail(tag + ': the overlay went in with the page in ' + at.variant + ' and ' + at.pressed + ' pressed, not ' + variant);
+    }
     if (at.keys !== 5 || !at.chosen) fail(tag + ': the overlay went in with ' + at.keys + ' colour keys drawn' + (at.chosen ? '' : ', none pressed'));
     if (at.fonts === 'loading') fail(tag + ': the overlay went in while a font was loading');
     if (at.collar === null || at.collar > at.t) fail(tag + ': the overlay went in before the access screen\'s collar had come');
@@ -632,7 +650,7 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
       for (const size of SIZES) {
         for (let n = 1; n <= RUNS; n++) {
           await settings(browser, url, { theme_id: 'nostromo', reduce_motion: false });
-          await run(browser, judge, url, kase, 'boy', size, n, result);          // the card opens the look in its default, Boy (#132)
+          await run(browser, judge, url, kase, DEFAULT_VARIANT, size, n, result);    // the card opens the look in its default (#132)
         }
       }
     }

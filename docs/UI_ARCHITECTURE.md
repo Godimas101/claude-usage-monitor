@@ -3043,12 +3043,13 @@ pictures answered 450 ms late (past half the wait), one with nothing held back, 
 switch with `overseer.js` answered 400 ms late, Nostromo chosen again before it comes and Overseer once more after it has (#81's
 review of Chris's answer 3: the way back raised no curtain). It fails a frame with the look on `<html>` and no curtain before the
 opening (on a switch, from the switch on), an overlay that goes in before the keys are drawn, while a font loads or before the
-collar has come; a picture of the case, the screens' grain or a font asked for before the overlay that comes after it (their
-resource timing), so whatever the opening's first painted frame shows of them is all there; a curtain that shows the case before
-it is in (its keys, its fonts, its gauges, and in each frame every picture of the case but the collar, by their resource timing:
-#81's second recheck found the probe blind to keys shown bare under the curtain), or that draws the bare plate (`#screen`'s own
-`::before` or `::after`) before every picture of it has come, or one of the two without the other (it read only `::before`,
-so a hold that left `::after` drawn passed); a pixel of the
+collar has come, or with the page in another colour than the run's (`data-variant` and the key pressed: on a switch, the one the
+theme file marks the default, #132); a picture of the case, the screens' grain or a font asked for before the overlay that comes
+after it (their resource timing), so whatever the opening's first painted frame shows of them is all there; a curtain that shows
+the case before it is in (its keys, its fonts, its gauges, and in each frame every picture of the case but the collar, by their
+resource timing: #81's second recheck found the probe blind to keys shown bare under the curtain), or that draws the bare plate
+(`#screen`'s own `::before` or `::after`) before every picture of it has come, or one of the two without the other (it read only
+`::before`, so a hold that left `::after` drawn passed); a pixel of the
 case that changes while it plays; and a cover, the big screen or the panel more than 0.5 px off its place at 2.10 s. It films
 the opening twice, as no one film has every frame at full size: a CDP screencast at full size, which skips frames while the last
 one is unacknowledged, so its first frame of the opening comes 25 to 150 ms in (there a pixel outside the screens' glass, the
