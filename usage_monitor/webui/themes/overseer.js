@@ -451,8 +451,8 @@
   }
 
   /* What waits under the access panel while the opening plays: #screen carries this class, and the motion sheet keeps DATA
-   * HEALTH undrawn under it, and the knob, ACCENT and the keys too where the panel reaches them (a page narrower than about
-   * 1175 px), as the curtain does. They come back in one step at the hand-over (leave(): the frame that adds is-leave), or at
+   * HEALTH undrawn under it, and the knob, ACCENT and the keys too where the panel would stand too near them (a page narrower
+   * than 1183 px), as the curtain does. They come back in one step at the hand-over (leave(): the frame that adds is-leave), or at
    * once when the opening ends otherwise (hide()). */
   var WAIT = "ov-wait";
 

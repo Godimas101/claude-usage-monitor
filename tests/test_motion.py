@@ -1314,7 +1314,7 @@ def test_the_overseer_curtain_is_the_dark_console_and_a_failed_sheet_keeps_the_s
     HEALTH waiting for the access panel, every screen dark (bezel, its words clear) and the LINK lamp's lens out (led_off, a
     bezel edge, whole even while the usage guard holds, whose half-lit lamp is a reading, #130), nothing under the pointer
     (a click on REFRESH or a colour key did its work under the curtain): so the opening's first frame adds only the panel.
-    Where the panel will reach the knob group (a page narrower than 1175 px), the knob group waits too. In a Windows contrast
+    Where the panel would stand too near the knob group (a page narrower than 1183 px), the knob group waits too. In a Windows contrast
     theme DATA AGE's reading is not drawn either (its words would turn CanvasText). Only with overseer.css in: its
     --ov-curtain lets the case show, and a page whose sheet failed (#82's rescue puts Nostromo's sheet in its place) keeps the
     shared curtain, which hides the whole page. Without the boot due, none of it holds."""
@@ -1358,19 +1358,37 @@ def test_the_overseer_curtain_is_the_dark_console_and_a_failed_sheet_keeps_the_s
 
 
 # The knob group and the panel: the panel's last lamp ends 622 px into the page (22 + 600); the knob group (.nm-phos) starts
-# 553 px before the page's right end (its 534 px, 3 px into the main screen's rim, and the case's 19 px side). They meet below
-# 1175 px.
-KNOB_REACH = 1175
+# 553 px before the page's right end (its 534 px, 3 px into the main screen's rim, and the case's 19 px side), so the last lamp's
+# ring meets the knob's at 1175 px. The knob group waits 8 px further (Chris, 2026-12-24), the try lamps' ring spacing: their
+# 2 px gap and the 3 px each ring's picture leaves clear either side. The test below works it out from the sheets and the
+# lamp's picture.
+KNOB_REACH = 1183
 
 
-def test_the_knob_group_waits_under_the_access_panel_wherever_the_panel_reaches_it() -> None:
-    """#81 (round 3's A; the critic's fix, 2026-12-23): while the opening plays (#screen.ov-wait) DATA HEALTH waits under the
-    access panel at every width, and the knob, ACCENT and the colour keys (.nm-phos) wait too wherever the panel reaches them:
-    a page narrower than 1175 px (the panel ends 622 px in, the knob group starts 553 px before the right end), not only at
-    1000 px or less, where DATA HEALTH is not shown. The curtain holds the same rule at the same widths, so the opening's first
-    frame never takes the knob group away (before, the curtain showed it from 1001 to 1174 px and the first frame hid it). The
-    numbers are the sheets': the panel's widths (the motion sheet), the knob group's width and place (overseer.css's .nm-phos)
-    and the case's side. Out of the opening (no ov-wait, no curtain) nothing waits."""
+def lamp_ring_clear(lamp_px: float) -> tuple[float, float]:
+    """The px of a lamp's box (lamp_px wide, .os-lamp's) its ring's picture leaves clear at the left and at the right, on its
+    middle row: up to and after the ring's half-opaque edge (alpha 128 of 255). The picture is drawn at 200%."""
+    from PIL import Image
+    with Image.open(WEBUI / "themes" / "overseer" / "parts" / "lamp.webp") as picture:
+        rgba = picture.convert("RGBA")
+    width, height = rgba.size
+    ring = [x for x in range(width) if rgba.getpixel((x, height // 2))[3] >= 128]
+    scale = lamp_px / width
+    return ring[0] * scale, (width - 1 - ring[-1]) * scale
+
+
+def test_the_knob_group_waits_under_the_access_panel_wherever_the_panel_would_stand_too_near_it() -> None:
+    """#81 (round 3's A; the critic's fix, 2026-12-23; Chris's answer of 2026-12-24): while the opening plays (#screen.ov-wait)
+    DATA HEALTH waits under the access panel at every width, and the knob, ACCENT and the colour keys (.nm-phos) wait too wherever
+    the panel would stand too near them: a page narrower than 1183 px, not only at 1000 px or less, where DATA HEALTH is not
+    shown. The panel ends 622 px in and the knob group starts 553 px before the right end, so the fourth lamp's ring meets the
+    knob's at 1175 px; Chris chose to let the knob group wait 8 px further, the try lamps' own ring spacing (their 2 px gap and
+    the 3 px each ring's picture leaves clear either side), so the knob's ring never stands nearer the fourth lamp's than the
+    lamps' rings stand to each other. The curtain holds the same rule at the same widths, by the same query, so the opening's
+    first frame never takes the knob group away (before #81's critic, the curtain showed it from 1001 to 1174 px and the first
+    frame hid it). The numbers are the sheets': the panel's widths (the motion sheet), the knob group's width and place
+    (overseer.css's .nm-phos), the case's side, and the lamp's ring picture. Out of the opening (no ov-wait, no curtain) nothing
+    waits."""
     tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
     css = overseer_page_css()
     sheet = css_cascade.Sheet(css, tokens, 1184, 741)
@@ -1383,10 +1401,15 @@ def test_the_knob_group_waits_under_the_access_panel_wherever_the_panel_reaches_
         float(sheet.value(ov_dashboard("div.nm-app"), "border-width")[:-2])     # the case's side and the rim: the panel's left
     phos = ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-phos")
     knob = side + float(sheet.value(phos, "right")[:-2]) + float(sheet.value(phos, "width")[:-2])    # its left, from the right end
-    assert (side, panel, knob) == (22, 600, 553) and side + panel + knob == KNOB_REACH
+    left, right = lamp_ring_clear(lamp)
+    spacing = right + px("lamps", "gap") + left                   # between two lamps' rings
+    assert (side, panel, knob) == (22, 600, 553) and (left, right, spacing) == (3, 3, 8)
+    assert side + panel + knob + spacing == KNOB_REACH
     queries = {r.ancestors for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".nm-phos" in r.header}
-    assert queries == {("@media (max-width: 1174.98px)",)}, queries
-    for width in (704, 1000, 1001, 1100, 1174, KNOB_REACH, 1184, 1440):
+    assert queries == {(f"@media (max-width: {KNOB_REACH - 1}.98px)",)}, queries
+    phos_rules = [r.header for r in CSS["themes/overseer.motion.css"] if r.is_style_rule and ".nm-phos" in r.header]
+    assert len(phos_rules) == 1 and "#screen.ov-wait .nm-phos" in phos_rules[0] and '[data-fx-boot="overseer"] .nm-phos' in phos_rules[0]
+    for width in (704, 1000, 1001, 1100, 1174, 1175, 1182, KNOB_REACH, 1184, 1440):
         here = css_cascade.Sheet(css, tokens, width, 741)
         for due, waiting in ((True, False), (False, True)):
             keys = here.value(ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-phos", fx_boot=due, waiting=waiting), "visibility")
@@ -1516,12 +1539,12 @@ def test_the_overseer_opening_plays_once_hands_over_and_can_be_skipped(engine: d
 @ui_only
 def test_data_health_waits_under_the_access_panel_until_the_hand_over_however_the_opening_ends(engine: dict[str, Any]) -> None:
     """#81 (round 3's A): from the frame the overlay goes up, #screen carries ov-wait, under which the motion sheet keeps DATA
-    HEALTH undrawn, and the knob group where the panel reaches it
-    (test_the_knob_group_waits_under_the_access_panel_wherever_the_panel_reaches_it). It comes off in the frame that adds
-    is-leave, so DATA HEALTH is back in one step as the panel goes: waiting at 2149 ms, not at 2150. On a click, Esc, Enter or
-    Space it comes off with the skip's is-leave; on a resize, reduce motion, a theme change or the failsafe with the overlay,
-    at once. It is never put on when no opening plays: under reduced motion, once seen, with Nostromo's sheet standing in, or
-    while a theme just switched to waits for its sheet."""
+    HEALTH undrawn, and the knob group where the panel would stand too near it
+    (test_the_knob_group_waits_under_the_access_panel_wherever_the_panel_would_stand_too_near_it). It comes off in the frame
+    that adds is-leave, so DATA HEALTH is back in one step as the panel goes: waiting at 2149 ms, not at 2150. On a click, Esc,
+    Enter or Space it comes off with the skip's is-leave; on a resize, reduce motion, a theme change or the failsafe with the
+    overlay, at once. It is never put on when no opening plays: under reduced motion, once seen, with Nostromo's sheet standing
+    in, or while a theme just switched to waits for its sheet."""
     b = engine["overseerBoot"]
     assert b["built"]["waiting"] is True
     for t in ("679", "1701", "2149"):

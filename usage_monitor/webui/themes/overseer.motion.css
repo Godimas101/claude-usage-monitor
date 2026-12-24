@@ -184,11 +184,15 @@ html[data-theme="overseer"] .ov-boot:not(.is-leave) .ov-c-late { visibility: hid
    (overseer.js), and the big screen's dark under its opaque screen; then the overlay fades, its covers and its big screen with it */
 html[data-theme="overseer"] .ov-boot.is-leave :is(.ov-b-band, .ov-b-off) { visibility: hidden; }
 /* what waits under the access panel while the opening plays (#screen.ov-wait, overseer.js): DATA HEALTH, and the knob, ACCENT and
-   the keys where the panel reaches them. The panel's last lamp ends 622 px into the page (22 + 112 + 10 + 360 + 16 + 102) and the
-   knob group starts 553 px before the page's right end, so they meet in a page narrower than 1175 px */
+   the keys where the panel would stand too near them. The panel's last lamp ends 622 px into the page (22 + 112 + 10 + 360 + 16 +
+   102) and the knob group starts 553 px before the page's right end, so the last lamp's ring meets the knob's at 1175 px; the
+   knob group waits in a page narrower than 1183 px (Chris, 2026-12-24), so the knob's ring never stands nearer the last lamp's
+   than the lamps' rings stand to each other: 8 px, their 2 px gap and the 3 px each ring's picture leaves clear either side. The
+   curtain holds the knob group by this same query, so the opening's first frame never takes it away */
 html[data-theme="overseer"] #screen.ov-wait .nm-health { visibility: hidden; }
-@media (max-width: 1174.98px) {
-  html[data-theme="overseer"] #screen.ov-wait .nm-phos { visibility: hidden; }
+@media (max-width: 1182.98px) {
+  html[data-theme="overseer"] #screen.ov-wait .nm-phos,
+  html[data-theme="overseer"][data-fx-boot="overseer"] .nm-phos { visibility: hidden; }
 }
 /* and the page on the main screen (the menu and #main), until the hand-over, as under the curtain: where the screen cuts it at
    its edge (a card at its foot, the menu's rule), the page lies on the 1 px the collar laps onto the glass, which the big screen
@@ -199,7 +203,7 @@ html[data-theme="overseer"] #screen.ov-wait :is(.nm-menu, .nm-main) { visibility
    so the opening's first frame adds only the access panel. It shows once the case is in (#screen.ov-case-in, overseer.js: the
    colour keys, every picture of the case but the access screen's collar, and the fonts; until then motion.css's curtain holds,
    so the case is never seen while the page fills it in). The
-   case's parts in place; the page, the readings and DATA HEALTH not drawn, nor the knob group where the panel will reach it;
+   case's parts in place; the page, the readings and DATA HEALTH not drawn, nor the knob group below 1183 px (the query above);
    every screen dark (bezel) and the lamp's lens out (led_off, whole: the guard's half-lit lamp, #130, is a reading); nothing
    under the pointer. Only with overseer.css in (its --ov-curtain): a page whose sheet failed (#82's rescue) keeps the shared
    curtain */
@@ -207,9 +211,6 @@ html[data-theme="overseer"][data-fx-boot="overseer"] #screen.ov-case-in .nm-cont
 html[data-theme="overseer"][data-fx-boot="overseer"] :is(.nm-menu, .nm-main, .nm-health, .nm-gauge > svg, #uplink-text) { visibility: hidden; }
 html[data-theme="overseer"][data-fx-boot="overseer"] :is(.nm-app, .nm-gauge, .nm-uplink, #data-age) { background: var(--ov-bezel) padding-box; color: transparent; }
 html[data-theme="overseer"][data-fx-boot="overseer"] .nm-uplink .nm-alive::after { border: 1px solid var(--ov-bezel); background: var(--ov-led-off); opacity: 1; }
-@media (max-width: 1174.98px) {
-  html[data-theme="overseer"][data-fx-boot="overseer"] .nm-phos { visibility: hidden; }
-}
 /* one steady block cursor (.6em x 1em): it never blinks and is never hidden; it takes no width, so no line reflows */
 html[data-theme="overseer"] .ov-cur { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: -.14em; }
 html[data-theme="overseer"] .ov-cur::before { content: ""; position: absolute; left: 0; top: 0; width: .6em; height: 1em; background: var(--text); }

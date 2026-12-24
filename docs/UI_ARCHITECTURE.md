@@ -2983,31 +2983,32 @@ space either side. The access panel (`.ov-b-band`) stands in DATA HEALTH's box (
 (`.nm-lbl.ov-b-ask`), a 360 x 58 small screen in a collar of the case's (the frame's `access` part, `--os-access`) and TRIES
 printed above four of the case's lamps (`.os-lamp`), whose lenses light in `ok` whatever the link says (the one exception to
 the lamp-colour rule: they count tries). While it plays `#screen` carries `ov-wait`, under which the sheet keeps DATA HEALTH
-undrawn, and the knob group (`.nm-phos`) too in a page narrower than 1175 px, where the panel reaches it. The page on the main
-screen (the menu and `#main`) waits undrawn too, as under the curtain: where the screen cuts it at its edge it lies on the 1 px
-the collar laps onto the glass, which the big screen leaves to the case, and it changed there as the readings came in (#81's
-review). The head types from
-200 ms at 3.5 ms a step (faster when a language's head would not end by 900 ms); guesses at 900, 1200 and 1500 ms, each picked
-with a thin box in `text`; a miss logs one line (`page.overseer.boot.miss`: the word, DENIED and its letters in place, worked
-out by `inPlace()`) and puts out the rightmost lit lamp; the code's line (`hit`, CODE ACCEPTED) takes the input line's place.
-At 2150 ms the hand-over, in one frame: the flag set, `ov-wait` off (DATA HEALTH and the knob group back), the panel and the
-big screen's dark hidden, and the overlay fades over 300 ms with the page's entrance under it; it is gone at 2490 (and at
-2990 whatever happens). Its keyframes animate opacity only, no rule of the opening moves, filters or shades the metal, and
-its one cursor never blinks. The words are the nine `page.overseer.boot.*` keys, stored in capitals and never cased; a list
-that breaks the puzzle's rules (`listFits`) gives way to English's, read through `USAGE_MONITOR_WORDS.english` and marked
-`lang="en"`. Where the app's window makes the big screen shorter than the guide's smallest, its lines close up once, before
-anything shows, until every row fits, but never past the type's own block (the pick's box): a screen too short for the 16 px
-type's lines takes the 12 px type first (`.is-small`), as a window 900 px wide or less does. On a switch to Overseer the same
-wait holds the hack for `overseer.css` (the screens measured where Overseer puts them) and the look's fonts, and the entrance
-waits with it, so it plays under the hand-over. A click, Esc, Enter or Space skips to the hand-over; a resize, a theme
-change, reduce motion or the failsafe takes it all away at once (the covers and the panel were measured in the old layout).
-It never plays once #82's rescue has put Nostromo's sheet in `overseer.css`'s place (`sheetLost()`: the theme's link names
-another sheet): the flag is set and the page shows, as under reduced motion. `tests/fixtures/page_words_english_boots_b.json`
-holds its English (its words are new, so the boots record of #101 cannot), made once by `tests/page_words.js
---record-boots-b` from the code that built option B; it took the place of the first build's record, which retired with that
-build's words. `tests/browser/opening_probe.js` (Playwright for node, `NODE_PATH` as for the other probes, not part of
-pytest; `--port`, `--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--out`, `CHROMIUM_PATH`) plays it on the
-page's own clock, which the tests and the frame captures do not: a first open with the themes list, every font and the
+undrawn, and the knob group (`.nm-phos`) too in a page narrower than 1183 px: the fourth lamp's ring meets the knob's at
+1175 px, and Chris chose (2026-12-24) to let the knob group wait 8 px further, the lamps' own ring spacing, so the knob's ring
+never stands nearer the fourth lamp's than the lamps' rings stand to each other; the curtain hides it by the same query. The
+page on the main screen (the menu and `#main`) waits undrawn too, as under the curtain: where the screen cuts it at its edge it
+lies on the 1 px the collar laps onto the glass, which the big screen leaves to the case, and it changed there as the readings
+came in (#81's review). The head types from 200 ms at 3.5 ms a step (faster when a language's head would not end by 900 ms);
+guesses at 900, 1200 and 1500 ms, each picked with a thin box in `text`; a miss logs one line (`page.overseer.boot.miss`: the
+word, DENIED and its letters in place, worked out by `inPlace()`) and puts out the rightmost lit lamp; the code's line (`hit`,
+CODE ACCEPTED) takes the input line's place. At 2150 ms the hand-over, in one frame: the flag set, `ov-wait` off (DATA HEALTH
+and the knob group back), the panel and the big screen's dark hidden, and the overlay fades over 300 ms with the page's entrance
+under it; it is gone at 2490 (and at 2990 whatever happens). Its keyframes animate opacity only, no rule of the opening moves,
+filters or shades the metal, and its one cursor never blinks. The words are the nine `page.overseer.boot.*` keys, stored in
+capitals and never cased; a list that breaks the puzzle's rules (`listFits`) gives way to English's, read through
+`USAGE_MONITOR_WORDS.english` and marked `lang="en"`. Where the app's window makes the big screen shorter than the guide's
+smallest, its lines close up once, before anything shows, until every row fits, but never past the type's own block (the pick's
+box): a screen too short for the 16 px type's lines takes the 12 px type first (`.is-small`), as a window 900 px wide or less
+does. On a switch to Overseer the same wait holds the hack for `overseer.css` (the screens measured where Overseer puts them)
+and the look's fonts, and the entrance waits with it, so it plays under the hand-over. A click, Esc, Enter or Space skips to the
+hand-over; a resize, a theme change, reduce motion or the failsafe takes it all away at once (the covers and the panel were
+measured in the old layout). It never plays once #82's rescue has put Nostromo's sheet in `overseer.css`'s place (`sheetLost()`:
+the theme's link names another sheet): the flag is set and the page shows, as under reduced motion.
+`tests/fixtures/page_words_english_boots_b.json` holds its English (its words are new, so the boots record of #101 cannot), made
+once by `tests/page_words.js --record-boots-b` from the code that built option B; it took the place of the first build's record,
+which retired with that build's words. `tests/browser/opening_probe.js` (Playwright for node, `NODE_PATH` as for the other
+probes, not part of pytest; `--port`, `--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--out`, `CHROMIUM_PATH`) plays
+it on the page's own clock, which the tests and the frame captures do not: a first open with the themes list, every font and the
 collar each answered 250 ms late, one with the keys' pictures answered 150 ms late, one with the rest of the case's
 pictures answered 250 ms late, one with nothing held back, and a switch from Nostromo on Settings. It fails an overlay that
 goes in before the keys are drawn, while a font loads or before the collar has come; a picture of the case, the screens' grain

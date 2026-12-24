@@ -696,7 +696,8 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
   does each covered small screen's; the page waits undrawn under it until the hand-over, since where the screen cuts the page at its
   edge the page lies on that px), and an access panel stands in DATA HEALTH's box: ACCESS CODE REQUIRED printed on the metal as its
   small screen's label, the small screen (354 x 52 in its own collar, the `access` part, 5) and TRIES printed above four of the case's
-  lamps (3.7: the one exception to the lamp's colour). Where the panel reaches the knob group (a window narrower than 1175 px, and
+  lamps (3.7: the one exception to the lamp's colour). Where the panel would stand too near the knob group (a window narrower than
+  1183 px: the fourth lamp's ring meets the knob's at 1175 px, and Chris chose 8 px more, the lamps' own ring spacing, 14.7; and
   always at 1000 px or less, where DATA HEALTH is not shown) the knob, ACCENT and the keys wait under it. At 2.15 s the panel gives
   DATA HEALTH (and the knob group) back in one step, and the instruments come on as the overlay fades. Nothing on the metal moves,
   lights or changes while it plays: between the opening's last frame and the dashboard at rest only the panel's box changes (4.8 % of
@@ -757,8 +758,8 @@ grey screen, `PEAK 13%` at 4.545:1 (#abadae on #404141, all five); on the old ca
 
 What the guide left open or did not cover, and what these mockups chose. Chris reviewed them on 2026-12-18 (14.1), and the second
 round the same day (14.2), and followed it up the same day (14.3). On 2026-12-21 he answered the skin's QA (14.4), on 2026-12-22
-the strip's (14.5), and on 2026-12-23 he chose how the dashboard's opening looks (14.6). What his answers did not settle is still
-his to keep or change.
+the strip's (14.5), on 2026-12-23 he chose how the dashboard's opening looks (14.6), and on 2026-12-24 he answered three questions
+on the opening as built (14.7). What his answers did not settle is still his to keep or change.
 
 1. **The widget does not grow when critical** (2). The guide's 263 px critical widget is 261.
 2. **The strip keeps one width per height and language** (2, 3.11, 10), with one slot for one mark: the thumb, WARN, CRIT, or the link's
@@ -811,8 +812,9 @@ his to keep or change.
     (318 / 278, a 58 px box, not 57); French's 18 and Turkish's 10 were even already. In the app the pseudo-locale moves too, from 19
     to 20 (10.2).
 23. **The dashboard's opening plays on the case** (12; #81, option B, 14.6): no metal of its own, the case's instruments dark, the
-    access panel in DATA HEALTH's box and the knob group waiting under it where the panel reaches it, the curtain the same dark case.
-    The guide's 7.1 drew the opening on a plain grey plate of its own; on the case, the hand-over changes only the panel's box.
+    access panel in DATA HEALTH's box and the knob group waiting under it where the panel would stand too near it (14.7), the
+    curtain the same dark case. The guide's 7.1 drew the opening on a plain grey plate of its own; on the case, the hand-over
+    changes only the panel's box.
 24. **The opening's small screen has a collar of its own** (5; 14.6): the `access` part, drawn with `frame/build_parts.py` from the
     same photographs as a gauge's collar, whole (360 x 58), with the health cells' light and dirt.
 25. **The try lamps count tries** (3.7; 14.6): lit in `ok` whatever the reading, the one exception to every lamp lighting in its
@@ -880,14 +882,17 @@ The opening's three rounds of frames (#81, #84), as built:
 | 2 | The picked word marked with a thin box in `text`, not the accent, the word in `text`; ACCESS CODE REQUIRED printed on the metal as the small screen's label; the small screen's three lines, a miss's line with the word and its letters in place, the last CODE ACCEPTED; four lamps with TRIES printed above them, only their lenses lighting, in `ok`; the dump's three columns each in an address range of its own (C1A0, 7E40, 3B10), `~` in the junk in place of `\|`; the guide's timings | 3.7; 14, item 25; the app's 7.1 |
 | 3 | A: the opening on the dashboard's own case, its small screens dark and its lamp out, the big screen on the main screen's glass, the access panel in DATA HEALTH's box giving it back in one step at 2.15 s, the knob group waiting under it where it reaches it; the curtain the same dark case; a collar of the case's for the small screen | 5; 12; 14, items 23 and 24 |
 
+### 14.7 Chris's answers on the opening as built, 2026-12-24
+
+| # | The question | Answer | What changed |
+|---|---|---|---|
+| 1 | The knob group's reach while the opening plays: keep 1175 px, just above which the fourth try lamp's ring and the knob's all but touch, or let it wait below 1183 px | below 1183 px: then the knob's ring never stands nearer the fourth lamp's than the lamps' rings stand to each other (8 px); the default window (1184) does not change | the knob group waits in a window narrower than 1183 px, under the curtain too (12) |
+| 2 | The curtain on a first open: the bare plate until the case is complete, then the dark console, or the console from the start | the bare plate, then the console, as built | settled (12) |
+
 ## 15. Left open
 
 - **For Chris to look at:** the thumb in the middle of its cell's empty room (7; 14.4, answer 1), and the header's LINK screen, which
-  moved by the same rule though he named only the widget (14, item 21). In the dashboard's opening (12; #81's review), the knob
-  group stays in view from a 1175 px page up, where the access panel's last lamp ring all but touches the knob's ring (metal
-  between them on the lamps' middle row: none at 1175, 1 px at 1176, 5 at 1180, 8 at 1183, 9 in the default window's 1184; the
-  try lamps' own rings stand 8 px apart): keep 1175, or let the knob group wait below 1183 px, so the two never stand closer
-  than the lamps do?
+  moved by the same rule though he named only the widget (14, item 21).
 - **Approved by Chris on 2026-12-18:** the pause icon that replaces the bolt while paused (11), every lamp in its reading's plate
   colour (3.7) and the hold dimming the lamp (3.8), all from his follow-up (14.3); and C3 as drawn by hand at each size (11: at 16 and
   32 px the rasterisation he compared, at 20 one pixel more, at 24 a row more at each point).
