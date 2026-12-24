@@ -3103,6 +3103,15 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="dominion"] .nm-grid > #cost .nm-card-in { padding-bottom: 8px; }
 /* its title and note each keep to their own screen: a longer one wraps there instead of running over the wall between */
 :root[data-variant="dominion"] .nm-grid > #cost > .nm-card-in > .nm-card-t > :is(.nm-ttl, .nm-meta-t) { max-width: calc(50% - 20px); white-space: normal; }
+/* Chris's answer 4 on #126 (2026-12-24): on a sub-tab the title and the note keep ALL's room (app.js: data-room; its structural
+   sheet keeps the note's width): ALL's words as a hidden line of no height make the title as wide as ALL's, and as a hidden
+   float across the element, whose own width counts for nothing (contain) and whose margin leaves the element's words their
+   whole line, they take the lines ALL's take there; so a shorter title (Fable's, one line) takes the two ALL's takes on its
+   screen, a little room under it, and no card moves between tabs. Here alone, where the title and the note wrap */
+:root[data-variant="dominion"] .nm-grid > #cost[data-scope] > .nm-card-in > .nm-card-t > .nm-ttl[data-room]::after { content: attr(data-room); display: block;
+  height: 0; overflow: hidden; visibility: hidden; }
+:root[data-variant="dominion"] .nm-grid > #cost[data-scope] > .nm-card-in > .nm-card-t > :is(.nm-ttl, .nm-meta-t)[data-room]::before { content: attr(data-room);
+  float: left; width: 100%; margin-right: -100%; contain: inline-size; visibility: hidden; pointer-events: none; }
 :root[data-variant="dominion"] .nm-cost { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; }
 :root[data-variant="dominion"] .nm-cost-l { align-items: center; gap: 0; text-align: center; }
 :root[data-variant="dominion"] .nm-hero { flex-direction: column; align-items: center; gap: 6px; }

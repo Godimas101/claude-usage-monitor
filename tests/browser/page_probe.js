@@ -1275,10 +1275,13 @@ const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from AL
 // as words move it whatever the state). Each must be seen in every view it names (each of its langs, looks and sizes; for
 // 'cards' on one of its scopes at least), or the step fails. under (a head entry): the row stands on a line of its own under
 // the title there; everywhere else it stands on the title's line (SUBTAB_FOOT).
-// English's head holds in every look at every size. What is named: a longer language's sentence that needs another line beside
-// the row, and a card's title or note whose words on a tab are a little longer or shorter than ALL's, so that in a narrow card
-// it goes under its title on one and not the other (a 5H note says "this session" where ALL's says "this cycle"). Listed for
-// Chris (#126); the 720 x 480 card moves are his answer 2 and are not checked.
+// English's head holds in every look at every size, and since Chris's answer 4 (2026-12-24) English's cards hold at both
+// wide sizes too: on a tab the three re-counted cards keep ALL's words as the room of their own title and note (app.js:
+// data-room), and 5H's English words are no longer than ALL's ("this block" for "this cycle"), so no English entry is
+// named and a move there fails. What is named: a longer language's sentence that needs another line beside the row, and a
+// card's title or note whose words on a tab are longer than ALL's in another language, so that in a narrow card it goes
+// under its title on one and not the other. Listed for Chris (#126); the 720 x 480 card moves are his answer 2 and are not
+// checked.
 // Early in a cycle the week began before it: 7D's share is the whole cycle (100 %, wider than a share mid-cycle), so the words
 // beside a share take a line more in a narrow card, and a tile's label (AVG PER DAY, OF WEEK'S COST) takes two where ALL's
 // (TODAY, 7 DAYS) take one; the note that says from when it counts takes one line, where ALL's scale and its note stand.
@@ -1311,32 +1314,14 @@ const SUBTAB_KNOWN = [
   { kind: 'cards', langs: ['es', 'tr'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['weekly', 'scoped'], states: ['early'], why: SUBTAB_EARLY },
   { kind: 'cards', langs: ['es', 'fr', 'tr'], looks: ['republic'], sizes: ['1060x640'], scopes: ['weekly', 'scoped'], states: ['early'], why: SUBTAB_EARLY },
   { kind: 'cards', langs: ['fr'], looks: ['night_city', 'edgerun'], sizes: ['1060x640'], scopes: ['weekly'], states: ['early'], why: SUBTAB_EARLY },
-  { kind: 'cards', langs: ['en'], looks: ['night_city', 'republic'], sizes: ['1060x640'], scopes: ['weekly', 'scoped'],
-    why: "#126: the model mix's note (share of cost, week) fits beside its title, where ALL's (share of cost, cycle) goes under it" },
-  { kind: 'cards', langs: ['en'], looks: ['edgerun'], sizes: ['1060x640'], scopes: ['session'],
-    why: "#126: 5H's cost title (this session) is longer than ALL's (this cycle), so its note goes under it" },
-  { kind: 'cards', langs: ['en'], looks: ['republic'], sizes: ['1060x640'], scopes: ['session'],
-    why: "#126: 5H's cost and cache notes go under their titles (this session is longer than this cycle)" },
-  { kind: 'cards', langs: ['en'], looks: ['empire'], sizes: ['1060x640'], scopes: ['session'],
-    why: "#126: 5H's model mix note (share of cost, session) goes under its title, where ALL's fits beside it" },
-  { kind: 'cards', langs: ['en'], looks: ['dominion'], sizes: ['1060x640'], scopes: ['scoped'],
-    why: "#126: the scoped tab's cost title (its model's name, this week) takes one line where ALL's takes two" },
-  { kind: 'cards', langs: ['fr'], looks: ['dominion'], sizes: ['1200x780'], scopes: ['session', 'weekly'],
-    why: "#126: in French a window's cost title takes another line than ALL's" },
-  { kind: 'cards', langs: ['fr'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['session'],
-    why: "#126: in French 5H's cost title takes another line than ALL's" },
-  { kind: 'cards', langs: ['pseudo'], looks: ['gates-dark', 'gates-light'], sizes: ['1200x780'], scopes: ['session'],
-    why: "#126: in the pseudo-locale 5H's cost title takes another line than ALL's" },
+  { kind: 'cards', langs: ['fr'], looks: ['dominion'], sizes: ['1200x780'], scopes: ['weekly'],
+    why: "#126: in French 7D's cost title (cette semaine) takes another line than ALL's (ce cycle)" },
   { kind: 'cards', langs: ['pseudo'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['scoped'],
     why: "#126: in the pseudo-locale the scoped tab's cost title takes one line fewer than ALL's" },
-  { kind: 'cards', langs: ['pseudo'], looks: ['overseer'], sizes: ['1200x780', '1060x640'], scopes: ['session'],
+  { kind: 'cards', langs: ['pseudo'], looks: ['overseer'], sizes: ['1060x640'], scopes: ['session'],
     why: "#126: in the pseudo-locale 5H's notes take another line than ALL's" },
   { kind: 'cards', langs: ['es'], looks: ['overseer'], sizes: ['1200x780'], scopes: ['weekly', 'scoped'],
     why: "#126: in Spanish the model mix's note (semana, where ALL's says ciclo) goes under its title" },
-  { kind: 'cards', langs: ['tr'], looks: ['night_city', 'empire'], sizes: ['1200x780'], scopes: ['session', 'weekly', 'scoped'],
-    why: "#126: in Turkish the model mix's note on a tab fits beside its title, where ALL's goes under it" },
-  { kind: 'cards', langs: ['tr'], looks: ['dominion'], sizes: ['1200x780'], scopes: ['session', 'weekly', 'scoped'],
-    why: "#126: in Turkish a window's cost title takes one line fewer than ALL's" },
   { kind: 'cards', langs: ['tr'], looks: ['nostromo'], sizes: ['1060x640'], scopes: ['scoped'],
     why: "#126: in Turkish the scoped tab's cost card is 1.1 px taller than ALL's" },
 ];
@@ -1612,7 +1597,7 @@ async function subtabsFirstPaintAt(browser, server, lang, look, size) {
 // #126's review: the states the fable scenario at the records' moment never draws, each on the tabs it changes.
 const SUBTAB_STATES = [
   { name: 'normal', scenario: 'normal', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'],
-    why: 'no Fable request this week (FABLE says so over the model mix\'s room), and the made-up session and week' },
+    why: 'no Fable request this week (FABLE says so across the model mix\'s room), and the made-up session and week' },
   { name: 'stale', scenario: 'stale', moment: MOMENT, scopes: ['session'], why: 'an old reading: the pace line greys with the limits' },
   { name: 'early', scenario: 'fable', moment: '2026-12-03T16:12:00Z', scopes: ['weekly', 'scoped'],
     why: 'early in a cycle: the week began before it, and a note under its share says from when it counts' },

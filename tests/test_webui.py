@@ -1832,7 +1832,7 @@ def test_a_sub_tab_recounts_three_cards_and_leaves_the_rest_as_they_are(checks: 
         assert all(card["state"] == "ready" for card in page["cards"].values()), scope
     assert pages["all"]["cards"]["cost"]["needs"] == ["cost?window=cycle", "history"] and "is-scope" not in pages["all"]["cards"]["cost"]["html"]
     tiles = {"session": ["Requests", "Avg per hour"], "weekly": ["Today", "Avg per day"], "scoped": ["Requests", "Of week's cost"]}
-    titles = {"session": "API-equivalent cost, this session", "weekly": "API-equivalent cost, this week", "scoped": "Fable cost, this week"}
+    titles = {"session": "API-equivalent cost, this block", "weekly": "API-equivalent cost, this week", "scoped": "Fable cost, this week"}
     for scope in ("session", "weekly", "scoped"):
         cost = pages[scope]["cards"]["cost"]
         assert cost["needs"] == (["cost?window=cycle"] if scope == "weekly" else ["cost?window=cycle", "pacing"])
@@ -1854,9 +1854,41 @@ def test_a_sub_tab_recounts_three_cards_and_leaves_the_rest_as_they_are(checks: 
     assert session_models.count('<div class="nm-mrow">') == 2 and session_models.count('<div class="nm-mrow nm-room" aria-hidden="true">') == 2
     names = {scope: [re.search(r'aria-label="([^"]*)"', pages[scope]["cards"][key]["html"]).group(1) for key in ("efficiency", "models")]
              for scope in ("session", "weekly", "scoped")}
-    assert names == {"session": ["Cache and thinking, this session", "Model mix, share of cost, session"],
+    assert names == {"session": ["Cache and thinking, this block", "Model mix, share of cost, block"],
                      "weekly": ["Cache and thinking, this week", "Model mix, share of cost, week"],
                      "scoped": ["Cache and thinking, Fable only", "Model mix, share of cost, week"]}
+
+
+@ui_only
+def test_each_recounted_cards_title_and_note_keep_alls_words_as_their_room(checks: dict[str, Any]) -> None:
+    """Chris's answer 4 of 2026-12-24 on #126: at 1060 x 640 in English no card moves between tabs, each card's note keeping
+    the line it has on ALL. On 5H, 7D and the scoped tab the cost card's title and note, and the cache and model mix cards'
+    notes, carry ALL's words for the same element (data-room, ALL's text as costCard, efficiencyCard and modelMixCard write it
+    there), which the structural sheet stands as a hidden line of no height under the note's own words (so the note is as
+    wide as ALL's at least, its words at its end) and Dominion's sheet behind its wrapping cost title and note (their lines).
+    ALL's own cards carry none. Where a tab's words are longer the room cannot hold them, so 5H's English words are no longer
+    than ALL's: "this block" (the app's word for this PC's 5-hour window, overview.window.session_own) where ALL's say "this
+    cycle", and the cost card's note "5-hour block" where the session card says "5-hour window". The subtabs step holds the
+    boxes in every look (no English entry in SUBTAB_KNOWN)."""
+    pages = checks["subtabs"]["pages"]
+    first = lambda html, tag, cls: re.search(rf'<{tag} class="{cls}"([^>]*)>([^<]*)</{tag}>', html)
+    room = lambda attrs: (re.search(r' data-room="([^"]*)"', attrs) or [None, None])[1]
+    for key, tag, cls in (("cost", "h2", "nm-ttl"), ("cost", "span", "nm-meta-t"), ("efficiency", "span", "nm-meta-t"), ("models", "span", "nm-meta-t")):
+        attrs, words = first(pages["all"]["cards"][key]["html"], tag, cls).groups()
+        assert room(attrs) is None, key                                                    # ALL is as it always was
+        for scope in ("session", "weekly", "scoped"):
+            assert room(first(pages[scope]["cards"][key]["html"], tag, cls).group(1)) == words, (scope, key, cls)
+    session_meta = first(pages["session"]["cards"]["cost"]["html"], "span", "nm-meta-t").group(2)
+    assert unescape(session_meta) == "5-hour block · at list prices"
+    en = json.loads((WEBUI / "i18n" / "en.json").read_text(encoding="utf-8"))
+    assert (en["overview.efficiency.session"], en["overview.efficiency.cycle"]) == ("this block", "this cycle")
+    assert (en["overview.models.session"], en["overview.models.cycle"]) == ("share of cost, block", "share of cost, cycle")
+    assert (en["overview.cost.title_session"], en["overview.cost.title"]) == ("API-equivalent cost, this block", "API-equivalent cost, this cycle")
+    assert (en["overview.window.session"], en["limit.meta.session"]) == ("5-hour block", "5-hour window")
+    for language in ("fr", "es", "tr"):                                                     # every catalog has the new key
+        assert "overview.window.session" in json.loads((WEBUI / "i18n" / f"{language}.json").read_text(encoding="utf-8")), language
+    sheet = APP_CODE[APP_CODE.index("var BASE_CSS"):]
+    assert '".nm-meta-t[data-room]::after{content:attr(data-room);display:block;height:0;overflow:hidden;visibility:hidden}"' in sheet
 
 
 @ui_only

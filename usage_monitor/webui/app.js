@@ -161,6 +161,8 @@
  *             model mix keeps ALL's number of rows, those it lacks .nm-mrow.nm-room[aria-hidden] (hidden), and with nothing to
  *             show it is .nm-mix.is-held, its .nm-empty line after ALL's rows, all hidden (the structural sheet stands the
  *             line across the rows in one grid: the mix is ALL's height while the line fits, taller only when it must be).
+ *             The three cards' notes and the cost card's title carry ALL's words in data-room, which a sheet stands hidden
+ *             behind their own (the structural sheet the notes, Dominion's the cost title), so each takes the line ALL's takes.
  * Overview    .nm-cost > .nm-cost-l (.nm-hero, .nm-plan, .nm-tiles > .nm-tile > small + .nm-big) + .nm-cost-r
  *             (.nm-chart-t, .nm-chart > the daily chart host .nm-daily, whose --chart-daily-h and --chart-daily-gutter, in
  *             px, set the chart's height and its right gutter: 132 and 68 by default, a gutter of 0 drops the average's
@@ -434,6 +436,13 @@
       ".nm-mix.is-held>.nm-mrow:nth-child(3){grid-row:3}.nm-mix.is-held>.nm-mrow:nth-child(4){grid-row:4}",
     ".nm-mix.is-held>.nm-empty:nth-child(2){grid-row:1/span 1}.nm-mix.is-held>.nm-empty:nth-child(3){grid-row:1/span 2}" +
       ".nm-mix.is-held>.nm-empty:nth-child(4){grid-row:1/span 3}.nm-mix.is-held>.nm-empty:nth-child(5){grid-row:1/span 4}",
+    // A re-counted card's note on a sub-tab keeps ALL's room (Chris's answer 4 of 2026-12-24: each card's note keeps the same
+    // line on every tab): ALL's words (data-room) are a hidden line of no height under its own, so the note is at least as wide
+    // as ALL's and goes beside or under its title as ALL's does, its own words at its end, where they stood. A longer note of a
+    // tab's own still moves it (5H's English words are short). Dominion's cost card, whose title and note wrap, keeps their
+    // lines too (its look's sheet)
+    ".nm-meta-t[data-room]{text-align:right}",
+    ".nm-meta-t[data-room]::after{content:attr(data-room);display:block;height:0;overflow:hidden;visibility:hidden}",
     // ... and under Windows' contrast themes the chosen sub-tab is a plate in the system's Highlight in every look (a look's own
     // mark, a fill or an edge, may not show there; the plan's critic, M5), and the chosen limit card is edged in it (a look's
     // fill, glow or rail is forced away there; #126's review)
@@ -3775,9 +3784,27 @@
     return d ? lookUpper(lookFmt().monthDay(d)) : "";
   }
 
+  /* ALL's words at the top of the three cards a sub-tab re-counts (#126): the cost card's title and note, and the cache and
+   * model mix cards' notes, as costCard, efficiencyCard and modelMixCard write them on ALL. A sub-tab's card keeps them as the
+   * room its own words stand in (data-room, Chris's answer 4 of 2026-12-24). */
+  function allHeads(n) {
+    return { costTitle: tLine("overview.cost.title"),
+      costMeta: n.cycleStart ? tLine("overview.cost.meta_range", { range: rangeText(n.cycleStart, n.cycleEnd) }) : tLine("overview.cost.meta"),
+      efficiency: n.loaded ? tLine("overview.efficiency.cycle") : tLine("overview.efficiency.month"),
+      models: n.loaded ? tLine("overview.models.cycle") : tLine("overview.models.month") };
+  }
+
+  /* A room for a sub-tab's title or note (#126, Chris's answer 4): ALL's words for the same element, which the structural sheet
+   * (and Dominion's cost title, its look's sheet) stands hidden behind the element's own, so the element is at least as large
+   * as ALL's and takes the lines ALL's takes. "" with none. */
+  function roomAttr(line) {
+    return line && line.text ? ' data-room="' + esc(line.text) + '"' : "";
+  }
+
   function costCard(n) {
-    var title = tLine("overview.cost.title");
-    var meta = n.cycleStart ? tLine("overview.cost.meta_range", { range: rangeText(n.cycleStart, n.cycleEnd) }) : tLine("overview.cost.meta");
+    var heads = allHeads(n);
+    var title = heads.costTitle;
+    var meta = heads.costMeta;
     return '<section class="nm-card wide" id="cost" aria-label="' + esc(cardName(title.text, meta)) + '" data-card="cost"><div class="nm-card-in">' +
       '<div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + ">" + esc(title.text) + '</h2><span class="nm-meta-t"' + metaAttrs(meta) + ">" + esc(meta.text) + "</span></div>" +
       '<div class="nm-cost">' + costLeft(n) +
@@ -3814,7 +3841,8 @@
       '</div></div><div class="nm-tile"><small' + lineAttrs(week) + ">" + esc(week.text) + '</small><div class="nm-big m">' + esc(fmtUsdTile(n.week)) + "</div></div></div></div>";
   }
 
-  /* o (#126, a sub-tab's window): meta, the line beside the title, and name, the card's name, in place of the cycle's. */
+  /* o (#126, a sub-tab's window): meta, the line beside the title, and name, the card's name, in place of the cycle's, and
+   * metaRoom, ALL's meta, which the line keeps as its room (roomAttr). */
   function efficiencyCard(n, o) {
     o = o || {};
     var hit = n.hit === null ? null : n.hit * 100;
@@ -3822,7 +3850,7 @@
     var title = tLine("overview.efficiency.title");
     var meta = o.meta || (n.loaded ? tLine("overview.efficiency.cycle") : tLine("overview.efficiency.month"));
     return '<section class="nm-card" id="efficiency" aria-label="' + esc(o.name || cardName(t("overview.efficiency.label"), meta)) + '" data-card="efficiency"><div class="nm-card-in">' +
-      '<div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + ">" + esc(title.text) + '</h2><span class="nm-meta-t"' + metaAttrs(meta) + ">" + esc(meta.text) + "</span></div>" +
+      '<div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + ">" + esc(title.text) + '</h2><span class="nm-meta-t"' + metaAttrs(meta) + roomAttr(o.metaRoom) + ">" + esc(meta.text) + "</span></div>" +
       '<div class="nm-kpi"><div class="nm-kl">' + tHtml("overview.efficiency.hit") + '</div><div class="nm-big m">' + pctHtml(hit === null ? "--" : FMT.percent(hit.toFixed(1))) +
       '</div><div class="nm-cells" aria-hidden="true">' + cellsHTML(20, hit || 0) + "</div></div>" +
       '<div class="nm-kpi"><div class="nm-kl">' + tHtml("overview.efficiency.thinking") + '</div><div class="nm-big m">' + pctHtml(thinking === null ? "--" : fmtPct(thinking)) +
@@ -3832,7 +3860,7 @@
       "</div></section>";
   }
 
-  /* o (#126, a sub-tab's window): meta and name, as efficiencyCard's, and room: the rows ALL shows, so a window with fewer
+  /* o (#126, a sub-tab's window): meta, name and metaRoom, as efficiencyCard's, and room: the rows ALL shows, so a window with fewer
    * holds the rest as hidden rows (.nm-room) and the card is as tall in a look whose rows take their cards' heights. A row
    * may be the other models together (other: true, a sub-tab's scoped mix), named by the page's words, not as a model. In a
    * window with nothing to show (no row, or o.none: a line that says why), the line stands across ALL's rows, all hidden
@@ -3858,7 +3886,7 @@
     var title = tLine("overview.models.title");
     var meta = o.meta || (n.loaded ? tLine("overview.models.cycle") : tLine("overview.models.month"));
     return '<section class="nm-card" id="models" aria-label="' + esc(o.name || cardName(title.text, meta)) + '" data-card="models"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + ">" +
-      esc(title.text) + '</h2><span class="nm-meta-t"' + metaAttrs(meta) + ">" + esc(meta.text) + "</span></div>" +
+      esc(title.text) + '</h2><span class="nm-meta-t"' + metaAttrs(meta) + roomAttr(o.metaRoom) + ">" + esc(meta.text) + "</span></div>" +
       '<div class="nm-mix' + (line && held ? " is-held" : "") + '">' + body + "</div></div></section>";
   }
 
@@ -3971,7 +3999,7 @@
       // the cost report's days of the week).
       var x = scopeNumbers(scope, n);
       cards.push(cardPart("cost", "ready", scope === "weekly" ? [n.entry] : [n.entry, pe], function () { return scopeCostCard(x, n, pe); }));
-      cards.push(cardPart("efficiency", "ready", [], function () { return scopeEfficiencyCard(x); }, x.none));
+      cards.push(cardPart("efficiency", "ready", [], function () { return scopeEfficiencyCard(x, n); }, x.none));
       cards.push(cardPart("models", "ready", [], function () { return scopeModelsCard(x, n); }));      // its line across ALL's room
     }
     cards.push(cardPart("surfaces", waiting, [], function () { return surfaceCard(u); }));
@@ -4219,12 +4247,13 @@
   }
 
   /* The window's line for the cost card's meta, and the cards' names: the limit's window, or this PC's own when the monitor
-   * counts its own (x.own). */
+   * counts its own (x.own). 5H's is the 5-hour block, the app's word for this PC's 5-hour window, shorter than the session
+   * card's "5-hour window", so the note takes the line ALL's takes beside the title (Chris's answer 4 of 2026-12-24). */
   function scopeWindowLine(x) {
     if (x.own) {
       return x.scope === "session" ? tLine("overview.window.session_own") : tLine("overview.window.weekly_own");
     }
-    return x.scope === "session" ? tLine("limit.meta.session") : tLine("limit.meta.weekly");
+    return x.scope === "session" ? tLine("overview.window.session") : tLine("limit.meta.weekly");
   }
 
   /* The cost card in a window (Chris's answers 5 and 6 on #126, as drawn): the window's cost, its share of the cycle in place
@@ -4269,21 +4298,23 @@
           return '<div class="nm-tile"><small' + lineAttrs(tile[0]) + ">" + esc(tile[0].text) + '</small><div class="nm-big m">' + tile[1] + "</div></div>";
         }).join("") + "</div></div>";
     }
+    var heads = allHeads(n);
     return '<section class="nm-card wide" id="cost" aria-label="' + esc(cardName(title.text, meta)) + '" data-card="cost" data-scope="' + x.scope +
-      '"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + ">" + esc(title.text) + '</h2><span class="nm-meta-t"' +
-      metaAttrs(meta) + ">" + esc(meta.text) + "</span></div>" +
+      '"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + roomAttr(heads.costTitle) + ">" + esc(title.text) + '</h2><span class="nm-meta-t"' +
+      metaAttrs(meta) + roomAttr(heads.costMeta) + ">" + esc(meta.text) + "</span></div>" +
       '<div class="nm-cost is-scope">' + costLeft(n, " nm-cost-room") + left + '<div class="nm-cost-r' + (x.scope === "weekly" ? "" : " is-usage") + '">' +
       scopeChart(x, pe) + "</div></div></div></section>";
   }
 
   /* The cache and thinking card in a window: the window's (the scoped tab's: its model's requests only). Its meta says the
-   * window as ALL's says the cycle, in as few words ("this session" for "this cycle"; the plan's critic, L3), so it takes
-   * the room ALL's took beside the title and the card keeps its box (H1); its name says it in every language (M7). */
-  function scopeEfficiencyCard(x) {
+   * window as ALL's says the cycle, in as few words ("this block" for "this cycle"; the plan's critic, L3, and Chris's
+   * answer 4), so it takes the room ALL's took beside the title and the card keeps its box (H1); its name says it in every
+   * language (M7). */
+  function scopeEfficiencyCard(x, n) {
     var meta = x.scope === "session" ? tLine("overview.efficiency.session") : x.scope === "weekly" ? tLine("overview.efficiency.week") :
       tLine("overview.efficiency.scoped", { name: x.name });
     return efficiencyCard({ hit: x.hit, thinking: x.thinking, saved: x.saved, loaded: true },
-      { meta: meta, name: t("overview.card.name", { name: t("overview.efficiency.label"), meta: meta.text }) });
+      { meta: meta, name: t("overview.card.name", { name: t("overview.efficiency.label"), meta: meta.text }), metaRoom: allHeads(n).efficiency });
   }
 
   /* The model mix in a window: the window's models by share of its cost, or the scoped tab's model and the other models by
@@ -4293,7 +4324,7 @@
   function scopeModelsCard(x, n) {
     var meta = x.scope === "session" ? tLine("overview.models.session") : tLine("overview.models.week");
     return modelMixCard({ models: x.models, loaded: true }, { meta: meta, name: t("overview.card.name", { name: t("overview.models.title"), meta: meta.text }),
-      room: n.models.length, none: x.none });
+      room: n.models.length, metaRoom: allHeads(n).models, none: x.none });
   }
 
   // ── Limits: pacing ──────────────────────────────────────────────────────────────

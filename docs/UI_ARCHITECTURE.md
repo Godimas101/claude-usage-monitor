@@ -2792,9 +2792,17 @@ default browser instead, and the exit code says so (below).
   Nostromo, Night City and Republic the title and the row stand at the middle of a taller sentence outside English, where
   those looks set them on its foot or its first line (Republic's sentence then stands on the head's foot, so French's two
   lines at 1200 x 780 no longer hang 13 px below the title, and that head is shorter); English's head never grows and
-  keeps each look's own alignment; and a title or note whose words on a tab are a little longer or shorter than ALL's
-  (5H's "this session" against "this cycle") goes under its title on one tab and not on the other in a narrow card, which
-  moves the cards under it (in English at 1060 x 640 only, in five looks). A head that is taller with the row is as much
+  keeps each look's own alignment; and in another language a title or note whose words on a tab are longer than ALL's goes
+  under its title on one tab and not on the other in a narrow card, which moves the cards under it. In English no card moves
+  between tabs at 1200 x 780 or 1060 x 640 (Chris's answer 4, 2026-12-24: each card's note keeps the same line on every
+  tab): the cost card's title and note and the cache and model mix cards' notes carry ALL's words for the same element
+  (`data-room`, `allHeads`), which the structural sheet stands as a hidden line of no height under a note's own words (the
+  note at least as wide as ALL's, its words at its end) and Dominion's sheet behind its wrapping cost title and note (a
+  float whose own width counts for nothing, so they take ALL's lines; a little room shows under Fable's shorter title), and
+  5H's English words are no longer than ALL's: "this block" (the app's word for this PC's 5-hour window) for "this cycle",
+  and the cost card's note "5-hour block" (`overview.window.session`) where the session card says "5-hour window". Before,
+  five looks moved at 1060 x 640 (5H's "this session" was longer than "this cycle", and 7D's and Fable's shorter words
+  stood beside their titles where ALL's went under). A head that is taller with the row is as much
   taller when the first reading lands, before which the head has no row. At 720 x 480, one column, the cards may move
   between tabs (Chris, 2026-12-23).
 - **Ids, not words (#90, part 3).** `app.js` decides nothing from English text on the page, and since #101 neither does
