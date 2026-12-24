@@ -893,6 +893,19 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-head::after { content: ""; order: 2; flex: 1 1 24px; height: 1px; margin-bottom: 4px; background: var(--border-dim); }
 .nm-h1 { order: 0; font: 600 24px/1 var(--ov-num); letter-spacing: .14em; color: var(--text-bright); white-space: nowrap; text-transform: uppercase; }
 .nm-sub { order: 3; min-width: 0; font: 500 12px/1.2 var(--ov-txt); color: var(--text-dim); text-align: right; }
+/* the Overview's sub-tabs (#126; DESIGN_NOTES 7 and 12): after the title, on its line, before the rule: Plex 600 11 px, .10em,
+   12 px apart, their foot 2 px above the title's. Every tab's word is in text, and so are the chosen one's two 2 px side
+   strokes, with 3 px of padding (Chris, 2026-12-23: the strokes alone mark it, never text_bright). An unchosen tab keeps the
+   strokes' room as padding, 5 px a side, so no word moves when the choice does, and a contrast theme draws no stroke where
+   none is meant (the plan's critic, M5). The pointer on an unchosen tab shows where its strokes would stand, in border_dim;
+   nothing moves. The focus ring is the look's (2 px accent, 2 px out). The row is .nm-seg too (app.js: the other looks draw
+   their segments there); here these rules outrank the segments' outlined plates */
+.nm-head > .nm-subtabs { order: 1; flex: none; display: flex; align-items: flex-end; gap: 12px; padding-bottom: 2px; }
+.nm-subtabs [role="tab"] { box-sizing: border-box; height: 11px; margin: 0; padding: 0 5px; border: 0; background: none; cursor: pointer;
+  font: 600 11px/11px var(--ov-txt); letter-spacing: .1em; color: var(--text); text-transform: uppercase; white-space: nowrap; }
+.nm-subtabs [role="tab"]:hover { color: var(--text); }
+.nm-subtabs [role="tab"].on { padding: 0 3px; border: solid var(--text); border-width: 0 2px; background: none; color: var(--text); }
+.nm-subtabs [role="tab"]:not(.on):hover { box-shadow: inset 2px 0 var(--border-dim), inset -2px 0 var(--border-dim); }
 .nm-msg { flex: none; display: flex; align-items: center; gap: 8px; align-self: flex-start; max-width: 100%; min-height: 20px; padding: 2px 6px;
   border: solid var(--text-bright); border-width: 0 2px; font: 600 12px/16px var(--ov-txt); letter-spacing: .05em; color: var(--text-bright); text-transform: uppercase; }
 .nm-msg b { font-weight: 700; }
@@ -989,6 +1002,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-cap { display: none; }
 .nm-grid > [data-limit] .nm-sev { position: absolute; right: 0; top: 16px; }
 .nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-row2 > .nm-facts { padding-top: 18px; }
+/* the limit a sub-tab counts (#126): bracketed as its tab is, a 2 px text stroke at each side in place of the 1 px border and
+   a px of the padding, so nothing in it moves. Never dimmed: on this screen a faded card is an old reading */
+.nm-grid > .nm-card[data-chosen] { border-left: 2px solid var(--text); border-right: 2px solid var(--text); padding-left: 9px; padding-right: 9px; }
 
 /* the cost card: the money, the plan's multiple between brackets with its words, the months, the notes, today and 7 days under
    a rule; the daily chart at the right, outlined columns with today filled (DESIGN_NOTES 12) */
@@ -1008,6 +1024,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-chart { position: relative; flex: 1; min-height: 104px; display: flex; align-items: flex-end; }
 .nm-chart-host { width: 100%; min-width: 0; }
 .nm-daily { --chart-daily-h: 128; --chart-daily-gutter: 0; }
+/* #126, a sub-tab's window: the cost card keeps ALL's left column and the model mix the rows its window lacks, for their room,
+   hidden (app.js hides them too); the pace line in the cost card's chart half (.is-pace) stands where the daily chart stands, as
+   tall (its greying when old: .is-usage, below) */
+.nm-cost-room, .nm-mrow.nm-room { visibility: hidden; }
+.nm-daily.is-pace { --chart-daily-h: 128; --chart-daily-gutter: 0; }
 .nm-daily .mon-track { fill: none; }
 .nm-pending { width: 100%; align-self: center; padding: 10px; border: 1px dashed var(--border-dim); text-align: center;
   font: 600 11px/1.5 var(--ov-txt); letter-spacing: .1em; color: var(--text-dim); text-transform: uppercase; }
@@ -1357,10 +1378,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 
 /* ── what is not live (DESIGN_NOTES 3.7, 12): only what the usage service said goes grey, and there all of it does: the gauges,
    the LINK and DATA AGE screens, the health cells LINK and UPDATED (their contents laid at .75), the limit cards, the week's
-   split and the credits (faded to --ov-fade-card, on the live main screen). What the PC counted keeps its colours. Paused keeps
-   every colour. ── */
+   split and the credits (faded to --ov-fade-card, on the live main screen), and a sub-tab's pace line in the cost card's chart
+   half (#126, .nm-cost-r.is-usage: the limit's readings, not this PC's cost; the plan's critic, M4). What the PC counted keeps
+   its colours. Paused keeps every colour. ── */
 .nm-screen.is-stale :is(.nm-gauge, .nm-uplink, #data-age, .nm-health .nm-kv:nth-child(-n+3) b),
-.nm-screen.is-stale .nm-main :is([data-card^="limit-"], [data-limit], [data-card="surfaces"], [data-card="credits"]) {
+.nm-screen.is-stale .nm-main :is([data-card^="limit-"], [data-limit], [data-card="surfaces"], [data-card="credits"], .nm-cost-r.is-usage) {
   --text: var(--stale); --text-bright: var(--stale); --text-dim: var(--stale); --accent: var(--stale); --ok: var(--stale);
   --border: var(--stale); --border-dim: color-mix(in srgb, var(--stale) 55%, #000); --warn: var(--stale); --alert: var(--stale);
   --track: color-mix(in srgb, var(--stale) 12%, #000);
@@ -1372,7 +1394,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-screen.is-stale :is(.nm-gauge, .nm-uplink, #data-age, .nm-health .nm-kv:nth-child(-n+3) b) { --ov-plateau: var(--ov-stale-plateau); --ov-hue: var(--stale); }
 .nm-screen.is-stale .nm-gauge > svg, .nm-screen.is-stale #uplink-text { opacity: var(--ov-fade-old); }
 .nm-screen.is-stale :is(#data-age, .nm-health .nm-kv:nth-child(-n+3) b) { color: color-mix(in srgb, var(--stale) 75%, transparent); }
-.nm-screen.is-stale .nm-main :is([data-card^="limit-"], [data-limit], [data-card="surfaces"], [data-card="credits"]) { opacity: var(--ov-fade-card); }
+.nm-screen.is-stale .nm-main :is([data-card^="limit-"], [data-limit], [data-card="surfaces"], [data-card="credits"], .nm-cost-r.is-usage) { opacity: var(--ov-fade-card); }
 
 /* ── short windows: the default window is about 741 px tall inside its frame; the page's padding and gaps tighten there ── */
 @media (max-height: 759px) {
@@ -1422,6 +1444,10 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .nm-pgrid > * { grid-column: 1 / -1 !important; }
   .nm-head { flex-wrap: wrap; }
   .nm-sub { text-align: left; }
+  /* #126: the sentence stays on the title's line beside the sub-tabs, in two lines of 12 px, where English's stood beside the
+     title alone (another language's: part 4) */
+  .nm-head:has(> .nm-subtabs) { flex-wrap: nowrap; }
+  .nm-head:has(> .nm-subtabs) > .nm-sub { line-height: 12px; }
   .nm-odo-row { grid-template-columns: minmax(0, 1fr); }
   .nm-compare { border-left: 0; padding-left: 0; }
 }
@@ -1465,6 +1491,16 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root:not(:lang(en)) .nm-tiles { display: flex; flex-wrap: wrap; row-gap: 8px; }
 :root:not(:lang(en)) .nm-tile { flex: 1 1 0; min-width: min-content; }
 :root:not(:lang(en)) .nm-sub { white-space: normal; }
+/* #126: beside the Overview's sub-tabs a longer sentence has less room; where it takes two lines they are 12 px each, so the
+   head stays the title's 24 px and no card moves (the plan's critic, H1: the pseudo-locale at 1060 x 640). In a narrow window
+   the sentence goes under the title and the tabs, as it went under the title alone, in its own lines */
+@media (min-width: 1001px) {
+  :root:not(:lang(en)) .nm-head:has(> .nm-subtabs) > .nm-sub { line-height: 12px; }
+}
+@media (max-width: 1000px) {
+  :root:not(:lang(en)) .nm-head:has(> .nm-subtabs) { flex-wrap: wrap; }
+  :root:not(:lang(en)) .nm-head:has(> .nm-subtabs) > .nm-sub { line-height: 1.2; }
+}
 :root:not(:lang(en)) :is(.nm-callout, .nm-error) { overflow-wrap: break-word; }
 :root:not(:lang(en)) .nm-table thead th { white-space: normal; overflow-wrap: break-word; }
 :root:not(:lang(en)) .nm-card[data-card="windows"] .nm-table td.lead { white-space: normal; overflow-wrap: break-word; }
