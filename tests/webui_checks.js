@@ -5096,7 +5096,8 @@ async function linkBack() {
   put(state(FULL().slice(2))); sub.tabs.scopedOnly = tabsOf();
   put(state(FULL().slice(0, 2).concat([lim("weekly_scoped", "CLAUDE CODE WEEKLY", 9, null, { scope_surface: "claude_code" })]))); sub.tabs.surface = tabsOf();
   put(state(FULL().slice(0, 2).concat([lim("weekly_scoped", "", 9)]))); sub.tabs.unnamed = tabsOf();
-  put(state(FULL().slice(0, 2).concat([lim("seven_day_cowork", "COWORK", 9, "Cowork"), lim("weekly_scoped", "FABLE WEEKLY", 4, "Fable")]))); sub.tabs.legacyFirst = tabsOf();
+  // a legacy reply's seven_day_cowork first, as data/usage_api.py makes it (a surface's scope; #126's review), then Fable
+  put(state(FULL().slice(0, 2).concat([lim("weekly_scoped", "COWORK WEEKLY", 9, null, { scope_surface: "Cowork" }), lim("weekly_scoped", "FABLE WEEKLY", 4, "Fable")]))); sub.tabs.legacyFirst = tabsOf();
   put(state(FULL().concat([lim("weekly_scoped", "OPUS WEEKLY", 30, "Opus")]))); sub.tabs.twoScoped = tabsOf();
   put(state(FULL().slice(0, 2).concat([lim("weekly_scoped", "SCOPED", 0, "-", { placeholder: true })]))); sub.tabs.placeholder = tabsOf();
   // the row's markup, ALL chosen and 5H chosen; the grid as the tab panel
@@ -5239,7 +5240,90 @@ async function linkBack() {
     F.S.data = { state: state(FULL()), model_names: {} };
     sub.headFrench = F.pageHead("overview");
   }
+  // ── #126's review ──
+  const review = {};
+  // a legacy reply's windows as data/usage_api.py makes them (test_webui.py holds these to the parser's own output): its
+  // seven_day_oauth_apps and seven_day_cowork are surfaces, its seven_day_opus a model
+  const legacy = (kind, label, percent, model, surface) => ({ kind, group: kind === "session" ? "session" : "weekly", label, percent,
+    severity: null, is_active: false, window_seconds: kind === "session" ? 18000 : 604800, resets_at: iso(T + (kind === "session" ? 3 : 50) * HOUR),
+    scope_model: model || null, scope_surface: surface || null, allowance_pct: null, used_pct_of_weekly: null });
+  review.legacyLimits = [legacy("session", "SESSION", 41), legacy("weekly_all", "WEEKLY", 17.5), legacy("weekly_scoped", "OAUTH APPS WEEKLY", 2, null, "Oauth Apps"),
+    legacy("weekly_scoped", "OPUS WEEKLY", 9, "Opus"), legacy("weekly_scoped", "COWORK WEEKLY", 1, null, "Cowork")];
+  const copies = (list) => list.map((l) => Object.assign({}, l));
+  put(state(copies(review.legacyLimits)));
+  review.legacyTabs = tabsOf();
+  put(state(copies(review.legacyLimits.filter((l) => !l.scope_surface))));
+  review.legacyOpusTabs = tabsOf();
+  // 7D's TODAY: today's part of the window, the window's own cost on the week's first day (its reset after midnight)
+  // a tile of the window's own column (ALL's, hidden for its room, comes first in the card)
+  const tileOf = (html, label) => (new RegExp("<small>" + label + "</small><div class=\"nm-big m\">([^<]*)</div>").exec(html.split('<div class="nm-cost-l">')[1] || "") || [])[1];
+  withReport(FULL());
+  const midnight = T - 10 * HOUR;
+  Q.data.state.windows.today = { start: iso(midnight), end: iso(midnight + 24 * HOUR), totals: totals(24, 2) };
+  Q.data.state.windows.week.start = iso(midnight + 6 * HOUR);
+  Q.data.state.windows.week.totals = totals(4, 1);
+  const firstDay = P.scopeNumbers("weekly", P.costNumbers());
+  review.todayFirstDay = { today: firstDay.today, cost: firstDay.cost, tile: tileOf(P.scopeCostCard(firstDay, P.costNumbers(), P.statEntry("pacing")), "Today") };
+  Q.data.state.windows.week.start = iso(midnight - 30 * HOUR);
+  review.todayLaterDay = P.scopeNumbers("weekly", P.costNumbers()).today;
+  delete Q.data.state.windows.today;
+  review.todayNoTodayWindow = [P.scopeNumbers("weekly", P.costNumbers()).today, P.costNumbers().today];   // the cost report's today stands in
+  // the cycle's report failed and no month stands in (a billing day is set): the share is "--" and its line the card's
+  // short failed line; while it is on its way, the share holds its slot
+  put(state(FULL()));
+  Q.settings = { billing_day: 15 };
+  const ce = P.statEntry("cost", { window: "cycle" });
+  ce.data = null; ce.error = { status: 502, message: "bad gateway" };
+  review.failedShare = P.scopeCostCard(P.scopeNumbers("session", P.costNumbers()), P.costNumbers(), P.statEntry("pacing"));
+  ce.error = null;
+  review.waitingShare = P.scopeCostCard(P.scopeNumbers("session", P.costNumbers()), P.costNumbers(), P.statEntry("pacing"));
+  // the scoped tab's "this PC's own" is the weekly limit's window's: the scoped limit's own reset does not decide it
+  withReport(FULL());
+  Q.data.state.usage.limits[2].resets_at = iso(T + 48 * HOUR);
+  review.scopedOwnApart = P.scopeNumbers("scoped", P.costNumbers()).own;
+  Q.data.state.usage.limits[1].resets_at = iso(T - HOUR);
+  review.scopedOwnOldWeek = P.scopeNumbers("scoped", P.costNumbers()).own;
+  // the scoped tab's mix: at most four rows, as 5H's, 7D's and ALL's
+  withReport(FULL());
+  Q.data.state.windows.week.by_model = { "Fable 5.1": totals(30, 200), "Fable 5": totals(20, 50), "Fable 4.9": totals(10, 10), "Fable 4.8": totals(8, 10),
+    "Fable 4.7": totals(6, 10), "Opus 5.5": totals(100, 600) };
+  review.scopedRows = P.scopeNumbers("scoped", P.costNumbers()).models.map((m) => (m.other ? "other" : m.name));
+  // no week window (latent: the data service always sends it): 7D has no session words, the scoped tab its own
+  withReport(FULL());
+  Q.data.state.windows.week = null;
+  review.noWeek = { weekly: P.scopeNumbers("weekly", P.costNumbers()).none, scoped: (P.scopeNumbers("scoped", P.costNumbers()).none || {}).html || "" };
+  // a window with nothing to show: its model mix says why over ALL's rows, hidden (no Fable request; no block open; an open
+  // session with no request yet)
+  withReport(FULL());
+  Q.data.state.windows.week.by_model = { "Opus 5.5": totals(150, 600) };
+  review.heldNoFable = page("scoped").cards.models.html;
+  withReport(FULL());
+  Q.data.state.windows.session = null;
+  review.heldNoBlock = page("session").cards.models.html;
+  withReport(FULL());
+  Q.data.state.windows.session.by_model = {};
+  Q.data.state.windows.session.totals = totals(0, 0);
+  review.heldEmpty = page("session").cards.models.html;
+  review.allModels = page("all").cards.models.html;
+  // the tiles' averages: none before a quarter of an hour (per hour) or an hour (per day) of the window
+  const rate = (minutes, hours, least) => P.windowRate({ cost: 12, start: Date.now() - minutes * 60000 }, hours, least);
+  review.rates = [rate(10, 1, 0.25), rate(20, 1, 0.25), rate(30, 24, 1), rate(120, 24, 1)];
+  // 7D's chart: the first column's tip says from when it counts, the others are the daily chart's
+  withReport(FULL());
+  P.S.nextCharts = {};
+  P.S.chartCard = "cost";
+  P.S.chartN = 0;
+  P.weekChart(P.scopeNumbers("weekly", P.costNumbers()));
+  const weekSpec = P.S.nextCharts["cost:1"];
+  review.weekTips = weekSpec ? Array.from(String(weekSpec.build(600, { height: 132 })).matchAll(/<g class="mon-col mon-item"[^>]*aria-label="([^"]*)"/g), (m) => m[1]) : null;
+  // the pace line's hour labels, thinned in a narrow half of a card in English too, a space apart (charts.js' THIN_GAP)
+  const hours = Array.from({ length: 6 }, (_, i) => ({ t: i, label: (i + 1) + " PM" }));
+  const lineOf = (thin, width) => L.charts.line({ width, height: 132, xMin: 0, xMax: 5, yMin: 0, yMax: 100, yTicks: [{ v: 0, label: "0%" }, { v: 100, label: "100%" }],
+    xTicks: hours, thin, series: [{ kind: "actual", points: [[0, 0], [2, 30]] }] });
+  const xLabels = (svg) => Array.from(String(svg).matchAll(/<text class="mon-t( is-mid| is-end)?" x="([\d.]+)"[^>]*>(\d PM)<\/text>/g), (m) => ({ anchor: (m[1] || "").trim(), x: +m[2], text: m[3] }));
+  review.thin = { pxPerChar, wide: xLabels(lineOf(false, 200)), thinned: xLabels(lineOf(true, 200)), roomy: xLabels(lineOf(true, 700)) };
   L.box.fetch = () => { throw new Error("no network in the script tests"); };
+  sub.review = review;
   out.subtabs = sub;
 }
 

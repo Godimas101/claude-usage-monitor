@@ -268,7 +268,7 @@
   "overview.window.session_own": "bu bilgisayarın kendi bloğu",
   "overview.window.weekly_own": "bu bilgisayarda son 7 gün",
   "overview.cost.of_cycle": "Fatura dönemi payı",
-  "overview.cost.of_cycle_from": "Fatura dönemi payı, başlangıç: {date}",
+  "overview.cost.counted_from": "Sayım başlangıcı: {date}.",
   "overview.cost.so_far": "şimdiye kadar {amount}",
   "overview.cost.requests": "İstek",
   "overview.cost.per_hour": "Saatlik ortalama",

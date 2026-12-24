@@ -21,11 +21,13 @@ the owner's ~/.claude, the app data folder or Claude Code is ever read or touche
 Fable 5.1 and Fable 5 in the current week, so the Overview's FABLE sub-tab has requests to count. Every other scenario's year has
 none, as it always had (the page's records were made from it): there FABLE says it found no Fable request.
 
-In ``fable``, with the invented year (no ``--db``), the state's session and week windows are counted from it as the monitor
-counts its own (data/service.py's ``_window``: totals and the split by model), once it is built, so the Overview's 5H and 7D
-sub-tabs agree with the reports. Every other scenario keeps the made-up windows below, as it always had: the page's records
+In ``fable``, with the invented year (no ``--db``), the state's session, week and today windows are counted from it as the
+monitor counts its own (data/service.py's ``_window``: totals and the split by model), once it is built, so the Overview's 5H
+and 7D sub-tabs agree with the reports. Every other scenario keeps the made-up windows below, as it always had: the page's records
 read them (the English layout record's views whose reports failed show the made-up week in the cost card's 7 DAYS tile), so
-there 5H and 7D show the made-up figures beside ALL's counted ones.
+there 5H and 7D show the made-up figures beside ALL's counted ones. The made-up session and week end at their limits' resets,
+as a live reading's windows do, so 5H and 7D name the limit's window there, never "this PC's own" (an expired sign-in's
+words, for a window the monitor counts itself once the old reading's reset has passed).
 
 Two scenarios are for someone who uses Claude on the web or in the app and has no Claude Code on this PC (#28). ``no_login``
 has no sign-in: the status is no_credentials, with no limits and no plan, and the ingest has finished with no file to read.
@@ -235,13 +237,15 @@ def fake_state(scenario: str, now: datetime) -> MonitorState:
     everything = _totals(9800, 66_000_000, 4812.66, 16_600.0)
 
     def window(name: str, start: datetime, totals: TokenTotals,
-               models: dict[str, TokenTotals] | None = None) -> WindowStats:
-        return WindowStats(name=name, start=start, end=None, totals=totals, by_model=models or {})
+               models: dict[str, TokenTotals] | None = None, end: datetime | None = None) -> WindowStats:
+        return WindowStats(name=name, start=start, end=end, totals=totals, by_model=models or {})
 
+    # The session and the week end at their limits' resets, as the monitor's own windows do while a reading is live
+    # (data/windows.py), so the Overview's 5H and 7D sub-tabs name the limit's window, not this PC's own (#126's review).
     windows = {
-        "session": window("session", session_reset - timedelta(seconds=_SESSION_S), session),
+        "session": window("session", session_reset - timedelta(seconds=_SESSION_S), session, end=session_reset),
         "today": window("today", today_start, today),
-        "week": window("week", weekly_reset - timedelta(seconds=_WEEK_S), week),
+        "week": window("week", weekly_reset - timedelta(seconds=_WEEK_S), week, end=weekly_reset),
         "month": window("month", month_start, month, month_models),
         "all": window("all", now - timedelta(days=180), everything),
     }
@@ -532,9 +536,10 @@ class SyntheticHistory:
             self._synced = key
 
     def counted(self, state: MonitorState) -> MonitorState:
-        """``state`` with its session and week windows counted from the invented year as the monitor counts its own (#126):
-        data/service.py's ``_window`` (the totals and the split by model) over the bounds the monitor takes, the usage API's
-        windows while their reset is ahead. So the Overview's 5H and 7D sub-tabs say what the reports say. Only in the
+        """``state`` with its session, week and today windows counted from the invented year as the monitor counts its own
+        (#126): data/service.py's ``_window`` (the totals and the split by model) over the bounds the monitor takes, the usage
+        API's windows while their reset is ahead. So the Overview's 5H and 7D sub-tabs say what the reports say (7D's TODAY
+        reads the today window, #126's review). Only in the
         ``fable`` scenario: every other scenario's made-up windows are what the page's records were made from (the module's
         docstring). The made-up windows stay until the year is built."""
         usage = state.usage
@@ -549,7 +554,8 @@ class SyntheticHistory:
                 return state
             try:
                 found = {"session": _window(store, self._pricing, "session", _session_bounds(store, moment, live)),
-                         "week": _window(store, self._pricing, "week", win.week(moment, live))}
+                         "week": _window(store, self._pricing, "week", win.week(moment, live)),
+                         "today": _window(store, self._pricing, "today", win.today(moment))}
             except sqlite3.Error:       # the server closed this Store; the made-up windows stand in
                 return state
         return dataclasses.replace(state, windows={**state.windows, **found})

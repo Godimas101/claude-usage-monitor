@@ -194,12 +194,12 @@ def test_the_critical_scenario_is_at_risk_of_hitting_the_limit(started: Callable
 
 def test_the_states_session_and_week_are_what_the_reports_count(started: Callable[..., ApiServer]) -> None:
     """#126 (the plan's critic, M8): the Overview's 5H and 7D sub-tabs read the state's windows, and ALL's tiles read the cost
-    report, so in the ``fable`` scenario the dev server's state counts its session and week from the invented year, as the
-    monitor counts its own: the same bounds, totals and split by model as the report's windows."""
+    report, so in the ``fable`` scenario the dev server's state counts its session, week and today (7D's TODAY: #126's review)
+    from the invented year, as the monitor counts its own: the same bounds, totals and split by model as the report's windows."""
     server = started("fable")
     cost = get_json(server, "/api/analytics/cost")                 # builds the invented year
     state = get_json(server, "/api/state")["state"]
-    for name in ("session", "week"):
+    for name in ("session", "week", "today"):
         window, report = state["windows"][name], cost["windows"][name]
         assert window["start"][:19] == report["start"][:19] and window["end"][:19] == report["end"][:19], name
         assert window["totals"]["requests"] == report["requests"] > 0, name
@@ -217,9 +217,13 @@ def test_the_other_scenarios_keep_the_made_up_session_and_week_the_records_read(
     English layout record's views whose reports failed show the made-up week in the cost card's 7 DAYS tile)."""
     server = started()
     get_json(server, "/api/analytics/cost")                         # the invented year is built, and changes nothing here
-    windows = get_json(server, "/api/state")["state"]["windows"]
+    state = get_json(server, "/api/state")["state"]
+    windows = state["windows"]
     assert windows["week"]["totals"]["cost_usd"] == pytest.approx(412.55)
     assert windows["session"]["totals"]["cost_usd"] == pytest.approx(31.07)
+    # #126's review: they end at their limits' resets, as a live reading's windows do, so 5H and 7D name the limit's window
+    resets = {limit["kind"]: limit["resets_at"] for limit in state["usage"]["limits"]}
+    assert windows["session"]["end"] == resets["session"] and windows["week"]["end"] == resets["weekly_all"]
 
 
 def test_the_fable_scenario_is_the_approved_figure_with_fable_in_the_week(started: Callable[..., ApiServer]) -> None:

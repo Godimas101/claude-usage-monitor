@@ -271,7 +271,7 @@
   "overview.window.session_own": "bloque propio de este equipo",
   "overview.window.weekly_own": "últimos 7 días de este equipo",
   "overview.cost.of_cycle": "Parte del ciclo",
-  "overview.cost.of_cycle_from": "Parte del ciclo, contada desde {date}",
+  "overview.cost.counted_from": "Contada desde el {date}.",
   "overview.cost.so_far": "{amount} hasta ahora",
   "overview.cost.requests": "Solicitudes",
   "overview.cost.per_hour": "Promedio por hora",

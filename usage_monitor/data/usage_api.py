@@ -58,6 +58,9 @@ _LEGACY_RESERVED = frozenset({
     "five_hour", "seven_day", "extra_usage", "spend", "seven_day_breakdown",
     "limits", "weekly_scoped_shares",
 })
+# The legacy seven_day_<x> windows whose x is a way in, not a model (the reading's own breakdown names cowork a surface):
+# their scope is a surface's, as limits[] would give it. Every other x (opus, sonnet, a codename) stays a model's.
+_LEGACY_SURFACES = frozenset({"oauth_apps", "cowork"})
 _BACKOFF_STATUSES = frozenset({ApiStatus.RATE_LIMITED, ApiStatus.OFFLINE})
 _FRACTION = re.compile(r"\.(\d+)")
 
@@ -232,6 +235,7 @@ def _legacy_window(key: Any, value: Any) -> Limit | None:
     percent = _num(value.get("utilization"))
     if percent is None:  # null codename windows carry no utilization and are ignored
         return None
+    surface = None
     if key == "five_hour":
         kind, group, scope = "session", "session", None
     elif key == "seven_day":
@@ -239,6 +243,9 @@ def _legacy_window(key: Any, value: Any) -> Limit | None:
     elif key.startswith("seven_day_"):
         kind, group = "weekly_scoped", "weekly"
         scope = key[len("seven_day_"):].replace("_", " ").title() or None
+        if key[len("seven_day_"):] in _LEGACY_SURFACES:
+            # A surface (#126's review): named as before, so its label and every identity keyed on it stay the same.
+            scope, surface = None, scope
     else:
         kind, group, scope = key, None, None
     return Limit(
@@ -248,8 +255,9 @@ def _legacy_window(key: Any, value: Any) -> Limit | None:
         severity=None,
         resets_at=_parse_reset(value.get("resets_at")),
         is_active=False,  # legacy windows carry no is_active; left False rather than guessed
-        label=_label(kind, scope, None),
+        label=_label(kind, scope, surface),
         scope_model=scope,
+        scope_surface=surface,
         window_seconds=_KIND_WINDOW_S.get(kind),
         locked_reason=_text(value.get("locked_reason")),
         dollars=_dollars(value),

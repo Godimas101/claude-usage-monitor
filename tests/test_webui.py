@@ -1668,6 +1668,14 @@ SUB_WEEKLY = ["weekly", "7D", "7-day window"]
 SUB_SCOPED = ["scoped", "Fable", "its weekly limit"]
 
 
+def sub_day(ms: float) -> str:
+    """A day as the node checks' English page writes it in a cost card's note (dayLabel in capitals: "DEC 21"), kept whole on
+    its line by a no-break space (#126's review)."""
+    from datetime import datetime
+    day = datetime.fromtimestamp(ms / 1000)           # node and this process read the same local day
+    return f"{day.strftime('%b').upper()}\u00a0{day.day}"
+
+
 @ui_only
 def test_the_overviews_sub_tabs_show_while_a_limit_is_reported_and_this_pc_has_claude_code(checks: dict[str, Any]) -> None:
     """Chris's answers on #126: ALL, 5H while the session limit is reported, 7D while the weekly one is, and one tab for the
@@ -1804,8 +1812,13 @@ def test_a_sub_tab_recounts_three_cards_and_leaves_the_rest_as_they_are(checks: 
         assert html.startswith(f'<section class="nm-card wide" id="cost" aria-label="{titles[scope]}" data-scope="{scope}" data-card="cost"')
         room, own = html.split('<div class="nm-cost-l nm-cost-room" aria-hidden="true">', 1)[1].split('<div class="nm-cost-l">', 1)
         assert "Your plan" in room and "Your plan" not in own and "nm-ratio" not in own and "×" not in own   # no plan multiple
-        # the week began before the cycle (3 days ago): its share counts from the cycle's start; the session (2 hours) did not
-        assert ("Of this cycle, counted from" in own) == (scope != "session") and "Of this cycle" in own and "$600.00 so far" in own
+        # the week began before the cycle (3 days ago): its share counts from the cycle's start, which a note under the share
+        # says (#126's review: beside the share the line grew to three lines and the card with it), its date whole on its line;
+        # the session (2 hours) did not
+        facts = re.search(r'<div class="nm-facts">(.*?)</div>', own).group(1)
+        assert facts == "<span>Of this cycle</span><span>$600.00 so far</span>"
+        note = re.findall(r'<div class="nm-note">([^<]*)</div>', own)
+        assert note == ([] if scope == "session" else [f"Counted from {sub_day(checks['subtabs']['cycleStart'])}."])
         assert [unescape(t) for t in re.findall(r"<small>([^<]*)</small>", own)] == tiles[scope]
         assert ('class="nm-cost-r is-usage"' in html) == (scope != "weekly")
         assert ("% of the limit" in html) == (scope != "weekly") and ("Daily · this week" in html) == (scope == "weekly")
@@ -1832,6 +1845,144 @@ def test_the_seven_day_chart_and_the_pace_line_in_the_cost_card(checks: dict[str
     assert "".join(waiting.text) == "SESSION · usage% of the limit"
     assert [a for a in waiting.find("div") if "nm-chart-host" in (a.get("class") or "")][0]["class"] == "nm-chart-host nm-daily is-pace"
     assert 'class="nm-error" role="status"' in sub["paceFailed"] and "Statistics could not be loaded" in sub["paceFailed"]
+
+
+# ── The Overview's sub-tabs: #126's review ───────────────────────────────────────────────────────────────────────────
+
+LEGACY_REPLY = {
+    "five_hour": {"utilization": 41.0, "resets_at": "2026-10-22T02:39:59.903Z"},
+    "seven_day": {"utilization": 17.5, "resets_at": "2026-10-28T19:59:59.903359+00:00"},
+    "seven_day_oauth_apps": {"utilization": 2.0, "resets_at": "2026-10-28T19:59:59.903359+00:00"},
+    "seven_day_opus": {"utilization": 9.0, "resets_at": "2026-10-28T19:59:59.903359+00:00"},
+    "seven_day_cowork": {"utilization": 1.0, "resets_at": "2026-10-28T19:59:59.903359+00:00"},
+}
+
+
+@ui_only
+def test_a_legacy_replys_surface_windows_get_no_scoped_tab_and_its_model_window_does(checks: dict[str, Any]) -> None:
+    """#126's review (B1): a usage reply without limits[] gives its seven_day_<x> windows as weekly limits scoped to x. The
+    parser takes oauth_apps and cowork for surfaces (their label is as before), so the page gives the first scoped limit, OAuth
+    apps, no tab, and Opus alone has one. The node check's limits are the parser's own output for that reply, field by field
+    (the shape the build's first check had, a kind of seven_day_cowork, is one the parser never makes)."""
+    from datetime import datetime, timezone
+    from usage_monitor.data import usage_api
+    parsed = [server.to_jsonable(limit) for limit in usage_api.parse_usage(LEGACY_REPLY, datetime(2026, 10, 21, 16, 12, tzinfo=timezone.utc)).limits]
+    review = checks["subtabs"]["review"]
+    fields = ("kind", "group", "label", "percent", "severity", "is_active", "window_seconds", "scope_model", "scope_surface",
+              "allowance_pct", "used_pct_of_weekly")
+    assert [{k: limit[k] for k in fields} for limit in review["legacyLimits"]] == [{k: limit[k] for k in fields} for limit in parsed]
+    assert [(limit["label"], limit["scope_model"], limit["scope_surface"]) for limit in parsed[2:]] == [
+        ("OAUTH APPS WEEKLY", None, "Oauth Apps"), ("OPUS WEEKLY", "Opus", None), ("COWORK WEEKLY", None, "Cowork")]
+    assert review["legacyTabs"] == [SUB_ALL, SUB_SESSION, SUB_WEEKLY]                       # the first scoped limit is a surface's
+    assert review["legacyOpusTabs"] == [SUB_ALL, SUB_SESSION, SUB_WEEKLY, ["scoped", "Opus", "its weekly limit"]]
+
+
+@ui_only
+def test_seven_days_today_is_todays_part_of_the_window(checks: dict[str, Any]) -> None:
+    """#126's review (B2): 7D's TODAY counts today inside the weekly window. On the week's first day (its reset came after
+    local midnight) that is the window's own cost, not the whole day's, which held hours of the week before; on a later day
+    it is today's (the state's today window, or the cost report's while the state has none)."""
+    review = checks["subtabs"]["review"]
+    assert review["todayFirstDay"] == {"today": 4, "cost": 4, "tile": "$4.00"}
+    assert review["todayLaterDay"] == 24
+    assert review["todayNoTodayWindow"][0] == review["todayNoTodayWindow"][1]
+
+
+@ui_only
+def test_a_window_whose_cycle_report_failed_says_so_where_its_share_stands(checks: dict[str, Any]) -> None:
+    """#126's review (G3): with a billing day set no month of the monitor's stands in for the cycle, so while the cost report is
+    on its way the share holds its slot (data-pending), and once it has failed the share is "--" and the line beside it is the
+    card's short failed line, which never waits for an answer that is not coming."""
+    review = checks["subtabs"]["review"]
+    failed = review["failedShare"].split('<div class="nm-cost-l">', 1)[1]
+    plan = re.search(r'<div class="nm-plan">(.*?)</div></div>', failed).group(1)
+    assert plan == '<div class="nm-big m">--</div><div class="nm-facts"><span>Of this cycle</span><span>Could not be loaded. Trying again shortly.</span>'
+    assert "data-pending" not in failed.split('<div class="nm-cost-r')[0]
+    waiting = review["waitingShare"].split('<div class="nm-cost-l">', 1)[1]
+    assert '<div class="nm-big m" data-pending="">00.0%</div>' in waiting and '<span data-pending="">$000.00 so far</span>' in waiting
+
+
+@ui_only
+def test_the_scoped_tab_counts_the_weekly_limits_window_and_at_most_four_rows(checks: dict[str, Any]) -> None:
+    """#126's review: the scoped tab counts the week, the weekly limit's window, so whether it is this PC's own is the weekly
+    limit's to say, not the scoped limit's reset two hours off (N1); its model mix shows at most four rows, as 5H's, 7D's and
+    ALL's, so the card never grows on that tab (N2); and with no week window the session's words are never 7D's (N3)."""
+    review = checks["subtabs"]["review"]
+    assert review["scopedOwnApart"] is False and review["scopedOwnOldWeek"] is True
+    assert review["scopedRows"] == ["other", "Fable 5.1", "Fable 5", "Fable 4.9"]
+    assert review["noWeek"] == {"weekly": "", "scoped": "No Fable requests on this PC in the 7-day window."}
+
+
+@ui_only
+def test_a_window_with_nothing_to_show_keeps_the_model_mix_as_tall_as_alls(checks: dict[str, Any]) -> None:
+    """#126's review (R2): a window with no request of the scoped model, no open block, or no request yet says so in the model
+    mix over as many hidden rows as ALL shows (.nm-mix.is-held, the line taking no room of its own), so the card and the
+    row of cards under it keep their boxes. ALL's own card is as it always was."""
+    review = checks["subtabs"]["review"]
+    rows = review["allModels"].count('<div class="nm-mrow">')
+    assert rows == 4 and "is-held" not in review["allModels"]
+    for key, line in (("heldNoFable", "No Fable requests on this PC in the 7-day window."), ("heldNoBlock", "No 5-hour block is open on this PC."),
+                      ("heldEmpty", "No model mix yet.")):
+        mix = review[key].split('<div class="nm-mix is-held">', 1)[1]
+        # the line after the rows it stands over, so a look's rule for the first row (Overseer's plate) sizes the first of them
+        assert mix.endswith(f'<p class="nm-empty">{line}</p></div></div></section>'), key
+        assert mix.count('<div class="nm-mrow nm-room" aria-hidden="true">') == rows and '<div class="nm-mrow">' not in mix, key
+    assert ".nm-mix.is-held{position:relative}" in APP_CODE and ".nm-mix.is-held>.nm-empty{position:absolute;top:0;left:0;right:0;margin:0}" in APP_CODE
+
+
+@ui_only
+def test_the_tiles_averages_wait_and_the_seven_day_charts_first_column_says_from_when(checks: dict[str, Any]) -> None:
+    """#126's review (T3): AVG PER HOUR is "--" for the window's first quarter of an hour and AVG PER DAY for its first hour (an
+    average over a few minutes says little); after that each is the window's cost over its time so far. 7D's first column
+    says in its tip from what time of its day it counts, the clock alone (the tip names the day); the others are the daily
+    chart's."""
+    review = checks["subtabs"]["review"]
+    rates = review["rates"]
+    assert rates[0] is None and rates[2] is None
+    assert rates[1] == pytest.approx(36, rel=0.01) and rates[3] == pytest.approx(144, rel=0.01)
+    tips = review["weekTips"]
+    assert len(tips) == 5
+    assert re.fullmatch(r"[A-Z]{3}, [A-Z]{3} \d{1,2} from \d{1,2}:\d{2} [AP]M: \$20\.00 API-equivalent, 100 requests", tips[0]), tips[0]
+    assert all(" from " not in tip and re.fullmatch(r"[A-Z]{3}, [A-Z]{3} \d{1,2}: \$\d+\.00 API-equivalent, 200 requests", tip) for tip in tips[1:]), tips
+
+
+@ui_only
+def test_the_pace_lines_hour_labels_are_thinned_a_space_apart_in_english_too(checks: dict[str, Any]) -> None:
+    """#126's review (T2): in the cost card's half the pace line's hours collided ("8 PM9 PM"), so its labels are thinned by
+    width in English too (thin): the first and the last always drawn, one between only when it stands a space (THIN_GAP) off
+    every label kept; a chart that is not thinned draws every hour in English, as it always has, and a roomy one thins none."""
+    thin = checks["subtabs"]["review"]["thin"]
+    hours = [f"{i} PM" for i in range(1, 7)]
+    assert [label["text"] for label in thin["wide"]] == hours and [label["text"] for label in thin["roomy"]] == hours
+    kept = thin["thinned"]
+    assert kept[0]["text"] == "1 PM" and kept[-1]["text"] == "6 PM" and len(kept) < len(hours)
+    gap = int(re.search(r"var THIN_GAP = (\d+);", CHARTS).group(1))
+    width = lambda label: len(label["text"]) * thin["pxPerChar"]
+    left = lambda label: label["x"] - (width(label) if label["anchor"] == "is-end" else width(label) / 2 if label["anchor"] == "is-mid" else 0)
+    for a, b in zip(kept, kept[1:]):
+        assert left(b) - (left(a) + width(a)) >= gap, (a, b)
+    dropped = [h for h in hours if h not in [label["text"] for label in kept]]
+    assert dropped == ["2 PM", "4 PM", "5 PM"]
+
+
+def test_every_look_greys_the_pace_line_with_the_limits_when_the_reading_is_old() -> None:
+    """#126's review (T1, the plan's critic M4): the pace line in the cost card is the usage service's readings, so each look's
+    rule that greys the limits when the reading is old (.nm-screen.is-stale) names it too (.nm-cost-r.is-usage). The probe's
+    subtabs step draws it so in a stale reading (page_probe.js); this holds every sheet to it."""
+    for look in ("nostromo", "night_city", "gates", "starbase", "overseer"):
+        sheet = read(f"themes/{look}.css")
+        rules = [m.group(1) for m in re.finditer(r"([^{}]*\.nm-screen\.is-stale[^{}]*)\{", sheet)]
+        assert any(".nm-cost-r.is-usage" in selector for selector in rules), look
+
+
+def test_night_citys_chosen_segment_keeps_its_plate_under_the_pointer() -> None:
+    """#126's review (R4): Night City's hover brightens an outlined segment's word, and its rule outranked the chosen segment's,
+    so on Edgerun's yellow plate a chosen tab under the pointer read 1.13 : 1. The chosen segment's own hover keeps its plate's
+    ink (the Overview's sub-tabs and Cost & value's toolbar both)."""
+    sheet = read("themes/night_city.css")
+    rule = re.search(r"\.nm-seg button\.on:hover:not\(:disabled\) \{([^}]*)\}", sheet)
+    assert rule and "color: var(--nc-on-fg)" in rule.group(1) and "--oc: var(--nc-on-line)" in rule.group(1)
+    assert sheet.index(".nm-seg button:hover:not(:disabled)") < rule.start()
 
 
 def page_scripts() -> dict[str, str]:

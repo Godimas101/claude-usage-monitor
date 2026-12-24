@@ -155,10 +155,11 @@
  *             moves nothing), and the cost, cache and model mix cards count the window: the cost card is section#cost
  *             [data-scope] > .nm-cost.is-scope > .nm-cost-l.nm-cost-room[aria-hidden] (ALL's left column, hidden, in the same
  *             grid cell, so the card keeps ALL's height) + .nm-cost-l (the window's: .nm-hero with .nm-plan holding the share
- *             of the cycle, .nm-disc, .nm-tiles) + .nm-cost-r (.is-usage on 5H and the scoped tab: the limit's pace line, the
- *             usage service's readings, which a look greys with the limits when they are old; the chart host is .nm-daily
- *             .is-pace at the daily chart's height); the model mix keeps ALL's number of rows, those it lacks
- *             .nm-mrow.nm-room[aria-hidden] (hidden).
+ *             of the cycle, a .nm-note when the window began before the cycle, .nm-disc, .nm-tiles) + .nm-cost-r
+ *             (.is-usage on 5H and the scoped tab: the limit's pace line, the usage service's readings, which a look greys
+ *             with the limits when they are old; the chart host is .nm-daily.is-pace at the daily chart's height); the
+ *             model mix keeps ALL's number of rows, those it lacks .nm-mrow.nm-room[aria-hidden] (hidden), and with nothing to
+ *             show it is .nm-mix.is-held, its .nm-empty line over ALL's rows, all hidden (the structural sheet places it).
  * Overview    .nm-cost > .nm-cost-l (.nm-hero, .nm-plan, .nm-tiles > .nm-tile > small + .nm-big) + .nm-cost-r
  *             (.nm-chart-t, .nm-chart > the daily chart host .nm-daily, whose --chart-daily-h and --chart-daily-gutter, in
  *             px, set the chart's height and its right gutter: 132 and 68 by default, a gutter of 0 drops the average's
@@ -384,6 +385,8 @@
   // The Overview's sub-tabs (#126), by the window each counts: ALL (the page as it always was), the session's, the week's and
   // the scoped limit's. The page and the settings name them so, never by a tab's word or the scoped model's name.
   var OVERVIEW_SCOPES = ["all", "session", "weekly", "scoped"];
+  // The most rows a sub-tab's model mix shows: ALL's (costNumbers takes the cycle's top four), so a tab never grows the card.
+  var MIX_ROWS = 4;
   // The choices the dashboard keeps, with the values each may take. ui/server.py's DASHBOARD_PREF_CHOICES holds the same, and
   // tests/test_webui.py checks that they agree.
   var PREF_CHOICES = {
@@ -418,11 +421,17 @@
     // number of rows, the rows it lacks hidden (modelMixCard's room).
     ".nm-cost.is-scope>.nm-cost-l{grid-row:1;grid-column:1}",
     ".nm-cost-room,.nm-cost-room *,.nm-mrow.nm-room,.nm-mrow.nm-room *{visibility:hidden!important;pointer-events:none}",
+    // A window's model mix with nothing to show says why over ALL's rows, all hidden, so the card keeps ALL's box (#126's
+    // review): the line stands at the top of the rows' room and takes none of its own.
+    ".nm-mix.is-held{position:relative}",
+    ".nm-mix.is-held>.nm-empty{position:absolute;top:0;left:0;right:0;margin:0}",
     // ... and under Windows' contrast themes the chosen sub-tab is a plate in the system's Highlight in every look (a look's own
-    // mark, a fill or an edge, may not show there; the plan's critic, M5)
+    // mark, a fill or an edge, may not show there; the plan's critic, M5), and the chosen limit card is edged in it (a look's
+    // fill, glow or rail is forced away there; #126's review)
     "@media (forced-colors:active){.nm-subtabs [role=tab][aria-selected=true],.nm-subtabs [role=tab][aria-selected=true]::before," +
       ".nm-subtabs [role=tab][aria-selected=true]::after{" +
-      "forced-color-adjust:none;background:Highlight!important;color:HighlightText!important;border-color:Highlight!important}}"
+      "forced-color-adjust:none;background:Highlight!important;color:HighlightText!important;border-color:Highlight!important}" +
+      ".nm-grid>.nm-card[data-chosen]{outline:2px solid Highlight!important;outline-offset:-2px}}"
   ].join("\n");
   // How long a report is shown before it is fetched again, and how soon a failed one is retried.
   var STAT_TTL = { pacing: 20000, cost: 30000, efficiency: 60000, history: 120000, sessions: 60000 };
@@ -1019,6 +1028,11 @@
 
   function hourText(ms, attr) {
     return attr ? FMT.upper(FMT.hour(new Date(ms))) : lookUpper(lookFmt().hour(new Date(ms)));
+  }
+
+  /* The clock alone, whatever the day (clockText gives another day's its weekday too): for a line that names the day itself. */
+  function timeText(ms, attr) {
+    return attr ? FMT.upper(FMT.clock(new Date(ms))) : lookUpper(lookFmt().clock(new Date(ms)));
   }
 
   function accentOf(variantId) {
@@ -2646,12 +2660,14 @@
     scoped: function () { return tLine("overview.tabs.scoped_window"); }
   };
 
-  /* The first scoped limit while it is a weekly limit scoped to a model (the plan's critic, M2): a surface's scope, an unnamed
-   * one, or a legacy window that arrives as one (a codename, cowork, oauth apps) has no model whose requests the page could
-   * count, so it has no tab. One tab, for the first, as on the Overview's card and Overseer's header gauge. */
+  /* The first scoped limit while it is a weekly limit scoped to a model (the plan's critic, M2): a surface's scope or an unnamed
+   * one has no model whose requests the page could count, so it has no tab, and neither has a limit of another kind (a legacy
+   * reply's codename window that is not a seven_day_ one keeps its key as its kind). A legacy reply's seven_day_oauth_apps and
+   * seven_day_cowork are surfaces (data/usage_api.py's _legacy_window); its other seven_day_<x> windows name a model as the
+   * reply gives it (Opus). One tab, for the first, as on the Overview's card and Overseer's header gauge. */
   function scopedTabLimit() {
     var first = scopedLimits()[0];
-    return first && first.kind === "weekly_scoped" && first.scope_model && !first.placeholder ? first : null;
+    return first && first.kind === "weekly_scoped" && first.scope_model && !first.scope_surface && !first.placeholder ? first : null;
   }
 
   /* The sub-tabs that show, in their order: [{scope, word (a line), window (a line)}]. None (no row, and the page as it always
@@ -3795,24 +3811,30 @@
 
   /* o (#126, a sub-tab's window): meta and name, as efficiencyCard's, and room: the rows ALL shows, so a window with fewer
    * holds the rest as hidden rows (.nm-room) and the card is as tall in a look whose rows take their cards' heights. A row
-   * may be the other models together (other: true, a sub-tab's scoped mix), named by the page's words, not as a model. */
+   * may be the other models together (other: true, a sub-tab's scoped mix), named by the page's words, not as a model. In a
+   * window with nothing to show (no row, or o.none: a line that says why), the line stands over ALL's rows, all hidden
+   * (.nm-mix.is-held), so the empty card keeps ALL's box too (#126's review). */
   function modelMixCard(n, o) {
     o = o || {};
     var rows = n.models;
-    var held = rows.length ? Math.max(0, (o.room || 0) - rows.length) : 0;
-    var body = rows.length
-      ? rows.map(function (r) {
+    var room = o.room || 0;
+    var line = o.none || (rows.length ? "" : markup(tHtml("overview.models.none")));
+    var held = line ? room : Math.max(0, room - rows.length);
+    var roomRows = new Array(held + 1).join('<div class="nm-mrow nm-room" aria-hidden="true"><span class="k">&nbsp;</span><div class="nm-cells">' +
+      cellsHTML(20, 0) + '</div><span class="v">&nbsp;</span></div>');
+    // the line after the rows it stands over, so a look's rule for the first row (Overseer's plate) sizes the first of them
+    var body = line
+      ? roomRows + '<p class="nm-empty">' + htmlOf(line) + "</p>"
+      : rows.map(function (r) {
         var name = r.other ? tLine("overview.models.other") : nameLine(lookUpper(r.name));
         return '<div class="nm-mrow"><span class="k"' + (r.other ? "" : ' title="' + esc(r.id) + '"') + lineAttrs(name) + ">" + esc(name.text) +
           '</span><div class="nm-cells" aria-hidden="true">' + cellsHTML(20, r.share) + '</div><span class="v">' + esc(fmtPct(r.share)) + "</span></div>";
-      }).join("") + new Array(held + 1).join('<div class="nm-mrow nm-room" aria-hidden="true"><span class="k">&nbsp;</span><div class="nm-cells">' +
-        cellsHTML(20, 0) + '</div><span class="v">&nbsp;</span></div>')
-      : '<p class="nm-empty">' + tHtml("overview.models.none") + "</p>";
+      }).join("") + roomRows;
     var title = tLine("overview.models.title");
     var meta = o.meta || (n.loaded ? tLine("overview.models.cycle") : tLine("overview.models.month"));
     return '<section class="nm-card" id="models" aria-label="' + esc(o.name || cardName(title.text, meta)) + '" data-card="models"><div class="nm-card-in"><div class="nm-card-t"><h2 class="nm-ttl"' + lineAttrs(title) + ">" +
       esc(title.text) + '</h2><span class="nm-meta-t"' + metaAttrs(meta) + ">" + esc(meta.text) + "</span></div>" +
-      '<div class="nm-mix">' + body + "</div></div></section>";
+      '<div class="nm-mix' + (line && held ? " is-held" : "") + '">' + body + "</div></div></section>";
   }
 
   function surfaceCard(u) {
@@ -3925,7 +3947,7 @@
       var x = scopeNumbers(scope, n);
       cards.push(cardPart("cost", "ready", scope === "weekly" ? [n.entry] : [n.entry, pe], function () { return scopeCostCard(x, n, pe); }));
       cards.push(cardPart("efficiency", "ready", [], function () { return scopeEfficiencyCard(x); }, x.none));
-      cards.push(cardPart("models", "ready", [], function () { return scopeModelsCard(x, n); }, x.none));
+      cards.push(cardPart("models", "ready", [], function () { return scopeModelsCard(x, n); }));      // its line over ALL's room
     }
     cards.push(cardPart("surfaces", waiting, [], function () { return surfaceCard(u); }));
     cards.push(cardPart("burn", waiting, [], function () { return burnCard(s); }));
@@ -3986,22 +4008,29 @@
    * counts it on this PC; for the scoped tab, the week's rows of its model (scopeMatch). Everything the three cards show:
    *   start, cost, requests, hit (cache hit rate 0..1), thinking (0..1), saved: the window's
    *   own: the window is not the limit's (an old reading whose reset has passed: the monitor counts this PC's own 5-hour
-   *        block, or the last 7 days, and the cost card's meta says so; the plan's critic, M1)
+   *        block, or the last 7 days, and the cost card's meta says so; the plan's critic, M1). Judged by the limit whose
+   *        window it is: the session's for 5H, the weekly limit's for 7D and the scoped tab, which count the week
+   *        (data/windows.py's week: the weekly limit's window, else the last 7 days), whatever the scoped limit's own reset
    *   open: false when no 5-hour block holds now (that old reading, and no request in the last five hours)
-   *   none: a line in place of the efficiency and model cards' contents when there is nothing to count (no block open; no
-   *        request of the scoped model in the week: the plan's critic, M1 and M2), else ""
-   *   models: the rows of the model mix, by share of the window's cost; the scoped tab's are its model's rows and the other
-   *        models' together, of the week's cost (the largest first, as every model mix is: the plan's critic, L2)
+   *   none: a line in place of the efficiency and model cards' contents when there is nothing to count (5H with no block
+   *        open; no request of the scoped model in the week: the plan's critic, M1 and M2), else ""
+   *   models: the rows of the model mix, by share of the window's cost, at most MIX_ROWS as ALL shows; the scoped tab's are
+   *        its model's rows and the other models' together, of the week's cost (the largest first, as every model mix is:
+   *        the plan's critic, L2)
+   *   today: 7D's TODAY, today's part of the window: the window's cost when it began after today's local midnight (the
+   *        first day of a week, from its reset on), else today's (the state's today window)
    *   share, from: the window's share of the billing cycle so far (scopeShare) */
   function scopeNumbers(scope, n) {
     var w = windowOf(scope === "session" ? "session" : "week");
     var limit = scope === "session" ? limitOf("session") : scope === "weekly" ? limitOf("weekly_all") : scopedTabLimit();
     var out = { scope: scope, limit: limit, start: null, end: null, own: false, open: true, none: "", cost: null, requests: null, hit: null,
-      thinking: null, saved: null, models: [], share: null, from: null, weekCost: null, name: limit && limit.scope_model ? String(limit.scope_model) : "" };
+      thinking: null, saved: null, models: [], share: null, from: null, weekCost: null, today: null,
+      name: limit && limit.scope_model ? String(limit.scope_model) : "" };
     var totals = w && w.totals ? w.totals : null;
     out.start = w ? parseTime(w.start) : null;
     out.end = w ? parseTime(w.end) : null;
-    var reset = limit ? parseTime(limit.resets_at) : null;
+    var bound = scope === "session" ? limit : limitOf("weekly_all");          // the limit whose window this is
+    var reset = bound ? parseTime(bound.resets_at) : null;
     out.own = out.start !== null && (reset === null || out.end === null || Math.abs(out.end - reset) > 60000);
     out.open = out.start !== null;
     var rows = w && w.by_model ? Object.keys(w.by_model).map(function (k) { return { key: k, totals: w.by_model[k] }; }) : [];
@@ -4017,15 +4046,21 @@
         mix.push({ id: "", name: "", other: true, share: Math.max(0, rest) / weekCost * 100 });
       }
       mix.sort(function (a, b) { return b.share - a.share; });
-      out.models = mix;
+      out.models = mix.slice(0, MIX_ROWS);              // as many rows as 5H, 7D and ALL show at most (ticket 126's review)
       if (!mine.length) {
         out.none = markup(tHtml("overview.scope.no_scoped", { name: nameInLine(out.name) }));
       }
     } else {
-      out.models = topModels(w, 4);
+      out.models = topModels(w, MIX_ROWS);
     }
-    if (!out.open) {
+    if (!out.open && scope === "session") {
       out.none = markup(tHtml("overview.scope.no_session"));
+    }
+    if (scope === "weekly" && out.start !== null) {
+      var day = windowOf("today");
+      var midnight = day ? parseTime(day.start) : null;
+      out.today = midnight !== null && out.start > midnight ? num(totals && totals.cost_usd) :
+        day && day.totals ? num(day.totals.cost_usd) : n.today;
     }
     if (counted) {
       var prompt = (num(counted.input) || 0) + (num(counted.cache_read) || 0) + (num(counted.cache_write) || 0);
@@ -4146,7 +4181,8 @@
       return lookTip(function (attr) {
         var values = { day: dayText(day.date, false, attr), cost: fmtUsd(day.cost_usd), count: fmtInt(day.requests) };
         var count = Math.round(num(day.requests) || 0);
-        return from !== null ? tPlural("overview.week.tip_from", count, { day: values.day, time: clockText(from, attr), cost: values.cost, count: values.count }) :
+        // {time} the clock alone: the line names the day already (#126's review: "SAT, DEC 19 from SAT 6:53 PM")
+        return from !== null ? tPlural("overview.week.tip_from", count, { day: values.day, time: timeText(from, attr), cost: values.cost, count: values.count }) :
           tPlural("overview.daily.tip", count, { day: values.day, cost: values.cost, count: values.count });
       });
     });
@@ -4170,11 +4206,14 @@
   }
 
   /* The cost card in a window (Chris's answers 5 and 6 on #126, as drawn): the window's cost, its share of the cycle in place
-   * of the plan's multiple (scopeShare: "of this cycle", "counted from" the cycle's start when the window began before it, and
-   * the cycle's cost so far), the basis, and two tiles: REQUESTS and AVG PER HOUR (5H), TODAY and AVG PER DAY (7D), REQUESTS and
-   * OF WEEK'S COST (the scoped tab). The chart half is scopeChart's. The card keeps ALL's box (the plan's critic, H1): the left
-   * column of ALL (costCard's, the same words) stands in the same grid cell, hidden (.nm-cost-room, aria-hidden), so the
-   * column is as tall as ALL's in every look and language; app.js's structural sheet places the two in one cell. */
+   * of the plan's multiple (scopeShare: "of this cycle" and the cycle's cost so far; when the window began before the cycle, a
+   * note under them, where ALL's scale and its note stand, says it is counted from the cycle's first day, so the words beside
+   * the share keep their two lines early in a cycle too), the basis, and two tiles: REQUESTS and AVG PER HOUR (5H), TODAY and
+   * AVG PER DAY (7D), REQUESTS and OF WEEK'S COST (the scoped tab). The chart half is scopeChart's. The card keeps ALL's box (the
+   * plan's critic, H1): the left column of ALL (costCard's, the same words) stands in the same grid cell, hidden (.nm-cost-room,
+   * aria-hidden), so the column is as tall as ALL's in every look and language; app.js's structural sheet places the two in
+   * one cell. While the cycle's cost is on its way the share holds its slot; when its report failed and no month of the
+   * monitor's stands in (a billing day is set), the share is "--" and the line beside it is the card's short failed line. */
   function scopeCostCard(x, n, pe) {
     var title = x.scope === "session" ? tLine("overview.cost.title_session") : x.scope === "weekly" ? tLine("overview.cost.title_weekly") :
       tLine("overview.cost.title_scoped", { name: x.name });
@@ -4184,21 +4223,25 @@
       left = '<div class="nm-cost-l"><p class="nm-empty">' + htmlOf(x.none) + "</p></div>";
     } else {
       var heroText = fmtUsdHero(x.cost);
-      var waiting = x.share === null && x.cycle === null && x.start !== null;          // the cycle's cost is on its way
-      var of = x.from !== null ? tLine("overview.cost.of_cycle_from", { date: dayLabel(ymdOf(new Date(x.from))) }) : tLine("overview.cost.of_cycle");
-      var sofar = tLine("overview.cost.so_far", { amount: x.cycle === null ? COST_NOTE_PLACEHOLDER : fmtUsd(x.cycle) });
+      var failed = x.cycle === null && !n.entry.data && n.entry.error ? n.entry : null;     // nothing will stand in until it answers
+      var waiting = !failed && x.share === null && x.cycle === null && x.start !== null;    // the cycle's cost is on its way
+      var of = tLine("overview.cost.of_cycle");
+      // the cycle's first day, whole on its line (a date split over two lines reads as two)
+      var from = x.from !== null ? tLine("overview.cost.counted_from", { date: dayLabel(ymdOf(new Date(x.from))).replace(/ /g, "\u00a0") }) : null;
+      var sofar = failed ? statProblemShort(failed) : tLine("overview.cost.so_far", { amount: x.cycle === null ? COST_NOTE_PLACEHOLDER : fmtUsd(x.cycle) });
       // each tile: its label (a line) and its figure as markup (a percent as plain text, as a tile's money is: a look's
       // .nm-tile small is its label)
       var tiles = x.scope === "session"
         ? [[tLine("overview.cost.requests"), esc(fmtInt(x.requests))], [tLine("overview.cost.per_hour"), esc(fmtUsdTile(windowRate(x, 1, 0.25)))]]
         : x.scope === "weekly"
-          ? [[tLine("overview.cost.today"), esc(fmtUsdTile(n.today))], [tLine("overview.cost.per_day"), esc(fmtUsdTile(windowRate(x, 24, 1)))]]
+          ? [[tLine("overview.cost.today"), esc(fmtUsdTile(x.today))], [tLine("overview.cost.per_day"), esc(fmtUsdTile(windowRate(x, 24, 1)))]]
           : [[tLine("overview.cost.requests"), esc(fmtInt(x.requests))],
             [tLine("overview.cost.of_week"), esc(fmtShare(x.weekCost > 0 && x.cost !== null ? x.cost / x.weekCost * 100 : null))]];
       var hold = waiting ? ' data-pending=""' : "";
       left = '<div class="nm-cost-l"><div class="nm-hero"><div class="nm-big h" style="--n:' + heroText.length + '">' + esc(heroText) + "</div>" +
         '<div class="nm-plan"><div class="nm-big m"' + hold + ">" + pctHtml(waiting ? FMT.percent("00.0") : fmtShare(x.share)) + '</div><div class="nm-facts"><span' +
-        lineAttrs(of) + ">" + esc(of.text) + "</span><span" + hold + lineAttrs(sofar) + ">" + esc(sofar.text) + "</span></div></div></div>" +
+        lineAttrs(of) + ">" + esc(of.text) + "</span><span" + hold + attrsOf(sofar) + ">" + htmlOf(sofar) + "</span></div></div></div>" +
+        (from ? '<div class="nm-note"' + lineAttrs(from) + ">" + esc(from.text) + "</div>" : "") +
         '<div class="nm-note nm-disc">' + tHtml("overview.cost.basis") + "</div>" +
         '<div class="nm-tiles">' + tiles.map(function (tile) {
           return '<div class="nm-tile"><small' + lineAttrs(tile[0]) + ">" + esc(tile[0].text) + '</small><div class="nm-big m">' + tile[1] + "</div></div>";
@@ -4223,11 +4266,12 @@
 
   /* The model mix in a window: the window's models by share of its cost, or the scoped tab's model and the other models by
    * share of the week's cost (scopeNumbers). Its meta is ALL's with the window for the cycle ("share of cost, session"), its
-   * name says it in every language (M7), and it keeps as many rows as ALL shows (room: n.models), so it keeps its box (H1). */
+   * name says it in every language (M7), and it keeps as many rows as ALL shows (room: n.models), so it keeps its box (H1),
+   * also when the window has nothing to show: x.none's line, or "No model mix yet.", over ALL's rows hidden. */
   function scopeModelsCard(x, n) {
     var meta = x.scope === "session" ? tLine("overview.models.session") : tLine("overview.models.week");
     return modelMixCard({ models: x.models, loaded: true }, { meta: meta, name: t("overview.card.name", { name: t("overview.models.title"), meta: meta.text }),
-      room: n.models.length });
+      room: n.models.length, none: x.none });
   }
 
   // ── Limits: pacing ──────────────────────────────────────────────────────────────
@@ -9213,6 +9257,7 @@
     var attr = key || "data-fid";
     var active = document.activeElement;
     var fid = active && el.contains(active) && active.getAttribute ? active.getAttribute(attr) : null;
+    var tab = fid && active.getAttribute("role") === "tab";
     var top = el.scrollTop;
     el.innerHTML = html;
     el.scrollTop = top;
@@ -9221,8 +9266,14 @@
       for (var i = 0; i < again.length; i++) {
         if (again[i].getAttribute(attr) === fid) {
           again[i].focus({ preventScroll: true });
-          break;
+          return;
         }
+      }
+      // A tab that went with the repaint (the Overview's sub-tab of a limit no longer reported, #126's review): its row's
+      // chosen tab takes the focus, so a keyboard or screen-reader user keeps their place in the row.
+      var chosen = tab ? el.querySelector('[role="tab"][aria-selected="true"]') : null;
+      if (chosen) {
+        chosen.focus({ preventScroll: true });
       }
     }
   }

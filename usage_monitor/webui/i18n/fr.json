@@ -271,7 +271,7 @@
   "overview.window.session_own": "bloc propre à ce PC",
   "overview.window.weekly_own": "7 derniers jours sur ce PC",
   "overview.cost.of_cycle": "Part du cycle en cours",
-  "overview.cost.of_cycle_from": "Part du cycle en cours, comptée depuis {date}",
+  "overview.cost.counted_from": "Comptée depuis le {date}.",
   "overview.cost.so_far": "{amount} à ce jour",
   "overview.cost.requests": "Requêtes",
   "overview.cost.per_hour": "Moy. par heure",
