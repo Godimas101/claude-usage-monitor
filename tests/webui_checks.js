@@ -5322,8 +5322,49 @@ async function linkBack() {
     xTicks: hours, thin, series: [{ kind: "actual", points: [[0, 0], [2, 30]] }] });
   const xLabels = (svg) => Array.from(String(svg).matchAll(/<text class="mon-t( is-mid| is-end)?" x="([\d.]+)"[^>]*>(\d PM)<\/text>/g), (m) => ({ anchor: (m[1] || "").trim(), x: +m[2], text: m[3] }));
   review.thin = { pxPerChar, wide: xLabels(lineOf(false, 200)), thinned: xLabels(lineOf(true, 200)), roomy: xLabels(lineOf(true, 700)) };
+  // ── #126's recheck ──
+  const recheck = {};
+  // the note's date and its full stop, in each language: the first day of each month as the cost card writes it after "Counted
+  // from" (scopeCostCard, the 7D tab's card early in a cycle), and through each of the catalog's fills; French's short months
+  // end in a full stop of their own (déc.), and no line may end in two
+  const catalogOf = (language) => Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(webui, "i18n", language + ".json"), "utf8")))
+    .filter(([key]) => !key.startsWith("_")));
+  const metaOf = (locale) => (sel) => (sel === 'meta[name="monitor-locale"]'
+    ? { getAttribute: (k) => (k === "content" ? JSON.stringify(locale) : null) } : null);
+  const noteOf = (html) => (/<div class="nm-note"[^>]*>([^<]*)<\/div>/.exec(html.split('<div class="nm-cost-l">')[1] || "") || [])[1] || null;
+  recheck.countedFrom = {};
+  for (const [lang, format] of [["en", "en-US"], ["fr", "fr-FR"], ["es", "es-ES"], ["tr", "tr-TR"]]) {
+    const A = lang === "en" ? load().api : load(metaOf({ setting: lang, language: lang, system: lang, format, clock: 24, offered: ["en", lang] }),
+      { MonitorI18n: { language: lang, strings: catalogOf(lang), fallback: EN_CATALOG.fallback } }).api;
+    A.S.data = { state: state(FULL()), model_names: {} };
+    A.S.stats = {};
+    A.S.settings = {};
+    A.S.noActivity = false;
+    const e = A.statEntry("cost", { window: "cycle" });
+    e.data = JSON.parse(JSON.stringify(report)); e.digest = "d"; e.at = T;
+    A.S.nextCharts = {};
+    A.S.chartCard = "cost";
+    A.S.chartN = 0;
+    recheck.countedFrom[lang] = Array.from({ length: 12 }, (_, m) => {
+      const ymd = "2026-" + String(m + 1).padStart(2, "0") + "-01";
+      const date = A.dayLabel(ymd).replace(/ /g, "\u00a0");
+      const x = A.scopeNumbers("weekly", A.costNumbers());
+      x.from = new Date(2026, m, 1).getTime();
+      return { date, card: noteOf(A.scopeCostCard(x, A.costNumbers(), A.statEntry("pacing"))), t: A.t("overview.cost.counted_from", { date }),
+        line: A.tLine("overview.cost.counted_from", { date }).text, html: A.tHtml("overview.cost.counted_from", { date }),
+        htmlLine: A.tHtmlLine("overview.cost.counted_from", { date }).html };
+    });
+  }
+  // the rule itself, on a line of its own: a value's full stop where the line's follows, and nowhere else
+  recheck.oneStop = {
+    before: P.t("settings.field.not_saved", { reason: "it was refused." }),
+    inside: P.t("settings.field.not_saved", { reason: "v2.4. it was refused" }),
+    notBefore: P.t("limits.chart.label", { readings: "3 readings.", forecast: "100% at 9 PM." }),
+    html: P.tHtml("settings.field.not_saved", { reason: "it was refused." }),
+  };
   L.box.fetch = () => { throw new Error("no network in the script tests"); };
   sub.review = review;
+  sub.recheck = recheck;
   out.subtabs = sub;
 }
 

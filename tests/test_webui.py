@@ -1942,6 +1942,29 @@ def test_a_window_with_nothing_to_show_keeps_the_model_mix_as_tall_as_alls(check
 
 
 @ui_only
+def test_a_dates_full_stop_never_doubles_the_lines_own(checks: dict[str, Any]) -> None:
+    """#126's recheck (RC2): French's short months end in a full stop of their own in 8 months of 12 (janv., févr., avr., juil.,
+    sept., oct., nov., déc.), and "Comptée depuis le {date}." read "1 déc.." early in most cycles. A value that ends in a full
+    stop where the line's own follows it loses its own, in every catalog fill (oneStop): so no language doubles a date's
+    stop, here the cost card's note early in a cycle (scopeCostCard) for the first day of each month, in every language the
+    app has, and every fill's text of the same line; a stop inside a value, or one where the line goes on, stays."""
+    counted = checks["subtabs"]["recheck"]["countedFrom"]
+    assert set(counted) == {"en", "fr", "es", "tr"}
+    for lang, months in counted.items():
+        assert len(months) == 12, lang
+        for m, said in enumerate(months, 1):
+            texts = [said["card"], said["t"], said["line"], said["html"], said["htmlLine"]]
+            assert len(set(texts)) == 1 and texts[0], (lang, m, said)
+            assert ".." not in texts[0] and texts[0].endswith(".") and said["date"].rstrip(".") in texts[0], (lang, m, said)
+    stops = [said["date"] for said in counted["fr"] if said["date"].endswith(".")]
+    assert len(stops) == 8, stops                              # the case the note met in 8 months of 12
+    assert counted["fr"][11]["card"] == "Comptée depuis le 1\u00a0DÉC." and counted["en"][11]["card"] == "Counted from DEC\u00a01."
+    assert checks["subtabs"]["recheck"]["oneStop"] == {
+        "before": "Not saved: it was refused.", "inside": "Not saved: v2.4. it was refused.",
+        "notBefore": "3 readings. 100% at 9 PM.", "html": "Not saved: it was refused."}
+
+
+@ui_only
 def test_the_tiles_averages_wait_and_the_seven_day_charts_first_column_says_from_when(checks: dict[str, Any]) -> None:
     """#126's review (T3): AVG PER HOUR is "--" for the window's first quarter of an hour and AVG PER DAY for its first hour (an
     average over a few minutes says little); after that each is the window's cost over its time so far. 7D's first column

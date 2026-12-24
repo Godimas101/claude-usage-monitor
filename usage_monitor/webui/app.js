@@ -575,9 +575,18 @@
     return Object.prototype.hasOwnProperty.call(english, key) ? { value: english[key], lang: "en" } : null;
   }
 
+  /* A value as it goes into a line's text where its placeholder ends at `at`: a value that ends in a full stop where the line's
+   * own full stop follows it loses its own, so a sentence never ends in two in any language (#126's recheck: French's short
+   * months end in one, and "Comptée depuis le {date}." read "1 déc.."). Every catalog fill in this file (fillText, so t(),
+   * tLine(), tPlural() and tUpper(); tHtml(), tHtmlPlural(), tHtmlLine() and trialWord() through escStop) puts its values
+   * in through this. */
+  function oneStop(value, text, at) {
+    return text.charAt(at) === "." && value.charAt(value.length - 1) === "." ? value.slice(0, -1) : value;
+  }
+
   function fillText(text, values) {
-    return String(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) {
-      return values && Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : whole;
+    return String(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name, at, all) {
+      return values && Object.prototype.hasOwnProperty.call(values, name) ? oneStop(String(values[name]), all, at + whole.length) : whole;
     });
   }
 
@@ -659,12 +668,12 @@
   function tHtml(key, values) {
     var found = lookupText(key);
     var text = found && typeof found.value === "string" ? found.value : key;
-    var out = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) {
+    var out = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name, at, all) {
       if (!values || !Object.prototype.hasOwnProperty.call(values, name)) {
         return whole;
       }
       var value = values[name];
-      return isMarkup(value) ? value.html : esc(value);
+      return isMarkup(value) ? value.html : escStop(value, all, at + whole.length);
     });
     return found && found.lang !== I18N.language ? '<span lang="en">' + out + "</span>" : out;
   }
@@ -696,11 +705,11 @@
       all[name] = values[name];
     });
     var text = found.value[pluralCategory(found.lang, count)] || found.value.other || "";
-    var out = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) {
+    var out = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name, at, line) {
       if (!Object.prototype.hasOwnProperty.call(all, name)) {
         return whole;
       }
-      return isMarkup(all[name]) ? all[name].html : esc(all[name]);
+      return isMarkup(all[name]) ? all[name].html : escStop(all[name], line, at + whole.length);
     });
     return found.lang !== I18N.language ? '<span lang="en">' + out + "</span>" : out;
   }
@@ -732,14 +741,19 @@
   function tHtmlLine(key, values) {
     var found = lookupText(key);
     var text = found && typeof found.value === "string" ? found.value : key;
-    var html = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) {
+    var html = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name, at, all) {
       if (!values || !Object.prototype.hasOwnProperty.call(values, name)) {
         return whole;
       }
       var value = values[name];
-      return isMarkup(value) ? value.html : esc(value);
+      return isMarkup(value) ? value.html : escStop(value, all, at + whole.length);
     });
     return { html: html, lang: found ? found.lang : "en" };
+  }
+
+  /* esc() of a value filled into escaped text whose placeholder ends at `at`, its full stop once (oneStop). */
+  function escStop(value, text, at) {
+    return esc(oneStop(String(value === null || value === undefined ? "" : value), text, at));
   }
 
   function esc(value) {
@@ -5956,11 +5970,11 @@
     Object.keys(values || {}).forEach(function (name) {
       all[name] = values[name];
     });
-    var html = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name) {
+    var html = esc(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (whole, name, at, line) {
       if (!Object.prototype.hasOwnProperty.call(all, name) || all[name] === undefined) {
         return whole;
       }
-      return isMarkup(all[name]) ? all[name].html : esc(all[name]);
+      return isMarkup(all[name]) ? all[name].html : escStop(all[name], line, at + whole.length);
     });
     return { html: html, lang: lang };
   }

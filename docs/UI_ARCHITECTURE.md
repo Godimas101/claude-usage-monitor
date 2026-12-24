@@ -668,7 +668,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   `plural()` return an `i18n.Text`, a `str` that knows its `.language`), so the caller marks it `lang="en"` and cases it
   by English rules. Keys are stable dotted names; placeholders are `{named}`; plural entries are objects keyed by the
   language's CLDR categories (en and tr: one, other; fr and es: one, many, other), and an English entry behind another
-  language follows English rules. Strings are plain text: no tags, no entities. Commands and paths are placeholders,
+  language follows English rules. On the page a value that ends in a full stop, filled where the string puts its own full
+  stop right after the placeholder, loses its own (`oneStop` in every catalog fill, #126's recheck: French's short months
+  end in one, `1 déc.`), so no sentence ends in two. Strings are plain text: no tags, no entities. Commands and paths are placeholders,
   inserted after any case change, with `tCode()` (a block) or `tPath()` (in a sentence): `lang="en"`, `translate="no"`
   and `.nm-path`'s `text-transform: none`. Names (models, plans, folders, sessions, tools, Claude Code) go in `tName()`:
   `translate="no"` only, with no `lang` of its own, so the theme's capitals reach them by the page's language (Chris's
