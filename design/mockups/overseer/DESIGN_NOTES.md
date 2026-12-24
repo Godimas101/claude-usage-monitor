@@ -374,7 +374,9 @@ jumps. The widget's PEAK needle is drawn at its angle and jumps (Chris, 2026-12-
 **The bracketed tab.** An open bracket is two side strokes with no top or bottom:
 
 - The dashboard's open page: a 1 px `text_bright` stroke at each side of the nav item, from 6 px below the nav's top to its rule; the word in `text_bright`.
-- The chosen sub-tab (ALL): 2 px `text_bright` strokes, 3 px padding.
+- The chosen sub-tab (ALL): 2 px strokes in `text`, 3 px padding; its word in `text`, as every sub-tab's is (Chris, 2026-12-23, on #126:
+  the strokes alone mark it). Every tab keeps the strokes' room, an unchosen one as 5 px of padding a side, so no word moves when the
+  choice does.
 - The widget's message, the strip's `5H` and `7D`, the plan's 5.3×: 2 px strokes in `text_bright`, 6, 3 and 6 px padding.
 - The printed title keeps its brackets as letters: `[PLAN USAGE]`.
 
@@ -672,6 +674,17 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
 - **The footer:** DATA HEALTH printed, four cells (LINK, UPDATED, SOURCES, UNPRICED), then the knob, ACCENT and the five keys.
 - **Overview:** the guide's eight cards, 10 px apart, in three columns. The limit card's severity word is a plate at the top of its chips (it
   needs a place in the app's markup).
+- **The Overview's sub-tabs, as built (#126):** ALL, 5H, 7D and FABLE after the title, on its line, before the head's rule: Plex 600 at
+  11 px, .10em, 12 px apart, their foot 2 px above the title's, every word in `text`; the chosen one between two 2 px strokes in `text`
+  with 3 px of padding, an unchosen one with 5 px of padding a side (7); the pointer on an unchosen tab draws its strokes in
+  `border_dim`, and nothing moves. The focus ring is the page's (2 px `accent`, 2 px out). The head stays 24 px tall: outside English a
+  sentence that needs two lines beside the row takes lines of 12 px, and in a window narrower than 1000 px English's stays beside the row
+  in two such lines, where another language's goes under the title as it did. On 5H, 7D or FABLE the limit card of that window is
+  bracketed: 2 px strokes in `text` at its two sides in place of its 1 px edge there, its padding 1 px less, so nothing in it moves;
+  on 7D the weekly card alone.
+  On 5H and FABLE the cost card's chart half is the limit's pace line (the usage service's readings), which goes grey with the limit
+  cards when the sign-in has expired; the cost, cache and model mix the PC counted keep their colours. Under Windows' contrast themes
+  the chosen tab is a plate in the system's Highlight (every look's).
 - **Severity:** a warning and a critical card (3.6). The header gauges show 78 and 93 %; only the 93 % gauge, critical, carries the
   faint trefoil (Chris, 2026-12-18). The LINK lamp lights in `alert`, the worst plate's colour, as every lamp does (3.7).
 - **The sign-in expired:** only what the usage service said goes grey, and there all of it does: the three limit cards, WHERE THE WEEK WENT,
@@ -824,6 +837,9 @@ on the opening as built (14.7). What his answers did not settle is still his to 
     the two names stand together, Boy comes first. The name check (#84) found that side by side in the old order they read as
     another product's registered name; Boy's amber is the colour Chris likes best. Each key keeps its own pictures, cut where it
     stood in the approved picture (`frame/build_parts.py`, `KEYS`): no part is cut again.
+27. **The chosen sub-tab is marked by its strokes alone** (7, 12; #126): Chris, 2026-12-23, on #126: the two
+    2 px side strokes and the word both in `text`, never `text_bright`, and every tab keeps the strokes' room so no word moves. The
+    approved figure drew the chosen tab and its strokes in `text_bright` and the unchosen tabs 4 px narrower.
 
 ### 14.1 Chris's answers, 2026-12-18
 

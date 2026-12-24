@@ -10,6 +10,7 @@ All notable changes to Claude Usage Monitor. Format follows [Keep a Changelog](h
 - In those languages, numbers, dates and money follow the Windows regional format when it is of the same language, and times follow Windows' 12- or 24-hour clock. English keeps its US formats ([#91](https://github.com/Godimas101/claude-usage-monitor/issues/91)).
 - Changing the language opens the dashboard again in the new one and asks whether to keep it. Without an answer within 15 seconds it goes back ([#115](https://github.com/Godimas101/claude-usage-monitor/issues/115)).
 - The update banner shows a running update on every page the way Settings does, whoever started it ([#114](https://github.com/Godimas101/claude-usage-monitor/issues/114)).
+- The Overview has sub-tabs beside its title: **All**, **5H**, **7D** and one for a model's own weekly limit (**Fable** today). All is the page as before; the others show the cost, the cache and the model mix of that limit's window, and that window's share of your billing cycle. Every limit card stays on the page, and the dashboard remembers your choice ([#126](https://github.com/Godimas101/claude-usage-monitor/issues/126)).
 - Settings → System shows an update as it goes, in your theme's own style: the download, the check and the restart as three steps, a bar that fills with how much has arrived ("4.2 of 21.0 MB") and a line that says what is happening. If the download stalls or stops, it says so, and why ([#58](https://github.com/Godimas101/claude-usage-monitor/issues/58)).
 
 ### Changed

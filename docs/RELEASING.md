@@ -101,7 +101,7 @@ having `update_check.py` verify the signature as well as the digest, would also 
       without `/LANG` (never the last install's language); and the release build passing over a language it lacks.
 - [ ] Every language the app offers passes its checks: `python tests/budgets.py --lang <id>` for `fr`, `es` and `tr` exits 0
       (pytest holds the same), and the headless dashboard run ends in `VERDICT: PASS` in all of them
-      (`node tests/browser/page_probe.js`, and once with `--steps odometer,sidebar,pin,cost`; its header names what it
+      (`node tests/browser/page_probe.js`, and once with `--steps odometer,sidebar,pin,cost,subtabs`; its header names what it
       needs; allow a few hours, or give each language a run of its own with `--langs` and `--port`).
 - [ ] Every frame `CHANGED` in `tests/test_frame_golden.py` lists is a change this release means to make. That test
       checks every widget frame against the last release's, pixel for pixel, and `CHANGED` names the ones that differ

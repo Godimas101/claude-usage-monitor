@@ -467,7 +467,7 @@ catalog key (`i18n._KEY`), which is what a build without its catalog files would
   `--smoke-test` always runs as a dev instance, whatever the environment says. The API server is
   a dev server when its `dev` flag is set **or** `USAGE_MONITOR_DEV_INSTANCE=1` is in the environment.
 - **Dev server.** `python -m usage_monitor.ui.devserver [--port N] [--scenario
-  normal|warning|critical|stale|refused|guard|no_login|limits_only] [--db PATH] [--theme ID[/VARIANT]] [--lang ID]
+  normal|warning|critical|stale|refused|guard|fable|no_login|limits_only] [--db PATH] [--theme ID[/VARIANT]] [--lang ID]
   [--update-demo [MODE]] [--offline]` serves the real webui
   and API from a fake `MonitorState`, with settings in `USAGE_MONITOR_APPDATA_DIR` (or a temporary folder). `stale` and `no_login`
   carry the data layer's own sign-in texts (`usage_api.EXPIRED_DETAIL`, `usage_api.NO_SIGN_IN_DETAIL`). `refused` is a sign-in
@@ -476,7 +476,14 @@ catalog key (`i18n._KEY`), which is what a build without its catalog files would
   `no_login` has no sign-in (no limits, no plan), and `limits_only` is signed in with the limits of `normal` and a week
   spent in chats. In both every window is empty and the ingest has finished with no file to read, and the synthetic
   history holds no transcript (`limits_only` keeps the usage readings a poll stores, so its pace works), so the dashboard
-  shows its pages for a PC with no Claude Code activity. A refresh (the Refresh button, *Check again*) moves the fake
+  shows its pages for a PC with no Claude Code activity. `fable` (#126) is `normal`'s page with a few Fable requests in the
+  synthetic history's last week (Fable 5.1 and Fable 5, added after the year the others have, so every other scenario's history
+  and the records made from it stay as they were) and the scoped limit at 4 %, so the Overview's FABLE sub-tab has numbers to
+  count. In `fable`, without `--db`, the fake state's session and week windows are what the synthetic history counts
+  (`SyntheticHistory.counted`: the data service's own `_window` over its session bounds and `windows.week`), so a sub-tab reads
+  the same figures as the cost report (the plan's critic, M8). The other scenarios keep their made-up windows, as the page's
+  records read them (the English layout record's views whose reports failed show the made-up week in the cost card's 7 DAYS
+  tile), so there 5H and 7D show made-up figures beside ALL's counted ones. A refresh (the Refresh button, *Check again*) moves the fake
   state's `updated_at` by a millisecond, as a real cycle publishes a new one, so the page sees the cycle it asked for.
   The usage guard works in every scenario: its verdict is the real `agent/guard.py` on the fake
   limits and the dev settings, so arming it or changing a cap shows at once. The `guard` scenario
@@ -1597,6 +1604,15 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   (`sidebar_problems`; each tab's hover set as `motion.js` sets it), each look's sidebar scrolling in one window at
   least, and skips, saying so, where Windows reduces motion or every window is the narrow layout. `test_webui.py` holds
   `night_city`'s rules (`test_the_sidebar_rules_keep_night_citys_tabs_inside_it`).
+  #126's subtabs step (`--steps subtabs`, not a default step) opens the Overview in the dev server's `fable` scenario in
+  English, the pseudo-locale and French, in every look (Overseer and Starbase's four with the others: `SUBTAB_LOOKS`), at
+  the three sizes, and chooses each sub-tab in turn (`subTabsRead()`). It fails: on ALL, the head taller than with the row
+  taken out, or a card's box other than then; on any tab, a tab's word cut, the row over the title or the sentence, the head
+  wider than its box or another height than on ALL; at 1200 x 780 and 1060 x 640, a card's box other than on ALL (B's
+  promise; at 720 x 480 Chris accepted moves, 2026-12-23); and in English once a look, Right from ALL not choosing 5H with
+  the focus kept on it through the repaint, a focused tab drawn as an unfocused one, or under forced colours the chosen
+  tab's ground an unchosen one's. What moves all the same is named in `SUBTAB_KNOWN`, and each entry fails the step where it
+  names a view it did not move in.
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
   #125 found was the server's: a fresh server's listen backlog of 5 lost a page's first burst of font requests in about
@@ -2178,7 +2194,7 @@ parameter; numbers are plain ASCII digits):
 
 | `<name>` | Parameters | Default | Report |
 |---|---|---|---|
-| `cost` | `window` | `cycle` | `cost_report`; `window` picks the breakdown window |
+| `cost` | `window` | `cycle` | `cost_report`; `window` picks the breakdown window; `week_days` (#126) is the weekly window's local days up to today, each `{date, start, requests, cost_usd}`, the first counted from the window's start (`start` its time, null on the others), for the Overview's 7D chart |
 | `efficiency` | `window` | `month` | `efficiency_report` over that window (`resolve_window`) |
 | `pacing` | none | | `pacing_report` |
 | `history` | `days` 7..800 | `371` | `history_report` |
@@ -2231,7 +2247,7 @@ object is a `400` and nothing in the request is applied. The answer is `{"ok": t
 | `alert_quiet_hours` | `null`, or `{"start": "HH:MM", "end": "HH:MM"}` in local 24-hour time (may wrap midnight) |
 | `dashboard_bounds` | `null`, or `{"x", "y", "w", "h"}` whole numbers (width 320 to 8000, height 240 to 8000) |
 | `language` | `system` (default), `en`, `fr`, `es` or `tr`. A language that is not offered yet is stored but reads as `system` (#87). One that shows another language starts a language trial instead of being saved (below); it is offered after the rest of the body is saved and is still in `applied` |
-| `dashboard_prefs` | `null`, or an object with any of the dashboard's choices: `costWindow` and `efficiencyWindow` (`session`, `today`, `week`, `month`, `cycle` or `all`), `folderMode` (`folder` or `launch`), `calMetric` (`cost` or `tokens`), `matrixMetric` (`cost` or `requests`). The page sends only the choice that changed: an object is merged into the held choices (a stored entry the page does not know is dropped), so two windows never undo each other's; `null` clears them all |
+| `dashboard_prefs` | `null`, or an object with any of the dashboard's choices: `costWindow` and `efficiencyWindow` (`session`, `today`, `week`, `month`, `cycle` or `all`), `folderMode` (`folder` or `launch`), `calMetric` (`cost` or `tokens`), `matrixMetric` (`cost` or `requests`), `overviewScope` (`all`, `session`, `weekly` or `scoped`: the Overview's sub-tab, #126). The page sends only the choice that changed: an object is merged into the held choices (a stored entry the page does not know is dropped), so two windows never undo each other's; `null` clears them all |
 | `guard_enabled` | boolean (default off) |
 | `guard_session_cap`, `guard_weekly_cap`, `guard_scoped_cap` | `null` (that limit is not watched), or a whole number 1 to 100 (defaults 95, 90 and `null`) |
 | `guard_resume_stagger_s` | whole number of seconds, 0 to 600 (default 120): the gap between waking one waiting session and the next |
@@ -2700,6 +2716,39 @@ default browser instead, and the exit code says so (below).
   and it ends when a request is counted. Cost & value, Efficiency and History are then one wide card that explains it, and
   the Overview's cost, efficiency and model cards keep their frame and title with one `.nm-empty` line (`data-state="ready"`,
   no `data-needs`). No cost, efficiency or history report is asked for; the limits, the pace and the alerts are as before.
+- **The Overview's sub-tabs (#126).** Beside the Overview's title, `ALL`, `5H`, `7D` and one tab for the first scoped limit,
+  named by its model as the usage API names it (`Fable`): option B of the plan, a re-scope, as Chris chose it (2026-12-22 and
+  2026-12-23). `overviewTabs()` decides the row: none before the first state, without a usage reply, with no limit, or while
+  this PC has no Claude Code activity (`limitsOnly()`: every tab's cards would say so; the plan's critic, M1); 5H while the
+  session limit is reported, 7D while the weekly one is, and the scoped tab only for a `weekly_scoped` limit with a
+  `scope_model` that is not the placeholder (`scopedTabLimit()`: a surface's scope, an unnamed one or a legacy window has no
+  model whose requests the page could count; M2). The row is `div.nm-subtabs.nm-seg[role=tablist]` of `button[role=tab]`s
+  with a roving `tabindex`, each `aria-controls` the grid, which is then `#ov-panel[role=tabpanel]`, labelled by the chosen
+  tab (`reconcile` sets the grid's attributes, `gridAttrs`). Left and Right choose the tab before or after (round the ends),
+  Home and End the first and last; Up and Down stay the page's (M6). The tab takes the focus before the page is drawn again,
+  so `replaceHtml` keeps it there (`data-fid`). The choice is `overviewScope` in `dashboard_prefs`; a tab that goes (its limit
+  no longer reported) shows ALL and keeps the choice. ALL draws the page as it always was. On 5H, 7D and the scoped tab the
+  limit card of that window carries `data-chosen`, and the cost, cache and model mix cards count the window from the state
+  (`windows.session` and `windows.week`, with `by_model`; `scopeNumbers`): the scoped tab counts the week's rows whose model
+  is the scope's (`scopeMatch`: the name, or the name and a space, then more; an unpriced id by its words, so `claude-fable-6`
+  counts and `Fabled` never does), and its model mix is those rows and the other models together, the largest first. The
+  cost card shows the window's share of the billing cycle so far in place of the plan's multiple (`scopeShare`: a window that
+  began before the cycle counts from the cycle's start, and the line says so: H2), with REQUESTS and AVG PER HOUR (5H), TODAY
+  and AVG PER DAY (7D), or REQUESTS and OF WEEK'S COST (the scoped tab); its chart half is the limit's pace line on 5H and the
+  scoped tab (the usage service's readings: `.nm-cost-r.is-usage`, which Overseer and Starbase grey with the limits when the
+  reading is old; M4), drawn at the daily chart's height (`.nm-daily.is-pace`), and the weekly window's days on 7D (the cost
+  report's `week_days`; M3). A window that has ended with its old reading counts this PC's own 5-hour block or last 7 days,
+  and the cost card's note says so. The cards keep their boxes when the choice moves: the cost card keeps ALL's left column,
+  hidden, in the cell its own column takes (`.nm-cost-room`), the model mix keeps ALL's number of rows (`.nm-mrow.nm-room`),
+  the pace line is drawn at the daily chart's height, each card's note says the window in about the words ALL's says the
+  cycle, and the sentence beside the heading is the page's own on every tab (a sentence of each tab's own moved every card in
+  a language where it took another line). Each look draws the row as its own segments, on the title's line (Gates beside its
+  title in a grid; Dominion in its crown), so in English the head is no taller with it at any size. What still moves is named
+  in the subtabs step of `tests/browser/page_probe.js` (`SUBTAB_KNOWN`, each one checked to happen where it is named): in
+  French and the pseudo-locale, a sentence that needs another line beside the row makes the head taller on ALL; and a title
+  or note whose words on a tab are a little longer or shorter than ALL's (5H's "this session" against "this cycle") goes under
+  its title on one tab and not on the other in a narrow card, which moves the cards under it (in English at 1060 x 640 only,
+  in five looks). At 720 x 480, one column, the cards may move between tabs (Chris, 2026-12-23).
 - **Ids, not words (#90, part 3).** `app.js` decides nothing from English text on the page, and since #101 neither does
   `gates.js`, which re-cases nothing. Every card carries `data-card="<key>"`: `card({key, ...})` writes it, every card
   written out by hand (the Overview's, the Settings sections, Supporters) sets it itself, and a page part's `tagCard` sets
