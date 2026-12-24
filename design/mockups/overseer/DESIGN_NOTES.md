@@ -687,9 +687,13 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
   side; History's are the app's dev data. Both happen to say TODAY $32.01 and TOP $61.62, but the Overview's seven days are $226 and
   History's $280.28, and the 30-day columns differ.
 - **The opening plays on this case** (#81, option B as Chris approved it on 2026-12-23; the app's, not drawn in a figure here). Before
-  it, the curtain is the same case, dark: every screen's face in `bezel`, the LINK lamp's lens out (`led_off`), the page and the
-  readings undrawn. Then the main screen powers on to the hack's dump on its own glass (its own fade and corners, #133, so nothing
-  of it changes at the hand-over), and an access panel stands in DATA HEALTH's box: ACCESS CODE REQUIRED printed on the metal as
+  it, once the case is in (its keys drawn and its print's fonts loaded: until then the window shows the bare plate, as every look's
+  curtain does, so the case never fills in piece by piece), the curtain is the same case, dark: every screen's face in `bezel`, the
+  LINK lamp's lens out (`led_off`), the page and the readings undrawn. The opening goes up once the access screen's collar is in
+  too. Then the main screen powers on to the hack's dump on its own glass (its own fade and corners, #133, so nothing
+  of it changes at the hand-over; the 1 px its collar laps onto the glass stays the collar's, and so does each covered small
+  screen's; the page waits undrawn under it until the hand-over, since where the screen cuts the page at its edge the page
+  lies on that px), and an access panel stands in DATA HEALTH's box: ACCESS CODE REQUIRED printed on the metal as
   its small screen's label, the small screen (354 x 52 in its own collar, the `access` part, 5) and TRIES printed above four of
   the case's lamps (3.7: the one exception to the lamp's colour). Where the panel reaches the knob group (a window narrower than
   1175 px, and always at 1000 px or less, where DATA HEALTH is not shown) the knob, ACCENT and the keys wait under it. At 2.15 s
@@ -878,7 +882,11 @@ The opening's three rounds of frames (#81, #84), as built:
 ## 15. Left open
 
 - **For Chris to look at:** the thumb in the middle of its cell's empty room (7; 14.4, answer 1), and the header's LINK screen, which
-  moved by the same rule though he named only the widget (14, item 21).
+  moved by the same rule though he named only the widget (14, item 21). In the dashboard's opening (12; #81's review), the knob
+  group stays in view from a 1175 px page up, where the access panel's last lamp ring all but touches the knob's ring (metal
+  between them on the lamps' middle row: none at 1175, 1 px at 1176, 5 at 1180, 8 at 1183, 9 in the default window's 1184; the
+  try lamps' own rings stand 8 px apart): keep 1175, or let the knob group wait below 1183 px, so the two never stand closer
+  than the lamps do?
 - **Approved by Chris on 2026-12-18:** the pause icon that replaces the bolt while paused (11), every lamp in its reading's plate
   colour (3.7) and the hold dimming the lamp (3.8), all from his follow-up (14.3); and C3 as drawn by hand at each size (11: at 16 and
   32 px the rasterisation he compared, at 20 one pixel more, at 24 a row more at each point).

@@ -932,6 +932,11 @@
       boot.active = true;
       boot.release();
     },
+    /* The theme's script holds its overlay back a moment (Overseer's waits for its case, #81): the entrance parks as it does
+     * under an overlay, and a curtain that is up stays. begin() puts the overlay up; release() and end() give up on it. */
+    hold: function () {
+      boot.active = true;
+    },
     /* The overlay started to collapse: the entrance that waited plays now. */
     end: function () {
       boot.active = false;

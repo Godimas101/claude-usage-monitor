@@ -10,7 +10,9 @@
  * says which numbers changed in place (arrived).
  *
  * The opening is the terminal hack (the guide's 7.1, option B of #84 as Chris approved it): it plays on the dashboard's own
- * case, measured on the page laid out under the curtain, with no metal of its own. The dashboard's small screens are covered
+ * case, measured on the page laid out under the curtain, with no metal of its own, and goes up only once that case is in (the
+ * colour keys, the fonts, the access screen's collar: caseIn() and collarIn()), so nothing on the metal changes while it
+ * plays; the curtain shows the case dark only from then (#screen.ov-case-in). The dashboard's small screens are covered
  * dark and its LINK lamp's lens is out; the big screen stands in the main screen's place on the same glass and powers on to a
  * memory dump, three columns of addresses and symbol junk with eleven words hidden in it; the access panel stands in DATA
  * HEALTH's box (which waits under it, and the knob group where the panel reaches it): the prompt printed on the metal, a
@@ -21,9 +23,9 @@
  * no sound, the same in all five colours. The dump is the same every run (a seeded hash, no Math.random) and nothing reflows:
  * every line and row is laid out at the start and shown in place. It plays once per browser session (ov-boot-session), never
  * under reduced motion or with Nostromo's sheet standing in for overseer.css (#82's rescue); a click, Esc, Enter or Space
- * skips to the hand-over, and a resize ends it at once. Its words are the catalog's (window.USAGE_MONITOR_WORDS, which app.js
- * sets before it adds this file), stored in capitals and never cased here; a language's word list that breaks the puzzle's
- * rules gives way to English's, marked lang="en".
+ * skips to the hand-over, and a resize ends it at once (a font that comes in late places its covers again). Its words are
+ * the catalog's (window.USAGE_MONITOR_WORDS, which app.js sets before it adds this file), stored in capitals and never cased
+ * here; a language's word list that breaks the puzzle's rules gives way to English's, marked lang="en".
  *
  * Without motion.js it registers start alone, the page is complete and still, and no opening plays.
  */
@@ -264,6 +266,54 @@
     return !!href && href !== SHEET;
   }
 
+  /* What the overlay waits for, past the sheet (#81's review): the case finished under the curtain, and the access screen's
+   * collar decoded, so nothing on the metal changes once it is up. The colour keys come with the themes list, which app.js
+   * asks for with the first state, as it asks for this script: a key coming in under a playing opening brought the knob's
+   * turn to it and its lit tick with it. The case's fonts are asked for once its sheet lays the page out (font-display:
+   * block): one that came in after the covers were placed moved LINK, its lamp and the gauges from under them. The collar's
+   * picture is the one part of the case no rule names before the overlay is built: asked for then, it showed a bare hole
+   * first. A page with no keys' row, no font set or no Image (a test's) waits for none of them. */
+  var WAIT_MS = 600;
+  var STEP_MS = 50;
+  /* #screen's mark once the case is in: the curtain may show it (overseer.motion.css) */
+  var CASE = "ov-case-in";
+
+  function cssVar(name) {
+    try {
+      return String(window.getComputedStyle(ROOT).getPropertyValue(name) || "").trim();
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function caseIn() {
+    var keys = document.getElementById("variants");
+    var fonts = document.fonts;
+    return (!keys || !!(keys.children && keys.children.length)) && (!fonts || fonts.status !== "loading");
+  }
+
+  var collar = null;                           // the collar's picture: null not asked for yet, false on its way, true in
+
+  function collarIn() {
+    if (collar === null) {
+      collar = true;
+      var url = /url\(\s*["']?([^"')]+)/.exec(cssVar("--os-access"));
+      if (url && typeof window.Image === "function") {
+        try {
+          var picture = new window.Image();
+          picture.src = url[1];
+          if (typeof picture.decode === "function") {
+            collar = false;
+            picture.decode().then(function () { collar = true; }, function () { collar = true; });   // a failed one holds nothing
+          }
+        } catch (e) {
+          collar = true;
+        }
+      }
+    }
+    return collar;
+  }
+
   /* The big screen's box in #screen, rim included, as the page is laid out (hidden) under the curtain; else the mockup grid's:
    * 18 px from the left, 84 from the top, the window's width less 36 and its height less 162. laidOut: a real layout. A box
    * under 200 px is none (the smallest window's big screen is about 316 px tall): a page with no layout engine answers so. */
@@ -311,16 +361,23 @@
     return { x: r.x + 3, y: r.y + r.h + LOG.under, w: r.w - 3, h: LOG.h };
   }
 
-  /* The dashboard's instruments stay dark while the opening plays: a cover (the bezel's dark) on each small screen's screen, 3 px
-   * inside its rim (the header's gauges, LINK and DATA AGE, and the DATA HEALTH cells, whose covers show only from the hand-over:
-   * the access panel stands in their place until then), and an out lens (led_off) on the LINK lamp's 9 px lens, 7.5 px inside
-   * its ring. They are the overlay's, so they go with its fade, and the screens and the lamp come on as the page enters. A
-   * screen that is not shown (the gauges and DATA HEALTH in a window 1000 px wide or less) has no box and gets no cover.
+  /* The dashboard's instruments stay dark while the opening plays: a cover (the bezel's dark) on each small screen's glass, 4 px
+   * inside the element's box (its 3 px rim and the 1 px its collar's picture laps onto the glass, which stays the collar's, as
+   * in the curtain and at rest; the header's gauges, LINK and DATA AGE, and the DATA HEALTH cells, whose covers show only from
+   * the hand-over: the access panel stands in their place until then), and an out lens (led_off) on the LINK lamp's 9 px lens,
+   * 7.5 px inside its ring. They are the overlay's, so they go with its fade, and the screens and the lamp come on as the page
+   * enters. A screen that is not shown (the gauges and DATA HEALTH in a window 1000 px wide or less) has no box and gets no
+   * cover. Placed as the page is laid out, and again from what it is then (the covers made anew) when a font comes in late.
    * [selector, the cover's classes, how far inside the element's box] */
-  var COVERS = [[".nm-gauge, #uplink, #data-age", "ov-c ov-c-scr", 3], ["#health .nm-kv b", "ov-c ov-c-scr ov-c-late", 3],
+  var COVERS = [[".nm-gauge, #uplink, #data-age", "ov-c ov-c-scr", 4], ["#health .nm-kv b", "ov-c ov-c-scr ov-c-late", 4],
     ["#uplink-dot", "ov-c ov-c-lens", 7.5]];
 
   function coverDashboard(ov, screen) {
+    Array.prototype.slice.call(ov.children).forEach(function (old) {
+      if (old.classList.contains("ov-c")) {
+        ov.removeChild(old);
+      }
+    });
     COVERS.forEach(function (c) {
       Array.prototype.forEach.call(document.querySelectorAll(c[0]), function (node) {
         var b = boxIn(node, screen);
@@ -561,7 +618,15 @@
       });
     });
     steps.sort(function (a, b) { return a.t - b.t; });
-    return { ov: ov, box: box, steps: steps, rows: rows, laidOut: r.laidOut };
+    /* the big screen, the panel and the covers placed again from the page as it is laid out now (a font that came in late) */
+    var lay = function () {
+      var now = bigScreen(screen);
+      var at = footBox(now, screen);
+      place(big, now.x, now.y, now.w, now.h);
+      place(band, at.x, at.y, at.w, at.h);
+      coverDashboard(ov, screen);
+    };
+    return { ov: ov, box: box, steps: steps, rows: rows, laidOut: r.laidOut, lay: lay };
   }
 
   /* The app's window is a little smaller than the demo's (WebView2's frame), so its big screen can be shorter than the guide's
@@ -611,10 +676,17 @@
     var handTimer = 0;
     var hideTimer = 0;
     var safeTimer = 0;
+    var fonts = document.fonts && typeof document.fonts.addEventListener === "function" ? document.fonts : null;
 
     function cleanup() {
       ov.removeEventListener("click", onSkip);
       document.removeEventListener("keydown", onKey);
+    }
+
+    /* A font that came in while the overlay is up (past the wait's cap, or one the page asked for late) moved what is under
+     * the covers: they follow it, as do the big screen and the panel. */
+    function relay() {
+      built.lay();
     }
 
     function stop() {
@@ -630,6 +702,9 @@
       cleanup();
       if (window.removeEventListener) {
         window.removeEventListener("resize", cut);
+      }
+      if (fonts) {
+        fonts.removeEventListener("loadingdone", relay);
       }
       stop();
       screen.classList.remove(WAIT);
@@ -685,10 +760,14 @@
     if (window.addEventListener) {
       window.addEventListener("resize", cut);
     }
+    if (fonts) {
+      fonts.addEventListener("loadingdone", relay);
+    }
     screen.appendChild(ov);
     screen.classList.add(WAIT);
     fitLines(built);
     FX.boot.begin();                           // the overlay covers the page: the curtain goes, the entrance waits
+    screen.classList.remove(CASE);             // (the curtain's mark, with the curtain)
     t0 = window.performance.now();
     FX.jobs.add({
       owner: ov,
@@ -726,24 +805,29 @@
       FX.boot.release();
       return;
     }
-    /* A page laid out by another theme's sheet (a theme just switched to): wait for overseer.css, 50 ms at a time and 600 ms
-     * at most, so the screen is measured where Overseer puts it. The entrance waits with it (FX.boot.begin(); a switch has no
-     * curtain to lift): the sheet coming in redraws the page and asks for its entrance, which would otherwise play before the
-     * overlay is up, and none would be left for the hand-over. A theme change, reduce motion or the sheet failing (#82's rescue
-     * puts Nostromo's in its place) ends the wait at once (bootAbort, or the next look), and FX.boot.end() lets the entrance that
-     * waited play if it still may. */
+    /* The overlay goes up once the case is in, looked at every 50 ms and for 600 ms at most (then it plays with what is
+     * there): overseer.css (a theme just switched to finds the page laid out by the last theme's sheet, and would measure the
+     * screens where that one put them), the keys and the fonts (caseIn), and the collar (collarIn, asked for as soon as the
+     * sheet names it). Each look lays the page out first (bigScreen measures it), so the fonts the page needs are asked for
+     * by then; a page with no layout waits for none of it. Once the case is in the curtain may show it (#screen.ov-case-in:
+     * the dark console); until then a first open keeps the shared curtain, which hides the page while it is still being
+     * filled in. The entrance waits with it (FX.boot.hold(): it parks as under the overlay, and a curtain that is up stays):
+     * the sheet coming in redraws the page and asks for its entrance, which would otherwise play before the overlay is up,
+     * and none would be left for the hand-over. A theme change, reduce motion or the sheet failing (#82's rescue puts
+     * Nostromo's in its place) ends the wait at once (bootAbort, or the next look): the curtain goes, and FX.boot.end() lets
+     * the entrance that waited play if it still may. */
     var waited = 0;
     var timer = 0;
     var stopWait = function () {
       window.clearTimeout(timer);
       bootAbort = null;
+      screen.classList.remove(CASE);
       if (ROOT.getAttribute("data-theme") === THEME && (reducedMotion() || sheetLost())) {
         FX.boot.mark(THEME);                   // no opening, the flag set as at the start
       }
+      FX.boot.release();
       if (waited) {
         FX.boot.end();
-      } else {
-        FX.boot.release();
       }
     };
     var go = function () {
@@ -751,13 +835,22 @@
         stopWait();
         return;
       }
-      if (!styled() && bigScreen(screen).laidOut && waited < 600) {
+      var ready = !bigScreen(screen).laidOut;          // a page with no layout (a test's) draws nothing to wait for
+      if (!ready && styled()) {
+        ready = collarIn();
+        if (caseIn()) {
+          screen.classList.add(CASE);
+        } else {
+          ready = false;
+        }
+      }
+      if (!ready && waited < WAIT_MS) {
         if (!waited) {
-          FX.boot.begin();
+          FX.boot.hold();
           bootAbort = stopWait;
         }
-        waited += 50;
-        timer = window.setTimeout(go, 50);
+        waited += STEP_MS;
+        timer = window.setTimeout(go, STEP_MS);
         return;
       }
       bootAbort = null;

@@ -2809,8 +2809,9 @@ movement). On each of Overseer's header gauges that has a needle, outside `#main
 entrance that opens the dashboard; `app.js` sets it as that entrance starts and a 440 ms timer takes it off, never
 `animationend`; the rise fills `backwards` and names no end, so removing the mark leaves the needle at its reading). On
 `#screen` while Overseer's opening plays: `ov-wait` (#81: DATA HEALTH, and the knob group where the access panel reaches it,
-wait undrawn under the panel; `overseer.js` takes it off in the frame that adds the overlay's `is-leave`, or with the
-overlay). On a slot: `data-pending` (read by the engine, written by `app.js`; a running update whose size is not known yet is a pending bar
+wait undrawn under the panel, and the page on the main screen, the menu and `#main`, under the big screen; `overseer.js` takes
+it off in the frame that adds the overlay's `is-leave`, or with the overlay); and before it, while the curtain is up, `ov-case-in` (#81's review: the case is in, its colour keys drawn and no
+font loading, so the curtain may show it; `overseer.js` takes it off as the overlay takes the curtain away). On a slot: `data-pending` (read by the engine, written by `app.js`; a running update whose size is not known yet is a pending bar
 too, #58, so each theme draws its placeholder bar there and its arrival when the size comes, and nothing else of the update's
 block moves; in the update banner too, #114, where the bar belongs to no card and the engine names its owner `page`; Gates'
 and Night City's motion sheets hold that placeholder still under `.nm-uprog.is-warn`, while the download stalls), `data-fx-pend="num | text | bar | rail | chart"` (written by the engine for the themes' CSS), `.fx-land` (a bar, rail or chart whose data just arrived plays its fill from its own start, with
@@ -2866,10 +2867,13 @@ turn in place and the look's sheet moves it) and its cards' numbers fade in (#12
 or Space skips it. While a boot is due and the theme's script has not taken over, `html[data-fx-boot]` hides the dashboard
 (`.nm-content`) so it never flashes before the overlay (the curtain also lifts after 3.5 s whatever happens), and the entrance
 parks until the overlay starts to leave (`FX.boot.begin()`, `end()`), so it plays at the hand-over, as the overlay leaves.
-Overseer's curtain is its own (#81): its opening plays on the dashboard's case, so with `overseer.css` in (its `--ov-curtain`)
-the curtain shows that case dark, every screen covered and the LINK lamp out, the page and the readings undrawn and DATA
-HEALTH (and the knob group where the panel will reach it) waiting, and the opening's first frame adds only its panel; a page
-whose sheet failed (#82's rescue puts Nostromo's in its place) keeps the shared curtain, which hides the whole page.
+A script that holds its overlay back a moment parks it the same way with `FX.boot.hold()`, which leaves a curtain that is up
+where it is (#81's review: Overseer waits for its case). Overseer's curtain is its own (#81): its opening plays on the
+dashboard's case, so with `overseer.css` in (its `--ov-curtain`) and the case in (`#screen.ov-case-in`: until then the shared
+curtain holds, so the case is never shown while the page is still filling it in) the curtain shows that case dark, every
+screen covered and the LINK lamp out, the page and the readings undrawn and DATA HEALTH (and the knob group where the panel
+will reach it) waiting, nothing under the pointer, and the opening's first frame adds only its panel; a page whose sheet
+failed (#82's rescue puts Nostromo's in its place) keeps the shared curtain, which hides the whole page.
 Their words are the catalog's since #101 ("Languages", the looks' own words), with the same timings in every language:
 `nostromo` types its log in 135 steps at most, `night_city` decodes by share, not length. Once no opening is up, motion.js
 dispatches `mon:boot-done` on the document: in `end()`, right after it releases the parked entrance, and in `release()` when
@@ -2947,11 +2951,19 @@ the needle jumps to its reading.
 
 Its opening is the terminal hack (`OH`, `HACK` and `LOG` in `overseer.js`; `.ov-boot`, `.ov-b-*`, `.ov-h*`, `.ov-r*`, `.ov-c*`
 and `ovx-on`/`ovx-out` in the sheet), option B of #84 as Chris approved it on 2026-12-23. It plays on the dashboard's own case,
-measured on the page laid out under the curtain (the mockup grid when there is no layout), and draws no metal of its own: the
-dashboard's small screens are covered dark (`.ov-c-scr`, 3 px inside each element's box: the header's gauges, LINK, DATA AGE
-and, from the hand-over, the DATA HEALTH cells) and the LINK lamp's lens is out (`.ov-c-lens`); the covers are the overlay's,
-so they go with its fade and the instruments come on as the page enters. The big screen stands on the main screen's box
-(`.ov-b-big`), its glass drawn by the main screen's own rule in `overseer.css`, and powers on to a one-line head and a seeded
+measured on the page laid out under the curtain (the mockup grid when there is no layout), and draws no metal of its own. It
+goes up only once that case is in (#81's review: in the app the colour keys come with the themes list after the first state,
+the look's fonts with its sheet, and the access screen's collar was asked for only once the overlay was built, so each came
+in under a playing opening): `overseer.js` looks every 50 ms, 600 ms at most, until its sheet is in, the colour keys are
+drawn and no font is loading (`caseIn()`; the curtain then shows the case, `ov-case-in`) and the collar's picture is decoded
+(`collarIn()`), the entrance parked meanwhile (`FX.boot.hold()`); a page with no layout waits for none of it. The
+dashboard's small screens are covered dark (`.ov-c-scr`, 4 px inside each element's box, inside the 1 px each collar's
+picture laps onto its glass, which stays the collar's: the header's gauges, LINK, DATA AGE and, from the hand-over, the DATA
+HEALTH cells) and the LINK lamp's lens is out (`.ov-c-lens`); the covers are the overlay's, so they go with its fade and the
+instruments come on as the page enters, and a font that comes in while they are up places them again from the page as it is
+then (`document.fonts`' `loadingdone`). The big screen stands on the main screen's box (`.ov-b-big`, drawn from 1 px inside
+its padding box, `clip-path`, so the main collar's lap stays the dashboard's own), its glass drawn by the main screen's own
+rule in `overseer.css`, and powers on to a one-line head and a seeded
 dump: three columns from `C1A0`, `7E40` and `3B10` (+0x10 a row), 16 characters of junk a row from 30 symbols (no letter, no
 digit, no `|`), 20 rows where the big screen is 550 px tall or more and 12 below, and eleven words in their slots, each with a
 space either side. The access panel (`.ov-b-band`) stands in DATA HEALTH's box (`#health`; in a window with no DATA HEALTH,
@@ -2959,7 +2971,10 @@ space either side. The access panel (`.ov-b-band`) stands in DATA HEALTH's box (
 (`.nm-lbl.ov-b-ask`), a 360 x 58 small screen in a collar of the case's (the frame's `access` part, `--os-access`) and TRIES
 printed above four of the case's lamps (`.os-lamp`), whose lenses light in `ok` whatever the link says (the one exception to
 the lamp-colour rule: they count tries). While it plays `#screen` carries `ov-wait`, under which the sheet keeps DATA HEALTH
-undrawn, and the knob group (`.nm-phos`) too in a page narrower than 1175 px, where the panel reaches it. The head types from
+undrawn, and the knob group (`.nm-phos`) too in a page narrower than 1175 px, where the panel reaches it. The page on the main
+screen (the menu and `#main`) waits undrawn too, as under the curtain: where the screen cuts it at its edge it lies on the 1 px
+the collar laps onto the glass, which the big screen leaves to the case, and it changed there as the readings came in (#81's
+review). The head types from
 200 ms at 3.5 ms a step (faster when a language's head would not end by 900 ms); guesses at 900, 1200 and 1500 ms, each picked
 with a thin box in `text`; a miss logs one line (`page.overseer.boot.miss`: the word, DENIED and its letters in place, worked
 out by `inPlace()`) and puts out the rightmost lit lamp; the code's line (`hit`, CODE ACCEPTED) takes the input line's place.
@@ -2970,21 +2985,21 @@ its one cursor never blinks. The words are the nine `page.overseer.boot.*` keys,
 that breaks the puzzle's rules (`listFits`) gives way to English's, read through `USAGE_MONITOR_WORDS.english` and marked
 `lang="en"`. Where the app's window makes the big screen shorter than the guide's smallest, its lines close up once, before
 anything shows, until every row fits, but never past the type's own block (the pick's box): a screen too short for the 16 px
-type's lines takes the 12 px type first (`.is-small`), as a window 900 px wide or less does. On a switch to Overseer the hack
-waits for `overseer.css` (up to 600 ms) to measure the screens, and the entrance waits with it (`FX.boot.begin()`), so it
-plays under the hand-over. A click, Esc, Enter or Space skips to the hand-over; a resize, a theme change, reduce motion or the
-failsafe takes it all away at once (the covers and the panel were measured in the old layout). It never plays once #82's
-rescue has put Nostromo's sheet in `overseer.css`'s place (`sheetLost()`: the theme's link names another sheet): the flag is
-set and the page shows, as under reduced motion. `tests/fixtures/page_words_english_boots_b.json` holds its English (its words
-are new, so the boots record of #101 cannot), made once by `tests/page_words.js --record-boots-b` from the code that built
-option B; it took the place of the first build's record, which retired with that build's words.
-`tests/browser/opening_probe.js` (Playwright for node, `NODE_PATH` as for the other probes, not part of pytest; `--port`,
-`--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--out`, `CHROMIUM_PATH`) plays it on the page's own clock, which the
-tests and the frame captures do not: a first open with the themes list, every font and the collar each answered 250 ms late, one
-with nothing held back, and a switch from Nostromo on Settings. It fails an overlay that goes in before the keys are drawn,
-while a font loads or before the collar has come; a curtain that shows the case before it is in; a pixel of the case (outside
-the screens' glass and the lamps' lenses) that changes in a frame Chromium paints from the overlay's first to 2.10 s; and a
-cover, the big screen or the panel more than 0.5 px off its place at 2.10 s.
+type's lines takes the 12 px type first (`.is-small`), as a window 900 px wide or less does. On a switch to Overseer the same
+wait holds the hack for `overseer.css` (the screens measured where Overseer puts them) and the look's fonts, and the entrance
+waits with it, so it plays under the hand-over. A click, Esc, Enter or Space skips to the hand-over; a resize, a theme
+change, reduce motion or the failsafe takes it all away at once (the covers and the panel were measured in the old layout).
+It never plays once #82's rescue has put Nostromo's sheet in `overseer.css`'s place (`sheetLost()`: the theme's link names
+another sheet): the flag is set and the page shows, as under reduced motion. `tests/fixtures/page_words_english_boots_b.json`
+holds its English (its words are new, so the boots record of #101 cannot), made once by `tests/page_words.js
+--record-boots-b` from the code that built option B; it took the place of the first build's record, which retired with that
+build's words. `tests/browser/opening_probe.js` (Playwright for node, `NODE_PATH` as for the other probes, not part of
+pytest; `--port`, `--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--out`, `CHROMIUM_PATH`) plays it on the
+page's own clock, which the tests and the frame captures do not: a first open with the themes list, every font and the
+collar each answered 250 ms late, one with nothing held back, and a switch from Nostromo on Settings. It fails an overlay that
+goes in before the keys are drawn, while a font loads or before the collar has come; a curtain that shows the case before
+it is in; a pixel of the case (outside the screens' glass and the lamps' lenses) that changes in a frame Chromium paints
+from the overlay's first to 2.10 s; and a cover, the big screen or the panel more than 0.5 px off its place at 2.10 s.
 
 In every theme a heat map comes in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms, from
 `--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo, Night City and Starbase and on the decelerate curve with a

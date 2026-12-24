@@ -24,9 +24,9 @@
      opening    the terminal hack (the guide's 7.1; the numbers are OH's in overseer.js), on the dashboard's own case: the big
                 screen in the main screen's place and the access panel in DATA HEALTH's, the screens and the lamps' lit lenses
                 fading on over 200 ms; at the hand-over the panel gives DATA HEALTH back in one step and the overlay fades out
-                over 300 ms. Before it, the curtain is the same dark console. Its keyframes animate opacity alone; the print
-                changes text, not a property. Its screens' texture is overseer.css's, as every screen's is; its print, its
-                collar and its lamps are the case's.
+                over 300 ms. Before it, once the case is in, the curtain is the same dark console. Its keyframes animate
+                opacity alone; the print changes text, not a property. Its screens' texture is overseer.css's, as every
+                screen's is; its print, its collar and its lamps are the case's.
    Reduced motion stops all of it: overseer.css and motion.css end with the rule that takes every animation and transition away.
    Colours come only from the theme's tokens: the variant's roles (--text, --text-bright, --text-dim, --border-dim ...) and the
    case's greys that overseer.css sets from overseer.json's extras.chrome (--ov-bezel, --ov-led-off), and the frame's hollow
@@ -112,6 +112,9 @@ html[data-theme="overseer"] .ov-b-scr { position: absolute; inset: 0; animation:
    from, which goes in one step at the hand-over, under the opaque screen */
 html[data-theme="overseer"] .ov-b-big > .ov-b-scr { border-radius: 14px; }
 html[data-theme="overseer"] .ov-b-off { position: absolute; inset: 0; border-radius: 14px; background: var(--ov-bezel); }
+/* drawn from 1 px inside the padding box: that px, where the main collar's picture laps onto the glass, stays the dashboard's
+   own (its glass and the collar's lip), as at rest, so the hand-over does not change it */
+html[data-theme="overseer"] .ov-b-big { clip-path: inset(4px round 13px); }
 /* the big screen's text: Azeret Mono 500 on one fixed grid of lines, 16 px on 24 px lines inset 14 and 18 px; 12 px on 17 px lines
    inset 10 and 12 px in a window 900 px wide or less, and on a screen too short for the big type's lines (.is-small, overseer.js's
    fitLines). Stored in capitals, so never cased here; nothing wraps, nothing reflows. */
@@ -169,11 +172,12 @@ html[data-theme="overseer"] .ov-b-lamp { margin: 0; }
 html[data-theme="overseer"] .ov-b-lamp::before { content: ""; position: absolute; inset: 7.5px; border: 1px solid var(--ov-bezel); border-radius: 50%; background: var(--ov-led-off); }
 html[data-theme="overseer"] .ov-b-lamp::after { animation: ovx-on var(--ov-on) ease-out both; }
 html[data-theme="overseer"] .ov-b-lamp.gone::after { visibility: hidden; }
-/* the dashboard's instruments while it plays: a cover (bezel) on each small screen's screen and an out lens (led_off, the bezel's
-   edge) on the LINK lamp's; the DATA HEALTH cells' covers show from the hand-over, when the cells are back. They go with the
-   overlay's fade, so the screens and the lamp come on as the page enters */
+/* the dashboard's instruments while it plays: a cover (bezel) on each small screen's glass, inside the 1 px its collar laps onto
+   it (overseer.js places it 4 px into the element's box: its corners 5 px, the glass's 6 less that px), and an out lens
+   (led_off, the bezel's edge) on the LINK lamp's; the DATA HEALTH cells' covers show from the hand-over, when the cells are
+   back. They go with the overlay's fade, so the screens and the lamp come on as the page enters */
 html[data-theme="overseer"] .ov-c { position: absolute; display: block; pointer-events: none; }
-html[data-theme="overseer"] .ov-c-scr { border-radius: 6px; background: var(--ov-bezel); }
+html[data-theme="overseer"] .ov-c-scr { border-radius: 5px; background: var(--ov-bezel); }
 html[data-theme="overseer"] .ov-c-lens { border: 1px solid var(--ov-bezel); border-radius: 50%; background: var(--ov-led-off); }
 html[data-theme="overseer"] .ov-boot:not(.is-leave) .ov-c-late { visibility: hidden; }
 /* the hand-over, in one step as the overlay starts to fade: the access panel goes, in the frame DATA HEALTH comes back in its place
@@ -186,14 +190,22 @@ html[data-theme="overseer"] #screen.ov-wait .nm-health { visibility: hidden; }
 @media (max-width: 1174.98px) {
   html[data-theme="overseer"] #screen.ov-wait .nm-phos { visibility: hidden; }
 }
+/* and the page on the main screen (the menu and #main), until the hand-over, as under the curtain: where the screen cuts it at
+   its edge (a card at its foot, the menu's rule), the page lies on the 1 px the collar laps onto the glass, which the big screen
+   leaves to the case, and it changed there as the readings came in (#81's review, tests/browser/opening_probe.js). It comes on
+   with its entrance */
+html[data-theme="overseer"] #screen.ov-wait :is(.nm-menu, .nm-main) { visibility: hidden; }
 /* the curtain, until overseer.js takes over (motion.css's hides the whole page): this look's is the same dark console in CSS alone,
-   so the opening's first frame adds only the access panel. The case's parts in place; the page, the readings and DATA HEALTH not
-   drawn, nor the knob group where the panel will reach it; every screen dark (bezel) and the lamp's lens out (led_off). Only
-   with overseer.css in (its --ov-curtain): a page whose sheet failed (#82's rescue) keeps the shared curtain */
-html[data-theme="overseer"][data-fx-boot="overseer"] .nm-content { visibility: var(--ov-curtain, hidden); }
+   so the opening's first frame adds only the access panel. It shows once the case is in (#screen.ov-case-in, overseer.js: the
+   colour keys and the fonts; until then motion.css's curtain holds, so the case is never seen while the page fills it in). The
+   case's parts in place; the page, the readings and DATA HEALTH not drawn, nor the knob group where the panel will reach it;
+   every screen dark (bezel) and the lamp's lens out (led_off, whole: the guard's half-lit lamp, #130, is a reading); nothing
+   under the pointer. Only with overseer.css in (its --ov-curtain): a page whose sheet failed (#82's rescue) keeps the shared
+   curtain */
+html[data-theme="overseer"][data-fx-boot="overseer"] #screen.ov-case-in .nm-content { visibility: var(--ov-curtain, hidden); pointer-events: none; }
 html[data-theme="overseer"][data-fx-boot="overseer"] :is(.nm-menu, .nm-main, .nm-health, .nm-gauge > svg, #uplink-text) { visibility: hidden; }
 html[data-theme="overseer"][data-fx-boot="overseer"] :is(.nm-app, .nm-gauge, .nm-uplink, #data-age) { background: var(--ov-bezel) padding-box; color: transparent; }
-html[data-theme="overseer"][data-fx-boot="overseer"] .nm-uplink .nm-alive::after { border: 1px solid var(--ov-bezel); background: var(--ov-led-off); }
+html[data-theme="overseer"][data-fx-boot="overseer"] .nm-uplink .nm-alive::after { border: 1px solid var(--ov-bezel); background: var(--ov-led-off); opacity: 1; }
 @media (max-width: 1174.98px) {
   html[data-theme="overseer"][data-fx-boot="overseer"] .nm-phos { visibility: hidden; }
 }
@@ -206,7 +218,7 @@ html[data-theme="overseer"] .ov-h.is-small { --hf: 12px; --hl: 17px; inset: 10px
 }
 /* Windows contrast themes: the case's pictures go (overseer.css), the access screen's collar with them, and the print loses its
    wear; a lamp's two states stay apart, the lit lens a CanvasText disc and the out lens a Canvas disc with a CanvasText edge;
-   a cover is Canvas */
+   a cover is Canvas, and so is DATA AGE in the curtain, its reading not drawn (the theme's colours would make it CanvasText) */
 @media (forced-colors: active) {
   html[data-theme="overseer"] .ov-b-lamp::before,
   html[data-theme="overseer"] .ov-b-lamp::after { forced-color-adjust: none; border-color: CanvasText; }
@@ -214,6 +226,7 @@ html[data-theme="overseer"] .ov-h.is-small { --hf: 12px; --hl: 17px; inset: 10px
   html[data-theme="overseer"] .ov-b-lamp::after { background: CanvasText; }
   html[data-theme="overseer"] .ov-b-log::after { content: none; }
   html[data-theme="overseer"] .ov-c-scr { forced-color-adjust: none; background: Canvas; }
+  html[data-theme="overseer"][data-fx-boot="overseer"] #data-age { forced-color-adjust: none; background: Canvas padding-box; color: transparent; }
 }
 @keyframes ovx-on { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ovx-out { from { opacity: 1; } to { opacity: 0; } }

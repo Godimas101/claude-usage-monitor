@@ -1109,13 +1109,15 @@ def inherited(sheet: css_cascade.Sheet, path: list[css_cascade.Node], prop: str)
     return None
 
 
-def ov_dashboard(*parts: str, fx_boot: bool = False, waiting: bool = False) -> list[css_cascade.Node]:
+def ov_dashboard(*parts: str | css_cascade.Node, fx_boot: bool = False, waiting: bool = False, case_in: bool = True) -> list[css_cascade.Node]:
     """A path into the dashboard's case under the opening (index.html and app.js's Overseer header): <html> (data-fx-boot while
-    the curtain is up), #screen (.ov-wait while the opening plays) and .nm-content, then parts."""
+    the curtain is up), #screen (.ov-wait while the opening plays; .ov-case-in once the case is in under the curtain, which
+    overseer.js sets only then: case_in, while the curtain is up) and .nm-content, then parts (a short form, or a Node)."""
     node = css_cascade.node
     attrs = {"data-theme": "overseer", "data-variant": "pip", **({"data-fx-boot": "overseer"} if fx_boot else {})}
-    return [css_cascade.Node("html", attrs=attrs), node("body"),
-            node("div#screen.nm-screen.ov-wait" if waiting else "div#screen.nm-screen"), node("div.nm-content")] + [node(p) for p in parts]
+    screen = "div#screen.nm-screen" + (".ov-wait" if waiting else "") + (".ov-case-in" if fx_boot and case_in else "")
+    return [css_cascade.Node("html", attrs=attrs), node("body"), node(screen), node("div.nm-content")] + \
+        [p if isinstance(p, css_cascade.Node) else node(p) for p in parts]
 
 
 def test_the_overseer_hack_wears_the_guides_colours_in_every_colour() -> None:
@@ -1185,7 +1187,8 @@ def test_the_overseer_hacks_screens_are_laid_out_as_the_guide_draws_them() -> No
     builds it. The overlay covers the window (inset 0) and draws no metal (no corners, no background, no shadow). A screen's box
     is its rim's outer box, a clear 3 px rim with 9 px corners, as the case's screens are, and the screen fills its padding box:
     the big one with the main screen's 14 px corners (overseer.js places its rim on the main screen's box: the node tests hold
-    the place), over a dark of its own; the small one with 6 px corners. The big screen's text is Azeret Mono 500, tracked
+    the place), over a dark of its own, both drawn from 1 px inside the padding box (the main collar's lap stays the case's);
+    the small one with 6 px corners; a cover's corners 5 px. The big screen's text is Azeret Mono 500, tracked
     .02em, never cased, nothing wrapping: 16 px on 24 px lines inset 14 and 18 px; 12 px on 17 px lines inset 10 and 12 px in a
     window 900 px wide or less and on a screen too short for the big type (.is-small); the head and every row one line high; the
     head's rule takes the rest of the line, its line 1 px, its end tick 3 x 7 px; the three columns spread at least 3ch apart,
@@ -1213,6 +1216,12 @@ def test_the_overseer_hacks_screens_are_laid_out_as_the_guide_draws_them() -> No
     assert own(wide, "big screen", "position", "inset", "border-radius") == ("absolute", "0", "14px")
     assert own(wide, "big dark", "position", "inset", "border-radius") == ("absolute", "0", "14px")
     assert own(wide, "small screen", "position", "inset", "border-radius") == ("absolute", "0", "6px")
+    # the big screen and its dark drawn from the px inside the padding box where the main collar laps onto the glass (#81's
+    # review: that px stays the dashboard's own, so the hand-over does not cross-fade it), round the glass's 14 px corners; a
+    # cover stands as far in (overseer.js: 4 px into its screen's box), round the small glass's 6 px corners
+    assert own(wide, "big rim", "clip-path") == ("inset(4px round 13px)",)
+    assert own(wide, "cover", "position", "border-radius") == ("absolute", "5px")
+    assert own(wide, "lens cover", "border-radius") == ("50%",)
     big, little = ("500 16px/24px", "14px 18px", "24px"), ("500 12px/17px", "10px 12px", "17px")
     for size, small, want in (((1184, 741), False, big), ((901, 741), False, big), ((900, 741), False, little),
                               ((704, 441), False, little), ((1184, 741), True, little)):
@@ -1296,12 +1305,17 @@ def test_the_overseer_opening_draws_no_metal_and_moves_nothing_on_it() -> None:
 def test_the_overseer_curtain_is_the_dark_console_and_a_failed_sheet_keeps_the_shared_one() -> None:
     """#81 (round 3's A, Chris 2026-12-23: the curtain before the opening is the same dark console in CSS): while the opening is
     due and overseer.js has not taken over (html[data-fx-boot="overseer"]), the page shows its case, not motion.css's empty
-    window: the case's parts in place (the header, the main screen's collar, the knob and the keys), the page and the readings
-    not drawn (the tab row, the page, the gauges' faces, LINK's words), DATA HEALTH waiting for the access panel, every screen
-    dark (bezel, its words clear) and the LINK lamp's lens out (led_off, a bezel edge): so the opening's first frame adds only
-    the panel. Where the panel will reach the knob group (a page narrower than 1175 px), the knob group waits too. Only with
-    overseer.css in: its --ov-curtain lets the case show, and a page whose sheet failed (#82's rescue puts Nostromo's sheet in
-    its place) keeps the shared curtain, which hides the whole page. Without the boot due, none of it holds."""
+    window, once the case is in (#screen.ov-case-in: overseer.js sets it when the colour keys and the fonts are; before that,
+    #81's review saw the case shown while the page filled it in, its print, its gauges and its keys coming in one by one, so
+    until then the shared curtain holds and hides the page): the case's parts in place (the header, the main screen's collar,
+    the knob and the keys), the page and the readings not drawn (the tab row, the page, the gauges' faces, LINK's words), DATA
+    HEALTH waiting for the access panel, every screen dark (bezel, its words clear) and the LINK lamp's lens out (led_off, a
+    bezel edge, whole even while the usage guard holds, whose half-lit lamp is a reading, #130), nothing under the pointer
+    (a click on REFRESH or a colour key did its work under the curtain): so the opening's first frame adds only the panel.
+    Where the panel will reach the knob group (a page narrower than 1175 px), the knob group waits too. In a Windows contrast
+    theme DATA AGE's reading is not drawn either (its words would turn CanvasText). Only with overseer.css in: its
+    --ov-curtain lets the case show, and a page whose sheet failed (#82's rescue puts Nostromo's sheet in its place) keeps the
+    shared curtain, which hides the whole page. Without the boot due, none of it holds."""
     tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
     chrome = OVERSEER_THEME.extras["chrome"]
     full = css_cascade.Sheet(overseer_page_css(), tokens, 1184, 741)
@@ -1309,7 +1323,18 @@ def test_the_overseer_curtain_is_the_dark_console_and_a_failed_sheet_keeps_the_s
     for due in (True, False):
         content = ov_dashboard(fx_boot=due)
         assert full.value(content, "visibility") == ("visible" if due else None), due
+        assert full.value(content, "pointer-events") == ("none" if due else None), due
         assert lost.value(content, "visibility") == ("hidden" if due else None), due     # the shared curtain: the whole page
+    assert full.value(ov_dashboard(fx_boot=True, case_in=False), "visibility") == "hidden"   # the case not in yet: hidden
+    held = css_cascade.Node("span", classes=("nm-uplink",), attrs={"data-held": "", "data-status": "live"})
+    for due in (True, False):
+        lens = ov_dashboard("header.nm-bar", "div.nm-bar-r", held, "i.nm-alive", fx_boot=due)
+        assert full.value(lens, "opacity", "::after") == ("1" if due else ".5"), due       # whole in the curtain, #130's half at rest
+    forced = css_cascade.Sheet(overseer_page_css(), tokens, 1184, 741, features={"forced-colors": "active"})
+    for due in (True, False):
+        age = ov_dashboard("header.nm-bar", "div.nm-bar-r", "span#data-age", fx_boot=due)
+        got = tuple(forced.value(age, prop) for prop in ("forced-color-adjust", "color", "background"))
+        assert (got == ("none", "transparent", "Canvas padding-box")) is due, (due, got)
         for hidden in (["div.nm-app", "nav.nm-nav", "ol.nm-menu"], ["div.nm-app", "main.nm-main"], ["div.nm-app", "nav.nm-nav", "div.nm-health"],
                        ["header.nm-bar", "div.nm-gap", "span", "b.nm-gauge", "svg"],
                        ["header.nm-bar", "div.nm-bar-r", "span.nm-uplink", "span#uplink-text"]):
@@ -1368,6 +1393,31 @@ def test_the_knob_group_waits_under_the_access_panel_wherever_the_panel_reaches_
             assert health == "hidden", (width, due, waiting, health)
         assert here.value(ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-phos"), "visibility") is None, width
         assert here.value(ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-health"), "visibility") is None, width
+
+
+def test_the_page_on_the_main_screen_waits_while_the_opening_plays() -> None:
+    """#81's review (tests/browser/opening_probe.js): the big screen stands 4 px into the main screen's box, so the 1 px the
+    collar laps onto the glass is the case's. The page reaches that px where the screen cuts it (a card at the screen's foot at
+    1100 x 700, the menu's rule at its sides), and it changed there while the opening played, as the readings came in. So while
+    the opening plays (#screen.ov-wait) the menu and #main wait undrawn, as under the curtain, and come on at the hand-over,
+    when ov-wait comes off with the entrance
+    (test_data_health_waits_under_the_access_panel_until_the_hand_over_however_the_opening_ends). The rest of the case stays
+    drawn: the main screen itself, the header's instruments and the knob group where the panel does not reach it. Out of the
+    opening nothing of the page waits."""
+    tokens = themes.css_variables(OVERSEER_THEME, OVERSEER_THEME.variant("pip"))
+    css = overseer_page_css()
+    menu = ("div.nm-app", "nav.nm-nav", "ol#menu.nm-menu")
+    page = ("div.nm-app", "main#main.nm-main")
+    for width in (704, 1100, KNOB_REACH, 1184, 1440):
+        sheet = css_cascade.Sheet(css, tokens, width, 741)
+        for parts in (menu, page):
+            assert sheet.value(ov_dashboard(*parts, waiting=True), "visibility") == "hidden", (width, parts)
+            assert sheet.value(ov_dashboard(*parts, fx_boot=True), "visibility") == "hidden", (width, parts)
+            assert sheet.value(ov_dashboard(*parts), "visibility") is None, (width, parts)
+        for parts in (("div.nm-app",), ("header.nm-bar", "div.nm-bar-r", "span#uplink.nm-uplink")):
+            assert sheet.value(ov_dashboard(*parts, waiting=True), "visibility") is None, (width, parts)
+        keys = sheet.value(ov_dashboard("div.nm-app", "nav.nm-nav", "div.nm-phos", waiting=True), "visibility")
+        assert keys == ("hidden" if width < KNOB_REACH else None), (width, keys)
 
 
 def test_the_overseer_hand_over_gives_data_health_back_in_one_step() -> None:
@@ -1668,19 +1718,21 @@ def test_the_opening_stands_in_the_dashboards_own_places_as_measured_under_the_c
 @ui_only
 def test_the_opening_covers_the_dashboards_small_screens_and_puts_its_lamp_out(engine: dict[str, Any]) -> None:
     """#81 (round 3's A): while the opening plays, the dashboard's instruments are dark. On a page laid out under the curtain the
-    overlay covers each small screen the page shows, 3 px inside the element's box (the screen inside its 3 px rim): the
-    header's three gauges, LINK and DATA AGE, and the four DATA HEALTH cells, whose covers show from the hand-over
-    (ov-c-late: the panel stands there until then); and it puts the LINK lamp out, a 9 px lens 7.5 px inside its 24 px ring.
-    Every cover is the overlay's own child, so it goes with the overlay's fade and the screens and the lamp come on as the page
-    enters. A screen the page does not show (the gauges and DATA HEALTH in a page 1000 px wide or less) gets none."""
+    overlay covers each small screen the page shows, 4 px inside the element's box (inside its 3 px rim and the 1 px its
+    collar's picture laps onto the glass, which stays the collar's: #81's review saw the covers hide it, so a ring of every
+    covered collar changed as the opening began and cross-faded back at the hand-over): the header's three gauges, LINK and
+    DATA AGE, and the four DATA HEALTH cells, whose covers show from the hand-over (ov-c-late: the panel stands there until
+    then); and it puts the LINK lamp out, a 9 px lens 7.5 px inside its 24 px ring. Every cover is the overlay's own child, so
+    it goes with the overlay's fade and the screens and the lamp come on as the page enters. A screen the page does not show
+    (the gauges and DATA HEALTH in a page 1000 px wide or less) gets none."""
     placed = engine["overseerBoot"]["placed"]
-    gauge, cell = ["60.00px", "48.00px"], ["106.75px", "22.00px"]
+    gauge, cell = ["58.00px", "46.00px"], ["104.75px", "20.00px"]
     assert placed["1184x741"]["covers"] == [
-        ["ov-c ov-c-scr", "363.45px", "11.00px", *gauge], ["ov-c ov-c-scr", "447.45px", "11.00px", *gauge],
-        ["ov-c ov-c-scr", "531.45px", "11.00px", *gauge], ["ov-c ov-c-scr", "784.38px", "29.00px", "128.00px", "26.00px"],
-        ["ov-c ov-c-scr", "992.00px", "29.00px", "60.00px", "26.00px"],
-        ["ov-c ov-c-scr ov-c-late", "145.00px", "695.55px", *cell], ["ov-c ov-c-scr ov-c-late", "265.75px", "695.55px", *cell],
-        ["ov-c ov-c-scr ov-c-late", "386.50px", "695.55px", *cell], ["ov-c ov-c-scr ov-c-late", "507.25px", "695.55px", *cell],
+        ["ov-c ov-c-scr", "364.45px", "12.00px", *gauge], ["ov-c ov-c-scr", "448.45px", "12.00px", *gauge],
+        ["ov-c ov-c-scr", "532.45px", "12.00px", *gauge], ["ov-c ov-c-scr", "785.38px", "30.00px", "126.00px", "24.00px"],
+        ["ov-c ov-c-scr", "993.00px", "30.00px", "58.00px", "24.00px"],
+        ["ov-c ov-c-scr ov-c-late", "146.00px", "696.55px", *cell], ["ov-c ov-c-scr ov-c-late", "266.75px", "696.55px", *cell],
+        ["ov-c ov-c-scr ov-c-late", "387.50px", "696.55px", *cell], ["ov-c ov-c-scr ov-c-late", "508.25px", "696.55px", *cell],
         ["ov-c ov-c-lens", "765.38px", "37.50px", "9.00px", "9.00px"]], placed["1184x741"]["covers"]
     assert placed["1184x741 at 6,4"]["covers"] == placed["1184x741"]["covers"]            # in #screen's own coordinates
     for size in ("1000x741", "704x441"):
@@ -1693,7 +1745,7 @@ def test_the_opening_covers_the_dashboards_small_screens_and_puts_its_lamp_out(e
 @ui_only
 def test_a_theme_switched_to_overseer_keeps_the_entrance_for_the_hand_over_while_its_sheet_comes(engine: dict[str, Any]) -> None:
     """#81's review: a switch to Overseer finds the page laid out by the last theme's sheet, so the hack waits for overseer.css
-    (50 ms at a time, 600 at most) to measure the screens where Overseer puts them. The entrance waits with it (FX.boot.begin()
+    (50 ms at a time, 600 at most) to measure the screens where Overseer puts them. The entrance waits with it (FX.boot.hold()
     before the wait): when the sheet comes in, app.js redraws the page and asks for its entrance, which once played at once,
     before the overlay was up, and none was left for the hand-over. Here the sheet comes at 120 ms and the entrance is asked
     for then: it parks, the overlay goes up at the next look, and the entrance plays under the fade at the hand-over, 2150 ms
@@ -1718,6 +1770,55 @@ def test_the_overseer_failsafe_takes_the_overlay_away_when_the_hand_over_never_c
     f = engine["overseerBoot"]["failsafe"]
     assert f["before"]["up"] and not f["before"]["leaving"] and f["before"]["active"] is True and not f["before"]["run"]
     assert not f["after"]["up"] and f["after"]["flag"] == "1" and f["after"]["active"] is False and f["after"]["run"]
+
+
+@ui_only
+def test_the_overseer_opening_goes_up_only_once_its_case_is_in(engine: dict[str, Any]) -> None:
+    """#81's review (B1, B2, G1 and F2: the opening went up before its case was finished, so the metal changed under it). On
+    a first open overseer.js comes with the first state, and so does the themes list: the colour keys, with the knob's turn to
+    the chosen one and its lit tick, came in 17 to 35 ms after the overlay. On a switch the look's fonts (font-display: block)
+    came in after the covers were placed and moved LINK, its lamp and the gauges 3 to 5 px from under them. And the access
+    screen's collar, the one part of the case no rule names before the overlay, was asked for only then and showed a bare hole
+    first. So the overlay goes up once the case is in, looked at every 50 ms: the keys drawn and no font loading (caseIn), and
+    the collar's picture decoded (collarIn: asked for once, as soon as the sheet names it). Until the case is in the shared
+    curtain holds (no ov-case-in), so the page is never shown while it is being filled in; from then the curtain is the dark
+    console; the overlay takes the mark away with the curtain. The entrance asked for while it waits parks (FX.boot.hold():
+    the curtain stays up) and plays under the hand-over. Here the keys come at 80 ms, the fonts at 150 and the collar at 220,
+    and the overlay goes up at the next look. 600 ms at most: keys that never come (the themes list failed) leave it to go up on
+    what is there, the case never shown dark first (the small page's frames are 16 ms, so its twelve looks of 50 ms end by
+    800); a picture that does not decode holds nothing."""
+    w = engine["overseerBoot"]["caseWait"]
+    assert w["pictures"] == ["/static/themes/overseer/parts/access.webp"] and w["asks"] == 1
+    start, asked, keys, fonts, up = w["start"], w["asked"], w["keys"], w["fonts"], w["up"]
+    assert not start["up"] and start["curtain"] == "overseer" and start["active"] is True and not start["caseIn"]
+    assert not asked["up"] and not asked["run"] and asked["active"] is True and asked["curtain"] == "overseer"
+    assert not keys["up"] and not keys["caseIn"] and keys["curtain"] == "overseer"          # the keys in, a font loading
+    assert not fonts["up"] and fonts["caseIn"] and fonts["curtain"] == "overseer"           # the case in, the collar not
+    assert 220 < w["upAt"] <= 290, w["upAt"]
+    assert up["up"] and up["curtain"] is None and not up["caseIn"] and up["waiting"] and up["active"] is True and not up["run"]
+    h = w["handover"]
+    assert h["leaving"] and h["run"] and h["flag"] == "1" and h["active"] is False
+    capped = w["capped"]
+    assert not capped["before"]["up"] and capped["before"]["curtain"] == "overseer" and not capped["before"]["caseIn"]
+    assert 600 <= capped["upAt"] <= 800 and capped["up"]["up"] and capped["up"]["curtain"] is None and not capped["up"]["caseIn"]
+    assert w["failed"]["upAt"] is not None and w["failed"]["upAt"] <= 80, w["failed"]
+
+
+@ui_only
+def test_the_covers_follow_a_font_that_comes_in_while_the_opening_plays(engine: dict[str, Any]) -> None:
+    """#81's review (B2): a font that comes in after the covers were placed (past the wait's 600 ms, or one the page asks for
+    late) moves what is under them; here LINK and its lamp move 5 px to the right and a gauge 2.9 px. While the overlay is up it
+    listens to the page's font set (loadingdone) and places its covers again from the page as it is then, each made anew (as
+    many as before, all the overlay's own), the big screen and the panel with them; a move nobody tells it of leaves them where
+    they were. It stops listening when it goes."""
+    f = engine["overseerBoot"]["follow"]
+    assert f["listening"] == 1 and f["unheard"] == f["before"]
+    before, after = f["before"], f["after"]
+    moved = {0: "367.35px", 3: "790.38px", 9: "770.38px"}                 # the first gauge, LINK and its lamp's lens, moved
+    assert len(after) == len(before) == f["every"] == 10
+    for i, (was, now) in enumerate(zip(before, after)):
+        assert now == ([was[0], moved[i], *was[2:]] if i in moved else was), (i, was, now)
+    assert f["gone"] == {"up": False, "listening": 0}
 
 
 @ui_only
@@ -2761,6 +2862,11 @@ const fill = (text, values) => String(text).replace(/\{(\w+)\}/g, (m, k) => (val
 // the theme was just switched to (no curtain: that is a first load's). opts.unstyled: overseer.css is not in yet (no --ov-frame on
 // the root) until the scenario sets w.styled. opts.sheet: the theme link's href (#theme-css), as the server writes it
 // ("/static/themes/overseer.css") or #82's rescue leaves it when the sheet failed ("/static/themes/nostromo.css"); none by default.
+// What the opening waits for besides the sheet (#81's review), each absent unless asked for: opts.keys, the colour keys' row
+// (#variants) with that many keys, more added by w.addKeys(n); opts.fonts, the page's font set (document.fonts) in that status,
+// w.fontsIn() its loads done (its loadingdone heard); opts.collar, the access screen's collar named by the sheet (--os-access) and
+// an Image to decode it, w.collarIn(true) decoded, w.collarIn(false) failed (w.pictures: each picture asked for).
+const ACCESS = 'url("/static/themes/overseer/parts/access.webp")';
 function overseerWorld(opts) {
   opts = opts || {};
   const w = world(Object.assign({ theme: "overseer", screen: true }, opts));
@@ -2779,7 +2885,9 @@ function overseerWorld(opts) {
   const small = (box) => box.classList.contains("is-small") || size[0] <= 900;
   const computed = w.sandbox.getComputedStyle;
   w.sandbox.getComputedStyle = (el) => {
-    if (el === w.root) { return { getPropertyValue: (k) => (k === "--ov-frame" && w.styled ? "set" : "") }; }
+    if (el === w.root) {
+      return { getPropertyValue: (k) => (k === "--ov-frame" && w.styled ? "set" : k === "--os-access" && opts.collar && w.styled ? ACCESS : "") };
+    }
     if (opts.layout && el.classList && el.classList.contains("ov-h")) {
       return { fontSize: small(el) ? "12px" : "16px", lineHeight: el.style.vars["--hl"] || (small(el) ? "17px" : "24px") };
     }
@@ -2791,6 +2899,29 @@ function overseerWorld(opts) {
     ids["theme-css"] = new El("link");
     ids["theme-css"].setAttribute("href", opts.sheet);
     w.sheetLink = ids["theme-css"];
+  }
+  if (opts.keys !== undefined) {
+    ids.variants = new El("div");
+    w.addKeys = (n) => { for (let k = 0; k < n; k++) { ids.variants.appendChild(new El("button")); } };
+    w.addKeys(opts.keys);
+  }
+  if (opts.fonts) {
+    const heard = {};
+    w.fonts = { status: opts.fonts, heard,
+      addEventListener(type, fn) { (heard[type] = heard[type] || []).push(fn); },
+      removeEventListener(type, fn) { heard[type] = (heard[type] || []).filter((f) => f !== fn); } };
+    w.sandbox.document.fonts = w.fonts;
+    w.fontsIn = () => { w.fonts.status = "loaded"; (heard.loadingdone || []).slice().forEach((fn) => fn({ type: "loadingdone" })); };
+  }
+  if (opts.collar) {
+    w.pictures = [];
+    const waiting = [];
+    w.sandbox.Image = class {
+      constructor() { w.pictures.push(this); }
+      // a thenable the scenario settles, at once for one settled already
+      decode() { return { then: (ok, no) => { if (w.decoded !== undefined) { (w.decoded ? ok : no)(); } else { waiting.push([ok, no]); } } }; }
+    };
+    w.collarIn = (ok) => { w.decoded = ok; waiting.splice(0).forEach(([yes, no]) => (ok ? yes : no)()); };
   }
   if (opts.layout) {
     const [W, H] = size;
@@ -2819,6 +2950,8 @@ function overseerWorld(opts) {
   w.sandbox.document.getElementById = (id) => ids[id] || byId(id);
   const hot = w.sandbox.document.querySelectorAll;
   w.sandbox.document.querySelectorAll = (sel) => (sel in lists ? lists[sel].slice() : hot(sel));
+  w.ids = ids;
+  w.lists = lists;
   const own = opts.own || {};
   const page = opts.page || "en";
   w.sandbox.USAGE_MONITOR_WORDS = {
@@ -2846,7 +2979,7 @@ function overseerWorld(opts) {
     const rule = find(ov, "ov-h-rule")[0];
     return { up: !!ov, on: !!ov && ov.classList.contains("is-on"), leaving: !!ov && ov.classList.contains("is-leave"),
       flag: w.store["ov-boot-session"] || null, active: w.FX.boot.active, curtain: w.root.getAttribute("data-fx-boot"),
-      waiting: w.screen.classList.contains("ov-wait"),
+      waiting: w.screen.classList.contains("ov-wait"), caseIn: w.screen.classList.contains("ov-case-in"),
       head: find(ov, "ov-h-hd").map((l) => l.textContent), printed: find(ov, "ov-h-hd").map(printed), rule: !!rule && !rule.classList.contains("off"),
       shown: find(ov, "ov-h-row").filter((r) => !r.classList.contains("off")).length / 3,
       log: log ? log.children.map((l) => [l.textContent, l.className, l.getAttribute("lang")]) : null,
@@ -3103,12 +3236,63 @@ function overseerWorld(opts) {
   const failsafe = { before: running(lost) };
   lost.advance(3000);
   failsafe.after = running(lost);
+  // what the opening waits for (#81's review): a first open whose colour keys, fonts and collar come after overseer.js has
+  // started. The keys come at 80 ms, the fonts at 150 (the case in: the curtain may show it), the collar is decoded at 220; the
+  // entrance asked for at once parks, and the overlay goes up at the next look after the collar. (until: the first time from
+  // `from` the overlay is up, looked at each frame)
+  const until = (w, from, to) => { for (let t = from; t <= to; t += 16) { w.advance(t); if (w.overlay()) { return w.now; } } return null; };
+  const late = overseerWorld({ layout: true, keys: 0, fonts: "loading", collar: true });
+  late.hooks.start();
+  const caseWait = { start: running(late), pictures: late.pictures.map((p) => p.src) };
+  late.hooks.enter(late.main, "overview");
+  caseWait.asked = running(late);
+  late.advance(80);
+  late.addKeys(5);
+  late.advance(150);
+  caseWait.keys = running(late);
+  late.fontsIn();
+  late.advance(220);
+  caseWait.fonts = running(late);
+  late.collarIn(true);
+  caseWait.upAt = until(late, 226, 600);
+  caseWait.up = running(late);
+  late.advance(caseWait.upAt + 2160);
+  caseWait.handover = running(late);
+  caseWait.asks = late.pictures.length;
+  // the keys never come (the themes list failed): the overlay goes up 600 ms on whatever is there, the case never shown dark
+  const never = overseerWorld({ layout: true, keys: 0 });
+  never.hooks.start();
+  never.advance(560);
+  caseWait.capped = { before: running(never), upAt: until(never, 576, 1200) };
+  caseWait.capped.up = running(never);
+  // a collar that does not decode holds nothing: the overlay goes up at the next look
+  const broken = overseerWorld({ layout: true, keys: 5, collar: true });
+  broken.hooks.start();
+  broken.advance(30);
+  broken.collarIn(false);
+  caseWait.failed = { upAt: until(broken, 46, 400) };
+  // a font that comes in while the overlay is up (past the wait, or asked for late) moves what is under the covers: LINK and its
+  // lamp 5 px to the right, a gauge 2.9 px; the covers, the big screen and the panel are placed again from the page as it is
+  // then (each cover made anew: as many as before), and the overlay stops listening when it goes
+  const moved = overseerWorld({ layout: true, fonts: "loaded" });
+  moved.hooks.start();
+  const covers = (w) => w.overlay().children.filter((c) => c.classList.contains("ov-c")).map((c) => [c.className, ...w.box(c)]);
+  const follow = { before: covers(moved), listening: (moved.fonts.heard.loadingdone || []).length };
+  [moved.ids.uplink, moved.ids["uplink-dot"]].forEach((e) => { e.rect.left += 5; });
+  moved.lists[".nm-gauge, #uplink, #data-age"][0].rect.left += 2.9;
+  moved.advance(500);
+  follow.unheard = covers(moved);
+  moved.fontsIn();
+  follow.after = covers(moved);
+  follow.every = moved.find(moved.overlay(), "ov-c").length;
+  moved.advance(2600);
+  follow.gone = { up: !!moved.overlay(), listening: (moved.fonts.heard.loadingdone || []).length };
   out.overseerBoot = {
     built, at, handover, beforeRemoved, removed, variantChange, skips, resizedInFade, lists, printEnd, sheets,
     reducedMidPlay: reducedMidPlay.state(), reducedLeaving: reducedLeaving.state(), themeMidPlay: themeMidPlay.state(),
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
-    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe
+    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow
   };
 }
 
