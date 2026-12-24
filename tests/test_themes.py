@@ -7,10 +7,12 @@ skip only a Windows font that is not installed here. Settings files are written 
 from __future__ import annotations
 
 import dataclasses
+import fnmatch
 import html
 import importlib
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -152,13 +154,60 @@ def _as_shown(text: str) -> str:
     return html.unescape(MARKUP_TAG.sub(lambda tag: " " + "\n" * tag.group(0).count("\n"), text))
 
 
+def _gitignore_rules(root: Path) -> list[tuple[bool, bool, bool, str]]:
+    """root's .gitignore as rules, each (keeps a path again, folders only, from the top, pattern), in the plain forms this repo's
+    file uses: a name at any depth, a path from the top, a trailing slash for a folder, * ? [...] and a leading ! to keep."""
+    path = root / ".gitignore"
+    rules = []
+    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
+        line = line.rstrip()
+        if not line or line.startswith("#"):
+            continue
+        keep = line.startswith("!")
+        pattern = line[1:] if keep else line
+        folders = pattern.endswith("/")
+        pattern = pattern.rstrip("/")
+        rules.append((keep, folders, "/" in pattern, pattern.lstrip("/")))
+    return rules
+
+
+def _ignored(rules: list[tuple[bool, bool, bool, str]], path: str, folder: bool) -> bool:
+    """Whether the rules leave this path out (from the top, with forward slashes): the last rule that matches it decides."""
+    out = False
+    for keep, folders, anchored, pattern in rules:
+        if (folder or not folders) and fnmatch.fnmatchcase(path if anchored else path.rpartition("/")[2], pattern):
+            out = not keep
+    return out
+
+
+def _repo_files(root: Path) -> list[Path]:
+    """The files git tracks in the repo at root. An export of it (git archive) has no .git, and there every file in the tree is
+    listed but those its .gitignore leaves out (the bytecode Python writes, DELETE ME, local notes): the same files."""
+    try:
+        top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        tracked = top.returncode == 0 and os.path.samefile(top.stdout.strip(), root)
+    except OSError:
+        tracked = False                                                  # no git here, or a top that is not on this disk
+    if tracked:
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8")
+        return [root / name for name in listed.split("\0") if name]
+    rules = _gitignore_rules(root)
+    files = []
+    for folder, subfolders, names in os.walk(root):
+        here = Path(folder).relative_to(root).as_posix()
+        prefix = "" if here == "." else here + "/"
+        subfolders[:] = [name for name in subfolders if name != ".git" and not _ignored(rules, prefix + name, True)]
+        files += [root / (prefix + name) for name in names if name != ".git" and not _ignored(rules, prefix + name, False)]
+    return files
+
+
 def _places_in_the_retired_order(root: Path, retired: re.Pattern[str]) -> tuple[int, list[str]]:
-    """Every text file git tracks in the repo at root, read as it is on disk and again as a page shows it (_as_shown): how many
+    """Every text file of the repo at root (_repo_files), read as it is on disk and again as a page shows it (_as_shown): how many
     were read, and each line where the pattern matches, as path:line: text."""
-    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True,
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8")
     read, places = 0, {}
-    for path in [root / name for name in listed.split("\0") if name]:
+    for path in _repo_files(root):
         data = path.read_bytes() if path.is_file() else b""
         if not data or b"\0" in data:
             continue                                                     # gone from the disk, or a picture or a font
@@ -207,6 +256,25 @@ def test_every_tracked_text_file_puts_boy_before_pip(shipped: dict[str, themes.T
     read, places = _places_in_the_retired_order(REPO, retired)
     assert read > 300, read                                                  # the tree was read, not an empty list
     assert places == [], "Boy comes before Pip (#132):\n" + "\n".join(places)
+
+
+def test_the_order_guard_reads_an_export_with_no_git_as_git_lists_it(
+    shipped: dict[str, themes.Theme], tmp_path: Path,
+) -> None:
+    """#132: an export of the repo (git archive) has no .git. There the guard reads every file in the tree but those the repo's
+    .gitignore leaves out, the files git would list, and finds what it finds on a checkout."""
+    first, second = OVERSEER_IDS[:2]
+    names = {variant.id: variant.name for variant in shipped["overseer"].variants}
+    shutil.copyfile(REPO / ".gitignore", tmp_path / ".gitignore")
+    kept = ["README.md", "ClaudeUsageMonitor.spec", "docs/notes.md", "design/mockups/index.html", ".github/workflows/x.yml"]
+    out = ["CLAUDE.md", "NOTES.md", "DELETE ME/old.md", "usage_monitor/__pycache__/x.md", "design/mockups/overseer/build/x.md",
+           "design/mockups/shots/x.md", "design/mockups/overseer/review-img/x.md", "other.spec", "x.pyc", ".venv/x.md", ".git"]
+    for name in kept + out:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(f"{names[second]}, {names[first]}\n", encoding="utf-8")       # the retired order in each
+    assert sorted(path.relative_to(tmp_path).as_posix() for path in _repo_files(tmp_path)) == sorted([*kept, ".gitignore"])
+    read, places = _places_in_the_retired_order(tmp_path, _names_in_the_retired_order(first, second))
+    assert (read, sorted(place.partition(":")[0] for place in places)) == (len(kept) + 1, sorted(kept))
 
 
 def test_the_default_variant_of_each_theme(shipped: dict[str, themes.Theme]) -> None:
