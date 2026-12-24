@@ -140,7 +140,7 @@ def required(vid: str) -> list[str]:
                for part in ("", "-widget", *(f"-{slug(state)}-{bar}" for state in LANG_STATES for bar in LANG_BARS))])
 
 
-# final.html?fig=pip-widget-critical,boy-widget-critical shows those figures alone: the theme board (../index.html) frames them
+# final.html?fig=boy-widget-critical,pip-widget-critical shows those figures alone: the theme board (../index.html) frames them
 PART = """<script>
 const asked = new URLSearchParams(location.search).get('fig')?.split(',') ?? [];
 document.documentElement.classList.toggle('is-part', asked.length > 0);

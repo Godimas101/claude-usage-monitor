@@ -1,7 +1,7 @@
 # Overseer: the weathered frame
 
 The frame of the Overseer theme: a weathered instrument case of grey metal with screens set into it. Chris approved it as one
-painted picture. Here it is cut into parts, so the app can draw it at any size. There are five colours (Pip, Boy, Rocket, Hot Rod,
+painted picture. Here it is cut into parts, so the app can draw it at any size. There are five colours (Boy, Pip, Rocket, Hot Rod,
 Tesla) and **one grey for all five**: only the screens, the lamps and the knob's tick change. The full wear
 and the visible screws are part of the approved look.
 
@@ -111,5 +111,5 @@ Needs Python with numpy and Pillow (made with Python 3.14, numpy 2.4.3, Pillow 1
     python desktop/demo.py <output folder>                      # pictures of the desktop surfaces, and the draw times
 
 The same photos and the same versions give the same bytes. A new part needs an entry in `parts.json` by hand: `build_parts.py` only warns when a size differs.
-Serve this folder over http to see `dashboard/demo.html`: opened as a file, the words show no wear. Add `#pip`, `#boy`, `#rocket`,
+Serve this folder over http to see `dashboard/demo.html`: opened as a file, the words show no wear. Add `#boy`, `#pip`, `#rocket`,
 `#hotrod` or `#tesla` to the address for a colour.

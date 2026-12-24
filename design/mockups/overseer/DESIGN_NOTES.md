@@ -1,7 +1,7 @@
 # Overseer: design notes and the drawing recipe
 
 The numbers behind every figure of [`final.html`](final.html), for the Pillow skin (#77, #78) and the dashboard's stylesheet (#80).
-Overseer is one look in five colours: Pip (the default), Boy, Rocket, Hot Rod and Tesla. One weathered grey case holds every
+Overseer is one look in five colours: Boy (the default), Pip, Rocket, Hot Rod and Tesla. One weathered grey case holds every
 surface; only the screens change colour. Chris approved the case on 2026-12-17, in parts ([`frame/`](frame/README.md)). Everything
 on the screens was drawn after that, from the style guide's round 3 and the decisions in the ticket (#74). Chris reviewed it on
 2026-12-18 and answered its seven questions (14.1), then the eight of round 2 the same day (14.2); these figures carry his answers.
@@ -184,9 +184,9 @@ Overview to it.
   - 0.75 is the lowest that holds: the stale grey laid at 0.75 over the grey screen's brightest pixel (#404141, the same in all five;
     `check.py` finds it) is #abadae, 4.545:1; at 0.74 it is 4.493:1, under the floor. A lit plate (the inverted label, the grey
     severity plates) keeps 7.76:1 or more at 0.75. The widget's message fades with the rest.
-  - The dashboard's old cards stay on the live main screen, where the stale grey stands out only 4.935:1 on Pip's `screen_hi` and
-    5.592:1 on Hot Rod's before any fade (at 0.75: 3.50 and 3.91). So they fade to 0.75 where that holds 4.5:1 (Boy 5.05, Rocket
-    5.14, Tesla 4.98) and to the lowest that does elsewhere: **0.93 on Pip, 0.85 on Hot Rod** (4.508:1 and 4.510:1, the card
+  - The dashboard's old cards stay on the live main screen. They fade to 0.75 where that holds 4.5:1 (Boy 5.05, Rocket 5.14,
+    Tesla 4.98). The stale grey stands out only 4.935:1 on Pip's `screen_hi` and 5.592:1 on Hot Rod's before any fade (at 0.75:
+    3.50 and 3.91), so there they fade to the lowest that holds: **0.93 on Pip, 0.85 on Hot Rod** (4.508:1 and 4.510:1, the card
     titles). `palette.py` works these out (`FADE`, `fade_card`) and gives them as `--fade-old` and `--fade-card`.
   - `check.py` measures the ink as the browser composites it: drawn on its plate, if it has one, then laid at the fade over each pixel
     behind it, over the screen's plateau and over its brightest point, with no slack under the floor.
@@ -546,7 +546,7 @@ browser lays the figures out (a key's and a value's width in fractions of a px).
 - **Whole px.** Chromium paints each box of the figures (the brackets, the bars and their fills, the slot, the triangle and the
   trefoil) from whole CSS px, half up, at 2x as at 1x, and the words keep their fractions; their baselines are on whole CSS px
   too (the small key's 12 px line box stands at 9.5 and is set from 10). The skin does the same, as it puts the thumb beside LIVE
-  (7). Measured against the figures, every state at all five heights on both taskbars in Pip and Boy: the brackets, the bars'
+  (7). Measured against the figures, every state at all five heights on both taskbars in Boy and Pip: the brackets, the bars'
   outlines and the WARN plates are the figures' to the pixel at 1x and 2x; the fills and the thumb 98.8 %, the CRIT plates and
   the critical borders 99.7 %; every run's ink within half a px of the figures' in Pip.
 - **The small plates at 200 %.** `frame.py` stands the 27 and 25 px plates (the 32 and 30 px taskbars) half a px lower at 200 %
@@ -728,25 +728,25 @@ tones (2026-12-18). The guide still has the old values. Pip, Hot Rod and Tesla a
 **A grey screen's brightest pixel** is #404141 in all five (the grey screen is the same in each). `check.py` draws every kind of screen
 grey as well and finds it; the fade of what is not live (3.7) is measured against it.
 
-| Rule (floor) | Pip | Boy | Rocket | Hot Rod | Tesla |
+| Rule (floor) | Boy | Pip | Rocket | Hot Rod | Tesla |
 |---|---|---|---|---|---|
-| `text_dim` on `screen_hi`, words (4.5) | 4.55 | 6.70 | 4.57 | 4.62 | 4.64 |
-| `stale` on `screen_hi`, words (4.5) | 4.94 | 7.64 | 7.88 | 5.59 | 7.55 |
-| `text` on its worst surface (4.5) | 6.04 | 5.07 | 5.52 | 4.98 | 5.61 |
-| `accent` on `screen_hi`, a fill (3) | 5.52 | 6.70 | 3.05 | 4.62 | 3.93 |
-| `warn` on `screen_hi`, a plate or a large number (3) | 3.81 | 4.55 | 6.08 | 4.31 | 5.82 |
-| `alert` on `screen_hi`, words (4.5; as a graphic, 3) | 5.96 | 9.24 | 9.52 | 6.76 | 9.12 |
-| dE `ok` / `warn` (25) | 110.86 | 34.80 | 54.25 | 92.66 | 117.11 |
-| dE `ok` / `alert` (25) | 76.25 | 36.87 | 89.35 | 119.20 | 134.16 |
-| dE `warn` / `alert` (25) | 40.67 | 70.62 | 40.67 | 40.67 | 40.67 |
-| dE `stale` / `text_bright`, the nearest live role (25) | 34.29 | 28.36 | 32.15 | 28.36 | 27.62 |
-| `plate_ink` on the `accent` plate (4.5) | 14.56 | 11.43 | 5.09 | 10.83 | 6.93 |
-| `plate_ink` on the `warn` plate (4.5) | 10.03 | 7.76 | 10.14 | 10.12 | 10.27 |
-| `plate_ink` on the `alert` plate (4.5) | 15.72 | 15.75 | 15.88 | 15.85 | 16.09 |
-| `ok` lamp on the bezel (3) | 14.55 | 11.40 | 7.55 | 10.74 | 8.00 |
-| `warn` and `alert` lamp on the bezel, a reading with a plate (3) | 10.03, 15.71 | 7.74, 15.71 | 10.03, 15.71 | 10.03, 15.71 | 10.03, 15.71 |
-| `ok` on `frame`, the knob's lit tick (3) | 8.31 | 6.51 | 4.31 | 6.13 | 4.57 |
-| dE to the nearest Nostromo text (12) | 48.74 | 8.68, accepted | 37.17 | 44.22 | 23.78 |
+| `text_dim` on `screen_hi`, words (4.5) | 6.70 | 4.55 | 4.57 | 4.62 | 4.64 |
+| `stale` on `screen_hi`, words (4.5) | 7.64 | 4.94 | 7.88 | 5.59 | 7.55 |
+| `text` on its worst surface (4.5) | 5.07 | 6.04 | 5.52 | 4.98 | 5.61 |
+| `accent` on `screen_hi`, a fill (3) | 6.70 | 5.52 | 3.05 | 4.62 | 3.93 |
+| `warn` on `screen_hi`, a plate or a large number (3) | 4.55 | 3.81 | 6.08 | 4.31 | 5.82 |
+| `alert` on `screen_hi`, words (4.5; as a graphic, 3) | 9.24 | 5.96 | 9.52 | 6.76 | 9.12 |
+| dE `ok` / `warn` (25) | 34.80 | 110.86 | 54.25 | 92.66 | 117.11 |
+| dE `ok` / `alert` (25) | 36.87 | 76.25 | 89.35 | 119.20 | 134.16 |
+| dE `warn` / `alert` (25) | 70.62 | 40.67 | 40.67 | 40.67 | 40.67 |
+| dE `stale` / `text_bright`, the nearest live role (25) | 28.36 | 34.29 | 32.15 | 28.36 | 27.62 |
+| `plate_ink` on the `accent` plate (4.5) | 11.43 | 14.56 | 5.09 | 10.83 | 6.93 |
+| `plate_ink` on the `warn` plate (4.5) | 7.76 | 10.03 | 10.14 | 10.12 | 10.27 |
+| `plate_ink` on the `alert` plate (4.5) | 15.75 | 15.72 | 15.88 | 15.85 | 16.09 |
+| `ok` lamp on the bezel (3) | 11.40 | 14.55 | 7.55 | 10.74 | 8.00 |
+| `warn` and `alert` lamp on the bezel, a reading with a plate (3) | 7.74, 15.71 | 10.03, 15.71 | 10.03, 15.71 | 10.03, 15.71 | 10.03, 15.71 |
+| `ok` on `frame`, the knob's lit tick (3) | 6.51 | 8.31 | 4.31 | 6.13 | 4.57 |
+| dE to the nearest Nostromo text (12) | 8.68, accepted | 48.74 | 37.17 | 44.22 | 23.78 |
 
 The case: `print` on `frame` 9.87; `print_dim` on `frame` 6.92; `frame_hi` on a dark taskbar 6.16; `frame` and `frame_lo` on a light one
 10.25 and 15.36; the seven greys neutral, the two inks within 4 of neutral.
@@ -784,7 +784,7 @@ on the opening as built (14.7). What his answers did not settle is still his to 
 11. **`text_fx` and `transparent_bg`** (3.10): the guide proposed the lips and backings; `text_fx` off taking the texture away is new.
 12. **Names in the theme file** (13): the case's `ink` and `ink_dim` are `print` and `print_dim`, and the plate's ink is `plate_ink`. The frame's
     CSS reads `--ink` as the colour of its print, so a theme token called `ink` would print the labels dark. The case gains `inside`
-    #0a0908, the frame's hollow. The guide's codes (PIP, BOY, RKT, ROD, TSL) are left out: the app's sidebar takes the first three letters of each id.
+    #0a0908, the frame's hollow. The guide's codes (BOY, PIP, RKT, ROD, TSL) are left out: the app's sidebar takes the first three letters of each id.
 13. **The fonts** are in `fonts/` until ticket #76 brings them to the app.
 14. **The knob's lit tick is `ok`**, not `accent` (4): Rocket's accent is under 3:1 on the frame grey. The tick still takes the chosen key's colour.
 15. **Rocket's tones and two `screen_hi`** (13): Boy's and Rocket's brightest points measured again with the grain; Rocket's words and fills
@@ -820,6 +820,10 @@ on the opening as built (14.7). What his answers did not settle is still his to 
     same photographs as a gauge's collar, whole (360 x 58), with the health cells' light and dirt.
 25. **The try lamps count tries** (3.7; 14.6): lit in `ok` whatever the reading, the one exception to every lamp lighting in its
     reading's plate colour (item 20).
+26. **Boy leads the five colours and is the default** (#132; Chris, 2026-12-23): Boy, Pip, Rocket, Hot Rod and Tesla, and wherever
+    the two names stand together, Boy comes first. The name check (#84) found that side by side in the old order they read as
+    another product's registered name; Boy's amber is the colour Chris likes best. Each key keeps its own pictures, cut where it
+    stood in the approved picture (`frame/build_parts.py`, `KEYS`): no part is cut again.
 
 ### 14.1 Chris's answers, 2026-12-18
 

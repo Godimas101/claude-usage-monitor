@@ -39,7 +39,7 @@ strip's and the dashboard's) is lit in the colour of its reading's plate, or `ok
 lamps of one reading alike; and the frame is unchanged: `frame/` is as git has
 it, and every picture of the metal in `figures/` is `frame.py`'s own drawing, pixel for pixel.
 
-`final.html?fig=pip-widget-critical,boy-widget-critical` shows those figures alone; the [theme board](../index.html) frames them so.
+`final.html?fig=boy-widget-critical,pip-widget-critical` shows those figures alone; the [theme board](../index.html) frames them so.
 
 ## Files
 
@@ -58,7 +58,7 @@ it, and every picture of the metal in `figures/` is `frame.py`'s own drawing, pi
 
 ## Ids
 
-`pip`, `boy`, `rocket`, `hotrod` or `tesla`, then: `-widget-<state>`; `-strip-<state>` and `-strip-<state>-<height>-<dark|light>`;
+`boy`, `pip`, `rocket`, `hotrod` or `tesla`, then: `-widget-<state>`; `-strip-<state>` and `-strip-<state>-<height>-<dark|light>`;
 `-hover-<state>`; `-tray` (the bolt, or paused's pause icon, in every state and size, on both taskbars); `-overview`, `-overview-severity`, `-overview-stale`, `-history`;
 `-clear-<widget|strip>-<dark|light>` (no metal) and `-nofx-…` (no screen texture); `-lang-<fr|es|tr>`, with
 `-lang-<fr|es|tr>-<state>-<48|30>` (a strip in draft words) and `-lang-<fr|es|tr>-widget` (the longest message).

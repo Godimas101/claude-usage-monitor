@@ -393,8 +393,8 @@ RING = [("T", 20, 27, 7.0, MID, 0), ("T", 66, 17, 5.5, BIG, 0), ("TR", 4, 16, 7.
         ("L", 11, 9, 6, MID, 1)]                                                              # the plate round REFRESH
 KEYWEAR = {   # each key is worn in another place: (bites into its rim, fine nicks, thumb polish)
     "refresh": ([("BL", 2, 24, 9, BIG, 0), ("T", 22, 22, 5, WIDE, 0), ("BR", 0, 12, 5, TOOTH, 0)], .55, 1.25),
-    "pip": ([("BR", 2, 22, 8, BIG, 0), ("T", 58, 14, 4, MID, 0)], .34, 1.1),
     "boy": ([("BL", 2, 17, 6.5, WIDE, 0), ("T", 60, 14, 3.6, MID, 1)], .24, .85),
+    "pip": ([("BR", 2, 22, 8, BIG, 0), ("T", 58, 14, 4, MID, 0)], .34, 1.1),
     "rocket": ([("TL", 4, 17, 7, WIDE, 0), ("B", 52, 18, 3.6, MID, 0)], .26, .8),
     "hotrod": ([("T", 44, 24, 4.4, BIG, 0), ("BL", 0, 11, 5.5, TOOTH, 0)], .30, 1.0),
     "tesla": ([("TR", -2, 18, 7, BIG, 1), ("B", 24, 15, 3.6, PAIR, 0)], .24, .75)}
@@ -1083,7 +1083,9 @@ def small_mid(y, h, c, n, period, box, low, bottom):
     return draw
 
 
-KEYS = dict(refresh=(10, 1085, 27), pip=(11, 701, 711.5), boy=(12, 798, 711.5), rocket=(13, 895, 711.5), hotrod=(14, 992, 711.5),
+# Boy leads the row (#132). Each key is still cut at its place in the approved picture, Boy's at 798 and Pip's at 701: no part
+# is cut again, and the app lays them in the row's own order.
+KEYS = dict(refresh=(10, 1085, 27), boy=(12, 798, 711.5), pip=(11, 701, 711.5), rocket=(13, 895, 711.5), hotrod=(14, 992, 711.5),
             tesla=(15, 1089, 711.5))
 
 

@@ -104,12 +104,12 @@
   --os-key-refresh-ring: url("../parts/key-refresh-ring.webp");
   --os-key-refresh: url("../parts/key-refresh.webp");
   --os-key-refresh-pressed: url("../parts/key-refresh-pressed.webp");
-  --os-key-pip-ring: url("../parts/key-pip-ring.webp");
-  --os-key-pip: url("../parts/key-pip.webp");
-  --os-key-pip-pressed: url("../parts/key-pip-pressed.webp");
   --os-key-boy-ring: url("../parts/key-boy-ring.webp");
   --os-key-boy: url("../parts/key-boy.webp");
   --os-key-boy-pressed: url("../parts/key-boy-pressed.webp");
+  --os-key-pip-ring: url("../parts/key-pip-ring.webp");
+  --os-key-pip: url("../parts/key-pip.webp");
+  --os-key-pip-pressed: url("../parts/key-pip-pressed.webp");
   --os-key-rocket-ring: url("../parts/key-rocket-ring.webp");
   --os-key-rocket: url("../parts/key-rocket.webp");
   --os-key-rocket-pressed: url("../parts/key-rocket-pressed.webp");
@@ -556,8 +556,8 @@
     var(--os-key-refresh-ring) 0 0 / 116px 54px no-repeat,
     var(--os-drag) 39px 41px / 56px 20px no-repeat; }
 :is(.os-refresh, .nm-refresh) { --face: var(--os-key-refresh); --down: var(--os-key-refresh-pressed); }
-:is(.os-keys, .nm-sw) [data-accent="pip"] { --ring: var(--os-key-pip-ring); --face: var(--os-key-pip); --down: var(--os-key-pip-pressed); }
 :is(.os-keys, .nm-sw) [data-accent="boy"] { --ring: var(--os-key-boy-ring); --face: var(--os-key-boy); --down: var(--os-key-boy-pressed); }
+:is(.os-keys, .nm-sw) [data-accent="pip"] { --ring: var(--os-key-pip-ring); --face: var(--os-key-pip); --down: var(--os-key-pip-pressed); }
 :is(.os-keys, .nm-sw) [data-accent="rocket"] { --ring: var(--os-key-rocket-ring); --face: var(--os-key-rocket); --down: var(--os-key-rocket-pressed); }
 :is(.os-keys, .nm-sw) [data-accent="hotrod"] { --ring: var(--os-key-hotrod-ring); --face: var(--os-key-hotrod); --down: var(--os-key-hotrod-pressed); }
 :is(.os-keys, .nm-sw) [data-accent="tesla"] { --ring: var(--os-key-tesla-ring); --face: var(--os-key-tesla); --down: var(--os-key-tesla-pressed); }
