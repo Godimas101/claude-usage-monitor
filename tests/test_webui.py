@@ -10647,7 +10647,7 @@ def test_overseers_knob_turns_to_the_chosen_key_and_lights_its_tick_in_the_colou
         path, _keys = ov_keys(None, variant=variant.id)
         assert sheet.value(path[:-1], "--turn") == "-30deg" and sheet.value(path, "background", "::after") is None
         assert sheet.value(path, "mask", "::after") is None and sheet.value(path, "mask", "::before") == masks["ov-ticks"] + " 0 0 / 44px 44px no-repeat"
-    # the lit tick takes the role ok, never accent (Pip's, Boy's and Hot Rod's are one colour; Rocket's and Tesla's are not)
+    # the lit tick takes the role ok, never accent (Boy's, Pip's and Hot Rod's are one colour; Rocket's and Tesla's are not)
     assert {v.id for v in OVERSEER_THEME.variants if themes.css_variables(OVERSEER_THEME, v)["--ok"] != themes.css_variables(OVERSEER_THEME, v)["--accent"]} == {"rocket", "tesla"}
     path, _keys = ov_keys(3)
     assert ov_sheet().value(path, "background", "::after") == "OK"

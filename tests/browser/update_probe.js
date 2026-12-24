@@ -140,7 +140,7 @@ const VARIANTS = [
   ...['amber', 'green', 'white', 'red', 'blue', 'purple'].map((v) => ({ name: 'nostromo-' + v, settings: { theme_id: 'nostromo', theme_variant: v } })),
   ...['blackwall', 'relic', 'edgerun', 'mox'].map((v) => ({ name: 'night_city-' + v, settings: { theme_id: 'night_city', theme_variant: v } })),
   ...['dark', 'light'].map((m) => ({ name: 'gates-blue-' + m, settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: m } })),
-  ...['pip', 'boy', 'rocket', 'hotrod', 'tesla'].map((v) => ({ name: 'overseer-' + v, settings: { theme_id: 'overseer', theme_variant: v } })),
+  ...['boy', 'pip', 'rocket', 'hotrod', 'tesla'].map((v) => ({ name: 'overseer-' + v, settings: { theme_id: 'overseer', theme_variant: v } })),
 ];
 const NEXT_TOLERANCE = 0.15;
 const SHOWN = opt('states', '') ? opt('states', '').split(',').filter((s) => s && s !== 'none') : ALL_STATES;

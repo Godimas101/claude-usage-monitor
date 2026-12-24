@@ -36,7 +36,7 @@
 //           plate, its edges and screws, the screens' collars, the knob, the lamp, the wear) answered PARTS_MS after the page
 //           asks for each: #81's second recheck saw the opening go up over a bare window, the whole case filling in under it
 //   open    the page opened in the look, nothing held back
-//   switch  the page opened in Nostromo (its opening seen), Overseer chosen on Settings' theme card (its own colour, Pip):
+//   switch  the page opened in Nostromo (its opening seen), Overseer chosen on Settings' theme card (its default colour, Boy, #132):
 //           its sheet, its fonts and the collar come with the switch. Run once a size, whatever --variants says. From the
 //           frame the look is switched to, the window holds as on a first open: the curtain in every frame, dark until the
 //           bare plate is in, the console once the case is (#81, Chris's answer 3 of 2026-12-24: before, the page showed in
@@ -632,7 +632,7 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
       for (const size of SIZES) {
         for (let n = 1; n <= RUNS; n++) {
           await settings(browser, url, { theme_id: 'nostromo', reduce_motion: false });
-          await run(browser, judge, url, kase, 'pip', size, n, result);
+          await run(browser, judge, url, kase, 'boy', size, n, result);          // the card opens the look in its default, Boy (#132)
         }
       }
     }

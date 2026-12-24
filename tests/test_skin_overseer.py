@@ -668,7 +668,7 @@ def _mean(image: Image.Image, box: case.Box) -> float:
 
 
 @pytest.mark.parametrize("clear", (False, True))
-@pytest.mark.parametrize(("variant", "state"), (("pip", "normal3"), ("pip", "stale3"), ("boy", "normal3"), ("boy", "stale3")))
+@pytest.mark.parametrize(("variant", "state"), (("boy", "normal3"), ("boy", "stale3"), ("pip", "normal3"), ("pip", "stale3")))
 def test_the_screens_brighten_in_two_steps_and_the_metal_does_not(variant: str, state: str, clear: bool) -> None:
     """The style guide (7): while the pointer is on the widget its screens brighten, the main screen and PEAK, in two frames 60 ms
     apart (over 120 ms), the last held while the pointer stays and the first played on the way out; each plateau rises 10 % and
@@ -693,10 +693,10 @@ def test_the_screens_brighten_in_two_steps_and_the_metal_does_not(variant: str, 
 
 
 def test_at_the_full_step_the_words_are_one_step_up_and_the_plateau_ten_percent() -> None:
-    """Pip's text_dim (the reset) takes text's colour and text (the percent) text_bright's; Boy's text_dim and text are one
-    colour, so both take text_bright; text_bright (PEAK) stays. The old words of a screen that is not live are laid whole. The
+    """Boy's text_dim (the reset) and text (the percent) are one colour, so both take text_bright; Pip's text_dim takes text's
+    colour and its text text_bright's; text_bright (PEAK) stays. The old words of a screen that is not live are laid whole. The
     plateau's colour is 1.1 times its own."""
-    for variant in ("pip", "boy"):
+    for variant in ("boy", "pip"):
         base = widget("normal3", variant)
         with runs() as seen:
             SKIN.hover_frames(base, SURFACE_FLOATING, 1.0, RenderOptions())
@@ -1350,29 +1350,62 @@ def _digest(image: Image.Image) -> str:
 
 def digests() -> dict[str, str]:
     """The digests of what a fresh process draws (run_digests), as the golden record's are worked out (tests/frame_digests.py):
-    every surface in a few states in Pip at 100 and 200 %, with each option; the widget and the strip in the other four colours;
-    and the bare textures. "free/" ones hold no clock, so they are the same whatever the time zone is."""
+    every surface in a few states in the default colour (Boy, #132) at 100 and 200 %, with each option; the widget and the
+    strip in the other four colours, the ones that are not the default; and the bare textures. "free/" ones hold no clock, so
+    they are the same whatever the time zone is."""
     found: dict[str, str] = {}
+    full = THEME.default_variant.id
     for width, height, pitch, fx in ((282, 181, 3, True), (118, 32, 2, True), (278, 28, 2, False)):
-        for name in ("pip", "boy"):
+        for name in ("boy", "pip"):
             plateau = look.palette_of(THEME, THEME.variant(name)).screen_plateau
             texture = screen.screen(width, height, 0.11 * height, pitch, plateau, fx)
             found[f"free/texture/{name}/{width}x{height}/{fx}"] = _digest(texture)
     for state in ("normal3", "critical", "stale3", "guard_hold_session", "paused3", "loading"):
         shown = model(state)
         for scale in (1.0, 2.0):
-            for name, draw in surfaces(shown, "pip", scale).items():
-                found[f"{'free/' if name.startswith('strip') else ''}{state}/pip/{scale}/{name}"] = _digest(draw())
+            for name, draw in surfaces(shown, full, scale).items():
+                found[f"{'free/' if name.startswith('strip') else ''}{state}/{full}/{scale}/{name}"] = _digest(draw())
             for option in ("transparent_bg", "text_fx"):
-                drawn = widget(shown, "pip", scale, **{option: option != "text_fx"})       # the metal gone; the texture off
-                found[f"{state}/pip/{scale}/widget/{option}"] = _digest(drawn)
-            found[f"free/{state}/pip/{scale}/strip48/clear"] = _digest(strip_of(shown, "pip", 48, scale, transparent_bg=True))
+                drawn = widget(shown, full, scale, **{option: option != "text_fx"})       # the metal gone; the texture off
+                found[f"{state}/{full}/{scale}/widget/{option}"] = _digest(drawn)
+            found[f"free/{state}/{full}/{scale}/strip48/clear"] = _digest(strip_of(shown, full, 48, scale, transparent_bg=True))
         for size in (16, 32):
-            found[f"free/{state}/pip/tray{size}"] = _digest(SKIN.render_tray_icon(shown, THEME, THEME.variant("pip"), size))
-        for variant in VARIANTS[1:]:
+            found[f"free/{state}/{full}/tray{size}"] = _digest(SKIN.render_tray_icon(shown, THEME, THEME.variant(full), size))
+        for variant in (variant for variant in VARIANTS if variant != full):
             found[f"{state}/{variant}/1.0/widget"] = _digest(widget(shown, variant))
             found[f"free/{state}/{variant}/1.0/strip30"] = _digest(strip_of(shown, variant, 30))
     return found
+
+
+def test_the_digests_draw_the_default_in_full_and_each_other_colour_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#132: Boy leads the five colours and is the default. digests() draws the default in full (every surface at 100 and
+    200 %, each option, the tray) and the widget and the strip of each of the other four once. Taken as the colours after the
+    first, the other four would leave Boy's widget and strip out of the fresh-process check and hold Pip again, drawn twice.
+    The draws are counted here, not made."""
+    drawn: list[tuple[str, str, float, tuple[tuple[str, Any], ...]]] = []
+
+    def note(surface: str, variant: str, scale: float, options: dict[str, Any]) -> Image.Image:
+        drawn.append((surface, variant, scale, tuple(sorted(options.items()))))
+        return Image.new("L", (1, 1), len(drawn) % 256)
+
+    monkeypatch.setitem(globals(), "widget", lambda shown, variant, scale=1.0, **options: note("widget", variant, scale, options))
+    monkeypatch.setitem(globals(), "card", lambda shown, variant, scale=1.0: note("card", variant, scale, {}))
+    monkeypatch.setitem(globals(), "strip_of", lambda shown, variant, bar=48, scale=1.0, **options:
+                        note(f"strip{bar}", variant, scale, options))
+    monkeypatch.setattr(type(SKIN), "render_tray_icon", lambda self, shown, theme, variant, size:
+                        note(f"tray{size}", variant.id, 1.0, {}))
+    monkeypatch.setattr(screen, "screen", lambda *args: Image.new("L", (1, 1)))
+    found = digests()
+    full = THEME.default_variant.id
+    assert full == VARIANTS[0] == "boy"
+    states = [variant for kind, variant, scale, options in drawn if (kind, scale, options) == ("widget", 2.0, ())]
+    assert states and set(states) == {full}                                          # the default in full, once a state
+    for surface in ("widget", "strip30"):
+        plain = [variant for kind, variant, scale, options in drawn if (kind, scale, options) == (surface, 1.0, ())]
+        assert sorted(plain) == sorted(VARIANTS * len(states)), surface          # each colour once a state, Boy among them
+    assert {variant for kind, variant, scale, _options in drawn if scale != 1.0 or kind in ("card", "tray16", "tray32")} == {full}
+    assert {key.split("/")[1] for key in found if key.endswith("/1.0/widget") and not key.startswith("free/")} == set(VARIANTS)
+    assert len(found) == len(drawn) + 6                                              # no draw overwrites another; 6 textures
 
 
 def run_digests(seed: str) -> dict[str, str]:
