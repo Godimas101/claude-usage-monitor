@@ -1634,8 +1634,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-cells { order: 5; align-self: flex-start; margin-bottom: 8px; }
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace { color: var(--sb-dim); font: var(--sb-fx) 600 10.5px/20px var(--sb-f-text); letter-spacing: .04em; }
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace > span:first-child { order: 6; flex: 0 1 auto; margin-right: 6px; }
-:root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace > b { order: 6; flex: none; margin-left: auto; padding: 0 9px; background: var(--sb-track); color: var(--sb-text);
-  font-weight: 600; line-height: 17px; clip-path: polygon(4.9px 0, calc(100% - 4.9px) 0, 100% 50%, calc(100% - 4.9px) 100%, 4.9px 100%, 0 50%); }
+/* the verdict's plate is 17 px tall, its words 3 px down from the line box Kufam would give them, so its capitals stand in the
+   plate's middle (#73) */
+:root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace > b { order: 6; flex: none; margin-left: auto; padding: 3px 9px 0; background: var(--sb-track); color: var(--sb-text);
+  font-weight: 600; line-height: 14px; clip-path: polygon(4.9px 0, calc(100% - 4.9px) 0, 100% 50%, calc(100% - 4.9px) 100%, 4.9px 100%, 0 50%); }
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace > .fc { order: 7; flex: 0 0 100%; }
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace .fc b { color: inherit; font-weight: inherit; }
 
@@ -1659,7 +1661,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="empire"] .nm-pgrid > [data-limit].is-crit > .nm-card-in > .nm-big-row > .nm-big::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: -1.5px; height: 38px;
   background: var(--sb-alert); clip-path: polygon(10.97px 0, calc(100% - 10.97px) 0, 100% 50%, calc(100% - 10.97px) 100%, 10.97px 100%, 0 50%); }
 :root[data-variant="empire"] .nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-pace { letter-spacing: .02em; }
-:root[data-variant="empire"] .nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-pace > b { padding: 0 7px; }
+:root[data-variant="empire"] .nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-pace > b { padding: 3px 7px 0; }
 :root[data-variant="empire"] .nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-pace > .fc { color: var(--sb-text); }
 
 /* ── the cost card: the figure over the plan, the months, the notes, today and 7 days on red bars; the daily chart a screen ── */
@@ -3521,3 +3523,6 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* a reading's percent sign after a space (French "72 %"): the space is set in the 44 px digits, so it is narrowed to a thin
    one (with the 4 px gap beside it, about 8 px) */
 :root:not(:lang(en)) :is([data-variant="dominion"] :is([data-limit], #efficiency) .nm-big:has(> small)) { word-spacing: -.5em; }
+/* a card head's chip keeps its 16 px line, and the shared rule makes it 18 px tall: a px over the line and one under it, so its
+   capitals stand in the middle (#73) */
+:root:not(:lang(en)) :is([data-variant="dominion"] .nm-card-t > .nm-chip) { padding-top: 1px; padding-bottom: 1px; }

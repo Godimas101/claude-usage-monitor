@@ -13,11 +13,18 @@ being there: the lists come from the looks whose module is found.
 from __future__ import annotations
 
 import ast
+import collections
+import contextlib
 import dataclasses
+import importlib
+import itertools
 import json
 import math
 import re
+import statistics
 import time
+import unicodedata
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +37,7 @@ import starbase_looks
 from starbase_looks import CLEAR, SCALES, SKIN, board_of, card, model, palette, strip, theme, tray, variant_of, view, widget, with_rows
 from usage_monitor import i18n
 from usage_monitor.data.models import ApiStatus
-from usage_monitor.render import dump
+from usage_monitor.render import dump, engine
 from usage_monitor.render.engine import mix
 from usage_monitor.render.model import LAMP_KINDS, NO_INSETS, HoverPlay
 from usage_monitor.render.skins import get_skin, starbase
@@ -499,6 +506,211 @@ def test_dominions_two_halves_mirror_each_other(scale: float) -> None:
                 assert frame.tobytes() == frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes(), height
 
 
+# ── Words in their plates ─────────────────────────────────────────────────────
+
+PLATE_STATES = ("critical", "guard_armed", "guard_hold_session", "guard_hold_weekly")
+PLATE_SCALES = (1.0, 1.25, 1.5, 2.0)
+GROUNDS = {"federation": "bg", "empire": "bg", "republic": "surface", "dominion": "surface"}    # what the words stand on, unboxed
+# Words on the ground that stand in a box drawn round them, by the look function that draws them: Empire's head line in its black
+# band and its guard facts in the bar of the hover card's foot, Dominion's head line in its screen, Republic's guard panel, and a
+# critical reading in Republic's keystone (its runs are in the alert colour; a calm reading stands free)
+FRAMED = {("empire", "_head"), ("empire", "_guard"), ("dominion", "_head"), ("republic", "_guard"), ("republic", "_reading")}
+# The letters a run is centred by: plain capitals and figures, a capital with a mark as the capital (common.Board.centred)
+CENTRED_BY = frozenset("ABCDEFGHIKLMNOPRSTUVWXYZ0123456789")
+
+
+@dataclasses.dataclass
+class Laid:
+    """A run as a board lays it: its words, type and colour, its baseline's device row, its ink (coverage at device px x, y), and
+    the FRAMED call it was drawn in."""
+    board: common.Board
+    text: str
+    type: Type
+    color: tuple[int, ...]
+    base: int
+    ink: Image.Image
+    x: int
+    y: int
+    framed: tuple[str, int] | None
+
+
+@contextlib.contextmanager
+def laying(look: str) -> Iterator[list[Laid]]:
+    """While open, every run a board is given, its ink kept off the picture (frame_layout's backing), so a finished picture is what
+    the words stand on; Empire's lattice is left out of it, as quiet as the field."""
+    module = importlib.import_module(f"usage_monitor.render.skins.starbase.{look}")
+    real_text, real_lay, lattice = common.Board.text, common.Board._lay, empire._lattice
+    found: list[Laid] = []
+    inside: list[tuple[str, int]] = []
+    calls = itertools.count()
+
+    def text(self: Any, words: str, x: float, baseline: float, type_: Any, color: Any, align: str = "left") -> float:
+        made: list[tuple[Image.Image, int, int]] = []
+        common.Board._lay = lambda _board, mask, at_x, at_y, _color: made.append((mask, at_x, at_y))  # type: ignore[method-assign]
+        try:
+            width = real_text(self, words, x, baseline, type_, color, align)
+        finally:
+            common.Board._lay = real_lay  # type: ignore[method-assign]
+        for mask, at_x, at_y in made:
+            found.append(Laid(self, engine.drawn(words), type_, color, self.edge(baseline), mask, at_x, at_y,
+                              inside[-1] if inside else None))
+        return width
+
+    def framed(name: str, real: Callable[..., Any]) -> Callable[..., Any]:
+        def call(*args: Any, **kwargs: Any) -> Any:
+            inside.append((name, next(calls)))
+            try:
+                return real(*args, **kwargs)
+            finally:
+                inside.pop()
+        return call
+
+    hooked = [name for owner, name in FRAMED if owner == look]
+    saved = {name: getattr(module, name) for name in hooked}
+    common.Board.text, empire._lattice = text, lambda *_args: None  # type: ignore[method-assign]
+    for name in hooked:
+        setattr(module, name, framed(name, saved[name]))
+    try:
+        yield found
+    finally:
+        common.Board.text, empire._lattice = real_text, lattice  # type: ignore[method-assign]
+        for name, real in saved.items():
+            setattr(module, name, real)
+
+
+def capitals(board: common.Board, text: str, type_: Type) -> tuple[float, float] | None:
+    """How far a run's plain capitals and figures (CENTRED_BY) reach over its baseline and under it, in device px: a mark, a sign
+    or a tail does not count. None for a run that has none, as a reading's % drawn on its own."""
+    face, size = board.faces[type_.weight], type_.size * board.k
+    plain = [unicodedata.normalize("NFD", ch)[:1] for ch in engine.drawn(text)]
+    letters = [common._letter(face, ch) for ch in plain if ch in CENTRED_BY]
+    if not letters:
+        return None
+    return max(top for *_rest, top, _foot in letters) * size, max(foot for *_rest, foot in letters) * size
+
+
+def capitals_band(run: Laid) -> tuple[float, float] | None:
+    """The device rows a laid run's plain capitals and figures reach from and to."""
+    reach = capitals(run.board, run.text, run.type)
+    return None if reach is None else (run.base - reach[0], run.base + reach[1])
+
+
+def ink_columns(run: Laid) -> list[int]:
+    solid = run.ink.point(lambda value: 255 if value >= 128 else 0)
+    return [run.x + i for i in range(solid.width) if solid.crop((i, 0, i + 1, solid.height)).getbbox()]
+
+
+def colour_under(run: Laid, row: int) -> tuple[int, ...] | None:
+    """The colour of the picture under the run's ink on ``row``."""
+    image, solid = run.board.image, run.ink.point(lambda value: 255 if value >= 128 else 0)
+    found = collections.Counter(image.getpixel((run.x + i, row)) for i in range(solid.width)
+                                if 0 <= row - run.y < solid.height and solid.getpixel((i, row - run.y))
+                                and 0 <= run.x + i < image.width and 0 <= row < image.height)
+    return found.most_common(1)[0][0] if found else None
+
+
+def box_of(image: Image.Image, columns: list[int], row: int, colour: tuple[int, ...]) -> tuple[float, float] | None:
+    """The top and foot of ``colour`` up and down from ``row`` under ``columns``: the median of the columns, so the slanted end of a
+    plate, or a mark drawn on it (Empire's pace), does not count."""
+    px, tops, foots = image.load(), [], []
+    for x in columns:
+        if not (0 <= x < image.width) or px[x, row] != colour:
+            continue
+        top = foot = row
+        while top > 0 and px[x, top - 1] == colour:
+            top -= 1
+        while foot + 1 < image.height and px[x, foot + 1] == colour:
+            foot += 1
+        tops.append(top)
+        foots.append(foot + 1)
+    return (statistics.median(tops), statistics.median(foots)) if tops else None
+
+
+def across(run: Laid, colour: tuple[int, ...], rows: range) -> float | None:
+    """How far a run on a slanted key stands left of the key's middle, in device px (right is under 0): row by row, as both the
+    key and its italic letters lean, from the ink's ends to the key's edges in the same row."""
+    image, solid = run.board.image, run.ink.point(lambda value: 255 if value >= 128 else 0)
+    px, found = image.load(), []
+    for row in rows:
+        line = solid.crop((0, row - run.y, solid.width, row - run.y + 1)).getbbox() if 0 <= row - run.y < solid.height else None
+        if line is None:
+            continue
+        left, right = run.x + line[0], run.x + line[2] - 1
+        if not (0 < left and right + 1 < image.width) or px[left - 1, row] != colour or px[right + 1, row] != colour:
+            continue
+        edge_left, edge_right = left - 1, right + 1
+        while edge_left > 0 and px[edge_left - 1, row] == colour:
+            edge_left -= 1
+        while edge_right + 1 < image.width and px[edge_right + 1, row] == colour:
+            edge_right += 1
+        found.append(((edge_right - right) - (left - edge_left)) / 2)
+    return statistics.fmean(found) if found else None
+
+
+def placed_words(look: str, draw: Callable[[], Any]) -> list[tuple[str, str, float]]:
+    """(where, the words, how far they stand off their box's middle, in device px): up and down for the words on a plate (a fill of
+    a colour that is not the look's ground) and for the FRAMED ones, each call's runs as one block; across too for Republic's keys.
+    Positive is high, or left."""
+    pal = palette(look)
+    ground = getattr(pal, GROUNDS[look])
+    with laying(look) as runs:
+        draw()
+    found: list[tuple[str, str, float]] = []
+    blocks: dict[tuple[str, int], list[Laid]] = {}
+    for run in runs:
+        band = capitals_band(run)
+        if band is None:
+            continue
+        top, foot = band
+        middle = int((top + foot) / 2)
+        colour = colour_under(run, middle)
+        if colour is None:
+            continue
+        if run.framed is not None and colour == ground:
+            name = run.framed[0]
+            if name != "_reading" or run.color == pal.alert:
+                blocks.setdefault(run.framed, []).append(run)
+            continue
+        if colour == ground or look == "empire" and colour in (pal.border, pal.border_dim):
+            continue                    # free words, and Empire's name: its tab's red is the frame's top band too (#73 kept it)
+        box = box_of(run.board.image, ink_columns(run), middle, colour)
+        if box is None:
+            continue
+        found.append(("on a plate", run.text, (box[0] + box[1] - top - foot) / 2))
+        if look == "republic":
+            offset = across(run, colour, range(math.ceil(top), math.floor(foot)))
+            if offset is not None:
+                found.append(("across its key", run.text, offset))
+    for (name, _call), block in blocks.items():
+        bands = [band for run in block if (band := capitals_band(run))]
+        one_line = all(a[0] < b[1] and b[0] < a[1] for a in bands for b in bands)
+        # The runs of a line each in the box; lines under each other as one block
+        for runs_, (top, foot) in (zip(([run] for run in block), bands) if one_line else
+                                   [(block, (min(band[0] for band in bands), max(band[1] for band in bands)))]):
+            box = box_of(block[0].board.image, [x for run in runs_ for x in ink_columns(run)], int((top + foot) / 2), ground)
+            if box is not None:
+                found.append((f"in its box ({name})", " / ".join(run.text for run in runs_), (box[0] + box[1] - top - foot) / 2))
+    return found
+
+
+@pytest.mark.parametrize("scale", PLATE_SCALES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_words_stand_in_the_middle_of_their_plate(look: str, scale: float) -> None:
+    """Every word on a plate has as much plate over its capitals as under them, and so has a line in a band, a ring or a screen
+    drawn round it: Chris's 91% in Empire's held weekly row stood 3 px high in its plate (#73). The board rounds a box's two
+    edges and a baseline to whole device px, so a word set by the recipe's numbers may land a device px off the middle (half for
+    its baseline, half for the box's middle), and a tenth of a logical px more is the recipe's own rounding. Republic's italic
+    words stand in the middle of their slanted keys across as well. In the samples that have plates: critical, and the guard
+    armed and holding."""
+    found = []
+    for state in PLATE_STATES:
+        for surface, draw in surfaces(look, model(state), scale).items():
+            for where, words, offset in placed_words(look, draw):
+                if abs(offset) > 1 + 0.1 * scale + 1e-6:
+                    found.append(f"{state} {surface}: {words} {where} {offset:+.2f} px")
+    assert found == []
+
+
 # ── The strip ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("scale", SCALES)
@@ -800,6 +1012,26 @@ def test_what_does_not_fit_takes_a_shorter_form_then_a_smaller_type_then_is_cut(
     text, type_ = board.fit(20, names, (big, small))
     assert text.endswith(common.ELLIPSIS) and type_ == small and board.width_of(text, small) <= 20
     assert board.cut("WEEKLY", big, 0) == "W" + common.ELLIPSIS
+
+
+@pytest.mark.parametrize("scale", SCALES)
+def test_words_are_centred_in_their_room_by_their_capitals(scale: float) -> None:
+    """centred(): a run's plain capitals and figures, or a block of lines, stand within half a device px of the middle of their
+    room as the board draws it, at every scale. A mark or a sign does not move them (seat keeps a mark in the room), and a run
+    with neither stands where an H would."""
+    board, word, number = board_of("empire", scale), Type(800, 10, 0.08), Type(800, 21)
+    for top, foot in ((2, 16), (-3, 21), (10.5, 25.5), (7, 29), (38, 54)):
+        middle = (board.edge(top) + board.edge(foot)) / 2
+        for text, type_ in (("CAP 90%", word), ("DANGER", word), ("91", number), ("38.4", number)):
+            base = board.edge(board.centred(top, foot, (text, type_)))
+            up, down = capitals(board, text, type_)
+            assert abs(base + (down - up) / 2 - middle) <= 0.5 + 1e-6, (top, foot, text)
+        assert board.centred(top, foot, ("DÉCLENCHÉE %", word)) == board.centred(top, foot, ("DECLENCHEE", word))
+        assert board.centred(top, foot, ("--", number)) == board.centred(top, foot, ("H", number))
+    lines = (("NO LINK.", word), ("RETRYING IN 30 S.", word))
+    first = board.edge(board.centred(38, 68, *lines, step=12))
+    (up, _down), (_up, down) = (capitals(board, *line) for line in lines)
+    assert abs(first + (12 * scale + down - up) / 2 - (board.edge(38) + board.edge(68)) / 2) <= 0.5 + 1e-6
 
 
 @pytest.mark.parametrize("scale", SCALES)

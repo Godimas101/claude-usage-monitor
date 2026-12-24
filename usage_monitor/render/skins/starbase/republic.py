@@ -106,18 +106,18 @@ SIGN_FIRST = 54                     # the widest "%100": its raised sign stands 
 
 class Line(NamedTuple):
     """A row's first line as it fits (fit_line): the label, its type and the gap to its key; the key's word type, and the room
-    before the word and after it."""
+    before the word and after it. The two are alike: the italic word's ink then stands in the middle of the slanted key."""
     label: str
     type: Type
     gap: int
     chip: Type
-    pads: tuple[int, int]
+    pads: tuple[float, float]
 
 
-LINES = (Line("", LABEL, 12, CHIP, (8, 9)),
-         Line("", LABEL.at(tracking=0.01), 12, CHIP, (8, 9)),
-         Line("", LABEL.at(tracking=0.01), 9, CHIP.at(tracking=0.02), (6, 7)),     # the key draws in before the label gets small
-         Line("", LABEL.at(10, 0.0), 9, CHIP.at(tracking=0.02), (6, 7)))
+LINES = (Line("", LABEL, 12, CHIP, (8.5, 8.5)),
+         Line("", LABEL.at(tracking=0.01), 12, CHIP, (8.5, 8.5)),
+         Line("", LABEL.at(tracking=0.01), 9, CHIP.at(tracking=0.02), (6.5, 6.5)),     # the key draws in before the label gets small
+         Line("", LABEL.at(10, 0.0), 9, CHIP.at(tracking=0.02), (6.5, 6.5)))
 LOOSE_END = 188                     # the gauge's end: a key whose tip passes it draws the label closer
 
 
@@ -290,7 +290,7 @@ class RepublicLook:
         x = 17.0
         for reading, (word, type_), key in zip(view.rows, tags, wide):
             _fill(board, _Key(x, 8, key, 16), ask.now(pal.accent_alt))
-            board.seated(word, x + 8, 20, type_, pal.ink, 8, 24)
+            board.seated(word, x + 6.25, 20, type_, pal.ink, 8, 24)             # its ink in the middle of the slanted key
             _value(board, ask, reading, x + key + 8)
             x += key + 66
         _lamp(board, ask, x - 1)
@@ -425,17 +425,18 @@ def _head(board: Board, ask: Ask) -> None:
         line = board.hair(1) if hollow else 0
         board.seated(text, x, HEAD_BASE, type_, color, KEY_TOP + line, KEY_FOOT - line, align)
 
+    # A key's italic word stands half a px further in from the key's right than its advance says, so its ink stands in the middle
     right = HEAD_RIGHT
     if head.word:
         left, tone = HEAD_RIGHT - head.word_width, ask.now(pal.accent)
         key(left, head.word_width, pal.accent_alt if view.lamp == LAMP_PAUSED else tone, view.old)
         _head_lamp(board, view, pal, left + 10)
-        word(head.word, HEAD_RIGHT - 9, head.word_type, tone if view.old else pal.ink, view.old, "right")
+        word(head.word, HEAD_RIGHT - 9.5, head.word_type, tone if view.old else pal.ink, view.old, "right")
         right = left - KEY_GAP
     if head.guard:
         left = right - head.guard_width
         key(left, head.guard_width, pal.alert if view.holding else pal.border, not view.holding)
-        word(head.guard, left + 9, head.guard_type, pal.ink if view.holding else pal.border, not view.holding)
+        word(head.guard, left + 8.5, head.guard_type, pal.ink if view.holding else pal.border, not view.holding)
 
 
 def _head_lamp(board: Board, view: View, pal: Palette, x: float) -> None:
@@ -541,7 +542,7 @@ def _reading(board: Board, ask: Ask, reading: Reading, y: float, index: int, ton
     """The percent: free on the widget, in a keystone of its own on the hover card. A warning puts a slanted rule under it, a
     critical reading a heavy keystone round it."""
     view, pal, card = ask.view, ask.pal, form is CARD
-    critical = reading.level == SEVERITY_CRITICAL
+    critical, box = reading.level == SEVERITY_CRITICAL, None
     if card:
         stone = _stone(index, (201, 273), (201, 273), y, y + 57, 6)
         _ring(board, stone, 2 if critical else 1, tone if critical else pal.border_dim)
@@ -551,33 +552,40 @@ def _reading(board: Board, ask: Ask, reading: Reading, y: float, index: int, ton
             board.polygon(stone.sides(board), pal.surface)
         if critical:
             _ring(board, stone, 2, tone)
+            box = (stone.y0, stone.y1)
     if reading.level == SEVERITY_WARNING:
         x, low = form.warning
         _fill(board, _Key(x, y + low, 46, 3), tone)
     figure = reading.figure(card)
     _number(board, figure, y, ON_WIDGET if not card else TENTHS if figure and figure.tenth else ON_CARD,
-            tone if figure or view.old else pal.text_dim)
+            tone if figure or view.old else pal.text_dim, box)
 
 
-def _number(board: Board, figure: Figure | None, y: float, digits: _Digits, color: Color) -> None:
+def _number(board: Board, figure: Figure | None, y: float, digits: _Digits, color: Color,
+            box: tuple[float, float] | None = None) -> None:
     """A percent from its right edge. A sign that comes first (Turkish) stands before the number in the same way, and then 100
-    is set a little smaller, so the sign keeps off a critical reading's keystone."""
+    is set a little smaller, so the sign keeps off a critical reading's keystone. In a ``box`` (the widget's critical keystone,
+    from its top to its foot) the number's figures stand in its middle, and the sign moves with them."""
     before, number, after = (figure.before, figure.number + figure.tenth, figure.after) if figure else ("", NO_READING, "")
     while before and board.width_of(before, digits.sign) + board.width_of(number, digits.number) > SIGN_FIRST:
         digits = digits._replace(number=digits.number.at(digits.number.size - 1), sign=digits.sign.at(digits.sign.size - 0.5))
-    x = digits.right - board.text(after, digits.right, y + digits.sign_base, digits.sign, color, "right") - 1
-    x -= board.text(number, x, y + digits.base, digits.number, color, "right") + 1
-    board.text(before, x, y + digits.sign_base, digits.sign, color, "right")
+    shift = board.centred(*box, (number, digits.number)) - (y + digits.base) if box else 0.0
+    x = digits.right - board.text(after, digits.right, y + digits.sign_base + shift, digits.sign, color, "right") - 1
+    x -= board.text(number, x, y + digits.base + shift, digits.number, color, "right") + 1
+    board.text(before, x, y + digits.sign_base + shift, digits.sign, color, "right")
 
 
 def _guard(board: Board, ask: Ask, y: float) -> None:
     """The guard's panel, the last keystone inside the display."""
     view, pal, lines = ask.view, ask.pal, guard_lines(board, ask.view)
-    _ring(board, _Stone(24, y, 274, y + 27 + GUARD_LINE * len(lines), 5), 1, pal.alert if view.holding else pal.border_dim)
+    panel = _Stone(24, y, 274, y + 27 + GUARD_LINE * len(lines), 5)
+    _ring(board, panel, 1, pal.alert if view.holding else pal.border_dim)
     lead, type_ = board.fit(GUARD_END - GUARD_LEFT, (view.guard_lead or "",), TITLE.steps())
-    board.text(lead, GUARD_LEFT, y + 16, type_, pal.alert if view.holding else pal.border)
-    for index, words in enumerate(lines):
-        board.text(words, GUARD_LEFT, y + 31 + GUARD_LINE * index, INFO, pal.text)
+    # The lead and its lines, as one block, in the middle of the panel
+    first = board.centred(panel.y0, panel.y1, (lead, type_), *((words, INFO) for words in lines), step=GUARD_LINE)
+    board.text(lead, GUARD_LEFT, first, type_, pal.alert if view.holding else pal.border)
+    for index, words in enumerate(lines, 1):
+        board.text(words, GUARD_LEFT, first + GUARD_LINE * index, INFO, pal.text)
 
 
 # ── The strip's parts ─────────────────────────────────────────────────────────
