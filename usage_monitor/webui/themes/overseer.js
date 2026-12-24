@@ -2,11 +2,12 @@
  *
  * Calm, as the style guide's section 7 asks: the page head and the cards fade in together over 300 ms and the bars fill once
  * from the left over 300 ms, and the header's needles rise from 0 with the entrance that opens the page (#127: app.js decides,
- * overseer.motion.css moves them); nothing moves after that but a needle that turns to a new reading (240 ms, #127), nothing
- * loops and nothing blinks. A figure whose data has just arrived
- * fades in over 150 ms. On the pointer a screen's lines brighten one step (a card's outline and its head's rule, a tab's word)
- * and the grey metal does not change. All of that is CSS: this script gives the motion layer (motion.js) a director with no
- * text effect, whose bars take the engine's 300 ms fill timing (barMs).
+ * overseer.motion.css moves them); nothing moves after that but a needle that turns to a new reading (240 ms, #127) and a
+ * number that changes in place (#129), nothing loops and nothing blinks. A figure whose data has just arrived fades in over
+ * 150 ms, and so does a card's number that changed in place (NUMBERS). On the pointer a screen's lines brighten one step (a
+ * card's outline and its head's rule, a tab's word) and the grey metal does not change. All of that is CSS: this script gives
+ * the motion layer (motion.js) a director with no text effect, whose bars take the engine's 300 ms fill timing (barMs), and
+ * says which numbers changed in place (arrived).
  *
  * The opening is the terminal hack (the guide's 7.1, every number from the boot-openings demo): the window is grey metal with
  * one screen where the big screen sits, measured on the page laid out under the curtain. The screen powers on to a memory
@@ -31,7 +32,8 @@
 
   // ── the director: no text effects ───────────────────────────────────────────────
 
-  /* A figure whose data has just arrived wears .fx-land for this long; the sheet fades it in over 150 ms. */
+  /* A figure whose data has just arrived, or a number that changed in place (#129), wears .fx-land for this long; the sheet
+   * fades it in over 150 ms. */
   var LAND_MS = 190;
 
   function landing(owner, el, at) {
@@ -61,6 +63,35 @@
       return landing(owner, el, at);
     }
   }) : null;
+
+  /* The numbers that fade when they change in place (#129; the guide's 7: "a change in value fades the number over 150 ms"):
+   * the figures an arrival fades (motion.js's num slots) in a card that app.js fills in place: a card's big figure, a stat
+   * tile's figure, a mix row's value and a key-value grid's value. Not History's comparison: it turns to the next one every 8 s,
+   * on a timer, so its fade would come round again and again (the guide: nothing loops). What an arrival lets just appear (a
+   * line of words, a table cell) changes at once, and so do the header (its age ticks every second; its needles turn, #127)
+   * and the sidebar, which are not cards. */
+  var NUMBERS = ".nm-big, .nm-stat-v, .nm-mrow .v, .nm-kv-grid .nm-kv b";
+
+  /* app.js's arrive(card, info): the card's numbers arrived or changed in place. The arrivals are the engine's (FX.noticeCard: a
+   * placeholder that got its figure, #81). A number that changed in place, which app.js marks data-fresh (its text is not the
+   * one it showed), fades in over the same 150 ms, wearing .fx-land as long as an arrival does: the new number comes up from
+   * nothing at once, and the old one never fades out first, which would hold a number the data no longer says. A number that
+   * shows what it showed is not marked and does not fade. Nothing fades under reduced motion (app.js does not call this then
+   * either: the number changes at once), in a hidden page or once another look has the page. */
+  function arrived(card) {
+    FX.noticeCard();
+    if (!card || typeof card.querySelectorAll !== "function" || ROOT.getAttribute("data-theme") !== THEME || reducedMotion() ||
+        document.visibilityState === "hidden") {
+      return;
+    }
+    var main = document.getElementById("main");
+    var at = window.performance.now();
+    Array.prototype.forEach.call(card.querySelectorAll(NUMBERS), function (el) {
+      if (el.hasAttribute("data-fresh") && !el.hasAttribute("data-pending") && !el.classList.contains("fx-land")) {
+        FX.jobs.add(landing(main, el, at));    // owned by #main, as an arrival is: the engine's cancel(main) ends it at once
+      }
+    });
+  }
 
   // ── the opening: the terminal hack ──────────────────────────────────────────────
 
@@ -652,6 +683,6 @@
   if (dir) {
     window.USAGE_MONITOR_THEME_FX.overseer.enter = dir.enter;
     window.USAGE_MONITOR_THEME_FX.overseer.cancel = dir.cancel;
-    window.USAGE_MONITOR_THEME_FX.overseer.arrive = FX.noticeCard;
+    window.USAGE_MONITOR_THEME_FX.overseer.arrive = arrived;
   }
 })();

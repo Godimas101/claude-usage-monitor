@@ -136,12 +136,22 @@ def test_a_theme_script_takes_the_engine_as_optional(name: str) -> None:
     assert "FX ? FX.director(" in code
 
 
+# The looks whose arrive hook is a function of their own, by its name (#129: Overseer's fades a card's numbers that changed in
+# place). It hands the card to the engine first, as every other look's hook is the engine's own (FX.noticeCard), so a card
+# filled in place still lands its placeholders; test_overseers_numbers_fade_in_when_they_change_in_place_... runs it.
+OWN_ARRIVE = {"overseer": "arrived"}
+
+
 @pytest.mark.parametrize("theme_id", SCRIPT_IDS)
 def test_a_theme_script_gives_the_page_its_three_hooks(theme_id: str) -> None:
     code = read(f"themes/{theme_id}.js")
     assert f"USAGE_MONITOR_THEME_FX.{theme_id} = {{ start: start }}" in code
-    for hook, source in (("enter", "dir.enter"), ("cancel", "dir.cancel"), ("arrive", "FX.noticeCard")):
+    arrive = OWN_ARRIVE.get(theme_id, "FX.noticeCard")
+    for hook, source in (("enter", "dir.enter"), ("cancel", "dir.cancel"), ("arrive", arrive)):
         assert re.search(rf"USAGE_MONITOR_THEME_FX\.{theme_id}\.{hook} = {re.escape(source)};", code), (theme_id, hook)
+    if theme_id in OWN_ARRIVE:
+        first = re.search(rf"\n  function {arrive}\(card\) \{{\n\s*([^\n]*)\n", code)
+        assert first and first.group(1) == "FX.noticeCard();", theme_id
 
 
 def test_the_engine_exports_what_the_theme_scripts_use() -> None:
@@ -1356,6 +1366,25 @@ def test_the_overseer_failsafe_takes_the_overlay_away_when_the_hand_over_never_c
     assert not f["after"]["up"] and f["after"]["flag"] == "1" and f["after"]["active"] is False and f["after"]["run"]
 
 
+@ui_only
+def test_overseers_numbers_fade_in_when_they_change_in_place_and_never_under_reduced_motion(engine: dict[str, Any]) -> None:
+    """#129 (the guide's 7, "Numbers": a change in value fades the number over 150 ms). app.js fills a card in place, marks
+    each figure whose text changed data-fresh and calls the look's arrive(card, info). Overseer's (overseer.js and motion.js on
+    the small page) hands the card to the engine first, so a placeholder that got its figure lands as #81 made it, and then
+    puts .fx-land, the mark the sheet fades in over 150 ms, on each fresh number of its list: a card's big figure, a stat
+    tile's figure, a mix row's value and a key-value grid's value, at once and for LAND_MS (on at 176 ms, gone by 208), as an
+    arrival wears it. A number that shows what it showed, a placeholder, a line of words, a stat tile's sub-line and History's
+    comparison (it turns on a timer) do not fade. Under reduced motion (the setting, or the system's preference), in a hidden
+    page and once another look has the page, nothing fades, the arrival included, and the card still goes to the engine. A
+    page switch or a theme change (the entrance's cancel(main)) ends a fade that is still on."""
+    found = engine["overseerInPlace"]
+    fades = ["big", "stat", "mix", "kv", "arriving"]
+    assert found["moving"] == {"notices": 1, "at": fades, "held": fades, "after": [], "jobs": 0}
+    for name in ("setting", "preference", "hidden", "elsewhere"):
+        assert found[name] == {"notices": 1, "at": [], "held": [], "after": [], "jobs": 0}, name
+    assert found["cancelled"] == {"before": fades, "after": [], "jobs": 0}
+
+
 @pytest.mark.parametrize("language", [*i18n.LANGUAGES, i18n.PSEUDO])
 def test_every_languages_hack_list_fits_the_dumps_slots(language: str) -> None:
     """#81 (the guide's 7.1, proposed and built): each language's list for Overseer's opening, as its catalog gives it, takes
@@ -1686,6 +1715,50 @@ def test_overseers_needles_rise_from_0_with_the_opening_entrance_and_never_under
     steps = re.findall(r"([\w%]+)\s*\{([^{}]*)\}", keyframes[0].body)
     assert [(step, declarations(body)) for step, body in steps] == [("from", [("transform", "rotate(-135deg)")])]
     assert sum(r.header.startswith("@keyframes ovx-rise") for name in MOTION_CSS for r in CSS[name]) == 1
+
+
+# ── Overseer's numbers that change in place (#129) ────────────────────────────────
+# The plan's list is overseer.js's NUMBERS. Each is asked of the page's sheets on the markup app.js draws it in, inside a card.
+OV_NUMBER_PATHS = {".nm-big": ["div.nm-big"], ".nm-stat-v": ["div.nm-stats", "div.nm-stat", "div.nm-stat-v"],
+                   ".nm-mrow .v": ["div.nm-mix", "div.nm-mrow", "span.v"], ".nm-kv-grid .nm-kv b": ["div.nm-kv-grid", "div.nm-kv", "b"]}
+
+
+def ov_numbers() -> list[str]:
+    """overseer.js's NUMBERS: the numbers of a card that fade in when they change in place, one selector each."""
+    found = re.search(r'\n  var NUMBERS = "([^"]+)";', read("themes/overseer.js"))
+    assert found, "overseer.js names the numbers that fade when they change in place (NUMBERS)"
+    return split_selectors(found.group(1))
+
+
+def test_overseers_numbers_that_change_in_place_fade_in_over_150_ms_on_opacity_and_never_under_reduced_motion() -> None:
+    """#129 (the guide's 7: "a change in value fades the number over 150 ms"; motion stays on opacity, nothing loops, reduced
+    motion stops everything). The numbers that count (overseer.js's NUMBERS) are the figures an arrival fades, motion.js's num
+    slots, all but History's comparison, which turns to the next one every 8 s on a timer: a card's big figure, a stat tile's
+    figure, a mix row's value and a key-value grid's value. Each of them, wearing .fx-land in a card in #main, is asked of the
+    page's sheets (a cascade): it fades in from opacity 0 (ovx-in, which animates opacity and nothing else) over 150 ms,
+    ease-out, with no delay, once (no iteration count) and filling backwards, so the new number never shows at full strength
+    before its fade, and no longhand of animation wins beside it; overseer.js keeps the mark on for the whole fade (LAND_MS).
+    Under reduced motion, the setting or the system's, nothing plays: the number changes at once. #81's arrival fade is the
+    same rule, left as it was (test_overseers_entrance_fades_the_head_...)."""
+    numbers = ov_numbers()
+    slots = split_selectors(re.search(r'\n    num: "([^"]+)"', read("motion.js")).group(1))
+    assert numbers == [slot for slot in slots if slot != ".nm-cmp-n"], (numbers, slots)
+    assert int(re.search(r"var LAND_MS = (\d+);", read("themes/overseer.js")).group(1)) >= 150
+    for setting, system in ((False, False), (True, False), (False, True)):
+        sheet = css_cascade.Sheet(theme_page_css("overseer"), {}, 1200, 760,
+                                  features={"prefers-reduced-motion": "reduce" if system else "no-preference"})
+        html = css_cascade.node("html", data_theme="overseer", data_variant="pip", **({"data_reduce_motion": "1"} if setting else {}))
+        for selector in numbers:
+            *outer, own = OV_NUMBER_PATHS[selector]
+            path = [html] + [css_cascade.node(spec) for spec in ("body", "div#screen.nm-screen", "div.nm-content", "div.nm-app",
+                                                                 "main#main.nm-main", "div.nm-grid", "section.nm-card",
+                                                                 "div.nm-card-in", *outer, own + ".fx-land")]
+            motion = not setting and not system
+            assert sheet.value(path, "animation") == ("ovx-in 150ms ease-out backwards" if motion else "none"), (selector, setting, system)
+            declared = sheet.declared(path, len(path) - 1)
+            assert not [prop for prop in declared if prop.startswith("animation-")], (selector, setting, system, declared)
+    keyframes = [r for r in CSS["themes/overseer.motion.css"] if r.header == "@keyframes ovx-in"]
+    assert len(keyframes) == 1 and " ".join(keyframes[0].body.split()) == "from { opacity: 0; }"
 
 
 # ── The Motion section's lists (docs/UI_ARCHITECTURE.md) ──────────────────────────
@@ -2601,6 +2674,92 @@ function overseerWorld(opts) {
   };
 }
 
+// a number that changes in place (#129): app.js fills a card in place, marks each figure whose text changed data-fresh and
+// hands the card to the look's arrive(card, info). Overseer's gives it to the engine first (FX.noticeCard: here a placeholder
+// that got its figure lands, #81), then fades in each fresh number of its list. The card's figures, as app.js draws them:
+// [name, the element's path in the card (tag.class), marked data-fresh, still a placeholder (data-pending)]
+const IN_PLACE_FIGURES = [
+  ["big", ["div.nm-big"], true],
+  ["same", ["div.nm-big"], false],                                         // it shows what it showed
+  ["stat", ["div.nm-stats", "div.nm-stat", "div.nm-stat-v"], true],
+  ["mix", ["div.nm-mix", "div.nm-mrow", "span.v"], true],
+  ["kv", ["div.nm-kv-grid", "div.nm-kv", "b"], true],
+  ["compare", ["div.nm-compare", "div.nm-cmp-body", "div.nm-cmp-n"], true], // History's comparison, which turns on a timer
+  ["facts", ["div.nm-facts", "span"], true],                               // lines of words, which just appear
+  ["story", ["p.nm-story"], true],
+  ["sub", ["div.nm-stats", "div.nm-stat", "div.nm-stat-s"], true],
+  ["pending", ["div.nm-big"], true, true],                                 // a placeholder is not a number yet
+  ["arriving", ["div.nm-big"], true]                                       // it was a placeholder at the engine's last look
+];
+function inPlaceWorld(opts) {
+  const w = overseerWorld(Object.assign({ seen: true }, opts));
+  w.hooks.start();                                                         // the opening was seen: the page at once
+  const card = new El("section");
+  card.className = "nm-card";
+  card.setAttribute("data-card", "limit-session");
+  w.main.appendChild(card);
+  w.els = {};
+  IN_PLACE_FIGURES.forEach(([name, path, fresh, pending]) => {
+    let parent = card;
+    path.forEach((spec) => {
+      const [tag, ...cls] = spec.split(".");
+      const el = new El(tag);
+      el.className = cls.join(" ");
+      parent.appendChild(el);
+      parent = el;
+    });
+    parent.appendChild(new TextNode("62%"));
+    if (fresh) { parent.setAttribute("data-fresh", ""); }
+    if (pending) { parent.setAttribute("data-pending", ""); }
+    w.els[name] = parent;
+  });
+  // the card answers a query from its own elements, as a page does (El.matches reads ".a", "tag" and ".a ... tag")
+  const inside = [];
+  const walk = (n) => n.children.forEach((c) => { inside.push(c); walk(c); });
+  walk(card);
+  card.querySelectorAll = (sel) => inside.filter((el) => el.matches(sel));
+  // the arriving figure is one of the page's number slots, a placeholder when the engine last looked: app.js has filled it
+  const arriving = w.els.arriving;
+  arriving.setAttribute("data-pending", "");
+  arriving.closest = (sel) => (sel === "[data-pending], .is-pending" && arriving.hasAttribute("data-pending") ? arriving : null);
+  w.main._lists[".nm-big, .nm-stat-v, .nm-mrow .v, .nm-kv-grid .nm-kv b, .nm-cmp-n"] = [arriving];
+  w.FX.scan();
+  arriving.removeAttribute("data-pending");
+  w.notices = 0;                                                           // how often the card went to the engine
+  const notice = w.FX.noticeCard;
+  w.FX.noticeCard = () => { w.notices += 1; notice(); };
+  w.card = card;
+  return w;
+}
+{
+  const landed = (w) => Object.keys(w.els).filter((name) => w.els[name].classList.contains("fx-land"));
+  // the hook as app.js calls it, then what wears .fx-land at once, 176 ms on (the last frame before LAND_MS) and 208 ms on
+  const run = (opts, setup) => {
+    const w = inPlaceWorld(opts);
+    if (setup) { setup(w); }
+    const t0 = w.now;
+    w.hooks.arrive(w.card, { page: "overview", card: "limit-session", first: false, fresh: 10, entering: false, reduced: false });
+    const at = landed(w);
+    w.advance(t0 + 176);
+    const held = landed(w);
+    w.advance(t0 + 208);
+    return { notices: w.notices, at, held, after: landed(w), jobs: w.FX.jobs.count() };
+  };
+  out.overseerInPlace = {
+    moving: run({}),
+    setting: run({}, (w) => w.root.setAttribute("data-reduce-motion", "1")),
+    preference: run({ reducedPref: true }),
+    hidden: run({}, (w) => { w.sandbox.document.visibilityState = "hidden"; }),
+    elsewhere: run({}, (w) => w.root.setAttribute("data-theme", "gates"))
+  };
+  // a page switch or a theme change: the entrance's cancel(main) ends a fade that is still on, as it ends an arrival's
+  const cut = inPlaceWorld();
+  cut.hooks.arrive(cut.card, {});
+  const before = landed(cut);
+  cut.hooks.cancel(cut.main);
+  out.overseerInPlace.cancelled = { before, after: landed(cut), jobs: cut.FX.jobs.count() };
+}
+
 // hover: once per entry of the pointer (data-fx-hot while it is on the target, data-fx-play for the one-shots)
 function hoverWorld(opts) {
   const w = world(opts);
@@ -2930,6 +3089,42 @@ def test_the_overseer_opening_needs_the_engine_and_plays_nothing_without_it(them
     assert theme_scripts["overseerNoEngine"] == {"overlays": 0, "flags": [], "observers": 1, "thrown": []}
 
 
+PAGE_WORDS_JS = Path(__file__).resolve().parent / "page_words.js"
+
+
+@pytest.fixture(scope="module")
+def in_place() -> dict[str, Any]:
+    """What tests/page_words.js --in-place found on the real page (one node run for the module, the inputs' TZ)."""
+    run = subprocess.run([node_binary(), str(PAGE_WORDS_JS), str(WEBUI), "--in-place"], capture_output=True, text=True, timeout=300,
+                         check=False, encoding="utf-8", env={**os.environ, "TZ": "UTC"}, creationflags=NO_WINDOW)
+    assert run.returncode == 0, run.stderr[-2000:]
+    found = json.loads(run.stdout)
+    assert found["problems"] == []
+    return found
+
+
+@ui_only
+def test_on_the_real_page_only_the_numbers_that_changed_in_place_fade_and_none_under_reduced_motion(in_place: dict[str, Any]) -> None:
+    """#129 through the whole page (tests/page_words.js --in-place: index.html, app.js, motion.js and overseer.js on the small
+    DOM, Overseer in Pip, the clock moved a frame at a time). The session's reading moves on a point while Overview is open, and
+    again on Limits, and the page's next poll (within 2 s) draws it: app.js fills the session card in place and hands it to the
+    look's arrive hook. The numbers that changed wear .fx-land from that very task until the last frame before LAND_MS (190 ms),
+    and nothing else on the page does: on Overview the card's figure, on Limits its figure and its meter's use, a mix row's
+    value. The card's bar changed too but is no number; the facts, the other cards and the figures that kept their value do not
+    fade. Under reduced motion, the setting or the system's, the page draws the new reading at once, calls no hook and nothing
+    fades."""
+    figures = {"overview": [("nm-big", "14%")], "limits": [("nm-big", "15%"), ("v", "15%")]}
+    for page, faded in figures.items():
+        seen = in_place["moving"][page]
+        assert seen["drawn"] == faded[0][1], (page, seen)
+        assert [(f["card"], f["cls"], f["text"]) for f in seen["faded"]] == [("limit-session", *figure) for figure in faded], (page, seen)
+        assert all(0 < f["first"] <= 2000 and 150 <= f["last"] - f["first"] < 190 for f in seen["faded"]), (page, seen["faded"])
+        assert [card for card, _first, _fresh in seen["announced"]] == ["limit-session"] and seen["announced"][0][1] is False, (page, seen)
+        for name in ("setting", "preference"):
+            still = in_place[name][page]
+            assert (still["faded"], still["announced"], still["drawn"]) == ([], [], faded[0][1]), (name, page, still)
+
+
 @ui_only
 @pytest.mark.parametrize("name", SCRIPTS)
 def test_the_motion_scripts_parse(name: str) -> None:
@@ -2938,7 +3133,7 @@ def test_the_motion_scripts_parse(name: str) -> None:
     assert run.returncode == 0, run.stderr[-400:]
 
 
-NODE_FIXTURES = {"engine", "theme_scripts", "boots_now", "boots_elsewhere"}       # each runs node over its script once
+NODE_FIXTURES = {"engine", "theme_scripts", "boots_now", "boots_elsewhere", "in_place"}       # each runs node over its script once
 
 
 def test_every_test_that_starts_node_is_gated_once() -> None:

@@ -71,6 +71,9 @@
  *   node tests/page_words.js <webui folder> --gates-held     prints Gates' views of the main, more, statistics, forms and update
  *                                                            records' cases once the state is in, with gates.js held back
  *                                                            (#101: what the page stores, for runGatesHeld's test)
+ *   node tests/page_words.js <webui folder> --in-place       prints what fades on Overseer's dashboard when a reading changes in
+ *                                                            place (#129, runInPlace): with motion and under reduced motion;
+ *                                                            not a record
  *
  * Both records have since gained one deliberate change, derived from them and never re-recorded (Chris on #98, 2026-11-27):
  * every Overview card subtitle carries its full text in a title. test_webui.py's
@@ -126,6 +129,7 @@ const BOOT_PAGE = process.argv.includes("--catalog") ? JSON.parse(fs.readFileSyn
 const GATES_TIPS = process.argv.includes("--gates-tips");
 const RECORD_GATES_TIPS = process.argv.includes("--record-gates-tips");
 const TRIAL_RUN = process.argv.includes("--language-trial");
+const IN_PLACE = process.argv.includes("--in-place");
 const FIXTURE = path.join(__dirname, "fixtures", "page_words_english.json");
 const MORE_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_more.json");
 const STATS_FIXTURE = path.join(__dirname, "fixtures", "page_words_english_stats.json");
@@ -1867,6 +1871,86 @@ function formatBoots(record) {
       (i < names.length - 1 ? "," : "")).join("\n") + "\n }\n}\n";
 }
 
+// ── a number that changes in place on Overseer's dashboard (#129) ───────────────
+
+// Overseer's Pip (its motion is the same in all five colours) and the pages it is watched on; how long the page is left alone
+// before the first change (its opening is gone at 2490 ms, and the entrance it hands over to ends in 440) and after a page is
+// opened from the menu (its entrance and its reports); how long a change is watched (the next poll comes within POLL_MS, 2 s,
+// and the fade within 190 ms of it)
+const IN_PLACE_LOOK = { name: "overseer-pip", theme: "overseer", variant: "pip" };
+const IN_PLACE_PAGES = ["overview", "limits"];
+const IN_PLACE_SETTLE_MS = 3000;
+const IN_PLACE_OPEN_MS = 1000;
+const IN_PLACE_WATCH_MS = 2600;
+
+/* What fades on Overseer's dashboard when a reading changes in place: the real page with motion.js and overseer.js (load's
+ * opts.motion) on a live Overview, left alone for IN_PLACE_SETTLE_MS, the clock moved a frame at a time (play). On each page of
+ * IN_PLACE_PAGES (Limits opened from the menu) the session's reading moves on a point and the page's next poll draws it. From
+ * that change on, each element of #main that wears .fx-land (the mark the sheet fades in over 150 ms) is kept as { card, cls
+ * (without fx-land), text, first, last }: ms since the change when it was first and last seen with the mark; and each card the
+ * page handed the look's arrive hook as [its key, info.first, info.fresh]; and the session card's figure as drawn at the end.
+ * With motion (moving), under the reduce motion setting (setting) and under the system's preference (preference). */
+async function runInPlace() {
+  const out = { look: IN_PLACE_LOOK };
+  const problems = [];
+  for (const [name, setting, moving] of [["moving", false, true], ["setting", true, true], ["preference", false, false]]) {
+    const w = world();
+    if (!w.themes.some((t) => t.id === IN_PLACE_LOOK.theme)) { w.themes.push(themeFromFile(IN_PLACE_LOOK.theme)); }
+    w.state.theme = themeView(w, IN_PLACE_LOOK);
+    Object.assign(w.state.settings, { theme_id: IN_PLACE_LOOK.theme, theme_variant: IN_PLACE_LOOK.variant, reduce_motion: setting });
+    const seen = [];
+    const view = load(w, IN_PLACE_LOOK, seen, { motion: true, moving });
+    await drain();
+    await play(view, IN_PLACE_SETTLE_MS, () => {}, seen);
+    const hooks = view.box.USAGE_MONITOR_THEME_FX && view.box.USAGE_MONITOR_THEME_FX[IN_PLACE_LOOK.theme];
+    const announced = [];
+    if (hooks && typeof hooks.arrive === "function") {
+      const arrive = hooks.arrive;
+      hooks.arrive = (card, info) => {
+        announced.push([card.getAttribute("data-card"), info.first, info.fresh]);
+        return arrive(card, info);
+      };
+    } else {
+      seen.push("the look's script gave the page no arrive hook");
+    }
+    const main = view.doc.getElementById("main");
+    out[name] = {};
+    for (const page of IN_PLACE_PAGES) {
+      if (view.box.location.hash !== "#" + page) {
+        view.box.location.hash = "#" + page;
+        view.box._fire(new D.Event("hashchange"), (e) => { throw e; });
+        await play(view, IN_PLACE_OPEN_MS, () => {}, seen);
+      }
+      announced.length = 0;
+      const session = limitOf(w, "session");
+      const from = session.percent;
+      session.percent = from + 1;
+      session.fraction = session.percent / 100;
+      w.serial += 1;                                      // a new ETag: the next poll is answered with the new reading
+      const t0 = view.clock.now;
+      const marks = new Map();
+      const watch = () => {
+        const ms = view.clock.now - t0;
+        main.querySelectorAll(".fx-land").forEach((el) => {
+          if (!marks.has(el)) {
+            const card = el.closest(".nm-card");
+            const cls = el.className.replace(/\bfx-land\b/, "").trim().split(/\s+/).join(" ");
+            marks.set(el, { card: card ? card.getAttribute("data-card") : null, cls, text: el.textContent.trim(), first: ms, last: ms });
+          }
+          marks.get(el).last = ms;
+        });
+      };
+      await play(view, IN_PLACE_WATCH_MS, watch, seen);
+      const figure = main.querySelector('[data-card="limit-session"] .nm-big');
+      out[name][page] = { from, to: session.percent, faded: Array.from(marks.values()), announced: announced.slice(),
+        drawn: figure ? figure.textContent.trim() : null };
+    }
+    seen.forEach((p) => problems.push(name + ": " + p));
+  }
+  out.problems = problems;
+  return out;
+}
+
 // Gates' chart tooltips: the main, more and statistics records' cases on the pages with charts, every card kept
 const TIPS_RECORDS = [["main", CASES], ["more", MORE_CASES], ["stats", STATS_CASES]];
 const TIPS_CARDS = { overview: "*", limits: "*", cost: "*", efficiency: "*", history: "*" };
@@ -2489,6 +2573,10 @@ async function runTrial() {
 async function main() {
   if (TRIAL_RUN) {
     process.stdout.write(JSON.stringify(await runTrial()));
+    return;
+  }
+  if (IN_PLACE) {
+    process.stdout.write(JSON.stringify(await runInPlace()));
     return;
   }
   if (WORLDS) {

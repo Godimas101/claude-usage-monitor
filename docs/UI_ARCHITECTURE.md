@@ -2811,7 +2811,8 @@ slot: `data-pending` (read by the engine, written by `app.js`; a running update 
 too, #58, so each theme draws its placeholder bar there and its arrival when the size comes, and nothing else of the update's
 block moves; in the update banner too, #114, where the bar belongs to no card and the engine names its owner `page`; Gates'
 and Night City's motion sheets hold that placeholder still under `.nm-uprog.is-warn`, while the download stalls), `data-fx-pend="num | text | bar | rail | chart"` (written by the engine for the themes' CSS), `.fx-land` (a bar, rail or chart whose data just arrived plays its fill from its own start, with
-no page stagger), and `data-fx` / `data-fx-d` (a figure whose characters the script draws: the ghost text). The orders the CSS
+no page stagger; in Starbase and Overseer an arriving figure wears it too, and in Overseer a card's number that changed in
+place, #129), and `data-fx` / `data-fx-d` (a figure whose characters the script draws: the ghost text). The orders the CSS
 reads are custom properties the engine writes (`--fx-i` a card's order, clamped to 8 so a long page ends inside its budget,
 `--fx-k` a cell's order in its bar, `--fx-c`, `--fx-p`, `--fx-d`, `--fx-r` for chart columns, pips, dots and rows, `--fx-cn` a
 heat map's column count (one write on the map's svg, from the `data-cols` attribute `charts.js` puts there; no write on its cells),
@@ -2854,7 +2855,8 @@ was just written, with `app.js`'s `arrive` as a second trigger; an arrival plays
 slot is pending: after the data lands there are no DOM writes and no layer loops, and none while the window is hidden. A figure
 that changes value without having been pending first is not animated by the engine (it just changes); where a look moves one
 anyway, the look does it on its own, as Overseer's header needles turn to a new reading (#127: `app.js` changes the gauge's
-turn in place and the look's sheet moves it).
+turn in place and the look's sheet moves it) and its cards' numbers fade in (#129: `app.js` marks a changed figure
+`data-fresh` and calls the look's `arrive`, and `overseer.js` marks the numbers among them `.fx-land`).
 
 **Boots.** Each theme has a boot, played once per browser session (`sessionStorage` flags `nm-boot-session`, `nc-boot-session`,
 `g-boot-session`, `sb-boot-session`, `ov-boot-session`, always inside `try`) and never under reduced motion; a click, Esc, Enter
@@ -2898,11 +2900,28 @@ Dominion's wall never shows first.
 **Overseer (#81)** (`overseer.js`, `overseer.motion.css`) is calm, the same in all five colours (the style guide's 7): the
 page head and the cards fade in together over 300 ms (`c0` and `step` 0), each bar fills once from the left over 300 ms (the
 engine's `barMs` timing, the cells wiped as the decelerate curve passes them), a stacked bar grows from the left, and nothing
-moves after that but a header needle on a new reading; `total` is 400 for the heat maps' wipe. An arriving figure fades in over
-150 ms. The hover is a held look on the screens only: a card's outline and its head's rule and tick step from `border_dim` to
-`border`, a tab's word to `text_bright` and its number one step up (to `text`, or to `text_bright` in the four colours where the
-two are one), in two steps over 120 ms; a page redrawn under a resting pointer (`fx-quiet`) shows the look with no transition;
-the grey metal (the case, the keys, the knob) has no motion rule (a key's face keeps frame.css's own `brightness(1.12)`).
+moves after that but a header needle on a new reading and a number that changes in place; `total` is 400 for the heat maps'
+wipe. An arriving figure fades in over 150 ms. The hover is a held look on the screens only: a card's outline and its head's
+rule and tick step from `border_dim` to `border`, a tab's word to `text_bright` and its number one step up (to `text`, or to
+`text_bright` in the four colours where the two are one), in two steps over 120 ms; a page redrawn under a resting pointer
+(`fx-quiet`) shows the look with no transition; the grey metal (the case, the keys, the knob) has no motion rule (a key's face
+keeps frame.css's own `brightness(1.12)`).
+
+A number that changes in place (#129; the guide's 7: "a change in value fades the number over 150 ms") fades in as an arriving
+figure does: the new number comes up from nothing over 150 ms, ease-out, with no fade-out of the old one first, which would
+hold a number the data no longer says. When `app.js` fills a card in place it marks each figure whose text changed
+`data-fresh` and calls the look's `arrive(card, info)`; Overseer's hook (`arrived` in `overseer.js`) hands the card to the
+engine first (`FX.noticeCard`, so a placeholder that got its figure still lands as above) and then puts `.fx-land` on each
+fresh number of its list, `NUMBERS`, for `LAND_MS` (190 ms), owned by `#main`, so the entrance's `cancel(main)` (a page switch,
+a theme change) ends it at once. `NUMBERS` is the figures an arrival fades, the engine's number slots, but History's
+comparison: a card's big figure (`.nm-big`), a stat tile's (`.nm-stat-v`), a mix row's value (`.nm-mrow .v`) and a key-value
+grid's value (`.nm-kv-grid .nm-kv b`), on the pages `app.js` fills as cards (Overview, Limits, Cost & value, Efficiency,
+History). The comparison turns to the next one every 8 s on a timer (`updateCompare`, outside the cards' fill), and a fade
+there would come round again and again. What an arrival lets just appear (a line of words, a table cell) changes at once, and
+so do the header (its age ticks every second; its needles turn, below), the sidebar, Settings and About (forms the page keeps
+in step by hand), the odometer's digits (they roll in every look) and the bars. A number that shows what it showed is not
+marked `data-fresh` and does not fade; nor does anything under reduced motion (`app.js` calls no `arrive` then), in a hidden
+page or once another look has the page. The widget's figures change at once, as every widget reading does.
 
 The header's three needles (#127) move twice, and only on the dashboard (the widget's PEAK needle jumps, as every widget
 reading does: Chris, 2026-12-22). A new reading turns a needle there over 240 ms, ease-out, whatever the distance: `app.js`
