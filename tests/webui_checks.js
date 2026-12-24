@@ -5324,6 +5324,24 @@ async function linkBack() {
   review.thin = { pxPerChar, wide: xLabels(lineOf(false, 200)), thinned: xLabels(lineOf(true, 200)), roomy: xLabels(lineOf(true, 700)) };
   // ── #126's recheck ──
   const recheck = {};
+  // the cost card's pace line on 5H and the scoped tab, as its chart is built at its call site (scopeChart): thinned (thin)
+  // at the daily chart's sizes. The pacing report not in yet draws the chart's frame through the same call.
+  const drawn = [];
+  const realLine = L.charts.line;
+  L.charts.line = (spec) => { drawn.push({ thin: spec.thin, height: spec.height }); return realLine(spec); };
+  recheck.paceSpecs = {};
+  for (const scope of ["session", "scoped"]) {
+    withReport(FULL());
+    P.S.nextCharts = {};
+    P.S.chartCard = "cost";
+    P.S.chartN = 0;
+    P.scopeChart(P.scopeNumbers(scope, P.costNumbers()), P.statEntry("pacing"));
+    const spec = P.S.nextCharts["cost:1"];
+    drawn.length = 0;
+    if (spec) { spec.build(200, { height: 132 }); }
+    recheck.paceSpecs[scope] = { sizes: spec ? spec.sizes : null, drawn: drawn.slice() };
+  }
+  L.charts.line = realLine;
   // the note's date and its full stop, in each language: the first day of each month as the cost card writes it after "Counted
   // from" (scopeCostCard, the 7D tab's card early in a cycle), and through each of the catalog's fills; French's short months
   // end in a full stop of their own (déc.), and no line may end in two

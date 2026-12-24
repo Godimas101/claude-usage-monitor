@@ -482,7 +482,10 @@
       var x = X(m.t);
       out += '<line class="mon-now" x1="' + f1(x) + '" x2="' + f1(x) + '" y1="' + f1(top - 4) + '" y2="' + f1(top + ph) + '"/>';
       if (m.label) {
-        var edge = x > w - right - 40;
+        // after its line, or before it near the right edge: within 40 px, where English's NOW has turned since #99, and
+        // wherever the label would run past the plot (French MAINTENANT in the Overview's cost card, half a card wide:
+        // #126's recheck); English's NOW turns where it always did
+        var edge = x > w - right - 40 || x + 4 + textWidth(m.label, "mon-linechart", true) > w - right;
         out += '<text class="mon-t is-strong' + (edge ? " is-end" : "") + '" x="' + f1(edge ? x - 4 : x + 4) + '" y="' + f1(top + 18) + '">' + esc(m.label) + "</text>";
       }
     });

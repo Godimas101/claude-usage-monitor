@@ -1965,6 +1965,17 @@ def test_a_dates_full_stop_never_doubles_the_lines_own(checks: dict[str, Any]) -
 
 
 @ui_only
+def test_the_cost_cards_pace_line_is_thinned_where_it_is_built(checks: dict[str, Any]) -> None:
+    """#126's recheck (RC3): the review's test drew charts.line itself, so the cost card's own call could drop thin and every
+    suite still passed. The pace line on 5H and the scoped tab, built as scopeChart builds it (its spec drawn at 200 px), asks
+    charts.line for thinned hour labels at the daily chart's sizes; the probe's subtabs step reads each tab's chart text too."""
+    specs = checks["subtabs"]["recheck"]["paceSpecs"]
+    for scope in ("session", "scoped"):
+        assert specs[scope]["drawn"] == [{"thin": True, "height": 132}], scope
+        assert specs[scope]["sizes"] == {"height": ["--chart-daily-h", 132], "gutter": ["--chart-daily-gutter", 68]}, scope
+
+
+@ui_only
 def test_the_tiles_averages_wait_and_the_seven_day_charts_first_column_says_from_when(checks: dict[str, Any]) -> None:
     """#126's review (T3): AVG PER HOUR is "--" for the window's first quarter of an hour and AVG PER DAY for its first hour (an
     average over a few minutes says little); after that each is the window's cost over its time so far. 7D's first column

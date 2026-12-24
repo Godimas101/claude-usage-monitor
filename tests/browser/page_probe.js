@@ -305,7 +305,9 @@
 //           step fails). At each size, on every tab, nothing in the Overview's cards runs past its room (measure()) that does
 //           not on ALL, as shown and with the widest figures in the cost card (subTabsStress, page_checks.js: the hero and
 //           money tiles costStress's widest figure, a share 9.9 % or 100 %, 99,999 requests; ALL read with costStress's
-//           widest too): the cost card's fit checks for each tab (the plan's critic, M8). In English at the default window, once a look: Right from ALL chooses 5H and keeps the keyboard's
+//           widest too): the cost card's fit checks for each tab (the plan's critic, M8); and on 5H, 7D and the scoped tab the
+//           cost card's own chart's text past nothing and over nothing (chartText(), #126's recheck: the pace line's hours
+//           thinned). In English at the default window, once a look: Right from ALL chooses 5H and keeps the keyboard's
 //           focus on it through the repaint, and the focused tab is drawn otherwise than when it is not (its ring); under
 //           forced colours the chosen tab's colours are not an unchosen one's and the chosen limit card is edged otherwise
 //           than an unchosen one (#126's review); with the focus on FABLE, a reading without its limit (the probe answers the
@@ -1390,6 +1392,9 @@ async function subtabsLook(browser, server, lang, look) {
         const moved = Object.keys(all.cards).filter((c) => !sameBox(all.cards[c], got.cards[c]));
         view.moved[scope] = moved;
         fresh(await cardOver(), allOver).forEach((o) => fail(`${at}/${scope}: ${o.kind} ${o.at}${o.text ? ' (' + o.text + ')' : ''}`));
+        // #126's recheck: the tab's own chart in the cost card (the pace line on 5H and the scoped tab, the week's days on 7D):
+        // no text past its chart or its card, or over another (chartText(), as the charts step judges every chart)
+        judgeCharts(`${at}/${scope}`, (await page.evaluate(CHECKS.chartText, CHECKS.CHART_TOLERANCE)).filter((c) => c.card === 'cost'));
         const tight = await stressed();
         if (!tight.wrote) { fail(`${at}/${scope}: no cost card to write the widest figures into`); }
         fresh(tight.over, allStress.over).forEach((o) => fail(`${at}/${scope}: with the widest figures (${JSON.stringify(tight.wrote)}) ${o.kind} ${o.at}`));
