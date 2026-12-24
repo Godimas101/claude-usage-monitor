@@ -2739,8 +2739,8 @@ default browser instead, and the exit code says so (below).
   cost card shows the window's share of the billing cycle so far in place of the plan's multiple (`scopeShare`: a window that
   began before the cycle counts from the cycle's start, and the line says so: H2), with REQUESTS and AVG PER HOUR (5H), TODAY
   and AVG PER DAY (7D), or REQUESTS and OF WEEK'S COST (the scoped tab); its chart half is the limit's pace line on 5H and the
-  scoped tab (the usage service's readings: `.nm-cost-r.is-usage`, which Overseer and Starbase grey with the limits when the
-  reading is old; M4), drawn at the daily chart's height (`.nm-daily.is-pace`), and the weekly window's days on 7D (the cost
+  scoped tab (the usage service's readings: `.nm-cost-r.is-usage`, which every look greys with the limits when the reading
+  is old; M4), drawn at the daily chart's height (`.nm-daily.is-pace`), and the weekly window's days on 7D (the cost
   report's `week_days`; M3). A window that has ended with its old reading counts this PC's own 5-hour block or last 7 days,
   and the cost card's note says so. The cards keep their boxes when the choice moves: the cost card keeps ALL's left column,
   hidden, in the cell its own column takes (`.nm-cost-room`), the model mix keeps ALL's number of rows (`.nm-mrow.nm-room`),
@@ -2750,10 +2750,10 @@ default browser instead, and the exit code says so (below).
   title in a grid; Dominion in its crown), so in English the head is no taller with it at any size. What still moves is named
   in the subtabs step of `tests/browser/page_probe.js` (`SUBTAB_KNOWN`, each one checked to happen where it is named): outside
   English, a sentence that needs another line beside the row makes the head taller on ALL (in Nostromo, Spanish's and Turkish's
-  two lines at 12 px make it shorter); and a title
-  or note whose words on a tab are a little longer or shorter than ALL's (5H's "this session" against "this cycle") goes under
-  its title on one tab and not on the other in a narrow card, which moves the cards under it (in English at 1060 x 640 only,
-  in five looks). At 720 x 480, one column, the cards may move between tabs (Chris, 2026-12-23).
+  two lines at 12 px make it shorter); and a title or note whose words on a tab are a little longer or shorter than ALL's
+  (5H's "this session" against "this cycle") goes under its title on one tab and not on the other in a narrow card, which
+  moves the cards under it (in English at 1060 x 640 only, in five looks). At 720 x 480, one column, the cards may move
+  between tabs (Chris, 2026-12-23).
 - **Ids, not words (#90, part 3).** `app.js` decides nothing from English text on the page, and since #101 neither does
   `gates.js`, which re-cases nothing. Every card carries `data-card="<key>"`: `card({key, ...})` writes it, every card
   written out by hand (the Overview's, the Settings sections, Supporters) sets it itself, and a page part's `tagCard` sets
