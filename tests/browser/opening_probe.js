@@ -59,11 +59,14 @@
 //   - the case changed while the opening played. In the screencast: in a frame from its first of the opening to 2.10 s, more
 //     than CASE_PX of the case's pixels are more than LEVELS from the frame at 2.10 s in a channel. The case is every pixel but
 //     the screens' glass (the main screen and each covered screen 4 px inside its box, as the big screen and the covers stand:
-//     the 1 px the collars lap onto the glass is case; the access screen inside its rim) and the lamps' lenses (9 px and a px
-//     round them). In the trace: in a frame from the opening's first painted one to 2.10 s, more than CASE_PX of the case's
-//     pixels are more than TRACE_LEVELS from the trace frame at 2.10 s; there the case leaves out the boxes that change while
-//     it plays (the big screen, the access screen, the try lamps), each grown by TRACE_GROW px of the small frame for JPEG's
-//     blocks, and the mark;
+//     the 1 px the collars lap onto the glass is case; the access screen inside its rim), the lamps' lenses (9 px and a px
+//     round them) and the anti-aliased rim of the case's rounded corners (RIM px each side of each arc: Chromium draws those
+//     px a few levels apart from one raster of the case's layer to the next, #81's second recheck: on a switch at 1184 x 741
+//     the px at 1161,0, where the top right arc meets the window's top, went from 80 to 89 and back as the layer was drawn
+//     again for the overlay and for the 1 s tick). In the trace: in a frame from the opening's first painted one to 2.10 s,
+//     more than CASE_PX of the case's pixels are more than TRACE_LEVELS from the trace frame at 2.10 s; there the case leaves
+//     out the boxes that change while it plays (the big screen, the access screen, the try lamps), each grown by TRACE_GROW px
+//     of the small frame for JPEG's blocks, and the mark;
 //   - at 2.10 s a cover is off its screen (4 px inside the box; the LINK lamp's 7.5 px inside its ring), the big screen off the
 //     main screen's box or the access panel off DATA HEALTH's, by more than 0.5 px.
 'use strict';
@@ -96,6 +99,7 @@ const CASE_PX = 0;                       // the case's pixels that may change wh
 const AT = 2100;                         // ms into the opening: its last frame before the hand-over (2150)
 const SLACK = 0.5;                       // px a cover, the big screen or the panel may be off
 const MARK = 8;                          // px: the frames' mark in the window's top left corner
+const RIM = 1.5;                         // px each side of the arc of the case's rounded corners left out of the screencast's case
 const ASKED = /\/static\/(themes\/overseer\/parts\/|fonts\/)/;     // the case's pictures and the fonts
 // Every picture of the case the sheet names on :root (the block build_css.py writes) but the access screen's collar, which no
 // rule shows before the overlay: the curtain may show the case only once all of them are in
@@ -250,7 +254,10 @@ const GEOMETRY = () => {
       box(ov.querySelector('.ov-b-log'), 3)],
     lenses: [document.getElementById('uplink-dot'), ...ov.querySelectorAll('.ov-b-lamp')].filter(Boolean).map((el) => box(el, 6.5)),
     // and in a trace frame, the boxes that change while it plays, whole: the big screen, the access screen, the try lamps
-    moving: [box(app, 0), box(ov.querySelector('.ov-b-log'), 0), box(ov.querySelector('.ov-b-lamps'), 0)]
+    moving: [box(app, 0), box(ov.querySelector('.ov-b-log'), 0), box(ov.querySelector('.ov-b-lamps'), 0)],
+    // the case's rounded corners (#screen's ::before and ::after): its box and each corner's radius, top left first
+    rim: { box: [0, 0, screen.width, screen.height], radii: ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((c) =>
+      Math.max(...['::before', '::after'].map((p) => parseFloat(getComputedStyle(document.getElementById('screen'), p)['border' + c + 'Radius']) || 0))) }
   };
 };
 
@@ -268,6 +275,18 @@ function caseMask(width, height, geo) {
   geo.glass.forEach(cut);
   geo.lenses.forEach(cut);
   cut([0, 0, MARK, MARK]);                                 // the frames' mark
+  // the rounded corners' anti-aliased rim (see the header): in each corner's square, the px whose middle is within RIM of the arc
+  const [bx, by, bw, bh] = geo.rim.box;
+  geo.rim.radii.forEach((r, k) => {
+    if (!r) return;
+    const cx = k === 0 || k === 3 ? bx + r : bx + bw - r, cy = k < 2 ? by + r : by + bh - r;
+    const x0 = k === 0 || k === 3 ? bx : cx, y0 = k < 2 ? by : cy;
+    for (let j = Math.max(0, Math.floor(y0)); j < Math.min(height, Math.ceil(y0 + r)); j++) {
+      for (let i = Math.max(0, Math.floor(x0)); i < Math.min(width, Math.ceil(x0 + r)); i++) {
+        if (Math.abs(Math.hypot(i + 0.5 - cx, j + 0.5 - cy) - r) <= RIM) mask[j * width + i] = 0;
+      }
+    }
+  });
   return mask;
 }
 
