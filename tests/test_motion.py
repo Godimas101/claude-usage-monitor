@@ -1856,6 +1856,26 @@ def test_the_curtain_and_the_opening_wait_for_the_keys_pictures(engine: dict[str
 
 
 @ui_only
+def test_an_opening_given_up_while_it_waits_on_a_first_open_takes_the_curtain_away_at_once(engine: dict[str, Any]) -> None:
+    """#81's recheck (RC3): the wait once ran only on a switch, where there is no curtain; on a first open it waits under one,
+    so giving it up must take the curtain away too (stopWait() always releases it; with only end() when it had waited, the
+    curtain stayed up to motion.js's 3.5 s failsafe). A first open with the curtain up and the keys not in (and once with the
+    keys in and the collar not, ov-case-in on): reduce motion switched on, or another theme taking the page, during the wait
+    takes the curtain and ov-case-in away at once, no overlay ever goes up (the keys and the collar that come later change
+    nothing), and the page hears mon:boot-done once, at that moment (#115's language prompt waits for it). Reduce motion sets
+    the flag, as at the start; a theme change leaves it unset, as on a switch
+    (test_a_theme_switched_to_overseer_keeps_the_entrance_for_the_hand_over_while_its_sheet_comes): nothing was seen."""
+    for how, flag in (("reduced", "1"), ("theme", None), ("caseIn", "1")):
+        found = engine["overseerBoot"]["abandoned"][how]
+        before, at, later = found["before"], found["at"], found["later"]
+        assert before["curtain"] == "overseer" and before["active"] is True and not before["up"], (how, before)
+        assert before["heard"] == [] and before["caseIn"] is (how == "caseIn"), (how, before)
+        assert at["curtain"] is None and not at["caseIn"] and not at["up"] and at["active"] is False, (how, at)
+        assert at["flag"] == flag and at["heard"] == [["mon:boot-done", 120]], (how, at)
+        assert later["curtain"] is None and not later["up"] and later["flag"] == flag and later["heard"] == at["heard"], (how, later)
+
+
+@ui_only
 def test_the_covers_follow_a_font_that_comes_in_while_the_opening_plays(engine: dict[str, Any]) -> None:
     """#81's review (B2): a font that comes in after the covers were placed (past the wait's 600 ms, or one the page asks for
     late) moves what is under them; here LINK and its lamp move 5 px to the right and a gauge 2.9 px. While the overlay is up it
@@ -2934,6 +2954,10 @@ function overseerWorld(opts) {
     w.timers = [];
   }
   w.curtain = w.root.getAttribute("data-fx-boot");
+  // what the page hears on the document, [type, time]: mon:boot-done, which motion.js dispatches once no opening is up
+  w.heard = [];
+  w.sandbox.CustomEvent = class { constructor(type) { this.type = type; } };
+  w.sandbox.document.dispatchEvent = (ev) => { w.heard.push([ev.type, w.now]); return true; };
   if (opts.seen) { w.store["ov-boot-session"] = "1"; }
   const size = opts.size || [1184, 741];
   if (opts.size) {
@@ -3374,6 +3398,27 @@ function overseerWorld(opts) {
   brokenFaces.advance(30);
   brokenFaces.facesIn(false);
   keyWait.failedUpAt = until(brokenFaces, 46, 400);
+  // an opening given up while it waits on a first open (#81's recheck): the curtain up, the keys not in (or the keys in and the
+  // collar not: ov-case-in on); reduce motion is switched on, or another theme takes the page, at 120 ms. The curtain goes at
+  // once, no overlay ever goes up and the page hears mon:boot-done once, then
+  const abandoned = {};
+  for (const how of ["reduced", "theme", "caseIn"]) {
+    const w = overseerWorld(how === "caseIn" ? { layout: true, keys: 5, collar: true } : { layout: true, keys: 0 });
+    w.hooks.start();
+    w.advance(120);
+    const before = Object.assign(running(w), { heard: w.heard.slice() });
+    if (how === "theme") {
+      w.root.setAttribute("data-theme", "gates");
+      w.observers.forEach((o) => o.cb([]));
+    } else {
+      w.reducedPref = true;
+      w.mediaListeners.forEach((fn) => fn({ matches: true }));
+    }
+    const at = Object.assign(running(w), { heard: w.heard.slice() });
+    if (how === "caseIn") { w.collarIn(true); } else { w.addKeys(5); }
+    w.advance(4000);
+    abandoned[how] = { before, at, later: Object.assign(running(w), { heard: w.heard.slice() }) };
+  }
   // a font that comes in while the overlay is up (past the wait, or asked for late) moves what is under the covers: LINK and its
   // lamp 5 px to the right, a gauge 2.9 px; the covers, the big screen and the panel are placed again from the page as it is
   // then (each cover made anew: as many as before), and the overlay stops listening when it goes
@@ -3395,7 +3440,7 @@ function overseerWorld(opts) {
     reducedMidPlay: reducedMidPlay.state(), reducedLeaving: reducedLeaving.state(), themeMidPlay: themeMidPlay.state(),
     reduced: Object.assign(reduced.state(), { curtainBefore: reduced.curtain }),
     seen: Object.assign(seen.state(), { curtainBefore: seen.curtain }),
-    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait
+    short: { built: shortBuilt, at: shortAt }, fit, placed, waiting, failsafe, caseWait, follow, keyWait, abandoned
   };
 }
 
