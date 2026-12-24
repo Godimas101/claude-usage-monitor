@@ -1007,7 +1007,8 @@ def test_every_command_line_dev_server_a_test_or_probe_starts_is_offline() -> No
                 found.setdefault(path.relative_to(tests.parent).as_posix(), []).append((line, "--offline" in values))
     assert {name: len(starts) for name, starts in found.items()} == {
         "tests/test_devserver.py": 1, "tests/test_server.py": 1, "tests/browser/hover_probe.js": 1,
-        "tests/browser/screen_fade_probe.js": 1, "tests/browser/still_probe.js": 1, "tests/browser/update_probe.js": 1}, found
+        "tests/browser/opening_probe.js": 1, "tests/browser/screen_fade_probe.js": 1, "tests/browser/still_probe.js": 1,
+        "tests/browser/update_probe.js": 1}, found
     assert all(offline for starts in found.values() for _line, offline in starts), found
 
 
@@ -1104,7 +1105,8 @@ def test_the_probes_dev_servers_take_no_dev_offer() -> None:
                 after = lines[at + 1].strip() if at + 1 < len(lines) else ""
                 copies.setdefault(path.name, []).append(after.startswith("delete env.USAGE_MONITOR_OFFER;"))
     assert {name: len(found) for name, found in copies.items()} == {
-        "hover_probe.js": 1, "page_probe.js": 2, "screen_fade_probe.js": 1, "still_probe.js": 1, "update_probe.js": 1}, copies
+        "hover_probe.js": 1, "opening_probe.js": 1, "page_probe.js": 2, "screen_fade_probe.js": 1, "still_probe.js": 1,
+        "update_probe.js": 1}, copies
     assert all(dropped for found in copies.values() for dropped in found), copies
 
 

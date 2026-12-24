@@ -2978,6 +2978,13 @@ rescue has put Nostromo's sheet in `overseer.css`'s place (`sheetLost()`: the th
 set and the page shows, as under reduced motion. `tests/fixtures/page_words_english_boots_b.json` holds its English (its words
 are new, so the boots record of #101 cannot), made once by `tests/page_words.js --record-boots-b` from the code that built
 option B; it took the place of the first build's record, which retired with that build's words.
+`tests/browser/opening_probe.js` (Playwright for node, `NODE_PATH` as for the other probes, not part of pytest; `--port`,
+`--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--out`, `CHROMIUM_PATH`) plays it on the page's own clock, which the
+tests and the frame captures do not: a first open with the themes list, every font and the collar each answered 250 ms late, one
+with nothing held back, and a switch from Nostromo on Settings. It fails an overlay that goes in before the keys are drawn,
+while a font loads or before the collar has come; a curtain that shows the case before it is in; a pixel of the case (outside
+the screens' glass and the lamps' lenses) that changes in a frame Chromium paints from the overlay's first to 2.10 s; and a
+cover, the big screen or the panel more than 0.5 px off its place at 2.10 s.
 
 In every theme a heat map comes in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms, from
 `--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo, Night City and Starbase and on the decelerate curve with a
