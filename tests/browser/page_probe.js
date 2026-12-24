@@ -18,7 +18,9 @@
 //   PYTHON              the Python that runs the dev servers (default: python)
 //   --port <n>          the port each dev server takes, one at a time (default 0: any free port; one of your own where
 //                       other runs share the machine)
-//   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default
+//   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default; Starbase's four by name (#73:
+//                       starbase-federation, starbase-empire, starbase-republic, starbase-dominion; the English records
+//                       hold no Starbase view, so its English charts are noted, not judged)
 //   --langs a,b         en,pseudo,fr,es,tr by default: the languages the steps run in (the trial step has its own,
 //                       TRIAL_CASES)
 //   --sizes a,b         the windows, as WxH (default 1200x780,1060x640,720x480; the page is 16 x 39 px smaller, as in WebView2)
@@ -415,6 +417,7 @@ const LOOK = {
   edgerun: { settings: { theme_id: 'night_city', theme_variant: 'edgerun' }, caps: true },
   'gates-dark': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'dark' }, caps: false },
   'gates-light': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'light' }, caps: false },
+  ...Object.fromEntries(STARBASE_LOOKS.map((name) => [name, { settings: { theme_id: 'starbase', theme_variant: name.slice('starbase-'.length) }, caps: true }])),
 };
 
 // English's own overflows, as English draws them today, each with the owner's decision that keeps it (owner), as Chris made
@@ -435,9 +438,11 @@ const LOOK = {
 // Made from an English run of the widths step (all its scenarios and states) with the clocks held at MOMENT.
 const KNOWN = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_overflow_english.json'), 'utf8')).known;
 // Outside English: the designed cuts (#98's owner question 1, decided on #98), and what is never cut. The lists are
-// page_checks.js's, which measure() reads in the page; the judge below holds each cut to the brief's rules.
-const DESIGNED_CUTS = CHECKS.DESIGNED_CUTS;
-const LISTS = { cuts: CHECKS.DESIGNED_CUTS, never: CHECKS.NEVER_CUT };
+// page_checks.js's, which measure() reads in the page; the judge below holds each cut to the brief's rules. Starbase's looks
+// cut a table's data cell as every look does (#73), so here the data cut names them too (page_checks.js's own list is the
+// real web view's, which tests/test_server.py holds to its looks).
+const DESIGNED_CUTS = CHECKS.DESIGNED_CUTS.map((cut) => (cut.data ? Object.assign({}, cut, { looks: cut.looks.concat(STARBASE_LOOKS) }) : cut));
+const LISTS = { cuts: DESIGNED_CUTS, never: CHECKS.NEVER_CUT };
 const DEFAULT_SIZE = '1200x780';              // the default window: a designed cut never fires there in a real language
 
 const failures = [];
@@ -528,6 +533,9 @@ async function openPage(browser, server, look, hash, opts) {
   if (opts.routes) { await opts.routes(page); }
   await page.goto(server.url + '#' + hash, { waitUntil: 'load', timeout: 30000 });
   await page.waitForFunction((id) => document.documentElement.getAttribute('data-theme') === id, LOOK[look].settings.theme_id, { timeout: 15000 });
+  if (LOOK[look].settings.theme_id === 'starbase') {          // a Starbase variant changes only data-variant
+    await page.waitForFunction((v) => document.documentElement.getAttribute('data-variant') === v, LOOK[look].settings.theme_variant, { timeout: 15000 });
+  }
   if (opts.wait !== false) { await settle(page, opts.reduced === false); }
   return { context, page, errors, base, token };
 }
@@ -1191,6 +1199,7 @@ const xLabels = (chart) => (/\bmon-linechart\b/.test(chart.chart) ? chart.texts.
  * text with its place. */
 function judgeChartRecord(where, key, got) {
   const want = CHART_RECORD.views[key];
+  if (!want && STARBASE_LOOKS.includes(key.split('|')[0])) { notes.push(`${where}: no English chart record for Starbase (not judged)`); return; }
   if (!want) { fail(`${where}: the chart record has no view ${key}`); return; }
   const name = (c) => `${c.card || '?'} ${c.chart}`;
   if (JSON.stringify(got.map(name)) !== JSON.stringify(want.map(name))) {
@@ -3967,6 +3976,9 @@ async function pinOpen(browser, server, look, viewport, scale, motion) {
   await page.clock.setFixedTime(new Date(MOMENT));
   await page.goto(server.url + '#settings', { waitUntil: 'load', timeout: 30000 });
   await page.waitForFunction((id) => document.documentElement.getAttribute('data-theme') === id, LOOK[look].settings.theme_id, { timeout: 15000 });
+  if (LOOK[look].settings.theme_id === 'starbase') {          // a Starbase variant changes only data-variant
+    await page.waitForFunction((v) => document.documentElement.getAttribute('data-variant') === v, LOOK[look].settings.theme_variant, { timeout: 15000 });
+  }
   await settle(page, motion);
   return { context, page, errors };
 }
@@ -4354,7 +4366,7 @@ async function pinFoot(browser, server, lang, look) {
 // Each case: the page's language and the trial's previous language. Each language the app has words for is asked in, and is
 // the one to go back to (the same cases as tests/test_server.py's TRIAL_PREVIOUS).
 const TRIAL_CASES = [['en', 'fr'], ['pseudo', 'en'], ['fr', 'es'], ['es', 'tr'], ['tr', 'en']];
-const TRIAL_CAPS = ['nostromo', 'night_city', 'edgerun'];
+const TRIAL_CAPS = ['nostromo', 'night_city', 'edgerun', ...STARBASE_LOOKS];      // starbase.css sets the prompt's title in capitals
 const TRIAL_SERVE = [
   'import sys, threading',
   'from datetime import datetime',
