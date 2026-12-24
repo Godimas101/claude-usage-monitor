@@ -307,8 +307,17 @@
 //           money tiles costStress's widest figure, a share 9.9 % or 100 %, 99,999 requests; ALL read with costStress's
 //           widest too): the cost card's fit checks for each tab (the plan's critic, M8). In English at the default window, once a look: Right from ALL chooses 5H and keeps the keyboard's
 //           focus on it through the repaint, and the focused tab is drawn otherwise than when it is not (its ring); under
-//           forced colours the chosen tab's colours are not an unchosen one's. English's views are saved at every size,
-//           the others at 1200 x 780 (<out>/subtabs/<lang>-<look>-<size>-<scope>.png).
+//           forced colours the chosen tab's colours are not an unchosen one's and the chosen limit card is edged otherwise
+//           than an unchosen one (#126's review); with the focus on FABLE, a reading without its limit (the probe answers the
+//           page's state without it) leaves the focus on the row's chosen tab, ALL, never on the page's body (#126's review).
+//           English's views are saved at every size, the others at 1200 x 780 (<out>/subtabs/<lang>-<look>-<size>-<scope>.png).
+//           #126's review adds, in every language and look:
+//           the first paint, at 1200 x 780: with 5H saved and the first state held back, the head and every card's box before
+//           the state lands and after, where a move must be one SUBTAB_KNOWN names (the head entries: before the first reading
+//           the head has no row; 5H's own card entries); and the states the fable scenario at the records' moment never draws
+//           (SUBTAB_STATES: no Fable request this week, an old reading, a week that began before the cycle), at SUBTAB_WIDE:
+//           every card's box on their tabs as on ALL, and nothing new past its room; in the old reading 5H's pace line is drawn
+//           otherwise than at the records' moment in the live reading (its look greys it with the limits; English).
 //
 // #112 adds the Overview's cost card (a step of its own, not among the default steps; its languages are COST_LANGS unless
 // --langs names them):
@@ -505,14 +514,14 @@ let serial = 0;
 // offer (#107): the languages it offers in place of the app's (USAGE_MONITOR_OFFER); 'en' for the English steps held to records
 // made while English was the only one, whose Settings has no Language row. version (#81's review): the version it shows, else
 // the repo's.
-function startServer(scenario, lang, demo, offer, version) {
+function startServer(scenario, lang, demo, offer, version, moment) {
   return new Promise((resolve, reject) => {
     const data = path.join(DATA, 'server-' + (++serial));
     fs.mkdirSync(data, { recursive: true });
     const env = Object.assign({}, process.env, { USAGE_MONITOR_DEV_INSTANCE: '1', USAGE_MONITOR_APPDATA_DIR: data, PYTHONUNBUFFERED: '1' });
     delete env.USAGE_MONITOR_OFFER;                      // #115: a shell's dev offer would change Settings' Language row
     if (offer) { env.USAGE_MONITOR_OFFER = offer; }
-    const child = spawn(process.env.PYTHON || 'python', ['-c', SERVE, scenario, lang, demo || '', MOMENT, PORT, version || ''], { cwd: REPO, env, windowsHide: true });
+    const child = spawn(process.env.PYTHON || 'python', ['-c', SERVE, scenario, lang, demo || '', moment || MOMENT, PORT, version || ''], { cwd: REPO, env, windowsHide: true });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('dev server did not print its address: ' + buf)); }, 90000);
     child.stdout.on('data', (d) => {
@@ -1246,26 +1255,41 @@ const SUBTAB_LOOKS = ['nostromo', 'night_city', 'edgerun', 'gates-dark', 'gates-
 const SUBTAB_LANGS = ['en', 'pseudo', 'fr', 'es', 'tr'];        // every language the app has, and the pseudo-locale
 const SUBTAB_WIDE = ['1200x780', '1060x640'];
 const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from ALL's, or from before #126
-// What moves all the same, each {kind, langs, looks, sizes, scopes, why}: kind 'head' (on ALL the head is taller than without
-// the row, so every card under it moves) or 'cards' (at a wide size a tab moves a card from where it stands on ALL). Each must be
-// seen in every view it names (each of its langs, looks and sizes; for 'cards' on one of its scopes at least), or the step fails.
+// What moves all the same, each {kind, langs, looks, sizes, scopes, states, why}: kind 'head' (on ALL the head is taller than
+// without the row, so every card under it moves; and as much when the first reading lands, before which the head has no row) or
+// 'cards' (at a wide size a tab moves a card from where it stands on ALL). states: the SUBTAB_STATES it is seen in (none: any,
+// as words move it whatever the state). Each must be seen in every view it names (each of its langs, looks and sizes; for
+// 'cards' on one of its scopes at least), or the step fails.
 // English's head holds in every look at every size. What is named: a longer language's sentence that needs another line beside
 // the row, and a card's title or note whose words on a tab are a little longer or shorter than ALL's, so that in a narrow card
 // it goes under its title on one and not the other (a 5H note says "this session" where ALL's says "this cycle"). Listed for
 // Chris (#126); the 720 x 480 card moves are his answer 2 and are not checked.
+// Early in a cycle the week began before it: 7D's share is the whole cycle (100 %, wider than a share mid-cycle), so the words
+// beside a share take a line more in a narrow card, and a tile's label (AVG PER DAY, OF WEEK'S COST) takes two where ALL's
+// (TODAY, 7 DAYS) take one; the note that says from when it counts takes one line, where ALL's scale and its note stand.
+const SUBTAB_EARLY = "#126's review: early in a cycle the window's share and its words take more room than ALL's multiple and plan, and a tile's label two lines (outside English)";
 const SUBTAB_KNOWN = [
-  { kind: 'head', langs: ['fr'], looks: ['nostromo', 'night_city', 'edgerun', 'federation', 'empire', 'republic'], sizes: ['1060x640'],
+  { kind: 'head', langs: ['fr'], looks: ['nostromo', 'night_city', 'edgerun', 'empire', 'republic'], sizes: ['1060x640'],
     why: "#126: French's sentence needs another line beside the row" },
-  { kind: 'head', langs: ['fr'], looks: ['dominion'], sizes: ['720x480'], why: "#126: the French head needs another line for the row" },
-  { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'federation', 'empire', 'republic'], sizes: ['1200x780'],
+  { kind: 'head', langs: ['fr'], looks: ['dominion'], sizes: ['720x480'], why: "#126: the French row does not fit beside the title in the crown, so it stands on a line of its own under it" },
+  { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'empire', 'republic'], sizes: ['1200x780'],
     why: "#126: the pseudo-locale's sentence needs another line beside the row" },
-  { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'night_city', 'edgerun', 'federation', 'empire', 'republic', 'dominion'], sizes: ['1060x640'],
+  { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'night_city', 'edgerun', 'empire', 'republic'], sizes: ['1060x640'],
     why: "#126: the pseudo-locale's sentence needs another line beside the row" },
-  { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'dominion'], sizes: ['720x480'], why: "#126: the pseudo-locale's head needs another line for the row" },
+  { kind: 'head', langs: ['pseudo'], looks: ['nostromo'], sizes: ['720x480'], why: "#126: the pseudo-locale's head needs another line for the row" },
+  { kind: 'head', langs: ['pseudo'], looks: ['dominion'], sizes: ['1060x640', '720x480'],
+    why: "#126: the pseudo-locale's row does not fit beside the title in the crown, so it stands on a line of its own under it" },
   { kind: 'head', langs: ['es', 'tr'], looks: ['nostromo'], sizes: ['1200x780'],
     why: "#126: the sentence's two lines beside the row are 12 px each, as English's are in a short window, where they were 18: the head is shorter" },
   { kind: 'head', langs: ['es', 'tr'], looks: ['republic'], sizes: ['1200x780'], why: "#126: the sentence needs another line beside the row" },
   { kind: 'head', langs: ['tr'], looks: ['republic'], sizes: ['1060x640'], why: "#126: the sentence needs another line beside the row" },
+  // #126's review: early in a cycle (SUBTAB_STATES' early), outside English only. Before these the general entries below, so a
+  // note names this cause where both match
+  { kind: 'cards', langs: ['es', 'fr', 'tr'], looks: ['nostromo'], sizes: ['1060x640'], scopes: ['scoped'], states: ['early'], why: SUBTAB_EARLY },
+  { kind: 'cards', langs: ['tr'], looks: ['nostromo'], sizes: ['1200x780'], scopes: ['scoped'], states: ['early'], why: SUBTAB_EARLY },
+  { kind: 'cards', langs: ['es', 'tr'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['weekly', 'scoped'], states: ['early'], why: SUBTAB_EARLY },
+  { kind: 'cards', langs: ['es', 'fr', 'tr'], looks: ['republic'], sizes: ['1060x640'], scopes: ['weekly', 'scoped'], states: ['early'], why: SUBTAB_EARLY },
+  { kind: 'cards', langs: ['fr'], looks: ['night_city', 'edgerun'], sizes: ['1060x640'], scopes: ['weekly'], states: ['early'], why: SUBTAB_EARLY },
   { kind: 'cards', langs: ['en'], looks: ['night_city', 'republic'], sizes: ['1060x640'], scopes: ['weekly', 'scoped'],
     why: "#126: the model mix's note (share of cost, week) fits beside its title, where ALL's (share of cost, cycle) goes under it" },
   { kind: 'cards', langs: ['en'], looks: ['edgerun'], sizes: ['1060x640'], scopes: ['session'],
@@ -1297,9 +1321,9 @@ const SUBTAB_KNOWN = [
 ];
 const subtabSeen = new Map();                  // an entry -> the views (lang|look|size) it was seen in
 
-function subtabKnown(kind, lang, look, size, scope) {
+function subtabKnown(kind, lang, look, size, scope, state) {
   return SUBTAB_KNOWN.filter((k) => k.kind === kind && k.langs.includes(lang) && k.looks.includes(look) && k.sizes.includes(sizeName(size)) &&
-    (!scope || !k.scopes || k.scopes.includes(scope)));
+    (!scope || !k.scopes || k.scopes.includes(scope)) && (!k.states || k.states.includes(state || 'fable')));
 }
 
 function subtabSaw(known, lang, look, size) {
@@ -1358,6 +1382,7 @@ async function subtabsLook(browser, server, lang, look) {
         await choose(scope);
         const got = await page.evaluate(CHECKS.subTabsRead, false);
         judge(got, scope);
+        if (lang === 'en' && scope === 'session' && sizeName(size) === '1200x780') { subtabPaceLive.set(look, await page.evaluate(CHECKS.subTabsPace)); }
         if (!got.tabs.some((t) => t.scope === scope && t.on)) { fail(`${at}/${scope}: the tab is not chosen after a click`); }
         const moved = Object.keys(all.cards).filter((c) => !sameBox(all.cards[c], got.cards[c]));
         view.moved[scope] = moved;
@@ -1399,10 +1424,137 @@ async function subtabsLook(browser, server, lang, look) {
       await page.waitForTimeout(250);
       const [chosen, other] = await page.evaluate(CHECKS.subTabsColours);
       if (!chosen || !other || chosen[0] === other[0]) { fail(`${where}: under forced colours the chosen tab's ground is an unchosen one's (${JSON.stringify([chosen, other])})`); }
+      // ... and the chosen limit card (5H's) is edged otherwise than an unchosen one (#126's review: a look's fill or rail is
+      // forced away there)
+      const [edge, plain] = await page.evaluate(CHECKS.subTabsCardEdges);
+      if (!edge || !plain || JSON.stringify(edge) === JSON.stringify(plain)) { fail(`${where}: under forced colours the chosen limit card is edged as an unchosen one (${JSON.stringify([edge, plain])})`); }
       await page.screenshot({ path: path.join(shots, `${lang}-${look}-forced.png`) });
       await page.emulateMedia({ forcedColors: 'none' });
+      // with the focus on FABLE, a reading without its limit: the focus stays in the row, on the chosen tab ALL (#126's review)
+      await page.click('#main [data-scope="scoped"]');
+      await settle(page, false);
+      await page.focus('#main #ov-tab-scoped');
+      const drop = async (route) => {
+        let res, body;
+        try {
+          res = await route.fetch({ headers: Object.assign({}, route.request().headers(), { 'if-none-match': '' }) });
+          body = await res.json();
+        } catch (e) { return; }
+        if (body && body.state && body.state.usage && Array.isArray(body.state.usage.limits)) {
+          body.state.usage.limits = body.state.usage.limits.filter((l) => l.kind !== 'weekly_scoped');
+        }
+        try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); } catch (e) { /* closed */ }
+      };
+      await page.route('**/api/state*', drop);
+      await page.waitForFunction(() => !document.querySelector('#main #ov-tab-scoped'), null, { timeout: 20000 });
+      await settle(page, false);
+      const gone = await page.evaluate(() => ({ id: document.activeElement ? document.activeElement.id || document.activeElement.tagName : null,
+        chosen: (document.querySelector('#main .nm-subtabs [aria-selected="true"]') || {}).id }));
+      if (gone.id !== 'ov-tab-all' || gone.chosen !== 'ov-tab-all') { fail(`${where}: with FABLE's limit gone the focus is on ${gone.id}, ${gone.chosen} chosen`); }
+      await page.unroute('**/api/state*', drop);
+      await page.waitForFunction(() => !!document.querySelector('#main #ov-tab-scoped'), null, { timeout: 20000 });
       await page.click('#main [data-scope="all"]');
       await settle(page, false);
+    }
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+// The live pace line on 5H at the records' moment (English, 1200 x 780), each look's: the old reading's must be drawn otherwise.
+const subtabPaceLive = new Map();
+
+/* The first paint (#126's review, the plan's critic M1): 5H saved, the first state held back until the page has drawn without
+ * it, at the first size. The head's height when the state lands must be as before it, unless a SUBTAB_KNOWN head entry names
+ * the view (before the first reading the head has no row), and the saved 5H is then chosen. The cards are not judged here: the
+ * limit cards' placeholders are another height than their reading in some languages before #126 too (without the row,
+ * French Night City's move 16 px when its first state lands), which is not the row's; their moves are noted. */
+async function subtabsFirstPaint(browser, server, lang, look) {
+  const size = SIZES[0];
+  const where = `subtabs/${lang}/${look}/${sizeName(size)}/first-paint`;
+  let release = null;
+  let holding = true;
+  const held = new Promise((resolve) => { release = resolve; });
+  const routes = async (page) => {
+    await page.route('**/api/state*', async (route) => {
+      if (holding) { await held; }
+      try { await route.continue(); } catch (e) { /* closed */ }
+    });
+  };
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size, settings: { dashboard_prefs: { overviewScope: 'session' } }, routes, wait: false });
+  try {
+    await page.waitForFunction(() => document.querySelectorAll('#main .nm-grid > [data-card]').length > 0, null, { timeout: 30000 });
+    await page.waitForTimeout(1200);
+    const before = await page.evaluate(CHECKS.subTabsRead, false);
+    holding = false;
+    release();
+    await page.waitForSelector('#main .nm-subtabs', { timeout: 30000 });
+    await settle(page, false);
+    const after = await page.evaluate(CHECKS.subTabsRead, false);
+    if (!after.tabs.some((t) => t.scope === 'session' && t.on)) { fail(`${where}: the saved 5H is not chosen once the state lands`); }
+    const moved = Object.keys(after.cards).filter((c) => !sameBox(before.cards[c], after.cards[c]));
+    if (Math.abs(after.headH - before.headH) > 0.5) {
+      const known = subtabKnown('head', lang, look, size);
+      if (known.length) { notes.push(`${where}: head ${before.headH} -> ${after.headH} px (${known[0].why})`); }
+      else { fail(`${where}: the head is ${before.headH} px before the first state and ${after.headH} after it`); }
+    }
+    if (moved.length) { notes.push(`${where}: when the first state lands, the cards move as their placeholders give way: ${moved.join(' ')}`); }
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
+  }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
+}
+
+// #126's review: the states the fable scenario at the records' moment never draws, each on the tabs it changes.
+const SUBTAB_STATES = [
+  { name: 'normal', scenario: 'normal', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'],
+    why: 'no Fable request this week (FABLE says so over the model mix\'s room), and the made-up session and week' },
+  { name: 'stale', scenario: 'stale', moment: MOMENT, scopes: ['session'], why: 'an old reading: the pace line greys with the limits' },
+  { name: 'early', scenario: 'fable', moment: '2026-12-03T16:12:00Z', scopes: ['weekly', 'scoped'],
+    why: 'early in a cycle: the week began before it, and a note under its share says from when it counts' },
+];
+
+/* One look in one state and language: at each of SUBTAB_WIDE, every card's box on the state's tabs as on ALL (moves named in
+ * SUBTAB_KNOWN pass), nothing new past its room in the cards; in the old reading (English) 5H's pace line drawn otherwise than
+ * in the live one. */
+async function subtabsStateLook(browser, server, state, lang, look) {
+  const where = `subtabs/${state.name}/${lang}/${look}`;
+  const shots = path.join(OUT, 'subtabs');
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIZES[0], clock: state.moment, settings: { dashboard_prefs: { overviewScope: 'all' } } });
+  try {
+    for (const size of SIZES.filter((z) => SUBTAB_WIDE.includes(sizeName(z)))) {
+      await resize(page, size);
+      const at = `${where}/${sizeName(size)}`;
+      const choose = async (scope) => { await page.click(`#main .nm-subtabs [data-scope="${scope}"]`); await settle(page, false); };
+      if (!(await page.$('#main .nm-subtabs'))) { fail(`${at}: no sub-tabs`); continue; }
+      await choose('all');
+      const all = await page.evaluate(CHECKS.subTabsRead, false);
+      const cardOver = async () => (await page.evaluate(CHECKS.measure, LISTS)).over.filter((o) => o.at.includes('[data-card='));
+      const allOver = await cardOver();
+      for (const scope of state.scopes.filter((s) => all.tabs.some((t) => t.scope === s))) {
+        await choose(scope);
+        const got = await page.evaluate(CHECKS.subTabsRead, false);
+        if (Math.abs(got.headH - all.headH) > 0.5) { fail(`${at}/${scope}: the head is ${got.headH} px, ${all.headH} on ALL`); }
+        (await cardOver()).filter((o) => !allOver.some((b) => b.at === o.at && b.kind === o.kind))
+          .forEach((o) => fail(`${at}/${scope}: ${o.kind} ${o.at}${o.text ? ' (' + o.text + ')' : ''}`));
+        const moved = Object.keys(all.cards).filter((c) => !sameBox(all.cards[c], got.cards[c]));
+        if (moved.length) {
+          const known = subtabKnown('cards', lang, look, size, scope, state.name);
+          if (known.length) { subtabSaw(known, lang, look, size); notes.push(`${at}/${scope}: moves ${moved.join(' ')} (${known[0].why})`); }
+          else { fail(`${at}/${scope}: moves ${moved.map((c) => `${c} ${JSON.stringify(all.cards[c])} -> ${JSON.stringify(got.cards[c])}`).join('; ')}`); }
+        }
+        if (state.name === 'stale' && scope === 'session' && lang === 'en' && sizeName(size) === '1200x780') {
+          const live = subtabPaceLive.get(look);
+          const old = await page.evaluate(CHECKS.subTabsPace);
+          if (!live || !old) { fail(`${at}/${scope}: no pace line to compare (live ${JSON.stringify(live)}, old ${JSON.stringify(old)})`); }
+          else if (JSON.stringify(live) === JSON.stringify(old)) { fail(`${at}/${scope}: the old reading's pace line is drawn as the live one's (${JSON.stringify(old)})`); }
+        }
+        if (sizeName(size) === '1200x780' || lang === 'en') { await page.screenshot({ path: path.join(shots, `${state.name}-${lang}-${look}-${sizeName(size)}-${scope}.png`) }); }
+      }
+      await choose('all');
     }
   } catch (e) {
     fail(`${where}: ${String(e).split('\n')[0]}`);
@@ -2184,6 +2336,20 @@ const OVERVIEW_SHIFT_KNOWN = [
   { look: 'edgerun', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [221.1, 234.9], top: [103.8, 103.8], why: OVERVIEW_SHIFT_FR_FORECAST },
   { look: 'edgerun', lang: 'fr', size: '1060x640', cards: ['cost', 'efficiency'], h: [285.7, 285.7], top: [336.9, 350.7], why: OVERVIEW_SHIFT_FR_FORECAST },
   { look: 'edgerun', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [155, 155], top: [634.6, 648.4], why: OVERVIEW_SHIFT_FR_FORECAST },
+  // #126: the same moves, every card lower by as much as the head that the Overview's sub-tabs make taller there (the
+  // subtabs step's SUBTAB_KNOWN head entries: the pseudo-locale's Nostromo at 1200 x 780, 38.1 px, and at 1060 x 640, 20.1 px;
+  // French Night City and Edgerun at 1060 x 640, 11.2 px). The heights are as above.
+  { look: 'nostromo', lang: 'pseudo', size: '1200x780', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [290.1, 276.9], top: [136.1, 136.1], why: OVERVIEW_SHIFT_HELD_FORECAST },
+  { look: 'nostromo', lang: 'pseudo', size: '1200x780', cards: ['cost', 'efficiency'], h: [330.8, 330.8], top: [440.2, 427], why: OVERVIEW_SHIFT_HELD_FORECAST },
+  { look: 'nostromo', lang: 'pseudo', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [166.6, 166.6], top: [785, 771.8], why: OVERVIEW_SHIFT_HELD_FORECAST },
+  { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: ['cost', 'efficiency'], h: [344, 330.8], top: [453.4, 453.4], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'nostromo', lang: 'pseudo', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [195.8, 195.8], top: [811.4, 798.2], why: OVERVIEW_SHIFT_HELD_COST },
+  { look: 'night_city', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [241.1, 254.9], top: [115, 115], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'night_city', lang: 'fr', size: '1060x640', cards: ['cost', 'efficiency'], h: [285.7, 285.7], top: [368.1, 381.9], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'night_city', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [155, 155], top: [665.9, 679.6], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'edgerun', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [221.1, 234.9], top: [115, 115], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'edgerun', lang: 'fr', size: '1060x640', cards: ['cost', 'efficiency'], h: [285.7, 285.7], top: [348.1, 361.9], why: OVERVIEW_SHIFT_FR_FORECAST },
+  { look: 'edgerun', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [155, 155], top: [645.9, 659.6], why: OVERVIEW_SHIFT_FR_FORECAST },
 ];
 
 /* The Overview in a look, at each size, read while its reports are held and again once they land: in OVERVIEW_NOTE_LOOKS no
@@ -4984,10 +5150,22 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
       for (const lang of langs) {
         const server = await startServer('fable', lang);
         try {
-          for (const look of looks) { await subtabsLook(browser, server, lang, look); }
+          for (const look of looks) {
+            await subtabsLook(browser, server, lang, look);
+            await subtabsFirstPaint(browser, server, lang, look);
+          }
           console.log('subtabs', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
         } finally {
           await stopServer(server);
+        }
+        for (const state of SUBTAB_STATES) {                                // #126's review
+          const other = await startServer(state.scenario, lang, '', '', '', state.moment);
+          try {
+            for (const look of looks) { await subtabsStateLook(browser, other, state, lang, look); }
+            console.log('subtabs', state.name, lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
+          } finally {
+            await stopServer(other);
+          }
         }
       }
       judgeSubtabKnown(langs, looks);

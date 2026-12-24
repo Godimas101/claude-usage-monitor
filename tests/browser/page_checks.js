@@ -2873,6 +2873,28 @@ function subTabsStress(mode) {
   });
   return out;
 }
+/* #126's review: the chosen limit card's edge and an unchosen limit card's ([chosen, other], each [outline-style, outline-width,
+ * outline-color, border-left-color, border-left-width]), under forced colours, where a look's fill, glow or rail is forced away. */
+function subTabsCardEdges() {
+  var pick = function (el) {
+    if (!el) { return null; }
+    var cs = getComputedStyle(el);
+    return [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.borderLeftColor, cs.borderLeftWidth];
+  };
+  var cards = Array.prototype.slice.call(document.querySelectorAll('#main .nm-grid > .nm-card[data-limit]'));
+  return [pick(cards.filter(function (c) { return c.hasAttribute("data-chosen"); })[0]), pick(cards.filter(function (c) { return !c.hasAttribute("data-chosen"); })[0])];
+}
+/* #126's review: how the cost card's pace line is drawn (5H, the scoped tab), or null with none: its stroke, and the opacity
+ * and filter of the line and of the card's chart half (a look greys it with the limits by any of these when the reading is
+ * old). */
+function subTabsPace() {
+  var half = document.querySelector('#main #cost .nm-cost-r.is-usage');
+  var line = half ? half.querySelector('polyline.mon-line') : null;
+  if (!half || !line) { return null; }
+  var h = getComputedStyle(half), l = getComputedStyle(line);
+  return { stroke: l.stroke, lineOpacity: l.opacity, lineFilter: l.filter, opacity: h.opacity, filter: h.filter };
+}
 if (typeof module !== "undefined") {                                                                              // #126
   module.exports.subTabsRead = subTabsRead; module.exports.subTabsColours = subTabsColours; module.exports.subTabsStress = subTabsStress;
+  module.exports.subTabsCardEdges = subTabsCardEdges; module.exports.subTabsPace = subTabsPace;                  // #126's review
 }
