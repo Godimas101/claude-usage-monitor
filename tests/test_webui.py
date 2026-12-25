@@ -6425,6 +6425,58 @@ def gates_first_frame(key: str) -> bool:
 FIRST_FRAMES_MAIN = 106
 BRAND_FIRST = ("CLAUDE USAGE MONITOR// ONBOARD COMPUTER", "Claude Usage Monitor// Onboard Computer")
 
+# The owner's change of #82 (correct-others-3, Chris 2026-12-23): before its first state the page writes the look's own word over
+# the colour switch (renderFirstChrome reads COLOUR_SWITCHES), where the served shell's PHOSPHOR, Nostromo's word, stood in every
+# look. In the main record that is the sidebar of the three views before a state (BEFORE_STATE) in Night City, Edgerun and both
+# Gates looks, 12 regions: the word alone, ACCENT for PHOSPHOR, and in what Gates shows once gates.js has run, Accent for
+# Phosphor. Derived here, as approved_markup_101 derives #101's: the record itself is never re-recorded.
+SWITCH_WORD_82 = {"text": ("PHOSPHOR", "ACCENT"), "gates": ("Phosphor", "Accent")}
+SWITCH_LOOKS_82 = ("night_city", "edgerun", "gates-dark", "gates-light")
+
+
+def approved_82(key: str, name: str, region: dict[str, Any]) -> dict[str, Any]:
+    """A region of the main record as the owner's change of #82 makes it (SWITCH_WORD_82); every other region as recorded."""
+    case, look, _ = key.split("|")
+    if case not in BEFORE_STATE or look not in SWITCH_LOOKS_82 or name != "chrome:nav":
+        return region
+    region = dict(region)
+    for field, (old, new) in SWITCH_WORD_82.items():
+        if field in region:
+            assert region[field].count(old) == 1, (key, field, region[field])
+            region[field] = region[field].replace(old, new)
+    return region
+
+
+def test_the_owners_switch_word_change_names_its_regions_exactly() -> None:
+    """#82's derived change to the main record (approved_82) moves the sidebar before the first state in Night City, Edgerun
+    and both Gates looks, 12 regions, the word alone: PHOSPHOR to ACCENT, and in Gates' shown text Phosphor to Accent, the
+    catalog's words. After it no view outside Nostromo, whose word it is, holds the word."""
+    assert ENGLISH_CATALOG["nav.colour.label.phosphor"] == "Phosphor" and ENGLISH_CATALOG["nav.colour.label.accent"] == "Accent"
+    moved = []
+    for key, regions in THEN.items():
+        for name, region in regions.items():
+            new = approved_82(key, name, region)
+            if new != region:
+                moved.append(key + " " + name)
+                assert new["attrs"] == region["attrs"], key
+                for field, (old, word) in SWITCH_WORD_82.items():
+                    assert (field in new) == (field in region) and new.get(field, "").replace(word, old) == region.get(field, ""), (key, field)
+            elif not key.split("|")[1] == "nostromo":
+                assert "PHOSPHOR" not in region["text"].upper() and "PHOSPHOR" not in (region.get("gates") or "").upper(), (key, name)
+    assert sorted(moved) == sorted(f"{case}|{look}|overview chrome:nav" for case in BEFORE_STATE for look in SWITCH_LOOKS_82)
+    assert len(moved) == 12
+
+
+@ui_only
+def test_the_switch_says_the_looks_own_word_before_the_first_state(checks: dict[str, Any]) -> None:
+    """#82 (correct-others-3): renderFirstChrome, the page's first render before any state, writes the switch's word of the look
+    on <html> (COLOUR_SWITCHES): PHOSPHOR in Nostromo alone, ACCENT in every other look, and in a look the table does not know
+    or on a page with none, as renderVariants writes it once a state is in; never the served shell's PHOSPHOR in another look."""
+    accent, phosphor = ENGLISH_CATALOG["nav.colour.label.accent"], ENGLISH_CATALOG["nav.colour.label.phosphor"]
+    assert checks["firstSwitchWord"] == {"nostromo": phosphor, "night_city": accent, "gates": accent, "starbase": accent,
+                                         "overseer": accent, "made-up": accent, "": accent}
+    assert checks["firstSwitchWord"]["overseer"] == checks["colourSwitches"]["overseer"]["label"]
+
 
 @ui_only
 def test_the_page_shows_todays_english_in_every_look(page_words: dict[str, Any]) -> None:
@@ -6437,12 +6489,16 @@ def test_the_page_shows_todays_english_in_every_look(page_words: dict[str, Any])
     gates.js came with the theme ("ACQUIRING", "REFRESH", "OVERVIEW"); now its words are Gates' from app.js's first render
     (init, before any state; the served shell's own words show until app.js has run). What
     it shows once its state is in is still the record's, byte for byte. Since #101 every region of Gates' first frame shows
-    that already (the brand too: M8, BRAND_FIRST), FIRST_FRAMES_MAIN of them other than the record's first text."""
+    that already (the brand too: M8, BRAND_FIRST), FIRST_FRAMES_MAIN of them other than the record's first text.
+
+    And the owner's change of #82 (approved_82): before the first state the sidebar says the look's own word over the colour
+    switch, ACCENT, where the record has the shell's PHOSPHOR, in Night City, Edgerun and both Gates looks (12 regions)."""
     assert page_words["problems"] == []
     now = page_views(page_words)
     assert list(now) == list(THEN)
     differences, first_frames, brand = [], 0, []
-    for key, regions in THEN.items():
+    for key, recorded in THEN.items():
+        regions = {name: approved_82(key, name, region) for name, region in recorded.items()}
         for name in sorted(set(regions) | set(now[key])):
             then, shown = regions.get(name), now[key].get(name)
             if gates_first_frame(key) and then and shown:

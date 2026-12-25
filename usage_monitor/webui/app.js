@@ -8886,9 +8886,12 @@
   /* The header before the monitor has answered: the shell's own words, in the look's (Gates' own from here: init runs this
    * before any state; the served shell holds the shell's words, header.link.loading and header.age_none, until then). Only
    * the words, and the state they say (#uplink's data-status): the link's mark stays as the shell has it until a state or a
-   * failed poll says how the link is. */
+   * failed poll says how the link is. The colour switch's word is the look's own (#82: COLOUR_SWITCHES by <html>'s
+   * data-theme, which the server writes into the first paint), as renderVariants writes it once a state is in, not the
+   * shell's PHOSPHOR, Nostromo's word, in every look. */
   function renderFirstChrome() {
     renderOverseerHead("loading");
+    writeLine(document.getElementById("phos-label"), colourSwitch(document.documentElement.getAttribute("data-theme")).label());
     writeLine(document.getElementById("uplink-text"), headerLinkLine("loading"));
     var up = document.getElementById("uplink");
     if (up) {

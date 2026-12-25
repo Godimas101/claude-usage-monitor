@@ -748,11 +748,12 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   others already. Gates' own wordings are `page.gates.*` keys (its link words, `Updated {age} ago`, `Updated --`,
   `Tokens / min`, `-- / Hour`) that `app.js` writes when the look is Gates (`gatesLook()`: `data-theme` on `<html>`,
   which the server writes into the first paint), so Gates shows its own words from `app.js`'s first render (`init`'s
-  `renderFirstChrome`, before any state). Until then the served shell shows the shell's own words in every look (the server
-  fills them from `header.link.loading`, `header.age_none` and `nav.colour.label.phosphor`): with motion on and a Gates boot
-  due, the boot curtain (`html[data-fx-boot]`) hides them; with reduced motion, or once the boot has played, they show
-  for a moment. #99 did the same for Cost & value, Efficiency, History and the charts' own words: Nostromo and Night City
-  gained `text-transform: uppercase` on the windows table's row labels and its "Not open" cell
+  `renderFirstChrome`, before any state), and every look its own word over the colour switch (#82: `COLOUR_SWITCHES`,
+  ACCENT where the shell says PHOSPHOR, Nostromo's word). Until then the served shell shows the shell's own words in every
+  look (the server fills them from `header.link.loading`, `header.age_none` and `nav.colour.label.phosphor`): with motion
+  on and a Gates boot due, the boot curtain (`html[data-fx-boot]`) hides them; with reduced motion, or once the boot has
+  played, they show for a moment. #99 did the same for Cost & value, Efficiency, History and the charts' own words:
+  Nostromo and Night City gained `text-transform: uppercase` on the windows table's row labels and its "Not open" cell
   (`.nm-card[data-card="windows"] .nm-table td.lead`, `td.nm-closed`) and on the not-priced list's "None" (`.nm-supp li.nm-none`), Nostromo on
   the pipeline's rows (`.nm-card[data-card="pipeline"] .nm-kv span` and `.nm-kv b:not(.nm-data)`: LAST ERROR's text, marked
   `nm-data` only while an error is shown, stays as it came, as before). Two more change nothing today and are there on
@@ -2087,7 +2088,8 @@ its tick in `ok`, which the cascade tests hold in all five colours, each on its 
 with the masks that draw the ticks, and the keys' size, face and tracking at every breakpoint against the names' widths.
 A choice draws its buttons again (the switch, and Settings' colours, theme cards and modes), and `replaceHtml` keys them
 by what they choose (`data-accent`, `data-theme-id`, `data-mode`), so the button pressed from the keyboard keeps the focus
-and is heard as pressed, and the next Tab goes on from it; before, the focus fell to the page.
+and is heard as pressed, and the next Tab goes on from it; before, the focus fell to the page. Before any state,
+`renderFirstChrome` writes the look's word too (by `<html>`'s `data-theme`), not the shell's PHOSPHOR.
 
 **A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
 colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight. A

@@ -942,6 +942,20 @@ out.colourSwitches = Object.fromEntries(["nostromo", "night_city", "gates", "sta
   return [id, { label: sw.label().text, names: sw.names, tip: sw.tip }];
 }));
 out.colourSwitchIds = Object.keys(api.COLOUR_SWITCHES);
+// the switch's word before the first state (#82): renderFirstChrome writes the look's own word (COLOUR_SWITCHES by <html>'s
+// data-theme), where the served shell has Nostromo's PHOSPHOR in every look; read in each theme, and on a page with none
+{
+  const L = load();
+  const label = element("phos-label");
+  L.elements["phos-label"] = label;
+  const root = L.box.document.documentElement;
+  out.firstSwitchWord = Object.fromEntries(["nostromo", "night_city", "gates", "starbase", "overseer", "made-up", ""].map((id) => {
+    label.textContent = "Phosphor";                // the shell's own word (index.html)
+    root.setAttribute("data-theme", id);
+    L.api.renderFirstChrome();
+    return [id, label.textContent];
+  }));
+}
 {
   // the sidebar: Nostromo names its six phosphors in full, and Overseer its five keys; the other themes keep their short labels
   elements.variants = element("variants");
