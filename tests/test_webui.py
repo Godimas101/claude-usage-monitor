@@ -693,7 +693,11 @@ COST_ROOM_RULES = {
                    (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;")],
     "gates": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
               (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
-              (":root:not(:lang(en)) .nm-grid > #cost", "min-height: auto;")],
+              (":root:not(:lang(en)) .nm-grid > #cost", "min-height: auto;"),
+              # #126, Chris's answer 6: a sub-tab's own cost column stands its share under the figure with no gap, on a line
+              # box of the figure's size, so the card keeps ALL's height (ALL's column, shown or hidden, keeps its own)
+              (":root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero", "row-gap: 0;"),
+              (":root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero > .nm-big.h", "line-height: 1;")],
     "starbase": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
                  (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
                  (":root:not(:lang(en)) .nm-cost .nm-hero", "flex-wrap: wrap; row-gap: 8px;"),
@@ -732,8 +736,9 @@ def test_the_cost_figures_make_room_outside_english_and_english_keeps_its_rules(
     the first), and Nostromo's and Starbase's the plan block's two (beside the big figure while it fits, else under it); every
     sheet is held (#69: COST_ROOM_RULES names them all, so a new sheet cannot be skipped); Gates' cost card
     keeps its content's height (from 1100 px wide its Overview is held to 690 px, and a card may be shorter than its
-    content); no other rule of a sheet sets them; English's own rules for the hero row, the plan block and the tiles' grid
-    are as they were."""
+    content), and since Chris's answer 6 on #126 a sub-tab's own cost column there stands its share under the figure with no
+    gap; no other rule of a sheet sets them; English's own rules for the hero row, the plan block and the tiles' grid are as
+    they were."""
     assert set(COST_ROOM_RULES) == set(COST_ENGLISH_RULES) == set(THEME_IDS)
     for theme_id, wanted in COST_ROOM_RULES.items():
         rules = outside_english_rules(theme_id)

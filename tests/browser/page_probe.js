@@ -1292,7 +1292,8 @@ const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from AL
 // beside a share have less room in a narrow card, and a tile's label (AVG PER DAY, OF WEEK'S COST) shares a tile's room with
 // ALL's (TODAY, 7 DAYS); the note that says from when it counts takes one line, where ALL's scale and its note stand. Since
 // Chris's answer 5 (2026-12-24) French, Spanish and Turkish use shorter words there (docs/l10n, for the native check), each on
-// one line at 1060 x 640, so no early entry is named but Turkish Gates', which no word holds (its why).
+// one line at 1060 x 640, and since his answer 6 Gates stands a scoped tab's share under its window's cost with no gap (its
+// sheet: Turkish Fable's $41,02 leaves the share no room beside it), so no early entry is named.
 const SUBTAB_KNOWN = [
   { kind: 'head', langs: ['fr'], looks: ['nostromo', 'night_city', 'edgerun', 'empire', 'republic'], sizes: ['1060x640'],
     why: "#126: French's sentence needs another line beside the row" },
@@ -1321,10 +1322,6 @@ const SUBTAB_KNOWN = [
     why: "#126: the head keeps its 36 px, and the title stands at the middle of the sentence's three lines (Chris's answer 3), 5 px above its foot, where English's same head keeps it" },
   { kind: 'title', langs: ['es', 'tr'], looks: ['nostromo'], sizes: ['1060x640'],
     why: "#126: the head keeps its 36 px, and the title stands at the middle of the sentence's three lines (Chris's answer 3), 5 px above its foot, where English's same head keeps it" },
-  // #126's review: early in a cycle (SUBTAB_STATES' early). Before the general entries below, so a note names this cause where
-  // both match
-  { kind: 'cards', langs: ['tr'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['scoped'], states: ['early'],
-    why: "#126's review: early in a cycle, in Turkish, the scoped model's cost ($41,02) leaves its share no room beside it in Gates' narrow card, so the share and its two lines stand under the figure, 6 px taller than ALL's figure with its plan beside it (no word holds it)" },
   { kind: 'cards', langs: ['fr'], looks: ['dominion'], sizes: ['1200x780'], scopes: ['weekly'],
     why: "#126: in French 7D's cost title (cette semaine) takes another line than ALL's (ce cycle)" },
   { kind: 'cards', langs: ['pseudo'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['scoped'],

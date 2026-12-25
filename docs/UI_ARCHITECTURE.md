@@ -2810,7 +2810,9 @@ default browser instead, and the exit code says so (below).
   under it. Early in a cycle, when
   7D's share is the whole cycle, French, Spanish and Turkish use shorter words beside the share and in the tiles (Chris's
   answer 5, 2026-12-24; `docs/l10n`, for the native check), each on one line at 1060 x 640, so the cost card keeps ALL's
-  height there; Turkish Gates' scoped tab still grows 6 px, its cost too wide for its share beside it. In English no card moves
+  height there; where a scoped model's cost leaves its share no room beside it (Turkish Fable's $41,02 in Gates at 1060 x
+  640, which no word holds), Gates' sheet stands the share under the figure with no gap, on a line box of the figure's own
+  size, outside English (Chris's answer 6), so that card keeps ALL's height too. In English no card moves
   between tabs at 1200 x 780 or 1060 x 640 (Chris's answer 4, 2026-12-24: each card's note keeps the same line on every
   tab): the cost card's title and note and the cache and model mix cards' notes carry ALL's words for the same element
   (`data-room`, `allHeads`), which the structural sheet stands as a hidden line of no height under a note's own words (the
