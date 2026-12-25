@@ -1651,7 +1651,11 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   The review of answer 6 added: in every language, look, size and state, where on ALL and on a tab the cost card's share
   stands beside its figure, as tall, and the figure's words are as large, the figure where ALL's stands (`subtabFigure`,
   `subTabsRead()`'s `hero`: its words' middle in the card, within 1 px), which Gates' first sub-tab rule failed by 2 px at
-  720 x 480 outside English.
+  720 x 480 outside English; `stale` and `early` on every tab; and the `sonnet` and `sonnet-early` states in French, Spanish
+  and Turkish, the page's scoped limit named Sonnet (a six-letter model, as the usage API's `seven_day_<model>` windows
+  name one), whose cache card's note must name it (`subtabNameWords`). English's "{name} only" goes under its title in
+  Republic at 1060 x 640 with that name, as it did before answer 6: with the own-window note, a question for Chris on #126.
+  Overseer runs in Pip alone: its colours change colours only (`test_overseers_colours_change_colours_only`).
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
   #125 found was the server's: a fresh server's listen backlog of 5 lost a page's first burst of font requests in about

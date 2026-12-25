@@ -344,7 +344,12 @@
 //           the week's resets a day earlier: the cost card's note names this PC's own block or 7 days, subtabOwnWords).
 //           The review of answer 6 adds: in every language, look, size and state, where on ALL and on a tab the cost card's
 //           share stands beside its figure, as tall, and the figure's words are as large, the figure where ALL's stands
-//           (subtabFigure: its words' middle in the card within SUBTAB_TOLERANCE).
+//           (subtabFigure: its words' middle in the card within SUBTAB_TOLERANCE); the old reading and early in a cycle on
+//           every tab; and in French, Spanish and Turkish a scoped model named Sonnet, mid-cycle and early in one (the
+//           sonnet states: the probe names the page's scoped limit so; the cache card's note names it, subtabNameWords).
+//           Overseer runs in Pip alone: its five colours (Boy, Pip, Rocket, Hot Rod, Tesla) change its colours only
+//           (themes/overseer.json's variants differ only in their colors; tests/test_webui.py holds it), so Boy draws
+//           Pip's boxes.
 //
 // #112 adds the Overview's cost card (a step of its own, not among the default steps; its languages are COST_LANGS unless
 // --langs names them):
@@ -1278,6 +1283,7 @@ function writeLayoutRecord(file, failed) {
 
 // ── step subtabs (#126): the Overview's sub-tabs ────────────────────────────────────────────────────────────────────────
 
+// Overseer in Pip (LOOKS' overseer): its colours change colours only, so its other four draw Pip's boxes (the step's comment)
 const SUBTAB_LOOKS = ['nostromo', 'night_city', 'edgerun', 'gates-dark', 'gates-light', 'overseer', 'federation', 'empire', 'republic', 'dominion'];
 const SUBTAB_LANGS = ['en', 'pseudo', 'fr', 'es', 'tr'];        // every language the app has, and the pseudo-locale
 const SUBTAB_WIDE = ['1200x780', '1060x640'];
@@ -1664,12 +1670,14 @@ async function subtabsFirstPaintAt(browser, server, lang, look, size) {
   await context.close();
 }
 
-// #126's review: the states the fable scenario at the records' moment never draws, each on the tabs it changes.
+// #126's review: the states the fable scenario at the records' moment never draws, each on every tab (since the review of
+// Chris's answer 6: the old reading and early in a cycle on every tab too, as each tab's words and figures change with them).
+const SUBTAB_EARLY = '2026-12-03T16:12:00Z';
 const SUBTAB_STATES = [
   { name: 'normal', scenario: 'normal', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'],
     why: 'no Fable request this week (FABLE says so across the model mix\'s room), and the made-up session and week' },
-  { name: 'stale', scenario: 'stale', moment: MOMENT, scopes: ['session'], why: 'an old reading: the pace line greys with the limits' },
-  { name: 'early', scenario: 'fable', moment: '2026-12-03T16:12:00Z', scopes: ['weekly', 'scoped'],
+  { name: 'stale', scenario: 'stale', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'], why: 'an old reading: the pace line greys with the limits' },
+  { name: 'early', scenario: 'fable', moment: SUBTAB_EARLY, scopes: ['session', 'weekly', 'scoped'],
     why: 'early in a cycle: the week began before it, and a note under its share says from when it counts' },
   // #126's recheck: ALL with one model row (the cycle's cost report answered with its first model alone), the room each tab's
   // line stands across. At every size: a line longer than that room grows its card (at 720 x 480 the cards may move), never
@@ -1686,11 +1694,23 @@ const SUBTAB_STATES = [
   // from English's
   { name: 'own', scenario: 'fable', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'], ownWindows: true, langs: ['fr', 'es', 'tr'],
     why: "an old reading past its windows: the cost card's note names this PC's own block or 7 days" },
+  // The review of Chris's answer 6: a scoped model with a longer name than Fable's (the probe names the page's scoped limit
+  // Sonnet, as the usage API's seven_day_<model> windows name a model: Opus, Sonnet), mid-cycle and early in one, on the
+  // scoped tab, where the name stands in the cost card's title and the cache card's note (its words count only that model's
+  // requests; subtabNameWords checks that the note names it). Turkish's "sadece {name}" went under its title with it at
+  // 1200 x 780 in Night City, Empire and Republic. In French, Spanish and Turkish only (langs): English's "{name} only" goes
+  // under its title in Republic at 1060 x 640 with it, as it did before answer 6, and English does not change in that round
+  // (a question for Chris on #126); the pseudo-locale's words are made from English's
+  { name: 'sonnet', scenario: 'fable', moment: MOMENT, scopes: ['scoped'], scopedName: 'Sonnet', langs: ['fr', 'es', 'tr'],
+    why: 'a scoped model named Sonnet: a six-letter name in the scoped tab\'s words' },
+  { name: 'sonnet-early', scenario: 'fable', moment: SUBTAB_EARLY, scopes: ['scoped'], scopedName: 'Sonnet', langs: ['fr', 'es', 'tr'],
+    why: 'a scoped model named Sonnet, early in a cycle' },
 ];
 
-/* The routes of a state that answers the page itself: the cycle's cost report with only its first modelRows models; with
- * ownWindows, the state with the session's and the week's resets a day earlier, so their windows have ended. */
-const subtabStateRoutes = (state) => (!state.modelRows && !state.ownWindows ? null : async (page) => {
+/* The routes of a state that answers the page itself: the cycle's cost report with only its first modelRows models; the
+ * page's state with, for ownWindows, the session's and the week's resets a day earlier, so their windows have ended, and for
+ * scopedName, the scoped limit's model (Fable) named so, its label too. */
+const subtabStateRoutes = (state) => (!state.modelRows && !state.ownWindows && !state.scopedName ? null : async (page) => {
   if (state.modelRows) {
     await page.route('**/api/analytics/cost*', async (route) => {
       let body;
@@ -1699,20 +1719,30 @@ const subtabStateRoutes = (state) => (!state.modelRows && !state.ownWindows ? nu
       try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); } catch (e) { /* closed */ }
     });
   }
-  if (state.ownWindows) {
+  if (state.ownWindows || state.scopedName) {
     await page.route('**/api/state*', async (route) => {
       let body;
       try {
         body = await (await route.fetch({ headers: Object.assign({}, route.request().headers(), { 'if-none-match': '' }) })).json();
       } catch (e) { try { await route.continue(); } catch (e2) { /* closed */ } return; }
-      if (body && body.state && body.state.usage && Array.isArray(body.state.usage.limits)) {
+      if (state.ownWindows && body && body.state && body.state.usage && Array.isArray(body.state.usage.limits)) {
         body.state.usage.limits.filter((l) => l.resets_at && (l.kind === 'session' || l.kind === 'weekly_all'))
           .forEach((l) => { l.resets_at = new Date(Date.parse(l.resets_at) - 86400000).toISOString(); });
       }
-      try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); } catch (e) { /* closed */ }
+      // every value that names the model (the limit's scope_model, and wherever else the state repeats it), and its label
+      const text = !state.scopedName ? JSON.stringify(body) : JSON.stringify(body).replace(/"Fable"/g, JSON.stringify(state.scopedName))
+        .replace(/FABLE WEEKLY/g, state.scopedName.toUpperCase() + ' WEEKLY');
+      try { await route.fulfill({ status: 200, contentType: 'application/json', body: text }); } catch (e) { /* closed */ }
     });
   }
 });
+
+/* A state with scopedName draws what it is for: the scoped tab is that model's (its cache card's note names it, in the
+ * language's words: overview.efficiency.scoped, read as the page wrote it). */
+function subtabNameWords(got, tag, name) {
+  const note = got.titles && got.titles.efficiency && got.titles.efficiency.note ? got.titles.efficiency.note.words : '';
+  if (!note.includes(name)) { fail(`${tag}: the cache card's note "${note}" does not name ${name}, which the state is for`); }
+}
 
 /* The own state draws what it is for: on 5H the cost card's note names this PC's own block, on 7D and the scoped tab its own
  * 7 days (the catalog's words, overview.window.session_own and .weekly_own; the pseudo-locale's are made from English's when
@@ -1760,6 +1790,7 @@ async function subtabsStateLook(browser, server, state, lang, look) {
         subtabLines(all, got, `${at}/${scope}`, lang, size);              // Chris's answer 6: each note keeps its line
         subtabFigure(all, got, `${at}/${scope}`);                         // ... and the cost card's figure, where its share is beside it
         if (state.ownWindows) { subtabOwnWords(got, `${at}/${scope}`, lang, scope); }
+        if (state.scopedName && scope === 'scoped') { subtabNameWords(got, `${at}/${scope}`, state.scopedName); }
         (await cardOver()).filter((o) => !allOver.some((b) => b.at === o.at && b.kind === o.kind))
           .forEach((o) => fail(`${at}/${scope}: ${o.kind} ${o.at}${o.text ? ' (' + o.text + ')' : ''}`));
         if (state.modelRows && !(await mix()).held) { fail(`${at}/${scope}: the model mix is not held (nothing to show was the state's point)`); }

@@ -10580,6 +10580,23 @@ def test_overseers_case_greys_are_the_theme_files_chrome() -> None:
     assert re.search(r'var OVERSEER_VARIANTS = \["boy", "pip", "rocket", "hotrod", "tesla"\];', APP)
 
 
+def test_overseers_colours_change_colours_only() -> None:
+    """#126 (the review of Chris's answer 6): the sub-tabs' page check (tests/browser/page_probe.js) draws Overseer in one
+    colour, as a colour moves nothing on the page: the theme file's five variants differ only in their colors (one mode, one
+    set of fonts for all five), and the look's rules for one colour set a custom property (the fade of what is not live) or a
+    colour (the nav's word under the pointer), never a box."""
+    raw = json.loads((paths.resource_dir() / "usage_monitor" / "themes" / "overseer.json").read_text(encoding="utf-8"))
+    assert [v["id"] for v in raw["variants"]] == ["boy", "pip", "rocket", "hotrod", "tesla"]
+    assert all(set(v) == {"id", "name", "mode", "default", "colors"} for v in raw["variants"]), [sorted(v) for v in raw["variants"]]
+    assert {v["mode"] for v in raw["variants"]} == {"dark"}
+    for name in ("themes/overseer.css", "themes/overseer.motion.css"):
+        rules = [r for r in motion_css_rules(read(name)) if r.is_style_rule and "data-variant" in r.header]
+        assert rules, name
+        for rule in rules:
+            props = [d.split(":", 1)[0].strip() for d in rule.body.split(";") if d.strip()]
+            assert props and all(p.startswith("--") or p == "color" for p in props), (name, rule.header, props)
+
+
 def test_overseers_words_on_the_page_are_the_catalogs() -> None:
     """#80: the header's words are the catalog's: the widget's own (widget.overseer.*, as its skin says them) and the
     dashboard's two (page.overseer.brand, USAGE; page.overseer.age, DATA AGE), each with its note in English and drafted in

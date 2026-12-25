@@ -285,7 +285,7 @@
   "overview.week.label": "7 günlük dönemin API fiyatıyla günlük maliyeti, başlangıç: {time}",
   "overview.efficiency.session": "bu blok",
   "overview.efficiency.week": "bu hafta",
-  "overview.efficiency.scoped": "sadece {name}",
+  "overview.efficiency.scoped": "{name} için",
   "overview.models.session": "maliyet payı, blok",
   "overview.models.week": "maliyet payı, hafta",
   "overview.models.other": "Diğer",
