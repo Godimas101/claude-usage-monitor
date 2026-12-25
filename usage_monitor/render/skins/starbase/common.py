@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import functools
 import math
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, Protocol
@@ -667,6 +668,53 @@ class Board:
             kept = kept[:-1]
         return kept.rstrip() + ELLIPSIS
 
+    def centred(self, top: float, foot: float, *lines: tuple[str, Type], step: float = 0.0) -> float:
+        """The baseline of the first of ``lines`` (each ``step`` under the one before) that stands their capitals and figures, as
+        one block, in the middle of the room from ``top`` to ``foot`` as the board draws it: half a device px from it at most,
+        at every scale (a tie goes down, as edge rounds). A mark, a sign or a tail does not count (CAPITALS), so a word stands
+        where its plain capitals put it, and seat then keeps its marks in the room."""
+        up, _foot = self.capitals(*lines[0])
+        _top, down = self.capitals(*lines[-1])
+        middle = (self.edge(top) + self.edge(foot)) / 2
+        ideal = middle + (up - down - (len(lines) - 1) * step) * self.k / 2
+        return math.floor(ideal + 0.5 + 1e-6) / self.k
+
+    def across(self, text: str, type_: Type, baseline: float, left: float, right: float, middle: float = 0.0,
+               lean: float = 0.0) -> float:
+        """Where a run starts (text()'s ``x``) so that its ink stands in the middle of the room from ``left`` to ``right``, row by
+        row over its capitals' height: the room's sides lean ``lean`` px right for each px up from ``middle`` (a slanted key's,
+        whose ``left`` and ``right`` are its edges at that height), and an italic face's letters lean too. It reads the run's
+        own ink as the board draws it, so it holds for any word in any language, at every scale: an advance would put the ink
+        where its letters leave it, which differs from word to word."""
+        text = engine.drawn(text)
+        run = _run(self._face(type_), round(type_.size * self.k, 3), text, round(type_.tracking, 5), type_.cells, 0, 1.0)
+        if run is None:
+            return (left + right - self.width_of(text, type_)) / 2
+        mask, ink_left, ink_top = run
+        up, down = self.capitals(text, type_)
+        base = self.edge(baseline)
+        coverage, wide, starts = mask.tobytes(), mask.width, []
+        for row in range(max(math.ceil(base - up * self.k - 1e-6), base + ink_top),
+                         min(math.floor(base + down * self.k + 1e-6), base + ink_top + mask.height)):
+            line = coverage[(row - base - ink_top) * wide:(row - base - ink_top + 1) * wide]
+            lit = [index for index, value in enumerate(line) if value]
+            if not lit:
+                continue
+            # The middle of the ink's two ends on this row (to the fraction of a px each edge covers), from where the run starts,
+            # against the room's middle on the same row
+            ink = ink_left + (lit[0] + 1 - line[lit[0]] / 255 + lit[-1] + line[lit[-1]] / 255) / 2
+            starts.append((left + right) * self.k / 2 + lean * (middle * self.k - row - 0.5) - ink)
+        if not starts:
+            return (left + right - self.width_of(text, type_)) / 2
+        return sum(starts) / len(starts) / self.k
+
+    def capitals(self, text: str, type_: Type) -> tuple[float, float]:
+        """(how far a run's plain capitals and figures reach over its baseline, how far under it), in logical px; an H's for a run
+        that has none, as "--"."""
+        face = self._face(type_)
+        letters = [_letter(face, plain) for ch in engine.drawn(text) if (plain := capital(ch))] or [_letter(face, "H")]
+        return max(top for _f, _w, top, _foot in letters) * type_.size, max(foot for _f, _w, _t, foot in letters) * type_.size
+
     def seat(self, text: str, type_: Type, baseline: float, top: float, foot: float) -> tuple[Type, float]:
         """(the type, the baseline) that keep the run's ink between ``top`` and ``foot``, as of a block it stands in. The
         baseline moves the least it must: Ş and Ç go up, É and İ down, and plain capitals stay. A run with marks on both sides,
@@ -821,6 +869,13 @@ class Board:
 
 SOFT = 0.1                      # device px of a letter's soft edge that may pass a block's: it does not show
 SMALLEST = 9                    # logical px: no word is set smaller
+CAPITALS = frozenset("ABCDEFGHIKLMNOPRSTUVWXYZ0123456789")      # what a word is centred by: Q and J reach under the line
+
+
+def capital(ch: str) -> str | None:
+    """The plain capital or figure ``ch`` is, its mark aside (É is E, Ş is S), or None for a sign, a stop or a small letter."""
+    plain = unicodedata.normalize("NFD", ch)[:1]
+    return plain if plain in CAPITALS else None
 
 
 # ── The Ask ───────────────────────────────────────────────────────────────────
@@ -883,7 +938,7 @@ def rising(rows: int, percent: float | None) -> int:
 
 
 __all__ = [
-    "Ask", "Board", "DOT", "ELLIPSIS", "Figure", "HOVER_LIFTS", "HOVER_STEP_MS", "Look", "NO_READING", "Palette", "Radii",
-    "Reading", "SMALLEST", "STRIP_SIZES", "TRAY_MIN", "Type", "View", "WEIGHTS", "Words", "faces_of", "halves", "read", "rising",
-    "strip_size", "tray_art",
+    "Ask", "Board", "CAPITALS", "DOT", "ELLIPSIS", "Figure", "HOVER_LIFTS", "HOVER_STEP_MS", "Look", "NO_READING", "Palette",
+    "Radii", "Reading", "SMALLEST", "STRIP_SIZES", "TRAY_MIN", "Type", "View", "WEIGHTS", "Words", "capital", "faces_of", "halves",
+    "read", "rising", "strip_size", "tray_art",
 ]

@@ -13,7 +13,9 @@
 //   --repo <dir>        the checkout to run (default: this one)
 //   --out <dir>         where the screenshots and update_probe.json go (default: a new temp folder)
 //   --data <dir>        where the dev servers keep their settings (default: a new temp folder)
-//   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default ("none": no routed or live run)
+//   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light, Starbase's four (starbase-federation,
+//                       starbase-empire, starbase-republic, starbase-dominion) and overseer by default ("none": no routed
+//                       or live run)
 //   --states a,b        the states to show (default: all of STATES below; "none": none)
 //   --langs a,b         the languages shot at a narrow width as well (default fr,es,tr,pseudo; "none" skips them)
 //   --narrow <px>       that width (default 640)
@@ -34,7 +36,7 @@
 //      so ("gone").
 //   2. Every state of a run, one after the other: GET /api/update/status is answered by the probe with that state (lost and
 //      gone: a running state, then no answer), and the System card is shot. For each it checks the steps; the case (chips and
-//      status line in capitals in Nostromo and Night City, as written in Gates; the sizes line as written everywhere, owner
+//      status line in capitals in Nostromo, Night City and Starbase, as written in Gates; the sizes line as written everywhere, owner
 //      question 3); that the three steps look different (now, next and done: their colour and opacity); the pending bar and
 //      the bar's figure for a screen reader (aria-valuenow exactly when the bar is not pending); the hot bar of a failure or a
 //      lost link; that nothing runs in the block under reduced motion, nor in a stalled bar of unknown size with motion on;
@@ -42,8 +44,9 @@
 //      is wider than the card.
 //   3. The same states (a few) in French and in the pseudo-locale at a narrow width, where the chips must wrap, not overflow.
 //   4. Every variant of every theme (VARIANTS): the next step's contrast, measured from a screenshot as a disabled control's
-//      is, stays within NEXT_TOLERANCE of the disabled Install update button beside it; and in Nostromo a stalled download and
-//      a failed one differ by more than their fill (in a monochrome variant the two tones are one colour).
+//      is, stays within NEXT_TOLERANCE of the disabled Install update button beside it; and in Nostromo and Starbase a stalled
+//      download and a failed one differ by more than their fill (in a monochrome variant the two tones are one colour; #66
+//      asked it of Starbase too).
 //   5. Said (#97): every answer the monitor gives each update button (Check for updates now, Install update and Skip this
 //      version in Settings; Update now and Skip this version in the banner) is routed and the button clicked; the line under
 //      the buttons is read as shown (innerText, which applies text-transform) and as stored (textContent). In English the
@@ -79,7 +82,8 @@ const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 
 const REPO = path.resolve(opt('repo', path.join(__dirname, '..', '..')));
 const OUT = path.resolve(opt('out', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-probe-')));
 const DATA = path.resolve(opt('data', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-data-')));
-const LOOKS = opt('looks', 'nostromo,night_city,edgerun,gates-dark,gates-light,overseer').split(',').filter((l) => l && l !== 'none');
+const LOOKS = opt('looks', 'nostromo,night_city,edgerun,gates-dark,gates-light,starbase-federation,starbase-empire,starbase-republic,' +
+  'starbase-dominion,overseer').split(',').filter((l) => l && l !== 'none');
 const LANGS = opt('langs', 'fr,es,tr,pseudo').split(',').filter((l) => l && l !== 'none');
 const NARROW = +opt('narrow', '640');
 const SKIP_LIVE = args.includes('--skip-live');
@@ -98,6 +102,9 @@ const LOOK = {
   edgerun: { settings: { theme_id: 'night_city', theme_variant: 'edgerun' }, caps: true },
   'gates-dark': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'dark' }, caps: false },
   'gates-light': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'light' }, caps: false },
+  // Starbase (#73): the run's chips and status line in capitals (starbase.css sets them so), a variant each
+  ...Object.fromEntries(['federation', 'empire', 'republic', 'dominion'].map((v) => ['starbase-' + v,
+    { settings: { theme_id: 'starbase', theme_variant: v }, caps: true }])),
   overseer: { settings: { theme_id: 'overseer', theme_variant: 'pip' }, caps: true },       // #80: one look in five colours
 };
 
@@ -140,6 +147,7 @@ const VARIANTS = [
   ...['amber', 'green', 'white', 'red', 'blue', 'purple'].map((v) => ({ name: 'nostromo-' + v, settings: { theme_id: 'nostromo', theme_variant: v } })),
   ...['blackwall', 'relic', 'edgerun', 'mox'].map((v) => ({ name: 'night_city-' + v, settings: { theme_id: 'night_city', theme_variant: v } })),
   ...['dark', 'light'].map((m) => ({ name: 'gates-blue-' + m, settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: m } })),
+  ...['federation', 'empire', 'republic', 'dominion'].map((v) => ({ name: 'starbase-' + v, settings: { theme_id: 'starbase', theme_variant: v } })),
   ...['boy', 'pip', 'rocket', 'hotrod', 'tesla'].map((v) => ({ name: 'overseer-' + v, settings: { theme_id: 'overseer', theme_variant: v } })),
 ];
 const NEXT_TOLERANCE = 0.15;
@@ -199,6 +207,9 @@ async function openSettings(browser, server, look, opts) {
       body: JSON.stringify(s) });
   }, [settings, token]);
   await page.waitForFunction((id) => document.documentElement.getAttribute('data-theme') === id, settings.theme_id, { timeout: 15000 });
+  if (settings.theme_id === 'starbase') {                      // a Starbase variant changes only data-variant
+    await page.waitForFunction((v) => document.documentElement.getAttribute('data-variant') === v, settings.theme_variant, { timeout: 15000 });
+  }
   await page.waitForSelector('[data-action="install-update"]:not([hidden])', { timeout: 30000 });
   if (opts.hash) {                                             // another page than Settings (#114: the banner's)
     await page.evaluate((h) => { location.hash = '#' + h; }, opts.hash);
@@ -245,9 +256,14 @@ const READ = (at) => {
     hidden: box.hidden, cls: box.className, height: box.getBoundingClientRect().height,
     steps: chips.map((c) => c.getAttribute('data-step')),
     chipText: chips.map((c) => c.innerText.trim()),
-    chipLook: chips.map((c) => { const s = cs(c); return { color: s.color, bg: s.backgroundColor, border: s.borderTopColor, opacity: s.opacity, oc: s.getPropertyValue('--oc').trim() }; }),
-    // what tells a stalled step from a failed one besides the fill: its mark, its border, the bar's pattern
-    chipMark: chips.map((c) => { const s = cs(c), b = cs(c, '::before'); return [b.content, s.borderTopStyle].join('|'); }),
+    // a look may paint a chip's plate on a pseudo-element (Starbase's Republic, a slanted plate in ::before): its fill counts
+    chipLook: chips.map((c) => { const s = cs(c); return { color: s.color, bg: s.backgroundColor, border: s.borderTopColor, opacity: s.opacity, oc: s.getPropertyValue('--oc').trim(),
+      plate: [cs(c, '::before').backgroundColor, cs(c, '::after').backgroundColor].join(' ') }; }),
+    // what tells a stalled step from a failed one besides the fill: its mark (a pseudo-element's words or its drawn shape: Republic's
+    // "!" in ::after, Dominion's bar in ::before), its border, the bar's pattern
+    chipMark: chips.map((c) => { const s = cs(c), b = cs(c, '::before'), a = cs(c, '::after');
+      const drawn = (p) => (p.content === 'none' || p.content === 'normal' ? 'none' : [p.content, p.width, p.height, p.backgroundColor].join(' '));
+      return [drawn(b), drawn(a), s.borderTopStyle].join('|'); }),
     barPattern: lit ? cs(lit).backgroundImage : null,
     story: story ? story.innerText.trim() : null, storyTransform: story ? cs(story).textTransform : null,
     line: line ? line.innerText.trim() : null, lineErr: line ? line.classList.contains('is-err') : null,
@@ -302,7 +318,7 @@ function judge(where, look, state, info, reduced) {
 function judgeColours(where, info) {
   const by = {};
   info.steps.forEach((s, i) => { by[s] = info.chipLook[i]; });
-  const look = (l) => [l.color, l.opacity, l.bg, l.oc].join(' / ');
+  const look = (l) => [l.color, l.opacity, l.bg, l.oc, l.plate].join(' / ');
   const pairs = [['now', 'next'], ['now', 'done'], ['next', 'done']];
   for (const [a, b] of pairs) {
     if (!by[a] || !by[b]) { fail(`${where}: no ${a} or ${b} chip to compare`); continue; }
@@ -488,7 +504,7 @@ async function variantPass(browser, server, variant) {
       await page.evaluate(() => { location.hash = '#settings'; });
       await page.waitForSelector('[data-action="install-update"]:not([hidden])', { timeout: 30000 });
     }
-    if (variant.settings.theme_id === 'nostromo') {
+    if (variant.settings.theme_id === 'nostromo' || variant.settings.theme_id === 'starbase') {
       for (const state of ['stalled', 'failed-timeout']) {
         await showState(page, (a) => { answer = a; }, state, true);
         const info = await page.evaluate(READ);
@@ -588,7 +604,9 @@ const READ_SAID = () => {
   return out;
 };
 
-const SENTENCE_CAPS = { nostromo: true, night_city: false, edgerun: false, 'gates-dark': false, 'gates-light': false, overseer: false };
+const SENTENCE_CAPS = { nostromo: true, night_city: false, edgerun: false, 'gates-dark': false, 'gates-light': false,
+  'starbase-federation': false, 'starbase-empire': false, 'starbase-republic': false, 'starbase-dominion': false,   // the banner's sentence as written
+  overseer: false };
 
 // A text as the look shows it in English: capitals (Nostromo, Night City) or as stored (Gates).
 function judgeText(where, item, want, caps) {

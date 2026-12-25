@@ -185,6 +185,14 @@ colour, and no word on the desktop.
 | `text` on its unlit plate | 10.13 | 4.77 | 5.61 | 14.45 |
 | `text`, `text_dim`, `stale`, worst surface | 12.71, 7.72, 7.14 | 6.76, 5.15, 8.58 | 12.48, 6.90, 7.11 | 12.56, 7.90, 5.81 |
 
+**Words in the middle of their plate.** A word or a number on a plate, in a band or in a ring drawn round it stands in its middle:
+its plain capitals and figures (marks, signs and tails aside) as far from the top as from the foot, on whole device px, so within half
+a device px at every scale. The Pillow skin works the baseline out (`common.Board.centred`); where a recipe below gives one, it is the
+one at 100 %. Across, a word on Republic's slanted keys stands by its own ink (`common.Board.across`, row by row, as the key and the
+italic letters lean), so it holds in every language: a place set by the word's advance holds for the words it was measured on. Chris's QA of #73 (2026-12-23) found the approved figures' plates set some words 1 to 3 px off, by their faces' line
+boxes, and moved them. Two keep what was approved: Empire's name, whose tab is one red shape with the top band (4.2), and Dominion's
+head, plates and pace, which keep their 100 % figures and move at the larger scales alone (6.2, 6.3).
+
 `themes/colour.py` measured them; `check.py` holds every word of every figure to 4.5:1 on what lies behind it, and large numbers to 3:1. The tightest pairs:
 Empire's name on its red tab 4.58, and the same name in `stale` on the dark tab 4.74. `ink` on Republic's pink key is 6.58. On the grey
 plate of an old limit card (2.13), `stale` is 5.95 in Empire and 5.40 in Republic.
@@ -268,8 +276,8 @@ Draw in this order:
 3. **Side block:** 0,43 to 26,H−37, `chrome_4`.
 4. **Bottom elbow:** 0,H−34 to 92,H, `border`, bottom left radius 24 (centre 24,H−24). Cut out 26,H−34 to 92,H−12 with a bottom
    left radius of 11 (centre 37,H−23).
-5. **Bottom bar:** 95,H−12 to 300,H, `border`, right end radius 6. The age in `ink`, 600 10 .06, right edge 290, baseline H−1.
-   No age, no text.
+5. **Bottom bar:** 95,H−12 to 300,H, `border`, right end radius 6. The age in `ink`, 600 10 .06, right edge 290, in the bar's
+   middle (baseline H−2 at 100 %). No age, no text.
 6. **Header**, y 0 to 14, right to left with 3 px gaps. All words 600 11 in `ink`, baseline 12.
    - *End cap:* right edge 300, right corners radius 7, width = word + 16, word 7 from the left, tracking .06.
    - *Title block:* from 95 to the cap, `accent`, square. Title tracking .08, right edge 6 px inside the block.
@@ -298,7 +306,7 @@ cap still shows the link.
 
 1. **Label:** 600 12 .07, `text`, x 40, baseline y+13.
 2. **Chip** (CAUTION, ALERT, or CAP 95% on a row the guard holds on): 6 px after the label, y+1 to y+14, fully round, width = word +
-   14. Filled with the severity; 700 10 .06 in `ink`, 7 px in, baseline y+13.
+   14. Filled with the severity; 700 10 .06 in `ink`, 7 px in, in the chip's middle (baseline y+12 at 100 %).
 3. **Reset or share:** 500 10 .06, `text_dim`, baseline y+13. 6 px after the label; with a chip, right edge 222.
 4. **Cells:** 20 from x 40 to 222, y+18 to y+26: pitch 9.2, width 7.2, gap 2, with both edges of each rounded to whole px. Lit
    cells in the severity, the rest `track`.
@@ -306,8 +314,8 @@ cap still shows the link.
    yellow and blue cells, so its 3 px ends on black must stay.
 6. **Critical:** outline first: 224,y−4 to 294,y+30 in `alert`, then 226,y−2 to 292,y+28 in `bg`. Two critical rows in a run share the
    line between them: both land on the same 2 px.
-7. **Number block:** 228,y to 290,y+26 in the severity. 700 21 in `ink`, right edge 286, baseline y+23. `100%` is 53.7 px wide and the
-   room is 54.
+7. **Number block:** 228,y to 290,y+26 in the severity. 700 21 in `ink`, right edge 286, in the block's middle (baseline y+22 at
+   100 %). `100%` is 53.7 px wide and the room is 54.
 
 #### Where each label's room ends, and what gives way
 
@@ -357,10 +365,10 @@ Plate, left to right: key, 2 px, block, gap, key, 2 px, block, gap, end cap. The
 | Inset of the content, on every side | 4 | 3 | 3 |
 | Height of the blocks | 24 | 21 | 19 |
 | Key (`accent_alt`, left end radius half its height): pads, type | 10 and 6, 600 12 .05 | 8 and 5, 600 11 .05 | 7 and 4, 600 11 .05 |
-| Key's baseline, from the plate's top | 22 | 19 | 18 |
+| Key's baseline, from the plate's top: in the block's middle, so at 100 % | 21 | 18 | 17 |
 | Block: least width, side pads | 40, 5 | 35, 4 | 32, 3 |
 | Number, in digit cells, right-aligned in the pads | 700 16 | 700 14 | 700 13 |
-| Number's baseline, from the plate's top | 24 | 20 | 19 |
+| Number's baseline, from the plate's top: in the block's middle, so at 100 % | 23 | 20 | 18 |
 | Gap after a block | 3 | 3 | 2 |
 | End cap: width (right end radius half its height) | 22 | 19 | 17 |
 | Rails and outline: line, 1 px of `bg` inside it | 2 | 1 | 1 |
@@ -481,8 +489,9 @@ In this section `s` is the scale, and `i`, `j` and `k` count rows, lines and cel
 - **Triangles:** pointing down, calm. Rising, warning. Forward, critical (hot red) or go (orange).
 - **Red is structure, never a reading.** `border` when live, `border_dim` when the link is down.
 - Kufam's capitals are .72 em tall; some digits (0, 2, 6, 8, 9) reach .732 em.
-- The words on the approved plates sit 1 to 2 px above the middle, because of Kufam's line box. That is the approved look:
-  use the baselines given. On the plates added since (GUARD, HOLD, the card's word), the words are centred.
+- Every word and number on a plate stands in its middle (2.10), and so does the head's line in its black band. The approved
+  figures set them 1 to 3 px above it, by Kufam's line box; the baselines below are the centred ones at 100 %. The name in its
+  tab keeps the approved baseline: the tab and the top band are one red shape, and the name sits between their two middles.
 
 ### 4.2 Floating widget
 
@@ -499,9 +508,11 @@ Draw in this order.
 4. **Rails**, `border`: x 2 to 298, y 29 to 31 and y H-13 to H-11.
 5. **Name tab**, `border`: `(0,0) (126.3,0) (110.7,27) (0,27)`. Its width is 12 + the name + 22. PLAN USAGE, `ink`, 800
    12 px, tracking 1.44, x 12, baseline 20.
-6. **Age**, `text_dim`, 600 10 px, tracking .6, right edge 288, baseline 19.
-7. **Status**: the lamp (14 x 12.12, top at 10.94), 6 px, the word (`accent`, 800 11 px, tracking 1.32, baseline 19.48). Its right
-   edge is 8 px left of the age, or 288 when there is no age. In English, live: lamp x 141, word x 161.
+6. **Age**, `text_dim`, 600 10 px, tracking .6, right edge 288, in the middle of the black band between the top band and the
+   rail, y 7 to 29 (baseline 22 at 100 %).
+7. **Status**: the lamp (14 x 12.12, top at 11.94), 6 px, the word (`accent`, 800 11 px, tracking 1.32, in the band's middle:
+   baseline 22 at 100 %). Its right edge is 8 px left of the age, or 288 when there is no age. The lamp's middle, the word's and the
+   age's are the band's, 18. In English, live: lamp x 141, word x 161.
 8. Each **row**, from its `r`.
 
 | Part of a row | Where | How |
@@ -510,17 +521,13 @@ Draw in this order.
 | Lamp, warning | x 12 to 23, y r+4 to r+14 | Points up, `warn` |
 | Lamp, critical | x 12 to 22, y r+3 to r+15 | Points right, `alert` |
 | Label | x 28 (29 for warning), baseline r+12 | `text`, 700 12 px, tracking .72 |
-| Word | 6 after the label; y r+2 to r+16, corner 4 | A `warn` or `alert` plate, 9 px each side; `ink`, 800 10 px, tracking .8, baseline r+11 |
+| Word | 6 after the label; y r+2 to r+16, corner 4 | A `warn` or `alert` plate, 9 px each side; `ink`, 800 10 px, tracking .8, in the plate's middle (baseline r+13 at 100 %) |
 | Reset | Right edge 6 left of the percent's box, baseline r+11 | `text_dim`, 600 10 px, tracking .4 |
 | Percent | Right edge 288, baseline r+13; box at least 48 wide | The number 800 21 px, the % 800 14 px straight after it; `ok` or `warn` |
-| Percent, critical | Plate y r-3 to r+21, corner 5, right edge 288; the number starts 9 in | `alert` plate, `ink` number, 8 px after the % (down to 5 when the row is full) |
+| Percent, critical | Plate y r-3 to r+21, corner 5, right edge 288; the number starts 9 in | `alert` plate, `ink` number, 8 px after the % (down to 5 when the row is full). The number and its % on one baseline, the figures in the plate's middle (r+17 at 100 %) |
 | Percent, critical, not live | The same | `stale` plate, `ink` number |
 | Pace mark | 7 x 6, points down, its middle at 12 + 2.76 x the elapsed percent, y r+18 to r+24 | `text` |
 | Gauge | x 12 to 288, y r+24 to r+35.66 | A `bg` box first, so no lattice shows between the cells |
-
-**The critical plate on the pixel grid.** The digits are 15.4 px tall, so only .6 px of plate is left above them. At least one whole device
-pixel of plate shows above the digits, at every scale s: the plate's top is the higher of `(r-3) s` and the pixel row above the digits' first row,
-`floor((r-2.37) s) - 1`. So at 1x the plate runs from r-4 to r+21, and from 2x up from r-3. The mockup does the same at 1x, by a media rule.
 
 **Gauge cells.** 40 triangles, `g = 1.6` px of black between neighbours. Cell k (from 0) starts at `x = 12 + 6.732 k` and is
 13.46 wide, t is the gauge's top:
@@ -549,9 +556,9 @@ Hollow: the hexagon `(3.5,0) (10.5,0) (14,6.06) (10.5,12.12) (3.5,12.12) (0,6.06
 percents, lit cells and pace marks `stale`. Calm row lamps stay `track`. A warning or critical row keeps its word, its lamp's shape and its plate, all
 in `stale`, the words and the number on a plate in `ink`: nothing but a hold stays red or yellow.
 
-**Message plate:** y 38 to 54, x 12 to 288, `stale`, corner 4.6. `ink`, 800 10 px, centred, baseline 48;
-tracking .8, or .2 when the text is longer than 35 characters. A text wider than 260 at tracking 0 breaks at its dot into two lines: the plate is 30 tall (its ends go straight between 8 px from the top and from the
-bottom), tracking 0, baselines 50 and 62; rows, lattice and height move 14 px.
+**Message plate:** y 38 to 54, x 12 to 288, `stale`, corner 4.6. `ink`, 800 10 px, centred, in the plate's middle (baseline 50 at
+100 %); tracking .8, or .2 when the text is longer than 35 characters. A text wider than 260 at tracking 0 breaks at its dot into two lines: the plate is 30 tall (its ends go straight between 8 px from the top and from the
+bottom), tracking 0, the two lines 12 apart and in its middle as one block (baselines 51 and 63 at 100 %); rows, lattice and height move 14 px.
 
 #### What gives way in a row
 
@@ -592,8 +599,8 @@ controls board (`emp-controls`) draw old limit cards, these cases, a hold and a 
 
 #### The usage guard
 
-- **Armed**: the head alone. A plate in the age's place: y 8 to 23, right edge 288, corner 4.33, 8 px each side, `track`; GUARD, `text`,
-  800 10 px, tracking .6, baseline 19. The status keeps its lamp and word, 8 px left of it. Paused has it too. When the link is down (stale, offline,
+- **Armed**: the head alone. A plate in the age's place: y 10.5 to 25.5, its middle on the band's, right edge 288, corner 4.33, 8 px
+  each side, `track`; GUARD, `text`, 800 10 px, tracking .6, in its middle (baseline 22 at 100 %). The status keeps its lamp and word, 8 px left of it. Paused has it too. When the link is down (stale, offline,
   rate limited) the age matters more: it stays, the plate is left out, and the hover card's foot says the guard is armed.
 - **Holding, live**: the same plate in `alert` with HOLD 2H 14M in `ink`. The lamp stands alone, 8 px left of it, without its word.
 - **Holding, any other status** (paused, stale, offline, rate limited): the lamp and its word stay and the plate says HOLD alone, without its time:
@@ -614,10 +621,13 @@ The widget's frame, head and rows, with these changes. `H = 39 + 62 n - 8 + 24`,
   down `(x+2.98, t+1.2) (x+10.48, t+1.2) (x+6.73, t+7.66)`. A lit cell covers a hollow one.
 - **Guard foot**, only with the guard on: a 2 px rail and a black bar under it, as the head has. The rail starts 13 px under the last
   row's 54 px (y 230 with 3 rows), x 2 to 298. The bar reaches the foot rail. Height added: 35 armed, 54 holding.
-  - Plate: x 12, top 10 under the rail's top, 15 tall, corner 4.33, 9 px each side, 800 10 px, tracking .8, baseline 11 under its top. Armed: GUARD ARMED,
-    `text` on `track`. Holding: HOLD 2H 14M, `ink` on `alert`.
-  - Facts: 600 10 px, tracking .4, `text`, 14 px apart, the last one's right edge at 288, on the plate's baseline; what does not fit starts a new
-    line at x 12, 19 px lower. Armed: each watched cap. Holding: RESUMES 6:26 PM, then each limit over its cap.
+  - Plate: x 12, 15 tall, corner 4.33, 9 px each side, 800 10 px, tracking .8, round its words: their capitals in its middle. Armed: GUARD
+    ARMED, `text` on `track`. Holding: HOLD 2H 14M, `ink` on `alert`.
+  - Facts: 600 10 px, tracking .4, `text`, 14 px apart, the last one's right edge at 288, on the plate's baseline (they stood a px under it
+    before #73); what does not fit starts a new line at x 12, 19 px lower (a whole number of device px: 19 at 100 and 200 %, 19.2 at 125 %).
+    Armed: each watched cap. Holding: RESUMES 6:26 PM, then each limit over its cap.
+  - The plate's line and the facts' further lines stand in the middle of the black under the rail as one block: at 100 % the plate's top is
+    10 under the rail's top and the baseline 11 under it, as approved.
   - Link down: the rail is `border_dim` and the facts and GUARD ARMED are `stale`. HOLD stays `ink` on `alert`.
   - The head then keeps its status and age, and draws no guard plate.
 
@@ -776,7 +786,9 @@ Digits are equal width; nothing is drawn under 10 px in the widget.
    9 × 6 pink at `(c+7, 14)`; 9 × 6 pale at `(c+14, 18)`. It is left out when its end (`c+23`) would come within 10 px of the
    foot of the first key to its right (that key's left edge less 4.9), as beside SUSPENDED and RATE LIMIT with a guard key.
 6. **Status key,** right edge at 282, y 8 to 22. Width = word + 34 with a lamp, word + 19 without. The word: B 11, 1.32, its
-   right edge at 273, baseline 19.
+   right edge at 272.5, baseline 19: a fixed place from the key's right end, as the lamp before it differs by state (the approved
+   figures had 273). The words of the guard key (7), a row's key and the strip's keys stand by their italic ink in the middle of the
+   slanted key, row by row (`common.Board.across`), in every language (#73).
 
    | Status | Plate | Lamp, at key left + 10 |
    |---|---|---|
@@ -787,8 +799,9 @@ Digits are equal width; nothing is drawn under 10 px in the widget.
    | RATE LIMIT | the same ring | `key_ring(·, 11, 10, 10, 1)` with its lower half (y 16 to 21) filled; the fill runs on into the key's foot line. The approved figure draws it 10 px: its 1 px border is outside the 8 px box |
 
    On a hollow key the word is in the state tone. Pink says linked and nothing else in this place: a key that is lit but not linked is pale.
-   In English the LINKED key is x 207.3 to 282, and its word starts at 232.3.
-7. **Guard key:** B 11, 1.1, baseline 19; width = word + 18, the word 9 in from the left; y 8 to 22.
+   In English the LINKED key is x 207.3 to 282, and its word starts at 231.8.
+7. **Guard key:** B 11, 1.1, baseline 19; width = word + 18, the word's ink in the key's middle (in English GUARD starts 8.5 in from
+   the left); y 8 to 22.
    Armed: a `key_ring` 1 px in `border`, GUARD in `border`, its right edge 10 px left of the status key's left edge.
    Holding: a filled key in `alert`, HOLD · 2H 14M in ink, in the place of LINKED (right edge 282).
    Holding while the status is not live: HOLD alone, beside the status key, as GUARD stands. The countdown is on the hover card.
@@ -802,12 +815,12 @@ Digits are equal width; nothing is drawn under 10 px in the widget.
    |---|---|
    | Hairline, from row 2 | x 28 to 196, `y−4` to `y−3`, `track` |
    | Label | B 12, 1.2, x 28, baseline `y+12` |
-   | Severity key (or CAP 95%) | left `L` = label end + 12; `key(L, y+1, word + 17, 13)`; the word B 11, 1.1, ink, at `L+8`, baseline `y+11` |
+   | Severity key (or CAP 95%) | left `L` = label end + 12; `key(L, y+1, word + 17, 13)`; the word B 11, 1.1, ink, baseline `y+11`, its ink in the key's middle (CRITICAL starts at about `L+8.5`) |
    | Gauge, 12 keys | `key(32 + 13.25k, y+17.5, 10.25, 11)`, k 0 to 11 |
    | Pace, t = elapsed 0 to 1 | `key(30 + 156t, y+15.5, 4, 15)` in `surface`, then `key(31 + 156t, y+16.5, 2, 13)` |
    | Reset, or the share | S 11, .88, x 28, baseline `y+41` |
    | Percent sign | B 16, right edge 266, baseline `y+27.5` |
-   | Number | B 29, right edge 1 px left of the sign's left edge, baseline `y+32`. No reading: "--" at the same place |
+   | Number | B 29, right edge 1 px left of the sign's left edge, baseline `y+32`. No reading: "--" at the same place. In a critical row the number and its sign move together, the figures to the keystone's middle (baselines `y+31` and `y+26.5` at 100 %) |
    | Warning | `key(221, y+36, 46, 3)` in `warn` |
    | Critical, rows 1 and 3 | `wide_top(204, y+3, 274, y+40, 5)` minus `wide_top(206, y+5, 272, y+38, 5)`, `alert` |
    | Critical, rows 2 and 4 | `wide_foot(202, y+3, 275, y+40, 5)` minus `wide_foot(204, y+5, 273, y+38, 5)` |
@@ -825,8 +838,9 @@ The widget's frame, head, foot band and message, taller. `H = 50 + 66n`, plus 25
 - **Number:** B 27, baseline `y+37.5`; the sign B 16, right edge 264, baseline `y+33`. With tenths: B 22, baseline `y+35`,
   and the sign B 13, baseline `y+31.5`. The warning rule is `key(218, y+43, 46, 3)`: further left than the widget's, clear of the cell's side.
 - **Guard panel:** top `g = 37 + 66n` (+25 under a message), height `27 + 15 × lines`: `wide_top(24, g, 274, g+h, 5)`, 1 px,
-  `border_dim` armed, `alert` holding. The lead: B 11, 1.54, x 39, baseline `g+16`, `border` or `alert`. The lines: S 11, .55,
-  `text`, baselines `g+31` and every 15. Armed: the caps. Holding: the limits over their caps, then the resume time on its own line.
+  `border_dim` armed, `alert` holding. The lead: B 11, 1.54, x 39, `border` or `alert`. The lines: S 11, .55, `text`, every 15 under
+  it. The lead and its lines stand in the panel's middle as one block: baselines `g+17` and `g+32` at 100 %. Armed: the caps. Holding:
+  the limits over their caps, then the resume time on its own line.
 
 ### 5.6 Taskbar strip
 
@@ -837,7 +851,7 @@ key's `k` is its word + 15: 237 in English.
 1. `wide_top(0, 0, W, 32, 7)` in `surface`; its outline 1.5 px `border`: minus `(1.5, 1.5) (W−1.5, 1.5) (W−8.5, 30.5) (8.5, 30.5)`.
 2. Inner outline 1 px `border_dim`: `(4, 4) (W−4, 4) (W−10, 28) (10, 28)` minus `(5, 5) (W−5, 5) (W−11, 27) (11, 27)`.
 3. **An item** whose key starts at `x`: 17 for 5H, then value + 58 for 7D. `key(x, 8, k, 16)` in pale, the word B 12, .72, ink,
-   at `x+8`, baseline 20. The value starts at `v = x + k + 8`: B 17, baseline 19, left-aligned, the sign in the same size.
+   baseline 20, its leaning ink in the middle of the key (#73; 5H starts at about `x+6.25`). The value starts at `v = x + k + 8`: B 17, baseline 19, left-aligned, the sign in the same size.
    Eight cells `4.125 × 3` at `v + 5.125i`, y 24 to 27.
 4. **Lamp** at `l` = the last value + 57, `key(l, 10, 9, 12)`.
 
@@ -845,7 +859,7 @@ key's `k` is its word + 15: 237 in English.
 |---|---|
 | Warning | Value and cells in `warn`. Clear the inner outline under them with `key(v−2, 27, 45, 1)` in `surface`, then a rule `key(v−2, 28, 45, 1.5)` |
 | Critical | Value and cells in `alert`. Before them, a keystone over the inner outline: `wide_foot(v−3.5, 3.5, v+46, 29.5, 3.5)` in `alert`, then `(v+1.5, 5) (v+41, 5) (v+44.5, 28) (v−2, 28)` in `surface`. The value moves to `v+1.5`, so its first digit clears the line; 100% stays at `v`, and so do the cells |
-| Guard holding | The item over its cap is critical. The lamp gives its place to `key(W−33.5, 8, 20, 16)` in `alert`, barred by `key(W−29, 14.5, 11, 3)` in ink |
+| Guard holding | The item over its cap is critical. The lamp gives its place to `key(W−30.5, 8, 17, 16)` in `alert`, barred by `key(W−26, 14.5, 8, 3)` in ink: 2 px or more clear of 7D's keystone when the week holds, at every scale and bar |
 | Stale | Keys, values and cells in `stale`, the warning rule and the critical keystone too: they keep their shape, not their colour. The lamp is a `key_ring`, 2 px |
 | No link | The same greys; the lamp without its middle 4 px (y 14 to 18), broken in two |
 | Rate limit | The same greys; the 2 px ring with its lower half filled |
@@ -913,7 +927,7 @@ The skin measures; the controls board (`rep-controls`) shows the steps in French
 | Room | Ends at | What gives way, in order |
 |---|---|---|
 | Head | from x 14 to 282; 10 between keys, 8 after the title | the cluster (step 5 of the widget says when); HOLD's countdown; the title's tracking, then its size to 10. The status word stays whole: about 150 px of word fit beside a 71 px title |
-| Label and its key | the key's tip (its right edge + 4.6) at x 196 | once the tip passes 188, the gauge's end, the label's tracking 1.2 → .12; if it still passes 196, the label at 10 px with no tracking, 9 before the key, the key's word at .22 with 6 and 7 at its sides; then the label is cut with "…" |
+| Label and its key | the key's tip (its right edge + 4.6) at x 196 | once the tip passes 188, the gauge's end, the label's tracking 1.2 → .12; if it still passes 196, the label at 10 px with no tracking, 9 before the key, the key's word at .22 in a key 13 wider than it; then the label is cut with "…" |
 | Reset, pace | x 28 to 196 | tracking to .22, then 10 px. The weekday stays |
 | Message | x 37 to 261: 224 | tracking to 0; then two lines, cut at the dot (39 px in place of 25) |
 | Reading | 66 px: "100%" is 58 | nothing: the sign has no space before it in any language |
@@ -1011,8 +1025,9 @@ under it. The price is a tall widget: 276 px with four limits.
 
 - Screen `(6,6) (294,6) (294,20) (288,26) (12,26) (6,20)`. Its rails stop at y = 18, above the cuts.
 - Lamp: centre (21.5, 16.5), radius 4.5, in `ok`.
-- Status word: x = 30, baseline 21, 11/600, `ok`. The approved figures stand there at 100, 150 and 200 %.
-- Title: centred on 150, baseline 21, 11/700, .08, `text_bright`. It keeps `text_bright` in every state.
+- Status word: x = 30, baseline 20.5, 11/600, `ok`: 21 at 100 %, as approved, and a device px higher than the approved figures at
+  150 and 200 %, where 21 set it low in the screen (#73).
+- Title: centred on 150, baseline 20.5, as the status word, 11/700, .08, `text_bright`. It keeps `text_bright` in every state.
 - Small wings: 87..109, 12..18, and the mirror, `accent_alt`.
 - Age: right edge x = 283, baseline 20, 10/500, `text_dim`. No age when there has never been a reading.
 
@@ -1049,9 +1064,9 @@ The wings and the fill take the severity's colour too.
 - **Plate:** 114..186, 15..42, cut 6, `alert`; the % is `ink` too. Its digits stay 27/800.
 - Both stand 1 px under the word's plate and 2 px over the gauge. The window under them stays 16..41. At least one whole row of
   px is clear over and under the digits at 100, 125, 150, 175 and 200 %.
-- **Word:** plate y 1..14, centred on 150, as wide as the text plus 10, cut 4, in the severity colour. Text baseline 11,
-  10/700, .03, `ink`. It covers the spine. CRITICAL is 120..180, WARNING 123..177. When a capital has a mark above it
-  (CRÍTICO, KRİTİK), baseline 12.
+- **Word:** plate y 1..14, centred on 150, as wide as the text plus 10, cut 4, in the severity colour. Text baseline 11.4,
+  10/700, .03, `ink`: 11 at 100 %, as approved, and a device px lower than 11 put it at 200 %, in the plate's middle (#73). It covers
+  the spine. CRITICAL is 120..180, WARNING 123..177. When a capital has a mark above it (CRÍTICO, KRİTİK), baseline 12.
 - The rails, the spine and the head stay as they are: only the row speaks.
 
 #### The link
@@ -1081,8 +1096,8 @@ line. The right ledge says RST -- so it is never bare.
 The widget, with rows of 78 px in place of 56. `H = 32 + 83 n`, plus 23 with a message, plus 5 and the guard's screen.
 
 - The spine ends at y = 50, level with the gauge. The rest of the row's first 56 px is the same.
-- **Pace** on a plate: y 57..72, centred on 150, text plus 16 wide, cut 4, `surface_alt`. Text baseline 68, 10/600,
-  `text`; `text_bright` when ahead of pace.
+- **Pace** on a plate: y 57..72, centred on 150, text plus 16 wide, cut 4, `surface_alt`. Text baseline 68.4 (68 at 100 %, as
+  approved, and a device px lower than 68 put it from 125 % on, in the plate's middle), 10/600, `text`; `text_bright` when ahead of pace.
 - **Every reset** stands at the top right. So a scoped limit's share moves down: x = 20, baseline 68, 10/500,
   `text_dim`. It keeps 4 px clear of the pace plate. When it does not, as beside +19 PTS, AHEAD OF PACE, the plate is
   text plus 12 wide; when that is not enough, the share goes.
@@ -1092,7 +1107,7 @@ The widget, with rows of 78 px in place of 56. `H = 32 + 83 n`, plus 23 with a m
   x-1.5..x+1.5, 42..51. They hang from the high pace line and are lighter than it, so they are not taken for a tick of the line.
 - **The guard's screen**, 5 px under the last row: 288 wide, 49 tall armed, 63 holding; a screen with rails and no
   spine. A plate y 7..22, text plus 16 wide: GUARD ARMED (`surface_alt`, `text_bright`) or GUARD HOLDING (`alert`,
-  `ink`), baseline 18, 10/700, .04. Then one centred line each, 10/500, `text`, baselines 38 and 52: the caps (SESSION
+  `ink`), baseline 18.4 (18 at 100 %, and a device px lower than 18 put it at 150 and 200 %, in the plate's middle), 10/700, .04. Then one centred line each, 10/500, `text`, baselines 38 and 52: the caps (SESSION
   95%, WEEKLY 90%), or the limits over them and the time (RESUMES 6:26 PM (IN 2H 14M).). A line over 260 px breaks after
   a comma, nowhere else, and adds 14 px: with two limits over their caps there are three lines.
 - It has no pointer response.

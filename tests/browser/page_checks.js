@@ -630,12 +630,16 @@ function header() {
   var cut = Array.prototype.filter.call(bar.querySelectorAll("*"), function (el) {
     return shown(el) && getComputedStyle(el).display !== "inline" && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
   }).map(function (el) { return (el.id ? "#" + el.id : "." + String(el.className).split(" ")[0]) + " " + el.scrollWidth + ">" + el.clientWidth; });
-  // the brand's own words (its text nodes) against the right-hand group's box
+  // the brand's own words (its text nodes) against the right-hand group's box, on the rows they share: a brand on a row of its
+  // own (Starbase's Federation, under the bar) never meets the group
   var words = 0;
-  if (brand) {
+  var group = right ? right.getBoundingClientRect() : null;
+  if (brand && group) {
     var range = document.createRange();
     range.selectNodeContents(brand);
-    Array.prototype.forEach.call(range.getClientRects(), function (q) { if (q.width > 0) { words = Math.max(words, q.right); } });
+    Array.prototype.forEach.call(range.getClientRects(), function (q) {
+      if (q.width > 0 && q.bottom > group.top + 0.5 && q.top < group.bottom - 0.5) { words = Math.max(words, q.right); }
+    });
   }
   var r = refresh ? refresh.getBoundingClientRect() : null;
   // the link's words: how many lines they take, and whether they stay inside the bar
@@ -655,7 +659,7 @@ function header() {
   return { vw: innerWidth, sw: bar.scrollWidth, cw: bar.clientWidth, refresh: r ? +r.right.toFixed(1) : null,
     ageShown: shown(age), healthShown: shown(document.querySelector(".nm-health")),
     link: text ? text.textContent : "", lines: tops.length, inBar: !tops.length || (top >= b.top - 0.5 && bottom <= b.bottom + 0.5), cut: cut,
-    overlap: right && words ? +(words - right.getBoundingClientRect().left).toFixed(1) : null };
+    overlap: group && words ? +(words - group.left).toFixed(1) : null };
 }
 
 /* Each chip in #main (.nm-chip, and .nm-pace > b where a look frames the verdict as a chip; #128: a limit card's word after its
@@ -1567,7 +1571,18 @@ function rooms() {
   Array.prototype.forEach.call(document.querySelectorAll(".nm-menu a"), function (a) {
     var words = a.querySelector("span");
     if (!shown(a) || !words) { return; }
-    var room = inner(a).right - words.getBoundingClientRect().left;
+    // the free width the words may take: from the tab's content box, or past the number before them on their line and its gap,
+    // to the tab's right. A look may push its words to the tab's end or centre them (Starbase's Federation and Dominion), where
+    // the words' own left gives their width, not their room
+    var w = words.getBoundingClientRect(), start = inner(a).left, before = words.previousElementSibling;
+    if (shown(before)) {
+      var b = before.getBoundingClientRect();
+      if (b.bottom > w.top && b.top < w.bottom && b.right <= w.left + 0.5) {
+        start = Math.max(start, b.right + (parseFloat(getComputedStyle(before).marginRight) || 0) +
+          (parseFloat(getComputedStyle(a).columnGap) || 0) + (parseFloat(getComputedStyle(words).marginLeft) || 0));
+      }
+    }
+    var room = inner(a).right - Math.min(w.left, start);
     out.nav.push({ page: a.getAttribute("data-page"), room: px(room), caps: caps(words, room) });
   });
   Array.prototype.forEach.call(document.querySelectorAll("#main .nm-grid .nm-card"), function (card) {
@@ -2145,6 +2160,8 @@ function factsStress(asShown) {
       card.classList.remove("is-warn");
       card.classList.add("is-crit");
       big.textContent = F ? F.percent("100") : "100%";
+      // Starbase writes a figure's sign as an element of its own, set smaller (#66): so the widest figure is written too
+      if (kept.big.indexOf("<small>") >= 0) { big.innerHTML = big.innerHTML.replace("%", "<small>%</small>"); }
     }
     if (time && !asShown) {
       // the widest of the week's days at 22:59, in the case the page shows (English's are capitals already)
@@ -2180,12 +2197,16 @@ function factsStress(asShown) {
     Array.prototype.forEach.call(facts.children, function (el) { boxes = boxes.concat(rects(el)); });
     var shown = chip && chip.getClientRects().length > 0;
     if (shown) { boxes.push(chip.getBoundingClientRect()); }
-    var past = 0, gap = null, under = true;
+    var past = 0, gap = null, under = true, stacked = [];
     boxes.forEach(function (q) {
       past = Math.max(past, q.right - room.right, room.left - q.left);
       if (q.top < fig.bottom - 0.5 && q.bottom > fig.top + 0.5) {
-        under = false;
         var apart = Math.max(q.left - fig.right, fig.left - q.right);
+        // a note stacked under (or over) the figure, in its columns, whose line box (not its words) reaches less than half its
+        // height into the figure's: Starbase's share under its plate when the figure is wide. Neither a fact beside the figure
+        // nor one the drop under it is measured to (#73's QA, pages-21)
+        if (apart < 0 && Math.min(q.bottom, fig.bottom) - Math.max(q.top, fig.top) < (q.bottom - q.top) / 2) { stacked.push(q); return; }
+        under = false;
         gap = gap === null ? apart : Math.min(gap, apart);
       }
     });
@@ -2204,7 +2225,7 @@ function factsStress(asShown) {
     var timeTops = [];
     if (time) { rects(time).forEach(function (q) { if (!timeTops.some(function (t) { return Math.abs(t - q.top) < 2; })) { timeTops.push(q.top); } }); }
     var drop = null;
-    if (under) { boxes.forEach(function (q) { drop = drop === null ? q.top - fig.bottom : Math.min(drop, q.top - fig.bottom); }); }
+    if (under) { boxes.forEach(function (q) { if (stacked.indexOf(q) < 0) { drop = drop === null ? q.top - fig.bottom : Math.min(drop, q.top - fig.bottom); } }); }
     out.push({ card: card.getAttribute("data-card"), figure: big.textContent, time: time ? time.textContent : null,
       chip: chip ? chip.textContent : null, under: under, past: r1(Math.max(past, 0)), gap: gap === null ? null : r1(gap),
       out: r1(Math.max(chipOut, 0)), lines: chipLines, clip: inner.scrollHeight - inner.clientHeight, h: r1(card.getBoundingClientRect().height),
@@ -2340,13 +2361,38 @@ function trialChecks(stress) {
       return el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (cls.length ? "." + cls.join(".") : "") +
         (el.hasAttribute("data-action") ? "[" + el.getAttribute("data-action") + "]" : "");
     };
+    // How far an element's own content, its words and the elements in it (each by its margin box, the place the layout gave
+    // it), runs past its padding box at a side. scrollWidth counts a look's drawn plate too (a pseudo-element set inside a
+    // button, a slanted key's corners) and a button's box round its plate (Empire's, whose negative margins keep the plate
+    // on the line), which is not content (#73's QA, pages-13)
+    var spill = function (el) {
+      var b = el.getBoundingClientRect();
+      var left = b.left + el.clientLeft, right = left + el.clientWidth, most = 0;
+      var walk = function (node) {
+        Array.prototype.forEach.call(node.childNodes, function (n) {
+          var rects = [];
+          if (n.nodeType === 3 && n.nodeValue.trim()) {
+            var range = document.createRange();
+            range.selectNodeContents(n);
+            rects = range.getClientRects();
+          } else if (n.nodeType === 1 && n.getClientRects().length) {
+            var q = n.getBoundingClientRect(), m = getComputedStyle(n);
+            rects = [{ left: q.left - (parseFloat(m.marginLeft) || 0), right: q.right + (parseFloat(m.marginRight) || 0), width: q.width }];
+            walk(n);
+          }
+          Array.prototype.forEach.call(rects, function (q) { if (q.width > 0) { most = Math.max(most, q.right - right, left - q.left); } });
+        });
+      };
+      walk(el);
+      return most;
+    };
     var runs = [];
     Array.prototype.forEach.call(boxEl.querySelectorAll("*"), function (el) {
       if (!el.getClientRects().length) { return; }
       var cs = getComputedStyle(el);
       var keeps = cs.overflowY !== "visible" || el.tagName === "BUTTON" || /^H\d$/.test(el.tagName);   // a box that does not grow with its words
-      if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
-        out.problems.push(name(el) + " runs " + (el.scrollWidth - el.clientWidth) + " px wider than its box");
+      if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && spill(el) > 1) {
+        out.problems.push(name(el) + " runs " + Math.round(spill(el)) + " px wider than its box");
       }
       if (keeps && el.scrollHeight > el.clientHeight + 1 && el.clientHeight > 0) {
         out.problems.push(name(el) + " runs " + (el.scrollHeight - el.clientHeight) + " px taller than its box");

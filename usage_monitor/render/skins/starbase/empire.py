@@ -57,6 +57,7 @@ GAUGE_H = 11.66
 PLATE_H = 15                    # the guard's plates
 MESSAGE_H = 25                  # what a message adds
 SECOND_LINE = 14                # and its second line
+MESSAGE_STEP = 12               # from one of its lines' baseline to the next
 MESSAGE_PADS = (12, 8)          # a message's least air on each side, and when it is tight
 GUARD_TOP = 13                  # from the last row of the hover card to the rail over the guard's foot
 GUARD_H = 35                    # what the guard's foot adds, with its first line
@@ -183,7 +184,9 @@ class Head(NamedTuple):
 LAMP_W = 14                     # the status lamp
 HEAD_GAP = 8                    # between the link's word and what stands right of it
 MARK_PAD = 8
-HEAD_BASE = 18.75               # the link's word and the age: 19, and rounded up at 150 %, as the figures have them
+HEAD_BAND = (7, 29)             # the black band the head's line stands in, under the frame's top band and over the rail
+LAMP_TOP = 11.94                # the status lamp's top: its middle on the band's, 18
+PLATE_TOP = 10.5                # the guard's plate's top, the same way
 
 
 def _sides(view: View, card: bool) -> list[list[Side]]:
@@ -442,20 +445,24 @@ def _head(board: Board, ask: Ask, head: Head) -> None:
     name = pal.text_bright if view.loading else ask.now(pal.ink)
     board.seated(head.title, TAB_PADS[0], 20, head.title_type, name, 0, TAB_H)
 
+    # The line right of the name stands in the middle of the black band: the plate, the age and the link's word, and the lamp
     x, side = float(RIGHT), head.side
     if side.mark:
-        hold = view.holding
+        hold, top, foot = view.holding, PLATE_TOP, PLATE_TOP + PLATE_H
         wide = board.width_of(side.mark, MARK) + 2 * MARK_PAD
-        _plate(board, x - wide, 8, x, 8 + PLATE_H, pal.alert if hold else pal.track)
-        board.seated(side.mark, x - wide + MARK_PAD, 19, MARK, pal.ink if hold else pal.text, 8, 8 + PLATE_H)
+        _plate(board, x - wide, top, x, foot, pal.alert if hold else pal.track)
+        board.seated(side.mark, x - wide + MARK_PAD, board.centred(top, foot, (side.mark, MARK)), MARK,
+                     pal.ink if hold else pal.text, top, foot)
         x -= wide + HEAD_GAP
     if side.age:
-        board.seated(side.age, x, HEAD_BASE, side.age_type, ask.now(pal.text_dim), 7, 29, "right")
+        board.seated(side.age, x, board.centred(*HEAD_BAND, (side.age, side.age_type)), side.age_type, ask.now(pal.text_dim),
+                     *HEAD_BAND, "right")
         x -= board.width_of(side.age, side.age_type) + HEAD_GAP
     if side.word:
-        board.seated(side.word, x, HEAD_BASE, side.word_type, ask.now(pal.accent), 7, 29, "right")
+        board.seated(side.word, x, board.centred(*HEAD_BAND, (side.word, side.word_type)), side.word_type, ask.now(pal.accent),
+                     *HEAD_BAND, "right")
         x -= board.width_of(side.word, side.word_type) + LAMP_GAP
-    _lamp(board, ask, x - LAMP_W, 10.94)
+    _lamp(board, ask, x - LAMP_W, LAMP_TOP)
 
 
 def _say(board: Board, ask: Ask, said: tuple[tuple[str, ...], Type]) -> None:
@@ -466,8 +473,9 @@ def _say(board: Board, ask: Ask, said: tuple[tuple[str, ...], Type]) -> None:
         _plate(board, LEFT, top, RIGHT, foot, tone, 4.6)
     else:
         board.polygon(_cut_box(board, LEFT, top, RIGHT, foot, 4.6, 8), tone)
+    first = board.centred(top, foot, *((line, type_) for line in lines), step=MESSAGE_STEP)     # the lines in its middle
     for index, line in enumerate(lines):
-        baseline = (48 if len(lines) == 1 else 50) + 12 * index
+        baseline = first + MESSAGE_STEP * index
         board.seated(line, (LEFT + RIGHT) / 2, baseline, type_, ask.pal.ink, top if not index else baseline - 10,
                 foot if line is lines[-1] else baseline + 2, "centre")
 
@@ -493,7 +501,8 @@ def _row(board: Board, ask: Ask, reading: Reading, line: Line, y: float, card: b
 
 
 def _first_line(board: Board, ask: Ask, reading: Reading, line: Line, set_: Set, figure: Figure | None, y: float) -> None:
-    """Lamp, label, word, reset and percent. One baseline each, as the approved figures set them."""
+    """Lamp, label, word, reset and percent: the label, the reset and a calm percent on the approved figures' baselines, the
+    word and a critical percent in the middle of their plates."""
     pal, level, tone = ask.pal, reading.level, ask.view.tone(ask.pal, reading)
     x = LEFT + LAMPS.get(level, 10)
     if level == SEVERITY_CRITICAL:
@@ -507,7 +516,8 @@ def _first_line(board: Board, ask: Ask, reading: Reading, line: Line, set_: Set,
     if reading.word:
         wide = board.width_of(reading.word, set_.word) + 2 * set_.pad
         _plate(board, x, y + 2, x + wide, y + 16, tone, 4)
-        board.seated(reading.word, x + set_.pad, y + 11, set_.word, pal.ink, y + 2, y + 16)
+        board.seated(reading.word, x + set_.pad, board.centred(y + 2, y + 16, (reading.word, set_.word)), set_.word, pal.ink,
+                     y + 2, y + 16)
         x += wide + set_.gap
 
     number = number_width(board, figure)
@@ -515,20 +525,21 @@ def _first_line(board: Board, ask: Ask, reading: Reading, line: Line, set_: Set,
     start = RIGHT - number
     # A tight row keeps of the percent's box what it can, with as much air on the other side of the reset
     left = start - max(0.0, NORMAL.least - number if set_ is NORMAL else min(NORMAL.least - number, spare / 2))
+    baseline = y + 13
     if level == SEVERITY_CRITICAL:                  # the number knocked out of a plate, which draws in when its row is full
         after = min(float(set_.after), max(float(FULL_AFTER), spare - set_.before))
         start = RIGHT - after - number
         left = start - set_.before
-        # At least one whole device px of plate shows over the digits, whatever their height rounds to
-        over = min(board.edge(y - 3), floor((y - 2.37) * board.k + 1e-6) - 1) / board.k
-        _plate(board, left, over, RIGHT, y + 21, tone, 5)
+        _plate(board, left, y - 3, RIGHT, y + 21, tone, 5)
+        # Its figures in the middle of the plate, and the sign on their baseline
+        baseline = board.centred(y - 3, y + 21, (figure.number + figure.tenth if figure else NO_READING, NUMBER))
     ink = pal.ink if level == SEVERITY_CRITICAL else tone
     if figure is None:
-        board.text(NO_READING, start, y + 13, NUMBER, ask.now(pal.text_dim))
+        board.text(NO_READING, start, baseline, NUMBER, ask.now(pal.text_dim))
     else:
         for text, type_ in ((figure.before, SIGN), (figure.number + figure.tenth, NUMBER), (figure.after, SIGN)):
             if text:
-                start += board.text(text, start, y + 13, type_, ink)
+                start += board.text(text, start, baseline, type_, ink)
     if line.second:
         board.text(line.second, left - set_.gap, y + 11, set_.second, ask.now(pal.text_dim), "right")
 
@@ -583,17 +594,27 @@ def _guard(board: Board, ask: Ask, y: float, height: float) -> None:
     lead, lines = guard_facts(board, view)
     side, hold = board.hair(2), view.holding
     tone = ask.now(pal.text)
-    board.block(side, y, WIDTH - side, height - board.snap(11) - side, pal.bg)
+    bar = height - board.snap(11) - side
+    board.block(side, y, WIDTH - side, bar, pal.bg)
     board.rule(side, y, WIDTH - side, y + side, _red(ask))
-    top, foot = board.snap(y + 10), board.snap(y + 10 + PLATE_H)
+    # The plate's words and the facts beside it share a baseline, and with the facts' further lines (a whole number of device px
+    # apart, so none rounds away from the others) they stand in the middle of the black under the rail. The plate stands round
+    # its words.
+    step = board.snap(GUARD_LINE)
+    last = " ".join(text for text, _type in lines[-1]) if len(lines) > 1 else ""
+    baseline = board.centred(y + side, bar, (lead, LEAD), *([(last, SECOND)] if last else []), step=step * (len(lines) - 1))
+    up, down = board.capitals(lead, LEAD)
+    middle = baseline - (up - down) / 2
+    top, foot = board.snap(middle - PLATE_H / 2), board.snap(middle + PLATE_H / 2)
     _plate(board, LEFT, top, LEFT + board.width_of(lead, LEAD) + 2 * NORMAL.pad, foot, pal.alert if hold else pal.track)
-    board.seated(lead, LEFT + NORMAL.pad, top + 11, LEAD, pal.ink if hold else tone, top, foot)
-    for index, facts in enumerate(lines):
+    lead_type, seat = board.seat(lead, LEAD, baseline, top, foot)
+    board.text(lead, LEFT + NORMAL.pad, seat, lead_type, pal.ink if hold else tone)
+    for index, facts in enumerate(lines):               # on the plate's baseline, then a line lower each
         x = float(LEFT)
         if not index:                                   # beside the plate the facts end at the right edge
             x = RIGHT - sum(board.width_of(*fact) for fact in facts) - GUARD_GAP * (len(facts) - 1)
         for text, type_ in facts:
-            x += board.text(text, x, top + 12 + GUARD_LINE * index, type_, tone) + GUARD_GAP
+            x += board.text(text, x, baseline + step * index, type_, tone) + GUARD_GAP
 
 
 # ── The status lamp ───────────────────────────────────────────────────────────

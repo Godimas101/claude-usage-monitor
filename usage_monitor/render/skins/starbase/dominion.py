@@ -64,7 +64,7 @@ OUTLINED = Type(800, 24)        # in a warning's outline
 UNIT = Type(700, 14)            # the %, and the hover card's tenth
 DASHES = Type(800, 22, 5 / 22)
 
-HEAD_BASE = 21
+HEAD_BASE = 20.5               # the status word and the title in the middle of the head screen; 21 at 100 %, as approved
 MIDDLE_MOST = 118               # the widest a title or the guard's plate gets
 WING_W = 22                     # a small wing
 WING_AIR = 4                    # between a small wing and the title
@@ -463,7 +463,7 @@ def _head(mirror: _Mirror, ask: Ask, tones: _Tones) -> None:
     board.text(head.status, STATUS_LEFT, HEAD_BASE, head.status_type, tone)
     if head.age:
         board.text(head.age, AGE_RIGHT, 20, head.age_type, ask.now(pal.text_dim), "right")
-    type_, baseline, air, ink, wing = head.middle_type, float(HEAD_BASE), WING_AIR, pal.text_bright, tones.wing
+    type_, baseline, air, ink, wing = head.middle_type, HEAD_BASE, WING_AIR, pal.text_bright, tones.wing
     if view.holding or view.armed:                              # the guard's word, on a plate in the title's place
         top, foot, air = 9.5, 22.5, MARK_PAD + MARK_AIR
         type_, baseline = board.seat(head.middle, type_, 20, top, foot)
@@ -536,7 +536,7 @@ def _row(mirror: _Mirror, ask: Ask, tones: _Tones, reading: Reading, y: float, f
     _reading(board, ask, reading, y, tone, card)
     if line.word:
         mirror.plate(AXIS - line.half, y + 1, y + 14, 4, tone)
-        _type, baseline = board.seat(line.word, line.word_type, y + 11, y + 1, y + 14)
+        _type, baseline = board.seat(line.word, line.word_type, y + 11.4, y + 1, y + 14)
         _centred(board, line.word, baseline, line.word_type, pal.ink)
     if card:
         _pace(mirror, ask, reading, y)
@@ -622,7 +622,7 @@ def _pace(mirror: _Mirror, ask: Ask, reading: Reading, y: float) -> None:
     """The hover card's line under a gauge: the pace on a plate on the axis, and a scoped limit's share at its left."""
     board, pal = mirror.board, ask.pal
     pace, type_, pad, share = fit_pace(board, reading)
-    type_, baseline = board.seat(pace, type_, y + 68, y + 57, y + 72)
+    type_, baseline = board.seat(pace, type_, y + 68.4, y + 57, y + 72)
     if share:
         board.text(share, LEFT, y + 68, LEDGE, ask.now(pal.text_dim))
     mirror.plate(AXIS - board.width_of(pace, type_) / 2 - pad, y + 57, y + 72, 4, pal.surface_alt)
@@ -634,7 +634,7 @@ def _guard(mirror: _Mirror, ask: Ask, tones: _Tones, y: float) -> None:
     board, view, pal = mirror.board, ask.view, ask.pal
     _screen(mirror, tones, pal.surface, EDGE, y, y + _guard_height(board, view), ROW_SCREEN)
     lead, type_ = board.fit(WIDTH - 2 * LEFT - 2 * GUARD_PAD, (view.guard_lead or "",), (MARK, MARK.at(tracking=0.0)))
-    type_, baseline = board.seat(lead, type_, y + 18, y + 7, y + 22)
+    type_, baseline = board.seat(lead, type_, y + 18.4, y + 7, y + 22)
     mirror.plate(AXIS - _letters(board, lead, type_) / 2 - GUARD_PAD, y + 7, y + 22, 4,
                  pal.alert if view.holding else pal.surface_alt)
     _centred(board, lead, baseline, type_, pal.ink if view.holding else pal.text_bright)

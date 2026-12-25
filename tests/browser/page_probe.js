@@ -18,8 +18,10 @@
 //   PYTHON              the Python that runs the dev servers (default: python)
 //   --port <n>          the port each dev server takes, one at a time (default 0: any free port; one of your own where
 //                       other runs share the machine)
-//   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default; also overseer (#81) and Starbase's
-//                       federation, empire, republic and dominion (#128), which the records know not
+//   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default; Starbase's four by name (#73:
+//                       starbase-federation, starbase-empire, starbase-republic, starbase-dominion; the English records
+//                       hold no Starbase view, so its English charts are noted, not judged; #128's held limit cards take
+//                       them too); also overseer (#81), which the records know not
 //   --langs a,b         en,pseudo,fr,es,tr by default: the languages the steps run in (the trial step has its own,
 //                       TRIAL_CASES)
 //   --sizes a,b         the windows, as WxH (default 1200x780,1060x640,720x480; the page is 16 x 39 px smaller, as in WebView2)
@@ -473,21 +475,37 @@ const STATS_STATES = ['normal', 'stale', 'status-offline', 'link-lost', 'reports
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(DATA, { recursive: true });
 
+// Starbase's four looks (#73), each a variant of the theme starbase
+const STARBASE_LOOKS = ['starbase-federation', 'starbase-empire', 'starbase-republic', 'starbase-dominion'];
 const LOOK = {
   nostromo: { settings: { theme_id: 'nostromo', theme_variant: 'amber' }, caps: true },
   night_city: { settings: { theme_id: 'night_city', theme_variant: 'blackwall' }, caps: true },
   edgerun: { settings: { theme_id: 'night_city', theme_variant: 'edgerun' }, caps: true },
   'gates-dark': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'dark' }, caps: false },
   'gates-light': { settings: { theme_id: 'gates', theme_variant: 'blue', theme_mode: 'light' }, caps: false },
+  // #73: Starbase's four variants; also the widths step's held limit cards (#128: --looks starbase-federation,starbase-empire,
+  // starbase-republic,starbase-dominion --routed guard-held)
+  ...Object.fromEntries(STARBASE_LOOKS.map((name) => [name, { settings: { theme_id: 'starbase', theme_variant: name.slice('starbase-'.length) }, caps: true }])),
   // #81: Overseer's Pip, for its boot in the words step (--looks overseer --steps words); the other steps' records know it not
   overseer: { settings: { theme_id: 'overseer', theme_variant: 'pip' }, caps: true },
-  // #128: Starbase's four variants, for the widths step's held limit cards (--looks federation,empire,republic,dominion
-  // --routed guard-held); the other steps' records know them not
-  federation: { settings: { theme_id: 'starbase', theme_variant: 'federation' }, caps: true },
-  empire: { settings: { theme_id: 'starbase', theme_variant: 'empire' }, caps: true },
-  republic: { settings: { theme_id: 'starbase', theme_variant: 'republic' }, caps: true },
-  dominion: { settings: { theme_id: 'starbase', theme_variant: 'dominion' }, caps: true },
 };
+// What a look that sets capitals shows in its own case by design: Empire's usage guard rows on Settings keep the value as
+// written ("96% of a 95% cap", "Not installed"), the label in capitals, as its controls board draws them (#66)
+LOOK['starbase-empire'].ownCase = ['#main .nm-card[data-card="guard"] .nm-kv b:not(.nm-data)'];
+
+// #73: the English records the record, caps and layout steps read (page_words_english*.json, the layout, forms and #102 records)
+// were made before Starbase and hold none of its looks, and a record is never re-recorded to make room for one. Where a step
+// compares a Starbase look with such a record it says so once a step, look and record, and judges the rest of the view.
+const UNRECORDED = new Set();
+function unrecorded(where, look, record) {
+  if (!STARBASE_LOOKS.includes(look)) { return false; }
+  const key = `${where.split('/')[0]}|${look}|${record}`;
+  if (!UNRECORDED.has(key)) {
+    UNRECORDED.add(key);
+    notes.push(`${where}: ${record} holds no Starbase view (#73): not compared`);
+  }
+  return true;
+}
 
 // English's own overflows, as English draws them today, each with the owner's decision that keeps it (owner), as Chris made
 // them on #98 (owner question 3 on 2026-11-26, then all of them looked at one by one on 2026-11-27). Each is named with the
@@ -507,9 +525,11 @@ const LOOK = {
 // Made from an English run of the widths step (all its scenarios and states) with the clocks held at MOMENT.
 const KNOWN = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_overflow_english.json'), 'utf8')).known;
 // Outside English: the designed cuts (#98's owner question 1, decided on #98), and what is never cut. The lists are
-// page_checks.js's, which measure() reads in the page; the judge below holds each cut to the brief's rules.
-const DESIGNED_CUTS = CHECKS.DESIGNED_CUTS;
-const LISTS = { cuts: CHECKS.DESIGNED_CUTS, never: CHECKS.NEVER_CUT };
+// page_checks.js's, which measure() reads in the page; the judge below holds each cut to the brief's rules. Starbase's looks
+// cut a table's data cell as every look does (#73), so here the data cut names them too (page_checks.js's own list is the
+// real web view's, which tests/test_server.py holds to its looks).
+const DESIGNED_CUTS = CHECKS.DESIGNED_CUTS.map((cut) => (cut.data ? Object.assign({}, cut, { looks: cut.looks.concat(STARBASE_LOOKS) }) : cut));
+const LISTS = { cuts: DESIGNED_CUTS, never: CHECKS.NEVER_CUT };
 const DEFAULT_SIZE = '1200x780';              // the default window: a designed cut never fires there in a real language
 
 const failures = [];
@@ -606,6 +626,9 @@ async function openPage(browser, server, look, hash, opts) {
   if (opts.routes) { await opts.routes(page); }
   await page.goto(server.url + '#' + hash, { waitUntil: 'load', timeout: 30000 });
   await page.waitForFunction((id) => document.documentElement.getAttribute('data-theme') === id, LOOK[look].settings.theme_id, { timeout: 15000 });
+  if (LOOK[look].settings.theme_id === 'starbase') {          // a Starbase variant changes only data-variant
+    await page.waitForFunction((v) => document.documentElement.getAttribute('data-variant') === v, LOOK[look].settings.theme_variant, { timeout: 15000 });
+  }
   if (opts.wait !== false) { await settle(page, opts.reduced === false); }
   return { context, page, errors, base, token };
 }
@@ -667,7 +690,8 @@ function judgeWidths(where, lang, look, state, page, size, m) {
       if (pastBy(item) > known.by + 1) { fail(`${where}: ${item.at} runs ${pastBy(item)} px past its box, English's known ${known.by} px (${known.why})`); }
       continue;
     }
-    if (lang !== 'en' && item.cut) {
+    // English's record holds no Starbase view (#73), so there its cuts are held to the designed cuts' rules, as elsewhere
+    if ((lang !== 'en' || STARBASE_LOOKS.includes(look)) && item.cut) {
       const why = cutProblem(item, look, lang, state, page, size);
       if (!why) { result.cuts.push({ where, at: item.at, by: pastBy(item), full: item.cut.full }); continue; }
       fail(`${where}: ${why}: ${item.at} "${item.cut.full}"`);
@@ -1170,7 +1194,7 @@ const layoutMade = {};
  * Returns the largest difference of what it held to the record. */
 function judgeLayout(where, key, got, look, state, size) {
   const want = LAYOUT_RECORD.views[key];
-  if (!want) { fail(`${where}: the layout record has no view ${key}`); return 0; }
+  if (!want) { if (!unrecorded(where, look, 'the layout record')) { fail(`${where}: the layout record has no view ${key}`); } return 0; }
   if (!got) { fail(`${where}: no Overview grid`); return 0; }
   const here = LAYOUT_CHANGED.filter((c) => c.looks.includes(look) && (c.states === '*' || c.states.includes(state)) &&
     c.sizes.includes(sizeName(size)));
@@ -1288,7 +1312,7 @@ function writeLayoutRecord(file, failed) {
 // ── step subtabs (#126): the Overview's sub-tabs ────────────────────────────────────────────────────────────────────────
 
 // Overseer in Pip (LOOKS' overseer): its colours change colours only, so its other four draw Pip's boxes (the step's comment)
-const SUBTAB_LOOKS = ['nostromo', 'night_city', 'edgerun', 'gates-dark', 'gates-light', 'overseer', 'federation', 'empire', 'republic', 'dominion'];
+const SUBTAB_LOOKS = ['nostromo', 'night_city', 'edgerun', 'gates-dark', 'gates-light', ...STARBASE_LOOKS, 'overseer'];
 const SUBTAB_LANGS = ['en', 'pseudo', 'fr', 'es', 'tr'];        // every language the app has, and the pseudo-locale
 const SUBTAB_WIDE = ['1200x780', '1060x640'];
 const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from ALL's, or from before #126
@@ -1316,25 +1340,25 @@ const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from AL
 // one line at 1060 x 640, and since his answer 6 Gates stands a scoped tab's share under its window's cost with no gap (its
 // sheet: Turkish Fable's $41,02 leaves the share no room beside it), so no early entry is named.
 const SUBTAB_KNOWN = [
-  { kind: 'head', langs: ['fr'], looks: ['nostromo', 'night_city', 'edgerun', 'empire', 'republic'], sizes: ['1060x640'],
+  { kind: 'head', langs: ['fr'], looks: ['nostromo', 'night_city', 'edgerun', 'starbase-empire', 'starbase-republic'], sizes: ['1060x640'],
     why: "#126: French's sentence needs another line beside the row" },
-  { kind: 'head', langs: ['fr'], looks: ['dominion'], sizes: ['720x480'], under: true,
+  { kind: 'head', langs: ['fr'], looks: ['starbase-dominion'], sizes: ['720x480'], under: true,
     why: "#126: the French row does not fit beside the title in the crown, so it stands on a line of its own under it" },
-  { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'empire', 'republic'], sizes: ['1200x780'],
+  { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'starbase-empire', 'starbase-republic'], sizes: ['1200x780'],
     why: "#126: the pseudo-locale's sentence needs another line beside the row" },
-  { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'night_city', 'edgerun', 'empire', 'republic'], sizes: ['1060x640'],
+  { kind: 'head', langs: ['pseudo'], looks: ['nostromo', 'night_city', 'edgerun', 'starbase-empire', 'starbase-republic'], sizes: ['1060x640'],
     why: "#126: the pseudo-locale's sentence needs another line beside the row" },
   { kind: 'head', langs: ['pseudo'], looks: ['nostromo'], sizes: ['720x480'], under: true,
     why: "#126: the pseudo-locale's head needs another line for the row, under the title" },
-  { kind: 'head', langs: ['pseudo'], looks: ['dominion'], sizes: ['1060x640', '720x480'], under: true,
+  { kind: 'head', langs: ['pseudo'], looks: ['starbase-dominion'], sizes: ['1060x640', '720x480'], under: true,
     why: "#126: the pseudo-locale's row does not fit beside the title in the crown, so it stands on a line of its own under it" },
   { kind: 'head', langs: ['es', 'tr'], looks: ['nostromo'], sizes: ['1200x780'],
     why: "#126: the sentence's two lines beside the row are 12 px each, as English's are in a short window, where they were 18: the head is shorter" },
-  { kind: 'head', langs: ['es', 'tr'], looks: ['republic'], sizes: ['1200x780'], why: "#126: the sentence needs another line beside the row" },
-  { kind: 'head', langs: ['tr'], looks: ['republic'], sizes: ['1060x640'], why: "#126: the sentence needs another line beside the row" },
+  { kind: 'head', langs: ['es', 'tr'], looks: ['starbase-republic'], sizes: ['1200x780'], why: "#126: the sentence needs another line beside the row" },
+  { kind: 'head', langs: ['tr'], looks: ['starbase-republic'], sizes: ['1060x640'], why: "#126: the sentence needs another line beside the row" },
   // Chris's answer 3 (2026-12-24): outside English the title stands at the middle of a taller sentence beside the row, not on
   // its first line's baseline, from where French's second line hung 13 px below the title, as it did before #126
-  { kind: 'head', langs: ['fr'], looks: ['republic'], sizes: ['1200x780'],
+  { kind: 'head', langs: ['fr'], looks: ['starbase-republic'], sizes: ['1200x780'],
     why: "#126: the title stands at the middle of the sentence's two lines (Chris's answer 3), which no longer hang below its baseline: the head is shorter" },
   // ... and where the head keeps its height: Nostromo's sentence takes three lines of 12 px beside the row where it took two of
   // 18 without it (36 px both ways), and the title, on the sentence's foot before #126 as on English's same head at
@@ -1355,7 +1379,8 @@ const subtabSeen = new Map();                  // an entry -> the views (lang|lo
 // top, 10 px above it. Each is what the looks measured in every language (named, so a rounding of a tenth of a pixel never
 // fails a row that did not move). A row on more than one line, or whose foot leaves this, fails (the review's R5 and R6
 // coming undone in Republic, Federation or Dominion: the row below the title's line, or the crown's row on two or three lines).
-const SUBTAB_FOOT = { federation: { all: -2 }, empire: { all: -1, '720x480': -10 }, 'gates-dark': { all: -1 }, 'gates-light': { all: -1 } };
+const SUBTAB_FOOT = { 'starbase-federation': { all: -2 }, 'starbase-empire': { all: -1, '720x480': -10 }, 'gates-dark': { all: -1 },
+  'gates-light': { all: -1 } };
 const subtabFoot = (look, size) => { const f = SUBTAB_FOOT[look] || {}; return f[sizeName(size)] !== undefined ? f[sizeName(size)] : f.all || 0; };
 // Chris's answer 2 on #126 (2026-12-24): the looks where the pointer on an unchosen tab changes its word's colour alone, to a page
 // tab's under the pointer ('word'): Overseer, whose side lines mark the chosen tab alone. The other looks draw their own segments.
@@ -1880,6 +1905,7 @@ const xLabels = (chart) => (/\bmon-linechart\b/.test(chart.chart) ? chart.texts.
  * text with its place. */
 function judgeChartRecord(where, key, got) {
   const want = CHART_RECORD.views[key];
+  if (!want && STARBASE_LOOKS.includes(key.split('|')[0])) { notes.push(`${where}: no English chart record for Starbase (not judged)`); return; }
   if (!want) { fail(`${where}: the chart record has no view ${key}`); return; }
   const name = (c) => `${c.card || '?'} ${c.chart}`;
   if (JSON.stringify(got.map(name)) !== JSON.stringify(want.map(name))) {
@@ -3098,6 +3124,8 @@ const AGE_GAPS = [
   { looks: ['nostromo'], langs: 'all', below: 801 },                     // as at c05f45d: Nostromo hides the data age under 801 px
   { looks: ['nostromo'], langs: 'not-en', below: 1001 },                 // outside English it goes under 1101 px
   { looks: ['night_city', 'edgerun'], langs: 'not-en', below: 801 },     // outside English it goes under 801 px
+  { looks: STARBASE_LOOKS, langs: 'all', below: 801 },                   // #73: Starbase's four as Nostromo, under 801 px
+  { looks: STARBASE_LOOKS, langs: 'not-en', below: 1001 },               // and outside English under 1001 px
 ];
 const ageGap = (look, lang, width) => AGE_GAPS.some((g) => g.looks.includes(look) && (g.langs === 'all' || lang !== 'en') && width < g.below);
 const HEADER_WIDTHS = [704, 744, 784, 801, 820, 840, 860, 880, 900, 920, 940, 960, 980, 1000, 1020, 1044, 1064, 1084, 1104, 1124, 1144, 1164, 1184];
@@ -3232,7 +3260,9 @@ function judgeCaps(where, look, items) {
     // compared without white space: innerText puts a line break between the blocks an element holds, textContent nothing
     const stored = it.stored.replace(/\s+/g, '');
     const shown = it.shown.replace(/\s+/g, '');
-    if (caps) {
+    if (caps && (LOOK[look].ownCase || []).includes(it.sel)) {
+      if (it.tt !== 'none' || shown !== stored) { fail(`${where}: ${it.sel} "${squash(it.stored)}" is not in its own case (text-transform ${it.tt}, shows "${squash(it.shown)}")`); }
+    } else if (caps) {
       if (it.tt !== 'uppercase') { fail(`${where}: ${it.sel} "${squash(it.stored)}" has text-transform ${it.tt}`); }
       if (shown !== stored.toUpperCase()) { fail(`${where}: ${it.sel} shows "${squash(it.shown)}" (want "${squash(it.stored).toUpperCase()}")`); }
     } else {
@@ -3281,8 +3311,9 @@ async function capsLook(browser, server, look) {
       // pages: their top parts against the statistics record's)
       const record = stats ? STATS_RECORD : RECORD;
       const got = await page.evaluate(CHECKS.regions, [hash, !stats, null]);
-      const want = record.views['live|' + look + '|' + hash];
-      Object.keys(want).filter((name) => /^(chrome|top):/.test(name)).forEach((name) => {
+      const want = record.views['live|' + look + '|' + hash] || (unrecorded(where, look, stats ? 'the statistics record' : 'the record') ? {} : null);
+      if (!want) { fail(`${where}: the record has no live view`); }
+      Object.keys(want || {}).filter((name) => /^(chrome|top):/.test(name)).forEach((name) => {
         const text = record.strings[want[name][0]];
         const attrs = record.strings[want[name][1]];
         if (!got[name]) { fail(`${where}: no region ${name}`); return; }
@@ -3402,7 +3433,7 @@ async function capsStatsStatesLook(browser, server, look) {
         const found = await page.evaluate(CHECKS.readCaps, sels);
         const seen = judgeCaps(where, look, found.flat());
         const want = STATS_RECORD.views[name + '|' + look + '|' + hash];
-        if (!want) { fail(`${where}: the statistics record has no view of it`); } else {
+        if (!want) { if (!unrecorded(where, look, 'the statistics record')) { fail(`${where}: the statistics record has no view of it`); } } else {
           const got = await page.evaluate(CHECKS.regions, [hash, false, '*', true]);
           for (const region of Object.keys(want)) {
             judgeStatsRegion(where, region, got[region], STATS_RECORD.strings[want[region][0]], STATS_RECORD.strings[want[region][1]]);
@@ -3461,7 +3492,8 @@ async function capsStatesLook(browser, server, look) {
           }
         }
         await settle(page, false);
-        const want = RECORD.views[name + '|' + look + '|' + hash];
+        const want = RECORD.views[name + '|' + look + '|' + hash] || (unrecorded(where, look, 'the record') ? {} : null);
+        if (!want) { throw new Error('the record has no view of it'); }
         const banner = Object.keys(want).some((r) => /^top:(status|stale|problem)$/.test(r));
         const sels = CHECKS.CSS_CAPS.filter(([, p]) => p === '*' || p === hash).map(([sel]) => sel);
         const found = await page.evaluate(CHECKS.readCaps, sels);
@@ -3529,7 +3561,7 @@ async function recordLook(browser, server, look) {
       if (hash === 'settings' || hash === 'about') { await page.waitForTimeout(1200); }
       const got = await page.evaluate(CHECKS.regions, [hash, i === 0, KEPT_CARDS[hash] || null]);
       const want = RECORD.views['live|' + look + '|' + hash];
-      if (!want) { fail(`${where}: the record has no live view`); } else {
+      if (!want) { if (!unrecorded(where, look, 'the record')) { fail(`${where}: the record has no live view`); } } else {
         for (const name of Object.keys(want)) {
           const text = RECORD.strings[want[name][0]];
           const attrs = RECORD.strings[want[name][1]];
@@ -3563,7 +3595,7 @@ async function recordLook(browser, server, look) {
     try {
       const got = await page.evaluate(CHECKS.regions, [hash, false, '*', true]);
       const want = STATS_RECORD.views['live|' + look + '|' + hash];
-      if (!want) { fail(`${where}: the statistics record has no live view`); } else {
+      if (!want) { if (!unrecorded(where, look, 'the statistics record')) { fail(`${where}: the statistics record has no live view`); } } else {
         for (const name of Object.keys(want)) {
           judgeStatsRegion(where, name, got[name], STATS_RECORD.strings[want[name][0]], STATS_RECORD.strings[want[name][1]]);
         }
@@ -4139,7 +4171,7 @@ async function formsView(browser, server, lang, look, state, hash, w) {
       chipItems(m, lang, await page.evaluate(CHECKS.chips));
       judgeWidths(where, lang, look, state, hash, size, m);
       judgeForms(where, lang, look, hash, w, await page.evaluate(CHECKS.formChecks));
-      if (lang !== 'en' && hash === 'settings') { judgeGuardStress(where, await page.evaluate(CHECKS.guardStress, CHECKS.GUARD_WORD)); }
+      if (lang !== 'en' && hash === 'settings') { judgeGuardStress(where, await page.evaluate(CHECKS.guardStress, guardWord(look))); }
       if (SHOTS === 'all' || (SHOTS === 'narrow' && size === SIZES[SIZES.length - 1])) {
         await page.screenshot({ path: path.join(OUT, `widths-${lang}-${look}-${state.replace(':', '-')}-${hash}-${sizeName(size)}.png`), fullPage: true });
       }
@@ -4238,7 +4270,7 @@ async function formsCaseLook(browser, server, look, name, recorded, step) {
     await formsSteps(page, w.steps);
     await formsSettle(page);
     const want = FORMS_RECORD.views[name + '|' + look + '|' + recorded];
-    if (!want) { fail(`${where}: the forms record has no view of it`); } else {
+    if (!want) { if (!unrecorded(where, look, 'the forms record')) { fail(`${where}: the forms record has no view of it`); } } else {
       judgeRecordRegions(where, await page.evaluate(CHECKS.regions, [recorded, false, FORMS_KEPT[recorded]]), want, FORMS_RECORD,
         approve101('forms', name, look));
     }
@@ -4435,6 +4467,10 @@ async function pythonSteps(page, w, hash, live) {
 /* Outside English, the guard card's boxes, each written as one word of 160 letters (guardStress): the word breaks (more than one
  * line) and stays inside its box and the card (#98's rule: a word longer than its line breaks). A reading of no card, or of no
  * note or no refusal, judged nothing and fails. */
+/* The one long word guardStress() writes into each guard box: GUARD_WORD (160 letters), and in Starbase twice as long, as
+ * Federation's narrow Antonio holds 160 letters on one line of the box at 1200 px (QA of #73, pages-18). */
+const guardWord = (look) => (STARBASE_LOOKS.includes(look) ? CHECKS.GUARD_WORD.repeat(2) : CHECKS.GUARD_WORD);
+
 function judgeGuardStress(where, boxes) {
   if (!boxes) { fail(`${where}/long word: no guard card was read`); return; }
   for (const kind of ['callout', 'error']) {
@@ -4471,7 +4507,7 @@ async function pythonRecordLook(browser, server, look) {
           await page.waitForTimeout(250);
         }
         const want = PY_RECORD.views[name + '|' + look + '|' + hash];
-        if (!want) { fail(`${where}: #102's record has no view of it`); } else {
+        if (!want) { if (!unrecorded(where, look, "#102's record")) { fail(`${where}: #102's record has no view of it`); } } else {
           const keep = w.keep[hash];
           const kept = (region) => keep.some((k) => (k.endsWith('*') ? region.startsWith(k.slice(0, -1)) : region === k));
           // on a statistics page each chart's text is a part of its own, judged as the statistics record's (judgeStatsRegion)
@@ -4521,6 +4557,10 @@ const PROMPT_LINES = 4;
  * more than one line and inside its room, and in English the frame's words as drawn equal the boots record's. */
 async function bootView(browser, server, lang, look, size) {
   const where = `words/${lang}/${look}/boot/${sizeName(size)}`;
+  if (LOOK[look].settings.theme_id === 'starbase') {        // its opening flies the header's glyph and one flash: it has no words (#68)
+    if (!UNRECORDED.has(`boot|${look}`)) { UNRECORDED.add(`boot|${look}`); notes.push(`${where}: Starbase's opening draws no words (#68): no boot to read`); }
+    return;
+  }
   const { context, page, errors } = await openPage(browser, server, look, 'overview', { size, reduced: false, wait: false, init: [CHECKS.catchBoot] });
   try {
     await page.waitForFunction(() => !!(window.__bootCatch && window.__bootCatch.frame), null, { timeout: 15000 }).catch(() => {});
@@ -4659,7 +4699,7 @@ const PIN_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'status_line_englis
 const PIN_RECORD = !RECORD_PIN && fs.existsSync(PIN_RECORD_FILE) ? JSON.parse(fs.readFileSync(PIN_RECORD_FILE, 'utf8')) : null;
 const PIN_SWITCH = '#main input[data-key="float_text_fx"]';     // the save: this switch turned twice, back as it was
 const PIN_LONG_LINES = 4;                                       // Tab again with a line this many lines long
-const PIN_NEXT_THEME = { nostromo: 'night_city', night_city: 'gates', gates: 'nostromo' };
+const PIN_NEXT_THEME = { nostromo: 'night_city', night_city: 'gates', gates: 'nostromo', starbase: 'nostromo' };
 const pinMade = {};
 const pinShares = [];
 const pinSeen = {};                                             // per language: views, and views with the line out of view
@@ -4686,6 +4726,9 @@ async function pinOpen(browser, server, look, viewport, scale, motion) {
   await page.clock.setFixedTime(new Date(MOMENT));
   await page.goto(server.url + '#settings', { waitUntil: 'load', timeout: 30000 });
   await page.waitForFunction((id) => document.documentElement.getAttribute('data-theme') === id, LOOK[look].settings.theme_id, { timeout: 15000 });
+  if (LOOK[look].settings.theme_id === 'starbase') {          // a Starbase variant changes only data-variant
+    await page.waitForFunction((v) => document.documentElement.getAttribute('data-variant') === v, LOOK[look].settings.theme_variant, { timeout: 15000 });
+  }
   await settle(page, motion);
   return { context, page, errors };
 }
@@ -5073,7 +5116,8 @@ async function pinFoot(browser, server, lang, look) {
 // Each case: the page's language and the trial's previous language. Each language the app has words for is asked in, and is
 // the one to go back to (the same cases as tests/test_server.py's TRIAL_PREVIOUS).
 const TRIAL_CASES = [['en', 'fr'], ['pseudo', 'en'], ['fr', 'es'], ['es', 'tr'], ['tr', 'en']];
-const TRIAL_CAPS = ['nostromo', 'night_city', 'edgerun', 'overseer'];      // overseer.css sets the prompt's title in capitals (#80)
+// starbase.css (#73) and overseer.css (#80) set the prompt's title in capitals
+const TRIAL_CAPS = ['nostromo', 'night_city', 'edgerun', ...STARBASE_LOOKS, 'overseer'];
 const TRIAL_SERVE = [
   'import sys, threading',
   'from datetime import datetime',

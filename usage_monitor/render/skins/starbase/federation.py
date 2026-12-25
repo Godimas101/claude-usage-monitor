@@ -224,12 +224,13 @@ class FederationLook:
             board.block(0, 0, board.width, size.plate, pal.bg)
         # The parts add up in logical px and each edge is rounded where it falls, so no rounding adds up along the strip
         top, foot, x = size.inset, size.inset + size.block, float(size.inset)
-        for reading, text, words, wide, block in zip(view.rows, numbers, view.windows, tags, blocks):
+        for reading, text, words, wide, block in zip(view.rows, numbers, view.windows, tags, blocks):     # each in its block's middle
             board.block(x, top, x + wide, foot, pal.accent_alt, (size.block / 2, 0, 0, size.block / 2))
-            board.text(words, x + size.tag_pads[0], size.tag_base, tag, pal.ink)
+            board.text(words, x + size.tag_pads[0], board.centred(top, foot, (words, tag)), tag, pal.ink)
             x += wide + SEAM
             _strip_block(board, ask, reading, size, (x, top, x + block, foot))
-            board.text(text, x + block - size.pad, size.number_base, number, _number_tone(ask, reading), "right")
+            board.text(text, x + block - size.pad, board.centred(top, foot, (text, number)), number, _number_tone(ask, reading),
+                       "right")
             x += block + size.gap
         _strip_cap(board, ask, size, (x, top, x + size.cap, foot))
         if not ask.clear:
@@ -263,8 +264,9 @@ def _frame(board: Board, ask: Ask, height: float) -> None:
     board.block(0, height - 34, 92, height, pal.border)
     board.block(26, height - 34, 92, height - BAR_H, inside, (0, 0, 0, 11))
     board.block(HEAD_LEFT, height - BAR_H, WIDTH, height, pal.border, (0, 6, 0, 0))
-    if ask.view.age:
-        board.seated(ask.view.age, RIGHT, height - 1, AGE, pal.ink, height - BAR_H, height, "right")
+    if ask.view.age:                            # in the middle of the bar
+        age, top = ask.view.age, height - BAR_H
+        board.seated(age, RIGHT, board.centred(top, height, (age, AGE)), AGE, pal.ink, top, height, "right")
 
 
 def _head(board: Board, ask: Ask) -> None:
@@ -319,8 +321,9 @@ def _row(board: Board, ask: Ask, reading: Reading, y: float, form: _Form) -> Non
         board.block(form.block - 2, y - 2, RIGHT + 2, y + 28, pal.bg)
     figure = reading.figure(card)
     board.block(form.block, y, RIGHT, y + 26, tone if figure else pal.track)
-    # A decimal comma reaches under the line: the number rises the little it must to stay on its block
-    board.seated(figure.text if figure else NO_READING, RIGHT - 4, y + 23, NUMBER, _number_tone(ask, reading), y, y + 26, "right")
+    # In the middle of its block. A decimal comma reaches under the line: the number rises the little it must to stay on it
+    text = figure.text if figure else NO_READING
+    board.seated(text, RIGHT - 4, board.centred(y, y + 26, (text, NUMBER)), NUMBER, _number_tone(ask, reading), y, y + 26, "right")
     if card:
         _info(board, ask, reading, y, line.moved)
 
@@ -338,7 +341,7 @@ def _first_line(board: Board, ask: Ask, reading: Reading, line: Line, y: float, 
         top, foot = y + 1, y + 1 + CHIP_H
         if board.tall(reading.word, line.chip, top, foot):      # marks on both sides: the chip grows by a px over its word
             top -= 1
-        chip, seat = board.seat(reading.word, line.chip, y + 13, top, foot)
+        chip, seat = board.seat(reading.word, line.chip, board.centred(top, foot, (reading.word, line.chip)), top, foot)
         width = board.width_of(reading.word, chip) + 2 * line.pad
         board.block(x, top, x + width, foot, view.tone(pal, reading), (foot - top) / 2)
         board.text(reading.word, x + line.pad, seat, chip, pal.ink)
@@ -375,17 +378,16 @@ def _guard(board: Board, ask: Ask, y: float) -> None:
 # ── The strip's parts ─────────────────────────────────────────────────────────
 
 class _Strip(NamedTuple):
-    """The strip's numbers for one of common.STRIP_SIZES. Baselines are from the plate's top, marks from the cap's corner."""
+    """The strip's numbers for one of common.STRIP_SIZES, marks from the cap's corner. Its words stand in the middle of their
+    blocks."""
     plate: int
     inset: int
     block: int                          # the blocks' height
     tag: int
     tag_pads: tuple[int, int]
-    tag_base: int
     least: int                          # a number block's least width
     pad: int
     number: int
-    number_base: int
     gap: int
     cap: int
     line: int                           # the rails and the outline
@@ -398,9 +400,9 @@ class _Strip(NamedTuple):
 
 
 STRIP: dict[int, _Strip] = {
-    36: _Strip(32, 4, 24, 12, (10, 6), 22, 40, 5, 16, 24, 3, 22, 2, (2, 1), 7, (11, 13), 8, 8, (6, 8)),
-    32: _Strip(27, 3, 21, 11, (8, 5), 19, 35, 4, 14, 20, 3, 19, 1, (1, 0), 6, (9, 12), 7, 7, (5, 7)),
-    30: _Strip(25, 3, 19, 11, (7, 4), 18, 32, 3, 13, 19, 2, 17, 1, (1, 1), 5, (8, 11), 7, 7, (4, 6)),
+    36: _Strip(32, 4, 24, 12, (10, 6), 40, 5, 16, 3, 22, 2, (2, 1), 7, (11, 13), 8, 8, (6, 8)),
+    32: _Strip(27, 3, 21, 11, (8, 5), 35, 4, 14, 3, 19, 1, (1, 0), 6, (9, 12), 7, 7, (5, 7)),
+    30: _Strip(25, 3, 19, 11, (7, 4), 32, 3, 13, 2, 17, 1, (1, 1), 5, (8, 11), 7, 7, (4, 6)),
 }
 
 SEAM = 2                                # between a tag and its number's block

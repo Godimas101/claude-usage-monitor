@@ -498,7 +498,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 /* a list of names (About's supporters, the unpriced models): data, as written */
 .nm-supp { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 14px; list-style: none; }
 .nm-supp li { font: var(--sb-fx) var(--sb-w) 12px/1.5 var(--sb-f-text); color: var(--sb-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nm-supp li.nm-none { color: var(--sb-dim); }
+.nm-supp li.nm-none { color: var(--sb-dim); text-transform: uppercase; }      /* the list's word in place of names, in capitals as the page's words are (#98's CSS capitals) */
 .nm-path { font-family: var(--sb-f-mono); font-style: normal; font-stretch: normal; text-transform: none; letter-spacing: 0; color: var(--sb-bright); overflow-wrap: anywhere; }
 .nm-why { white-space: normal; }
 
@@ -1124,7 +1124,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="federation"] .nm-kpi.is-row .nm-big.s { font: var(--sb-fx) var(--sb-wb) 20px/20px var(--sb-f-num); letter-spacing: 0; color: var(--sb-text); }
 
 /* ── the model mix and the week's split: a label, 20 lilac cells, the share ─────────────────────────────────────────── */
+/* (and, on the model mix, 1 px under the last row, where its words' text box ends: Antonio's is 16 px at 12 px, in a 14 px row;
+   the week's split takes the same rows and needs no more) */
 :root[data-variant="federation"] .nm-mix { gap: 9px; margin-top: 5px; }
+:root[data-variant="federation"] #models .nm-mix { padding-bottom: 1px; }
 :root[data-variant="federation"] .nm-mrow { grid-template-columns: 82px minmax(0, 1fr) 40px; gap: 8px; height: 14px; }
 :root[data-variant="federation"] .nm-mrow .k { font: var(--sb-fx) var(--sb-wb) 12px/14px var(--sb-f-text); letter-spacing: .05em; color: var(--sb-text); }
 :root[data-variant="federation"] .nm-mrow .v { font: var(--sb-fx) var(--sb-wb) 12px/14px var(--sb-f-num); color: var(--sb-text); }
@@ -1676,8 +1679,13 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-cells { order: 5; align-self: flex-start; margin-bottom: 8px; }
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace { color: var(--sb-dim); font: var(--sb-fx) 600 10.5px/20px var(--sb-f-text); letter-spacing: .04em; }
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace > span:first-child { order: 6; flex: 0 1 auto; margin-right: 6px; }
-:root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace > b { order: 6; flex: none; margin-left: auto; padding: 0 9px; background: var(--sb-track); color: var(--sb-text);
-  font-weight: 600; line-height: 17px; clip-path: polygon(4.9px 0, calc(100% - 4.9px) 0, 100% 50%, calc(100% - 4.9px) 100%, 4.9px 100%, 0 50%); }
+/* the verdict's plate is 17 px tall, its words 3 px down from the line box Kufam would give them, so its capitals stand in the
+   plate's middle (#73). The plate keeps the place it had on the pace's baseline: 1 px under the line's top in its 20 px line,
+   level with it in the 18 px one (the default window's, below), so only its words move; a plate that wraps alone sits the same
+   px lower in its line, which keeps its height */
+:root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace > b { order: 6; flex: none; align-self: flex-start; margin: 1px 0 -1px auto; padding: 3px 9px 0;
+  background: var(--sb-track); color: var(--sb-text); font-weight: 600; line-height: 14px;
+  clip-path: polygon(4.9px 0, calc(100% - 4.9px) 0, 100% 50%, calc(100% - 4.9px) 100%, 4.9px 100%, 0 50%); }
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace > .fc { order: 7; flex: 0 0 100%; }
 :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace .fc b { color: inherit; font-weight: inherit; }
 
@@ -1701,7 +1709,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="empire"] .nm-pgrid > [data-limit].is-crit > .nm-card-in > .nm-big-row > .nm-big::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: -1.5px; height: 38px;
   background: var(--sb-alert); clip-path: polygon(10.97px 0, calc(100% - 10.97px) 0, 100% 50%, calc(100% - 10.97px) 100%, 10.97px 100%, 0 50%); }
 :root[data-variant="empire"] .nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-pace { letter-spacing: .02em; }
-:root[data-variant="empire"] .nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-pace > b { padding: 0 7px; }
+:root[data-variant="empire"] .nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-pace > b { padding: 3px 7px 0; }
 :root[data-variant="empire"] .nm-grid > [data-limit]:is(.is-warn, .is-crit) .nm-pace > .fc { color: var(--sb-text); }
 
 /* ── the cost card: the figure over the plan, the months, the notes, today and 7 days on red bars; the daily chart a screen ── */
@@ -2033,6 +2041,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root[data-variant="empire"] .nm-grid > [data-limit] .nm-facts > span { margin: 6px 6px 9px 0; }
   :root[data-variant="empire"] .nm-grid > [data-limit] .nm-cells { margin-bottom: 6px; }
   :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace { line-height: 18px; }
+  :root[data-variant="empire"] .nm-grid > [data-limit] .nm-pace > b { margin-top: 0; margin-bottom: 0; }
   :root[data-variant="empire"] .nm-plan { margin-bottom: 8px; }
   :root[data-variant="empire"] .nm-cost .nm-ratio { margin-bottom: 5px; }
   :root[data-variant="empire"] .nm-note.nm-disc { margin-bottom: 6px; }
@@ -2077,8 +2086,11 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 15px) 100%, 15px 100%, 0 0,
     1px 1px, calc(100% - 1px) 1px, calc(100% - 16px) calc(100% - 1px), 16px calc(100% - 1px), 1px 1px); }
 /* the widget's short title (USAGE, the words sheet's) in the brand's cyan, the product's name after it in the dim type, then
-   the working band's box cluster, as approved; the mark after the name and the icon are not drawn */
-:root[data-variant="republic"] .nm-brand { gap: 16px; font: var(--sb-fx) var(--sb-w) 13px/1 var(--sb-f-text); letter-spacing: .24em; color: var(--sb-dim); }
+   the working band's box cluster, as approved; the mark after the name and the icon are not drawn. In every language the
+   brand gives way first, so the guard's and the link's keys keep their room: its product's name wraps to a second line, never
+   under its longest word */
+:root[data-variant="republic"] .nm-brand { flex-shrink: 1000; min-width: min-content; gap: 16px; font: var(--sb-fx) var(--sb-w) 13px/1 var(--sb-f-text); letter-spacing: .24em;
+  color: var(--sb-dim); white-space: normal; }
 :root[data-variant="republic"] .nm-brand::before { content: var(--nm-word-widget-starbase-title-short); flex: none; font: var(--sb-fx) var(--sb-wh) 15px/1 var(--sb-f-display); letter-spacing: .32em; color: var(--sb-border); }
 :root[data-variant="republic"] :is(.nm-brand svg, .nm-brand em) { display: none; }
 :root[data-variant="republic"] .nm-brand::after { content: ""; flex: none; width: 34px; height: 15px; margin-left: 6px; background:
@@ -2102,6 +2114,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="republic"] .nm-uplink.is-down { padding: 0 17px 0 18px; color: var(--sb-stale); }
 :root[data-variant="republic"] .nm-uplink.is-down::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sb-stale); }
 :root[data-variant="republic"] .nm-uplink.is-down .nm-alive { display: none; }
+/* the key's plate holds one line (20 px), so its words never wrap, in any language */
+:root[data-variant="republic"] #uplink-text { white-space: nowrap; }
 :root[data-variant="republic"] #uplink[data-status="paused"] { padding: 0 19px 0 20px; color: var(--sb-ink); }
 :root[data-variant="republic"] #uplink[data-status="paused"]::before { background: var(--sb-accent-2); box-shadow: none; }
 :root[data-variant="republic"] #uplink[data-status="paused"] .nm-alive { display: block; background: linear-gradient(90deg, var(--sb-ink) 0 3px, transparent 3px 5px, var(--sb-ink) 5px); box-shadow: none; }
@@ -2891,7 +2905,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* the usage guard (2.8, 6.7), the markup's mark after the data age: armed, GUARD in white on an unlit notched plate 14 px
    after the age (grey while the link is not live); holding, HOLD and the time left in ink on a red plate in the place of the
    product's name, between the name's wings, red too (the hold is never old: it keeps its colours). Holding, its plate is
-   the element's ::before and its wings its ::after, so its words stay the markup's. Below 1200 px an armed bar runs in a
+   the element's ::before and its wings its ::after, so its words stay the markup's. Below 1170 px an armed bar runs in a
    row, and below 1120 px every bar does (narrower windows, at the end). */
 :root[data-variant="dominion"] #guard-mark { position: relative; flex: none; height: 18px; margin-left: -12px; padding: 0 8px; background: var(--sb-surface-2); color: var(--sb-bright);
   font: var(--sb-fx) var(--sb-wb) 11px/18px var(--sb-f-text); letter-spacing: .04em; white-space: nowrap; clip-path: var(--dm-cut4); }
@@ -3066,6 +3080,15 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root[data-variant="dominion"] .nm-grid > [data-limit] .nm-facts > span:first-child:not(:has(b)):not([class]) { right: 0; top: auto; left: calc(anchor(--dm-read right) + 9px); bottom: calc(anchor(--dm-read bottom) - 1px);
     justify-self: start; min-width: 12ch; }
 }
+/* in windows of 1001 to 1194 px (pages of 985 to 1178) the three limit cards are narrower than the default window's, and the
+   reading leaves the share too little room beside it (French at 100% is the last to fit, from 1195 px): there the share takes
+   a line of its own under the reading, centred on the spine on the black screen, and the reset chip goes under it */
+@media (min-width: 985px) and (max-width: 1178px) {
+  :root[data-variant="dominion"] .nm-grid > [data-limit] .nm-facts > span:first-child:not(:has(b)):not([class]) {
+    position: relative; inset: auto; grid-row: 2; grid-column: 1 / -1; justify-self: center; min-width: 0; max-width: 100%;
+    padding: 0 6px; background: var(--sb-surface); text-align: center; }
+  :root[data-variant="dominion"] .nm-grid > [data-limit] .nm-facts > span:first-child:not(:has(b)):not([class]) ~ span:has(b) { grid-row: 3; }
+}
 :root[data-variant="dominion"] .nm-grid > [data-limit] .nm-cells { order: 1; position: relative; z-index: 2; height: 10px; gap: 0; margin: 10px 0 0 calc(50% + 18px); -webkit-box-reflect: left 36px; }
 :root[data-variant="dominion"] .nm-grid > [data-limit] .nm-cells i.on { background: var(--dm-sev); }
 :root[data-variant="dominion"] .nm-grid > [data-limit] .nm-cells i.part { background: linear-gradient(90deg, var(--dm-sev) var(--f, 0%), var(--sb-track) var(--f, 0%)); }
@@ -3195,8 +3218,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="dominion"] :is(.nm-btn, .nm-refresh, .nm-sw button, .nm-seg button):active { --dm-fill: var(--sb-border-dim); --dm-edge: var(--sb-border-dim); color: var(--sb-bright); }
 :root[data-variant="dominion"] :is(.nm-btn, .nm-refresh, .nm-sw button, .nm-seg button, .nm-input, .nm-select):focus-visible { --dm-edge: var(--sb-accent); --dm-e: 2px; outline-color: transparent; }
 :root[data-variant="dominion"] .nm-toggle input:focus-visible + .box { --dm-edge: var(--sb-accent); --dm-e: 2px; outline-color: transparent; }
-:root[data-variant="dominion"] :is(.nm-btn, .nm-btn.solid, .nm-refresh, .nm-sw button, .nm-seg button):disabled { --dm-fill: var(--sb-surface); --dm-edge: var(--sb-border-dim); color: var(--sb-dim); cursor: default; }
-:root[data-variant="dominion"] :is(.nm-refresh, .nm-btn.solid):disabled::before { background: var(--sb-bevel); }
+/* off: a disabled control, and one the page marks busy (aria-disabled, Install update while a run goes), as the other looks do */
+:root[data-variant="dominion"] :is(.nm-btn, .nm-btn.solid, .nm-refresh, .nm-sw button, .nm-seg button):is(:disabled, [aria-disabled="true"]) { --dm-fill: var(--sb-surface); --dm-edge: var(--sb-border-dim);
+  color: var(--sb-dim); cursor: default; }
+:root[data-variant="dominion"] :is(.nm-refresh, .nm-btn.solid):is(:disabled, [aria-disabled="true"])::before { background: var(--sb-bevel); }
 :root[data-variant="dominion"] .nm-btn { color: var(--sb-text); font: var(--sb-fx) var(--sb-wb) 11px/1 var(--sb-f-text); letter-spacing: .1em; }
 /* the main action is a lit mint plate with the act triangle in ink: hover lights it white, a press dims it green, the
    keyboard's mint edge has a 1 px ink line inside it */
@@ -3412,17 +3437,17 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 
 /* ── narrower windows ────────────────────────────────────────────────────────────────────────────────────────────────────
    Below the approved width a limit's chip gives up 2 px of air at each end first (6.8; a browser with calc-size() does that
-   only for a chip that needs it, at any width). Below 1120 px (below 1200 px while the guard is armed) the name no longer
+   only for a chip that needs it, at any width). Below 1120 px (below 1170 px while the guard is armed) the name no longer
    stands on the axis with the link and the age before it: the three run in a row from the screen's left end, Refresh at the
    right. From 1000 px the nav is a row of small screens over the page (the common layer's), its name and the health and
    accent screens leave, and the title bar is one screen. */
 @media (max-width: 1199px) {
   :root[data-variant="dominion"] .nm-grid > [data-limit] .nm-facts > span:not([class]) { padding: 0 5px; }
 }
-/* while the guard is armed its plate stands after the age, and below the approved width that leaves the longest link word
-   and age (NO LOGIN, DATA AGE 59 M) no room before the name's wing: there the name, the link, the age and the plate run in
-   a row from the screen's left end, as below 1120 px */
-@media (min-width: 1120px) and (max-width: 1199px) {
+/* while the guard is armed its plate stands after the age. The longest link word and age (NO LOGIN, DATA AGE 59 M) leave
+   16 px before the name's wing in the default window and 9 px at 1170, so the name keeps the axis down to there (#73); below
+   1170 px the name, the link, the age and the plate run in a row from the screen's left end, as below 1120 px */
+@media (min-width: 1120px) and (max-width: 1169px) {
   :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-bar { display: flex; align-items: center; padding-left: 226px; }
   :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-brand { position: relative; left: auto; flex: none; height: 36px; display: flex; align-items: center; transform: none; }
   :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-bar-r { position: relative; left: auto; right: auto; flex: 1 1 auto; min-width: 0; height: 36px; margin-left: 16px; }
@@ -3553,6 +3578,15 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 @media (min-width: 1001px) and (max-height: 750px) {
   :root:not(:lang(en)) :is([data-variant="empire"] .nm-daily) { --chart-daily-h: 180px; }
 }
+/* a limit card's verdict plate may narrow to its line outside English, so the shared rule can break a word longer than the
+   line inside the card (#98); real verdicts are short and keep their one line */
+:root:not(:lang(en)) :is([data-variant="empire"] .nm-grid > [data-limit] .nm-pace > b) { flex: 0 1 auto; max-width: 100%; }
+/* chips: Kufam's capitals stand high in their line. The shared rule lets a chip grow with its words (18 px at least, a line of
+   1.2), which sets them 2 px higher than English does, an accented capital at the plate's top; here they go back down, where
+   English's 18 px chips hold them. A card head's chip (16 px in English, its line 17 px) grows to the same 18 px, and its
+   words take the plate's middle */
+:root:not(:lang(en)) :is([data-variant="empire"] .nm-chip) { padding-top: 4px; padding-bottom: 2px; }
+:root:not(:lang(en)) :is([data-variant="empire"] .nm-card-t .nm-chip) { padding-top: 2px; padding-bottom: 0; }
 
 /* ── republic ── */
 /* the Overview cost card's note is a box here, so it keeps its words' width at the right of a line of its own under the
@@ -3567,11 +3601,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    value stay on one line where they can (a longer pair still wraps, as the shared rule lets it) */
 :root:not(:lang(en)) :is([data-variant="republic"] .nm-health) { padding-left: 12px; padding-right: 16px; }
 :root:not(:lang(en)) :is([data-variant="republic"] .nm-health .nm-kv, [data-variant="republic"] .nm-health .nm-kv b) { letter-spacing: .02em; }
-/* the header: the brand gives way first, so a longer language's guard and status keys keep their room (the link's words
-   wrap only after it, as the shared rule lets them): its product's name wraps to a second line, never under its longest
-   word, and from 800 px down (where the box cluster and the data age have left) the short title and the name draw their
+/* the header: the brand gives way first in every language (its own rule); outside English its two lines stand a little
+   apart, and from 800 px down (where the box cluster and the data age have left) the short title and the name draw their
    letters closer, as the widget's head does (5.9) */
-:root:not(:lang(en)) :is([data-variant="republic"] .nm-brand) { flex-shrink: 1000; min-width: min-content; white-space: normal; line-height: 1.05; }
+:root:not(:lang(en)) :is([data-variant="republic"] .nm-brand) { line-height: 1.05; }
 @media (max-width: 800px) {
   :root:not(:lang(en)) :is([data-variant="republic"] .nm-brand) { letter-spacing: .08em; }
   :root:not(:lang(en)) :is([data-variant="republic"] .nm-brand)::before { letter-spacing: .14em; }
@@ -3600,12 +3633,13 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 @media (max-width: 1000px) {
   :root:not(:lang(en)) :is([data-variant="dominion"] .nm-bar) { padding-left: 10px; }
 }
-/* while the guard is armed, a window up to 800 px wide has no room in a longer language for the name's wings beside the
-   link, the plate and Refresh: the wings go (6.8's first step for the title) */
+/* a window up to 800 px wide has no room in a longer language for the name's wings beside the link's words (in the 36 px
+   bar), the guard's plate when it shows, and Refresh: the wings go, whatever the guard's state (6.8's first step for the
+   title) */
 @media (max-width: 800px) {
-  :root:not(:lang(en)) :is([data-variant="dominion"] #screen[data-guard="armed"] .nm-brand) { padding: 0 0 0 .26em; }
-  :root:not(:lang(en)) :is([data-variant="dominion"] #screen[data-guard="armed"] .nm-brand)::before,
-  :root:not(:lang(en)) :is([data-variant="dominion"] #screen[data-guard="armed"] .nm-brand)::after { display: none; }
+  :root:not(:lang(en)) :is([data-variant="dominion"] .nm-brand) { padding: 0 0 0 .26em; }
+  :root:not(:lang(en)) :is([data-variant="dominion"] .nm-brand)::before,
+  :root:not(:lang(en)) :is([data-variant="dominion"] .nm-brand)::after { display: none; }
 }
 /* the nav's heading: a language's own word for USAGE can be longer than the room the wings leave it (UTILISATION,
    KULLANIM), so outside English the wings go and the tracking narrows (6.8's first steps): the word stands alone on the
@@ -3614,3 +3648,11 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* a reading's percent sign after a space (French "72 %"): the space is set in the 44 px digits, so it is narrowed to a thin
    one (with the 4 px gap beside it, about 8 px) */
 :root:not(:lang(en)) :is([data-variant="dominion"] :is([data-limit], #efficiency) .nm-big:has(> small)) { word-spacing: -.5em; }
+/* a card head's chip keeps its 16 px line, and the shared rule makes it 18 px tall: a px over the line and one under it, so its
+   capitals stand in the middle (#73). The chip keeps the place it had on the title's baseline, a px over the head's top, so
+   only its words move and the head keeps its height */
+:root:not(:lang(en)) :is([data-variant="dominion"] .nm-card-t > .nm-chip) { align-self: flex-start; margin-top: -1px; padding-top: 1px; padding-bottom: 1px; }
+/* the burn card's chip: the title's plate stands 4 px past its words, and its margins lend those 4 px to the chip beside it.
+   Outside English a chip wider than its room goes under the title (#98); here the title keeps its 4 px, so a chip that would
+   reach the card's edge goes under it instead (the real words fit or already go under) */
+:root:not(:lang(en)) :is([data-variant="dominion"] #burn > .nm-card-in > .nm-card-t > .nm-ttl) { margin-right: 0; }
