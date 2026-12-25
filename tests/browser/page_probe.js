@@ -348,7 +348,8 @@
 //           every tab; and in French, Spanish and Turkish a scoped model named Sonnet, mid-cycle and early in one (the
 //           sonnet states: the probe names the page's scoped limit so; the cache card's note names it, subtabNameWords).
 //           Chris's answer 8a of 2026-12-24 adds the own state in English, whose note has shorter words since, so it keeps
-//           ALL's line.
+//           ALL's line; his answer 8b adds the failed state in every language (the cost report failed with a billing day
+//           set: on ALL and on every tab the cost, cache and model mix cards are ALL's short failed cards, subtabFailedCards).
 //           Overseer runs in Pip alone: its five colours (Boy, Pip, Rocket, Hot Rod, Tesla) change its colours only
 //           (themes/overseer.json's variants differ only in their colors; tests/test_webui.py holds it), so Boy draws
 //           Pip's boxes.
@@ -1707,12 +1708,24 @@ const SUBTAB_STATES = [
     why: 'a scoped model named Sonnet: a six-letter name in the scoped tab\'s words' },
   { name: 'sonnet-early', scenario: 'fable', moment: SUBTAB_EARLY, scopes: ['scoped'], scopedName: 'Sonnet', langs: ['fr', 'es', 'tr'],
     why: 'a scoped model named Sonnet, early in a cycle' },
+  // Chris's answer 8b (2026-12-24): the cycle's cost report failed with a billing day set (the probe answers the report 500
+  // and sets billing_day), so no month of the monitor's stands in and ALL's cost, cache and model mix cards are their short
+  // failed cards. Every tab draws ALL's three (subtabFailedCards checks that each is failed, on ALL and on every tab), so no
+  // card moves between tabs; before, a tab drew its whole cards from the state's windows, and the cards moved in every
+  // language (97 px in Gates at 1200 x 780). In every language
+  { name: 'failed', scenario: 'fable', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'], costFailed: true,
+    why: "the cost report failed with a billing day set: ALL's cost, cache and model mix cards are their short failed cards" },
 ];
 
-/* The routes of a state that answers the page itself: the cycle's cost report with only its first modelRows models; the
- * page's state with, for ownWindows, the session's and the week's resets a day earlier, so their windows have ended, and for
- * scopedName, the scoped limit's model (Fable) named so, its label too. */
-const subtabStateRoutes = (state) => (!state.modelRows && !state.ownWindows && !state.scopedName ? null : async (page) => {
+/* The routes of a state that answers the page itself: the cycle's cost report with only its first modelRows models, or
+ * failed (costFailed: answered 500); the page's state with, for ownWindows, the session's and the week's resets a day
+ * earlier, so their windows have ended, and for scopedName, the scoped limit's model (Fable) named so, its label too. */
+const subtabStateRoutes = (state) => (!state.modelRows && !state.costFailed && !state.ownWindows && !state.scopedName ? null : async (page) => {
+  if (state.costFailed) {
+    await page.route('**/api/analytics/cost*', async (route) => {
+      try { await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error": "made up"}' }); } catch (e) { /* closed */ }
+    });
+  }
   if (state.modelRows) {
     await page.route('**/api/analytics/cost*', async (route) => {
       let body;
@@ -1762,16 +1775,31 @@ function subtabOwnWords(got, tag, lang, scope) {
   }
 }
 
+/* The failed state draws what it is for, and Chris's answer 8b: on ALL and on every tab the cost, cache and model mix cards
+ * are failed (data-state="error": their short failed cards, a tab's ALL's). */
+const SUBTAB_REPORT_CARDS = ['cost', 'efficiency', 'models'];
+async function subtabFailedCards(page, tag) {
+  const states = await page.evaluate((keys) => keys.map((key) => {
+    const card = document.querySelector(`#main .nm-grid > [data-card="${key}"]`);
+    return card ? card.getAttribute('data-state') : 'gone';
+  }), SUBTAB_REPORT_CARDS);
+  const wrong = SUBTAB_REPORT_CARDS.map((key, i) => [key, states[i]]).filter(([, state]) => state !== 'error');
+  if (wrong.length) {
+    fail(`${tag}: ${wrong.map(([key, state]) => `${key} is ${state}`).join(', ')}, where the cost report failed (Chris's answer 8b: a tab shows ALL's failed cards)`);
+  }
+}
+
 /* One look in one state and language: at each of SUBTAB_WIDE (a state with everySize: at every size), every card's box on the
  * state's tabs as on ALL at SUBTAB_WIDE (moves named in SUBTAB_KNOWN pass), the cards' titles and notes on ALL's lines there
  * (subtabLines), nothing new past its room in the cards; in the old reading (English) 5H's pace line drawn otherwise than in
- * the live one; with modelRows, ALL's model mix that many rows and each tab's held (.nm-mix.is-held), and with ownWindows the
- * cost card's note naming this PC's own window (subtabOwnWords), so the state draws what it is for. */
+ * the live one; with modelRows, ALL's model mix that many rows and each tab's held (.nm-mix.is-held), with ownWindows the
+ * cost card's note naming this PC's own window (subtabOwnWords), and with costFailed the cost, cache and model mix cards
+ * failed on ALL and on every tab (subtabFailedCards), so the state draws what it is for. */
 async function subtabsStateLook(browser, server, state, lang, look) {
   const where = `subtabs/${state.name}/${lang}/${look}`;
   const shots = path.join(OUT, 'subtabs');
   const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIZES[0], clock: state.moment,
-    settings: { dashboard_prefs: { overviewScope: 'all' } }, routes: subtabStateRoutes(state) });
+    settings: Object.assign({ dashboard_prefs: { overviewScope: 'all' } }, state.costFailed ? { billing_day: 1 } : {}), routes: subtabStateRoutes(state) });
   try {
     for (const size of state.everySize ? SIZES : SIZES.filter((z) => SUBTAB_WIDE.includes(sizeName(z)))) {
       await resize(page, size);
@@ -1785,6 +1813,7 @@ async function subtabsStateLook(browser, server, state, lang, look) {
       const mix = () => page.evaluate(() => ({ rows: document.querySelectorAll('#main #models .nm-mrow:not(.nm-room)').length,
         held: !!document.querySelector('#main #models .nm-mix.is-held') }));
       if (state.modelRows && (await mix()).rows !== state.modelRows) { fail(`${at}: ALL's model mix has ${(await mix()).rows} rows, not ${state.modelRows}`); }
+      if (state.costFailed) { await subtabFailedCards(page, `${at}/all`); }
       for (const scope of state.scopes.filter((s) => all.tabs.some((t) => t.scope === s))) {
         await choose(scope);
         const got = await page.evaluate(CHECKS.subTabsRead, false);
@@ -1793,6 +1822,7 @@ async function subtabsStateLook(browser, server, state, lang, look) {
         subtabFigure(all, got, `${at}/${scope}`);                         // ... and the cost card's figure, where its share is beside it
         if (state.ownWindows) { subtabOwnWords(got, `${at}/${scope}`, lang, scope); }
         if (state.scopedName && scope === 'scoped') { subtabNameWords(got, `${at}/${scope}`, state.scopedName); }
+        if (state.costFailed) { await subtabFailedCards(page, `${at}/${scope}`); }
         (await cardOver()).filter((o) => !allOver.some((b) => b.at === o.at && b.kind === o.kind))
           .forEach((o) => fail(`${at}/${scope}: ${o.kind} ${o.at}${o.text ? ' (' + o.text + ')' : ''}`));
         if (state.modelRows && !(await mix()).held) { fail(`${at}/${scope}: the model mix is not held (nothing to show was the state's point)`); }

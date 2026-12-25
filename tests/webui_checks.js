@@ -5318,6 +5318,10 @@ async function linkBack() {
   review.failedShare = P.scopeCostCard(P.scopeNumbers("session", P.costNumbers()), P.costNumbers(), P.statEntry("pacing"));
   ce.error = null;
   review.waitingShare = P.scopeCostCard(P.scopeNumbers("session", P.costNumbers()), P.costNumbers(), P.statEntry("pacing"));
+  // Chris's answer 8b: the page in each scope while that report has failed: every tab draws ALL's three failed cards
+  ce.error = { status: 500, message: "made up" };
+  review.failedPages = {};
+  for (const scope of P.OVERVIEW_SCOPES) { review.failedPages[scope] = page(scope); }
   // the scoped tab's "this PC's own" is the weekly limit's window's: the scoped limit's own reset does not decide it
   withReport(FULL());
   Q.data.state.usage.limits[2].resets_at = iso(T + 48 * HOUR);

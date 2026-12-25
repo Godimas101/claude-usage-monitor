@@ -3993,7 +3993,10 @@
     // Nothing to show yet (n.pending): the cost report is on its way, or it failed and the monitor has no month of its own to
     // stand in (a billing day is set). The three cards that draw from it say which, as they do on the Cost page.
     var costState = n.pending && !none ? entryState([n.entry]) : "ready";
-    if (scope === "all") {
+    // While that report has failed, a sub-tab draws ALL's three cards, their short failed cards, as ALL does (Chris's answer
+    // 8b on #126, 2026-12-24): a tab's whole cards were taller, and every card moved between tabs. The page asks again
+    // within seconds, and once the report answers the tab counts its window again.
+    if (scope === "all" || costState === "error") {
       cards.push(cardPart("cost", costState, none ? [] : [n.entry, he], function () { return costCard(n); }, none));
       cards.push(cardPart("efficiency", costState, none ? [] : [n.entry], function () { return efficiencyCard(n); }, none));
       cards.push(cardPart("models", costState, none ? [] : [n.entry], function () { return modelMixCard(n); }, none));
@@ -4268,7 +4271,8 @@
    * plan's critic, H1): the left column of ALL (costCard's, the same words) stands in the same grid cell, hidden (.nm-cost-room,
    * aria-hidden), so the column is as tall as ALL's in every look and language; app.js's structural sheet places the two in
    * one cell. While the cycle's cost is on its way the share holds its slot; when its report failed and no month of the
-   * monitor's stands in (a billing day is set), the share is "--" and the line beside it is the card's short failed line. */
+   * monitor's stands in (a billing day is set), the share is "--" and the line beside it is the card's short failed line
+   * (the Overview then draws ALL's failed cards on a tab in place of this one: overviewPage, Chris's answer 8b). */
   function scopeCostCard(x, n, pe) {
     var title = x.scope === "session" ? tLine("overview.cost.title_session") : x.scope === "weekly" ? tLine("overview.cost.title_weekly") :
       tLine("overview.cost.title_scoped", { name: x.name });

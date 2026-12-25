@@ -1656,6 +1656,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   and Turkish, the page's scoped limit named Sonnet (a six-letter model, as the usage API's `seven_day_<model>` windows
   name one), whose cache card's note must name it (`subtabNameWords`). English's "{name} only" goes under its title in
   Republic at 1060 x 640 with that name, as it did before answer 6: with the own-window note, a question for Chris on #126.
+  Chris's answer 8b (2026-12-24) added the `failed` state in every language: the cost report answered 500 with a billing
+  day set, where on ALL and on every tab the cost, cache and model mix cards must be failed (`subtabFailedCards`) and no
+  card may move.
   Overseer runs in Pip alone: its colours change colours only (`test_overseers_colours_change_colours_only`).
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
@@ -2793,8 +2796,10 @@ default browser instead, and the exit code says so (below).
   began before the cycle counts from the cycle's start: H2), and when it did, a note under the share says so, "Counted from
   {date}." (`overview.cost.counted_from`, one line, the date kept whole), where ALL's scale and its note stand, so the words
   beside the share keep their two lines (#126's review); while the cycle's cost is on its way the share holds
-  its slot, and when its report failed with no month of the monitor's to stand in (a billing day is set) the share is "--"
-  and the line beside it the card's short failed line. The tiles are REQUESTS and AVG PER HOUR (5H), TODAY
+  its slot. When its report failed with no month of the monitor's to stand in (a billing day is set), ALL's cost, cache and
+  model mix cards are their short failed cards, and every tab draws ALL's three until the report answers (Chris's answer 8b,
+  2026-12-24: a tab's whole cards were taller, and the cards moved between tabs); the card's own words for it, the share
+  "--" beside the short failed line, are not drawn then. The tiles are REQUESTS and AVG PER HOUR (5H), TODAY
   and AVG PER DAY (7D: TODAY is today's part of the window, its own cost on the week's first day, whose reset came after local
   midnight), or REQUESTS and OF WEEK'S COST (the scoped tab); its chart half is the limit's pace line on 5H and the
   scoped tab (the usage service's readings: `.nm-cost-r.is-usage`, which every look greys with the limits when the reading

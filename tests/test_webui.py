@@ -1972,7 +1972,8 @@ def test_seven_days_today_is_todays_part_of_the_window(checks: dict[str, Any]) -
 def test_a_window_whose_cycle_report_failed_says_so_where_its_share_stands(checks: dict[str, Any]) -> None:
     """#126's review (G3): with a billing day set no month of the monitor's stands in for the cycle, so while the cost report is
     on its way the share holds its slot (data-pending), and once it has failed the share is "--" and the line beside it is the
-    card's short failed line, which never waits for an answer that is not coming."""
+    card's short failed line, which never waits for an answer that is not coming. scopeCostCard's own words: since Chris's
+    answer 8b the Overview draws ALL's failed cards on a tab while the report has failed (the next test)."""
     review = checks["subtabs"]["review"]
     failed = review["failedShare"].split('<div class="nm-cost-l">', 1)[1]
     plan = re.search(r'<div class="nm-plan">(.*?)</div></div>', failed).group(1)
@@ -1980,6 +1981,24 @@ def test_a_window_whose_cycle_report_failed_says_so_where_its_share_stands(check
     assert "data-pending" not in failed.split('<div class="nm-cost-r')[0]
     waiting = review["waitingShare"].split('<div class="nm-cost-l">', 1)[1]
     assert '<div class="nm-big m" data-pending="">00.0%</div>' in waiting and '<span data-pending="">$000.00 so far</span>' in waiting
+
+
+@ui_only
+def test_a_tab_draws_alls_failed_cards_while_the_cost_report_has_failed(checks: dict[str, Any]) -> None:
+    """Chris's answer 8b on #126 (2026-12-24): while the cost report has failed and no month of the monitor's stands in (a
+    billing day is set), ALL's cost, cache and model mix cards are their short failed cards, and 5H, 7D and the scoped tab
+    draw the same three, byte for byte (each card's title, note and one failed line), so no card moves between tabs. Before,
+    a tab drew its whole cards from the state's windows, taller than ALL's, and the cards moved in every language (97 px in
+    Gates at 1200 x 780). The chosen limit's card stays marked, and the panel stays its tab's."""
+    pages = checks["subtabs"]["review"]["failedPages"]
+    for key in ("cost", "efficiency", "models"):
+        card = pages["all"]["cards"][key]
+        assert card["state"] == "error" and '<p class="nm-error" role="status">Could not be loaded. Trying again shortly.</p>' in card["html"], key
+        for scope in ("session", "weekly", "scoped"):
+            assert pages[scope]["cards"][key] == card, (scope, key)
+    for scope in ("session", "weekly", "scoped"):
+        chosen = [key for key, card in pages[scope]["cards"].items() if "data-chosen" in card["html"]]
+        assert chosen == ["limit-" + scope] and pages[scope]["grid"]["aria-labelledby"] == "ov-tab-" + scope, scope
 
 
 @ui_only
