@@ -307,8 +307,8 @@
 //           middle of the head's content box, and where the sentence or the row has a line of its own, the three together
 //           there; on ALL, where the head keeps its height with the row, its title where it stood before #126, or where a
 //           SUBTAB_KNOWN title entry says the centring moved it (outside English it also stands the title at the middle of a
-//           head that did not grow: Nostromo's of 36 px, which English's same head keeps on the sentence's foot; Chris's to
-//           keep or not); and at SUBTAB_WIDE (the multi-column windows:
+//           head that did not grow: Nostromo's of 36 px, which English's same head keeps on the sentence's foot; Chris kept
+//           it, his answer 7 of 2026-12-24); and at SUBTAB_WIDE (the multi-column windows:
 //           Chris, 2026-12-23, accepted moves at 720 x 480) every card's box as on ALL (B's promise, the plan's critic H1).
 //           What a language or a look moves all the same is named in SUBTAB_KNOWN (each must move where it is named, or the
 //           step fails). At each size, on every tab, nothing in the Overview's cards runs past its room (measure()) that does
@@ -1325,7 +1325,7 @@ const SUBTAB_KNOWN = [
     why: "#126: the title stands at the middle of the sentence's two lines (Chris's answer 3), which no longer hang below its baseline: the head is shorter" },
   // ... and where the head keeps its height: Nostromo's sentence takes three lines of 12 px beside the row where it took two of
   // 18 without it (36 px both ways), and the title, on the sentence's foot before #126 as on English's same head at
-  // 1060 x 640, stands 5 px higher, at the middle. Whether such a head keeps English's alignment is a question for Chris (#126)
+  // 1060 x 640, stands 5 px higher, at the middle. Chris kept it so (his answer 7 on #126, 2026-12-24)
   { kind: 'title', langs: ['fr'], looks: ['nostromo'], sizes: ['1200x780'],
     why: "#126: the head keeps its 36 px, and the title stands at the middle of the sentence's three lines (Chris's answer 3), 5 px above its foot, where English's same head keeps it" },
   { kind: 'title', langs: ['es', 'tr'], looks: ['nostromo'], sizes: ['1060x640'],

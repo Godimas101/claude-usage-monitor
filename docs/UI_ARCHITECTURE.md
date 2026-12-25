@@ -1638,7 +1638,7 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   height with the row keeps its title where it stood before #126, unless a `SUBTAB_KNOWN` `title` entry names the view: the
   centring cannot tell whether a head grew, and outside English it also stands the title at the middle of Nostromo's 36 px
   heads (French at 1200 x 780, Spanish and Turkish at 1060 x 640), 5 px above the sentence's foot, where English's same head
-  keeps it. Whether those keep English's alignment is a question for Chris on #126. What moves all the same is named in
+  keeps it. Chris kept them (his answer 7, 2026-12-24). What moves all the same is named in
   `SUBTAB_KNOWN`, and each entry fails the step where it names a view it did not move in. Chris's answer 6 (2026-12-24,
   "fix them") added, at 1200 x 780 and 1060 x 640 in English, French, Spanish and Turkish, each re-counted card's title and
   note held to the line ALL's take on every tab (`subtabLines`, `subTabsRead()`'s `titles`: each one's top in its card's
@@ -2812,7 +2812,7 @@ default browser instead, and the exit code says so (below).
   foot, so French's two lines at 1200 x 780 no longer hang 13 px below the title, and that head is shorter). A sheet cannot
   tell whether the head grew, so the title also stands at the middle of Nostromo's heads that the row leaves at 36 px
   (French at 1200 x 780, Spanish and Turkish at 1060 x 640), 5 px above where English's same head at 1060 x 640 keeps it, on
-  the sentence's foot (`SUBTAB_KNOWN`'s `title` entries; whether those keep English's alignment is a question for Chris).
+  the sentence's foot (`SUBTAB_KNOWN`'s `title` entries; Chris kept them, his answer 7 of 2026-12-24).
   English's head never grows and keeps each look's own alignment. A title or note whose words on a tab are longer than ALL's
   could go under its title (or take another line) on one tab and not on the other in a narrow card, which moved the cards
   under it or, in a card that keeps its box, what stood under it in the card: since Chris's answer 6 (2026-12-24, "fix

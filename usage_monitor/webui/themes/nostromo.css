@@ -781,8 +781,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    title stands at the head's middle, so its contents stay centred as it grows; the tabs keep their feet on the title's (4 px:
    the title's 26 less their 22). A rule cannot tell whether the head grew: where the row leaves it at 36 px (the sentence's two
    lines of 18 become three of 12: French at 1200 x 780, Spanish and Turkish at 1060 x 640) the title stands at the middle too,
-   5 px above the sentence's foot, where English's same head keeps it; whether those keep English's alignment is a question
-   for Chris. English's head never grows and keeps the title's foot on the sentence's. In a narrow window the sentence has a
+   5 px above the sentence's foot, where English's same head keeps it; Chris kept them so (his answer 7 on #126, 2026-12-24).
+   English's head never grows and keeps the title's foot on the sentence's. In a narrow window the sentence has a
    line of its own and there is nothing beside the title to centre on */
 @media (min-width: 1001px) {
   :root:not(:lang(en)) .nm-head:has(> .nm-subtabs) > .nm-h1 { align-self: center; }
