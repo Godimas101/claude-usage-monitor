@@ -347,6 +347,8 @@
 //           (subtabFigure: its words' middle in the card within SUBTAB_TOLERANCE); the old reading and early in a cycle on
 //           every tab; and in French, Spanish and Turkish a scoped model named Sonnet, mid-cycle and early in one (the
 //           sonnet states: the probe names the page's scoped limit so; the cache card's note names it, subtabNameWords).
+//           Chris's answer 8a of 2026-12-24 adds the own state in English, whose note has shorter words since, so it keeps
+//           ALL's line.
 //           Overseer runs in Pip alone: its five colours (Boy, Pip, Rocket, Hot Rod, Tesla) change its colours only
 //           (themes/overseer.json's variants differ only in their colors; tests/test_webui.py holds it), so Boy draws
 //           Pip's boxes.
@@ -1688,11 +1690,11 @@ const SUBTAB_STATES = [
   // (the probe answers the page's state with the session's and the week's resets a day earlier): the cost card's note names
   // this PC's own block or 7 days (overview.window.session_own, .weekly_own; subtabOwnWords checks that it does), whose French
   // and Spanish took a line more than ALL's dates in Gates at 1060 x 640 and Dominion at 1200 x 780, and moved every card under
-  // it, and whose Turkish took a second line in Dominion. In those three languages only (langs): English's words do the same
-  // at 1060 x 640 (under the title in Night City, Edgerun and Republic, the cards under it moving, and on two lines in
-  // Dominion), and English does not change in answer 6's round: a question for Chris (#126), as are the pseudo-locale's, made
-  // from English's
-  { name: 'own', scenario: 'fable', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'], ownWindows: true, langs: ['fr', 'es', 'tr'],
+  // it, and whose Turkish took a second line in Dominion. English's took the note under the title at 1060 x 640 in Night City,
+  // Edgerun and Republic (the cards under it moving) and two lines in Dominion, until Chris's answer 8a (2026-12-24) gave it
+  // shorter words ("block, this PC", "7 days, this PC"), so the state runs in English too (langs). Not in the pseudo-locale,
+  // whose longer words are not held to ALL's lines (subtabLines)
+  { name: 'own', scenario: 'fable', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'], ownWindows: true, langs: ['en', 'fr', 'es', 'tr'],
     why: "an old reading past its windows: the cost card's note names this PC's own block or 7 days" },
   // The review of Chris's answer 6: a scoped model with a longer name than Fable's (the probe names the page's scoped limit
   // Sonnet, as the usage API's seven_day_<model> windows name a model: Opus, Sonnet), mid-cycle and early in one, on the

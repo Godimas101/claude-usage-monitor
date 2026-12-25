@@ -1646,8 +1646,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   keeps its box; no such entry is named. It also added the `own` state, in French, Spanish and Turkish: the page's state
   answered with the session's and the week's resets a day earlier, as an expired sign-in's last reading outlives its
   windows, so the cost card's note names this PC's own block or 7 days (`subtabOwnWords` fails a note that does not).
-  English's own-window note goes under its title at 1060 x 640 in Night City, Edgerun and Republic (the cards under it
-  move) and takes two lines in Dominion; English does not change in that round, so it is a question for Chris on #126.
+  English's own-window note ("this PC's own block", "this PC's last 7 days") went under its title at 1060 x 640 in Night
+  City, Edgerun and Republic (the cards under it moved) and took two lines in Dominion; Chris's answer 8a (2026-12-24) gave
+  it shorter words, "block, this PC" and "7 days, this PC", and the `own` state runs in English too.
   The review of answer 6 added: in every language, look, size and state, where on ALL and on a tab the cost card's share
   stands beside its figure, as tall, and the figure's words are as large, the figure where ALL's stands (`subtabFigure`,
   `subTabsRead()`'s `hero`: its words' middle in the card, within 1 px), which Gates' first sub-tab rule failed by 2 px at

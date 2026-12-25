@@ -1798,7 +1798,7 @@ def test_each_sub_tab_counts_its_window_and_the_scoped_tab_its_models_rows(check
     block, fable = sub["numbersNoBlock"], sub["numbersNoFable"]
     assert block["open"] is False and block["cost"] is None and block["none"] == "No 5-hour block is open on this PC."
     assert fable["cost"] is None and fable["models"] == [] and fable["none"] == "No Fable requests on this PC in the 7-day window."
-    assert sub["numbersOwn"]["own"] is True and sub["ownMeta"] == "this PC&#39;s own block · at list prices"
+    assert sub["numbersOwn"]["own"] is True and sub["ownMeta"] == "block, this PC · at list prices"      # Chris's answer 8a
     assert sub["shares"] == ["0.0%", "2.4%", "10.0%", "10%", "26%", "100%", "--"]
 
 
