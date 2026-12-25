@@ -1876,7 +1876,7 @@ def test_a_sub_tab_recounts_three_cards_and_leaves_the_rest_as_they_are(checks: 
              for scope in ("session", "weekly", "scoped")}
     assert names == {"session": ["Cache and thinking, this block", "Model mix, share of cost, block"],
                      "weekly": ["Cache and thinking, this week", "Model mix, share of cost, week"],
-                     "scoped": ["Cache and thinking, Fable only", "Model mix, share of cost, week"]}
+                     "scoped": ["Cache and thinking, Fable", "Model mix, share of cost, week"]}     # Chris's answer 8c
 
 
 @ui_only

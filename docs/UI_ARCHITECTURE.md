@@ -1654,8 +1654,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   `subTabsRead()`'s `hero`: its words' middle in the card, within 1 px), which Gates' first sub-tab rule failed by 2 px at
   720 x 480 outside English; `stale` and `early` on every tab; and the `sonnet` and `sonnet-early` states in French, Spanish
   and Turkish, the page's scoped limit named Sonnet (a six-letter model, as the usage API's `seven_day_<model>` windows
-  name one), whose cache card's note must name it (`subtabNameWords`). English's "{name} only" goes under its title in
-  Republic at 1060 x 640 with that name, as it did before answer 6: with the own-window note, a question for Chris on #126.
+  name one), whose cache card's note must name it (`subtabNameWords`). English's "{name} only" went under its title in
+  Republic at 1060 x 640 with that name; Chris's answer 8c (2026-12-24) made it the name alone, "{name}", and the `sonnet`
+  states run in English too.
   Chris's answer 8b (2026-12-24) added the `failed` state in every language: the cost report answered 500 with a billing
   day set, where on ALL and on every tab the cost, cache and model mix cards must be failed (`subtabFailedCards`) and no
   card may move.

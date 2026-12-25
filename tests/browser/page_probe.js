@@ -347,9 +347,10 @@
 //           (subtabFigure: its words' middle in the card within SUBTAB_TOLERANCE); the old reading and early in a cycle on
 //           every tab; and in French, Spanish and Turkish a scoped model named Sonnet, mid-cycle and early in one (the
 //           sonnet states: the probe names the page's scoped limit so; the cache card's note names it, subtabNameWords).
-//           Chris's answer 8a of 2026-12-24 adds the own state in English, whose note has shorter words since, so it keeps
-//           ALL's line; his answer 8b adds the failed state in every language (the cost report failed with a billing day
-//           set: on ALL and on every tab the cost, cache and model mix cards are ALL's short failed cards, subtabFailedCards).
+//           Chris's answers of 2026-12-24 to question 8 add the own state in English (8a), whose note has shorter words
+//           since, so it keeps ALL's line; the sonnet states in English (8c), whose cache note is the model's name alone
+//           since; and the failed state in every language (8b: the cost report failed with a billing day set, where on ALL
+//           and on every tab the cost, cache and model mix cards are ALL's short failed cards, subtabFailedCards).
 //           Overseer runs in Pip alone: its five colours (Boy, Pip, Rocket, Hot Rod, Tesla) change its colours only
 //           (themes/overseer.json's variants differ only in their colors; tests/test_webui.py holds it), so Boy draws
 //           Pip's boxes.
@@ -1701,12 +1702,12 @@ const SUBTAB_STATES = [
   // Sonnet, as the usage API's seven_day_<model> windows name a model: Opus, Sonnet), mid-cycle and early in one, on the
   // scoped tab, where the name stands in the cost card's title and the cache card's note (its words count only that model's
   // requests; subtabNameWords checks that the note names it). Turkish's "sadece {name}" went under its title with it at
-  // 1200 x 780 in Night City, Empire and Republic. In French, Spanish and Turkish only (langs): English's "{name} only" goes
-  // under its title in Republic at 1060 x 640 with it, as it did before answer 6, and English does not change in that round
-  // (a question for Chris on #126); the pseudo-locale's words are made from English's
-  { name: 'sonnet', scenario: 'fable', moment: MOMENT, scopes: ['scoped'], scopedName: 'Sonnet', langs: ['fr', 'es', 'tr'],
+  // 1200 x 780 in Night City, Empire and Republic, and English's "{name} only" in Republic at 1060 x 640, until Chris's
+  // answer 8c (2026-12-24) made English's the name alone ("{name}"), so these states run in English too (langs). Not in the
+  // pseudo-locale, whose longer words are not held to ALL's lines (subtabLines)
+  { name: 'sonnet', scenario: 'fable', moment: MOMENT, scopes: ['scoped'], scopedName: 'Sonnet', langs: ['en', 'fr', 'es', 'tr'],
     why: 'a scoped model named Sonnet: a six-letter name in the scoped tab\'s words' },
-  { name: 'sonnet-early', scenario: 'fable', moment: SUBTAB_EARLY, scopes: ['scoped'], scopedName: 'Sonnet', langs: ['fr', 'es', 'tr'],
+  { name: 'sonnet-early', scenario: 'fable', moment: SUBTAB_EARLY, scopes: ['scoped'], scopedName: 'Sonnet', langs: ['en', 'fr', 'es', 'tr'],
     why: 'a scoped model named Sonnet, early in a cycle' },
   // Chris's answer 8b (2026-12-24): the cycle's cost report failed with a billing day set (the probe answers the report 500
   // and sets billing_day), so no month of the monitor's stands in and ALL's cost, cache and model mix cards are their short
