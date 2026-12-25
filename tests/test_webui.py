@@ -1808,7 +1808,7 @@ def test_the_scoped_tab_counts_every_row_whose_name_or_id_holds_its_models_name(
     the scope's name in it, whatever the case and the separators. Both are lower-cased, every run of spaces, hyphens,
     underscores and full stops is one space, and then the row's text holds the scope's. The app counts Claude's models only,
     so anything with Fable in its name is Fable, and the same for every other family. Held against every model of the price
-    list by its name and by its id, today's ids (claude-fable-5-2 is not in the price list yet), ids with a date or a
+    list by its name and by its id, today's ids (claude-fable-5-2 joined the price list with #142), ids with a date or a
     provider's prefix and suffix, the older ids that put the family after the version (claude-3-opus), each against each
     family the price list names, in the usage API's case, in capitals and in lower case: a row counts for its own family and
     no other. Then names written together (Fable5, claude-fable5), Fabled (Fable is in it), a longer scope (Opus 4 holds Opus
@@ -1823,7 +1823,7 @@ def test_the_scoped_tab_counts_every_row_whose_name_or_id_holds_its_models_name(
                   "claude-3-opus": "Opus", "claude-3-7-sonnet": "Sonnet", "CLAUDE-HAIKU-4-5": "Haiku"}
     families = sorted({m["name"].split()[0] for m in priced})
     assert families == ["Fable", "Haiku", "Mythos", "Opus", "Sonnet"]
-    assert "claude-fable-5-2" not in {m["id"] for m in priced}
+    assert {"claude-fable-5-2", "claude-mythos-5-2", "claude-opus-5-6", "claude-sonnet-5-6"} <= {m["id"] for m in priced}   # #142
     seen = {(key, model): got for key, model, got in sub["matchFamilies"]}
     assert len(seen) == len(family_of) * len(families) * 3                       # every row, each family in three cases
     for (key, model), got in seen.items():

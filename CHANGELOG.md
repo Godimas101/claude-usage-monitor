@@ -18,6 +18,7 @@ All notable changes to Claude Usage Monitor. Format follows [Keep a Changelog](h
 - While the usage guard holds, the dashboard's limit card names the cap it reached, as the widget does, and shows the card as critical ([#128](https://github.com/Godimas101/claude-usage-monitor/issues/128)).
 
 ### Fixed
+- Requests to Claude Fable 5.2, Mythos 5.2, Opus 5.6 and Sonnet 5.6 now count in your costs. The bundled price table did not know these models, so their requests added nothing to the cost figures. The table is checked against Anthropic's pricing page of December 25, 2026 ([#142](https://github.com/Godimas101/claude-usage-monitor/issues/142)).
 - When the dashboard's link to the monitor comes back after a break, the header says so at once. It used to go on saying the link was lost until your usage next changed ([#134](https://github.com/Godimas101/claude-usage-monitor/issues/134)).
 - **Reduce motion** now also stops what still moved under the pointer: cards, tiles, sidebar links and buttons on Gates, and the sidebar links on Nostromo ([#120](https://github.com/Godimas101/claude-usage-monitor/issues/120)).
 - The dashboard no longer loses a font as its window opens. Now and then one got lost on the way, and Night City's labels showed in another font ([#125](https://github.com/Godimas101/claude-usage-monitor/issues/125)).

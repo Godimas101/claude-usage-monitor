@@ -24,14 +24,21 @@ NEWER = "2099-01-01"        # synthetic: newer than any bundled table will be
 BUNDLED = Pricing.load()
 BUNDLED_VERSION = BUNDLED.version
 
-# The rows of the official pricing page (the bundled table's `source`, checked 2026-10-23), one row per tuple:
+# The rows of the official pricing page (the bundled table's `source`, checked 2026-12-25), one row per tuple:
 # id, name, input, output, cache_read, fast, long-context. Sonnet 5.5 cache hits are $0.10 (0.05x input, footnote 2
 # of the page), not the $0.20 that Sonnet 5 charges: this table once carried 0.20 for it and the test repeated it.
+# Fable 5.2, Mythos 5.2, Opus 5.6 and Sonnet 5.6 joined with #142: before it their requests counted as unpriced.
+# Rows the page no longer lists stay for the requests made while they were sold: the retired models, the long-context
+# prices of Sonnet 4.5 and Sonnet 4, and Opus 4.8's fast mode (it ended on 2026-11-30; the page's fast table no longer
+# names it).
 SPEC_ROWS = [
+    ("claude-fable-5-2", "Fable 5.2", 8, 40, 0.20, 2, None),
+    ("claude-mythos-5-2", "Mythos 5.2", 8, 40, 0.20, 2, None),
     ("claude-fable-5-1", "Fable 5.1", 10, 50, 0.25, None, None),
     ("claude-mythos-5-1", "Mythos 5.1", 10, 50, 0.25, None, None),
     ("claude-fable-5", "Fable 5", 10, 50, 1.00, None, None),
     ("claude-mythos-5", "Mythos 5", 10, 50, 1.00, None, None),
+    ("claude-opus-5-6", "Opus 5.6", 4, 20, 0.20, 2, None),
     ("claude-opus-5-5", "Opus 5.5", 4, 20, 0.20, 2, None),
     ("claude-opus-5", "Opus 5", 5, 25, 0.50, 2, None),
     ("claude-opus-4-8", "Opus 4.8", 5, 25, 0.50, 2, None),
@@ -41,6 +48,7 @@ SPEC_ROWS = [
     ("claude-opus-4-1", "Opus 4.1", 15, 75, 1.50, None, None),
     ("claude-opus-4", "Opus 4", 15, 75, 1.50, None, None),
     ("claude-3-opus", "Opus 3", 15, 75, 1.50, None, None),
+    ("claude-sonnet-5-6", "Sonnet 5.6", 2, 10, 0.10, None, None),
     ("claude-sonnet-5-5", "Sonnet 5.5", 2, 10, 0.10, None, None),
     ("claude-sonnet-5", "Sonnet 5", 2, 10, 0.20, None, None),
     ("claude-sonnet-4-6", "Sonnet 4.6", 3, 15, 0.30, None, None),
@@ -68,6 +76,13 @@ MATCH_CASES = [
     ("claude-opus-4-5@20251101", "claude-opus-4-5"),
     ("claude-opus-5-5-20260101", "claude-opus-5-5"),          # must not fall back to claude-opus-5
     ("claude-opus-5-20260101", "claude-opus-5"),
+    ("claude-fable-5-2", "claude-fable-5-2"),                  # #142: must not fall back to claude-fable-5
+    ("claude-fable-5-2-20261201", "claude-fable-5-2"),
+    ("us.anthropic.claude-fable-5-2", "claude-fable-5-2"),
+    ("claude-fable-5-2[1m]", "claude-fable-5-2"),
+    ("claude-mythos-5-2", "claude-mythos-5-2"),
+    ("claude-opus-5-6", "claude-opus-5-6"),                    # must not fall back to claude-opus-5
+    ("claude-sonnet-5-6", "claude-sonnet-5-6"),                # must not fall back to claude-sonnet-5
     ("claude-3-opus-20240229", "claude-3-opus"),
     ("claude-3-5-sonnet-20241022", "claude-3-5-sonnet"),
     ("claude-3-5-sonnet-latest", "claude-3-5-sonnet"),
@@ -174,7 +189,7 @@ class _FakeResponse(io.BytesIO):
 # ── bundled table ────────────────────────────────────────────────────────────────
 
 def test_bundled_file_header_and_row_count():
-    assert BUNDLED.version == "2026-10-23"
+    assert BUNDLED.version == "2026-12-25"
     assert BUNDLED.source == "https://platform.claude.com/docs/en/about-claude/pricing"
     assert BUNDLED.cache_write_multipliers == {"5m": 1.25, "1h": 2.0}
     assert [row.id for row in BUNDLED.rows] == [spec[0] for spec in SPEC_ROWS]
@@ -243,6 +258,7 @@ def test_cache_writes_use_input_rate_times_each_multiplier():
 @pytest.mark.parametrize(
     ("model", "tokens", "rate"),
     [
+        ("claude-fable-5-2", MILLION, 0.20),
         ("claude-fable-5-1", MILLION, 0.25),
         ("claude-fable-5", MILLION, 1.00),
         ("claude-opus-5-5", MILLION, 0.20),
@@ -262,9 +278,13 @@ def test_cache_reads_use_each_rows_own_rate(model, tokens, rate):
 @pytest.mark.parametrize(
     ("model", "multiplier"),
     [
-        ("claude-fable-5-1", 0.025),        # footnote 1 of the pricing page
+        ("claude-fable-5-2", 0.025),        # footnote 1 of the pricing page
+        ("claude-mythos-5-2", 0.025),
+        ("claude-fable-5-1", 0.025),
         ("claude-mythos-5-1", 0.025),
-        ("claude-opus-5-5", 0.05),          # footnote 2
+        ("claude-opus-5-6", 0.05),          # footnote 2
+        ("claude-opus-5-5", 0.05),
+        ("claude-sonnet-5-6", 0.05),
         ("claude-sonnet-5-5", 0.05),
     ],
 )
@@ -313,6 +333,20 @@ def test_rows_without_long_context_never_switch_tiers():
     assert c.input == pytest.approx(2.7)
 
 
+def test_fable_52_rates_are_the_pricing_pages():
+    """#142: Fable 5.2 is priced from the page of 2026-12-25, not counted as unpriced: $8 in, $40 out, $0.20 a cache hit,
+    $10 and $16 for the 5-minute and 1-hour cache writes, and $16 / $80 in fast mode."""
+    c = BUNDLED.cost(rec("claude-fable-5-2", input_tokens=MILLION, output_tokens=MILLION, cache_read_tokens=MILLION,
+                         cache_write_5m_tokens=MILLION, cache_write_1h_tokens=MILLION))
+    assert c.priced is True
+    assert (c.input, c.output, c.cache_read) == (pytest.approx(8.0), pytest.approx(40.0), pytest.approx(0.20))
+    assert (c.cache_write_5m, c.cache_write_1h) == (pytest.approx(10.0), pytest.approx(16.0))
+    fast = BUNDLED.cost(rec("claude-fable-5-2", speed="fast", input_tokens=MILLION, output_tokens=MILLION))
+    assert (fast.input, fast.output) == (pytest.approx(16.0), pytest.approx(80.0))
+    for model in ("us.anthropic.claude-fable-5-2", "claude-fable-5-2-20261201"):
+        assert BUNDLED.cost(rec(model, input_tokens=MILLION)).input == pytest.approx(8.0), model
+
+
 def test_opus_55_fast_speed_rates_are_exact():
     c = BUNDLED.cost(rec("claude-opus-5-5", speed="fast", input_tokens=MILLION, output_tokens=MILLION,
                          cache_write_5m_tokens=MILLION))
@@ -321,7 +355,8 @@ def test_opus_55_fast_speed_rates_are_exact():
     assert c.cache_write_5m == pytest.approx(10.0)  # 4 * 1.25 * 2
 
 
-@pytest.mark.parametrize("model", ["claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"])
+@pytest.mark.parametrize("model", ["claude-fable-5-2", "claude-mythos-5-2", "claude-opus-5-6", "claude-opus-5-5", "claude-opus-5",
+                                   "claude-opus-4-8"])
 def test_fast_speed_doubles_every_component_on_fast_rows(model):
     tokens = dict(input_tokens=MILLION, output_tokens=MILLION, cache_read_tokens=MILLION,
                   cache_write_5m_tokens=MILLION, cache_write_1h_tokens=MILLION)
@@ -331,7 +366,8 @@ def test_fast_speed_doubles_every_component_on_fast_rows(model):
         assert getattr(fast, field) == pytest.approx(2 * getattr(std, field)), field
 
 
-@pytest.mark.parametrize("model", ["claude-opus-4-6", "claude-sonnet-4-5", "claude-haiku-4-5"])
+@pytest.mark.parametrize("model", ["claude-fable-5-1", "claude-sonnet-5-6", "claude-opus-4-6", "claude-sonnet-4-5",
+                                   "claude-haiku-4-5"])
 def test_fast_speed_is_ignored_when_the_row_has_no_multiplier(model):
     std = BUNDLED.cost(rec(model, input_tokens=MILLION, output_tokens=MILLION))
     fast = BUNDLED.cost(rec(model, speed="fast", input_tokens=MILLION, output_tokens=MILLION))
