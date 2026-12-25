@@ -22,7 +22,9 @@ it happens, whoever takes it: a test, a helper, a server's thread or the app cod
 Loopback is 127.0.0.0/8, ``::1``, ``localhost`` and a lookup with no host. Only IPv4 and IPv6 sockets are judged.
 
 Each refusal is also recorded in ``violations``: "tests/test_x.py:12: a name lookup of 'example.com'", the first frame
-outside the socket machinery and this module. conftest.py turns a refusal into a failure of the test that was running, or
+outside the socket machinery and this module. A file inside the repo is named by its path in the repo however the run
+reached it (#147): a frame's file and the repo's root are compared resolved (long names, never 8.3 short ones), case-folded
+and part by part. conftest.py turns a refusal into a failure of the test that was running, or
 of the run when no test was, since the code under test may swallow the error (the supporters list turns any failure into
 a 200 that holds the reason).
 
@@ -40,6 +42,7 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import functools
 import ipaddress
 import runpy
 import socket
@@ -61,7 +64,7 @@ GUARD_ON = "NET_GUARD on"                 # what a child started through this fi
 ECHO = "NET_GUARD refused: "              # and before each refusal, as it happens
 
 REPO = Path(__file__).resolve().parent.parent
-_REPO = REPO.as_posix().lower() + "/"
+_REPO_PARTS = tuple(part.casefold() for part in REPO.parts)
 _LOOPBACK_NAMES = frozenset({"localhost", "localhost."})
 # Frames that are the machinery between the caller and the socket, never the caller.
 _MACHINERY_FILES = ("/socket.py", "/ssl.py", "/selectors.py", "/socketserver.py", "/http/client.py", "/http/server.py",
@@ -107,14 +110,37 @@ def _judged(sock: socket.socket) -> bool:
     return sock.family in (socket.AF_INET, socket.AF_INET6)
 
 
+@functools.lru_cache(maxsize=None)
+def _named(filename: str) -> tuple[str, str]:
+    """A frame's file in one form (#147): (the name a refusal shows, the key the machinery is matched on).
+
+    The file is resolved, as REPO is, so a run reached through a Windows 8.3 short path (C:\\LONGFO~1\\...), another letter
+    case or the other separator meets the same long name, and it is compared with REPO part by part, case-folded. Inside
+    the repo the name shown is the path in it ("usage_monitor/ui/server.py"); outside, the resolved path. A name that is
+    not a path ("<frozen runpy>", "<string>") is shown as it is. Cached: a frame's file is resolved once per run."""
+    path = Path(filename)
+    if path.is_absolute():
+        try:
+            path = path.resolve()
+        except (OSError, ValueError):
+            pass
+        parts = path.parts
+        if len(parts) > len(_REPO_PARTS) and tuple(part.casefold() for part in parts[:len(_REPO_PARTS)]) == _REPO_PARTS:
+            shown = "/".join(parts[len(_REPO_PARTS):])
+        else:
+            shown = path.as_posix()
+    else:
+        shown = filename.replace("\\", "/")
+    return shown, path.as_posix().casefold() if path.is_absolute() else shown.casefold()
+
+
 def _where() -> str:
     """The first frame of the caller that is not the socket machinery or this module, relative to the repo when inside it."""
     for frame in reversed(traceback.extract_stack()):
-        name = frame.filename.replace("\\", "/")
-        lowered = name.lower()
-        if lowered.endswith(_MACHINERY_FILES) or any(part in lowered for part in _MACHINERY_FOLDERS):
+        shown, key = _named(frame.filename)
+        if key.endswith(_MACHINERY_FILES) or any(part in key for part in _MACHINERY_FOLDERS):
             continue
-        return f"{name[len(_REPO):] if lowered.startswith(_REPO) else name}:{frame.lineno}"
+        return f"{shown}:{frame.lineno}"
     return "?"
 
 

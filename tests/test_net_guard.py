@@ -11,6 +11,7 @@ leaving. Hosts off loopback: GitHub's (what the dev server's supporters list rea
 """
 from __future__ import annotations
 
+import ctypes
 import errno
 import http.client
 import io
@@ -23,6 +24,7 @@ import types
 import urllib.error
 import urllib.request
 import webbrowser
+from ctypes import wintypes
 from pathlib import Path
 from typing import Any
 
@@ -195,6 +197,37 @@ def test_a_refusal_the_server_swallows_still_fails_the_test(guarded: list[str], 
     assert caught[0].endswith(f"a name lookup of {HOST!r}")
     assert len(net_guard.violations) == mark                               # handed back, so this test passes
     assert off_loopback(guarded) == []
+
+
+def short_spelling(path: Path) -> str:
+    """``path`` as Windows' 8.3 short names spell it (C:\\Users\\LONGFO~1\\...), or as it is where the volume keeps none."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_short = kernel32.GetShortPathNameW
+    get_short.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD)
+    get_short.restype = wintypes.DWORD
+    buffer = ctypes.create_unicode_buffer(32768)
+    size = get_short(str(path), buffer, len(buffer))
+    return buffer.value if 0 < size < len(buffer) else str(path)
+
+
+def test_a_file_in_the_repo_is_named_by_its_repo_path_however_the_run_reached_it() -> None:
+    """#147: a refusal names the frame's file by its path in the repo. A run reached through the repo's 8.3 short path
+    (cmd's %~sI, or a folder opened by its short name) gives Python's frames the short spelling, while REPO is resolved to
+    the long one; another letter case or the other separator must not matter either. Each spelling below is the file name
+    of a real frame that asks the guard where it is."""
+    server = net_guard.REPO / "usage_monitor" / "ui" / "server.py"
+    spellings = [short_spelling(server), str(server).swapcase(), str(server).replace("\\", "/"),
+                 short_spelling(server).swapcase().replace("\\", "/")]
+    for spelling in spellings:
+        scope: dict[str, Any] = {"net_guard": net_guard}
+        exec(compile("where = net_guard._where()\n", spelling, "exec"), scope)
+        assert scope["where"] == "usage_monitor/ui/server.py:1", spelling
+    # The machinery is matched in the same form, and a name that is no path is shown as it is.
+    assert net_guard._named(short_spelling(Path(socket.__file__)).upper())[1].endswith("/socket.py")
+    assert net_guard._named("<frozen runpy>") == ("<frozen runpy>", "<frozen runpy>")
+    outside = Path(socket.__file__).resolve()
+    if not outside.is_relative_to(net_guard.REPO):                         # a virtual environment inside the repo aside
+        assert net_guard._named(short_spelling(outside))[0] == outside.as_posix()
 
 
 def test_every_test_fails_when_it_left_loopback(request: pytest.FixtureRequest, guarded: list[str]) -> None:
