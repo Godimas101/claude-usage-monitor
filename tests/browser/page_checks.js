@@ -2770,8 +2770,11 @@ if (typeof module !== "undefined") {
 
 /* #126: the Overview's sub-tabs as the subtabs step reads them (page_probe.js): the head's box and its content box (headIn), the title's,
  * the sentence's (and its lines), the row's and each tab's (its word, whether it is cut, chosen, focused), every card's box in #main's coordinates, whether
- * the row overlaps the title or the sentence, and whether the head runs past its own box. With today (args: true) the row is taken
- * out of the page for the reading and put back after it: the head as it was before #126. */
+ * the row overlaps the title or the sentence, and whether the head runs past its own box; and since Chris's answer 6 (2026-12-24)
+ * the three re-counted cards' title lines (titles: cost, efficiency and models, each its title's and its note's [top in the card's
+ * title row, height] and words), where a note under its title on one tab and beside it on another shows though the card keeps its
+ * box. With today (args: true) the row is taken out of the page for the reading and put back after it: the head as it was before
+ * #126. */
 function subTabsRead(today) {
   var main = document.getElementById("main");
   var head = main ? main.querySelector(".nm-head") : null;
@@ -2788,6 +2791,21 @@ function subTabsRead(today) {
   var lh = sub ? parseFloat(getComputedStyle(sub).lineHeight) : 0;
   var cards = {};
   Array.prototype.forEach.call(main.querySelectorAll(".nm-grid > [data-card]"), function (c) { cards[c.getAttribute("data-card")] = box(c); });
+  // the re-counted cards' title lines: each part's top in its card's title row and its height (a note that goes under its title,
+  // or takes another line, changes one of them), with its words for the step's message
+  var titles = {};
+  ["cost", "efficiency", "models"].forEach(function (key) {
+    var card = main.querySelector('.nm-grid > [data-card="' + key + '"]');
+    var t = card ? card.querySelector(".nm-card-in > .nm-card-t") : null;
+    if (!t) { return; }
+    var tb = t.getBoundingClientRect();
+    var part = function (el) {
+      if (!el) { return null; }
+      var b = el.getBoundingClientRect();
+      return { at: [r1(b.top - tb.top), r1(b.height)], words: el.textContent };
+    };
+    titles[key] = { title: part(t.querySelector(":scope > .nm-ttl")), note: part(t.querySelector(":scope > .nm-meta-t")) };
+  });
   var over = function (a, b) {
     if (!a || !b) { return false; }
     var p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
@@ -2805,7 +2823,7 @@ function subTabsRead(today) {
         on: t.getAttribute("aria-selected") === "true", focused: document.activeElement === t };
     }) : [],
     overTitle: shown ? over(row, h1) : false, overSub: shown ? over(row, sub) : false, wide: head.scrollWidth > head.clientWidth + 1,
-    cards: cards
+    cards: cards, titles: titles
   };
   if (today && row) { head.insertBefore(row, next); }
   return out;

@@ -336,6 +336,12 @@
 //           nothing new past its room (the held state at every size: a tab's line across ALL's one row grows its card, never
 //           runs out of it); in the old reading 5H's pace line is drawn otherwise than at the records' moment in the live
 //           reading (its look greys it with the limits; English).
+//           Chris's answer 6 of 2026-12-24 ("fix them") adds, at SUBTAB_WIDE in English, French, Spanish and Turkish
+//           (SUBTAB_LINE_LANGS), on every tab and in every state: the cost, cache and model mix cards' titles and notes on the
+//           lines ALL's take (subtabLines: each one's top in its card's title row and its height within SUBTAB_TOLERANCE of
+//           ALL's, so a note that goes under its title or takes another line fails even where its card keeps its box), and
+//           in French, Spanish and Turkish the own state (an old reading past its windows, the probe moving the session's and
+//           the week's resets a day earlier: the cost card's note names this PC's own block or 7 days, subtabOwnWords).
 //
 // #112 adds the Overview's cost card (a step of its own, not among the default steps; its languages are COST_LANGS unless
 // --langs names them):
@@ -1284,10 +1290,12 @@ const SUBTAB_TOLERANCE = 1;                    // px a card's box may be from AL
 // English's head holds in every look at every size, and since Chris's answer 4 (2026-12-24) English's cards hold at both
 // wide sizes too: on a tab the three re-counted cards keep ALL's words as the room of their own title and note (app.js:
 // data-room), and 5H's English words are no longer than ALL's ("this block" for "this cycle"), so no English entry is
-// named and a move there fails. What is named: a longer language's sentence that needs another line beside the row, and a
-// card's title or note whose words on a tab are longer than ALL's in another language, so that in a narrow card it goes
-// under its title on one and not the other. Listed for Chris (#126); the 720 x 480 card moves are his answer 2 and are not
-// checked.
+// named and a move there fails. Since Chris's answer 6 (2026-12-24, "fix them") the same holds in French, Spanish and
+// Turkish: a card's title or note whose words on a tab were longer than ALL's, so that in a narrow card it went under its
+// title (or took another line) on one tab and not the other, has shorter words (docs/l10n, for the native check), and each
+// note keeps its line on every tab (subtabLines), so no card entry of theirs is named and a move there fails. What is named:
+// a longer language's sentence that needs another line beside the row, the heads whose title the centring moves, and the
+// pseudo-locale's longer words. Listed for Chris (#126); the 720 x 480 card moves are his answer 2 and are not checked.
 // Early in a cycle the week began before it: 7D's share is the whole cycle (100 %, wider than a share mid-cycle), so the words
 // beside a share have less room in a narrow card, and a tile's label (AVG PER DAY, OF WEEK'S COST) shares a tile's room with
 // ALL's (TODAY, 7 DAYS); the note that says from when it counts takes one line, where ALL's scale and its note stand. Since
@@ -1322,14 +1330,10 @@ const SUBTAB_KNOWN = [
     why: "#126: the head keeps its 36 px, and the title stands at the middle of the sentence's three lines (Chris's answer 3), 5 px above its foot, where English's same head keeps it" },
   { kind: 'title', langs: ['es', 'tr'], looks: ['nostromo'], sizes: ['1060x640'],
     why: "#126: the head keeps its 36 px, and the title stands at the middle of the sentence's three lines (Chris's answer 3), 5 px above its foot, where English's same head keeps it" },
-  { kind: 'cards', langs: ['fr'], looks: ['dominion'], sizes: ['1200x780'], scopes: ['weekly'],
-    why: "#126: in French 7D's cost title (cette semaine) takes another line than ALL's (ce cycle)" },
   { kind: 'cards', langs: ['pseudo'], looks: ['gates-dark', 'gates-light'], sizes: ['1060x640'], scopes: ['scoped'],
     why: "#126: in the pseudo-locale the scoped tab's cost title takes one line fewer than ALL's" },
   { kind: 'cards', langs: ['pseudo'], looks: ['overseer'], sizes: ['1060x640'], scopes: ['session'],
     why: "#126: in the pseudo-locale 5H's notes take another line than ALL's" },
-  { kind: 'cards', langs: ['es'], looks: ['overseer'], sizes: ['1200x780'], scopes: ['weekly', 'scoped'],
-    why: "#126: in Spanish the model mix's note (semana, where ALL's says ciclo) goes under its title" },
 ];
 const subtabSeen = new Map();                  // an entry -> the views (lang|look|size) it was seen in
 // #126's recheck: where the row stands on the title's line, its foot minus the title's foot, px (SUBTAB_TOLERANCE either way):
@@ -1376,6 +1380,33 @@ function subtabSaw(known, lang, look, size) {
 }
 
 const sameBox = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= SUBTAB_TOLERANCE);
+
+// Chris's answer 6 on #126 (2026-12-24, "fix them"): in these languages, at SUBTAB_WIDE, the cost, cache and model mix cards'
+// titles and notes keep on every tab the line ALL's take: each one's top in its card's title row and its height within
+// SUBTAB_TOLERANCE of ALL's (subTabsRead's titles). A note that goes under its title on a tab where ALL's stands beside it, or
+// that takes another number of lines, fails even where the card keeps its box (before, inside the card what stood under it
+// went 16 to 20 px lower); English's notes have kept their lines since Chris's answer 4. Never named in SUBTAB_KNOWN: the
+// words are shortened instead (docs/l10n, for the native check). The pseudo-locale's longer words move cards that
+// SUBTAB_KNOWN names, and are not held here.
+const SUBTAB_LINE_LANGS = ['en', 'fr', 'es', 'tr'];
+const SUBTAB_LINE_CARDS = { cost: "the cost card's", efficiency: "the cache card's", models: "the model mix's" };
+function subtabLines(all, got, tag, lang, size) {
+  if (!SUBTAB_LINE_LANGS.includes(lang) || !SUBTAB_WIDE.includes(sizeName(size))) { return; }
+  if (!all.titles || !got.titles) { fail(`${tag}: no title lines read`); return; }
+  for (const key of Object.keys(SUBTAB_LINE_CARDS)) {
+    if (!all.titles[key] && !got.titles[key]) { continue; }
+    if (!all.titles[key] || !got.titles[key]) { fail(`${tag}: ${SUBTAB_LINE_CARDS[key]} title line is ${got.titles[key] ? 'drawn' : 'gone'} where ALL's is ${all.titles[key] ? 'drawn' : 'gone'}`); continue; }
+    for (const part of ['title', 'note']) {
+      const a = all.titles[key][part], g = got.titles[key][part];
+      if (!a && !g) { continue; }
+      if (!a || !g) { fail(`${tag}: ${SUBTAB_LINE_CARDS[key]} ${part} is ${g ? 'drawn' : 'gone'} where ALL's is ${a ? 'drawn' : 'gone'}`); continue; }
+      if (Math.abs(g.at[0] - a.at[0]) > SUBTAB_TOLERANCE || Math.abs(g.at[1] - a.at[1]) > SUBTAB_TOLERANCE) {
+        fail(`${tag}: ${SUBTAB_LINE_CARDS[key]} ${part} "${g.words}" stands ${g.at[0]} px into its title row, ${g.at[1]} px tall, ` +
+          `where ALL's "${a.words}" stands ${a.at[0]} px, ${a.at[1]} px tall (Chris's answer 6: each note keeps its line on every tab)`);
+      }
+    }
+  }
+}
 
 /* One look in one language: every size, every tab. */
 async function subtabsLook(browser, server, lang, look) {
@@ -1453,6 +1484,7 @@ async function subtabsLook(browser, server, lang, look) {
         await choose(scope);
         const got = await page.evaluate(CHECKS.subTabsRead, false);
         judge(got, scope);
+        subtabLines(all, got, `${at}/${scope}`, lang, size);              // Chris's answer 6: each note keeps its line
         if (lang === 'en' && scope === 'session' && sizeName(size) === '1200x780') { subtabPaceLive.set(look, await page.evaluate(CHECKS.subTabsPace)); }
         if (!got.tabs.some((t) => t.scope === scope && t.on)) { fail(`${at}/${scope}: the tab is not chosen after a click`); }
         const moved = Object.keys(all.cards).filter((c) => !sameBox(all.cards[c], got.cards[c]));
@@ -1624,22 +1656,65 @@ const SUBTAB_STATES = [
   // runs out of it
   { name: 'held', scenario: 'normal', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'], modelRows: 1, everySize: true,
     why: "ALL with one model row: each tab's model mix says why it has none across that one row's room" },
+  // Chris's answer 6 (2026-12-24): an old reading whose windows have ended, as an expired sign-in's last reading outlives them
+  // (the probe answers the page's state with the session's and the week's resets a day earlier): the cost card's note names
+  // this PC's own block or 7 days (overview.window.session_own, .weekly_own; subtabOwnWords checks that it does), whose French
+  // and Spanish took a line more than ALL's dates in Gates at 1060 x 640 and Dominion at 1200 x 780, and moved every card under
+  // it, and whose Turkish took a second line in Dominion. In those three languages only (langs): English's words do the same
+  // at 1060 x 640 (under the title in Night City, Edgerun and Republic, the cards under it moving, and on two lines in
+  // Dominion), and English does not change in answer 6's round: a question for Chris (#126), as are the pseudo-locale's, made
+  // from English's
+  { name: 'own', scenario: 'fable', moment: MOMENT, scopes: ['session', 'weekly', 'scoped'], ownWindows: true, langs: ['fr', 'es', 'tr'],
+    why: "an old reading past its windows: the cost card's note names this PC's own block or 7 days" },
 ];
 
-/* The routes of a state that answers the page itself: the cycle's cost report with only its first modelRows models. */
-const subtabStateRoutes = (state) => (!state.modelRows ? null : async (page) => {
-  await page.route('**/api/analytics/cost*', async (route) => {
-    let body;
-    try { body = await (await route.fetch()).json(); } catch (e) { try { await route.continue(); } catch (e2) { /* closed */ } return; }
-    if (body && body.breakdowns && Array.isArray(body.breakdowns.by_model)) { body.breakdowns.by_model = body.breakdowns.by_model.slice(0, state.modelRows); }
-    try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); } catch (e) { /* closed */ }
-  });
+/* The routes of a state that answers the page itself: the cycle's cost report with only its first modelRows models; with
+ * ownWindows, the state with the session's and the week's resets a day earlier, so their windows have ended. */
+const subtabStateRoutes = (state) => (!state.modelRows && !state.ownWindows ? null : async (page) => {
+  if (state.modelRows) {
+    await page.route('**/api/analytics/cost*', async (route) => {
+      let body;
+      try { body = await (await route.fetch()).json(); } catch (e) { try { await route.continue(); } catch (e2) { /* closed */ } return; }
+      if (body && body.breakdowns && Array.isArray(body.breakdowns.by_model)) { body.breakdowns.by_model = body.breakdowns.by_model.slice(0, state.modelRows); }
+      try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); } catch (e) { /* closed */ }
+    });
+  }
+  if (state.ownWindows) {
+    await page.route('**/api/state*', async (route) => {
+      let body;
+      try {
+        body = await (await route.fetch({ headers: Object.assign({}, route.request().headers(), { 'if-none-match': '' }) })).json();
+      } catch (e) { try { await route.continue(); } catch (e2) { /* closed */ } return; }
+      if (body && body.state && body.state.usage && Array.isArray(body.state.usage.limits)) {
+        body.state.usage.limits.filter((l) => l.resets_at && (l.kind === 'session' || l.kind === 'weekly_all'))
+          .forEach((l) => { l.resets_at = new Date(Date.parse(l.resets_at) - 86400000).toISOString(); });
+      }
+      try { await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); } catch (e) { /* closed */ }
+    });
+  }
 });
 
+/* The own state draws what it is for: on 5H the cost card's note names this PC's own block, on 7D and the scoped tab its own
+ * 7 days (the catalog's words, overview.window.session_own and .weekly_own; the pseudo-locale's are made from English's when
+ * the page loads, and not read here). */
+const subtabOwnCatalogs = new Map();
+function subtabOwnWords(got, tag, lang, scope) {
+  if (lang === 'pseudo') { return; }
+  if (!subtabOwnCatalogs.has(lang)) {
+    subtabOwnCatalogs.set(lang, JSON.parse(fs.readFileSync(path.join(REPO, 'usage_monitor', 'webui', 'i18n', lang + '.json'), 'utf8')));
+  }
+  const words = subtabOwnCatalogs.get(lang)[scope === 'session' ? 'overview.window.session_own' : 'overview.window.weekly_own'] || '';
+  const note = got.titles && got.titles.cost && got.titles.cost.note ? got.titles.cost.note.words : '';
+  if (!words || !note.toLocaleLowerCase(lang).includes(words.toLocaleLowerCase(lang))) {
+    fail(`${tag}: the cost card's note "${note}" does not name this PC's own window ("${words}"), which the state is for`);
+  }
+}
+
 /* One look in one state and language: at each of SUBTAB_WIDE (a state with everySize: at every size), every card's box on the
- * state's tabs as on ALL at SUBTAB_WIDE (moves named in SUBTAB_KNOWN pass), nothing new past its room in the cards; in the
- * old reading (English) 5H's pace line drawn otherwise than in the live one; with modelRows, ALL's model mix that many rows
- * and each tab's held (.nm-mix.is-held), so the state draws what it is for. */
+ * state's tabs as on ALL at SUBTAB_WIDE (moves named in SUBTAB_KNOWN pass), the cards' titles and notes on ALL's lines there
+ * (subtabLines), nothing new past its room in the cards; in the old reading (English) 5H's pace line drawn otherwise than in
+ * the live one; with modelRows, ALL's model mix that many rows and each tab's held (.nm-mix.is-held), and with ownWindows the
+ * cost card's note naming this PC's own window (subtabOwnWords), so the state draws what it is for. */
 async function subtabsStateLook(browser, server, state, lang, look) {
   const where = `subtabs/${state.name}/${lang}/${look}`;
   const shots = path.join(OUT, 'subtabs');
@@ -1662,6 +1737,8 @@ async function subtabsStateLook(browser, server, state, lang, look) {
         await choose(scope);
         const got = await page.evaluate(CHECKS.subTabsRead, false);
         if (Math.abs(got.headH - all.headH) > 0.5) { fail(`${at}/${scope}: the head is ${got.headH} px, ${all.headH} on ALL`); }
+        subtabLines(all, got, `${at}/${scope}`, lang, size);              // Chris's answer 6: each note keeps its line
+        if (state.ownWindows) { subtabOwnWords(got, `${at}/${scope}`, lang, scope); }
         (await cardOver()).filter((o) => !allOver.some((b) => b.at === o.at && b.kind === o.kind))
           .forEach((o) => fail(`${at}/${scope}: ${o.kind} ${o.at}${o.text ? ' (' + o.text + ')' : ''}`));
         if (state.modelRows && !(await mix()).held) { fail(`${at}/${scope}: the model mix is not held (nothing to show was the state's point)`); }
@@ -5283,7 +5360,7 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
         } finally {
           await stopServer(server);
         }
-        for (const state of SUBTAB_STATES) {                                // #126's review
+        for (const state of SUBTAB_STATES.filter((s) => !s.langs || s.langs.includes(lang))) {   // #126's review
           const other = await startServer(state.scenario, lang, '', '', '', state.moment);
           try {
             for (const look of looks) { await subtabsStateLook(browser, other, state, lang, look); }

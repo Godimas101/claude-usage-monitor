@@ -1639,7 +1639,15 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   centring cannot tell whether a head grew, and outside English it also stands the title at the middle of Nostromo's 36 px
   heads (French at 1200 x 780, Spanish and Turkish at 1060 x 640), 5 px above the sentence's foot, where English's same head
   keeps it. Whether those keep English's alignment is a question for Chris on #126. What moves all the same is named in
-  `SUBTAB_KNOWN`, and each entry fails the step where it names a view it did not move in.
+  `SUBTAB_KNOWN`, and each entry fails the step where it names a view it did not move in. Chris's answer 6 (2026-12-24,
+  "fix them") added, at 1200 x 780 and 1060 x 640 in English, French, Spanish and Turkish, each re-counted card's title and
+  note held to the line ALL's take on every tab (`subtabLines`, `subTabsRead()`'s `titles`: each one's top in its card's
+  title row and its height, within 1 px), so a note that goes under its title or takes another line fails even where the card
+  keeps its box; no such entry is named. It also added the `own` state, in French, Spanish and Turkish: the page's state
+  answered with the session's and the week's resets a day earlier, as an expired sign-in's last reading outlives its
+  windows, so the cost card's note names this PC's own block or 7 days (`subtabOwnWords` fails a note that does not).
+  English's own-window note goes under its title at 1060 x 640 in Night City, Edgerun and Republic (the cards under it
+  move) and takes two lines in Dominion; English does not change in that round, so it is a question for Chris on #126.
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
   #125 found was the server's: a fresh server's listen backlog of 5 lost a page's first burst of font requests in about
@@ -2805,9 +2813,13 @@ default browser instead, and the exit code says so (below).
   tell whether the head grew, so the title also stands at the middle of Nostromo's heads that the row leaves at 36 px
   (French at 1200 x 780, Spanish and Turkish at 1060 x 640), 5 px above where English's same head at 1060 x 640 keeps it, on
   the sentence's foot (`SUBTAB_KNOWN`'s `title` entries; whether those keep English's alignment is a question for Chris).
-  English's head never grows and keeps each look's own alignment; and in another language a title or note whose words on a
-  tab are longer than ALL's goes under its title on one tab and not on the other in a narrow card, which moves the cards
-  under it. Early in a cycle, when
+  English's head never grows and keeps each look's own alignment. A title or note whose words on a tab are longer than ALL's
+  could go under its title (or take another line) on one tab and not on the other in a narrow card, which moved the cards
+  under it or, in a card that keeps its box, what stood under it in the card: since Chris's answer 6 (2026-12-24, "fix
+  them") the French, Spanish and Turkish drafts there are shorter (`docs/l10n`, for the native check: French 7D's cost title,
+  the cache card's notes on FABLE and Spanish's on 5H and 7D, the model mix's 7D note in French and Spanish, and the cost
+  card's note once an old reading's window has ended), so each note keeps its line on every tab at 1200 x 780 and 1060 x 640,
+  and the subtabs step fails one that does not. Early in a cycle, when
   7D's share is the whole cycle, French, Spanish and Turkish use shorter words beside the share and in the tiles (Chris's
   answer 5, 2026-12-24; `docs/l10n`, for the native check), each on one line at 1060 x 640, so the cost card keeps ALL's
   height there; where a scoped model's cost leaves its share no room beside it (Turkish Fable's $41,02 in Gates at 1060 x
