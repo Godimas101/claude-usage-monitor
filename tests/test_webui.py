@@ -9415,6 +9415,47 @@ def approved_markup_101(key: str, name: str, markup: str) -> str:
     return markup
 
 
+# The owner's change of #82 (correct-others-4, Chris 2026-12-23): the sidebar's colour switch is a group its word names
+# (index.html: #variants role="group" aria-labelledby="phos-label"). In the markup of #102's Python record that is the sidebar of
+# the theme list's case in every look, 5 regions: the two attributes after the switch's id, nothing else. Derived here, as
+# approved_markup_101 derives #101's: the record itself is never re-recorded. The main record keeps the attributes people read
+# alone (page_words.js' TEXT_ATTRS), so it does not move.
+SWITCH_GROUP_82 = ('<div class="nm-sw" id="variants" ', '<div class="nm-sw" id="variants" role="group" aria-labelledby="phos-label" ')
+
+
+def approved_markup_82(key: str, name: str, markup: str) -> str:
+    """A region's markup of #102's Python record as the owner's change of #82 makes it (SWITCH_GROUP_82); every other as recorded."""
+    if name != "chrome:nav" or 'id="variants"' not in markup:
+        return markup
+    old, new = SWITCH_GROUP_82
+    assert markup.count(old) == 1, (key, markup[:200])
+    return markup.replace(old, new)
+
+
+def test_the_sidebars_colour_switch_is_a_group_its_word_names() -> None:
+    """#82 (correct-others-4): the sidebar's colour buttons stand in a group that the switch's word names, so a screen reader says
+    which switch they are; the shell's markup holds it (#variants, role group, labelled by #phos-label), and Settings' colours,
+    which stand in its named Theme section, keep their markup as it was."""
+    shell = (WEBUI / "index.html").read_text(encoding="utf-8")
+    assert '<div class="nm-sw" id="variants" role="group" aria-labelledby="phos-label"></div>' in shell
+    assert shell.count('id="phos-label"') == 1 and shell.count('aria-labelledby="phos-label"') == 1
+    assert '<div class="nm-variants" id="set-accents"></div>' in APP_CODE
+
+
+def test_the_owners_switch_group_change_names_its_python_regions_exactly() -> None:
+    """#82's derived change to #102's Python record (approved_markup_82) moves the sidebar's markup of the theme list's case in
+    every look, 5 regions, by the two attributes alone; no other region of any case holds the switch."""
+    then = python_page_html(PYTHON_PAGE_RECORD)
+    moved = []
+    for key, regions in then.items():
+        for name, markup in regions.items():
+            new = approved_markup_82(key, name, markup)
+            if new != markup:
+                moved.append(key + " " + name)
+                assert new.replace(' role="group" aria-labelledby="phos-label"', "", 1) == markup, key
+    assert sorted(moved) == sorted(f"themes|{look['name']}|settings chrome:nav" for look in PAGE_LOOKS)
+
+
 def test_the_owners_status_line_change_names_its_python_regions_exactly() -> None:
     """#101's moved pins M3 and M4 in #102's Python record: the text that moves is the status line of PYTHON_APPROVED_101's seven
     cases in both Gates looks (14 regions); the markup that moves is those, the three Limits cards' figures in eleven cases (66)
@@ -9460,7 +9501,8 @@ def test_pythons_words_keep_todays_english_markup(python_page_words: dict[str, A
     """#102 (critic 9): in English the readers of Python's words draw today's markup, byte for byte, in every look and case:
     the same elements, classes, lang and translate marks (a command or a path in its span as today, no span where there was
     none), not only the same text; but for the owner's one change (APPROVED_SUPPORTERS), whose words change and nothing else,
-    and #101's in Gates' looks (approved_markup_101: the status line's text, two attributes nobody reads, letter case only)."""
+    and #101's in Gates' looks (approved_markup_101: the status line's text, two attributes nobody reads, letter case only), and
+    #82's (approved_markup_82: the sidebar's colour switch a group its word names)."""
     then, now = python_page_html(PYTHON_PAGE_RECORD), python_page_html(python_page_words)
     assert list(now) == list(then)
     for key, regions in now.items():               # an added theme's card in the picker, and the card in the list's signature
@@ -9469,8 +9511,8 @@ def test_pythons_words_keep_todays_english_markup(python_page_words: dict[str, A
                                ("&lt;button type=&quot;button&quot; class=&quot;nm-theme&quot; data-theme-id=&quot;{}&quot;", "&lt;/button&gt;")):
                 card = re.findall(re.escape(start.format(theme.id)) + ".*?" + re.escape(end), regions[added_themes.PICKER], re.S)
                 regions[added_themes.PICKER] = added_themes.cut_once(regions[added_themes.PICKER], card)
-    then = {key: {name: approved_markup_101(key, name, approved(key, name, markup, True)) for name, markup in regions.items()}
-            for key, regions in then.items()}
+    then = {key: {name: approved_markup_82(key, name, approved_markup_101(key, name, approved(key, name, markup, True)))
+                  for name, markup in regions.items()} for key, regions in then.items()}
     # A chart's host holds a digest of the report it drew (data-d, which the page compares to redraw only what changed): the
     # reports' id rows lost their English names (#102, b3), so a breakdown's digest is another; nothing people read.
     then, now = ({key: {name: digestless(key, markup) for name, markup in regions.items()} for key, regions in side.items()}

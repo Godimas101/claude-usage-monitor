@@ -2089,7 +2089,9 @@ with the masks that draw the ticks, and the keys' size, face and tracking at eve
 A choice draws its buttons again (the switch, and Settings' colours, theme cards and modes), and `replaceHtml` keys them
 by what they choose (`data-accent`, `data-theme-id`, `data-mode`), so the button pressed from the keyboard keeps the focus
 and is heard as pressed, and the next Tab goes on from it; before, the focus fell to the page. Before any state,
-`renderFirstChrome` writes the look's word too (by `<html>`'s `data-theme`), not the shell's PHOSPHOR.
+`renderFirstChrome` writes the look's word too (by `<html>`'s `data-theme`), not the shell's PHOSPHOR. The sidebar's
+buttons stand in a group that word names (`#variants`: `role="group"`, `aria-labelledby="phos-label"`), so a screen reader
+says which switch the keys are; Settings' colours already stand in its Theme section, which is named.
 
 **A theme may land before its skin and its sheet.** Without a skin of its own its widgets are drawn by Nostromo's, in its
 colours (`skins.get_skin`) and in the faces of its `fonts` block, which that skin reads at each file's default weight. A

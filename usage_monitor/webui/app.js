@@ -55,7 +55,8 @@
  *             and the sheet lays a live or paused lamp at half its opacity then (#130). A printed
  *             word that is one demo.css measured (USAGE, FABLE 7D, DATA AGE, DATA HEALTH, SOURCES) carries data-ov-fade, its
  *             one fainter letter. None of it in any other look.
- *             The colour switch is .nm-phos > #phos-label (its word) + #variants.nm-sw > button[data-accent] (.on and
+ *             The colour switch is .nm-phos > #phos-label (its word) + #variants.nm-sw[role=group][aria-labelledby=phos-label]
+ *             (a group its word names, #82) > button[data-accent] (.on and
  *             aria-pressed="true" on the chosen colour, aria-pressed="false" on the rest), worded by the theme's entry in
  *             COLOUR_SWITCHES (#82): the word, the colours' names in full or a short code, and whether a button carries a
  *             tooltip. Overseer draws the buttons as its five keys and turns its knob to the one marked .on.
