@@ -139,7 +139,8 @@
  *             .d description), .nm-actions, .nm-status (.is-err), .nm-path (a command or a path: lang="en" translate="no", never changed case),
  *             .nm-err (inline validation, role=alert), .nm-levels, .nm-chips > .nm-tchip > b + button,
  *             .nm-addlevel, .nm-quiet, .nm-quiet-to, .nm-themes > .nm-theme (+ .nm-swatches), .nm-variants,
- *             .nm-mode-k, .nm-links, .nm-supp (a list of names), .nm-tier, .nm-authors. A switched-off group
+ *             .nm-mode-k, .nm-links, .nm-supp (a list of names; in About's fonts card, [data-card="about-fonts"], a name its
+ *             row cannot hold wraps onto a second line, never cut: #143), .nm-tier, .nm-authors. A switched-off group
  *             (.nm-set.is-off, Alerts) disables its controls (:disabled); its text is not dimmed.
  * Guard       The usage guard card on the Settings page (section.nm-card[data-card="guard"]) is made of the parts above and
  *             nothing of its own: a toggle, four .nm-input number fields (a blank one is off) and two blocks the page fills in,

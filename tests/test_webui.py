@@ -6365,6 +6365,33 @@ def test_about_lists_the_fonts_each_theme_bundles() -> None:
     assert all(family in fonts for _name, families in listed for family in families)
 
 
+def test_about_wraps_a_fonts_name_its_row_cannot_hold_in_every_look() -> None:
+    """#143: a font's name in About's fonts card that its row cannot hold (IBM Plex Sans Condensed in Nostromo at a 1060 px
+    window, 192 px in a 171 px row) wraps onto a second line, in every theme's sheet at each of the page probe's windows,
+    where the supporters' names keep their one line and their ellipsis. Nostromo's second line hangs under the name: its
+    indent is its "> " mark, two characters of its monospace face and their tracking, and the first line starts where it did.
+    The page probe's widths step holds it as drawn (--pages about: no name wider than its row, in every look and language)."""
+    node = css_cascade.node
+    # About's two lists of names as the page lays them out (aboutPage, fontsCardBody): the path from html to a name's li
+    page = [node("html"), node("body"), node("div#screen.nm-screen"), node("div.nm-content"), node("div.nm-app"),
+            node("main#main.nm-main"), node("div.nm-pgrid")]
+    name = [node("div.nm-card-in"), node("ul.nm-supp"), node("li")]
+    fonts = [*page, node("section.nm-card", data_card="about-fonts"), *name]
+    supporters = [*page, node("section.nm-card.wide", data_card="about-supporters"), *name]
+    for theme_id in THEME_IDS:
+        for width, height in ((1184, 741), (1044, 601), (704, 441)):     # the probe's three windows, less WebView2's frame
+            sheet = css_cascade.Sheet(THEME_CSS[theme_id], {}, width, height)
+            where = (theme_id, width)
+            assert sheet.value(fonts, "white-space") == "normal", where
+            assert sheet.value(supporters, "white-space") == "nowrap", where
+            assert sheet.value(supporters, "text-overflow") == "ellipsis", where
+    nostromo = css_cascade.Sheet(THEME_CSS["nostromo"], {})
+    assert nostromo.value(fonts, "content", "::before") == '"> "'
+    assert nostromo.value(fonts, "letter-spacing") == ".04em" and '"IBM Plex Mono"' in nostromo.value(fonts, "font")
+    assert nostromo.value(fonts, "padding-left") == "calc(2ch + .08em)"          # two characters, each tracked .04em
+    assert nostromo.value(fonts, "text-indent") == "calc(-2ch - .08em)"          # so the mark starts at the li's edge
+
+
 THEN = page_views(PAGE_WORDS_RECORD)
 # The answers the first record lacked (#98's review: the statistics routes' own texts the page does not word), recorded later
 # from the same code at c05f45d by page_words.js's --record-more, so the first record stays as it was made.

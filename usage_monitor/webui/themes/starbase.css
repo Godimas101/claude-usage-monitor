@@ -499,6 +499,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-supp { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 14px; list-style: none; }
 .nm-supp li { font: var(--sb-fx) var(--sb-w) 12px/1.5 var(--sb-f-text); color: var(--sb-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nm-supp li.nm-none { color: var(--sb-dim); text-transform: uppercase; }      /* the list's word in place of names, in capitals as the page's words are (#98's CSS capitals) */
+/* #143: a font's name in About's fonts card wraps onto a second line where its row is too narrow for it, never cut; the
+   names that fit draw as before, and the supporters' names keep the cut above. */
+[data-card="about-fonts"] .nm-supp li { white-space: normal; }
 .nm-path { font-family: var(--sb-f-mono); font-style: normal; font-stretch: normal; text-transform: none; letter-spacing: 0; color: var(--sb-bright); overflow-wrap: anywhere; }
 .nm-why { white-space: normal; }
 

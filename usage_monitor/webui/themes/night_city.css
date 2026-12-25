@@ -611,6 +611,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-supp li { font: 500 13px/1.5 var(--f-label); color: var(--nc-fg); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nm-supp li::before { content: "// "; color: var(--nc-signal); font-weight: 700; }
 .nm-supp li.nm-none { text-transform: uppercase; }
+/* #143: a font's name in About's fonts card wraps onto a second line where its row is too narrow for it, never cut; the
+   names that fit draw as before, and the supporters' names keep the cut above. */
+[data-card="about-fonts"] .nm-supp li { white-space: normal; }
 
 /* stat tiles: a figure and its one-line explanation (shown in the tooltip on hover or focus) */
 .nm-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px 16px; align-content: start; }

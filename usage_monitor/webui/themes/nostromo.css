@@ -380,6 +380,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-supp li { font: 400 12px/1.5 var(--f-body); color: var(--main); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nm-supp li::before { content: "> "; color: var(--label); }
 .nm-supp li.nm-none { text-transform: uppercase; }
+/* #143: a font's name in About's fonts card wraps onto a second line where its row is too narrow for it (IBM Plex Sans
+   Condensed at a 1060 px window), never cut; the second line hangs under the name, not under the mark: "> " is two
+   characters of the monospace face and their tracking (2 x .04em). The names that fit draw as before, and the supporters'
+   names keep the cut above. */
+[data-card="about-fonts"] .nm-supp li { white-space: normal; padding-left: calc(2ch + .08em); text-indent: calc(-2ch - .08em); }
 .nm-hero-big { font: 400 88px/.8 var(--f-read); color: var(--hot); text-shadow: 0 0 2px var(--glow), 0 0 14px var(--glow-soft); }
 
 /* ── boot: typed log once per session, click or Esc to skip, tube collapses ───── */

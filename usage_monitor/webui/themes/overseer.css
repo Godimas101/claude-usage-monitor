@@ -1289,6 +1289,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-supp { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; list-style: none; }
 .nm-supp li { font: 500 12px/1.5 var(--ov-txt); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nm-supp li.nm-none { text-transform: uppercase; }
+/* #143: a font's name in About's fonts card wraps onto a second line where its row is too narrow for it, never cut; the
+   names that fit draw as before, and the supporters' names keep the cut above. */
+[data-card="about-fonts"] .nm-supp li { white-space: normal; }
 
 /* the boot: Overseer's is #81's; until then the overlay is never shown */
 .nm-boot { display: none; position: absolute; inset: 0; z-index: 70; }

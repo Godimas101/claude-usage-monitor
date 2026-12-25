@@ -423,6 +423,9 @@ html[data-g-icons] .nm-card-t:not(.nm-chart-t) > .nm-ttl::before, html[data-g-ic
 .nm-stack i.dim { background: var(--track); }
 .nm-supp { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 16px; list-style: none; }
 .nm-supp li { font: 400 13px/20px var(--g-font); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* #143: a font's name in About's fonts card wraps onto a second line where its row is too narrow for it, never cut; the
+   names that fit draw as before, and the supporters' names keep the cut above. */
+[data-card="about-fonts"] .nm-supp li { white-space: normal; }
 .nm-links { display: flex; flex-direction: column; gap: 6px; }
 .nm-links a { align-self: flex-start; font: 400 14px/20px var(--g-font); color: var(--text); text-decoration: underline; text-decoration-color: var(--g-stroke); text-underline-offset: 3px; cursor: pointer; border-radius: 2px; }
 .nm-links a:hover { text-decoration-color: var(--g-accent); color: var(--text-bright); }
