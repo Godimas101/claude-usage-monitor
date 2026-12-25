@@ -4914,7 +4914,7 @@ async function pinFoot(browser, server, lang, look) {
 // Each case: the page's language and the trial's previous language. Each language the app has words for is asked in, and is
 // the one to go back to (the same cases as tests/test_server.py's TRIAL_PREVIOUS).
 const TRIAL_CASES = [['en', 'fr'], ['pseudo', 'en'], ['fr', 'es'], ['es', 'tr'], ['tr', 'en']];
-const TRIAL_CAPS = ['nostromo', 'night_city', 'edgerun'];
+const TRIAL_CAPS = ['nostromo', 'night_city', 'edgerun', 'overseer'];      // overseer.css sets the prompt's title in capitals (#80)
 const TRIAL_SERVE = [
   'import sys, threading',
   'from datetime import datetime',
