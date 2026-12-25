@@ -3164,12 +3164,16 @@ the theme's link names another sheet): the flag is set and the page shows, as un
 `tests/fixtures/page_words_english_boots_b.json` holds its English (its words are new, so the boots record of #101 cannot), made
 once by `tests/page_words.js --record-boots-b` from the code that built option B; it took the place of the first build's record,
 which retired with that build's words. `tests/browser/opening_probe.js` (Playwright for node, `NODE_PATH` as for the other
-probes, not part of pytest; `--port`, `--variants`, `--sizes`, `--cases`, `--runs`, `--shots`, `--out`, `CHROMIUM_PATH`) plays
-it on the page's own clock, which the tests and the frame captures do not: a first open with the themes list, every font and the
-collar each answered 250 ms late, one with the keys' pictures answered 450 ms late, one with the rest of the case's
-pictures answered 450 ms late (past half the wait), one with nothing held back, a switch from Nostromo on Settings, and that
-switch with `overseer.js` answered 400 ms late, Nostromo chosen again before it comes and Overseer once more after it has (#81's
-review of Chris's answer 3: the way back raised no curtain). It fails a frame with the look on `<html>` and no curtain before the
+probes, not part of pytest; `--port`, `--variants`, `--sizes`, `--cases`, `--runs`, `--away-after`, `--shots`, `--out`,
+`CHROMIUM_PATH`) plays it on the page's own clock, which the tests and the frame captures do not: a first open with the themes
+list, every font and the collar each answered 250 ms late, one with the keys' pictures answered 450 ms late, one with the rest of
+the case's pictures answered 450 ms late (past half the wait), one with nothing held back, a switch from Nostromo on Settings, and
+that switch with `overseer.js` held back until the probe has seen Nostromo chosen again, and Overseer chosen once more after it
+has come (#81's review of Chris's answer 3: the way back raised no curtain). That script waits for the probe, not for a time: held
+a fixed 400 ms, it came while Overseer was still shown when a loaded machine took longer over the steps before the switch away,
+and its opening played on the first visit; the page records the look on `<html>` as the script comes (its load event), and the
+case fails at once, naming its premise, when that is not Nostromo or an opening went up before the way back. It fails a frame with
+the look on `<html>` and no curtain before the
 opening (on a switch, from the switch on), an overlay that goes in before the keys are drawn, while a font loads or before the
 collar has come, or with the page in another colour than the run's (`data-variant` and the key pressed: on a switch, the one the
 theme file marks the default, #132); a picture of the case, the screens' grain or a font asked for before the overlay that comes

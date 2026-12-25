@@ -20,6 +20,8 @@
 //                       while the opening plays, and one where it waits under the access panel)
 //   --cases a,b         late,faces,parts,open,switch,awayback by default (below)
 //   --runs <n>          the runs of each case (default 2)
+//   --away-after <ms>   how long the awayback case stays in the look before it leaves (default 100): more stands for a
+//                       loaded machine, whose steps take longer; the case must hold its premise however long they take
 //   --shots <dir>       per run, the opening's first screencast frame and its frame at 2.10 s, its first trace frame, and where
 //                       the case changed, what changed
 //   --out <file.json>   every reading as JSON
@@ -42,11 +44,14 @@
 //           frame the look is switched to, the window holds as on a first open: the curtain in every frame, dark until the
 //           bare plate is in, the console once the case is (#81, Chris's answer 3 of 2026-12-24: before, the page showed in
 //           the look's colours with no case, then in its case, until the opening covered it)
-//   awayback the same switch with overseer.js answered AWAY_MS late: the look chosen, Nostromo chosen again before the script
-//           has come, and the look chosen once more after it has (it came while Nostromo was shown, so it was never started).
-//           Run once a size. Every frame with the look on <html>, the first visit's and from the switch back, holds as on a
-//           first open (#81, the review of Chris's answer 3: the way back raised no curtain, as the script was loaded, and
-//           showed the look with no case, then the page in its case, before the opening)
+//   awayback the same switch with overseer.js held back until the look has been left: the look chosen, Nostromo chosen again
+//           --away-after later, the script answered once the probe has seen Nostromo on <html>, and the look chosen once more
+//           after it has come (it came while Nostromo was shown, so it was never started). Run once a size. Every frame with
+//           the look on <html>, the first visit's and from the switch back, holds as on a first open (#81, the review of
+//           Chris's answer 3: the way back raised no curtain, as the script was loaded, and showed the look with no case, then
+//           the page in its case, before the opening). The script waits for the probe, not for a time: held a fixed 400 ms,
+//           it came while the look was still shown when a loaded machine took longer over the steps before the switch away,
+//           its opening went up and the switch away cut it, so the way back played nothing (#81)
 // An init script reads the page each animation frame until the overlay is in, and when it goes in. Two films of the opening are
 // taken: a CDP screencast at full size, which takes a frame only once the last one has been acknowledged, so it skips frames and
 // its first frame of the opening can come 25 to 150 ms in; and Chromium's trace screenshots, one for every frame the compositor
@@ -57,6 +62,9 @@
 //
 // Exit code 1 and "VERDICT: FAIL" when, in any run:
 //   - the opening did not play, or the page raised an error;
+//   - in the awayback case, overseer.js came while another look than Nostromo was on <html> (read in the page as it comes: its
+//     load event on the way down, before the page's own handler decides whether to start it), never came, or the opening
+//     went up before the way back: the case's premise did not hold, and nothing after it is judged;
 //   - the overlay went in with the page in another colour than the run's (<html>'s data-variant, and the key pressed): the one
 //     --variants set, or on a switch the theme file's default (#132);
 //   - the overlay went in before the colour keys were drawn (#variants' buttons, the chosen one pressed), while a font was
@@ -104,6 +112,7 @@ const VARIANTS = opt('variants', 'boy,pip').split(',');
 const SIZES = opt('sizes', '1184x741,1100x700').split(',').map(s => s.split('x').map(Number));
 const CASES = opt('cases', 'late,faces,parts,open,switch,awayback').split(',');
 const RUNS = +opt('runs', '2');
+const AWAY_AFTER = +opt('away-after', '100');    // ms the awayback case stays in the look before it leaves (see the header)
 const APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-opening-'));
 
 const LATE_MS = 250;                     // how long the late case holds each answer (inside overseer.js' 600 ms wait)
@@ -112,7 +121,6 @@ const LATE_MS = 250;                     // how long the late case holds each an
 // after 300 ms passed), and well before its end
 const FACES_MS = 450;
 const PARTS_MS = 450;
-const AWAY_MS = 400;                     // how long the awayback case holds overseer.js: the look is left before it comes
 const LEVELS = 8;                        // a pixel of the case that moves more than this in a channel has changed
 const TRACE_LEVELS = 24;                 // the same in a trace frame (JPEG)
 const TRACE_GROW = 16;                   // px of a trace frame round each box that changes while the opening plays (JPEG's blocks)
@@ -208,10 +216,19 @@ function decodePng(buf) {
 // What the page says each animation frame until the overlay is in, and as it goes in (the MutationObserver's microtask, in the
 // task that built it), and the frames' mark (see the header): run before the page's scripts. Every resource's timing is kept
 // (the buffer made room for), to be read once the run is over; in each frame, how many of the case's pictures (CASE_PICTURES)
-// have not come yet (no resource timing: one is written when its answer has come) and the first of them.
+// have not come yet (no resource timing: one is written when its answer has come) and the first of them. And as each theme
+// script comes, the look on <html>: its load event, caught on the way down, before the page's own handler decides whether
+// to start it (the awayback case's premise: overseer.js comes while Nostromo is shown).
 const WATCH = ([ms, size, pictures]) => {
-  const log = window.__opening = { frames: [], at: null, done: false };
+  const log = window.__opening = { frames: [], at: null, done: false, scripts: [] };
   try { performance.setResourceTimingBufferSize(5000); } catch (e) { /* the default buffer */ }
+  document.addEventListener('load', (e) => {
+    const el = e.target;
+    if (el && el.tagName === 'SCRIPT' && /\/static\/themes\/[\w-]+\.js$/.test(el.src || '')) {
+      log.scripts.push({ src: el.src.replace(/^.*\/static\//, ''), t: Math.round(performance.now() * 10) / 10,
+        theme: document.documentElement.getAttribute('data-theme') });
+    }
+  }, true);
   const mark = document.createElement('div');
   mark.style.cssText = 'position:fixed;left:0;top:0;width:' + size + 'px;height:' + size + 'px;z-index:2147483647;pointer-events:none;background:#f0f';
   document.addEventListener('DOMContentLoaded', () => document.body.appendChild(mark));
@@ -474,8 +491,11 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
   if (kase === 'parts') {
     await page.route(/\/themes\/overseer\/parts\/(?!key-|access\.)[\w-]+\.webp$/, hold(PARTS_MS));
   }
+  // the awayback case holds overseer.js until the probe has seen Nostromo on <html> again (below), however long that takes
+  let letScriptCome = () => {};
   if (kase === 'awayback') {
-    await page.route('**/static/themes/overseer.js', hold(AWAY_MS));
+    const left = new Promise((resolve) => { letScriptCome = resolve; });
+    await page.route('**/static/themes/overseer.js', async (route) => { await left; await route.continue().catch(() => {}); });
   }
   const cdp = await context.newCDPSession(page);
   const frames = [];
@@ -500,17 +520,30 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
       await page.click('[data-theme-id="overseer"]');
     }
     if (kase === 'awayback') {
-      // away once the look is on <html> (its script still held back), back once the script has come while Nostromo is shown;
-      // the cards are clicked in the page, as the look's curtain hides them from the pointer
+      // away once the look is on <html> (its script still held back), the script let come once Nostromo is shown, back once it
+      // has come; the cards are clicked in the page, as the look's curtain hides them from the pointer
       const choose = (id) => page.evaluate((theme) => document.querySelector('[data-theme-id="' + theme + '"]').click(), id);
       const shown = (id) => page.waitForFunction((theme) => document.documentElement.getAttribute('data-theme') === theme, id, { timeout: 10000 });
       await shown('overseer');
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(AWAY_AFTER);
       await choose('nostromo');
       await shown('nostromo');
-      await page.waitForFunction(() => !!(window.USAGE_MONITOR_THEME_FX && window.USAGE_MONITOR_THEME_FX.overseer), null, { timeout: 10000 });
-      const loaded = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-      if (loaded !== 'nostromo') fail(tag + ': overseer.js came while ' + loaded + ' was shown, not Nostromo: the case did not leave the look before it');
+      letScriptCome();
+      // the premise, as the page saw it when the script came: Nostromo on <html>, and no opening gone up on the first visit
+      const came = () => (window.__opening.scripts.filter((s) => s.src === 'themes/overseer.js')[0] || null);
+      try {
+        await page.waitForFunction(came, null, { timeout: 10000 });
+      } catch (e) {
+        fail(tag + ': overseer.js never came (no load event in 10 s): the case\'s premise was not made');
+        return;
+      }
+      const script = await page.evaluate(came);
+      const first = await page.evaluate(() => window.__opening.at);
+      if (script.theme !== 'nostromo' || first) {
+        fail(tag + ': the case\'s premise did not hold: overseer.js came at ' + script.t + ' ms while ' + script.theme + ' was shown, not Nostromo' +
+          (first ? ', and the opening went up at ' + first.t + ' ms, before the way back' : ''));
+        return;
+      }
       await page.waitForTimeout(150);
       await choose('overseer');
     } else if (!switching) {
@@ -627,6 +660,7 @@ async function run(browser, judge, url, kase, variant, [width, height], n, resul
       if (traced.firstShot) fs.writeFileSync(path.join(SHOTS, tag + '-trace-first.jpg'), Buffer.from(traced.firstShot, 'base64'));
     }
   } finally {
+    letScriptCome();                                       // a script still held back goes before its page does
     if (tracing) await browser.stopTracing().catch(() => {});
     await context.close();
   }
