@@ -855,9 +855,16 @@ html[data-reduce-motion="1"][data-g-swatches] .nm-variants .nm-btn:active::befor
    leave its share no room beside it (Turkish Fable's $41,02 early in a cycle at 1060 x 640, 70 px left under the plan's
    96 px basis), so the share and its two lines stand under the figure: there no row gap and a line box of the figure's own
    size, so the column is no taller than ALL's hidden one in the same cell and the card keeps ALL's height (it grew 6 px, and
-   every card under it moved). Beside the figure the plan is the taller, so nothing changes there; ALL's column, shown or
-   hidden, keeps its own */
-:root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero { row-gap: 0; }
+   every card under it moved). The same holds wherever a tab's share stands under its figure (French, Spanish and Turkish
+   5H and FABLE at 1060 x 640 too: the share 8 px higher than before, no card moving). Where the share stands beside the
+   figure the row keeps the figure's old line box (.nm-big.h's 48 px, 44 in a short or narrow window), so the figure, the
+   share and what is under them stand where ALL's do (the review of answer 6: without it they stood 2 and 4 px higher on
+   every tab where the share and its words sit side by side, at 720 x 480 and from about 1280 px wide); ALL's column,
+   shown or hidden, keeps its own */
+:root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero { row-gap: 0; min-height: 48px; }
+@media (max-height: 769px), (min-width: 1001px) and (max-width: 1100px) {
+  :root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero { min-height: 44px; }
+}
 :root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero > .nm-big.h { line-height: 1; }
 /* the meter: its two rows share one first column, as wide as the longer label up to half the meter, so their bars start at
    the same x; the bar keeps at least 96 px (a label never squeezes it), and a longer label wraps where English cuts it */

@@ -2773,8 +2773,10 @@ if (typeof module !== "undefined") {
  * the row overlaps the title or the sentence, and whether the head runs past its own box; and since Chris's answer 6 (2026-12-24)
  * the three re-counted cards' title lines (titles: cost, efficiency and models, each its title's and its note's [top in the card's
  * title row, height] and words), where a note under its title on one tab and beside it on another shows though the card keeps its
- * box. With today (args: true) the row is taken out of the page for the reading and put back after it: the head as it was before
- * #126. */
+ * box; and since the review of that answer the cost card's figure (hero: the shown column's big figure, its words' middle in the
+ * card, which is the middle of their line box whatever their size, their font size, and its plan, the share and its words: its
+ * top and height in the card and whether it stands beside the figure). With today (args: true) the row is taken out of the page
+ * for the reading and put back after it: the head as it was before #126. */
 function subTabsRead(today) {
   var main = document.getElementById("main");
   var head = main ? main.querySelector(".nm-head") : null;
@@ -2806,6 +2808,24 @@ function subTabsRead(today) {
     };
     titles[key] = { title: part(t.querySelector(":scope > .nm-ttl")), note: part(t.querySelector(":scope > .nm-meta-t")) };
   });
+  // the cost card's figure: on a tab the window's own column (ALL's stands hidden in the same cell, .nm-cost-room), on ALL its
+  // only one; its words' middle and its plan's box in the card (null without a figure and a plan: a tab with nothing to count)
+  var hero = null;
+  var costCard = main.querySelector('.nm-grid > [data-card="cost"]');
+  var col = costCard ? costCard.querySelector(".nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room)") || costCard.querySelector(".nm-cost > .nm-cost-l") : null;
+  var fig = col ? col.querySelector(":scope > .nm-hero > .nm-big.h") : null;
+  var plan = col ? col.querySelector(":scope > .nm-hero > .nm-plan") : null;
+  if (fig && plan && fig.firstChild) {
+    var cb = costCard.getBoundingClientRect(), fb = fig.getBoundingClientRect(), pb = plan.getBoundingClientRect();
+    var range = document.createRange();
+    range.selectNodeContents(fig);
+    var rects = Array.prototype.slice.call(range.getClientRects());
+    if (rects.length) {
+      var top = Math.min.apply(null, rects.map(function (r) { return r.top; })), bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
+      hero = { mid: r1((top + bottom) / 2 - cb.top), size: parseFloat(getComputedStyle(fig).fontSize), words: fig.textContent,
+        plan: [r1(pb.top - cb.top), r1(pb.height)], beside: pb.top < fb.bottom - 1 && pb.bottom > fb.top + 1 };
+    }
+  }
   var over = function (a, b) {
     if (!a || !b) { return false; }
     var p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
@@ -2823,7 +2843,7 @@ function subTabsRead(today) {
         on: t.getAttribute("aria-selected") === "true", focused: document.activeElement === t };
     }) : [],
     overTitle: shown ? over(row, h1) : false, overSub: shown ? over(row, sub) : false, wide: head.scrollWidth > head.clientWidth + 1,
-    cards: cards, titles: titles
+    cards: cards, titles: titles, hero: hero
   };
   if (today && row) { head.insertBefore(row, next); }
   return out;

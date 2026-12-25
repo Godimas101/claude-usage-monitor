@@ -342,6 +342,9 @@
 //           ALL's, so a note that goes under its title or takes another line fails even where its card keeps its box), and
 //           in French, Spanish and Turkish the own state (an old reading past its windows, the probe moving the session's and
 //           the week's resets a day earlier: the cost card's note names this PC's own block or 7 days, subtabOwnWords).
+//           The review of answer 6 adds: in every language, look, size and state, where on ALL and on a tab the cost card's
+//           share stands beside its figure, as tall, and the figure's words are as large, the figure where ALL's stands
+//           (subtabFigure: its words' middle in the card within SUBTAB_TOLERANCE).
 //
 // #112 adds the Overview's cost card (a step of its own, not among the default steps; its languages are COST_LANGS unless
 // --langs names them):
@@ -1408,6 +1411,22 @@ function subtabLines(all, got, tag, lang, size) {
   }
 }
 
+// The review of Chris's answer 6 on #126: Gates stands a tab's share under the window's cost with no gap, on a line box of the
+// figure's own size (its sheet), which must change nothing where the share stands beside the figure: there the figure keeps
+// its line box, and stands where ALL's does (it stood 2 px higher on every tab, and what is under it 4 px, outside English
+// where the share and its words sit side by side: at 720 x 480 and from about 1280 px wide). In every language, look and
+// size, where on ALL and on the tab the plan (the share and its words) stands beside the figure, as tall on both, and the
+// figure's words are as large (else where they stand follows the words, not the tab): their middle in the card within
+// SUBTAB_TOLERANCE of ALL's.
+function subtabFigure(all, got, tag) {
+  const a = all.hero, g = got.hero;
+  if (!a || !g || !a.beside || !g.beside || Math.abs(a.plan[1] - g.plan[1]) > SUBTAB_TOLERANCE || Math.abs(a.size - g.size) > 0.5) { return; }
+  if (Math.abs(g.mid - a.mid) > SUBTAB_TOLERANCE) {
+    fail(`${tag}: the cost card's figure "${g.words}" stands ${g.mid} px into the card (its words' middle), where ALL's "${a.words}" stands ` +
+      `${a.mid} px, its share beside it on both, ${g.plan[1]} px tall (the review of Chris's answer 6: nothing moves where the share stands beside it)`);
+  }
+}
+
 /* One look in one language: every size, every tab. */
 async function subtabsLook(browser, server, lang, look) {
   const where = `subtabs/${lang}/${look}`;
@@ -1485,6 +1504,7 @@ async function subtabsLook(browser, server, lang, look) {
         const got = await page.evaluate(CHECKS.subTabsRead, false);
         judge(got, scope);
         subtabLines(all, got, `${at}/${scope}`, lang, size);              // Chris's answer 6: each note keeps its line
+        subtabFigure(all, got, `${at}/${scope}`);                         // ... and the cost card's figure, where its share is beside it
         if (lang === 'en' && scope === 'session' && sizeName(size) === '1200x780') { subtabPaceLive.set(look, await page.evaluate(CHECKS.subTabsPace)); }
         if (!got.tabs.some((t) => t.scope === scope && t.on)) { fail(`${at}/${scope}: the tab is not chosen after a click`); }
         const moved = Object.keys(all.cards).filter((c) => !sameBox(all.cards[c], got.cards[c]));
@@ -1738,6 +1758,7 @@ async function subtabsStateLook(browser, server, state, lang, look) {
         const got = await page.evaluate(CHECKS.subTabsRead, false);
         if (Math.abs(got.headH - all.headH) > 0.5) { fail(`${at}/${scope}: the head is ${got.headH} px, ${all.headH} on ALL`); }
         subtabLines(all, got, `${at}/${scope}`, lang, size);              // Chris's answer 6: each note keeps its line
+        subtabFigure(all, got, `${at}/${scope}`);                         // ... and the cost card's figure, where its share is beside it
         if (state.ownWindows) { subtabOwnWords(got, `${at}/${scope}`, lang, scope); }
         (await cardOver()).filter((o) => !allOver.some((b) => b.at === o.at && b.kind === o.kind))
           .forEach((o) => fail(`${at}/${scope}: ${o.kind} ${o.at}${o.text ? ' (' + o.text + ')' : ''}`));

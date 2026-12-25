@@ -695,8 +695,11 @@ COST_ROOM_RULES = {
               (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
               (":root:not(:lang(en)) .nm-grid > #cost", "min-height: auto;"),
               # #126, Chris's answer 6: a sub-tab's own cost column stands its share under the figure with no gap, on a line
-              # box of the figure's size, so the card keeps ALL's height (ALL's column, shown or hidden, keeps its own)
-              (":root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero", "row-gap: 0;"),
+              # box of the figure's size, so the card keeps ALL's height (ALL's column, shown or hidden, keeps its own); where
+              # the share stands beside the figure the row keeps the figure's old line box, 48 px and 44 in a short or narrow
+              # window, so nothing there moves (the review of answer 6). One selector, its two rules in the sheet's order
+              (":root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero", "row-gap: 0; min-height: 48px;"),
+              (":root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero", "min-height: 44px;"),
               (":root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero > .nm-big.h", "line-height: 1;")],
     "starbase": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
                  (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
@@ -737,13 +740,23 @@ def test_the_cost_figures_make_room_outside_english_and_english_keeps_its_rules(
     sheet is held (#69: COST_ROOM_RULES names them all, so a new sheet cannot be skipped); Gates' cost card
     keeps its content's height (from 1100 px wide its Overview is held to 690 px, and a card may be shorter than its
     content), and since Chris's answer 6 on #126 a sub-tab's own cost column there stands its share under the figure with no
-    gap; no other rule of a sheet sets them; English's own rules for the hero row, the plan block and the tiles' grid are as
-    they were."""
+    gap, keeping the figure's line box where the share stands beside it (a selector whose rules are named twice has them in
+    that order, the second in the short or narrow window's media query); no other rule of a sheet sets them; English's own
+    rules for the hero row, the plan block and the tiles' grid are as they were."""
     assert set(COST_ROOM_RULES) == set(COST_ENGLISH_RULES) == set(THEME_IDS)
     for theme_id, wanted in COST_ROOM_RULES.items():
         rules = outside_english_rules(theme_id)
-        for sel, body in wanted:
-            assert [b.strip() for s, b in rules if s == sel] == [body], (theme_id, sel)
+        for sel in dict.fromkeys(s for s, _ in wanted):
+            assert [b.strip() for s, b in rules if s == sel] == [b for s, b in wanted if s == sel], (theme_id, sel)
+        if theme_id == "gates":
+            # the sub-tab's row keeps the figure's own line box (.nm-big.h's, and the short or narrow window's), so its two
+            # min-heights are those line boxes, the second in that window's media query
+            css = re.sub(r"/\*.*?\*/", "", THEME_CSS["gates"], flags=re.S)
+            short = "@media (max-height: 769px), (min-width: 1001px) and (max-width: 1100px) {"
+            hero = ":root:not(:lang(en)) .nm-cost.is-scope > .nm-cost-l:not(.nm-cost-room) > .nm-hero"
+            assert re.search(r"^\.nm-big\.h \{ font-size: 44px; line-height: 48px; \}$", css, re.M), theme_id
+            assert re.search(re.escape(short) + r"(?:\s*[^{}]+\{[^{}]*\})*?\s*\.nm-grid \.nm-big\.h \{ font-size: 40px; line-height: 44px; \}", css), theme_id
+            assert re.search(re.escape(short) + r"\s*" + re.escape(hero) + r" \{ min-height: 44px; \}\s*\}", css), theme_id
         english = THEME_CSS[theme_id][:THEME_CSS[theme_id].index("/* Outside English (#98, owner question 1")]
         for line in COST_ENGLISH_RULES[theme_id]:
             assert re.search("^" + re.escape(line) + "$", english, re.M), (theme_id, line)

@@ -1648,6 +1648,10 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   windows, so the cost card's note names this PC's own block or 7 days (`subtabOwnWords` fails a note that does not).
   English's own-window note goes under its title at 1060 x 640 in Night City, Edgerun and Republic (the cards under it
   move) and takes two lines in Dominion; English does not change in that round, so it is a question for Chris on #126.
+  The review of answer 6 added: in every language, look, size and state, where on ALL and on a tab the cost card's share
+  stands beside its figure, as tall, and the figure's words are as large, the figure where ALL's stands (`subtabFigure`,
+  `subTabsRead()`'s `hero`: its words' middle in the card, within 1 px), which Gates' first sub-tab rule failed by 2 px at
+  720 x 480 outside English.
   Since #125 every test run through `run_page_probe` fails, naming the face, where a font did not load in its window
   (`_PAGE_PROBE` reads `document.fonts` at its end): its words would have been measured in a fallback face. The cause
   #125 found was the server's: a fresh server's listen backlog of 5 lost a page's first burst of font requests in about
@@ -2824,7 +2828,11 @@ default browser instead, and the exit code says so (below).
   answer 5, 2026-12-24; `docs/l10n`, for the native check), each on one line at 1060 x 640, so the cost card keeps ALL's
   height there; where a scoped model's cost leaves its share no room beside it (Turkish Fable's $41,02 in Gates at 1060 x
   640, which no word holds), Gates' sheet stands the share under the figure with no gap, on a line box of the figure's own
-  size, outside English (Chris's answer 6), so that card keeps ALL's height too. In English no card moves
+  size, outside English (Chris's answer 6), so that card keeps ALL's height too (and wherever a tab's share stands under its
+  figure: in French, Spanish and Turkish at 1060 x 640 on 5H and FABLE it stands 8 px higher than before; no card moves).
+  Where the share stands beside the figure, the tab's row keeps the figure's own line box (48 px, 44 in a short or narrow
+  window), so the figure stands where ALL's does (the review of answer 6: it stood 2 px higher on every tab at 720 x 480
+  and from about 1280 px wide, where the share and its words sit side by side). In English no card moves
   between tabs at 1200 x 780 or 1060 x 640 (Chris's answer 4, 2026-12-24: each card's note keeps the same line on every
   tab): the cost card's title and note and the cache and model mix cards' notes carry ALL's words for the same element
   (`data-room`, `allHeads`), which the structural sheet stands as a hidden line of no height under a note's own words (the
