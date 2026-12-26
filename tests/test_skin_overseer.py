@@ -27,6 +27,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,7 @@ from usage_monitor.render.model import (
     SURFACE_FLOATING,
     SURFACE_TOOLTIP,
     HoverPlay,
+    format_resets,
 )
 from usage_monitor.render.skins import RenderOptions, get_skin
 from usage_monitor.render.skins import overseer as overseer_skin
@@ -104,6 +106,13 @@ def words(draw: Any) -> list[str]:
     with runs() as seen:
         draw()
     return [run["text"] for run in seen]
+
+
+def clock_after(later: timedelta) -> str:
+    """The sample's moment ``later`` worded by the app's own formatter, as a row's reset and the guard's resume word it, in the
+    widget's capitals: in this machine's time zone, as the skin draws it ("6:26 PM" at UTC-4, "10:26 PM" in UTC, a weekday too
+    if the zone puts it on another day). A test that wrote the clock out would pass only in the zone it was written in (#156)."""
+    return format_resets(dump.SAMPLE_NOW + later, dump.SAMPLE_NOW).upper()
 
 
 def widget_height(rows: int, message: bool) -> int:
@@ -628,7 +637,8 @@ def test_the_guard_in_the_band_and_on_the_rows() -> None:
     lead = next(run for run in seen if run["text"] == "GUARD HOLDING")
     assert lead["color"] == rgb("alert")
     assert any(run["text"].startswith("SESSION 96% (CAP 95%).") for run in seen)
-    assert any(run["text"].startswith("RESUMES 6:26 PM (IN 2H 14M).") for run in seen)
+    resumes = f"RESUMES {clock_after(timedelta(hours=2, minutes=14))} (IN 2H 14M)."          # dump's guard_hold_session
+    assert any(run["text"].startswith(resumes) for run in seen), (resumes, [run["text"] for run in seen])
     with runs() as seen:
         card("guard_armed")
     assert any(run["text"] == "SESSION 95% · WEEKLY 90%" for run in seen)
@@ -716,13 +726,14 @@ def test_at_the_full_step_the_words_are_one_step_up_and_the_plateau_ten_percent(
     """Boy's text_dim (the reset) and text (the percent) are one colour, so both take text_bright; Pip's text_dim takes text's
     colour and its text text_bright's; text_bright (PEAK) stays. The old words of a screen that is not live are laid whole. The
     plateau's colour is 1.1 times its own."""
+    reset = f"RST {clock_after(timedelta(hours=3, minutes=27))}"                       # normal3's session row
     for variant in ("boy", "pip"):
         base = widget("normal3", variant)
         with runs() as seen:
             SKIN.hover_frames(base, SURFACE_FLOATING, 1.0, RenderOptions())
         colours = {run["text"]: run["color"] for run in seen[len(seen) // 2:]}          # the second frame's words
         assert colours["13"] == rgb("text_bright", variant) and colours["PEAK 13%"] == rgb("text_bright", variant)
-        assert colours["RST 7:39 PM"] == (rgb("text", variant) if variant == "pip" else rgb("text_bright", variant))
+        assert colours[reset] == (rgb("text", variant) if variant == "pip" else rgb("text_bright", variant)), (reset, colours)
     pal = look.palette_of(THEME, THEME.variant("pip"))
     assert look.risen(pal.screen_plateau, 1.0)[:3] == tuple(min(255, math.floor(v * 1.1 + 0.5)) for v in pal.screen_plateau[:3])
     assert look.fade_of(True, 0.0) == look.FADE and look.fade_of(True, 1.0) == 1.0 and look.fade_of(False, 0.5) == 1.0
