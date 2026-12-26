@@ -10678,7 +10678,9 @@ def test_overseers_header_parts_are_written_only_in_its_look() -> None:
 def test_overseers_marks_are_the_designs() -> None:
     """#80: the trefoil (critical and nothing else) and the thumb (every limit normal) are the design's own shapes (marks.py),
     drawn as masks in the look's colours; the trefoil stands only on a critical limit card's plate, never on a gauge's face
-    (Chris, 2026-12-23, #131), and the thumb only beside LIVE with every limit normal (DESIGN_NOTES 3.6, 7)."""
+    (Chris, 2026-12-23, #131), and the thumb only beside LIVE with every limit normal (DESIGN_NOTES 3.6, 7). The trefoil's
+    one other use is a mark of the dashboard's tab row and carries no reading: one at each of its ends (Chris, 2026-12-23,
+    #138)."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("overseer_marks", OVERSEER_DESIGN / "marks.py")
     marks = importlib.util.module_from_spec(spec)
@@ -10686,7 +10688,7 @@ def test_overseers_marks_are_the_designs() -> None:
     css = THEME_CSS["overseer"]
     assert marks.svg_path(marks.trefoil_polys(12, 12, 11.5)) in css and marks.svg_path(marks.thumb_polys(0, 0, 24)) in css
     uses = {mark: [selectors for selectors, body in sheet_rules(css) if f"var(--ov-{mark})" in body] for mark in ("trefoil", "thumb")}
-    assert uses["trefoil"] == [[".nm-card.is-crit .nm-sev::before"]], uses["trefoil"]     # the plate is its one use in the sheet
+    assert uses["trefoil"] == [[".nm-menu::before", ".nm-menu::after"], [".nm-card.is-crit .nm-sev::before"]], uses["trefoil"]   # #138
     assert uses["thumb"] and all('[data-plate="none"]' in selector for selectors in uses["thumb"] for selector in selectors), uses
 
 
@@ -10947,6 +10949,40 @@ def test_overseers_gauges_bear_no_mark_and_the_plate_keeps_its_trefoil() -> None
         assert (sheet.value(plate, "content", "::before"), mark.get("width"), mark.get("height")) == ('""', "10px", "10px"), held
         assert sheet.value(plate, "background", "::before") == "INK", held
         assert mark.get("mask") == mark.get("-webkit-mask") == "var(--ov-trefoil) center / contain no-repeat", held
+
+
+def test_overseers_tab_row_ends_in_two_trefoils_where_its_squares_stood() -> None:
+    """#138 (Chris, 2026-12-23, his answer to the name and IP check, #84): the dashboard's tab row ends in a small trefoil at
+    each end, where a 14 px square outlined in the row's --border stood. It is the CRITICAL plate's own drawing (its mask,
+    --ov-trefoil, as the plate writes it), 14 x 14 and filled in --border, in every colour; what places it is the square's (its
+    box, flex none, centred on the row) and it has no border, so nothing else in the row moves. Under a contrast theme it is
+    drawn in the system's text colour, as the square's outline was, and in a window 800 px wide or less neither shows, as
+    before. The sub-tabs (#126) draw no mark, and the plate keeps its own."""
+    plate = held_title("overseer", "en", False) + [css_node("span.nm-sev")]
+    for variant in OVERSEER_THEME.variants:
+        tokens = themes.css_variables(OVERSEER_THEME, variant)
+        menu = [css_node("html", data_theme="overseer", data_variant=variant.id), css_node("body"), css_node("div#screen.nm-screen"),
+                css_node("div.nm-content"), css_node("div.nm-app"), css_node("nav.nm-nav"), css_node("ol#menu.nm-menu")]
+        subtab = menu[:4] + [css_node("main#main.nm-main"), css_node("div.nm-head"), css_node("div.nm-subtabs"),
+                             css_node("button.on", role="tab")]
+        sheet = ov_sheet(root_vars=tokens)
+        trefoil = sheet.declared(plate, len(plate) - 1, "::before")["mask"]
+        assert trefoil == "var(--ov-trefoil) center / contain no-repeat"
+        for pseudo in ("::before", "::after"):
+            end = sheet.declared(menu, len(menu) - 1, pseudo)
+            assert sheet.value(menu, "content", pseudo) == '""', (variant.id, pseudo)
+            assert [end.get(prop) for prop in ("width", "height", "flex", "align-self")] == ["14px", "14px", "none", "center"], variant.id
+            assert end.get("mask") == end.get("-webkit-mask") == trefoil, (variant.id, pseudo)
+            assert sheet.value(menu, "background", pseudo) == tokens["--border"], (variant.id, pseudo)
+            assert not [prop for prop in end if prop.startswith("border")], (variant.id, pseudo, end)
+            assert sheet.value(menu, "display", pseudo) is None, (variant.id, pseudo)
+            for width, height in ((800, 600), (704, 441)):
+                assert ov_sheet(width, height, root_vars=tokens).value(menu, "display", pseudo) == "none", (variant.id, width)
+            contrast = css_cascade.Sheet(THEME_CSS["overseer"], tokens, 1200, 760, {"forced-colors": "active"})
+            assert contrast.value(menu, "background", pseudo) == "CanvasText", (variant.id, pseudo)
+            assert contrast.value(menu, "forced-color-adjust", pseudo) == "none", (variant.id, pseudo)
+            for row in (subtab, subtab[:-1]):
+                assert "--ov-trefoil" not in str(sheet.declared(row, len(row) - 1, pseudo)), (variant.id, pseudo)
 
 
 OV_STATUS_WORDS = {"live": "LIVE", "paused": "PAUSED", "stale": "STALE", "offline": "NO LINK", "rate_limited": "WAIT",

@@ -159,7 +159,8 @@ The numbers of the widget, the hover card and the strip stay in `text`: small wo
 
 **The trefoil means critical and nothing else, on every screen** (Chris, 2026-12-18). It stands on a critical or a cap plate and
 nowhere else: never in warning, never on a gauge's face (the faint one there came off on 2026-12-23, 14.8), never on the tray.
-`check.py` holds every widget, hover card, strip and Overview to it.
+`check.py` holds every widget, hover card, strip and Overview to it. The trefoil's one other use carries no reading: a small one
+at each end of the dashboard's tab row, in the row's `border`, where a square stood (Chris, 2026-12-23, #138; 12, 14.9).
 
 ### 3.7 The link
 
@@ -406,7 +407,8 @@ reading's plate (3.7).
 
 - **The trefoil** is the guide's: a disc of 0.2 R and three 60° blades from 0.5 R to R, centred at 180°, 60° and −60° (one blade points
   down). It marks critical and nothing else: 10 px on a critical or a cap plate, in `plate_ink`, and nowhere else (no faint one on a
-  gauge's face since 2026-12-23, 14.8). It is not on the tray.
+  gauge's face since 2026-12-23, 14.8). It is not on the tray. The same drawing, 14 px in `border`, ends the dashboard's tab row at
+  each end, a mark of the row and not of a reading (#138, 12).
 - **The thumb** was redrawn after the review (Chris, 2026-12-18: the first one was not clear). Two straight-edged parts: a cuff 4.5 x 10.5
   units, a gap of 1.5, and a fist 15 x 12 whose thumb rises 9 units above the knuckles, 7.5 units wide at its root and 5.25 at its top,
   leaning 3 units to the right. Corners are cut by 1.5 units; there are no finger lines (filled pixel by pixel at 16 px, the first
@@ -677,6 +679,10 @@ square of whole px (64 px is the 32 px icon laid twice as large, to the pixel).
 - **The header:** USAGE (Azeret 24, .14) over CLAUDE USAGE MONITOR (Plex 11, .14, `print_dim`); three gauge screens with 5H, 7D, FABLE 7D
   printed under them; LINK, the lamp and the LINK screen (the word and the thumb); DATA AGE and its screen; REFRESH, a key.
 - **The main screen** holds the nav (seven pages, numbered, the open one bracketed, 36 px items over a 1 px `border` rule) and the page.
+  The row ends in a small trefoil at each end, the plate's drawing (7) 14 x 14 in `border`, centred on the row 16 px in from its sides
+  (Chris, 2026-12-23, #138: they took the place of 14 px squares outlined in `border`, at the same size and place, so nothing else in
+  the row moved; the sub-tabs, #126, draw none). Under Windows' contrast themes they are drawn in the system's text colour, as the
+  squares' outline was; in a window 800 px wide or less neither shows, as before.
 - **The footer:** DATA HEALTH printed, four cells (LINK, UPDATED, SOURCES, UNPRICED), then the knob, ACCENT and the five keys.
 - **Overview:** the guide's eight cards, 10 px apart, in three columns. The limit card's severity word is a plate at the top of its chips (it
   needs a place in the app's markup).
@@ -930,8 +936,16 @@ The opening's three rounds of frames (#81, #84), as built:
 | 1 | The faint trefoil on the face of a critical gauge, which the name and IP check (#84) singled out | take it off (2026-12-23): the needle stands in the critical arc, the plates carry the trefoil and the lamp lights in `alert` | gone from the widget's PEAK gauge and the dashboard's three gauges in the app (#131); the CRITICAL and CAP plates keep theirs (3.6, 7) |
 | 2 | These figures, which still drew it | the kit follows the app (2026-12-24) | `kit.py`'s gauge lays no trefoil and `overseer.css` has no rule for one; `check.py` finds every trefoil on a plate, one per critical card on the Overview; the figures built again (3.6, 7, 12) |
 
+### 14.9 Chris's answer on the tab row's ends, 2026-12-23
+
+| # | The question | Answer | What changed |
+|---|---|---|---|
+| 1 | The small square at each end of the dashboard's tab row, which the name and IP check (#84) asked about with a picture of both: keep or drop | swap them for small radiation symbols | each end is the plate's trefoil, 14 px in `border`, where the square stood (#138; 3.6, 7, 12); `tests/test_webui.py` holds the two in every colour and under a contrast theme |
+
 ## 15. Left open
 
+- **The kit's figures** (`frame/dashboard/demo.css`, `.d-nav .ico`) still end the tab row in squares; the app draws the trefoils (#138,
+  14.9). `check.py` reads the figures, so it still finds the trefoil on the plates alone.
 - **For Chris to look at:** the thumb in the middle of its cell's empty room (7; 14.4, answer 1), and the header's LINK screen, which
   moved by the same rule though he named only the widget (14, item 21).
 - **Approved by Chris on 2026-12-18:** the pause icon that replaces the bolt while paused (11), every lamp in its reading's plate

@@ -835,7 +835,12 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-nav { flex: none; display: block; }
 .nm-menu { list-style: none; display: flex; justify-content: space-between; align-items: stretch; height: 37px; padding: 0 16px;
   border-bottom: 1px solid var(--border); }
-.nm-menu::before, .nm-menu::after { content: ""; align-self: center; flex: none; width: 14px; height: 14px; border: 1px solid var(--border); }
+/* the row's two ends: a small trefoil each, the plate's own drawing (--ov-trefoil, marks.py) at 14 px in the row's --border, where
+   a 14 px square outlined in it stood, so nothing else in the row moves (#138, Chris 2026-12-23: a mark of the row, not of a
+   reading). Under a contrast theme each is drawn in the system's text colour, as the squares' outline was; below 800 px neither */
+.nm-menu::before, .nm-menu::after { content: ""; align-self: center; flex: none; width: 14px; height: 14px; background: var(--border);
+  -webkit-mask: var(--ov-trefoil) center / contain no-repeat; mask: var(--ov-trefoil) center / contain no-repeat; }
+@media (forced-colors: active) { .nm-menu::before, .nm-menu::after { forced-color-adjust: none; background: CanvasText; } }
 .nm-menu li { display: flex; }
 .nm-menu a { position: relative; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; text-decoration: none;
   font: 600 12px/1 var(--ov-txt); letter-spacing: .08em; color: var(--text); text-transform: uppercase; white-space: nowrap; }
