@@ -1486,14 +1486,30 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* the usage guard (2.8, 4.2): armed, GUARD on a deep red plate in the age's place, 8 px right of the link, while the link is
    live or paused; when it is down the age matters more, so the age stays and the plate is left out. Holding, HOLD and the
    time on a hot red plate in place of the age, red even when the link is down; on a live link the lamp stands alone, without
-   its word. A 15 px plate, its words centred */
+   its word. A 15 px plate, its words centred. #154 (Chris's choice B, 2026-12-26): from 801 to
+   1000 px, where the nav is a row and its health box is hidden, the age keeps its own place before Refresh, armed or holding,
+   and the plate stands after the link (below) */
 :root[data-variant="empire"] #guard-mark { flex: none; height: 15px; margin-left: -8px; padding: 0 8px; background: var(--sb-track); color: var(--sb-text);
   font: var(--sb-fx) 800 10px/17px var(--sb-f-text); letter-spacing: .06em; white-space: nowrap;
   clip-path: polygon(4.33px 0, calc(100% - 4.33px) 0, 100% 50%, calc(100% - 4.33px) 100%, 4.33px 100%, 0 50%); }
-:root[data-variant="empire"] #screen[data-guard="armed"] #uplink:is([data-status="live"], [data-status="paused"]) ~ #data-age { display: none; }
 :root[data-variant="empire"] #screen[data-guard="armed"] #uplink:not([data-status="live"], [data-status="paused"]) ~ #guard-mark { display: none; }
-:root[data-variant="empire"] #screen[data-guard="holding"] #data-age { display: none; }
 :root[data-variant="empire"] #screen[data-guard="holding"] #guard-mark { background: var(--sb-alert); color: var(--sb-ink); }
+/* #154: the plate takes the age's place only from 1001 px, where the health box's UPDATED row shows the age. From 801 to 1000 px
+   the age stays where it stands with no guard, on black before Refresh, and the plate keeps its place 8 px right of the link (the
+   reading order stays link, age, plate). While the guard holds, up to 839 px, the name's letters close up (.18 em to .08 em, as
+   outside English under 801 px: #152's first step), so the longest link words (NO ACCESS, READING) leave the age its room.
+   Below 801 px the shared rule hides the age, and outside English it gives way first below 1101 px */
+@media (min-width: 1001px) {
+  :root[data-variant="empire"] #screen[data-guard="armed"] #uplink:is([data-status="live"], [data-status="paused"]) ~ #data-age,
+  :root[data-variant="empire"] #screen[data-guard="holding"] #data-age { display: none; }
+}
+@media (min-width: 801px) and (max-width: 1000px) {
+  :root[data-variant="empire"] #screen[data-guard="armed"] #uplink:is([data-status="live"], [data-status="paused"]) ~ :is(#data-age, #refresh),
+  :root[data-variant="empire"] #screen[data-guard="holding"] :is(#data-age, #refresh) { order: 1; }
+}
+@media (min-width: 801px) and (max-width: 839px) {
+  :root[data-variant="empire"] #screen[data-guard="holding"] .nm-brand { letter-spacing: .08em; }
+}
 :root[data-variant="empire"] #screen[data-guard="holding"] #uplink[data-status="live"]:not(.is-down) #uplink-text { display: none; }
 
 /* a plate is a flat-top hexagon stretched sideways, its corner (--sb-e-c, set where it is drawn) .2887 of its height.
@@ -3587,6 +3603,11 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 @media (max-width: 800px) {
   :root:not(:lang(en)) :is([data-variant="empire"] .nm-brand) { letter-spacing: .08em; }
   :root:not(:lang(en)) :is([data-variant="empire"] .nm-brand)::before { padding-right: 30px; letter-spacing: .16em; }
+}
+/* #154: the hold's closer letters from 801 to 839 px are English's, whose age keeps its place there; outside English the age
+   gives way first below 1101 px, so the name keeps its tracking */
+@media (min-width: 801px) and (max-width: 839px) {
+  :root:not(:lang(en)) :is([data-variant="empire"] #screen[data-guard="holding"] .nm-brand) { letter-spacing: .18em; }
 }
 /* the cost card's daily chart: a longer language's title and top amount take two lines over it, so its bars are 22 px shorter
    than English's (166 px, 158 in the default window) and the card is no taller than its left column makes it */

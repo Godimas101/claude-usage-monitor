@@ -103,7 +103,8 @@
 //           most two lines inside the bar, and the bar still holds its row. #140: in Starbase's looks, whose header marks the
 //           usage guard, every link word again with the guard armed (headerGuards: the probe answers the state so); in
 //           Dominion, whose name's wings give way to them then (Chris's call 3, A), the words take one line, two only in the
-//           test language.
+//           test language. #154: in Empire again with the guard holding (HOLD 2H 14M), its age keeping its place beside the
+//           plate from 801 px; what that pass found below 801 px that was there before it is HEADER_KNOWN (notes).
 //   tabs    #155: every page of the sidebar opened in turn in each language and look, so that its own tab is the open one, at
 //           each size: the page's tab is the open one (a.on), and no tab's words, nor what its look draws beside them (its words'
 //           element, where Dominion's open tab holds its wings), reach past the tab's content box (navTabs(), TAB_TOLERANCE).
@@ -3320,9 +3321,7 @@ const AGE_GAPS = [
   { looks: ['night_city', 'edgerun'], langs: 'not-en', below: 801 },     // outside English it goes under 801 px
   { looks: STARBASE_LOOKS, langs: 'all', below: 801 },                   // #73: Starbase's four as Nostromo, under 801 px
   { looks: STARBASE_LOOKS, langs: 'not-en', below: 1001 },               // and outside English under 1001 px
-  // #140, found by the header step's armed pass: while the guard is armed on a live or paused link, Empire's GUARD plate
-  // stands in the data age's place (its sheet, 2.8 and 4.2, since #66), so in English too it cannot be read under 1001 px
-  { looks: ['starbase-empire'], langs: 'all', below: 1001, guard: 'armed', codes: ['live', 'paused'] },
+  // #154: Empire's age no longer gives way to its GUARD plate, nor to the hold's, from 801 to 1000 px (Chris's choice B)
 ];
 const ageGap = (look, lang, width, guard = 'off', code = '') => AGE_GAPS.some((g) => g.looks.includes(look) &&
   (g.langs === 'all' || lang !== 'en') && width < g.below && (!g.guard || g.guard === guard) && (!g.codes || g.codes.includes(code)));
@@ -3333,12 +3332,39 @@ const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', p
 
 // #140: the usage guard's states the header step shows each link word in: off, as the dev server answers (its guard is off),
 // and armed, the probe answering the page's state with the guard armed. Only Starbase's looks mark the guard in the header
-// (app.js, renderGuardMark: #screen's data-guard and the guard's plate), so only they take both.
-const headerGuards = (look) => (STARBASE_LOOKS.includes(look) ? ['off', 'armed'] : ['off']);
+// (app.js, renderGuardMark: #screen's data-guard and the guard's plate), so only they take both. #154: Empire, whose age keeps
+// its place beside the hold's plate from 801 to 1000 px, also holding, its resume time HOLD_FOR ahead of the page's clock
+// (HOLD 2H 14M). (A holding pass in Federation, Republic and Dominion finds cuts and overflows that were there before #154,
+// with their longer words, below 801 px: a question for Chris, not run here.)
+const headerGuards = (look) => (look === 'starbase-empire' ? ['off', 'armed', 'holding'] : STARBASE_LOOKS.includes(look) ? ['off', 'armed'] : ['off']);
+const HOLD_FOR = (2 * 60 + 14) * 60000;
+// #154: what the holding pass found in Empire that was so before it (at c385b33), below 801 px, where the age is not in its bar:
+// a question for Chris. A judgment (what: cut, lines) in a language, link word (codes; a doubled word's pass is its own:
+// long) and window below the width passes as a note (headerKnown), and must be seen, or the step fails (judgeHeaderKnown)
+const HEADER_KNOWN = [
+  { looks: ['starbase-empire'], langs: ['en'], guard: 'holding', codes: ['no_credentials'], below: 801, what: 'cut',
+    why: "Empire's name is cut by up to 11 px: NO ACCESS, the hold's plate and Refresh leave it 356 px of its 367 at 704 px" },
+  { looks: ['starbase-empire'], langs: ['pseudo'], guard: 'holding', codes: ['offline', 'no_credentials', 'lost'], below: 801, what: 'lines',
+    why: "the test language's link words take three lines beside the hold's plate at 704 px" },
+  { looks: ['starbase-empire'], langs: ['pseudo', 'fr', 'es', 'tr'], guard: 'holding', codes: ['long'], below: 801, what: 'lines',
+    why: "the doubled link words take three or four lines beside the hold's plate at 704 px" },
+];
+const headerKnown = (look, lang, guard, code, width, what) => HEADER_KNOWN.find((k) => k.looks.includes(look) && k.langs.includes(lang) &&
+  k.guard === guard && k.codes.includes(code) && width < k.below && k.what === what);
+
+/* #154: each HEADER_KNOWN entry the run could see (its look and one of its languages run) was seen; one no longer seen goes */
+function judgeHeaderKnown() {
+  HEADER_KNOWN.forEach((k, i) => {
+    const ran = k.looks.some((look) => LOOKS.includes(look)) && k.langs.some((lang) => LANGS.includes(lang));
+    if (ran && !(result.headerKnown || []).some((x) => x.known === i)) { fail(`header: HEADER_KNOWN's entry ${i} was not seen (${k.why}): take it out`); }
+  });
+}
 
 /* One reading of the header's row (page_checks.js's header()): the bar inside the window, Refresh inside it, nothing cut in
- * the bar, the brand's words clear of the right-hand group and the link's words on at most lines lines inside the bar. */
-function judgeHeaderRow(at, h, lines = 2) {
+ * the bar, the brand's words clear of the right-hand group and the link's words on at most lines lines inside the bar. Each
+ * problem has a name (sw, refresh, cut, overlap, lines) for known(what, why), which is true for one HEADER_KNOWN holds (#154). */
+function judgeHeaderRow(at, h, lines = 2, known = () => false) {
+  const problem = (what, why) => { if (!known(what, why)) { fail(`${at}: ${why}`); } };
   // #150: Overseer's drawn metal (OVERSEER_DRAWN), as the widths step judges it since #145. The bar runs past the window
   // by its metal alone when every one of its elements' boxes and words stays inside it (parts) and it runs past by no
   // more than the furthest metal drawn by it or in it reaches (metal: the mud on its ledge, drawn out to the window's edges);
@@ -3348,12 +3374,12 @@ function judgeHeaderRow(at, h, lines = 2) {
     if (h.metal !== null && h.parts !== null && h.parts <= 0.5 && h.sw - h.cw <= Math.max(0, h.metal) + 1) {
       result.headerDrawn['.nm-bar'] = (result.headerDrawn['.nm-bar'] || 0) + 1;
     } else {
-      fail(`${at}: the bar runs ${h.sw - h.cw} px past the window ("${h.link}")` +
+      problem('sw', `the bar runs ${h.sw - h.cw} px past the window ("${h.link}")` +
         (h.metal !== null ? ` (its parts ${h.parts} px past it, its drawn metal ${h.metal} px)` : ''));
     }
   }
-  if (h.refresh !== null && h.refresh > h.vw + 0.5) { fail(`${at}: Refresh ends at ${h.refresh}, past the window's ${h.vw} ("${h.link}")`); }
-  if (h.cut.length) { fail(`${at}: cut in the bar: ${h.cut.join(', ')}`); }
+  if (h.refresh !== null && h.refresh > h.vw + 0.5) { problem('refresh', `Refresh ends at ${h.refresh}, past the window's ${h.vw} ("${h.link}")`); }
+  if (h.cut.length) { problem('cut', `cut in the bar: ${h.cut.join(', ')}`); }
   for (const item of h.drawn || []) {
     // its words and its parts' boxes held together (a gauge has no words, only its dial), as the widths step holds words
     const inside = [item.words, item.parts].filter((v) => v !== null && v !== undefined);
@@ -3362,11 +3388,11 @@ function judgeHeaderRow(at, h, lines = 2) {
       continue;
     }
     const d = OVERSEER_DRAWN.find((x) => x.sel === item.drawn);
-    fail(`${at}: cut in the bar: ${item.at} ${item.sw}>${item.cw} (its drawn metal reaches ${d ? d.reach : '?'} px; its words ${item.words} px ` +
+    problem('cut', `cut in the bar: ${item.at} ${item.sw}>${item.cw} (its drawn metal reaches ${d ? d.reach : '?'} px; its words ${item.words} px ` +
       `and its parts ${item.parts} px past its box)`);
   }
-  if (h.overlap !== null && h.overlap > 0.5) { fail(`${at}: the brand's words run ${h.overlap} px into the bar's right-hand group`); }
-  if (h.lines > lines || !h.inBar) { fail(`${at}: the link's words take ${h.lines} lines${h.inBar ? '' : ', past the bar'} ("${h.link}")`); }
+  if (h.overlap !== null && h.overlap > 0.5) { problem('overlap', `the brand's words run ${h.overlap} px into the bar's right-hand group`); }
+  if (h.lines > lines || !h.inBar) { problem('lines', `the link's words take ${h.lines} lines${h.inBar ? '' : ', past the bar'} ("${h.link}")`); }
 }
 
 async function headerLook(browser, server, lang, look) {
@@ -3378,14 +3404,18 @@ async function headerLook(browser, server, lang, look) {
 async function headerView(browser, server, lang, look, guard, code) {
   const flags = {};
   const armed = guard === 'armed';
+  const guarded = guard !== 'off';
   const routes = async (page) => {
     await page.route('**/api/state*', async (r) => {
       try {
         if (flags.lost) { return await r.abort(); }
         const res = await r.fetch();
-        if (res.status() !== 200 || ((code === 'live' || code === 'lost') && !armed)) { return await r.fulfill({ response: res }); }
+        if (res.status() !== 200 || ((code === 'live' || code === 'lost') && !guarded)) { return await r.fulfill({ response: res }); }
         const body = await res.json();
-        if (armed) { body.state.guard = Object.assign({}, body.state.guard || {}, { state: 'armed' }); }
+        if (guarded) {
+          body.state.guard = Object.assign({}, body.state.guard || {}, { state: guard },
+            guard === 'holding' ? { resume_at: new Date(Date.parse(MOMENT) + HOLD_FOR).toISOString() } : {});
+        }
         if (code !== 'live' && code !== 'lost') {
           body.state.status = code;
           body.state.status_detail = LINK_DETAIL[code] || '';
@@ -3397,24 +3427,29 @@ async function headerView(browser, server, lang, look, guard, code) {
     });
   };
   const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIZES[0], routes });
-  const where = `header/${lang}/${look}/${armed ? 'armed/' : ''}${code}`;
+  const where = `header/${lang}/${look}/${guarded ? guard + '/' : ''}${code}`;
   try {
     if (code === 'lost') { await ROUTES['link-lost'].then(page, flags); }
-    if (armed && !(await page.evaluate(() => !!document.querySelector('#screen[data-guard="armed"]')))) {
-      fail(`${where}: the guard did not arm (#screen has no data-guard="armed")`);
+    if (guarded && !(await page.evaluate((g) => !!document.querySelector(`#screen[data-guard="${g}"]`), guard))) {
+      fail(`${where}: the guard is not ${guard} (#screen has no data-guard="${guard}")`);
     }
     const seen = [];
     // the link's words on two lines at most; #140 (Chris's call 3, A): with the guard armed in Dominion, where the name's wings
     // give way to them, on one, two only for the test language's longest words (the doubled words below keep two)
     const most = armed && look === 'starbase-dominion' && lang !== 'pseudo' ? 1 : 2;
-    const judgeHeader = (at, h, lines = 2) => judgeHeaderRow(at, h, lines);
+    // #154: what HEADER_KNOWN names for this view passes as a note
+    const judgeHeader = (at, h, lines = 2, width = 0, word = code) => judgeHeaderRow(at, h, lines, (what, why) => {
+      const known = headerKnown(look, lang, guard, word, width, what);
+      if (known) { (result.headerKnown = result.headerKnown || []).push({ at, why, known: HEADER_KNOWN.indexOf(known) }); }
+      return !!known;
+    });
     for (const width of HEADER_WIDTHS) {
       await page.setViewportSize({ width, height: 601 });
       await page.waitForTimeout(120);
       const h = await page.evaluate(CHECKS.header, HEADER_LISTS);
       seen.push([width, h.sw, h.refresh, h.ageShown, h.healthShown]);
       const at = `${where}/${width}`;
-      judgeHeader(at, h, most);
+      judgeHeader(at, h, most, width);
       // the data age readable somewhere: in the header, or in the health box's UPDATED row
       if (!h.ageShown && !h.healthShown) {
         if (ageGap(look, lang, width, guard, code)) { result.ageGaps.push(at); } else { fail(`${at}: the data age is in neither the header nor the health box`); }
@@ -3436,7 +3471,7 @@ async function headerView(browser, server, lang, look, guard, code) {
           el.textContent = kept;
           return got;
         }, HEADER_LISTS);
-        judgeHeader(`${where}/long words/${width}`, h);
+        judgeHeader(`${where}/long words/${width}`, h, 2, width, 'long');
       }
     }
   } catch (e) {
@@ -5938,6 +5973,8 @@ const result = { out: OUT, widths: {}, header: {}, tabs: {}, clip: {}, caps: {},
       `(${Object.entries(byLook).map(([look, n]) => `${look} ${n}`).join(', ')})`);
   }
   if (result.ageGaps.length) { console.log('data age gaps (AGE_GAPS, recorded):', result.ageGaps.length); }
+  if (result.headerKnown) { console.log('header, known since #154 (HEADER_KNOWN, a question for Chris):', result.headerKnown.length); }
+  if (STEPS.includes('header') && PAGES.includes('overview')) { judgeHeaderKnown(); }                    // #154
   notes.forEach((n) => console.log('NOTE', n));
   result.seconds = Math.round((Date.now() - t0) / 1000);
   fs.writeFileSync(path.join(OUT, 'page_probe.json'), JSON.stringify(result, null, 1));

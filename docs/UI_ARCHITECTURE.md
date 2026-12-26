@@ -1545,18 +1545,20 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   overflow the record names for a view must be measured there (#98's third review: a record entry the page, or the
   measure, no longer shows fails), and before the step `measure()` is checked on a page of its own (`measureSelfCheck`:
   an ellipsis cut by a third of a px is one item, its `by` under 1 px). The header step also fails where the
-  data age is in neither the header nor the health box but the gaps `AGE_GAPS` records, and outside English it writes the
-  link's words twice as long: they wrap to at most two lines inside the bar. In Overseer (#150) the header step reads the
-  look's drawn metal as the widths step does (`OVERSEER_DRAWN`, with the header's own: the mud on the bar's ledge drawn out
-  to the window's edges, 19 px past the bar, the bare header's marks, the gauges' collars): the bar passes running past its
-  box when all its parts and words stay inside it and it runs no further than that metal (`header()`'s `parts` and
-  `metal`), and a part wider than its box by its metal passes with its words and its parts in its flow inside it. The clip
-  step reads Overseer's cards against the frame they draw (`CLIP_FRAMED`): the inner box clips nothing, so a card cuts its
-  content off past the frame, or past its inner box by more than the glyph boxes of the figures inside it, and the cost
-  card's figures keep 4 px from the frame (measured: the figures' glyph boxes run 2 px past the inner box, their ink stays
-  inside it, and the frame is 9 px below). The tabs step (#155) opens each page of the sidebar in turn, in every
-  language, look and size, and fails a tab's words, or what its look draws beside them (Dominion's open tab's wings),
-  past the tab's content box (`navTabs()`). The rooms step (English, the default window;
+  data age is in neither the header nor the health box but the gaps `AGE_GAPS` records (in Starbase's looks also with the
+  guard armed, #140, and in Empire holding, #154; what the holding pass found below 801 px that was there before it is
+  `HEADER_KNOWN`, a question for Chris), and outside English it writes the link's words twice as long: they wrap to at
+  most two lines inside the bar. In Overseer (#150) the header step reads the look's drawn metal as the widths step does
+  (`OVERSEER_DRAWN`, with the header's own: the mud on the bar's ledge drawn out to the window's edges, 19 px past the
+  bar, the bare header's marks, the gauges' collars): the bar passes running past its box when all its parts and words
+  stay inside it and it runs no further than that metal (`header()`'s `parts` and `metal`), and a part wider than its box
+  by its metal passes with its words and its parts in its flow inside it. The clip step reads Overseer's cards against the
+  frame they draw (`CLIP_FRAMED`): the inner box clips nothing, so a card cuts its content off past the frame, or past its
+  inner box by more than the glyph boxes of the figures inside it, and the cost card's figures keep 4 px from the frame
+  (measured: the figures' glyph boxes run 2 px past the inner box, their ink stays inside it, and the frame is 9 px
+  below). The tabs step (#155) opens each page of the sidebar in turn, in every language, look and size, and fails a tab's
+  words, or what its look draws beside them (Dominion's open tab's wings), past the tab's content box (`navTabs()`). The
+  rooms step (English, the default window;
   Cost's windows table and the tool mix's label column at the narrowest, #99) measures each constrained text's room
   (`rooms()`; the nav tabs as a page in another language lays them out, where Dominion's open tab's wings give way, #155)
   and holds each key `ROOM_KEYS` names to its note. What it reads from the page is
