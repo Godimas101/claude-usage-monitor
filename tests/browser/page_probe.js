@@ -98,8 +98,11 @@
 //           English the data age gives way first). Where the header hides the data age and the sidebar's health box (its
 //           UPDATED row) is hidden too, the age cannot be read at all: AGE_GAPS names where that is so today (a gap found
 //           elsewhere fails). Outside English the link's words are then written twice as long as the longest: they wrap to at
-//           most two lines inside the bar, and the bar still holds its row.
-//   clip    tests/test_server.py's clip test (test_overview_cards_never_clip_their_content_in_the_real_web_view) at its four
+//           most two lines inside the bar, and the bar still holds its row. #140: in Starbase's looks, whose header marks the
+//           usage guard, every link word again with the guard armed (headerGuards: the probe answers the state so); in
+//           Dominion, whose name's wings give way to them then (Chris's call 3, A), the words take one line, two only in the
+//           test language.
+//   clip   tests/test_server.py's clip test (test_overview_cards_never_clip_their_content_in_the_real_web_view) at its four
 //           sizes, in every language the run is given (#104's a0; the window test runs English and the pseudo-locale): no
 //           Overview card cuts its content off, the cost tiles' numerals keep 4 px off the card's edge, and the plan block's
 //           two lines are the catalog's, the price as the page's formats write it ("$100" in English, "100 $" in fr-FR).
@@ -3291,73 +3294,92 @@ const LINK_STATES = ['live', 'loading', 'stale', 'offline', 'rate_limited', 'no_
 const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', paused: 'Paused', loading: 'Loading usage',
   stale: 'The sign-in has expired. Claude Code renews it when you use it.' };
 
+// #140: the usage guard's states the header step shows each link word in: off, as the dev server answers (its guard is off),
+// and armed, the probe answering the page's state with the guard armed. Only Starbase's looks mark the guard in the header
+// (app.js, renderGuardMark: #screen's data-guard and the guard's plate), so only they take both.
+const headerGuards = (look) => (STARBASE_LOOKS.includes(look) ? ['off', 'armed'] : ['off']);
+
 async function headerLook(browser, server, lang, look) {
-  for (const code of LINK_STATES) {
-    const flags = {};
-    const routes = async (page) => {
-      await page.route('**/api/state*', async (r) => {
-        try {
-          if (flags.lost) { return await r.abort(); }
-          const res = await r.fetch();
-          if (res.status() !== 200 || code === 'live' || code === 'lost') { return await r.fulfill({ response: res }); }
-          const body = await res.json();
+  for (const guard of headerGuards(look)) {
+    for (const code of LINK_STATES) { await headerView(browser, server, lang, look, guard, code); }
+  }
+}
+
+async function headerView(browser, server, lang, look, guard, code) {
+  const flags = {};
+  const armed = guard === 'armed';
+  const routes = async (page) => {
+    await page.route('**/api/state*', async (r) => {
+      try {
+        if (flags.lost) { return await r.abort(); }
+        const res = await r.fetch();
+        if (res.status() !== 200 || ((code === 'live' || code === 'lost') && !armed)) { return await r.fulfill({ response: res }); }
+        const body = await res.json();
+        if (armed) { body.state.guard = Object.assign({}, body.state.guard || {}, { state: 'armed' }); }
+        if (code !== 'live' && code !== 'lost') {
           body.state.status = code;
           body.state.status_detail = LINK_DETAIL[code] || '';
-          return await r.fulfill({ response: res, body: JSON.stringify(body), headers: Object.assign({}, res.headers(), { etag: '' }) });
-        } catch (e) {
-          return undefined;                         // the page closed while the answer was on its way
         }
-      });
+        return await r.fulfill({ response: res, body: JSON.stringify(body), headers: Object.assign({}, res.headers(), { etag: '' }) });
+      } catch (e) {
+        return undefined;                         // the page closed while the answer was on its way
+      }
+    });
+  };
+  const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIZES[0], routes });
+  const where = `header/${lang}/${look}/${armed ? 'armed/' : ''}${code}`;
+  try {
+    if (code === 'lost') { await ROUTES['link-lost'].then(page, flags); }
+    if (armed && !(await page.evaluate(() => !!document.querySelector('#screen[data-guard="armed"]')))) {
+      fail(`${where}: the guard did not arm (#screen has no data-guard="armed")`);
+    }
+    const seen = [];
+    // the link's words on two lines at most; #140 (Chris's call 3, A): with the guard armed in Dominion, where the name's wings
+    // give way to them, on one, two only for the test language's longest words (the doubled words below keep two)
+    const most = armed && look === 'starbase-dominion' && lang !== 'pseudo' ? 1 : 2;
+    const judgeHeader = (at, h, lines = 2) => {
+      if (h.sw > h.cw + 1) { fail(`${at}: the bar runs ${h.sw - h.cw} px past the window ("${h.link}")`); }
+      if (h.refresh !== null && h.refresh > h.vw + 0.5) { fail(`${at}: Refresh ends at ${h.refresh}, past the window's ${h.vw} ("${h.link}")`); }
+      if (h.cut.length) { fail(`${at}: cut in the bar: ${h.cut.join(', ')}`); }
+      if (h.overlap !== null && h.overlap > 0.5) { fail(`${at}: the brand's words run ${h.overlap} px into the bar's right-hand group`); }
+      if (h.lines > lines || !h.inBar) { fail(`${at}: the link's words take ${h.lines} lines${h.inBar ? '' : ', past the bar'} ("${h.link}")`); }
     };
-    const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: SIZES[0], routes });
-    const where = `header/${lang}/${look}/${code}`;
-    try {
-      if (code === 'lost') { await ROUTES['link-lost'].then(page, flags); }
-      const seen = [];
-      const judgeHeader = (at, h) => {
-        if (h.sw > h.cw + 1) { fail(`${at}: the bar runs ${h.sw - h.cw} px past the window ("${h.link}")`); }
-        if (h.refresh !== null && h.refresh > h.vw + 0.5) { fail(`${at}: Refresh ends at ${h.refresh}, past the window's ${h.vw} ("${h.link}")`); }
-        if (h.cut.length) { fail(`${at}: cut in the bar: ${h.cut.join(', ')}`); }
-        if (h.overlap !== null && h.overlap > 0.5) { fail(`${at}: the brand's words run ${h.overlap} px into the bar's right-hand group`); }
-        if (h.lines > 2 || !h.inBar) { fail(`${at}: the link's words take ${h.lines} lines${h.inBar ? '' : ', past the bar'} ("${h.link}")`); }
-      };
+    for (const width of HEADER_WIDTHS) {
+      await page.setViewportSize({ width, height: 601 });
+      await page.waitForTimeout(120);
+      const h = await page.evaluate(CHECKS.header);
+      seen.push([width, h.sw, h.refresh, h.ageShown, h.healthShown]);
+      const at = `${where}/${width}`;
+      judgeHeader(at, h, most);
+      // the data age readable somewhere: in the header, or in the health box's UPDATED row
+      if (!h.ageShown && !h.healthShown) {
+        if (ageGap(look, lang, width)) { result.ageGaps.push(at); } else { fail(`${at}: the data age is in neither the header nor the health box`); }
+      }
+    }
+    result.header[where] = seen;
+    // outside English, the link's words far longer than any (the longest written twice): they wrap inside the bar, and the
+    // bar holds its row at every width (#98's owner question 1: the status word wraps, never cut)
+    if (lang !== 'en' && code === 'offline') {
+      await page.evaluate(`window.__probeHeader = ${CHECKS.header.toString()}`);
       for (const width of HEADER_WIDTHS) {
         await page.setViewportSize({ width, height: 601 });
-        await page.waitForTimeout(120);
-        const h = await page.evaluate(CHECKS.header);
-        seen.push([width, h.sw, h.refresh, h.ageShown, h.healthShown]);
-        const at = `${where}/${width}`;
-        judgeHeader(at, h);
-        // the data age readable somewhere: in the header, or in the health box's UPDATED row
-        if (!h.ageShown && !h.healthShown) {
-          if (ageGap(look, lang, width)) { result.ageGaps.push(at); } else { fail(`${at}: the data age is in neither the header nor the health box`); }
-        }
+        await page.waitForTimeout(80);
+        const h = await page.evaluate(() => {
+          const el = document.getElementById('uplink-text');
+          const kept = el.textContent;
+          el.textContent = kept + ' ' + kept;
+          const got = window.__probeHeader();
+          el.textContent = kept;
+          return got;
+        });
+        judgeHeader(`${where}/long words/${width}`, h);
       }
-      result.header[where] = seen;
-      // outside English, the link's words far longer than any (the longest written twice): they wrap inside the bar, and the
-      // bar holds its row at every width (#98's owner question 1: the status word wraps, never cut)
-      if (lang !== 'en' && code === 'offline') {
-        await page.evaluate(`window.__probeHeader = ${CHECKS.header.toString()}`);
-        for (const width of HEADER_WIDTHS) {
-          await page.setViewportSize({ width, height: 601 });
-          await page.waitForTimeout(80);
-          const h = await page.evaluate(() => {
-            const el = document.getElementById('uplink-text');
-            const kept = el.textContent;
-            el.textContent = kept + ' ' + kept;
-            const got = window.__probeHeader();
-            el.textContent = kept;
-            return got;
-          });
-          judgeHeader(`${where}/long words/${width}`, h);
-        }
-      }
-    } catch (e) {
-      fail(`${where}: ${String(e).split('\n')[0]}`);
     }
-    if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
-    await context.close();
+  } catch (e) {
+    fail(`${where}: ${String(e).split('\n')[0]}`);
   }
+  if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+  await context.close();
 }
 
 // ── step clip: tests/test_server.py's clip test ──────────────────────────────────────────────────────────────────────

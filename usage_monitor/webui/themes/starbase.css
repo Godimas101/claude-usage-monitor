@@ -3456,6 +3456,13 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-bar-r { position: relative; left: auto; right: auto; flex: 1 1 auto; min-width: 0; height: 36px; margin-left: 16px; }
   :root[data-variant="dominion"] #screen[data-guard="armed"] #uplink { margin-left: 0; }
 }
+/* and there, where the bar runs in a row, the name's two wings give way while the guard is armed, so the link's words keep
+   the room they took: with NO LOGIN the right-hand group ran 13 px past the bar at 801 px (Chris's call on #140, 2026-12-25) */
+@media (max-width: 1169px) {
+  :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-brand { padding: 0 0 0 .26em; }
+  :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-brand::before,
+  :root[data-variant="dominion"] #screen[data-guard="armed"] .nm-brand::after { display: none; }
+}
 @media (max-width: 1119px) {
   :root[data-variant="dominion"] .nm-bar { display: flex; align-items: center; padding-left: 226px; }
   :root[data-variant="dominion"] .nm-brand { position: relative; left: auto; flex: none; height: 36px; display: flex; align-items: center; transform: none; }
@@ -3647,6 +3654,21 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root:not(:lang(en)) :is([data-variant="dominion"] .nm-brand) { padding: 0 0 0 .26em; }
   :root:not(:lang(en)) :is([data-variant="dominion"] .nm-brand)::before,
   :root:not(:lang(en)) :is([data-variant="dominion"] .nm-brand)::after { display: none; }
+}
+/* the data age gives way below 1120 px, not 1101, so the page checks' doubled link words keep to two lines at 1104 px (the
+   age is still in the side panel's UPDATED row from 1001 px; #140) */
+@media (max-width: 1119px) {
+  :root:not(:lang(en)) :is([data-variant="dominion"] #data-age) { display: none; }
+}
+/* while the usage guard is armed its plate joins the row, and the name's wings go at every width, so the link's words keep the
+   room they took (Chris's call on #140, 2026-12-25: they then take one line, two only for the test language's longest). Up to
+   800 px the name's letters close up too (.26 em to .14 em) and the right-hand group's gaps narrow (26 to 16 px) */
+:root:not(:lang(en)) :is([data-variant="dominion"] #screen[data-guard="armed"] .nm-brand) { padding: 0 0 0 .26em; }
+:root:not(:lang(en)) :is([data-variant="dominion"] #screen[data-guard="armed"] .nm-brand)::before,
+:root:not(:lang(en)) :is([data-variant="dominion"] #screen[data-guard="armed"] .nm-brand)::after { display: none; }
+@media (max-width: 800px) {
+  :root:not(:lang(en)) :is([data-variant="dominion"] #screen[data-guard="armed"] .nm-brand) { padding-left: .14em; letter-spacing: .14em; }
+  :root:not(:lang(en)) :is([data-variant="dominion"] #screen[data-guard="armed"] .nm-bar-r) { gap: 16px; }
 }
 /* the nav's heading: a language's own word for USAGE can be longer than the room the wings leave it (UTILISATION,
    KULLANIM), so outside English the wings go and the tracking narrows (6.8's first steps): the word stands alone on the
