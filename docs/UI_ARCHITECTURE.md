@@ -2673,7 +2673,8 @@ default browser instead, and the exit code says so (below).
   `.nm-uprog .nm-story:empty { min-height: 1lh; }`, a stalled and a failed bar, a failed step that differs from a stalled
   one by more than its fill where the warn and alert tones are close, and, if their placeholder bar moves, a rule in their
   motion sheet that holds it still under `.nm-uprog.is-warn` (Overseer's motion sheet is #81's). `tests/browser/update_probe.js` (Playwright,
-  not part of pytest) checks it in a real browser in every look, with and without reduced motion, and shoots every state,
+  not part of pytest) checks it in a real browser in every look (Overseer in Boy, `overseer-pip` its Pip; an unknown look
+  name is refused before any page opens, #151), with and without reduced motion, and shoots every state,
   each read once the block shows the state's own record (#146: its bar's pending mark and value, and a drawing other than the
   last state's, so stalled-unknown is never read while the page still shows stalled; `--hold <ms>` gives each answer that
   late, as a busy machine does, so the race shows on demand: a probe that waits for the steps and tone alone fails with it);
@@ -3293,7 +3294,8 @@ placeholders, a failed report) is checked with Playwright against the dev server
 in three fast
 steps, holds 2 s, and then enters every kind of target on every page, checks replays (a sweep inside the card, a quick return,
 a return after the cool-down) and a rest across a data refresh; every hover effect must start exactly once per entry, in all
-looks, Starbase's four variants among them (it exits 1 and prints `VERDICT: FAIL` otherwise; `--reduced` runs the reduced-motion check the other way round:
+looks, Starbase's four variants and Overseer in Boy among them (`overseer-pip` its Pip; an unknown look name is refused before
+any page opens, #151; it exits 1 and prints `VERDICT: FAIL` otherwise; `--reduced` runs the reduced-motion check the other way round:
 nothing may play, and the card must still be marked hot). Run it after any change to a hover rule or to the hover code in
 `motion.js`.
 

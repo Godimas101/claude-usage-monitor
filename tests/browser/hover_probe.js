@@ -9,7 +9,9 @@
 //
 //   --repo <dir>        the checkout to run (default: this one)
 //   --themes a,b        the looks: nostromo,night_city,gates, Starbase's four (starbase-federation, starbase-empire,
-//                       starbase-republic, starbase-dominion) and Overseer's Pip (overseer, #81) by default
+//                       starbase-republic, starbase-dominion) and overseer (#81) by default: Overseer in Boy, its default
+//                       colour since #132, and overseer-pip its Pip (#151, as the page probe's since #145). An unknown name
+//                       is refused before any page opens, with the names the probe knows (#151)
 //   --sides a,b         entry sides for the "Cache and thinking" card: left,right,top,bottom and edge-left,... (1 px inside an edge)
 //   --pages a,b         pages whose cards, tiles and buttons are entered once each (default: all seven; "none" skips them)
 //   --hold <ms>         how long the pointer rests after an entry (default 2000)
@@ -53,7 +55,6 @@ const REDUCED = args.includes('--reduced');
 const THEMES = opt('themes', 'nostromo,night_city,gates,starbase-federation,starbase-empire,starbase-republic,starbase-dominion,overseer').split(',');
 const SIDES = opt('sides', 'left,right,top,bottom,edge-left,edge-right,edge-top,edge-bottom').split(',');
 const PAGES = opt('pages', 'overview,limits,cost,efficiency,history,settings,about').split(',').filter(p => p !== 'none');
-const APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-hover-'));
 const HOVER_ANIMATIONS = new Set(['ncx-jit', 'ncx-tear', 'ncx-fringe', 'ncx-nav', 'nmx-settle']);
 
 const THEME_SETTINGS = {
@@ -64,11 +65,23 @@ const THEME_SETTINGS = {
   'starbase-empire': { theme_id: 'starbase', theme_variant: 'empire' },
   'starbase-republic': { theme_id: 'starbase', theme_variant: 'republic' },
   'starbase-dominion': { theme_id: 'starbase', theme_variant: 'dominion' },
-  overseer: { theme_id: 'overseer', theme_variant: 'pip' },        // #81: a screen's lines brighten, the metal does not
+  // #81: a screen's lines brighten, the metal does not; since #151 in Boy, its default since #132, and Pip by its own name
+  overseer: { theme_id: 'overseer', theme_variant: 'boy' },
+  'overseer-pip': { theme_id: 'overseer', theme_variant: 'pip' },
 };
+// #151: an unknown look name (an old short name such as federation, whose look is starbase-federation since #73) is refused
+// before any page opens, with the names the probe knows; before, the probe started and stopped with a TypeError at that name
+const UNKNOWN_THEMES = THEMES.filter((theme) => !Object.prototype.hasOwnProperty.call(THEME_SETTINGS, theme));
+if (UNKNOWN_THEMES.length) {
+  console.error(`hover_probe: unknown look ${UNKNOWN_THEMES.join(', ')}; the looks: ${Object.keys(THEME_SETTINGS).join(', ')}`);
+  process.exit(2);
+}
+const APPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-hover-'));
+// The theme a look draws (overseer-pip is Overseer's), which says what its hover effect is
+const themeOf = (theme) => THEME_SETTINGS[theme].theme_id;
 // A look whose hover is a held look that eases in (a transition), not a one-shot: a pointer that comes straight back finds it
 // easing out and eases it in again.
-const HELD = (theme) => theme === 'gates' || theme.startsWith('starbase') || theme === 'overseer';
+const HELD = (theme) => ['gates', 'starbase', 'overseer'].includes(themeOf(theme));
 
 // What a page has that motion.js calls a hover target: [selector, how many of each to enter, on which pages]
 const KINDS = [
@@ -183,14 +196,14 @@ const hoverStarts = (starts, cardId) => starts.filter(s => s.kind === 'animation
 // animations; Gates' lift is a transition of transform on the element itself; Starbase's brightening a transition of filter or
 // background-color on the part of the card it lights (a pseudo-element's counts on its card).
 function effectStarts(starts, theme, cardId) {
-  if (theme === 'overseer') {
+  if (themeOf(theme) === 'overseer') {
     return starts.filter(s => s.kind === 'transition' && /color$/.test(s.name) && (cardId ? s.card === cardId : s.inside));
   }
-  if (theme.startsWith('starbase')) {
+  if (themeOf(theme) === 'starbase') {
     return starts.filter(s => s.kind === 'transition' && (s.name === 'filter' || s.name === 'background-color') &&
       (cardId ? s.card === cardId : s.inside));
   }
-  if (theme === 'gates') {
+  if (themeOf(theme) === 'gates') {
     return starts.filter(s => s.kind === 'transition' && s.name === 'transform' && (cardId ? (s.card === cardId && s.target.includes('#' + cardId)) : s.inside));
   }
   return hoverStarts(starts, cardId);

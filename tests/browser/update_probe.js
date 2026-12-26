@@ -15,7 +15,9 @@
 //   --data <dir>        where the dev servers keep their settings (default: a new temp folder)
 //   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light, Starbase's four (starbase-federation,
 //                       starbase-empire, starbase-republic, starbase-dominion) and overseer by default ("none": no routed
-//                       or live run)
+//                       or live run); overseer is Overseer in Boy, its default colour since #132, and overseer-pip its Pip
+//                       (#151, as the page probe's since #145). An unknown name is refused before any page opens, with the
+//                       names the probe knows (#151)
 //   --states a,b        the states to show (default: all of STATES below; "none": none)
 //   --langs a,b         the languages shot at a narrow width as well (default fr,es,tr,pseudo; "none" skips them)
 //   --narrow <px>       that width (default 640)
@@ -86,8 +88,6 @@ const path = require('path');
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : def; };
 const REPO = path.resolve(opt('repo', path.join(__dirname, '..', '..')));
-const OUT = path.resolve(opt('out', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-probe-')));
-const DATA = path.resolve(opt('data', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-data-')));
 const LOOKS = opt('looks', 'nostromo,night_city,edgerun,gates-dark,gates-light,starbase-federation,starbase-empire,starbase-republic,' +
   'starbase-dominion,overseer').split(',').filter((l) => l && l !== 'none');
 const LANGS = opt('langs', 'fr,es,tr,pseudo').split(',').filter((l) => l && l !== 'none');
@@ -101,8 +101,6 @@ const SKIP_BANNER = args.includes('--skip-banner') || SAID_ONLY;
 const PORT = +opt('port', '0');
 const HOLD = +opt('hold', '0');
 if (!(HOLD >= 0)) { console.error(`update_probe: --hold takes a number of ms, not ${opt('hold')}`); process.exit(2); }
-fs.mkdirSync(OUT, { recursive: true });
-fs.mkdirSync(DATA, { recursive: true });
 
 const LOOK = {
   nostromo: { settings: { theme_id: 'nostromo', theme_variant: 'amber' }, caps: true },
@@ -113,8 +111,22 @@ const LOOK = {
   // Starbase (#73): the run's chips and status line in capitals (starbase.css sets them so), a variant each
   ...Object.fromEntries(['federation', 'empire', 'republic', 'dominion'].map((v) => ['starbase-' + v,
     { settings: { theme_id: 'starbase', theme_variant: v }, caps: true }])),
-  overseer: { settings: { theme_id: 'overseer', theme_variant: 'pip' }, caps: true },       // #80: one look in five colours
+  // #80: one look in five colours; since #151 in Boy, its default since #132, and Pip by its own name (as the page probe's)
+  overseer: { settings: { theme_id: 'overseer', theme_variant: 'boy' }, caps: true },
+  'overseer-pip': { settings: { theme_id: 'overseer', theme_variant: 'pip' }, caps: true },
 };
+// #151: an unknown look name (an old short name such as federation, whose look is starbase-federation since #73) is refused
+// before any page opens, with the names the probe knows; before, the probe started and stopped with a TypeError at that name
+const UNKNOWN_LOOKS = LOOKS.filter((look) => !Object.prototype.hasOwnProperty.call(LOOK, look));
+if (UNKNOWN_LOOKS.length) {
+  console.error(`update_probe: unknown look ${UNKNOWN_LOOKS.join(', ')}; the looks: ${Object.keys(LOOK).join(', ')}`);
+  process.exit(2);
+}
+// its output and throwaway data folders, made once the looks are known (a refused run leaves no folder behind)
+const OUT = path.resolve(opt('out', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-probe-')));
+const DATA = path.resolve(opt('data', '') || fs.mkdtempSync(path.join(os.tmpdir(), 'usage-monitor-update-data-')));
+fs.mkdirSync(OUT, { recursive: true });
+fs.mkdirSync(DATA, { recursive: true });
 
 // The records the probe answers, shaped as GET /api/update/status answers them; all made up. 4.2 of 21.0 MB of 9.9.9.
 const RUN = { phase: 'downloading', version: '9.9.9', done: 4404020, total: 22020096, age_s: 3, idle_s: 0, stalled: false,
@@ -661,7 +673,7 @@ const READ_SAID = () => {
 
 const SENTENCE_CAPS = { nostromo: true, night_city: false, edgerun: false, 'gates-dark': false, 'gates-light': false,
   'starbase-federation': false, 'starbase-empire': false, 'starbase-republic': false, 'starbase-dominion': false,   // the banner's sentence as written
-  overseer: false };
+  overseer: false, 'overseer-pip': false };
 
 // A text as the look shows it in English: capitals (Nostromo, Night City) or as stored (Gates).
 function judgeText(where, item, want, caps) {
