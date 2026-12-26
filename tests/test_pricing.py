@@ -28,6 +28,7 @@ BUNDLED_VERSION = BUNDLED.version
 # id, name, input, output, cache_read, fast, long-context. Sonnet 5.5 cache hits are $0.10 (0.05x input, footnote 2
 # of the page), not the $0.20 that Sonnet 5 charges: this table once carried 0.20 for it and the test repeated it.
 SPEC_ROWS = [
+    ("claude-fable-5-2", "Fable 5.2", 8, 40, 0.20, 2, None),
     ("claude-fable-5-1", "Fable 5.1", 10, 50, 0.25, None, None),
     ("claude-mythos-5-1", "Mythos 5.1", 10, 50, 0.25, None, None),
     ("claude-fable-5", "Fable 5", 10, 50, 1.00, None, None),
@@ -174,7 +175,7 @@ class _FakeResponse(io.BytesIO):
 # ── bundled table ────────────────────────────────────────────────────────────────
 
 def test_bundled_file_header_and_row_count():
-    assert BUNDLED.version == "2026-10-23"
+    assert BUNDLED.version == "2026-12-26"
     assert BUNDLED.source == "https://platform.claude.com/docs/en/about-claude/pricing"
     assert BUNDLED.cache_write_multipliers == {"5m": 1.25, "1h": 2.0}
     assert [row.id for row in BUNDLED.rows] == [spec[0] for spec in SPEC_ROWS]
@@ -243,6 +244,7 @@ def test_cache_writes_use_input_rate_times_each_multiplier():
 @pytest.mark.parametrize(
     ("model", "tokens", "rate"),
     [
+        ("claude-fable-5-2", MILLION, 0.20),
         ("claude-fable-5-1", MILLION, 0.25),
         ("claude-fable-5", MILLION, 1.00),
         ("claude-opus-5-5", MILLION, 0.20),
@@ -262,7 +264,8 @@ def test_cache_reads_use_each_rows_own_rate(model, tokens, rate):
 @pytest.mark.parametrize(
     ("model", "multiplier"),
     [
-        ("claude-fable-5-1", 0.025),        # footnote 1 of the pricing page
+        ("claude-fable-5-2", 0.025),        # footnote 1 of the pricing page
+        ("claude-fable-5-1", 0.025),
         ("claude-mythos-5-1", 0.025),
         ("claude-opus-5-5", 0.05),          # footnote 2
         ("claude-sonnet-5-5", 0.05),

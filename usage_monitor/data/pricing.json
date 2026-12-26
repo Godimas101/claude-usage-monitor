@@ -1,10 +1,11 @@
 {
-  "version": "2026-10-23",
+  "version": "2026-12-26",
   "source": "https://platform.claude.com/docs/en/about-claude/pricing",
   "currency": "USD",
   "unit": "per_million_tokens",
   "cache_write_multipliers": {"5m": 1.25, "1h": 2.0},
   "models": [
+    {"id": "claude-fable-5-2", "name": "Fable 5.2", "input": 8, "output": 40, "cache_read": 0.2, "fast_multiplier": 2, "long_context": null},
     {"id": "claude-fable-5-1", "name": "Fable 5.1", "input": 10, "output": 50, "cache_read": 0.25, "fast_multiplier": null, "long_context": null},
     {"id": "claude-mythos-5-1", "name": "Mythos 5.1", "input": 10, "output": 50, "cache_read": 0.25, "fast_multiplier": null, "long_context": null},
     {"id": "claude-fable-5", "name": "Fable 5", "input": 10, "output": 50, "cache_read": 1.0, "fast_multiplier": null, "long_context": null},
