@@ -570,7 +570,7 @@ const DESIGNED_CUTS = CHECKS.DESIGNED_CUTS.map((cut) => (cut.data ? Object.assig
 // runs past by no more than its reach and its words stay inside its box (measure()'s words: its padding box, the room the
 // scroll width judges for every other element), so a real cut cannot hide under the metal. A DATA HEALTH screen narrower
 // than its collar's two end pieces (62 to 66 px) has them reach further, its collar wider than the screen: that one fails
-// (Turkish and the pseudo-locale at 1060 and 1200 px, a question for Chris since #145).
+// (French and Turkish at 1060 px, the pseudo-locale at 1200 px: a question for Chris since #145).
 const OVERSEER_DRAWN = [
   { sel: ':root[data-theme="overseer"] .nm-sw button', reach: 8,
     why: 'a colour key: its ring is drawn 8 px round the key (::before, inset -8px)' },
