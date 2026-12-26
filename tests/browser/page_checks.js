@@ -2351,7 +2351,9 @@ var TRIAL_STRESS = new Array(11).join("Wwwwwwwwww ").trim();
  * that leaves the box, words drawn over other words, a button's line outside its button; focus: the focused element's
  * data-action; halves: each half's data-trial-half and lang; titles: each title as stored (textContent), as shown
  * (innerText) and its text-transform; buttons: each button's lines and height; modal: role, aria-modal and the page
- * behind inert.
+ * behind inert; keys (#140): what each button draws past its box (reach: its plate and, where drawn, its focus ring, before
+ * its own clip), the clip's margin, and where its drawing ends on the screen (drawn), each a problem where it reaches the
+ * prompt's frame or, on a button of one or two lines (every real one), where its own clip cuts it.
  * With stress (a text of many words), each button's first line is written as it for the reading and put back after:
  * the buttons must wrap and grow inside the box, never run past it (#98's long-text rule). Uses nothing outside itself. */
 function trialChecks(stress) {
@@ -2454,6 +2456,68 @@ function trialChecks(stress) {
         }
       }
     }
+    // #140: what each button draws besides its words: a plate or an edge a look sets in its ::before or ::after (placed
+    // absolutely, with its transform: Republic's leans 35 degrees) and, where it is drawn, that one's outline (Republic's focus
+    // ring), each corner of it moved by the transform about its origin; then as much of it as the button's own clip shows
+    // (overflow: clip and its margin, or hidden). None of it may reach the prompt's frame (the box's padding box: past it, the
+    // box cuts it or it lies on the line). A button of one or two lines, every real one, is drawn whole: its clip leaves its
+    // drawing AA px more for a slanted edge's anti-aliasing (a clip 1 px past Republic's ring cut a pixel of it, #140's critic)
+    var AA = 1.5;
+    var frame = { left: box.left + boxEl.clientLeft, top: box.top + boxEl.clientTop };
+    frame.right = frame.left + boxEl.clientWidth;
+    frame.bottom = frame.top + boxEl.clientHeight;
+    var r2 = function (v) { return Math.round(v * 10) / 10; };
+    out.keys = Array.prototype.map.call(boxEl.querySelectorAll(".nm-trial-actions .nm-btn"), function (btn) {
+      var kb = btn.getBoundingClientRect(), bs = getComputedStyle(btn);
+      var pad = { left: kb.left + btn.clientLeft, top: kb.top + btn.clientTop };
+      pad.right = pad.left + btn.clientWidth;
+      pad.bottom = pad.top + btn.clientHeight;
+      var reach = { left: 0, right: 0, top: 0, bottom: 0 };
+      ["::before", "::after"].forEach(function (which) {
+        var ps = getComputedStyle(btn, which);
+        if (ps.content === "none" || ps.content === "normal" || ps.display === "none" || ps.position !== "absolute") { return; }
+        var x0 = pad.left + parseFloat(ps.left), y0 = pad.top + parseFloat(ps.top);
+        var x1 = ps.right === "auto" ? x0 + parseFloat(ps.width) : pad.right - parseFloat(ps.right);
+        var y1 = ps.bottom === "auto" ? y0 + parseFloat(ps.height) : pad.bottom - parseFloat(ps.bottom);
+        if (!isFinite(x0 + x1 + y0 + y1)) { return; }
+        var grow = ps.outlineStyle !== "none" ? Math.max(0, (parseFloat(ps.outlineWidth) || 0) + (parseFloat(ps.outlineOffset) || 0)) : 0;
+        var m2 = /^matrix\(([^)]+)\)/.exec(ps.transform), m3 = /^matrix3d\(([^)]+)\)/.exec(ps.transform);
+        var t = m2 ? m2[1].split(",").map(parseFloat) : [1, 0, 0, 1, 0, 0];
+        if (m3) { var v = m3[1].split(",").map(parseFloat); t = [v[0], v[1], v[4], v[5], v[12], v[13]]; }
+        var o = ps.transformOrigin.split(" ").map(parseFloat), ox = x0 + o[0], oy = y0 + o[1];
+        [[x0 - grow, y0 - grow], [x1 + grow, y0 - grow], [x0 - grow, y1 + grow], [x1 + grow, y1 + grow]].forEach(function (c) {
+          var dx = c[0] - ox, dy = c[1] - oy, X = ox + t[0] * dx + t[2] * dy + t[4], Y = oy + t[1] * dx + t[3] * dy + t[5];
+          reach.left = Math.max(reach.left, pad.left - X);
+          reach.right = Math.max(reach.right, X - pad.right);
+          reach.top = Math.max(reach.top, pad.top - Y);
+          reach.bottom = Math.max(reach.bottom, Y - pad.bottom);
+        });
+      });
+      var clipped = bs.overflowX !== "visible" || bs.overflowY !== "visible";
+      var margin = clipped && bs.overflowX === "clip" ? parseFloat(bs.overflowClipMargin) || 0 : 0;
+      var shown = function (side) { return clipped ? Math.min(reach[side], margin) : reach[side]; };
+      var drawn = { left: pad.left - shown("left"), right: pad.right + shown("right"), top: pad.top - shown("top"), bottom: pad.bottom + shown("bottom") };
+      var tops = [];
+      Array.prototype.forEach.call(btn.querySelectorAll("span"), function (sp) {
+        var q = sp.getBoundingClientRect();
+        if (q.height > 0) {
+          var range = document.createRange();
+          range.selectNodeContents(sp);
+          Array.prototype.forEach.call(range.getClientRects(), function (l) { if (l.width > 0 && !tops.some(function (t0) { return Math.abs(t0 - l.top) < 2; })) { tops.push(l.top); } });
+        }
+      });
+      var past = Math.max(frame.left - drawn.left, drawn.right - frame.right, frame.top - drawn.top, drawn.bottom - frame.bottom);
+      if (past > 0.5) {
+        out.problems.push(name(btn) + "'s drawing (its plate or its ring) reaches " + r2(past) + " px past the prompt's frame");
+      }
+      var most = Math.max(reach.left, reach.right, reach.top, reach.bottom);
+      if (clipped && tops.length <= 2 && most > 0 && most + AA > margin) {
+        out.problems.push(name(btn) + " (" + tops.length + " lines) is cut by its own clip: its drawing reaches " + r2(most) + " px past its box, the clip " + margin + " px");
+      }
+      return { action: btn.getAttribute("data-action"), lines: tops.length, margin: clipped ? margin : null,
+        reach: { left: r2(reach.left), right: r2(reach.right), top: r2(reach.top), bottom: r2(reach.bottom) },
+        drawn: { left: r2(drawn.left - frame.left), right: r2(frame.right - drawn.right) } };
+    });
     var focused = document.activeElement;
     out.focus = focused && focused.getAttribute ? (focused.getAttribute("data-action") || focused.id || focused.tagName.toLowerCase()) : null;
     out.halves = Array.prototype.map.call(root.querySelectorAll("[data-trial-half]"), function (h) {

@@ -2511,6 +2511,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="republic"] .nm-variants { gap: 6px 2px; }
 /* the language prompt's buttons grow to two lines (the shared rule, restated over this sheet's key size), and lean less */
 :root[data-variant="republic"] .nm-trial-actions > .nm-btn { --sb-rp-s: 10px; min-height: 28px; height: auto; padding: 4px 26px; line-height: 1.35; white-space: normal; }
+/* and what a key draws, its plate and its focus ring, is trimmed 12 px past its box: a key of one or two lines, every real one,
+   draws within 9 px of it and looks as before (12 px leaves its ring's anti-aliased edge whole), and a taller key's corners,
+   which lean further, are cut square there, so they stop short of the prompt's frame (Chris's call on #140, 2026-12-25) */
+:root[data-variant="republic"] .nm-trial-actions > .nm-btn { overflow: clip; overflow-clip-margin: 12px; }
 
 /* toggles: a slanted slot and a key that slides in it: hollow at the left when off, pink at the right when on */
 :root[data-variant="republic"] .nm-toggle { gap: 14px; }

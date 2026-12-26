@@ -429,9 +429,10 @@
 //   trial   Settings in every look, in each of TRIAL_CASES (the page's language and the previous one, each in its catalog's own
 //           words since #108), with motion and with reduced motion, at each size: the prompt inside the window, nothing in it
 //           wider or taller than its box, no words over words, each button's lines inside it (trialChecks(), page_checks.js,
-//           which the real-web-view tests evaluate too), and so again with each button's first line written long
-//           (TRIAL_STRESS: the buttons wrap and grow inside the box); two halves, the previous one in its language, each
-//           button's two languages on two lines; the title in capitals
+//           which the real-web-view tests evaluate too; since #140 also what each button draws, its plate and its focus ring,
+//           never reaching the prompt's frame, and a button of one or two lines never cut by its own clip), and so again with
+//           each button's first line written long (TRIAL_STRESS: the buttons wrap and grow inside the box); two halves, the
+//           previous one in its language, each button's two languages on two lines; the title in capitals
 //           in nostromo, night_city and edgerun and as stored in gates. With motion a boot plays first: the prompt never shows
 //           while it or its overlay is up, and Enter pressed during it ends it but neither keeps nor reverts (#115's F1), nor
 //           does a second key pressed while the overlay leaves (Enter, Space or Esc by case), each key's keydown and char
@@ -5449,7 +5450,8 @@ async function trialView(browser, server, look, lang, previous, reduced) {
       judgeTrial(where, look, lang, previous, c);
       const long = await page.evaluate(CHECKS.trialChecks, CHECKS.TRIAL_STRESS);       // each button's first line written long
       judgeTrial(where + '/long', look, lang, previous, long);
-      views.push({ size: sizeName(size), box: c.box, buttons: c.buttons, problems: c.problems, long: { box: long.box, buttons: long.buttons } });
+      views.push({ size: sizeName(size), box: c.box, buttons: c.buttons, keys: c.keys, problems: c.problems,
+        long: { box: long.box, buttons: long.buttons, keys: long.keys } });
       await page.screenshot({ path: path.join(OUT, `trial-${lang}-${look}-${reduced ? 'reduced' : 'motion'}-${sizeName(size)}.png`) });
     }
     await page.keyboard.press(reduced ? 'Enter' : 'Escape');
