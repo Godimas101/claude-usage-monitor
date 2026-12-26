@@ -402,9 +402,10 @@
 //           --scoped: the probe answers the normal scenario's state), each size beside the normal Overview: judged as every
 //           view is, and no card outside the scoped card's row taller than in the normal view (#117's critic, finding 2).
 //   shift   also the Overview at each size, every report held back 5 s, in every language the run is given (#104's a0): in
-//           Nostromo, Night City and Edgerun no card's note moves to or from a line of its own when its report lands (#117's
-//           critic, finding 3), and since #117's review no card's height or top moves by more than 1 px but as
-//           OVERVIEW_SHIFT_KNOWN names it (by look, language and size); in Gates both are notes.
+//           Nostromo, Night City and Edgerun, and since #139 Starbase's four looks, no card's note moves to or from a line of
+//           its own when its report lands (#117's critic, finding 3) but as OVERVIEW_NOTE_KNOWN names it, and since #117's
+//           review no card's height or top moves by more than 1 px but as OVERVIEW_SHIFT_KNOWN names it (by look, language
+//           and size); in Gates and Overseer both are notes.
 //   motion  also the Overview at each size, English and French: each card's height on every frame of the entrance with
 //           its reports in stays within 0.5 px of where it settles (#117's critic, finding 9: a note typed into a row that
 //           grows must not hop between lines).
@@ -2703,8 +2704,9 @@ const OVERVIEW_NOTES = () => {
   return cards;
 };
 
-// The looks whose Overview notes #118 moves under their titles (Gates moved its own before it, and its sheet is not #118's).
-const OVERVIEW_NOTE_LOOKS = ['nostromo', 'night_city', 'edgerun'];
+// The looks whose Overview notes #118 moves under their titles (Gates moved its own before it, and its sheet is not #118's),
+// and since #139 Starbase's four, which move theirs the same way.
+const OVERVIEW_NOTE_LOOKS = ['nostromo', 'night_city', 'edgerun', ...STARBASE_LOOKS];
 
 // #117's review: the cards of OVERVIEW_NOTE_LOOKS whose height or top still moves by more than 1 px when the reports land, each
 // {look, lang, size, cards, h: [held, landed], top: [held, landed], why}, matched within 1 px; any other such move fails.
@@ -2717,6 +2719,15 @@ const OVERVIEW_SHIFT_FR_FORECAST = '#104\'s French: each limit card\'s landed fo
   'budget de 33 % par jour) takes a line more than its held placeholder (Pas assez de relevés pour prévoir), 13.8 px, and ' +
   'the cards below follow; under the owner\'s Q3 (a) (2026-12-10) the natural words are kept (RAZ and 33 %/jour not taken), ' +
   'a question for the reviewer in docs/l10n/fr.md';
+// #139: Starbase's moves, which Chris kept (his call B in each look, 2026-12-25: each card keeps its look). In Empire and
+// Republic the dev scenario's demo numbers make them: the waiting card shows the state's made-up month (16.6×) and the report
+// brings the invented year's count (5.1×); in real use the waiting card already shows the report's figure.
+const OVERVIEW_SHIFT_EMPIRE_RATIO = '#139, kept (Chris, B): Empire\'s waiting cost card draws the demo 16.6× in 17 small triangles, ' +
+  'a 17 px row; the landed 5.1× draws 6 large ones, 25.73 px';
+const OVERVIEW_SHIFT_REPUBLIC_KEY = '#139, kept (Chris, B): Republic\'s waiting multiplier key holds the demo 16,6×, 11.2 px wider ' +
+  'than the landed 5,1×, so the plan\'s price line beside it takes a second line until the report lands';
+const OVERVIEW_SHIFT_DOMINION_FORECAST = '#139, kept (Chris, B): Dominion\'s landed forecast takes a line more (French) or less ' +
+  '(the test language) than its waiting stand-in, 16 px, as OVERVIEW_SHIFT_FR_FORECAST and OVERVIEW_SHIFT_HELD_FORECAST in the older looks';
 const OVERVIEW_SHIFT_KNOWN = [
   { look: 'nostromo', lang: 'en', size: '1200x780', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [188.9, 194.3], top: [88.1, 88.1], why: OVERVIEW_SHIFT_HELD_COST },
   { look: 'nostromo', lang: 'en', size: '1200x780', cards: ['cost', 'efficiency'], h: [287, 273.9], top: [291, 296.4], why: OVERVIEW_SHIFT_HELD_COST },
@@ -2754,6 +2765,60 @@ const OVERVIEW_SHIFT_KNOWN = [
   { look: 'edgerun', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [221.1, 234.9], top: [115, 115], why: OVERVIEW_SHIFT_FR_FORECAST },
   { look: 'edgerun', lang: 'fr', size: '1060x640', cards: ['cost', 'efficiency'], h: [285.7, 285.7], top: [348.1, 361.9], why: OVERVIEW_SHIFT_FR_FORECAST },
   { look: 'edgerun', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [155, 155], top: [645.9, 659.6], why: OVERVIEW_SHIFT_FR_FORECAST },
+  // #139: Starbase's four looks (OVERVIEW_SHIFT_EMPIRE_RATIO and the two after it), read with #126's sub-tabs at the default
+  // sizes and at 1200 x 600, where Turkish Empire and the test language's Dominion move as at 1200 x 780
+  { look: 'starbase-dominion', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [241, 257], top: [121, 121], why: OVERVIEW_SHIFT_DOMINION_FORECAST },
+  { look: 'starbase-dominion', lang: 'fr', size: '1060x640', cards: ['cost', 'efficiency'], h: [287.8, 287.8], top: [370, 386], why: OVERVIEW_SHIFT_DOMINION_FORECAST },
+  { look: 'starbase-dominion', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [171, 171], top: [665.8, 681.8], why: OVERVIEW_SHIFT_DOMINION_FORECAST },
+  { look: 'starbase-dominion', lang: 'pseudo', size: '1200x780', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [236, 220], top: [121, 121], why: OVERVIEW_SHIFT_DOMINION_FORECAST },
+  { look: 'starbase-dominion', lang: 'pseudo', size: '1200x780', cards: ['cost', 'efficiency'], h: [287.8, 287.8], top: [365, 349], why: OVERVIEW_SHIFT_DOMINION_FORECAST },
+  { look: 'starbase-dominion', lang: 'pseudo', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [171, 171], top: [660.8, 644.8], why: OVERVIEW_SHIFT_DOMINION_FORECAST },
+  { look: 'starbase-dominion', lang: 'pseudo', size: '1200x600', cards: OVERVIEW_SHIFT_LIMIT_CARDS, h: [236, 220], top: [121, 121], why: OVERVIEW_SHIFT_DOMINION_FORECAST },
+  { look: 'starbase-dominion', lang: 'pseudo', size: '1200x600', cards: ['cost', 'efficiency'], h: [287.8, 287.8], top: [365, 349], why: OVERVIEW_SHIFT_DOMINION_FORECAST },
+  { look: 'starbase-dominion', lang: 'pseudo', size: '1200x600', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [171, 171], top: [660.8, 644.8], why: OVERVIEW_SHIFT_DOMINION_FORECAST },
+  { look: 'starbase-empire', lang: 'en', size: '720x480', cards: ['cost'], h: [505.6, 514.3], top: [811.1, 811.1], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'en', size: '720x480', cards: ['efficiency'], h: [239, 239], top: [1328.7, 1337.4], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'en', size: '720x480', cards: ['models'], h: [140, 140], top: [1579.7, 1588.4], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'en', size: '720x480', cards: ['surfaces'], h: [118, 118], top: [1731.7, 1740.4], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'en', size: '720x480', cards: ['burn'], h: [112, 112], top: [1861.7, 1870.4], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'es', size: '720x480', cards: ['cost'], h: [523.6, 532.3], top: [827.3, 827.3], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'es', size: '720x480', cards: ['efficiency'], h: [239, 239], top: [1362.9, 1371.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'es', size: '720x480', cards: ['models'], h: [140, 140], top: [1613.9, 1622.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'es', size: '720x480', cards: ['surfaces'], h: [118, 118], top: [1765.9, 1774.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'es', size: '720x480', cards: ['burn'], h: [112, 112], top: [1895.9, 1904.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'fr', size: '720x480', cards: ['cost'], h: [523.6, 532.3], top: [827.3, 827.3], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'fr', size: '720x480', cards: ['efficiency'], h: [239, 239], top: [1362.9, 1371.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'fr', size: '720x480', cards: ['models'], h: [140, 140], top: [1613.9, 1622.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'fr', size: '720x480', cards: ['surfaces'], h: [118, 118], top: [1765.9, 1774.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'fr', size: '720x480', cards: ['burn'], h: [112, 112], top: [1895.9, 1904.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '1060x640', cards: ['cost', 'efficiency'], h: [320.4, 329.1], top: [409.8, 409.8], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [142, 142], top: [742.1, 750.8], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['cost'], h: [523.6, 532.3], top: [827.3, 827.3], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['efficiency'], h: [239, 239], top: [1362.9, 1371.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['models'], h: [140, 140], top: [1613.9, 1622.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['surfaces'], h: [118, 118], top: [1765.9, 1774.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['burn'], h: [112, 112], top: [1895.9, 1904.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'tr', size: '1200x780', cards: ['cost', 'efficiency'], h: [275, 283.7], top: [302.8, 302.8], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'tr', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [142, 142], top: [589.8, 598.5], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'tr', size: '720x480', cards: ['cost'], h: [523.6, 532.3], top: [827.3, 827.3], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'tr', size: '720x480', cards: ['efficiency'], h: [239, 239], top: [1362.9, 1371.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'tr', size: '720x480', cards: ['models'], h: [140, 140], top: [1613.9, 1622.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'tr', size: '720x480', cards: ['surfaces'], h: [118, 118], top: [1765.9, 1774.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'tr', size: '720x480', cards: ['burn'], h: [112, 112], top: [1895.9, 1904.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'tr', size: '1200x600', cards: ['cost', 'efficiency'], h: [275, 283.7], top: [302.8, 302.8], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'tr', size: '1200x600', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [142, 142], top: [589.8, 598.5], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-republic', lang: 'es', size: '1060x640', cards: ['cost', 'efficiency'], h: [308.1, 293.8], top: [334, 334], why: OVERVIEW_SHIFT_REPUBLIC_KEY },
+  { look: 'starbase-republic', lang: 'es', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [168.2, 168.2], top: [652.1, 637.8], why: OVERVIEW_SHIFT_REPUBLIC_KEY },
+  { look: 'starbase-republic', lang: 'fr', size: '1060x640', cards: ['cost', 'efficiency'], h: [308.1, 293.8], top: [381, 381], why: OVERVIEW_SHIFT_REPUBLIC_KEY },
+  { look: 'starbase-republic', lang: 'fr', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [186.2, 186.2], top: [699.1, 684.8], why: OVERVIEW_SHIFT_REPUBLIC_KEY },
+];
+
+// #139: the notes of OVERVIEW_NOTE_LOOKS that still move to or from a line of their own when the reports land, each {look,
+// lang, size, card, own: [held, landed], why}; any other such move fails.
+const OVERVIEW_NOTE_FEDERATION = '#139, kept (Chris, B): Federation\'s waiting efficiency note (this month, the demo state\'s window) ' +
+  'does not fit beside its title in the test language at 1060 x 640, and the landed one (this cycle) does; the card keeps its height';
+const OVERVIEW_NOTE_KNOWN = [
+  { look: 'starbase-federation', lang: 'pseudo', size: '1060x640', card: 'efficiency', own: [true, false], why: OVERVIEW_NOTE_FEDERATION },
 ];
 
 /* The Overview in a look, at each size, read while its reports are held and again once they land: in OVERVIEW_NOTE_LOOKS no
@@ -2789,7 +2854,9 @@ async function shiftOverviewLook(browser, server, lang, look) {
         if (!now) { fail(`${where}: the card ${key} went`); continue; }
         if (was.note !== null && was.own !== now.own) {
           const said = `${where}: ${key}'s note moves ${was.own ? 'up beside' : 'under'} its title when its report lands ("${was.note}" -> "${now.note}")`;
-          if (OVERVIEW_NOTE_LOOKS.includes(look)) { fail(said); } else { notes.push(said); }
+          const known = OVERVIEW_NOTE_KNOWN.some((k) => k.look === look && k.lang === lang && k.size === sizeName(size) &&
+            k.card === key && k.own[0] === was.own && k.own[1] === now.own);
+          if (OVERVIEW_NOTE_LOOKS.includes(look) && !known) { fail(said); } else { notes.push(said); }
         }
         if (Math.abs(was.h - now.h) > 1 || Math.abs(was.top - now.top) > 1) {
           const said = `${where}: ${key} ${was.h} -> ${now.h} px tall, its top ${was.top} -> ${now.top}, when its report lands`;
