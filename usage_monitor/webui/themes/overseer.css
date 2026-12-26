@@ -1498,6 +1498,11 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root:not(:lang(en)) .nm-health { flex-wrap: wrap; align-content: flex-start; row-gap: 40px; }
 :root:not(:lang(en)) .nm-health .nm-kv { min-width: min-content; height: 58px; justify-content: center; }
 :root:not(:lang(en)) .nm-health .nm-kv span { white-space: normal; }
+/* a screen's floor (#152, #153): a DATA HEALTH screen is never narrower than its collar's two end pieces (66 px), so no blank
+   strip of rim shows past it. The room comes from the air between the cells, 8 px to 4 px (#152's second step), which each
+   cell takes back while it has room; the labels wrap over their screens as before */
+:root:not(:lang(en)) .nm-health { column-gap: 4px; }
+:root:not(:lang(en)) .nm-health .nm-kv b { min-width: 66px; }
 :root:not(:lang(en)) .nm-pace { grid-template-columns: minmax(0, 1fr); }
 :root:not(:lang(en)) .nm-pace > b { justify-self: start; }
 :root:not(:lang(en)) .nm-row2 > .nm-facts { min-width: 0; max-width: 60%; white-space: normal; overflow-wrap: break-word; }

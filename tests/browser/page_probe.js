@@ -589,8 +589,8 @@ const DESIGNED_CUTS = CHECKS.DESIGNED_CUTS.map((cut) => (cut.data ? Object.assig
 // it), the px its metal reaches past the box's right edge (reach: the CSS's own inset), and why. Such an element passes when it
 // runs past by no more than its reach and its words stay inside its box (measure()'s words: its padding box, the room the
 // scroll width judges for every other element), so a real cut cannot hide under the metal. A DATA HEALTH screen narrower
-// than its collar's two end pieces (62 to 66 px) has them reach further, its collar wider than the screen: that one fails
-// (French and Turkish at 1060 px, the pseudo-locale at 1200 px: a question for Chris since #145).
+// than its collar's two end pieces (62 to 66 px) would have them reach further, its collar wider than the screen, and fails:
+// since #153 none is (outside English a screen keeps a 66 px floor and the cells stand 4 px apart, overseer.css).
 const OVERSEER_DRAWN = [
   { sel: ':root[data-theme="overseer"] .nm-sw button', reach: 8,
     why: 'a colour key: its ring is drawn 8 px round the key (::before, inset -8px)' },
