@@ -3548,6 +3548,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root:not(:lang(en)) :is([data-variant="federation"] .nm-grid > #cost > .nm-card-in > .nm-card-t)::before { content: ""; order: 2; flex: 0 0 100%; height: 0; }
 :root:not(:lang(en)) :is([data-variant="federation"] .nm-grid > #cost > .nm-card-in > .nm-card-t)::after { border-radius: 0 9px 9px 0; }
 :root:not(:lang(en)) :is([data-variant="federation"] .nm-grid > #cost > .nm-card-in > .nm-card-t > .nm-meta-t) { flex: 0 1 auto; max-width: 100%; margin-top: -2px; }
+/* an old reading's limit, surfaces and credits cards: the head is the card's top, 10 px wider than its content at each side,
+   and a note's words stand 8 px into its half-pill. A note wider than the head (no real one is) keeps 2 px off the head's
+   left end, so its words start where the card's do; a narrower one is as before (#139) */
+:root:not(:lang(en)) :is([data-variant="federation"] .nm-screen.is-stale :is([data-limit], [data-card^="limit-"], [data-card="surfaces"], [data-card="credits"]) > .nm-card-in > .nm-card-t > .nm-meta-t) { max-width: calc(100% - 2px); }
 /* a percent's sign: French and Spanish (and the test locale) write a space before it, which is then its only gap; Turkish
    writes it first, so its 4 px come after it */
 :root:not(:lang(en)) :is([data-variant="federation"] :is([data-limit] .nm-big, .nm-kpi > .nm-big.m) > small) { margin-left: 0; }
@@ -3659,3 +3663,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    Outside English a chip wider than its room goes under the title (#98); here the title keeps its 4 px, so a chip that would
    reach the card's edge goes under it instead (the real words fit or already go under) */
 :root:not(:lang(en)) :is([data-variant="dominion"] #burn > .nm-card-in > .nm-card-t > .nm-ttl) { margin-right: 0; }
+/* a warned or critical card's note has a line of its own under the title row, at the right (Chris's call on #139, 2026-12-25),
+   as #118 moves a note that does not fit in the other looks and in Dominion's calm cards: a real note outside English seldom
+   fits the third column beside the title and the severity plate (which keeps the axis), and a long one wrapped there into a
+   tall, narrow column */
+:root:not(:lang(en)) :is([data-variant="dominion"] .nm-card > .nm-card-in > .nm-card-t:has(> .nm-sev:not(.nm-sr)) > .nm-meta-t) { grid-column: 1 / -1; grid-row: 2; justify-self: end; text-align: right; }

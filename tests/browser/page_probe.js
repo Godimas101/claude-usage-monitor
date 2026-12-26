@@ -82,9 +82,9 @@
 //           reach): the burn card's chip written longer than its room moves below its title, leaves the title's lines and
 //           stays in the card (burnStress); a nav tab written for two lines keeps its words in the tab (navStress); one
 //           word far longer than a line in the pace line, the verdict or the forecast breaks inside the card
-//           (sentenceStress); and each card's note written wider than its card moves under its title, wraps inside the card,
-//           is never cut and leaves its title's lines (#118, metaStress). An element cut with an ellipsis is cut once its
-//           words run past its content box by more than
+//           (sentenceStress); and each card's note written wider than its card moves under its title (but one a look keeps
+//           beside its title by design, META_BESIDE, #139), wraps inside the card, is never cut and leaves its title's lines
+//           (#118, metaStress). An element cut with an ellipsis is cut once its words run past its content box by more than
 //           Chromium's 1/64 px (measure(): its by to 0.1 px), however little. In English every overflow the record names
 //           for a view must be measured in that view: an entry the page, or the measure, no longer shows fails (#98's third
 //           review: a cut under a px that measure() stops seeing). And before the step, measure() is checked on a page of
@@ -822,7 +822,7 @@ const LONG_WORD = 'Abcdefghijklmnopqrstuvwxyz'.repeat(2) + 'ab';
  * the first limit card's pace line, verdict and forecast, each one word longer than its line, break inside the card
  * (sentenceStress); and (#118) each card's note written wider than its card moves under its title, wraps inside the card,
  * is never cut and leaves its title's lines (metaStress). */
-async function judgeLongText(page, where) {
+async function judgeLongText(page, where, look) {
   const burn = await page.evaluate(CHECKS.burnStress);
   if (burn && !burn.skipped) {
     if (!burn.below) { fail(`${where}/long chip: the burn card's chip (${burn.count} capitals, room ${burn.room} px) stays beside its title`); }
@@ -837,15 +837,20 @@ async function judgeLongText(page, where) {
   for (const s of (await page.evaluate(CHECKS.sentenceStress, LONG_WORD)) || []) {
     if (s.out > 0.5) { fail(`${where}/long word: one long word in the ${s.part} runs ${s.out} px past its card`); }
   }
-  judgeMetaStress(where, await page.evaluate(CHECKS.metaStress));
+  judgeMetaStress(where, look, await page.evaluate(CHECKS.metaStress));
 }
 
-/* #118: metaStress()'s notes, each written wider than its card: under its title, inside the card, not cut, its title's lines
- * as they were. */
-function judgeMetaStress(where, notes) {
+// #139: the notes a look keeps beside their titles by design, however long: Dominion's cost card is two screens side by side,
+// its title on the left one and its note on the right, each wrapping on its own screen (starbase.css)
+const META_BESIDE = [{ look: 'starbase-dominion', card: 'cost' }];
+
+/* #118: metaStress()'s notes, each written wider than its card: under its title (but as META_BESIDE names), inside the card,
+ * not cut, its title's lines as they were. */
+function judgeMetaStress(where, look, notes) {
   if (!notes || !notes.length) { fail(`${where}/long note: no card's note was written long`); return; }
   for (const s of notes) {
-    if (!s.below) { fail(`${where}/long note: ${s.card}'s note written wider than its card stays beside its title`); }
+    const beside = META_BESIDE.some((k) => k.look === look && k.card === s.card);
+    if (!s.below && !beside) { fail(`${where}/long note: ${s.card}'s note written wider than its card stays beside its title`); }
     if (s.past > 0.5) { fail(`${where}/long note: ${s.card}'s note written wider than its card runs ${s.past} px past its card`); }
     if (s.cut) { fail(`${where}/long note: ${s.card}'s note written wider than its card is cut`); }
     if (s.lines !== s.before) { fail(`${where}/long note: ${s.card}'s title takes ${s.lines} lines with its long note (${s.before} without)`); }
@@ -1053,7 +1058,7 @@ async function widthsView(browser, server, lang, look, state, routed) {
           const label = await page.evaluate(() => { const k = document.querySelector('#main .nm-meter .nm-mrow .k'); return k ? k.textContent : null; });
           if (label) { judgeStress(where + '/long label', await page.evaluate(CHECKS.meterStress, (label + ' ').repeat(4).trim() + ' ' + 'W'.repeat(40))); }
         }
-        if (lang !== 'en' && hash === 'overview' && !routed) { await judgeLongText(page, where); }
+        if (lang !== 'en' && hash === 'overview' && !routed) { await judgeLongText(page, where, look); }
         if (hash === 'overview') { judgeFacts(where + '/widest facts', await page.evaluate(CHECKS.factsStress)); }    // #117
         if (hash === 'limits' && !m.meters && !routed) { fail(`${where}: no meter on Limits`); }
         if (SHOTS === 'all' || (SHOTS === 'narrow' && size === SIZES[SIZES.length - 1])) {
