@@ -34,7 +34,7 @@
 //                       at 100 % of a cap of 100 and of the API's normal severity)
 //   --scoped a,b        #118: the scoped limit card's states the widths step shows on Night City's Overview, and since
 //                       #117 Nostromo's (default scoped-warning,scoped-critical; "none": none)
-//   --steps a,b         widths,header,clip,caps,record,update,motion,rooms,charts,shift,words,layout by default
+//   --steps a,b         widths,header,tabs,clip,caps,record,update,motion,rooms,charts,shift,words,layout by default
 //   --pages a,b         the pages the steps open (default every one a step has: overview,limits,cost,efficiency,history,
 //                       settings,about, and help: the sign-in help, which #100's steps show on Limits)
 //   --shots all|narrow|none   which views of the widths step are shot (default narrow: the narrowest size; all: every size)
@@ -104,6 +104,10 @@
 //           usage guard, every link word again with the guard armed (headerGuards: the probe answers the state so); in
 //           Dominion, whose name's wings give way to them then (Chris's call 3, A), the words take one line, two only in the
 //           test language.
+//   tabs    #155: every page of the sidebar opened in turn in each language and look, so that its own tab is the open one, at
+//           each size: the page's tab is the open one (a.on), and no tab's words, nor what its look draws beside them (its words'
+//           element, where Dominion's open tab holds its wings), reach past the tab's content box (navTabs(), TAB_TOLERANCE).
+//           Spanish Configuración ran 2 px past each side of Dominion's open Settings tab until its wings gave way.
 //   clip   tests/test_server.py's clip test (test_overview_cards_never_clip_their_content_in_the_real_web_view) at its four
 //           sizes, in every language the run is given (#104's a0; the window test runs English and the pseudo-locale): no
 //           Overview card cuts its content off, the cost tiles' numerals keep 4 px off the card's edge, and the plan block's
@@ -496,7 +500,7 @@ const LANGS = list('langs', 'en,pseudo,fr,es,tr');
 const SIZES = list('sizes', '1200x780,1060x640,720x480').map((s) => s.split('x').map(Number));
 const SCENARIOS = list('scenarios', 'normal,warning,critical,stale');
 const ROUTED = list('routed', 'status-offline,link-lost,reports-failed,reports-stale');
-const STEPS = list('steps', 'widths,header,clip,caps,record,update,motion,rooms,charts,shift,words,layout');
+const STEPS = list('steps', 'widths,header,tabs,clip,caps,record,update,motion,rooms,charts,shift,words,layout');
 const TRIAL_STEP = !args.includes('--steps') || STEPS.includes('trial');        // #115: the language trial's prompt
 const SHOTS = opt('shots', 'narrow');
 const RECORD_CHARTS = opt('record-charts', '');
@@ -3442,6 +3446,41 @@ async function headerView(browser, server, lang, look, guard, code) {
   await context.close();
 }
 
+// ── step tabs: each page's own tab, open, in every language (#155) ─────────────────────────────────────────────────────
+
+// The sidebar's pages, each opened in turn so that its own tab is the open one; how far a tab's words, or what its look draws
+// beside them, may reach past the tab's content box (0.5 px: Spanish Configuración ran 2 px past each side of Dominion's
+// open Settings tab before its wings gave way, #155).
+const TAB_PAGES = ['overview', 'limits', 'cost', 'efficiency', 'history', 'settings', 'about'];
+const TAB_TOLERANCE = 0.5;
+
+async function tabsLook(browser, server, lang, look) {
+  for (const hash of TAB_PAGES) {
+    const { context, page, errors } = await openPage(browser, server, look, hash, { size: SIZES[0] });
+    const where = `tabs/${lang}/${look}/${hash}`;
+    try {
+      for (const size of SIZES) {
+        if (size !== SIZES[0]) { await resize(page, size); }
+        const at = `${where}/${sizeName(size)}`;
+        const tabs = await page.evaluate(CHECKS.navTabs);
+        const open = tabs.filter((t) => t.on);
+        if (open.length !== 1 || open[0].page !== hash) { fail(`${at}: the open tab is ${open.map((t) => t.page).join(', ') || 'none'}, not ${hash}'s`); }
+        for (const t of tabs) {
+          if (Math.max(...t.box, ...t.words) > TAB_TOLERANCE) {
+            fail(`${at}: ${t.on ? 'the open' : 'a'} tab's words (${t.page}, "${t.text}") run past the tab: their element ${t.box[0]} px left, ` +
+              `${t.box[1]} px right, their words ${t.words[0]} and ${t.words[1]} px`);
+          }
+        }
+        result.tabs[at] = open.map((t) => ({ page: t.page, box: t.box, words: t.words, lines: t.lines }));
+      }
+    } catch (e) {
+      fail(`${where}: ${String(e).split('\n')[0]}`);
+    }
+    if (errors.length) { fail(`${where}: page errors: ${errors.slice(0, 3).join(' | ')}`); }
+    await context.close();
+  }
+}
+
 // ── step clip: tests/test_server.py's clip test ──────────────────────────────────────────────────────────────────────
 
 const CLIP_SIZES = [[1200, 780], [1200, 700], [1100, 780], [1060, 640]];
@@ -5639,7 +5678,7 @@ async function trialStep(browser, t0) {
 
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
+const result = { out: OUT, widths: {}, header: {}, tabs: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
   chartLangs: {}, cuts: [], drawn: {}, headerDrawn: {}, clipDrawn: {}, marksLater: [], ageGaps: [], forms: {}, guard: {}, words: {} };
 
 (async () => {
@@ -5681,12 +5720,13 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
       if (STEPS.includes('layout') && lang === 'en' && PAGES.includes('overview')) { await layoutStep(browser, t0); }    // #117, #118
       const needs = STEPS.includes('clip') || (STEPS.includes('motion') && lang !== 'pseudo') ||
         (lang === 'en' && (STEPS.includes('record') || STEPS.includes('caps'))) || STEPS.includes('header') || STEPS.includes('charts') ||
-        STEPS.includes('shift');
+        STEPS.includes('shift') || STEPS.includes('tabs');
       if (needs) {
         const server = await startServer('normal', lang, '', lang === 'en' ? 'en' : '');          // record and caps read English's records
         try {
           for (const look of LOOKS) {
             if (STEPS.includes('header') && PAGES.includes('overview')) { await headerLook(browser, server, lang, look); }
+            if (STEPS.includes('tabs')) { await tabsLook(browser, server, lang, look); }                       // #155
             if (STEPS.includes('clip') && PAGES.includes('overview')) { await clipLook(browser, server, lang, look); }
             if (STEPS.includes('record') && lang === 'en') {
               await recordLook(browser, server, look);

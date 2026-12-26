@@ -46,6 +46,8 @@
  *                      digits, COST_EXTRA's), read by costCard() and put back (with keep, by costStress(["put-back"])).
  *                      It uses costCard() and COST_WIDEST: the stand-in's cost step evaluates the whole file with it, as the
  *                      real-web-view tests do
+ *   navTabs()          #155: each nav tab, the open one marked: how far its words' element (with what a look draws beside
+ *                      the words) and the words' runs reach past the tab's content box, and their lines
  *   rooms()            the room each constrained text has in the window: px, and about how many capitals fit
  *   chartText(tol)     each chart text in #main (#99) that runs past its chart or its card's content box, or over another
  *                      text of its chart, by more than CHART_TOLERANCE (its advance box: decision 1): [{chart, card, text,
@@ -1095,6 +1097,35 @@ function navStress() {
   return out;
 }
 
+/* #155: each shown nav tab, the open one (the page's own, a.on) marked: how far its words' element (its border box, which
+ * holds what a look draws beside the words: Dominion's open tab's wings) and the words' own runs reach past the tab's content
+ * box on the left and on the right (px; past it when more than 0), and on how many lines the words stand. The stand-in's tabs
+ * step opens each page's tab in every language and fails a tab word, or its wings, past its tab. */
+function navTabs() {
+  var out = [];
+  var r1 = function (v) { return Math.round(v * 10) / 10; };
+  Array.prototype.forEach.call(document.querySelectorAll(".nm-menu a"), function (a) {
+    var span = a.querySelector("span");
+    if (!span || !a.getClientRects().length || getComputedStyle(a).display === "none") { return; }
+    var b = a.getBoundingClientRect(), cs = getComputedStyle(a);
+    var left = b.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+    var right = b.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+    var s = span.getBoundingClientRect();
+    var range = document.createRange();
+    range.selectNodeContents(span);
+    var wl = Infinity, wr = -Infinity, tops = [];
+    Array.prototype.forEach.call(range.getClientRects(), function (q) {
+      if (q.width <= 0) { return; }
+      wl = Math.min(wl, q.left);
+      wr = Math.max(wr, q.right);
+      if (!tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); }
+    });
+    out.push({ page: a.getAttribute("data-page"), on: a.classList.contains("on"), text: span.textContent,
+      box: [r1(left - s.left), r1(s.right - right)], words: tops.length ? [r1(left - wl), r1(wr - right)] : [0, 0], lines: tops.length });
+  });
+  return out;
+}
+
 /* The first limit card's sentences on the page (its pace line, its verdict, its forecast) each written as one word far longer
  * than any line (#98's second review: a word longer than its line breaks), read, and put back: how far each one's words run
  * past the card at either side. */
@@ -1659,7 +1690,8 @@ function navJitterSeen() {
  * reading), each from its pseudo-element's own font. #141: a nav tab or a cost tile that grows with its words (written
  * longer, its words widen it instead of wrapping: Overseer's tabs share one row across the screen and its tiles one row in
  * the card, each as wide as its words) has no room of its own to give; it is left out and named in free. A tab's words have
- * its room less their own padding (Dominion's open tab holds its two wings there). */
+ * its room less their own padding. #155: the tabs are read as a page in another language lays them out, where Dominion's
+ * open tab's wings give way to a longer word down to nothing: its words have the tab's room less the gap each wing keeps. */
 function rooms() {
   var canvas = document.createElement("canvas");
   var ctx = canvas.getContext("2d");
@@ -1686,6 +1718,11 @@ function rooms() {
     words.innerHTML = kept;
     return w1 - w0 > 1;
   };
+  // #155: outside English Dominion's open tab's wings give way to a longer word (each shortens from its outer end, down to
+  // nothing, before the word takes a second line), so the tabs give the room a translation has: they are read with the page
+  // laid out as in another language (the root's lang "und" for the reading, then put back)
+  var root = document.documentElement, lang = root.getAttribute("lang");
+  root.setAttribute("lang", "und");
   Array.prototype.forEach.call(document.querySelectorAll(".nm-menu a"), function (a) {
     var words = a.querySelector("span");
     if (!shown(a) || !words) { return; }
@@ -1701,12 +1738,20 @@ function rooms() {
           (parseFloat(getComputedStyle(a).columnGap) || 0) + (parseFloat(getComputedStyle(words).marginLeft) || 0));
       }
     }
-    // less the words' own padding and frame, which they cannot take (#141: Dominion's open tab holds its two wings there)
+    // less the words' own padding and frame, which they cannot take (#141: Dominion's open tab held its two wings there), and
+    // the gap a wing that gives way keeps beside them (#155: the words' flex gap, for each ::before or ::after in their row)
     var ws = getComputedStyle(words);
     var room = inner(a).right - Math.min(w.left, start) - parseFloat(ws.paddingLeft) - parseFloat(ws.paddingRight) -
       parseFloat(ws.borderLeftWidth) - parseFloat(ws.borderRightWidth);
+    if (/flex/.test(ws.display)) {
+      ["::before", "::after"].forEach(function (pseudo) {
+        var p = getComputedStyle(words, pseudo);
+        if (p.content !== "none" && p.display !== "none" && p.position !== "absolute") { room -= parseFloat(ws.columnGap) || 0; }
+      });
+    }
     out.nav.push({ page: a.getAttribute("data-page"), room: px(room), caps: caps(words, room) });
   });
+  if (lang === null) { root.removeAttribute("lang"); } else { root.setAttribute("lang", lang); }
   Array.prototype.forEach.call(document.querySelectorAll("#main .nm-grid .nm-card"), function (card) {
     var row = card.querySelector(".nm-card-t:not(.nm-chart-t)");
     var meta = row && row.querySelector(":scope > .nm-meta-t");
@@ -2643,7 +2688,7 @@ if (typeof module !== "undefined") {
   module.exports = { settled: settled, DESIGNED_CUTS: DESIGNED_CUTS, NEVER_CUT: NEVER_CUT, BAR_FLOOR: BAR_FLOOR, measure: measure,
     regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, CAPS_STATE_BOUND: CAPS_STATE_BOUND,
     CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, CAPS_STATE_BOUND_FORMS: CAPS_STATE_BOUND_FORMS, writeLines: writeLines,
-    readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress,
+    readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, navTabs: navTabs,
     sentenceStress: sentenceStress, GUARD_WORD: GUARD_WORD, guardStress: guardStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
     EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS,
     ROW_WORDS_MIN: ROW_WORDS_MIN, formChecks: formChecks,

@@ -1554,9 +1554,12 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   step reads Overseer's cards against the frame they draw (`CLIP_FRAMED`): the inner box clips nothing, so a card cuts its
   content off past the frame, or past its inner box by more than the glyph boxes of the figures inside it, and the cost
   card's figures keep 4 px from the frame (measured: the figures' glyph boxes run 2 px past the inner box, their ink stays
-  inside it, and the frame is 9 px below). The rooms step (English, the default window;
+  inside it, and the frame is 9 px below). The tabs step (#155) opens each page of the sidebar in turn, in every
+  language, look and size, and fails a tab's words, or what its look draws beside them (Dominion's open tab's wings),
+  past the tab's content box (`navTabs()`). The rooms step (English, the default window;
   Cost's windows table and the tool mix's label column at the narrowest, #99) measures each constrained text's room
-  (`rooms()`) and holds each key `ROOM_KEYS` names to its note. What it reads from the page is
+  (`rooms()`; the nav tabs as a page in another language lays them out, where Dominion's open tab's wings give way, #155)
+  and holds each key `ROOM_KEYS` names to its note. What it reads from the page is
   `tests/browser/page_checks.js`, which the real-web-view tests evaluate in WebView2 too. The capitals of the elements only those states draw (the banners' headings, the verdicts
   and velocities the normal scenario does not show) are read in a browser by the stand-in alone; the real-web-view
   capitals test reads the normal scenario, and the static cascade (`tests/css_case.js`) covers the rest. Its limits: headless
