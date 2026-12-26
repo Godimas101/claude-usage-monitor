@@ -66,8 +66,9 @@
  *   writeLines(args)   writes each line into an element (its textContent) and reads it back: args [selector, lines]
  *   readUpdate()       Settings' update row and buttons, and the update banner's heading, sentence and buttons; and the
  *                      run's chips, sizes and status line where one shows (#58 on Settings, #114 in the banner)
- *   header()           the header bar's row at the window's width: {vw, sw, cw, refresh, ageShown, healthShown, link,
- *                      lines, inBar, cut, overlap}
+ *   header(lists)      the header bar's row at the window's width: {vw, sw, cw, refresh, ageShown, healthShown, link,
+ *                      lines, inBar, cut, overlap, drawn, parts, metal}; lists.metal (#150): the elements whose look draws past
+ *                      their box and how far ([{sel, reach}], page_probe.js's OVERSEER_DRAWN)
  *   chips()            each chip in #main (.nm-chip, .nm-pace > b where a look frames it as one, and since #128 a limit card's
  *                      word after its title: Starbase's and Overseer's plate .nm-sev, a held card's cap .nm-cap): where its
  *                      words' ink sits
@@ -645,18 +646,97 @@ function readUpdate() {
 
 /* The header bar's one row at the window's width (#98's review): its scroll width against its width, Refresh's right edge
  * against the window's, whether the data age is shown, the link's words, the bar's elements cut (wider than their box) and
- * whether the brand's words run into the right-hand group. */
-function header() {
+ * whether the brand's words run into the right-hand group.
+ * #150: a look may draw its own metal past an element's box (Overseer's collars and rings, each element's ::before or
+ * ::after), which the scroll widths count. lists.metal names those elements and how far past their box the metal reaches
+ * (page_probe.js's OVERSEER_DRAWN). An element of the bar wider than its box that is one of them goes in drawn, not cut,
+ * with how far its words and its parts' boxes run past its padding box (words, parts: 0 or less is inside; null: none), for
+ * the step to judge. And for the bar
+ * itself: parts, how far the furthest of its elements' boxes and words reaches past its padding box's right edge (0 or less:
+ * inside), and metal, how far the furthest metal of lists.metal, the bar's own or an element's in it, reaches past that edge
+ * (null: none), each reach from its element's padding box, where a ::before or ::after placed absolutely is anchored. */
+function header(lists) {
   var bar = document.querySelector(".nm-bar");
   var refresh = document.getElementById("refresh");
   var age = document.getElementById("data-age");
   var brand = document.querySelector(".nm-brand");
   var right = document.querySelector(".nm-bar-r");
   if (!bar) { return null; }
+  var metals = (lists && lists.metal) || [];
+  var metalOf = function (el) {
+    for (var i = 0; i < metals.length; i++) { if (el.matches(metals[i].sel)) { return metals[i]; } }
+    return null;
+  };
   var shown = function (el) { return !!el && getComputedStyle(el).display !== "none" && el.getClientRects().length > 0; };
-  var cut = Array.prototype.filter.call(bar.querySelectorAll("*"), function (el) {
-    return shown(el) && getComputedStyle(el).display !== "inline" && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
-  }).map(function (el) { return (el.id ? "#" + el.id : "." + String(el.className).split(" ")[0]) + " " + el.scrollWidth + ">" + el.clientWidth; });
+  // an element by its id, else its first class, else its tag under its parent's name (a gauge's column: ".nm-gap > span")
+  var name = function (el) {
+    if (el.id) { return "#" + el.id; }
+    var cls = String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className).trim().split(/\s+/)[0];
+    return cls ? "." + cls : (el.parentElement ? name(el.parentElement) + " > " : "") + el.tagName.toLowerCase();
+  };
+  // how far the words of el (each text node in it as laid out) run past its padding box at either side
+  var wordsOut = function (el) {
+    var cs = getComputedStyle(el);
+    var b = el.getBoundingClientRect();
+    var l = b.left + parseFloat(cs.borderLeftWidth), r = b.right - parseFloat(cs.borderRightWidth);
+    var out = -Infinity;
+    var walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (var n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.nodeValue.trim() || !shown(n.parentElement)) { continue; }
+      var range = document.createRange();
+      range.selectNodeContents(n);
+      Array.prototype.forEach.call(range.getClientRects(), function (q) { if (q.width > 0) { out = Math.max(out, q.right - r, l - q.left); } });
+    }
+    return isFinite(out) ? +out.toFixed(2) : null;
+  };
+  // how far the boxes of el's own parts in its flow (its descendants, but for one placed absolutely and what it holds: LINK's
+  // lamp stands 26.5 px left of its screen by design) run past its padding box at either side (a gauge holds no words: its
+  // dial must stay inside)
+  var partsOut = function (el) {
+    var cs = getComputedStyle(el);
+    var b = el.getBoundingClientRect();
+    var l = b.left + parseFloat(cs.borderLeftWidth), r = b.right - parseFloat(cs.borderRightWidth);
+    var out = -Infinity;
+    var placed = function (d) {
+      for (var n = d; n && n !== el; n = n.parentElement) { if (/absolute|fixed/.test(getComputedStyle(n).position)) { return true; } }
+      return false;
+    };
+    Array.prototype.forEach.call(el.querySelectorAll("*"), function (d) {
+      if (!shown(d) || placed(d)) { return; }
+      Array.prototype.forEach.call(d.getClientRects(), function (q) { if (q.width > 0) { out = Math.max(out, q.right - r, l - q.left); } });
+    });
+    return isFinite(out) ? +out.toFixed(2) : null;
+  };
+  var cut = [], drawn = [];
+  Array.prototype.forEach.call(bar.querySelectorAll("*"), function (el) {
+    if (!(shown(el) && getComputedStyle(el).display !== "inline" && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)) { return; }
+    var metal = metalOf(el);
+    if (metal) { drawn.push({ at: name(el), kind: "wide", sw: el.scrollWidth, cw: el.clientWidth, drawn: metal.sel, words: wordsOut(el), parts: partsOut(el) }); }
+    else { cut.push(name(el) + " " + el.scrollWidth + ">" + el.clientWidth); }
+  });
+  // the bar's own parts against its padding box's right edge, and the metal drawn in it
+  var bcs = getComputedStyle(bar);
+  var edge = bar.getBoundingClientRect().right - parseFloat(bcs.borderRightWidth);
+  var parts = -Infinity, metal = null;
+  var reachOf = function (el) {
+    var m = metalOf(el);
+    if (!m) { return; }
+    var right = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).borderRightWidth);
+    metal = Math.max(metal === null ? -Infinity : metal, right + m.reach - edge);
+  };
+  reachOf(bar);
+  Array.prototype.forEach.call(bar.querySelectorAll("*"), function (el) {
+    if (!shown(el)) { return; }
+    Array.prototype.forEach.call(el.getClientRects(), function (q) { if (q.width > 0) { parts = Math.max(parts, q.right - edge); } });
+    reachOf(el);
+  });
+  var allText = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
+  for (var t = allText.nextNode(); t; t = allText.nextNode()) {
+    if (!t.nodeValue.trim() || !shown(t.parentElement)) { continue; }
+    var tr = document.createRange();
+    tr.selectNodeContents(t);
+    Array.prototype.forEach.call(tr.getClientRects(), function (q) { if (q.width > 0) { parts = Math.max(parts, q.right - edge); } });
+  }
   // the brand's own words (its text nodes) against the right-hand group's box, on the rows they share: a brand on a row of its
   // own (Starbase's Federation, under the bar) never meets the group
   var words = 0;
@@ -686,7 +766,8 @@ function header() {
   return { vw: innerWidth, sw: bar.scrollWidth, cw: bar.clientWidth, refresh: r ? +r.right.toFixed(1) : null,
     ageShown: shown(age), healthShown: shown(document.querySelector(".nm-health")),
     link: text ? text.textContent : "", lines: tops.length, inBar: !tops.length || (top >= b.top - 0.5 && bottom <= b.bottom + 0.5), cut: cut,
-    overlap: group && words ? +(words - group.left).toFixed(1) : null };
+    overlap: group && words ? +(words - group.left).toFixed(1) : null, drawn: drawn,
+    parts: isFinite(parts) ? +parts.toFixed(2) : null, metal: metal === null ? null : +metal.toFixed(2) };
 }
 
 /* Each chip in #main (.nm-chip, and .nm-pace > b where a look frames the verdict as a chip; #128: a limit card's word after its

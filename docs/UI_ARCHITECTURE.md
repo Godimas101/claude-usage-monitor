@@ -1546,7 +1546,15 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   measure, no longer shows fails), and before the step `measure()` is checked on a page of its own (`measureSelfCheck`:
   an ellipsis cut by a third of a px is one item, its `by` under 1 px). The header step also fails where the
   data age is in neither the header nor the health box but the gaps `AGE_GAPS` records, and outside English it writes the
-  link's words twice as long: they wrap to at most two lines inside the bar. The rooms step (English, the default window;
+  link's words twice as long: they wrap to at most two lines inside the bar. In Overseer (#150) the header step reads the
+  look's drawn metal as the widths step does (`OVERSEER_DRAWN`, with the header's own: the mud on the bar's ledge drawn out
+  to the window's edges, 19 px past the bar, the bare header's marks, the gauges' collars): the bar passes running past its
+  box when all its parts and words stay inside it and it runs no further than that metal (`header()`'s `parts` and
+  `metal`), and a part wider than its box by its metal passes with its words and its parts in its flow inside it. The clip
+  step reads Overseer's cards against the frame they draw (`CLIP_FRAMED`): the inner box clips nothing, so a card cuts its
+  content off past the frame, or past its inner box by more than the glyph boxes of the figures inside it, and the cost
+  card's figures keep 4 px from the frame (measured: the figures' glyph boxes run 2 px past the inner box, their ink stays
+  inside it, and the frame is 9 px below). The rooms step (English, the default window;
   Cost's windows table and the tool mix's label column at the narrowest, #99) measures each constrained text's room
   (`rooms()`) and holds each key `ROOM_KEYS` names to its note. What it reads from the page is
   `tests/browser/page_checks.js`, which the real-web-view tests evaluate in WebView2 too. The capitals of the elements only those states draw (the banners' headings, the verdicts

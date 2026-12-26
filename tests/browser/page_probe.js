@@ -463,8 +463,16 @@
 //           OVERVIEW_NOTE_LOOKS.
 //   caps, record, layout, charts: their English records were made before Overseer and are never re-recorded: each step says
 //           so once a step, look and record (a note), as for Starbase (#73, unrecorded()), and judges the rest of the view.
-//   header, clip: by their rules alone, which Overseer does not pass yet (the bar's scroll width counts its drawn metal, as
-//           the widths step's did; the cost card's clip): not part of #145.
+//   header  #150: its drawn metal, as the widths step's (OVERSEER_DRAWN, with the header's own since #150: the mud on the
+//           bar's ledge, drawn out to the window's edges 19 px past the bar; the bare header's marks; each gauge's collar
+//           and the gauge's column it reaches past). The bar passes running past its box when every one of its parts' boxes
+//           and words stays inside it and it runs past by no more than the furthest metal drawn by it or in it (header()'s
+//           parts and metal); a part of the bar wider than its box passes as in the widths step, its words and the boxes of
+//           its parts in its flow inside its box (judgeHeaderRow). Anything else fails, as in every look.
+//   clip    #150: Overseer's card is edged by the frame it draws (CLIP_FRAMED): its inner box clips nothing, so a card cuts
+//           its content off past the frame's inside edge, or past its inner box by more than the glyph boxes of the figures
+//           inside it (what was measured), and the cost card's figures keep 4 px from the frame (judgeClip), as every other
+//           look's from its inner box, which is its clipping frame.
 //
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
@@ -596,8 +604,19 @@ const OVERSEER_DRAWN = [
     why: 'a DATA HEALTH screen: its collar is drawn 11 px round it (::before, inset -15px -11px -16px)' },
   { sel: ':root[data-theme="overseer"] .nm-bar-r', reach: 12,
     why: "the header's right-hand group: its last part, the Refresh key, has its ring 12 px past it (above)" },
+  // #150: the header step meets the rest of the header's metal, which the widths step never reads (no words of their own)
+  { sel: ':root[data-theme="overseer"] .nm-bar', reach: 19,
+    why: 'the header: the mud on its ledge is drawn out to the window\'s edges, 19 px past the bar at each side (::before, inset -13px -19px)' },
+  { sel: ':root[data-theme="overseer"] .nm-gap', reach: 20,
+    why: 'the bare header between the brand and LINK: its marks are drawn 20 px past its right end (::before, right -20px)' },
+  { sel: ':root[data-theme="overseer"] .nm-gauge', reach: 15,
+    why: 'a gauge: its collar is drawn 15 px round it (::after, inset -11px -15px -15px)' },
+  { sel: ':root[data-theme="overseer"] .nm-gap > span', reach: 9,
+    why: "a gauge's column (72 px): the 66 px gauge in its middle has its collar 15 px out, 9 px past the column (above)" },
 ];
 const LISTS = { cuts: DESIGNED_CUTS, never: CHECKS.NEVER_CUT, drawn: OVERSEER_DRAWN.map((d) => d.sel) };
+// #150: the header step reads the same metal (page_checks.js's header(): the bar's elements that draw it, and how far)
+const HEADER_LISTS = { metal: OVERSEER_DRAWN.map((d) => ({ sel: d.sel, reach: d.reach })) };
 const DEFAULT_SIZE = '1200x780';              // the default window: a designed cut never fires there in a real language
 
 const failures = [];
@@ -3313,6 +3332,39 @@ const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', p
 // (app.js, renderGuardMark: #screen's data-guard and the guard's plate), so only they take both.
 const headerGuards = (look) => (STARBASE_LOOKS.includes(look) ? ['off', 'armed'] : ['off']);
 
+/* One reading of the header's row (page_checks.js's header()): the bar inside the window, Refresh inside it, nothing cut in
+ * the bar, the brand's words clear of the right-hand group and the link's words on at most lines lines inside the bar. */
+function judgeHeaderRow(at, h, lines = 2) {
+  // #150: Overseer's drawn metal (OVERSEER_DRAWN), as the widths step judges it since #145. The bar runs past the window
+  // by its metal alone when every one of its elements' boxes and words stays inside it (parts) and it runs past by no
+  // more than the furthest metal drawn by it or in it reaches (metal: the mud on its ledge, drawn out to the window's edges);
+  // an element of the bar wider than its box by its own metal passes as in the widths step (drawnMetal: no further than its
+  // reach, its words inside its box). Anything else is a cut, as in every look.
+  if (h.sw > h.cw + 1) {
+    if (h.metal !== null && h.parts !== null && h.parts <= 0.5 && h.sw - h.cw <= Math.max(0, h.metal) + 1) {
+      result.headerDrawn['.nm-bar'] = (result.headerDrawn['.nm-bar'] || 0) + 1;
+    } else {
+      fail(`${at}: the bar runs ${h.sw - h.cw} px past the window ("${h.link}")` +
+        (h.metal !== null ? ` (its parts ${h.parts} px past it, its drawn metal ${h.metal} px)` : ''));
+    }
+  }
+  if (h.refresh !== null && h.refresh > h.vw + 0.5) { fail(`${at}: Refresh ends at ${h.refresh}, past the window's ${h.vw} ("${h.link}")`); }
+  if (h.cut.length) { fail(`${at}: cut in the bar: ${h.cut.join(', ')}`); }
+  for (const item of h.drawn || []) {
+    // its words and its parts' boxes held together (a gauge has no words, only its dial), as the widths step holds words
+    const inside = [item.words, item.parts].filter((v) => v !== null && v !== undefined);
+    if (drawnMetal(Object.assign({}, item, { words: inside.length ? Math.max(...inside) : 0 }))) {
+      result.headerDrawn[item.at] = (result.headerDrawn[item.at] || 0) + 1;
+      continue;
+    }
+    const d = OVERSEER_DRAWN.find((x) => x.sel === item.drawn);
+    fail(`${at}: cut in the bar: ${item.at} ${item.sw}>${item.cw} (its drawn metal reaches ${d ? d.reach : '?'} px; its words ${item.words} px ` +
+      `and its parts ${item.parts} px past its box)`);
+  }
+  if (h.overlap !== null && h.overlap > 0.5) { fail(`${at}: the brand's words run ${h.overlap} px into the bar's right-hand group`); }
+  if (h.lines > lines || !h.inBar) { fail(`${at}: the link's words take ${h.lines} lines${h.inBar ? '' : ', past the bar'} ("${h.link}")`); }
+}
+
 async function headerLook(browser, server, lang, look) {
   for (const guard of headerGuards(look)) {
     for (const code of LINK_STATES) { await headerView(browser, server, lang, look, guard, code); }
@@ -3351,17 +3403,11 @@ async function headerView(browser, server, lang, look, guard, code) {
     // the link's words on two lines at most; #140 (Chris's call 3, A): with the guard armed in Dominion, where the name's wings
     // give way to them, on one, two only for the test language's longest words (the doubled words below keep two)
     const most = armed && look === 'starbase-dominion' && lang !== 'pseudo' ? 1 : 2;
-    const judgeHeader = (at, h, lines = 2) => {
-      if (h.sw > h.cw + 1) { fail(`${at}: the bar runs ${h.sw - h.cw} px past the window ("${h.link}")`); }
-      if (h.refresh !== null && h.refresh > h.vw + 0.5) { fail(`${at}: Refresh ends at ${h.refresh}, past the window's ${h.vw} ("${h.link}")`); }
-      if (h.cut.length) { fail(`${at}: cut in the bar: ${h.cut.join(', ')}`); }
-      if (h.overlap !== null && h.overlap > 0.5) { fail(`${at}: the brand's words run ${h.overlap} px into the bar's right-hand group`); }
-      if (h.lines > lines || !h.inBar) { fail(`${at}: the link's words take ${h.lines} lines${h.inBar ? '' : ', past the bar'} ("${h.link}")`); }
-    };
+    const judgeHeader = (at, h, lines = 2) => judgeHeaderRow(at, h, lines);
     for (const width of HEADER_WIDTHS) {
       await page.setViewportSize({ width, height: 601 });
       await page.waitForTimeout(120);
-      const h = await page.evaluate(CHECKS.header);
+      const h = await page.evaluate(CHECKS.header, HEADER_LISTS);
       seen.push([width, h.sw, h.refresh, h.ageShown, h.healthShown]);
       const at = `${where}/${width}`;
       judgeHeader(at, h, most);
@@ -3378,14 +3424,14 @@ async function headerView(browser, server, lang, look, guard, code) {
       for (const width of HEADER_WIDTHS) {
         await page.setViewportSize({ width, height: 601 });
         await page.waitForTimeout(80);
-        const h = await page.evaluate(() => {
+        const h = await page.evaluate((lists) => {
           const el = document.getElementById('uplink-text');
           const kept = el.textContent;
           el.textContent = kept + ' ' + kept;
-          const got = window.__probeHeader();
+          const got = window.__probeHeader(lists);
           el.textContent = kept;
           return got;
-        });
+        }, HEADER_LISTS);
         judgeHeader(`${where}/long words/${width}`, h);
       }
     }
@@ -3399,12 +3445,43 @@ async function headerView(browser, server, lang, look, guard, code) {
 // ── step clip: tests/test_server.py's clip test ──────────────────────────────────────────────────────────────────────
 
 const CLIP_SIZES = [[1200, 780], [1200, 700], [1100, 780], [1060, 640]];
+// #150: the looks whose card is edged by a frame the card draws, not by its inner box. Overseer's card (overseer.css: .nm-card,
+// padding 8px 10px 9px, a 1 px border) draws its frame at its border; its inner box (.nm-card-in) has no padding and clips
+// nothing (overflow visible), and the cost card's TODAY and 7 DAYS figures stand at its foot (.nm-tiles, margin-top auto).
+// Measured at the four sizes (#150): nothing runs past the inner box but the figures' glyph boxes, 2 px taller than their
+// 20 px line boxes, which the inner box's scroll height counts ("cut 2"); their ink ends 1 px above its foot, and the frame
+// is 9 px further down ("touch 0" read against the inner box). So in these looks the step reads both against the frame:
+// a card cuts its content off when what it holds (its inner box's scroll height) runs past the frame's inside edge, and the
+// figures keep 4 px from it, as every other look's from its inner box, which there is its clipping frame. And it lets the
+// inner box be run past by no more than was measured: the glyph boxes of figures whose own boxes end inside it (framed.glyphs,
+// how far those glyph boxes run past its foot, in the scroll height's whole px); anything else past it, in any card, is a cut
+// as in every look, though the frame is still 9 px below.
+const CLIP_FRAMED = {
+  overseer: "the card's frame is its 1 px border, 9 px below its inner box, which clips nothing (overflow visible)",
+};
 const CLIP = () => {
   const cards = [...document.querySelectorAll('.nm-grid > .nm-card')].map((card) => {
     const inner = card.querySelector('.nm-card-in');
     const tile = card.querySelector('.nm-tile .nm-big');
+    const ib = inner.getBoundingClientRect();
+    const cb = card.getBoundingClientRect();
+    const cs = getComputedStyle(card);
+    // the frame's inside edge at the card's foot (its padding box), and the foot of what the inner box holds (its scroll height)
+    const frame = cb.bottom - parseFloat(cs.borderBottomWidth);
+    const held = ib.top + inner.clientTop + inner.scrollHeight;
+    // how far the glyph boxes of the figures whose own boxes end inside the inner box run past its foot (0 when none do)
+    const foot = ib.top + inner.clientTop + inner.clientHeight;
+    let glyphs = 0;
+    for (const big of card.querySelectorAll('.nm-tile .nm-big')) {
+      if (big.getBoundingClientRect().bottom > foot + 0.5) { continue; }
+      const range = document.createRange();
+      range.selectNodeContents(big);
+      for (const r of range.getClientRects()) { glyphs = Math.max(glyphs, r.bottom - foot); }
+    }
     return { name: card.id || card.getAttribute('data-limit') || card.getAttribute('data-card') || '?', over: inner.scrollHeight - inner.clientHeight,
-      tiles: tile ? +(inner.getBoundingClientRect().bottom - tile.getBoundingClientRect().bottom).toFixed(2) : null };
+      tiles: tile ? +(ib.bottom - tile.getBoundingClientRect().bottom).toFixed(2) : null,
+      framed: { over: +(held - frame).toFixed(2), tiles: tile ? +(frame - tile.getBoundingClientRect().bottom).toFixed(2) : null,
+        glyphs: +glyphs.toFixed(2), clips: getComputedStyle(inner).overflowY !== 'visible' } };
   });
   const plan = [...document.querySelectorAll('#cost .nm-plan .nm-facts > span')].map((span) => span.textContent);   // the lines, not the name's own span
   // the plan block's two lines as the page's catalog writes them, for the cost card's plan and price; the price as the
@@ -3416,21 +3493,39 @@ const CLIP = () => {
   return { vw: innerWidth, cards, plan, price, want: [text('overview.cost.your_plan'), text('overview.cost.plan_price')] };
 };
 
+/* The clip step's cards (CLIP) in one view: none cuts its content off, and the cost card's figures keep 4 px from its edge: its
+ * inner box, or in a look of CLIP_FRAMED (framed: its reason) the frame the card draws, wherever the inner box clips nothing
+ * (one that clips is the edge, as in every other look), and there its inner box run past by no more than the glyph boxes of
+ * the figures inside it (framed.glyphs, to the scroll height's whole px: what #150 measured). */
+function judgeClip(where, m, framed) {
+  const byFrame = (c) => !!framed && !c.framed.clips;
+  const read = (c) => (byFrame(c) ? c.framed : c);
+  const pastGlyphs = (c) => c.over > Math.ceil(c.framed.glyphs || 0);
+  const cut = m.cards.filter((c) => (byFrame(c) ? c.framed.over > 0.5 || pastGlyphs(c) : c.over > 0));
+  if (cut.length) {
+    fail(`${where}: cards cut their content off: ${JSON.stringify(cut.map((c) => (byFrame(c) && c.framed.over <= 0.5
+      ? [c.name, c.over, `past its inner box by more than its figures' glyph boxes (${c.framed.glyphs || 0})`] : [c.name, read(c).over])))}` +
+      (framed ? ` (read against the frame where the inner box clips nothing: ${framed})` : ''));
+  }
+  const cost = m.cards.find((c) => c.name === 'cost');
+  const tiles = cost ? read(cost).tiles : null;
+  if (tiles === null || tiles < 4) { fail(`${where}: the tile numerals touch the card edge (${tiles})` + (framed ? ` (${framed})` : '')); }
+  for (const c of m.cards.filter((x) => byFrame(x) && x.over > 0)) { result.clipDrawn[c.name] = (result.clipDrawn[c.name] || 0) + 1; }
+}
+
 async function clipLook(browser, server, lang, look) {
   const { context, page, errors } = await openPage(browser, server, look, 'overview', { size: CLIP_SIZES[0] });
   try {
     await page.waitForFunction(() => !!document.querySelector('#cost .nm-tile') && document.querySelectorAll('#cost .nm-plan .nm-facts > span').length >= 2,
       null, { timeout: 20000 });
+    const framed = CLIP_FRAMED[LOOK[look].settings.theme_id];
     for (const size of CLIP_SIZES) {
       await resize(page, size);
       const where = `clip/${lang}/${look}/${sizeName(size)}`;
       const m = await page.evaluate(CLIP);
       result.clip[where] = m;
       if (m.vw <= 1000) { fail(`${where}: the page is in the one column layout`); }
-      const cut = m.cards.filter((c) => c.over > 0);
-      if (cut.length) { fail(`${where}: cards cut their content off: ${JSON.stringify(cut.map((c) => [c.name, c.over]))}`); }
-      const cost = m.cards.find((c) => c.name === 'cost');
-      if (!cost || cost.tiles === null || cost.tiles < 4) { fail(`${where}: the tile numerals touch the card edge (${cost && cost.tiles})`); }
+      judgeClip(where, m, framed);
       const want = [m.want[0], m.want[1].replace('{plan}', 'MAX 5X').replace('{price}', m.price)].map((s) => s.toUpperCase());
       if (JSON.stringify(m.plan.map((s) => s.toUpperCase())) !== JSON.stringify(want)) { fail(`${where}: plan lines ${JSON.stringify(m.plan)} (want ${JSON.stringify(want)})`); }
     }
@@ -5545,7 +5640,7 @@ async function trialStep(browser, t0) {
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
-  chartLangs: {}, cuts: [], drawn: {}, marksLater: [], ageGaps: [], forms: {}, guard: {}, words: {} };
+  chartLangs: {}, cuts: [], drawn: {}, headerDrawn: {}, clipDrawn: {}, marksLater: [], ageGaps: [], forms: {}, guard: {}, words: {} };
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -5789,6 +5884,12 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
   if (result.cuts.length) { console.log('designed cuts that fired (passed):', result.cuts.length); }
   for (const d of OVERSEER_DRAWN.filter((x) => result.drawn[x.sel])) {     // #145
     console.log(`Overseer's drawn metal, passed (its words inside): ${d.sel.replace(/^:root\S+ /, '')} ${result.drawn[d.sel]}`);
+  }
+  for (const [at, n] of Object.entries(result.headerDrawn)) {             // #150
+    console.log(`Overseer's drawn metal in the header step, passed (its parts and words inside): ${at} ${n}`);
+  }
+  for (const [card, n] of Object.entries(result.clipDrawn)) {               // #150
+    console.log(`the clip step's framed cards, past their inner box but inside their frame (CLIP_FRAMED): ${card} ${n}`);
   }
   if (result.marksLater.length) {                                                 // #136's marks, counted until #136
     const byLook = {};
