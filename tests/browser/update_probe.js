@@ -35,7 +35,9 @@
 //      longer the pending one. Then the server stops, as the monitor does when it closes for the installer, and the block says
 //      so ("gone").
 //   2. Every state of a run, one after the other: GET /api/update/status is answered by the probe with that state (lost and
-//      gone: a running state, then no answer), and the System card is shot. For each it checks the steps; the case (chips and
+//      gone: a running state, then no answer), and the System card is shot once the block shows the state's own record (#146:
+//      its steps and tone, its bar's pending mark and value, and a drawing other than the last state's, so two states that look
+//      alike are never read one for the other; every step reads a state so). For each it checks the steps; the case (chips and
 //      status line in capitals in Nostromo, Night City and Starbase, as written in Gates; the sizes line as written everywhere, owner
 //      question 3); that the three steps look different (now, next and done: their colour and opacity); the pending bar and
 //      the bar's figure for a screen reader (aria-valuenow exactly when the bar is not pending); the hot bar of a failure or a
@@ -365,28 +367,70 @@ const SHOWS = (sel) => {
     steps: [...box.querySelectorAll('.nm-chip')].map((c) => c.getAttribute('data-step')) };
 };
 
+// The bar's own record (#146): its pending mark and the share a screen reader is told (aria-valuenow), as the page works them
+// out from the record it was answered (app.js: updateViewOf, updateBar). lost: no answer came after the record (the lost and
+// gone views, never pending). Two states with the same steps and tone differ here: stalled and stalled-unknown.
+function barOf(record, lost) {
+  const at = record.phase === 'failed' ? record.failed_in : record.phase;
+  const full = ['checking', 'starting', 'restarting'].includes(at);           // past the download: the whole file is in
+  const pending = !lost && record.phase !== 'failed' && !full && record.total === null;
+  const pct = full ? 100 : record.total ? Math.min(100, Math.max(0, record.done / record.total * 100)) : 0;
+  return { pending, now: pending ? null : String(Math.floor(pct)) };
+}
+
+// The block against a state (#146): w its steps, t its tone, mark its bar's own record (barOf), and where given a drawing other
+// than the one it had for the last state (left) and a status line other than the one it had (notLine). With no steps: the
+// block as drawn, every part (tone, steps, bar, sizes, status line), to tell one state's drawing from another's.
+const SHOWN_AS = ([sel, w, t, mark, left, notLine]) => {
+  const box = document.querySelector(sel);
+  if (!box) { return w ? false : null; }
+  const sig = (part) => { const el = box.querySelector(`[data-part="${part}"]`); return el ? el.getAttribute('data-sig') : null; };
+  const bar = box.querySelector('[role="progressbar"]');
+  const cells = box.querySelector('.nm-cells');
+  const pending = cells ? cells.hasAttribute('data-pending') : null;
+  const now = bar ? bar.getAttribute('aria-valuenow') : null;
+  const drawn = JSON.stringify([box.hidden, box.className, sig('steps'), now, cells && cells.getAttribute('data-sig'), pending, sig('size'), sig('line')]);
+  if (!w) { return drawn; }
+  const steps = [...box.querySelectorAll('.nm-chip')].map((c) => c.getAttribute('data-step'));
+  return !box.hidden && JSON.stringify(steps) === JSON.stringify(w) && box.className.replace('nm-uprog', '').trim() === t &&
+    pending === mark.pending && now === mark.now && (left === null || drawn !== left) && (notLine === null || sig('line') !== notLine);
+};
+
 async function showState(page, setAnswer, state, reduced, at) {
   const want = STATES[state];
   const sel = (at || SETTINGS_AT).box;
-  // until the block shows these steps in this tone, and (after "no answer") a status line other than the one it had
-  const until = (steps, tone, notLine) => page.waitForFunction(([w, t, l, s]) => {
-    const box = document.querySelector(s);
-    const line = box.querySelector('[data-part="line"]');
-    const steps = [...box.querySelectorAll('.nm-chip')].map((c) => c.getAttribute('data-step'));
-    return !!box && !box.hidden && JSON.stringify(steps) === JSON.stringify(w) && box.className.replace('nm-uprog', '').trim() === t &&
-      (l === null || (line && line.getAttribute('data-sig') !== l));
-  }, [steps, tone, notLine, sel], { timeout: 12000 });
-  setAnswer({ ...RUN, ...want.record });
+  const record = { ...RUN, ...want.record };
+  // #146: the steps and tone alone can be the last state's (stalled, then stalled-unknown), and the page may not have asked
+  // since the answer changed (an ask already on its way when it did). So the block must show the state's own record: its bar's
+  // pending mark and value, and, for a state with another record than the last one the probe showed in this place of this
+  // page (window.__updateProbeLast, which a reload clears), a drawing other than that state's (failed-timeout and
+  // failed-network differ in their status line alone)
+  const key = JSON.stringify(want.record);
+  const last = await page.evaluate((s) => (window.__updateProbeLast || {})[s] || null, sel);
+  const left = last && last.record !== key ? last.drawn : null;
+  // until the block shows these steps in this tone and this bar, and (after "no answer") a status line other than the one it had
+  const until = async (steps, tone, mark, notLine, what) => {
+    try {
+      await page.waitForFunction(SHOWN_AS, [sel, steps, tone, mark, left, notLine], { timeout: 12000 });
+    } catch (e) {
+      throw new Error(`the block did not show ${what} in 12 s (steps ${steps}, tone "${tone}", pending ${mark.pending}, value ${mark.now}` +
+        `${left === null ? '' : ', a drawing other than the last state\'s'}): it shows ${await page.evaluate(SHOWN_AS, [sel]).catch(() => '?')}`);
+    }
+  };
+  setAnswer(record);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));   // the page asks at once
   let before = null;
   if (want.then === 'lost') {
-    await until(want.record.phase === 'restarting' ? ['done', 'done', 'now'] : ['now', 'next', 'next'], '', null);
+    await until(want.record.phase === 'restarting' ? ['done', 'done', 'now'] : ['now', 'next', 'next'], '', barOf(record, false), null,
+      'the run before its link is lost');
     before = (await page.evaluate(SHOWS, sel)).line;
     setAnswer('lost');                                        // three asks with no answer
   }
-  await until(want.steps, want.tone || '', before);
+  await until(want.steps, want.tone || '', barOf(record, want.then === 'lost'), before, state);
   // the theme's re-tone of a new chip (Gates), and with motion the bar's arrival (a bar that stops being pending) played out
   await page.waitForTimeout(reduced ? 350 : 1100);
+  const drawn = await page.evaluate(SHOWN_AS, [sel]);
+  await page.evaluate(([s, r, d]) => { (window.__updateProbeLast = window.__updateProbeLast || {})[s] = { record: r, drawn: d }; }, [sel, key, drawn]);
 }
 
 async function routedLook(browser, server, look, reduced, states, prefix, width) {
