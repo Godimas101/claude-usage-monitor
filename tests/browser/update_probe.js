@@ -27,6 +27,10 @@
 //   --skip-banner       leave out step 6
 //   --banner-only       step 6 alone, with all of step 4 (its banner half included) unless --skip-variants
 //   --port <n>          the dev servers listen on n, n+1, ... n+9 in turn (one at a time; default: any free port)
+//   --hold <ms>         steps 2 and 3 take each answer when the page asks and give it <ms> later, as a busy machine does
+//                       (default 0): an ask on its way when the probe moves on still gets the last state. It shows #146's
+//                       race on demand: with --hold 600 --states stalled,stalled-unknown,stalled,stalled-unknown a probe
+//                       that reads a state by its steps and tone alone fails, and this one must pass
 //   CHROMIUM_PATH       a Chromium to launch instead of Playwright's own
 //
 // What it does, per look, without and with reduced motion:
@@ -95,6 +99,8 @@ const SKIP_SAID = args.includes('--skip-said');
 const BANNER_ONLY = args.includes('--banner-only');
 const SKIP_BANNER = args.includes('--skip-banner') || SAID_ONLY;
 const PORT = +opt('port', '0');
+const HOLD = +opt('hold', '0');
+if (!(HOLD >= 0)) { console.error(`update_probe: --hold takes a number of ms, not ${opt('hold')}`); process.exit(2); }
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -435,8 +441,13 @@ async function showState(page, setAnswer, state, reduced, at) {
 
 async function routedLook(browser, server, look, reduced, states, prefix, width) {
   let answer = IDLE;
-  const route = (r) => (answer === 'lost' ? r.abort() : r.fulfill({ status: 200, contentType: 'application/json',
-    headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(answer) }));
+  // the answer as it stands when the page asks; --hold gives it HOLD ms later, when the page may be gone (a reload after lost)
+  const route = (r) => {
+    const a = answer;
+    const give = () => (a === 'lost' ? r.abort() : r.fulfill({ status: 200, contentType: 'application/json',
+      headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(a) }));
+    return HOLD ? new Promise((done) => setTimeout(done, HOLD)).then(give).catch(() => {}) : give();
+  };
   const { context, page, errors } = await openSettings(browser, server, look, { reduced, width, route });
   const card = page.locator('section[data-card="system"]');
   const result = {};
@@ -1076,7 +1087,7 @@ async function bannerOdds(browser, server, look) {
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const result = { out: OUT, routed: {}, narrow: {}, live: {}, variants: {}, said: {}, banner: {}, bannerSizes: {}, bannerNarrow: {},
-    liveBanner: {}, bannerOdds: {} };
+    liveBanner: {}, bannerOdds: {}, hold: HOLD };
   const ordered = SHOWN.filter((s) => s !== 'gone').concat(SHOWN.includes('gone') ? ['gone'] : []);
   try {
     const server = await startServer(['--update-demo', 'ok']);

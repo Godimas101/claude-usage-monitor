@@ -2675,7 +2675,8 @@ default browser instead, and the exit code says so (below).
   motion sheet that holds it still under `.nm-uprog.is-warn` (Overseer's motion sheet is #81's). `tests/browser/update_probe.js` (Playwright,
   not part of pytest) checks it in a real browser in every look, with and without reduced motion, and shoots every state,
   each read once the block shows the state's own record (#146: its bar's pending mark and value, and a drawing other than the
-  last state's, so stalled-unknown is never read while the page still shows stalled);
+  last state's, so stalled-unknown is never read while the page still shows stalled; `--hold <ms>` gives each answer that
+  late, as a busy machine does, so the race shows on demand: a probe that waits for the steps and tone alone fails with it);
   its step 5 (#97, `--said-only` runs it alone) clicks each update button with every answer and reads the line, the six
   buttons, the row and the banner's heading as shown (English's capitals in Nostromo, Night City and Edgerun, as stored
   in Gates), and at the narrow width in French and the pseudo-locale finds nothing wider than its card.
