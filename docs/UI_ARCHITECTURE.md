@@ -1828,7 +1828,13 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   every part of `#main` hit-testable, and each positive z-index outside a stacking context), at the end nothing covered,
   the cards and the page's height as without a line (either way), English's empty line and saved words the record's, no
   motion as it is written, and a control scrolled under the bar and reached with Tab clear of it, with a one-line and a
-  4-line line. It prints the bar's share of the page in each view. The line's count runs on the page's clock, which the
+  4-line line. It prints the bar's share of the page in each view. #144 (Chris's choice, 2026-12-26) holds one named
+  difference from the record (`PIN_END_ROUNDING`): the empty line's distance to the page's end is read to the page's exact
+  end (`statusPin()`'s `exactEnd`, the scroll height before it is rounded to a whole px), because Overseer's and Starbase's
+  theme cards, added since the record, made the page taller by a fraction of a px and the whole-px end rounded the other
+  way in 8 readings with nothing moved; the line's height and its gap below the lowest card are held as before, Settings'
+  theme cards must be the record's three and those two, and the exact end must be what the scroll height rounds. The
+  record is not made again. The line's count runs on the page's clock, which the
   step holds, so the line stays while it is read; then in each look the clock is moved on a second at a time
   (`statusPinClock()`): still there after 5 s, gone after 6 to 10, the empty page again and nothing moving, and once a
   language the pointer resting on the bar holds it. `test_webui.py` holds the sheets' rules

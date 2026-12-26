@@ -249,7 +249,11 @@
 //           look. Prints the bar's share of #main's visible part in each view (one line, and four). In English the empty
 //           line (its style, attributes, height and slot: below the lowest card and at the page's end) is today's:
 //           tests/fixtures/status_line_english.json, made from a copy of the code at c07f51d (git archive) by --record-pin
-//           <file> (refused once the file exists), never re-recorded; tests/test_webui.py holds it by its sha256.
+//           <file> (refused once the file exists), never re-recorded; tests/test_webui.py holds it by its sha256. #144's
+//           named difference from it (PIN_END_ROUNDING, Chris's choice, 2026-12-26): the line's distance to the page's end
+//           is read to the page's exact end, the scroll height's whole-px rounding taken out, because Overseer's and
+//           Starbase's theme cards, added since the record, made the page taller by a fraction of a px; its height and its
+//           gap below the lowest card are held as before (0.5 px).
 //           #123's b1: at each reading nothing of #main drawn over the bar (statusPinOver: elementsFromPoint along its box,
 //           every part of #main hit-testable) or raised into its layer (critic 9); a Tab where every control is taller than
 //           the room above the bar is a note (nothing could be kept clear). The line clears itself (the owner's answer):
@@ -4955,8 +4959,53 @@ async function pinTab(page) {
   return Object.assign(prepared, { after: await page.evaluate(CHECKS.statusPinFocus, 'read') });
 }
 
-/* The line's place: its height, from the lowest card's bottom to its top, from its bottom to the page's end. */
+/* The line's place: its height, from the lowest card's bottom to its top, from its bottom to the page's end (as #123's record
+ * read it: the end at #main's scroll height, a whole px). */
 const pinSlot = (r) => ({ h: r.box.h, below: pinR2(r.box.inTop - r.lastCard), toEnd: pinR2(r.scrollHeight - r.box.inBottom) });
+
+// #144 (Chris, 2026-12-26: allow it): a named difference from #123's record, which is never re-recorded. The record was made
+// with three theme cards in Settings' Theme card (Nostromo, Night City, Gates); since then Overseer's and Starbase's cards
+// were added, and each made the page taller by a fraction of a px. The record's toEnd was read to #main's scroll height, a
+// whole px, so where the page's height crossed a half px its end rounded the other way and the reading moved by up to 0.78 px
+// with nothing on the page moved (8 readings: Nostromo, Night City and Edgerun at 1060 x 640, and the last two at 125 % in
+// 720 x 480): the line's foot sits #main's bottom padding above the page's exact end in every view, before and after. So the
+// step takes the page end's rounding out of today's toEnd: it is read to the page's exact end (statusPin's exactEnd), and held
+// to the record's within the same 0.5 px (the record's own rounding, under half a px, stays in its values). The line's height
+// (h) and its gap below the lowest card (below) are judged as before, at 0.5 px. The difference names the cards it allows: a
+// Settings with a theme card that is neither the record's nor one of these fails, and so does an exact end that is not
+// what the scroll height rounds (more than half a px from it), so the rounding cannot hide a part of the page it misses.
+const PIN_END_ROUNDING = {
+  recordThemes: ['nostromo', 'night_city', 'gates'],
+  addedThemes: ['overseer', 'starbase'],
+  why: "the page end's rounding, taken out of toEnd (#144): Overseer's and Starbase's theme cards, added since #123's record, made the page taller by a fraction of a px",
+};
+const pinEndSeen = { readings: 0, wholePxOff: 0 };          // English's empty lines held to the record, and those the whole px would fail
+
+/* #144: the empty line's place as the step holds it to #123's record: h and below as the record read them, toEnd to the
+ * page's exact end (PIN_END_ROUNDING). */
+function judgePinSlot(where, e, want) {
+  const slot = pinSlot(e);
+  for (const k of ['h', 'below']) {
+    if (Math.abs(slot[k] - want.empty[k]) > 0.5) { fail(`${where}: the empty line's ${k} is ${slot[k]} px, today's ${want.empty[k]} px`); }
+  }
+  const allowed = PIN_END_ROUNDING.recordThemes.concat(PIN_END_ROUNDING.addedThemes);
+  const themes = e.themes || [];
+  const other = themes.filter((id) => !allowed.includes(id));
+  if (!themes.length || other.length) {
+    fail(`${where}: Settings' theme cards are ${themes.join(', ') || 'none'}; #123's record was made with ${PIN_END_ROUNDING.recordThemes.join(', ')} ` +
+      `and #144's difference names ${PIN_END_ROUNDING.addedThemes.join(', ')}${other.length ? ` (not ${other.join(', ')})` : ''}`);
+  }
+  if (typeof e.exactEnd !== 'number' || Math.abs(e.scrollHeight - e.exactEnd) > 0.5 + 1 / 64) {
+    fail(`${where}: the page's exact end ${e.exactEnd} px is not what its scroll height ${e.scrollHeight} px rounds (${PIN_END_ROUNDING.why})`);
+    return;
+  }
+  const toEnd = pinR2(e.exactEnd - e.box.inBottom);
+  pinEndSeen.readings += 1;
+  if (Math.abs(slot.toEnd - want.empty.toEnd) > 0.5) { pinEndSeen.wholePxOff += 1; }
+  if (Math.abs(toEnd - want.empty.toEnd) > 0.5) {
+    fail(`${where}: the empty line's toEnd is ${toEnd} px to the page's exact end (${slot.toEnd} px to its whole px), today's ${want.empty.toEnd} px`);
+  }
+}
 
 /* What the record keeps of a view: the empty line and the saved line's words (read at the page's end, its own place). */
 function pinRecordView(v) {
@@ -5011,10 +5060,7 @@ function judgePin(where, lang, look, v, want) {
         if (e.style[p] !== value) { fail(`${where}: the empty line's ${p} is ${e.style[p]}, today's ${value}`); }
       }
       if (e.lang !== want.empty.lang) { fail(`${where}: the empty line's lang is ${e.lang}, today's ${want.empty.lang}`); }
-      const slot = pinSlot(e);
-      for (const k of ['h', 'below', 'toEnd']) {
-        if (Math.abs(slot[k] - want.empty[k]) > 0.5) { fail(`${where}: the empty line's ${k} is ${slot[k]} px, today's ${want.empty[k]} px`); }
-      }
+      judgePinSlot(where, e, want);                                 // #144: toEnd without the page end's rounding
     }
   }
   pinSeen[lang] = pinSeen[lang] || { views: 0, out: 0 };
@@ -5199,8 +5245,13 @@ function reportPin(lang) {
   });
   const seen = pinSeen[lang] || { views: 0, out: 0 };
   console.log(`pin/${lang}: the line out of view at the top or the middle of the page in ${seen.out} of ${seen.views} views`);
+  if (lang === 'en' && pinEndSeen.readings) {
+    console.log(`pin/en: the empty line's toEnd read to the page's exact end in ${pinEndSeen.readings} views (#144's named difference: ` +
+      `${PIN_END_ROUNDING.why}); ${pinEndSeen.wholePxOff} of them more than 0.5 px off the record at the page's whole px`);
+  }
   result.pin.seen = pinSeen;
   result.pin.shares = pinShares;
+  result.pin.endRounding = pinEndSeen;
 }
 
 /* --record-pin: English's status line, every look, window and scaling. */

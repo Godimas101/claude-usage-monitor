@@ -2635,8 +2635,24 @@ function statusPin() {
     }
   });
   var ms = getComputedStyle(main);
+  // #144: the page's end before #main's scroll height rounds it to a whole px: the lowest bottom of #main's parts in its flow
+  // (the empty line is the last), each with its bottom margin, then #main's bottom padding. Read for the empty line, where
+  // nothing in #main is stuck to its foot (a stuck line's box is drawn where it sticks, not where its flow ends)
+  var flowEnd = -Infinity;
+  Array.prototype.forEach.call(main.children, function (el) {
+    var cs = getComputedStyle(el);
+    if (cs.display === "none" || cs.position === "absolute" || cs.position === "fixed" || !el.getClientRects().length) { return; }
+    flowEnd = Math.max(flowEnd, el.getBoundingClientRect().bottom + (parseFloat(cs.marginBottom) || 0));
+  });
+  var themes = [];
+  Array.prototype.forEach.call(main.querySelectorAll(".nm-theme[data-theme-id]"), function (el) {
+    var id = el.getAttribute("data-theme-id");
+    if (themes.indexOf(id) < 0) { themes.push(id); }
+  });
   return {
     vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, scrollTop: r2(main.scrollTop), scrollHeight: main.scrollHeight,
+    exactEnd: isFinite(flowEnd) ? Math.round((flowEnd - visTop + main.scrollTop + parseFloat(ms.paddingBottom)) * 1000) / 1000 : null,
+    themes: themes,
     clientHeight: main.clientHeight, visTop: r2(visTop), visBottom: r2(visBottom), padBottom: parseFloat(ms.paddingBottom),
     scrollPadBottom: ms.scrollPaddingBottom,
     box: { top: r2(b.top), bottom: r2(b.bottom), left: r2(b.left), right: r2(b.right), h: r2(b.height), inTop: inContent(b.top),
