@@ -954,6 +954,26 @@ def test_the_overview_notes_say_a_long_note_moves_under_its_title() -> None:
     assert not [key for key, note in ENGLISH_CATALOG.items() if key.startswith("_note.") and "Overview" in note and "cut it with an ellipsis" in note]
 
 
+def test_the_cost_card_note_in_a_window_gives_the_cost_meta_room() -> None:
+    """#126: on a sub-tab the cost card's note (overview.cost.meta_window) stands where ALL's (overview.cost.meta) does, and
+    its translator note gives that note's room. The rooms step measures ALL's alone, so #141's review found the window's note
+    still at the room before #141: here the two notes give the same px and capitals and name the same narrowest looks, and
+    the French, Spanish and Turkish reviewer questions that quote the room quote ALL's."""
+    room = re.compile(r"room about (\d+) px, about (\d+) capitals")
+    meta = ENGLISH_CATALOG["_note.overview.cost.meta"]
+    window = ENGLISH_CATALOG["_note.overview.cost.meta_window"]
+    assert room.search(window).groups() == room.search(meta).groups()
+    assert "as overview.cost.meta's" in window
+    looks = re.search(r"[^.]* gives it the least room, [^.]* the fewest capitals\.", meta).group(0).strip()
+    assert looks in window
+    docs = Path(__file__).resolve().parents[1] / "docs" / "l10n"
+    px, caps = room.search(meta).groups()
+    for lang in ("fr", "es", "tr"):
+        quoted = re.findall(r"the cost card's note about (\d+) px, about (\d+) capitals, as `overview\.cost\.meta`",
+                            (docs / f"{lang}.md").read_text(encoding="utf-8"))
+        assert quoted == [(px, caps)], lang
+
+
 def test_the_time_left_bar_keeps_both_texts_readable_over_the_fill_and_the_track() -> None:
     """The label and the time left each span the whole bar and are painted from one hard-stop gradient that flips where
     the fill ends (ink on the fill, the signal colour on the track), so both read from a fresh window to an empty one.

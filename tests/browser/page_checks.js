@@ -1575,7 +1575,10 @@ function navJitterSeen() {
  * switch's word, its least width: a longer word widens it). #101 adds the words night_city's stylesheet draws: chip and
  * chipCrit (the severity chip after a limit card's title on the Overview, its card made warning or critical for the reading),
  * active (the chip after the chosen theme's name on Settings) and update (the update banner's plate, on a banner made for the
- * reading), each from its pseudo-element's own font. */
+ * reading), each from its pseudo-element's own font. #141: a nav tab or a cost tile that grows with its words (written
+ * longer, its words widen it instead of wrapping: Overseer's tabs share one row across the screen and its tiles one row in
+ * the card, each as wide as its words) has no room of its own to give; it is left out and named in free. A tab's words have
+ * its room less their own padding (Dominion's open tab holds its two wings there). */
 function rooms() {
   var canvas = document.createElement("canvas");
   var ctx = canvas.getContext("2d");
@@ -1594,10 +1597,18 @@ function rooms() {
       right: b.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth) };
   };
   var shown = function (el) { return !!el && getComputedStyle(el).display !== "none" && el.getClientRects().length > 0; };
-  var out = { nav: [], metas: [], facts: [], burn: [], meter: [], costTile: [] };
+  var out = { nav: [], metas: [], facts: [], burn: [], meter: [], costTile: [], free: [] };
+  var grows = function (box, words) {      // #141: the box widens when its words are written longer
+    var kept = words.innerHTML, w0 = box.getBoundingClientRect().width;
+    words.textContent = words.textContent + " WWWWWW";
+    var w1 = box.getBoundingClientRect().width;
+    words.innerHTML = kept;
+    return w1 - w0 > 1;
+  };
   Array.prototype.forEach.call(document.querySelectorAll(".nm-menu a"), function (a) {
     var words = a.querySelector("span");
     if (!shown(a) || !words) { return; }
+    if (grows(a, words)) { out.free.push({ part: "nav", page: a.getAttribute("data-page") }); return; }
     // the free width the words may take: from the tab's content box, or past the number before them on their line and its gap,
     // to the tab's right. A look may push its words to the tab's end or centre them (Starbase's Federation and Dominion), where
     // the words' own left gives their width, not their room
@@ -1609,7 +1620,10 @@ function rooms() {
           (parseFloat(getComputedStyle(a).columnGap) || 0) + (parseFloat(getComputedStyle(words).marginLeft) || 0));
       }
     }
-    var room = inner(a).right - Math.min(w.left, start);
+    // less the words' own padding and frame, which they cannot take (#141: Dominion's open tab holds its two wings there)
+    var ws = getComputedStyle(words);
+    var room = inner(a).right - Math.min(w.left, start) - parseFloat(ws.paddingLeft) - parseFloat(ws.paddingRight) -
+      parseFloat(ws.borderLeftWidth) - parseFloat(ws.borderRightWidth);
     out.nav.push({ page: a.getAttribute("data-page"), room: px(room), caps: caps(words, room) });
   });
   Array.prototype.forEach.call(document.querySelectorAll("#main .nm-grid .nm-card"), function (card) {
@@ -1656,6 +1670,7 @@ function rooms() {
   // #112: the Overview's cost tiles' labels: each tile's content box, side by side (each has half the cost column, less
   // where the other tile's figure is wider)
   Array.prototype.forEach.call(document.querySelectorAll("#main #cost .nm-tiles > .nm-tile > small"), function (small) {
+    if (shown(small) && grows(small.parentElement, small)) { out.free.push({ part: "cost:tile" }); return; }
     if (shown(small)) { var box = inner(small); out.costTile.push({ card: "cost", room: px(box.right - box.left), caps: caps(small, box.right - box.left) }); }
   });
   Array.prototype.forEach.call(document.querySelectorAll("#main .nm-meter .nm-mrow .k"), function (k) {

@@ -130,7 +130,8 @@
 //   rooms   English, the default window, every look: the room each constrained text has (rooms() in page_checks.js: a nav
 //           tab, an Overview card's meta, a limit card's facts and chip, the burn card's chip, a meter's label), in px and
 //           in capitals of its font; each key ROOM_KEYS names must say the narrowest look's room in its en.json note
-//           ("room about N px, about C capitals"), within 1 px and 1 capital.
+//           ("room about N px, about C capitals"), within 1 px and 1 capital. Run it with every look at once (one look at a
+//           time it cannot judge rooms); a nav tab or a cost tile that grows with its words gives no room (#141: Overseer's).
 //   motion  With motion (not reduced), English and French: every element a theme's entrance takes on Overview and Limits
 //           (its director's selectors, the elements there when the entrance starts) is typed or decoded by the time it ends,
 //           which it can only be when its words are its own text (#98's critic 2: no inner span in an animated element; on the
@@ -3921,6 +3922,7 @@ async function roomsLook(browser, server, look) {
         found.chip = r.chip;                     // #101: night_city's chips and the update banner's plate
         found.chipCrit = r.chipCrit;
         found.update = r.update;
+        if (r.free.length) { found.free = r.free; }    // #141: what grows with its words (no room of its own)
       } else if (hash === 'limits') {
         found.meter = r.meter;
       } else if (hash === 'cost') {
