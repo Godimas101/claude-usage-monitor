@@ -1519,7 +1519,10 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   `fr.js` without a card title of each view, `MOTION_FALLBACKS`, so every French view keeps one to check whatever
   `fr.json` holds). The
   widths step also judges each chip (`chips()`): its words' ink, from the font's metrics, clear of a 1 px frame, and the
-  chip inside its card. Outside English (owner question 1) it passes a cut with an ellipsis only as a designed cut
+  chip inside its card. Overseer (#145, in Boy, `overseer-pip` its Pip) draws its screens' collars and its keys' rings past
+  their boxes, which the scroll width counts: such an element passes when it runs past by no more than its metal reaches
+  (`OVERSEER_DRAWN`) and its words stay inside it; outside English an accent or a cedilla may reach the frame of one of its
+  chips until #136, and its English is held to the designed cuts' rules, as Starbase's. Outside English (owner question 1) it passes a cut with an ellipsis only as a designed cut
   (`DESIGNED_CUTS`): in one of its looks, its text a whole catalog string, its `title` that text and an ancestor's
   `aria-label` holding it, and in a real language never in the default window (English's words standing in included:
   since #118 English's record names no cut there). It fails any other ellipsis, an ellipsis set on a `NEVER_CUT` element, a nav

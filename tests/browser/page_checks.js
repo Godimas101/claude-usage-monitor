@@ -12,7 +12,11 @@
  *                      counts); {vw, vh, dpr, lang, over: [{at, kind, ...}], meters, bars, styled}. An element cut with a visible
  *                      ellipsis carries cut: {designed, role, full, title, named, catalog, lang}; one cut by less than a px
  *                      (its words past its content box, which whole-px scroll widths do not show) carries by, to 0.1 px; the
- *                      sidebar wider inside than its inner width is one item, scroll-x, its by in whole px (#124)
+ *                      sidebar wider inside than its inner width is one item, scroll-x, its by in whole px (#124). #145: a wide
+ *                      element that matches a selector of lists.drawn (a look that draws its own picture past the element's
+ *                      box, which the scroll width counts) carries drawn (that selector) and words: how far its words run past
+ *                      its padding box (its client width's room), to 0.01 px (0 or less: inside); the real-web-view tests pass
+ *                      no drawn
  *   meterStress(text)  the first meter with each label replaced by text, read and put back: its bars and its labels
  *   burnStress()       the burn card's chip with a word longer than its room beside the title, read and put back: whether it
  *                      moved below the title, the title's lines before and with it, and its right edge against the card's
@@ -172,7 +176,8 @@ var NEVER_CUT = [
 var BAR_FLOOR = 96;
 
 /* Everything in the header, the nav and the page that runs past its room. lists: {cuts, never} (DESIGNED_CUTS and NEVER_CUT,
- * which a caller that hands this function alone to the page passes; with none, the file's own). */
+ * which a caller that hands this function alone to the page passes; with none, the file's own), and #145's drawn (selectors:
+ * the elements whose look draws past their box, page_probe.js's OVERSEER_DRAWN). */
 function measure(lists) {
   const LISTS = lists || { cuts: DESIGNED_CUTS, never: NEVER_CUT };
   const where = (el) => {
@@ -247,6 +252,26 @@ function measure(lists) {
       parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
     return range.getBoundingClientRect().width - box;
   };
+  // #145: how far an element's words (every text node in it, as laid out, whether or not a box cuts them) run past its padding
+  // box at either side (the room its scroll width judges: its client width), to 0.01 px (0 or less: inside). For an element of
+  // lists.drawn, whose look draws its own picture past its box (Overseer's collars and rings, its ::before and ::after), so its
+  // scroll width counts that picture and not its words
+  const wordsOut = (el, cs) => {
+    const b = el.getBoundingClientRect();
+    const left = b.left + parseFloat(cs.borderLeftWidth);
+    const right = b.right - parseFloat(cs.borderRightWidth);
+    let out = -Infinity;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.nodeValue.trim() || n.parentElement.closest('svg, script, style, .nm-sr, [aria-hidden="true"]') || !shown(n.parentElement)) { continue; }
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const q of range.getClientRects()) {
+        if (q.width > 0) { out = Math.max(out, q.right - right, left - q.left); }
+      }
+    }
+    return out === -Infinity ? null : +out.toFixed(2);
+  };
   // the page's catalog strings (its language's, English's behind them), each as a pattern its filled text matches whole; a
   // string with fewer than three letters outside its placeholders ("{name}, {meta}") would match any text and is left out
   let patterns = null;
@@ -299,6 +324,8 @@ function measure(lists) {
         const item = { at: where(el), kind: 'wide', sw: el.scrollWidth, cw: el.clientWidth, text };
         if (!wide) { item.by = Math.ceil(fine * 10) / 10; }
         if (ellipsis(cs) && nowrap) { item.cut = cutOf(el); }      // cut with a visible ellipsis
+        const drawn = (LISTS.drawn || []).find((sel) => el.matches(sel));
+        if (drawn) { item.drawn = drawn; item.words = wordsOut(el, cs); }
         over.push(item);
       }
       // an ellipsis set on an element that is never cut, whether its words fit or not

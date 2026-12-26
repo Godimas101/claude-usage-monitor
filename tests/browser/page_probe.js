@@ -21,7 +21,9 @@
 //   --looks a,b         nostromo,night_city,edgerun,gates-dark,gates-light by default; Starbase's four by name (#73:
 //                       starbase-federation, starbase-empire, starbase-republic, starbase-dominion; the English records
 //                       hold no Starbase view, so its English charts are noted, not judged; #128's held limit cards take
-//                       them too); also overseer (#81), which the records know not
+//                       them too); also overseer (#81; in Boy, its default, since #145) and overseer-pip (its Pip), which
+//                       the records know not (below: which steps judge Overseer). An unknown name is refused before any
+//                       page opens, with the names the probe knows (#145)
 //   --langs a,b         en,pseudo,fr,es,tr by default: the languages the steps run in (the trial step has its own,
 //                       TRIAL_CASES)
 //   --sizes a,b         the windows, as WxH (default 1200x780,1060x640,720x480; the page is 16 x 39 px smaller, as in WebView2)
@@ -321,7 +323,7 @@
 //           thinned). In English at the default window, once a look: in Overseer (SUBTAB_HOVER) the pointer on an unchosen
 //           tab changes its word's colour alone, to a page tab's under the pointer, and draws no line, edge, plate, ring,
 //           underline or glow, and neither fades, blurs, thickens nor moves (subTabsDrawn; Chris's answer 2 of 2026-12-24;
-//           LOOKS opens Overseer in Pip); Right from ALL chooses 5H and keeps the keyboard's
+//           LOOKS opens Overseer in Boy since #145); Right from ALL chooses 5H and keeps the keyboard's
 //           focus on it through the repaint, and the focused tab is drawn otherwise than when it is not (its ring); under
 //           forced colours the chosen tab's colours are not an unchosen one's and the chosen limit card is edged otherwise
 //           than an unchosen one (#126's review); with the focus on FABLE, a reading without its limit (the probe answers the
@@ -353,9 +355,9 @@
 //           since, so it keeps ALL's line; the sonnet states in English (8c), whose cache note is the model's name alone
 //           since; and the failed state in every language (8b: the cost report failed with a billing day set, where on ALL
 //           and on every tab the cost, cache and model mix cards are ALL's short failed cards, subtabFailedCards).
-//           Overseer runs in Pip alone: its five colours (Boy, Pip, Rocket, Hot Rod, Tesla) change its colours only
-//           (themes/overseer.json's variants differ only in their colors; tests/test_webui.py holds it), so Boy draws
-//           Pip's boxes.
+//           Overseer runs in Boy alone (#145: its default since #132; Pip before): its five colours (Boy, Pip, Rocket, Hot
+//           Rod, Tesla) change its colours only (themes/overseer.json's variants differ only in their colors;
+//           tests/test_webui.py holds it), so the other four draw Boy's boxes. --looks overseer-pip runs Pip.
 //
 // #112 adds the Overview's cost card (a step of its own, not among the default steps; its languages are COST_LANGS unless
 // --langs names them):
@@ -434,6 +436,24 @@
 //           keeps. The page's shown goes through to the server (its demo trial has no show limit and a 600 s countdown);
 //           keep and revert are answered by the probe, which records them. A screenshot of each view and size.
 //
+// #145 teaches the probe Overseer (--looks overseer: Boy, its default since #132; overseer-pip: Pip, read against overseer's
+// lists and records). Which steps judge it:
+//   widths  every view, as every look's; in English by the rules another language has (English's record holds no Overseer
+//           view, as no Starbase view: designed cuts only, the data cut naming its looks too). Two things pass that would
+//           fail elsewhere. Its drawn metal (OVERSEER_DRAWN): a screen's collar or a key's ring is the element's own ::before
+//           or ::after, drawn past its box, and the scroll width counts it; such an element passes when it runs past by no
+//           more than its metal reaches and its words stay inside its box (measure()'s words), so a real cut cannot hide under
+//           the metal. And outside English #136's marks (marksLater): an accent or a cedilla that reaches the frame of one of
+//           its 14 to 16 px chips and plates, never more than 1 px past it, until #136 gives them room. Its guard boxes' long
+//           word is twice GUARD_WORD, as Starbase's (guardWord).
+//   words, trial, subtabs, update, motion, rooms (with every look), pin: as every look's (words: its boot against the B
+//           record; pin: English's record holds no Overseer view, so its rules alone); shift: notes, as every look outside
+//           OVERVIEW_NOTE_LOOKS.
+//   caps, record, layout, charts: their English records were made before Overseer and are never re-recorded: each step says
+//           so once a step, look and record (a note), as for Starbase (#73, unrecorded()), and judges the rest of the view.
+//   header, clip: by their rules alone, which Overseer does not pass yet (the bar's scroll width counts its drawn metal, as
+//           the widths step's did; the cost card's clip): not part of #145.
+//
 // Its limits: headless Chromium is not WebView2. It draws at a device pixel ratio of 1 (WebView2 at 125 or 150 % display
 // scaling rounds text widths otherwise) and, but for the motion step, with reduced motion (it measures the settled page).
 // Exit code 1 and "VERDICT: FAIL" when any check fails.
@@ -486,9 +506,20 @@ const LOOK = {
   // #73: Starbase's four variants; also the widths step's held limit cards (#128: --looks starbase-federation,starbase-empire,
   // starbase-republic,starbase-dominion --routed guard-held)
   ...Object.fromEntries(STARBASE_LOOKS.map((name) => [name, { settings: { theme_id: 'starbase', theme_variant: name.slice('starbase-'.length) }, caps: true }])),
-  // #81: Overseer's Pip, for its boot in the words step (--looks overseer --steps words); the other steps' records know it not
-  overseer: { settings: { theme_id: 'overseer', theme_variant: 'pip' }, caps: true },
+  // #81: Overseer, since #145 in Boy, its default colour since #132 (the colours change its colours only: its other four draw
+  // Boy's boxes); and Pip by its own name (kin: the look whose records, lists and boot it reads), for a run that wants it
+  overseer: { settings: { theme_id: 'overseer', theme_variant: 'boy' }, caps: true },
+  'overseer-pip': { settings: { theme_id: 'overseer', theme_variant: 'pip' }, caps: true, kin: 'overseer' },
 };
+// The look whose records and lists a look reads (overseer-pip reads overseer's)
+const kin = (look) => LOOK[look].kin || look;
+// #145: an unknown look name (an old short name such as federation, whose look is starbase-federation since #73) is refused
+// before any page opens, with the names the probe knows
+const UNKNOWN_LOOKS = LOOKS.filter((look) => !Object.prototype.hasOwnProperty.call(LOOK, look));
+if (UNKNOWN_LOOKS.length) {
+  console.error(`page_probe: unknown look ${UNKNOWN_LOOKS.join(', ')}; the looks: ${Object.keys(LOOK).join(', ')}`);
+  process.exit(2);
+}
 // What a look that sets capitals shows in its own case by design: Empire's usage guard rows on Settings keep the value as
 // written ("96% of a 95% cap", "Not installed"), the label in capitals, as its controls board draws them (#66)
 LOOK['starbase-empire'].ownCase = ['#main .nm-card[data-card="guard"] .nm-kv b:not(.nm-data)'];
@@ -496,13 +527,15 @@ LOOK['starbase-empire'].ownCase = ['#main .nm-card[data-card="guard"] .nm-kv b:n
 // #73: the English records the record, caps and layout steps read (page_words_english*.json, the layout, forms and #102 records)
 // were made before Starbase and hold none of its looks, and a record is never re-recorded to make room for one. Where a step
 // compares a Starbase look with such a record it says so once a step, look and record, and judges the rest of the view.
+// #145: the same for Overseer's looks, made after the records too (newer).
+const newer = (look) => STARBASE_LOOKS.includes(look) || LOOK[look].settings.theme_id === 'overseer';
 const UNRECORDED = new Set();
 function unrecorded(where, look, record) {
-  if (!STARBASE_LOOKS.includes(look)) { return false; }
+  if (!newer(look)) { return false; }
   const key = `${where.split('/')[0]}|${look}|${record}`;
   if (!UNRECORDED.has(key)) {
     UNRECORDED.add(key);
-    notes.push(`${where}: ${record} holds no Starbase view (#73): not compared`);
+    notes.push(`${where}: ${record} holds no ${STARBASE_LOOKS.includes(look) ? 'Starbase view (#73)' : 'Overseer view (#145)'}: not compared`);
   }
   return true;
 }
@@ -526,10 +559,33 @@ function unrecorded(where, look, record) {
 const KNOWN = JSON.parse(fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'page_overflow_english.json'), 'utf8')).known;
 // Outside English: the designed cuts (#98's owner question 1, decided on #98), and what is never cut. The lists are
 // page_checks.js's, which measure() reads in the page; the judge below holds each cut to the brief's rules. Starbase's looks
-// cut a table's data cell as every look does (#73), so here the data cut names them too (page_checks.js's own list is the
-// real web view's, which tests/test_server.py holds to its looks).
-const DESIGNED_CUTS = CHECKS.DESIGNED_CUTS.map((cut) => (cut.data ? Object.assign({}, cut, { looks: cut.looks.concat(STARBASE_LOOKS) }) : cut));
-const LISTS = { cuts: DESIGNED_CUTS, never: CHECKS.NEVER_CUT };
+// cut a table's data cell as every look does (#73), and so do Overseer's (#145), so here the data cut names them too
+// (page_checks.js's own list is the real web view's, which tests/test_server.py holds to its looks).
+const DESIGNED_CUTS = CHECKS.DESIGNED_CUTS.map((cut) => (cut.data ? Object.assign({}, cut, { looks: cut.looks.concat(STARBASE_LOOKS, ['overseer', 'overseer-pip']) }) : cut));
+// #145: Overseer draws its screens' collars and its keys' rings with each element's own ::before and ::after, past the
+// element's box (overseer.css: "A screen's box", "The small screens", "The keys"; pointer-events none). That metal is the
+// design and holds no words, but the scroll width counts it, so the widths step read every such element as wider than its box
+// (3,610 English lines before #145, these six elements in every view). Each entry: the element (sel, as measure() matches
+// it), the px its metal reaches past the box's right edge (reach: the CSS's own inset), and why. Such an element passes when it
+// runs past by no more than its reach and its words stay inside its box (measure()'s words: its padding box, the room the
+// scroll width judges for every other element), so a real cut cannot hide under the metal. A DATA HEALTH screen narrower
+// than its collar's two end pieces (62 to 66 px) has them reach further, its collar wider than the screen: that one fails
+// (Turkish and the pseudo-locale at 1060 and 1200 px, a question for Chris since #145).
+const OVERSEER_DRAWN = [
+  { sel: ':root[data-theme="overseer"] .nm-sw button', reach: 8,
+    why: 'a colour key: its ring is drawn 8 px round the key (::before, inset -8px)' },
+  { sel: ':root[data-theme="overseer"] .nm-refresh', reach: 12,
+    why: 'the Refresh key: its ring and the soot under it are drawn 12 px round it (::before, inset -12px -12px -20px)' },
+  { sel: ':root[data-theme="overseer"] .nm-uplink', reach: 60,
+    why: 'the LINK screen: the hair and the flake on the plate are drawn up to 60 px right of it (::before, right -60px)' },
+  { sel: ':root[data-theme="overseer"] #data-age', reach: 13,
+    why: 'the DATA AGE screen: its collar is drawn 13 px right of it (::after, right -13px)' },
+  { sel: ':root[data-theme="overseer"] .nm-health .nm-kv b', reach: 11,
+    why: 'a DATA HEALTH screen: its collar is drawn 11 px round it (::before, inset -15px -11px -16px)' },
+  { sel: ':root[data-theme="overseer"] .nm-bar-r', reach: 12,
+    why: "the header's right-hand group: its last part, the Refresh key, has its ring 12 px past it (above)" },
+];
+const LISTS = { cuts: DESIGNED_CUTS, never: CHECKS.NEVER_CUT, drawn: OVERSEER_DRAWN.map((d) => d.sel) };
 const DEFAULT_SIZE = '1200x780';              // the default window: a designed cut never fires there in a real language
 
 const failures = [];
@@ -683,15 +739,42 @@ function cutProblem(item, look, lang, state, page, size) {
   return null;
 }
 
+/* #145: Overseer's drawn metal (OVERSEER_DRAWN): the entry of an item that runs past its box by no more than its metal's reach,
+ * its words inside its box; null for any other item, which is judged as every look's is. */
+function drawnMetal(item) {
+  const d = item.kind === 'wide' && item.drawn ? OVERSEER_DRAWN.find((x) => x.sel === item.drawn) : null;
+  if (!d || item.by !== undefined || item.sw - item.cw > d.reach || item.words === null || item.words > 0.02) { return null; }
+  return d;
+}
+
+// #136 (Chris, 2026-12-23: ship v2.4 as it is; in the next version every plate and chip gets room for its marks): outside
+// English an accent over a capital (É, İ, Ü, Ñ, Ğ) or a mark under a letter (Ş, Ç) may reach the frame of one of Overseer's
+// chips and plates, which are 14 to 16 px high (#145 met them on the widths step's first Overseer runs in French, Spanish,
+// Turkish and the pseudo-locale). An ink item passes so only in an Overseer look outside English, on each side it fails with a
+// mark of the word on that side, and never more than 1 px past the chip's box; each is counted and printed, and #136 takes
+// the rule out ("no exception for marks").
+const MARK_ABOVE = /[\u0300-\u0315\u031A\u031B\u033D-\u0344\u0346\u034A-\u034C\u0350-\u0352\u0357\u035B\u0363-\u036F]/u;
+const MARK_BELOW = /[\u0316-\u0319\u031C-\u0333\u0339-\u033C\u0345\u0347-\u0349\u034D\u034E\u0353-\u0356\u0359\u035A]/u;
+function marksLater(item, lang, look) {
+  if (item.kind !== 'ink' || lang === 'en' || LOOK[look].settings.theme_id !== 'overseer') { return false; }
+  const word = item.text.normalize('NFD');
+  const side = (value, mark) => value >= item.room || (value >= -1 && mark.test(word));
+  return side(item.top, MARK_ABOVE) && side(item.bottom, MARK_BELOW);
+}
+
 function judgeWidths(where, lang, look, state, page, size, m) {
   for (const item of m.over) {
+    const metal = drawnMetal(item);
+    if (metal) { result.drawn[metal.sel] = (result.drawn[metal.sel] || 0) + 1; continue; }
+    if (marksLater(item, lang, look)) { result.marksLater.push({ where, at: item.at, top: item.top, bottom: item.bottom, text: item.text }); continue; }
     const known = lang === 'en' ? englishKnown(item, look, state, page, size) : null;
     if (known) {
       if (pastBy(item) > known.by + 1) { fail(`${where}: ${item.at} runs ${pastBy(item)} px past its box, English's known ${known.by} px (${known.why})`); }
       continue;
     }
-    // English's record holds no Starbase view (#73), so there its cuts are held to the designed cuts' rules, as elsewhere
-    if ((lang !== 'en' || STARBASE_LOOKS.includes(look)) && item.cut) {
+    // English's record holds no Starbase view (#73) and no Overseer view (#145), so there its cuts are held to the designed
+    // cuts' rules, as elsewhere
+    if ((lang !== 'en' || newer(look)) && item.cut) {
       const why = cutProblem(item, look, lang, state, page, size);
       if (!why) { result.cuts.push({ where, at: item.at, by: pastBy(item), full: item.cut.full }); continue; }
       fail(`${where}: ${why}: ${item.at} "${item.cut.full}"`);
@@ -933,7 +1016,7 @@ function judgeCharts(where, found) {
 function chipItems(m, lang, chips) {
   for (const c of chips) {
     const room = c.framed ? 1 : 0;              // clear of a 1 px frame, or inside an unframed chip's box
-    if (c.top < room || c.bottom < room) { m.over.push({ at: c.at, kind: 'ink', top: c.top, bottom: c.bottom, h: c.h, text: c.text }); }
+    if (c.top < room || c.bottom < room) { m.over.push({ at: c.at, kind: 'ink', top: c.top, bottom: c.bottom, h: c.h, room, text: c.text }); }
     // a chip whose frame leaves its card while its words stay in (words that leave are measure()'s leaves-side, which
     // English's record judges)
     if (c.out > 0.5 && c.wordsOut <= 0.5) { m.over.push({ at: c.at, kind: 'chip-out', by: c.out, text: c.text }); }
@@ -1311,7 +1394,7 @@ function writeLayoutRecord(file, failed) {
 
 // ── step subtabs (#126): the Overview's sub-tabs ────────────────────────────────────────────────────────────────────────
 
-// Overseer in Pip (LOOKS' overseer): its colours change colours only, so its other four draw Pip's boxes (the step's comment)
+// Overseer in Boy (LOOK's overseer, #145): its colours change colours only, so its other four draw Boy's boxes (the step's comment)
 const SUBTAB_LOOKS = ['nostromo', 'night_city', 'edgerun', 'gates-dark', 'gates-light', ...STARBASE_LOOKS, 'overseer'];
 const SUBTAB_LANGS = ['en', 'pseudo', 'fr', 'es', 'tr'];        // every language the app has, and the pseudo-locale
 const SUBTAB_WIDE = ['1200x780', '1060x640'];
@@ -1409,12 +1492,12 @@ function subtabCentred(got, tag, lang) {
 }
 
 function subtabKnown(kind, lang, look, size, scope, state) {
-  return SUBTAB_KNOWN.filter((k) => k.kind === kind && k.langs.includes(lang) && k.looks.includes(look) && k.sizes.includes(sizeName(size)) &&
+  return SUBTAB_KNOWN.filter((k) => k.kind === kind && k.langs.includes(lang) && k.looks.includes(kin(look)) && k.sizes.includes(sizeName(size)) &&
     (!scope || !k.scopes || k.scopes.includes(scope)) && (!k.states || k.states.includes(state || 'fable')));
 }
 
 function subtabSaw(known, lang, look, size) {
-  known.forEach((k) => { if (!subtabSeen.has(k)) { subtabSeen.set(k, new Set()); } subtabSeen.get(k).add(`${lang}|${look}|${sizeName(size)}`); });
+  known.forEach((k) => { if (!subtabSeen.has(k)) { subtabSeen.set(k, new Set()); } subtabSeen.get(k).add(`${lang}|${kin(look)}|${sizeName(size)}`); });
 }
 
 const sameBox = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= SUBTAB_TOLERANCE);
@@ -1562,7 +1645,7 @@ async function subtabsLook(browser, server, lang, look) {
       await choose('all');
       result.subtabs[at] = view;
     }
-    if (lang === 'en' && SUBTAB_HOVER[look]) {
+    if (lang === 'en' && SUBTAB_HOVER[kin(look)]) {
       // Chris's answer 2 (2026-12-24): the pointer on an unchosen tab (5H, ALL chosen) changes its word's colour alone, to a
       // page tab's under the pointer, as it does a page tab's: no line, edge, plate, ring, underline or glow drawn, and no fade,
       // filter, weight or move (subTabsDrawn), so the side lines mark the chosen tab alone
@@ -1881,7 +1964,7 @@ function judgeSubtabKnown(langs, looks) {
   for (const k of SUBTAB_KNOWN) {
     const seen = subtabSeen.get(k) || new Set();
     for (const lang of k.langs.filter((l) => langs.includes(l))) {
-      for (const look of k.looks.filter((l) => looks.includes(l))) {
+      for (const look of k.looks.filter((l) => looks.map(kin).includes(l))) {
         for (const size of k.sizes.filter((z) => sizes.includes(z))) {
           if (!seen.has(`${lang}|${look}|${size}`)) { fail(`SUBTAB_KNOWN's ${k.kind} (${k.why}) moved nothing in ${lang}/${look}/${size}`); }
         }
@@ -1905,7 +1988,10 @@ const xLabels = (chart) => (/\bmon-linechart\b/.test(chart.chart) ? chart.texts.
  * text with its place. */
 function judgeChartRecord(where, key, got) {
   const want = CHART_RECORD.views[key];
-  if (!want && STARBASE_LOOKS.includes(key.split('|')[0])) { notes.push(`${where}: no English chart record for Starbase (not judged)`); return; }
+  if (!want && newer(key.split('|')[0])) {
+    notes.push(`${where}: no English chart record for ${STARBASE_LOOKS.includes(key.split('|')[0]) ? 'Starbase' : 'Overseer (#145)'} (not judged)`);
+    return;
+  }
   if (!want) { fail(`${where}: the chart record has no view ${key}`); return; }
   const name = (c) => `${c.card || '?'} ${c.chart}`;
   if (JSON.stringify(got.map(name)) !== JSON.stringify(want.map(name))) {
@@ -4468,8 +4554,9 @@ async function pythonSteps(page, w, hash, live) {
  * line) and stays inside its box and the card (#98's rule: a word longer than its line breaks). A reading of no card, or of no
  * note or no refusal, judged nothing and fails. */
 /* The one long word guardStress() writes into each guard box: GUARD_WORD (160 letters), and in Starbase twice as long, as
- * Federation's narrow Antonio holds 160 letters on one line of the box at 1200 px (QA of #73, pages-18). */
-const guardWord = (look) => (STARBASE_LOOKS.includes(look) ? CHECKS.GUARD_WORD.repeat(2) : CHECKS.GUARD_WORD);
+ * Federation's narrow Antonio holds 160 letters on one line of the box at 1200 px (QA of #73, pages-18); in Overseer too (#145:
+ * its narrow face holds them on one line of the box at 1200 and 1060 px, so the word never had to break). */
+const guardWord = (look) => (STARBASE_LOOKS.includes(look) || LOOK[look].settings.theme_id === 'overseer' ? CHECKS.GUARD_WORD.repeat(2) : CHECKS.GUARD_WORD);
 
 function judgeGuardStress(where, boxes) {
   if (!boxes) { fail(`${where}/long word: no guard card was read`); return; }
@@ -4570,8 +4657,8 @@ async function bootView(browser, server, lang, look, size) {
       fail(`${where}: no boot was caught (began: ${caught.began}, reduced motion: ${caught.reduced})`);
     } else {
       if (frame.theme !== LOOK[look].settings.theme_id) { fail(`${where}: the boot caught is ${frame.theme}'s`); }
-      if (lang === 'en' && frame.text !== BOOTS_RECORD[look].text && (SIZED_BOOTS.indexOf(look) < 0 || sizeName(size) === sizeName(SIZES[0]))) {
-        fail(`${where}: the boot reads ${JSON.stringify(frame.text).slice(0, 300)}, the record ${JSON.stringify(BOOTS_RECORD[look].text).slice(0, 300)}`);
+      if (lang === 'en' && frame.text !== BOOTS_RECORD[kin(look)].text && (SIZED_BOOTS.indexOf(kin(look)) < 0 || sizeName(size) === sizeName(SIZES[0]))) {
+        fail(`${where}: the boot reads ${JSON.stringify(frame.text).slice(0, 300)}, the record ${JSON.stringify(BOOTS_RECORD[kin(look)].text).slice(0, 300)}`);
       }
       if (!frame.words.length) { fail(`${where}: no word element of the boot was measured`); }
       frame.words.filter((w) => w.past > WORD_TOLERANCE).forEach((w) => fail(`${where}: ${w.sel} "${w.text.slice(0, 60)}" runs ${w.past} px past its room`));
@@ -4699,7 +4786,7 @@ const PIN_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'status_line_englis
 const PIN_RECORD = !RECORD_PIN && fs.existsSync(PIN_RECORD_FILE) ? JSON.parse(fs.readFileSync(PIN_RECORD_FILE, 'utf8')) : null;
 const PIN_SWITCH = '#main input[data-key="float_text_fx"]';     // the save: this switch turned twice, back as it was
 const PIN_LONG_LINES = 4;                                       // Tab again with a line this many lines long
-const PIN_NEXT_THEME = { nostromo: 'night_city', night_city: 'gates', gates: 'nostromo', starbase: 'nostromo' };
+const PIN_NEXT_THEME = { nostromo: 'night_city', night_city: 'gates', gates: 'nostromo', starbase: 'nostromo', overseer: 'nostromo' };   // #145: Overseer's too
 const pinMade = {};
 const pinShares = [];
 const pinSeen = {};                                             // per language: views, and views with the line out of view
@@ -5183,7 +5270,7 @@ function judgeTrial(where, look, lang, previous, c) {
   const want = 'chosen:' + (lang === 'pseudo' ? 'en-XA' : lang) + ',previous:' + previous;
   if (halves !== want && halves !== want.replace('en-XA', 'pseudo')) { fail(`${where}: the halves are ${halves}, not ${want}`); }
   c.titles.forEach((t) => {
-    const caps = TRIAL_CAPS.includes(look);
+    const caps = TRIAL_CAPS.includes(kin(look));
     if (caps && (t.transform !== 'uppercase' || t.shown.trim() !== t.shown.trim().toLocaleUpperCase())) {
       fail(`${where}: the title "${t.shown}" is not in capitals (${t.transform})`);
     }
@@ -5301,7 +5388,7 @@ async function trialStep(browser, t0) {
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
-  chartLangs: {}, cuts: [], ageGaps: [], forms: {}, guard: {}, words: {} };
+  chartLangs: {}, cuts: [], drawn: {}, marksLater: [], ageGaps: [], forms: {}, guard: {}, words: {} };
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -5543,6 +5630,10 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
   result.failures = failures;
   result.notes = notes;
   if (result.cuts.length) { console.log('designed cuts that fired (passed):', result.cuts.length); }
+  for (const d of OVERSEER_DRAWN.filter((x) => result.drawn[x.sel])) {     // #145
+    console.log(`Overseer's drawn metal, passed (its words inside): ${d.sel.replace(/^:root\S+ /, '')} ${result.drawn[d.sel]}`);
+  }
+  if (result.marksLater.length) { console.log(`#136's marks on Overseer's chips and plates (recorded until #136): ${result.marksLater.length}`); }
   if (result.ageGaps.length) { console.log('data age gaps (AGE_GAPS, recorded):', result.ageGaps.length); }
   notes.forEach((n) => console.log('NOTE', n));
   result.seconds = Math.round((Date.now() - t0) / 1000);
