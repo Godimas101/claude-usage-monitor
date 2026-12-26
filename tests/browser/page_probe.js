@@ -3282,15 +3282,20 @@ function writeCostRecord() {
 // Where the data age cannot be read at all today: the header hides it and the sidebar's health box (its UPDATED row) is
 // hidden too (every look hides the health box under 1001 px, where the nav is a row). Recorded, not fixed here (#98's owner
 // question 1: the 704 px check). below: the page widths under it; langs: 'all', or 'not-en' (outside English the header
-// hides the data age at wider widths).
+// hides the data age at wider widths); guard and codes (#140), where given: only with the guard in that state and those link
+// words.
 const AGE_GAPS = [
   { looks: ['nostromo'], langs: 'all', below: 801 },                     // as at c05f45d: Nostromo hides the data age under 801 px
   { looks: ['nostromo'], langs: 'not-en', below: 1001 },                 // outside English it goes under 1101 px
   { looks: ['night_city', 'edgerun'], langs: 'not-en', below: 801 },     // outside English it goes under 801 px
   { looks: STARBASE_LOOKS, langs: 'all', below: 801 },                   // #73: Starbase's four as Nostromo, under 801 px
   { looks: STARBASE_LOOKS, langs: 'not-en', below: 1001 },               // and outside English under 1001 px
+  // #140, found by the header step's armed pass: while the guard is armed on a live or paused link, Empire's GUARD plate
+  // stands in the data age's place (its sheet, 2.8 and 4.2, since #66), so in English too it cannot be read under 1001 px
+  { looks: ['starbase-empire'], langs: 'all', below: 1001, guard: 'armed', codes: ['live', 'paused'] },
 ];
-const ageGap = (look, lang, width) => AGE_GAPS.some((g) => g.looks.includes(look) && (g.langs === 'all' || lang !== 'en') && width < g.below);
+const ageGap = (look, lang, width, guard = 'off', code = '') => AGE_GAPS.some((g) => g.looks.includes(look) &&
+  (g.langs === 'all' || lang !== 'en') && width < g.below && (!g.guard || g.guard === guard) && (!g.codes || g.codes.includes(code)));
 const HEADER_WIDTHS = [704, 744, 784, 801, 820, 840, 860, 880, 900, 920, 940, 960, 980, 1000, 1020, 1044, 1064, 1084, 1104, 1124, 1144, 1164, 1184];
 const LINK_STATES = ['live', 'loading', 'stale', 'offline', 'rate_limited', 'no_credentials', 'paused', 'lost'];
 const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', paused: 'Paused', loading: 'Loading usage',
@@ -3355,7 +3360,7 @@ async function headerView(browser, server, lang, look, guard, code) {
       judgeHeader(at, h, most);
       // the data age readable somewhere: in the header, or in the health box's UPDATED row
       if (!h.ageShown && !h.healthShown) {
-        if (ageGap(look, lang, width)) { result.ageGaps.push(at); } else { fail(`${at}: the data age is in neither the header nor the health box`); }
+        if (ageGap(look, lang, width, guard, code)) { result.ageGaps.push(at); } else { fail(`${at}: the data age is in neither the header nor the health box`); }
       }
     }
     result.header[where] = seen;
