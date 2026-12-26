@@ -9221,6 +9221,26 @@
     });
   }
 
+  /* Once (init): a needle that ends a move has its gauge drawn again, whole (#148). While a needle moves, the page draws again
+   * only the part of its screen the needle passes, and at 100 % display scaling what it drew then kept a faint seam and brighter
+   * tick edges once the needle stopped (after the rise 30 px of two screens, after a new reading's turn 107 px of three, by up
+   * to 36 levels), until something else drew the gauge. So the end of each move toggles fx-redraw on the needle's gauge, and
+   * so does a cancel (the rise's mark taken off by its timer first, a turn that a newer reading replaces): overseer.css gives
+   * the mark a shadow of no size and no colour, which nobody sees and which has the gauge's whole box drawn again, as it is at
+   * rest. A hidden gauge moves nothing and ends nothing, and needs nothing drawn. */
+  function watchOverseerNeedles() {
+    var redraw = function (event) {
+      var needle = event.target;
+      var gauge = needle && needle.classList && needle.classList.contains("ov-g-needle") ? needle.closest(".nm-gauge") : null;
+      if (gauge) {
+        gauge.classList.toggle("fx-redraw");
+      }
+    };
+    ["transitionend", "transitioncancel", "animationend", "animationcancel"].forEach(function (type) {
+      document.addEventListener(type, redraw);
+    });
+  }
+
   /* Rebuilt only when its content changes, so the alive dot keeps its blink across the 1 s ticks. */
   function renderHealth() {
     var box = document.getElementById("health");
@@ -9768,6 +9788,7 @@
     }
     watchTrial();
     watchOverseerRise();
+    watchOverseerNeedles();
     window.setInterval(tick, 1000);
     renderFirstChrome();                               // the shell's words in the look's (the 1 s tick and a failed poll follow it)
     renderPage();                                      // the page opens at once as placeholders; the first state fills it in
@@ -9872,6 +9893,7 @@
       renderGuardMark: renderGuardMark,
       // Overseer's needles (#127)
       overseerTurn: overseerTurn, overseerGauge: overseerGauge, watchOverseerRise: watchOverseerRise,
+      watchOverseerNeedles: watchOverseerNeedles,
       // a limit card the usage guard holds on (#128)
       heldOf: heldOf,
       // the Overview's sub-tabs (#126)

@@ -2971,7 +2971,9 @@ page was just redrawn and the pointer has not moved since: one-shot hover animat
 away, never the hover look itself; `app.js` and the engine both set it and both clear it on the first pointer or wheel
 movement). On each of Overseer's header gauges that has a needle, outside `#main`: `fx-rise` (#127, the needle's rise with the
 entrance that opens the dashboard; `app.js` sets it as that entrance starts and a 440 ms timer takes it off, never
-`animationend`; the rise fills `backwards` and names no end, so removing the mark leaves the needle at its reading). On
+`animationend`; the rise fills `backwards` and names no end, so removing the mark leaves the needle at its reading) and
+`fx-redraw` (#148: `app.js` toggles it each time the gauge's needle ends a move or has it cancelled, and `overseer.css` gives it a
+shadow of no size and no colour, so the gauge's whole box is drawn again; its presence means nothing, only its change). On
 `#screen` while Overseer's opening plays: `ov-wait` (#81: DATA HEALTH, and the knob group where the access panel reaches it,
 wait undrawn under the panel, and the page on the main screen, the menu and `#main`, under the big screen; `overseer.js` takes
 it off in the frame that adds the overlay's `is-leave`, or with the overlay); and before it, while the curtain is up, `ov-case-in` (#81's review: the case is in, its colour keys drawn,
@@ -3132,14 +3134,27 @@ once, as every widget reading does.
 The header's three needles (#127) move twice, and only on the dashboard (the widget's PEAK needle jumps, as every widget
 reading does: Chris, 2026-12-22). A new reading turns a needle there over 240 ms, ease-out, whatever the distance: `app.js`
 changes its gauge's `--ov-a` in place and `overseer.motion.css` gives the turn a transition (`overseer.css` holds the turn
-itself, about the hub at 32, 28). A `rotate()` to a `rotate()` interpolates the angle, so a needle travels along the dial and
-never across the gap at its foot. A rewritten row (every needle in it, even one whose reading changed in the same poll), a
+itself, about the hub at 32, 28). The needle takes the reading as `--ov-n`, its own angle, which `overseer.css` registers as an
+`<angle>` (`@property`), and the transition and the rise move that angle, never the transform (#148): a transform that moves
+is the compositor's, and while one ran the page drew everything painted after the needle (the next gauges' collars, LINK's
+and DATA AGE's words) on a layer of its own, otherwise rounded, then put it back (at 125 % display scaling 1,867 px of the case
+round the gauges changed, by up to 61 levels; at every scale the words lost their subpixel edges). An angle that moves is the
+page's own and draws only the needle again. But it draws again only the part of the screen the needle passes, and at 100 %
+what it drew while the needle moved kept a faint seam and brighter tick edges once the needle stopped (after the rise 30 px of
+two screens, after a turn 107 px of three, by up to 36 levels), until something else drew the gauge. So the end of each move,
+or its cancel, toggles `fx-redraw` on the needle's gauge (`app.js`'s `watchOverseerNeedles`, one document listener each for
+`transitionend`, `transitioncancel`, `animationend` and `animationcancel`), whose shadow of no size and no colour has the whole
+box drawn again, as it is at rest. `tests/browser/needle_probe.js` (Playwright for node, `NODE_PATH` as for the other
+probes, not part of pytest) holds it at 100, 125, 150 and 175 % in Boy and Pip: frames of the rise and of a turn, each held in
+flight, against the frame at rest, nothing outside the gauges' screens more than 8 levels apart; each frame at rest against the
+same page once its gauges are drawn afresh, nothing anywhere more than 3 levels apart; the timing; and under reduced
+motion no move. An angle interpolates along the dial, so a needle travels along it and never across the gap at its foot. A rewritten row (every needle in it, even one whose reading changed in the same poll), a
 first reading that comes after the entrance and a theme switch into the look whose opening was seen stand each needle at its
 reading; a window shown again sweeps from the reading it last showed, as polling stops while the window is hidden. And the
 entrance that opens the dashboard (the first the page plays, or the one an opening hands over to; see "Hooks") raises each
 needle that has a reading from 0 over the entrance's 300 ms, ease-out, so the needles, the bars and the cards land together:
 `app.js` marks the gauge `.fx-rise` for 440 ms (a timer, never `animationend`) and `ovx-rise` names only its start,
-`rotate(-135deg)`, so it ends on the needle's own turn and nothing ever holds a needle at 0. When the opening plays, the
+`--ov-n: -135deg`, so it ends on the needle's own turn and nothing ever holds a needle at 0. When the opening plays, the
 needles rise at its hand-over, under the fading overlay. A reading that changes while its needle rises turns it when the mark
 goes. A page switch, a later redraw and reduced motion raise nothing; under reduced motion the guards take both moves away and
 the needle jumps to its reading.

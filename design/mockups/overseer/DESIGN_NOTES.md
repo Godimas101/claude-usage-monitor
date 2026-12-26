@@ -372,7 +372,10 @@ screen (scale 0.8125). No reading: no needle.
 `--ov-a`). A new reading turns it there over 240 ms, ease-out, along the dial. The entrance that opens the dashboard (an open, a reload,
 or the hand-over of the opening) raises it from 0 to its reading over the entrance's 300 ms, ease-out, so the needles, the bars and the
 cards land together; nothing moves after that but a needle on a new reading. With reduced motion there is no rise, and a new reading
-jumps. The widget's PEAK needle is drawn at its angle and jumps (Chris, 2026-12-22).
+jumps. The widget's PEAK needle is drawn at its angle and jumps (Chris, 2026-12-22). While a needle moves nothing else on the case
+changes, at any display scaling: the needle's own angle moves, not its picture's transform (#148; at 125 % the collars round the
+gauges and LINK's and DATA AGE's words were drawn otherwise while it moved). When it stops, its gauge is drawn again whole, so the
+screen is exactly as it is at rest (at 100 % the parts the needle passed kept a faint seam and brighter tick edges).
 
 **The bracketed tab.** An open bracket is two side strokes with no top or bottom:
 

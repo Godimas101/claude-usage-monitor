@@ -609,8 +609,10 @@ def test_a_finished_animation_never_holds_a_value_on_page_content() -> None:
 
 
 CHEAP = {"transform", "opacity", "clip-path", "--t"}
+# --ov-n: Overseer's needle angle (#148), a registered <angle> that turns one 2 px line by its transform, so the page draws the
+# line alone again (a moving transform is the compositor's, and while it moved the page drew what came after it otherwise)
 SMALL_THINGS = {"filter", "text-shadow", "box-shadow", "background-color", "background", "background-position",
-                "animation-timing-function"}
+                "animation-timing-function", "--ov-n"}
 LAYOUT = {"width", "height", "top", "left", "right", "bottom", "margin", "padding", "font-size", "line-height", "border-width",
           "letter-spacing", "gap", "flex", "grid-template-columns", "min-width", "max-width"}
 
@@ -629,6 +631,42 @@ def test_keyframes_animate_cheap_properties_or_small_things_and_never_layout(the
 
 def test_the_registered_property_used_for_counting_is_declared_once() -> None:
     assert len([r for r in CSS["motion.css"] if r.header.startswith("@property --t")]) == 1
+
+
+def test_overseers_needle_angle_is_registered_once_and_no_sheet_moves_a_needles_transform() -> None:
+    """#148: Overseer's needle turns by --ov-n, its own angle, which overseer.css registers once as an <angle> (so a transition
+    and a keyframe ease it), not inherited, 0deg when the gauge has no reading. No sheet transitions or animates the needle's
+    transform: a moving transform is the compositor's, and while one ran, the page drew what is painted after the needle (the
+    next gauges' collars, LINK's and DATA AGE's words) on a layer of its own, otherwise rounded (tests/browser/needle_probe.js
+    holds what a browser draws)."""
+    sheet = re.sub(r"/\*.*?\*/", "", read("themes/overseer.css"), flags=re.S)
+    found = re.findall(r"@property\s+(--[\w-]+)\s*\{([^}]*)\}", sheet)
+    assert [(name, sorted(declarations(body))) for name, body in found] == [
+        ("--ov-n", [("inherits", "false"), ("initial-value", "0deg"), ("syntax", '"<angle>"')])]
+    assert not any("--ov-n" in r.header for name in MOTION_CSS for r in CSS[name] if r.header.startswith("@property"))
+    for name in MOTION_CSS:
+        for rule in CSS[name]:
+            if "ov-g-needle" in rule.header:
+                for prop, value in declarations(rule.body):
+                    assert not (prop.startswith("transition") and "transform" in value), (name, rule.header, value)
+    rise = [r for r in CSS["themes/overseer.motion.css"] if r.header == "@keyframes ovx-rise"]
+    assert len(rise) == 1 and "transform" not in rise[0].body
+
+
+def test_overseers_redraw_mark_draws_a_gauge_again_with_nothing_to_see() -> None:
+    """#148 (its review): the end of a needle's move toggles fx-redraw on its gauge (app.js's watchOverseerNeedles,
+    tests/test_webui.py), so the gauge's whole box is drawn again: at 100 % the parts of the screen drawn while the needle moved
+    kept a faint seam and brighter tick edges. overseer.css gives the mark one rule and one declaration, a box shadow of no
+    offset, no blur, no spread and no colour (a change of it draws the box again; nobody sees it, either way). No other rule
+    of any sheet names the mark, and no other rule gives the gauge a shadow, so the mark's coming and going is always a change."""
+    rules = [r for r in css_rules(read("themes/overseer.css")) if "fx-redraw" in r.header]
+    assert [(r.header, r.ancestors, declarations(r.body)) for r in rules] == [
+        (".nm-gauge.fx-redraw", (), [("box-shadow", "0 0 0 0 transparent")])]
+    for name in MOTION_CSS + [f"themes/{theme_id}.css" for theme_id in THEME_IDS]:
+        if name != "themes/overseer.css":
+            assert "fx-redraw" not in strip_css_comments(read(name)), name
+    shadows = [r.header for r in css_rules(read("themes/overseer.css")) if "nm-gauge" in r.header and "box-shadow" in r.body]
+    assert shadows == [".nm-gauge.fx-redraw"], shadows
 
 
 # ── Scope and hover ───────────────────────────────────────────────────────────────
@@ -751,7 +789,7 @@ def test_overseers_hover_steps_in_over_120_ms_and_a_quiet_page_keeps_the_look_wi
         for prop, value in declarations(rule.body):
             if prop == "transition" and value != "none":
                 if rule.header == 'html[data-theme="overseer"] .ov-g-needle':          # #127: the needle's turn, that one rule alone
-                    assert value == "transform 240ms ease-out", (rule.header, value)
+                    assert value == "--ov-n 240ms ease-out", (rule.header, value)            # its angle's, #148
                     continue
                 assert all(re.fullmatch(r"[a-z-]+ 120ms steps\(2, end\)", part) for part in split_selectors(value)), (rule.header, value)
     sheet = css_cascade.Sheet(read("themes/overseer.motion.css"), {}, 1184, 741, {"hover": "hover"})
@@ -2616,15 +2654,17 @@ def ov_longhands(needle: dict[str, Any]) -> list[str]:
 def test_overseers_needle_turns_to_a_new_reading_over_240_ms_and_jumps_under_reduced_motion() -> None:
     """#127 (T1; the guide's 7, Needle: "a change in value moves the needle to its new position over 240 ms"): the needle is
     turned about the hub, (32, 28) in the gauge's viewBox (DESIGN_NOTES 7), by its gauge's --ov-a, which app.js changes in
-    place, and a change of it is a 240 ms transition, ease-out. Under reduced motion, the setting or the system's, the guards
-    take the transition away and the needle jumps. The turn is read as written (a var() that names no fallback is worked out on
+    place, and a change of it is a 240 ms transition, ease-out: of --ov-n, the needle's own angle that takes the gauge's --ov-a
+    (#148: the angle moves, never the transform). Under reduced motion, the setting or the system's, the guards take the
+    transition away and the needle jumps. The turn is read as written (a var() that names no fallback is worked out on
     its gauge); no transform-box is set (an svg element's own, the view box, puts the origin on the hub; fill-box would turn
     the needle about its own box), and no longhand of transition or animation is set beside the shorthands (the cascade here
     does not split them, and a browser would let one win)."""
     for setting, system in ((False, False), (True, False), (False, True)):
         needle = ov_needle(setting, system)
-        assert needle["transition"] == ("none" if setting or system else "transform 240ms ease-out"), (setting, system)
-        assert needle["declared"]["transform"] == "rotate(var(--ov-a))", (setting, system)
+        assert needle["transition"] == ("none" if setting or system else "--ov-n 240ms ease-out"), (setting, system)
+        assert needle["declared"]["transform"] == "rotate(var(--ov-n))", (setting, system)
+        assert needle["declared"]["--ov-n"] == "var(--ov-a)", (setting, system)
         assert needle["transform-origin"] == "32px 28px", (setting, system)
         assert not ov_longhands(needle), (setting, system, ov_longhands(needle))
 
@@ -2632,8 +2672,8 @@ def test_overseers_needle_turns_to_a_new_reading_over_240_ms_and_jumps_under_red
 def test_overseers_needles_rise_from_0_with_the_opening_entrance_and_never_under_reduced_motion() -> None:
     """#127 (T4; Chris, 2026-12-22: a power-on rise): while app.js marks a gauge fx-rise (the entrance that opens the dashboard,
     tests/test_webui.py), its needle rises from 0 over the entrance's 300 ms, ease-out, filling backwards as every entrance rule
-    does: ovx-rise names one step, from, the scale's 0 (-135 deg, DESIGN_NOTES 7), and no end, so it lands on the needle's own
-    turn and no rule ever holds a needle at 0. The 240 ms turn stays beside it. Without the mark nothing plays; under reduced
+    does: ovx-rise names one step, from, the scale's 0 (-135 deg, DESIGN_NOTES 7, as the needle's angle --ov-n: #148), and no
+    end, so it lands on the needle's own turn and no rule ever holds a needle at 0. The 240 ms turn stays beside it. Without the mark nothing plays; under reduced
     motion, the setting or the system's, the rise is taken away and the needle stands at its reading. As on the turn's path
     (T1), the rising needle turns about the hub and nothing else wins on it: no longhand of animation or transition (a delay
     would hold the needles at 0 behind the cards, another timing or duration would not land with them) and no transform-box."""
@@ -2641,15 +2681,16 @@ def test_overseers_needles_rise_from_0_with_the_opening_entrance_and_never_under
         needle = ov_needle(setting, system, rising=True)
         motion = not setting and not system
         assert needle["animation"] == ("ovx-rise 300ms ease-out backwards" if motion else "none"), (setting, system)
-        assert needle["transition"] == ("transform 240ms ease-out" if motion else "none"), (setting, system)
-        assert needle["declared"]["transform"] == "rotate(var(--ov-a))", (setting, system)
+        assert needle["transition"] == ("--ov-n 240ms ease-out" if motion else "none"), (setting, system)
+        assert needle["declared"]["transform"] == "rotate(var(--ov-n))", (setting, system)
+        assert needle["declared"]["--ov-n"] == "var(--ov-a)", (setting, system)
         assert needle["transform-origin"] == "32px 28px", (setting, system)
         assert not ov_longhands(needle), (setting, system, ov_longhands(needle))
         assert ov_needle(setting, system)["animation"] == (None if motion else "none"), (setting, system)
     keyframes = [r for r in CSS["themes/overseer.motion.css"] if r.header == "@keyframes ovx-rise"]
     assert len(keyframes) == 1
     steps = re.findall(r"([\w%]+)\s*\{([^{}]*)\}", keyframes[0].body)
-    assert [(step, declarations(body)) for step, body in steps] == [("from", [("transform", "rotate(-135deg)")])]
+    assert [(step, declarations(body)) for step, body in steps] == [("from", [("--ov-n", "-135deg")])]
     assert sum(r.header.startswith("@keyframes ovx-rise") for name in MOTION_CSS for r in CSS[name]) == 1
 
 

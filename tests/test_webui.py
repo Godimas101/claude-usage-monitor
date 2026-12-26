@@ -11108,6 +11108,24 @@ def test_overseers_needles_rise_with_the_entrance_that_opens_the_dashboard(check
 
 
 @ui_only
+def test_overseers_gauge_is_drawn_again_whole_when_its_needle_ends_a_move(checks: dict[str, Any]) -> None:
+    """#148 (its review): at 100 % display scaling the parts of a gauge's screen drawn while its needle moved kept a faint seam
+    and brighter tick edges once it stopped (after the rise 30 px, after a turn 107 px, by up to 36 levels), until something
+    else drew the gauge. watchOverseerNeedles, which init calls, listens on the document for the end and the cancel of a
+    transition and of an animation, one listener each, and each one on a needle toggles fx-redraw on that needle's gauge alone
+    (overseer.css draws the gauge again for it: test_motion.py); an event on anything that is not a needle, the gauge itself
+    among them, changes nothing (tests/browser/needle_probe.js holds what a browser draws)."""
+    redraw = checks["overseerHooks"]["redraw"]
+    assert "watchOverseerNeedles();" in function_body(APP_CODE, "init")
+    assert redraw["listeners"] == {"transitionend": 1, "transitioncancel": 1, "animationend": 1, "animationcancel": 1}
+    assert redraw["needles"] == [True, True, True]
+    assert redraw["steps"] == [
+        ["turnEnd", [True, False, False]], ["riseEnd", [True, True, False]], ["turnEndAgain", [False, True, False]],
+        ["riseCancel", [False, True, True]], ["turnCancel", [False, False, True]], ["gauge", [False, False, True]],
+        ["noClass", [False, False, True]], ["none", [False, False, True]]]
+
+
+@ui_only
 def test_overseers_colour_keys_carry_the_colours_names(checks: dict[str, Any]) -> None:
     """#80 (review D1; guide 4.8, 5.5, 5.6 and every approved figure): Overseer's five colour keys carry the colours' names in
     full, BOY, PIP, ROCKET, HOT ROD, TESLA (the theme file's names in capitals; a 92 px key leaves its word 76 px), the chosen

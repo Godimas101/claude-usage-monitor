@@ -4418,7 +4418,7 @@ async function refreshStale() {
     }
     const classes = new Set(String(attrs.class || "").split(/\s+/).filter(Boolean));
     el.classList = { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
-      toggle: (c, on) => { if (on) { classes.add(c); } else { classes.delete(c); } } };
+      toggle: (c, on) => { if (on === undefined ? !classes.has(c) : on) { classes.add(c); } else { classes.delete(c); } } };
     const props = {};
     for (const decl of String(attrs.style || "").split(";")) {
       const colon = decl.indexOf(":");
@@ -4429,7 +4429,9 @@ async function refreshStale() {
       removeProperty: (k) => { delete props[k]; el.styleWrites += 1; } };
     const line = /<line class="ov-g-needle"([^>]*)\/>/.exec(inner);
     el.needle = line ? attrsOf(line[1]) : null;
-    el.querySelector = (sel) => (sel === ".ov-g-needle" && line ? { line: el.needle } : null);
+    // the needle as an event's target (#148): its class, and closest() up to this gauge
+    el.needleEl = line ? { line: el.needle, classList: { contains: (c) => c === "ov-g-needle" }, closest: (sel) => (sel === ".nm-gauge" ? el : null) } : null;
+    el.querySelector = (sel) => (sel === ".ov-g-needle" ? el.needleEl : null);
     el.caption = [caption, attrsOf(captionTag)];
     el.read = () => ({ classes: [...classes].sort(), marks: el.marks(), turn: props["--ov-a"] || null, needle: el.needle });
     return el;
@@ -4896,6 +4898,37 @@ async function refreshStale() {
       U.noEngine = w.snap();
     }
     R.rise = U;
+  }
+  // #148: a needle that ends a move has its gauge drawn again, whole. watchOverseerNeedles (as init calls it) on a fresh page and
+  // header whose document keeps its listeners, the row drawn with three needles; then each kind of event the page sends when a
+  // move ends or is cancelled, on one needle at a time, and the same events on targets that are not a needle: which gauges wear
+  // fx-redraw after each. (A page with no watchOverseerNeedles says so, and only the test that reads this fails.)
+  if (typeof page.api.watchOverseerNeedles !== "function") {
+    R.redraw = { missing: "watchOverseerNeedles" };
+  } else {
+    const pg = load();
+    const hh = header(pg);
+    const listeners = {};
+    pg.box.document.addEventListener = (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
+    lookAs(pg, "overseer", "pip");
+    pg.api.watchOverseerNeedles();
+    show(pg, hh, "live", [session(40), weekly(20), fable(6)]);
+    const g = hh.part(".nm-gap").gauges();
+    const D = { listeners: Object.fromEntries(Object.entries(listeners).map(([type, fns]) => [type, fns.length])), steps: [] };
+    const step = (name, type, target) => {
+      (listeners[type] || []).forEach((fn) => fn({ type, target }));
+      D.steps.push([name, hh.part(".nm-gap").gauges().map((x) => x.classList.contains("fx-redraw"))]);
+    };
+    step("turnEnd", "transitionend", g[0].needleEl);          // the session's turn ends
+    step("riseEnd", "animationend", g[1].needleEl);           // the week's rise ends
+    step("turnEndAgain", "transitionend", g[0].needleEl);     // the session's next turn ends: the mark goes, and draws it again
+    step("riseCancel", "animationcancel", g[2].needleEl);     // the scoped limit's rise, its mark taken off first
+    step("turnCancel", "transitioncancel", g[1].needleEl);    // the week's turn replaced by a newer reading's
+    step("gauge", "transitionend", g[0]);                     // the gauge's own: not a needle
+    step("noClass", "animationend", {});                      // a target with no classes (text, the document)
+    step("none", "transitionend", null);
+    D.needles = g.map((x) => !!x.needleEl);
+    R.redraw = D;
   }
   out.overseerHooks = R;
 }

@@ -784,9 +784,16 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .ov-g-alert { stroke: var(--alert); }
 .ov-g-tick { stroke: var(--text-dim); stroke-width: 1.5; }
 .ov-g-zone { stroke: var(--text-bright); stroke-width: 1.5; }
-/* the needle is drawn upright and turned about the hub to its reading by its gauge's --ov-a (app.js, #127); how it moves there is
-   overseer.motion.css's */
-.ov-g-needle { stroke: var(--text-bright); stroke-width: 2; transform-origin: 32px 28px; transform: rotate(var(--ov-a)); }
+/* the needle is drawn upright and turned about the hub to its reading by its gauge's --ov-a (app.js, #127), through --ov-n, the
+   needle's own angle: a registered <angle>, so overseer.motion.css eases the angle and never the transform (#148: a transform
+   that moves is the compositor's, and while it moved, what is painted after the needle was drawn on a layer of its own); with no
+   reading --ov-a is unset and --ov-n its initial 0deg, the needle upright */
+@property --ov-n { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.ov-g-needle { stroke: var(--text-bright); stroke-width: 2; transform-origin: 32px 28px; --ov-n: var(--ov-a); transform: rotate(var(--ov-n)); }
+/* a needle that ends a move toggles fx-redraw on its gauge (app.js, #148): a shadow of no size and no colour comes or goes, which
+   nobody sees and which has the gauge's whole box drawn again, as it is at rest (at 100 % the parts of the screen drawn while the
+   needle moved kept a faint seam and brighter tick edges) */
+.nm-gauge.fx-redraw { box-shadow: 0 0 0 0 transparent; }
 .ov-g-hub { fill: var(--text-bright); }
 .nm-bar-r { flex: none; display: flex; align-items: center; margin-left: 20px; white-space: nowrap; }
 .nm-lbl { margin-right: 7px; }
