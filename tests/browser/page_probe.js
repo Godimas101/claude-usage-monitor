@@ -68,7 +68,9 @@
 //           blocks or the header's parts on top of each other; the two rows of a Limits meter whose bars do not start at the
 //           same x; a chip (a box of its own: .nm-chip, .nm-pace > b) whose words' ink reaches its 1 px frame at the top or
 //           the bottom (an accented capital, a cedilla: chips() measures the ink from the font's metrics), or whose frame runs
-//           out of its card at a side while its words stay in (words that leave are the check above). English has exactly the overflows tests/fixtures/page_overflow_english.json names (#98's
+//           out of its card at a side while its words stay in (words that leave are the check above); outside English, until
+//           #136 gives them room, an accent or a cedilla that touches the frame of a chip, plate or key, no more than 1 px past
+//           its box, is counted and printed, not failed, in every look alike (marksLater: Chris's choice on #145, 2026-12-26). English has exactly the overflows tests/fixtures/page_overflow_english.json names (#98's
 //           owner question 3 decided two; made from an English run of this step), each no more than 1 px past its English
 //           width; anything else fails. Another language (#98's owner question 1, as decided) has none but the designed cuts
 //           (DESIGNED_CUTS, page_checks.js), of which no words cut is left (#118 took the Overview's card metas out of the
@@ -449,8 +451,8 @@
 //           fail elsewhere. Its drawn metal (OVERSEER_DRAWN): a screen's collar or a key's ring is the element's own ::before
 //           or ::after, drawn past its box, and the scroll width counts it; such an element passes when it runs past by no
 //           more than its metal reaches and its words stay inside its box (measure()'s words), so a real cut cannot hide under
-//           the metal. And outside English #136's marks (marksLater): an accent or a cedilla that reaches the frame of one of
-//           its 14 to 16 px chips and plates, never more than 1 px past it, until #136 gives them room. Its guard boxes' long
+//           the metal. And outside English #136's marks (marksLater), as in every look: an accent or a cedilla that reaches the
+//           frame of one of its 14 to 16 px chips and plates, never more than 1 px past it, until #136 gives them room. Its guard boxes' long
 //           word is twice GUARD_WORD, as Starbase's (guardWord).
 //   words, trial, subtabs, update, motion, rooms (with every look), pin: as every look's (words: its boot against the B
 //           record; pin: English's record holds no Overseer view, so its rules alone); shift: notes, as every look outside
@@ -754,15 +756,16 @@ function drawnMetal(item) {
 }
 
 // #136 (Chris, 2026-12-23: ship v2.4 as it is; in the next version every plate and chip gets room for its marks): outside
-// English an accent over a capital (É, İ, Ü, Ñ, Ğ) or a mark under a letter (Ş, Ç) may reach the frame of one of Overseer's
-// chips and plates, which are 14 to 16 px high (#145 met them on the widths step's first Overseer runs in French, Spanish,
-// Turkish and the pseudo-locale). An ink item passes so only in an Overseer look outside English, on each side it fails with a
-// mark of the word on that side, and never more than 1 px past the chip's box; each is counted and printed, and #136 takes
-// the rule out ("no exception for marks").
+// English an accent over a capital (É, İ, Ü, Ñ, Ğ) or a mark under a letter (Ş, Ç) may reach the frame of a chip, plate or
+// key: Overseer's 14 to 16 px chips and plates (#145 met them on the widths step's first Overseer runs in French, Spanish,
+// Turkish and the pseudo-locale) and Republic's framed 16 px plate (#128 met Turkish EŞİK's cedilla and the pseudo-locale's
+// marks on it). Chris (2026-12-26, on #145): counted, not failed, in every look alike, until #136 is built. An ink item passes
+// so only outside English, on each side it fails with a mark of the word on that side, and never more than 1 px past the
+// chip's box; each is counted and printed by look, and #136 takes the rule out ("no exception for marks").
 const MARK_ABOVE = /[\u0300-\u0315\u031A\u031B\u033D-\u0344\u0346\u034A-\u034C\u0350-\u0352\u0357\u035B\u0363-\u036F]/u;
 const MARK_BELOW = /[\u0316-\u0319\u031C-\u0333\u0339-\u033C\u0345\u0347-\u0349\u034D\u034E\u0353-\u0356\u0359\u035A]/u;
-function marksLater(item, lang, look) {
-  if (item.kind !== 'ink' || lang === 'en' || LOOK[look].settings.theme_id !== 'overseer') { return false; }
+function marksLater(item, lang) {
+  if (item.kind !== 'ink' || lang === 'en') { return false; }
   const word = item.text.normalize('NFD');
   const side = (value, mark) => value >= item.room || (value >= -1 && mark.test(word));
   return side(item.top, MARK_ABOVE) && side(item.bottom, MARK_BELOW);
@@ -772,7 +775,7 @@ function judgeWidths(where, lang, look, state, page, size, m) {
   for (const item of m.over) {
     const metal = drawnMetal(item);
     if (metal) { result.drawn[metal.sel] = (result.drawn[metal.sel] || 0) + 1; continue; }
-    if (marksLater(item, lang, look)) { result.marksLater.push({ where, at: item.at, top: item.top, bottom: item.bottom, text: item.text }); continue; }
+    if (marksLater(item, lang)) { result.marksLater.push({ where, look, at: item.at, top: item.top, bottom: item.bottom, text: item.text }); continue; }
     const known = lang === 'en' ? englishKnown(item, look, state, page, size) : null;
     if (known) {
       if (pastBy(item) > known.by + 1) { fail(`${where}: ${item.at} runs ${pastBy(item)} px past its box, English's known ${known.by} px (${known.why})`); }
@@ -5736,7 +5739,12 @@ const result = { out: OUT, widths: {}, header: {}, clip: {}, caps: {}, record: {
   for (const d of OVERSEER_DRAWN.filter((x) => result.drawn[x.sel])) {     // #145
     console.log(`Overseer's drawn metal, passed (its words inside): ${d.sel.replace(/^:root\S+ /, '')} ${result.drawn[d.sel]}`);
   }
-  if (result.marksLater.length) { console.log(`#136's marks on Overseer's chips and plates (recorded until #136): ${result.marksLater.length}`); }
+  if (result.marksLater.length) {                                                 // #136's marks, counted until #136
+    const byLook = {};
+    for (const m of result.marksLater) { byLook[m.look] = (byLook[m.look] || 0) + 1; }
+    console.log(`#136's marks touching the frame of a chip, plate or key (counted, not failed, until #136): ${result.marksLater.length} ` +
+      `(${Object.entries(byLook).map(([look, n]) => `${look} ${n}`).join(', ')})`);
+  }
   if (result.ageGaps.length) { console.log('data age gaps (AGE_GAPS, recorded):', result.ageGaps.length); }
   notes.forEach((n) => console.log('NOTE', n));
   result.seconds = Math.round((Date.now() - t0) / 1000);
