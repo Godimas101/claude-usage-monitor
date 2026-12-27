@@ -1435,10 +1435,12 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   leaves its age out; French's and Spanish's spaced percent (every French tag but fr-CH; es-ES, es-EA, es-GQ, es-IC
   and es-PH), beside which a full share's row leaves its cap badge out; and most French and Spanish tags' 12-hour day
   clocks (fr-CA's and es-CO's the widest), whose guard footer's rest is cut at its end as English's widest is. French's
-  rows (#104) are measured with French's own words: its 12-hour clocks' resets, the guard footer's rest, a full share's
-  badge, tag and name, the hold chip's narrow minute, and three the words alone cause (Night City's no-sign-in band
-  beside the hold chip, Nostromo's header age beside the 13-letter state words, and Gates' status pill, which keeps its
-  word and leaves its age out beside a narrow minute); each row's reason names the word kept. Spanish's rows (#105)
+  rows (#104) are measured with French's own words: the guard footer's rest, a full share's badge, tag and name, the
+  hold chip's narrow minute, and two the words alone cause (Nostromo's header age beside the 13-letter state words, and
+  Gates' status pill, which keeps its word and leaves its age out beside a narrow minute); each row's reason names the
+  word kept. Two left with #152's rule (Chris's answers 7 and 9, 2026-12-26: a time and an instruction are never cut):
+  Gates' footer reset says RAZ, French's own short form, and Night City's no-sign-in band says SANS ID // VOIR LE
+  TABLEAU beside the hold chip. Spanish's rows (#105)
   are measured with Spanish's own words: its 12-hour clocks after HASTA (the floating row's reset) and Hasta (the guard
   footer's rest), the CLDR ages the status pill and the headers leave out, Night City's hold chip after ESPERA, a
   full share's badge beside Tope, and Nostromo's row with English's share words standing in; and one the word alone

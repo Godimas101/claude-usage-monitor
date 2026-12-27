@@ -198,9 +198,6 @@ _FR_CA_ROW = ("fr-CA's 12-hour day clock (129.4 px), 1.1 px past the room beside
 _FR_HOLD = ("the guard footer's rest after the hold word is cut at its end, as English's own widest is "
             "(KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole; French's Reprise is shorter than "
             "Resumes, and a 24-hour tag's French countdown (dans 23h 59m) runs past too")
-_FR_RESET = ("a 12-hour day clock (fr-CA's 12 h 59 p.m., others' 12:59 p.m. or PM) after Remise à zéro runs past the "
-             "footer's 142.4 px beside the pace: the footer ends its reset with an ellipsis and the hover card shows it "
-             "whole; every 24-hour clock fits. Q3 (a): Remise à zéro kept, RAZ (Night City's short form) not taken")
 _FR_BADGE = {surface: (f"beside a scoped model's row at a 100 % share, French's longer name and tag (Claude Code "
                        f"hebdomadaire, Part 100 %) and CLDR's spaced percents leave the {surface} badge {room} px where "
                        f"English's has {limit:g}: it is left out (drawn only where it fits; the value's alert colour and "
@@ -215,9 +212,6 @@ _FR_ROW_LINE = ("the row measured with English's share words standing in (100 % 
 _FR_PILL = ("the status word with a French narrow minute (59min) needs more than the pill's room: the pill leaves its age "
             "out (drawn only where it fits) and keeps the word; Hors ligne and Déconnecté are the usual words, with no "
             "shorter usual form (Obsolète beside English's 59m fits): a question for the reviewer")
-_FR_BAND = ("the no-sign-in cause beside the guard's hold chip (ATTENTE): Déconnecté // ouvrir tableau de bord needs "
-            "218.5 px of 152.7; the band ends it with an ellipsis (without the chip it shows whole, in 220 px); no "
-            "shorter natural wording keeps the instruction: a question for the reviewer")
 _FR_CHIP = ("fr-FR's narrow minute (23H 59MIN) after ATTENTE needs 99.8 px of 93.4: the chip gives way to ATTENTE alone "
             "(night_city.HEADER_GIVE_WAY); beside English-width figures (fr-CA's 23H 59M, 89.1 px) it fits. Q3 (a): "
             "ATTENTE kept, ARRÊT not taken")
@@ -233,38 +227,6 @@ ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
         ("gates.floating.hold_rest", " · Reprise sam. 12:59 (dans 23h 59min)"): _FR_HOLD,
         ("gates.floating.hold_rest", " · Reprise sam. 12:59\u202fPM (dans 23h 59min)"): _FR_HOLD,
         ("gates.floating.hold_rest", " · Reprise sam. 12:59\u202fp.m. (dans 23h 59min)"): _FR_HOLD,
-        ("gates.floating.pace_reset", " · Remise à zéro dim. 12 h 59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro dim. 12:59\u202fPM"): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro dim. 12:59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro dim. 4 h 12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro dim. 4:12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro jeu. 12 h 59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro jeu. 12:59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro jeu. 4 h 12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro lun. 12 h 59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro lun. 12:59\u202fPM"): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro lun. 12:59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro lun. 4 h 12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mar. 12 h 59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mar. 12:59\u202fPM"): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mar. 12:59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mar. 4 h 12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mar. 4:12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mer. 12 h 59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mer. 12:59\u202fPM"): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mer. 12:59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mer. 4 h 12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro mer. 4:12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro sam. 12 h 59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro sam. 12:59\u202fPM"): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro sam. 12:59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro sam. 4 h 12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro sam. 4:12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro ven. 12 h 59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro ven. 12:59\u202fPM"): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro ven. 12:59\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro ven. 4 h 12\u202fp.m."): _FR_RESET,
-        ("gates.floating.pace_reset", " · Remise à zéro ven. 4:12\u202fp.m."): _FR_RESET,
         ("gates.floating.row_line", "Claude Code hebdomadaire | 100\u00a0% share | 100\u00a0%"): _FR_ROW_LINE,
         ("gates.floating.row_tag", "100\u00a0% share"): _FR_TAG,
         ("gates.floating.row_tag", "Part 100\u00a0%"): _FR_TAG,
@@ -276,7 +238,6 @@ ACCEPTED_CUTS: dict[str, dict[tuple[str, str], str]] = {
         ("gates.tooltip.row_tag", "100\u00a0% share"): _FR_TAG,
         ("gates.tooltip.row_tag", "Part 100\u00a0%"): _FR_TAG,
         ("gates.tooltip.status_pill", "DÉCONNECTÉ · 59min"): _FR_PILL,
-        ("night_city.floating.band_hold_text", "DÉCONNECTÉ // OUVRIR TABLEAU DE BORD"): _FR_BAND,
         ("night_city.floating.hold_chip", "ATTENTE 23H 59MIN"): _FR_CHIP,
         ("night_city.floating.row_reset", "RAZ DIM. 12 H 59\u202fP.M."): _FR_CA_ROW,
         ("night_city.floating.row_reset", "RAZ JEU. 12 H 59\u202fP.M."): _FR_CA_ROW,

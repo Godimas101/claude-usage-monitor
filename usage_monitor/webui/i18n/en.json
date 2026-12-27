@@ -1,5 +1,5 @@
 {
-  "_comment": "The source of truth for the app's text (#87). Keys are stable dotted names, never the English text; placeholders are {named}; plural entries are objects keyed by CLDR category. Plain text only: no HTML, no entities. See docs/UI_ARCHITECTURE.md, \"Languages\".",
+  "_comment": "The source of truth for the app's text (#87). Keys are stable dotted names, never the English text; placeholders are {named}; plural entries are objects keyed by CLDR category. Plain text only: no HTML, no entities. See docs/UI_ARCHITECTURE.md, \"Languages\". Where words have no room every look gives way in five steps, each only while they still do not fit (#152): decoration, then spacing, then a wrap where the design allows one (a note's \"wraps, never cut\"), then the language's own short form, kept in its catalog (a note's short form), and an ellipsis last, never on a number, a time, the data age, a warning, a status word, a tab, a button or a product name.",
   "shell.noscript": "The dashboard needs JavaScript.",
   "_note.shell.brand.mark": "The header, after the product's name: the dashboard's brand mark, kept as written in every language (decided, #86). Nostromo sets it in capitals.",
   "shell.brand.mark": "// Onboard Computer",

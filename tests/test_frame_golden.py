@@ -36,6 +36,12 @@ CHANGED: dict[str, str] = {
 # The same for the other languages' record, over "language/theme/variant/state": the frames a change draws otherwise on purpose
 # while the record stays (record the language again rather than list them: tests/frame_digests.py).
 L10N_CHANGED: dict[str, str] = {f"*/{pattern}": why for pattern, why in CHANGED.items()}
+# #152 (Chris's answers 7 and 9, 2026-12-26): French Gates says RAZ for a reset, in the footer and under each row of the
+# hover card (every state that draws a reset), and Night City's French stale band says SANS ID // VOIR LE TABLEAU.
+L10N_CHANGED.update({f"fr/gates/*/{state}": "#152: French Gates says RAZ for a reset (Chris's answer 7)" for state in (
+    "critical", "guard_armed", "guard_hold_session", "guard_hold_weekly", "normal2", "normal3", "offline", "offline3",
+    "paused", "paused3", "rate_limited", "rate_limited3", "stale", "stale3", "warning")})
+L10N_CHANGED["fr/night_city/*/no_credentials"] = "#152: Night City's French stale band, a shorter wording (Chris's answer 9)"
 L10N_LANGUAGES = [language for language in i18n.LANGUAGES if language != i18n.DEFAULT]
 
 
