@@ -240,10 +240,16 @@ INFO_GAP = 8.0
 # Q3, an owner default on #96: the footers whose rest is the step the user needs (STEP_FOOTERS: the sign-in ran out or
 # was refused, or there is none). While the lead and the step do not fit TRACK_W together, the lead is left out and the
 # step is drawn whole from LEFT, without the space that follows a lead; only a step too long alone is then cut. The
-# other footers keep their cut (the rest is cut to the room the lead leaves): their lead is the news, and English's
-# widest guard footer is cut so. _footer_plan follows this tuple; an answer changes it alone.
+# other footers keep their cut (the rest is cut to the room the lead leaves): their lead is the news. The guard
+# footer's rest is never cut since #157 (HOLD_GIVE_WAY). _footer_plan follows this tuple; an answer changes it alone.
 FOOTER_GIVE_WAY = ("lead", "step")
 STEP_FOOTERS = frozenset({ApiStatus.STALE, ApiStatus.NO_CREDENTIALS})
+# #157 (#152's rule, step 2): the guard footer's words after its lead, "Resumes 6:26 PM (in 2h 14m)", are never cut. While
+# the lead and the rest do not fit TRACK_W together, the spaces round the dot between them narrow to thin spaces
+# ("gap": HOLD_GAP), then the time left steps aside ("time_left"): the hover card's guard bar shows it whole, and the dot
+# has its usual spaces again. English's widest lines take the first step or both. _hold_plan follows this tuple.
+HOLD_GIVE_WAY = ("gap", "time_left")
+HOLD_GAP = {False: " · ", True: "\u2009·\u2009"}
 # The strip's window tags shrink from 11 px to 9 px, then are left out: the bars' order still tells the two windows
 # apart (_strip_tag). A tag's advance keeps STRIP_TAG_AIR off the rail (English's 5H takes 14.2 px of the 22 left).
 STRIP_TAG_SIZES = (SIZE_STRIP_K, 10.5, 10.0, 9.5, 9.0)
@@ -1069,19 +1075,22 @@ def _driver(model: WidgetModel) -> Row | None:
     return max(rows, key=lambda row: (_RANK.get(row.severity, 0), -rows.index(row)))
 
 
-def _hold_runs(model: WidgetModel) -> list[tuple[str, int, str]]:
+def _hold_runs(model: WidgetModel, *, narrow: bool = False, time_left: bool = True) -> list[tuple[str, int, str]]:
     """The footer while the usage guard holds: "Guard holding · Resumes 6:26 PM (in 2h 14m)", the lead in the alert
-    colour. Empty while the guard is off or only armed."""
+    colour. Empty while the guard is off or only armed. ``narrow`` sets thin spaces round the dot and ``time_left``
+    False leaves the time left out, "Resumes 6:26 PM" (#157's steps, HOLD_GIVE_WAY: _hold_plan)."""
     guard = model.guard
     if guard is None or not guard.holding:
         return []
     words = _words(model.locale)
     runs = [(words.text(KEY + "guard.holding"), 600, "alert")]
     if guard.resume_seconds is not None and guard.resume_clock:
-        time_left = words.text(KEY + "guard.time_left",
-                               {"countdown": _countdown(guard.resume_seconds, locale=model.locale)})
-        runs.append((" · " + words.text(KEY + "guard.resumes", {"clock": guard.resume_clock, "time_left": time_left}),
-                     400, "text_3"))
+        left = words.text(KEY + "guard.time_left",
+                          {"countdown": _countdown(guard.resume_seconds, locale=model.locale)}) if time_left else ""
+        rest = words.text(KEY + "guard.resumes", {"clock": guard.resume_clock, "time_left": left})
+        if not time_left:                       # the spaces the time left stood between close up
+            rest = " ".join(part for part in rest.split(" ") if part)
+        runs.append((HOLD_GAP[narrow] + rest, 400, "text_3"))
     return runs
 
 
@@ -1426,18 +1435,49 @@ def _info_plan(ink: Ink, model: WidgetModel, row: Row) -> InfoPlan:
 
 @dataclass(frozen=True, slots=True)
 class FooterPlan:
-    """What the footer draws (_footer_plan): its runs as (text, weight, colour role), and the FOOTER_GIVE_WAY steps a
-    sign-in footer took (none for the others, whose rest _footer cuts to the room the lead leaves)."""
+    """What the footer draws (_footer_plan): its runs as (text, weight, colour role), and the steps it took: a sign-in
+    footer's of FOOTER_GIVE_WAY, the guard footer's of HOLD_GIVE_WAY (none for the others, whose rest _footer cuts to
+    the room the lead leaves)."""
     runs: tuple[tuple[str, int, str], ...]
     gave_way: tuple[str, ...] = ()
+
+
+def _hold_plan(ink: Ink, model: WidgetModel) -> FooterPlan:
+    """The guard footer (_hold_runs) as it fits TRACK_W, measured on ``ink`` (#157): while the lead and the rest do not
+    fit together it takes the HOLD_GIVE_WAY steps in order, "gap" (thin spaces round the dot) and "time_left" (the time
+    left steps aside). The gap narrows only to keep the time left: once the time left is out, the dot has its usual
+    spaces again where the line fits with them. The clock and the lead are never cut."""
+    faces = {400: ink.face(ink.fonts.body, SIZE_FOOT, 400), 600: ink.face(ink.fonts.body, SIZE_FOOT, 600)}
+    state = {"gap": False, "time_left": False}
+
+    def runs() -> list[tuple[str, int, str]]:
+        return _hold_runs(model, narrow=state["gap"], time_left=not state["time_left"])
+
+    def fits() -> bool:
+        return sum(ink.advance(text, faces[weight]) for text, weight, _role in runs()) <= TRACK_W + FIT_SLACK
+
+    taken: list[str] = []
+    for name in HOLD_GIVE_WAY:
+        if fits():
+            break
+        state[name] = True
+        taken.append(name)
+    if state["time_left"] and state["gap"]:
+        state["gap"] = False
+        if not fits():
+            state["gap"] = True
+    return FooterPlan(tuple(runs()), tuple(taken))
 
 
 def _footer_plan(ink: Ink, model: WidgetModel) -> FooterPlan:
     """The footer's runs (_footer_runs) as they fit TRACK_W, measured on ``ink``. A footer of STEP_FOOTERS (its lead
     and the step the user needs) takes the FOOTER_GIVE_WAY steps in order while the two do not fit together: "lead"
     leaves the lead out and draws the step from LEFT without the space after the lead (rest.lstrip()), "step" cuts the
-    step to the room left. Any other footer is returned as it is."""
+    step to the room left. The guard footer with its resume takes HOLD_GIVE_WAY's (_hold_plan, #157). Any other footer
+    is returned as it is."""
     runs = _footer_runs(model)
+    if model.status is ApiStatus.LIVE and len(runs) == 2 and runs == _hold_runs(model):
+        return _hold_plan(ink, model)
     if model.status not in STEP_FOOTERS or len(runs) != 2:
         return FooterPlan(tuple(runs))
     (lead, lead_weight, lead_role), (rest, rest_weight, rest_role) = runs

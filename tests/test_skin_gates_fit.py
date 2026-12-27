@@ -1,6 +1,7 @@
 """Gates' fits (#96): what gives way where a language's words are longer than English's, read from the pure helpers the
 skin draws by (_header_plan, _info_plan, _footer_plan, _strip_tag, _strip_tag_raise). English never meets a step it did
-not take before #96 (the header's age), so its frames stay as they were; the owner defaults (Q1, the strip tag's raise;
+not take before #96 (the header's age), so its frames stay as they were, but for #157's: its widest guard footers take
+HOLD_GIVE_WAY's steps (test_skin_words.py's approved_157); the owner defaults (Q1, the strip tag's raise;
 Q2, the header's order; Q3, the sign-in footers' order) are each a few named constants or one tuple in gates.py, and
 each order is followed whatever it is."""
 from __future__ import annotations
@@ -275,7 +276,7 @@ def test_a_sign_in_footer_keeps_its_step_whole(english: dict[str, Any], monkeypa
             assert _footer_fits(_ink(scale), plan.runs)
     for wide in ("guard_hold/resume_mon_10am", "guard_hold/resume_wed_1259pm"):
         plan = gates._footer_plan(_ink(), english[wide])
-        assert plan.gave_way == () and list(plan.runs) == gates._footer_runs(english[wide]), wide
+        assert plan.gave_way in ((), ("gap",), ("gap", "time_left")), wide        # #157's steps, never FOOTER_GIVE_WAY's
 
 
 @lru_cache(maxsize=None)
@@ -322,6 +323,93 @@ def test_a_footer_that_is_not_a_sign_in_keeps_its_cut(monkeypatch: pytest.Monkey
     frame = frame_layout.drawn(lambda: SKIN.render_floating(model, THEME, VARIANT, 1.0, None))
     texts = [run.text for run in frame.runs]
     assert "Rate limited." in texts and any(text.startswith(" Showing") and text.endswith(CUT) for text in texts)
+
+
+# ── The guard footer (#157) ───────────────────────────────────────────────────
+
+def _holds(language: str) -> list[tuple[str, Any, str]]:
+    """Every guard footer Gates can draw in ``language``: each format tag's (English's and the pseudo-locale's own
+    one) clocks, on every weekday at 4:12 PM, 12:59 PM and 10:00 AM, with the widest countdowns and English's wide ones
+    (20h 20m, 2h 14m), as (tag, model, clock)."""
+    from datetime import datetime, timedelta
+
+    from usage_monitor import formats
+    from widget_words import sweep_locales
+
+    locales = ([i18n.dev_locale(language)] if language in (i18n.DEFAULT, i18n.PSEUDO) else sweep_locales(language))
+    times = (*budgets._NC_AT, datetime(2026, 7, 13, 10, 0))
+    found = []
+    for locale in locales:
+        model = dump.sample_model("guard_hold_session", locale=locale)
+        clocks = sorted({formats.clock(at, locale) for at in times}
+                        | {formats.day_clock(at + timedelta(days=day), locale) for at in times for day in range(7)})
+        for clock in clocks:
+            for seconds in (*budgets._HEADER_COUNTDOWNS, 20 * 3600 + 20 * 60, 2 * 3600 + 14 * 60):
+                found.append((f"{locale.format}/{locale.clock}", dataclasses.replace(
+                    model, guard=dataclasses.replace(model.guard, resume_clock=clock, resume_seconds=seconds)), clock))
+    return found
+
+
+def _footer_drawn(ink: gates.Ink, plan: gates.FooterPlan) -> list[str]:
+    """The footer's runs as _footer draws them: each cut to the room the runs before it leave."""
+    faces = {weight: ink.face(ink.fonts.body, gates.SIZE_FOOT, weight) for weight in (400, 600)}
+    drawn, x = [], 0.0
+    for text, weight, _role in plan.runs:
+        drawn.append(gates._fit(ink, text, faces[weight], gates.TRACK_W - x))
+        x += ink.advance(drawn[-1], faces[weight])
+    return drawn
+
+
+@pytest.mark.parametrize("language", ["en", "fr", "es", "tr", i18n.PSEUDO])
+def test_the_guard_footer_never_cuts_its_words_after_the_hold_word(language: str) -> None:
+    """#157 (#152's rule): the guard footer's lead and its resume, "Resumes 6:26 PM (in 2h 14m)", are never cut, in any
+    language, format tag or clock, English included. While they do not fit TRACK_W together the spaces round the dot
+    narrow (HOLD_GAP), then the time left steps aside (the hover card's guard bar shows it whole) and the dot has its
+    usual spaces again where they fit; the clock is always whole. The pseudo-locale (about 40 % longer) may cut its own
+    filler after the clock, never the clock."""
+    ink = _ink()
+    taken = set()
+    for tag, model, clock in _holds(language):
+        plan = gates._footer_plan(ink, model)
+        where = (language, tag, clock, model.guard.resume_seconds, plan)
+        taken.add(plan.gave_way)
+        whole = gates._hold_runs(model)
+        assert plan.gave_way in ((), ("gap",), ("gap", "time_left")), where
+        assert plan.runs[0] == whole[0] and clock in plan.runs[1][0], where
+        if plan.gave_way == ():
+            assert list(plan.runs) == whole, where
+        if plan.gave_way == ("gap",):
+            assert plan.runs[1][0] == whole[1][0].replace(" · ", gates.HOLD_GAP[True], 1), where
+        if plan.gave_way == ("gap", "time_left"):
+            assert plan.runs[1][0] in (gates._hold_runs(model, time_left=False)[1][0],
+                                       gates._hold_runs(model, narrow=True, time_left=False)[1][0]), where
+            assert not _footer_fits(ink, tuple(gates._hold_runs(model, narrow=True))), where
+            if plan.runs[1][0].startswith(gates.HOLD_GAP[True]):
+                assert not _footer_fits(ink, tuple(gates._hold_runs(model, time_left=False))), where
+        drawn = _footer_drawn(ink, plan)
+        if language == i18n.PSEUDO:
+            assert drawn[0] == plan.runs[0][0] and clock in drawn[1], (where, drawn)
+        else:
+            assert drawn == [text for text, _weight, _role in plan.runs] and _footer_fits(ink, plan.runs), (where, drawn)
+    if language == "en":
+        assert taken == {(), ("gap",), ("gap", "time_left")}, taken    # English's widest lines take both steps
+    elif language != i18n.PSEUDO:
+        assert ("gap", "time_left") in taken, (language, taken)
+
+
+def test_the_guard_footer_steps_are_drawn() -> None:
+    """The floating widget draws _hold_plan's runs: English's two wide holds (tests/skin_words.py, at fixed clocks) draw
+    no cut at 1.0 and 1.25, Mon 10:00 AM without its time left, Wed 12:59 PM whole between thin spaces."""
+    for (tag, model, clock), expect in (
+            (next(hold for hold in _holds("en") if hold[2] == "Mon 10:00 AM"
+                  and hold[1].guard.resume_seconds == 20 * 3600 + 20 * 60), " · Resumes Mon 10:00 AM"),
+            (next(hold for hold in _holds("en") if hold[2] == "Wed 12:59 PM"
+                  and hold[1].guard.resume_seconds == 23 * 3600 + 59 * 60),
+             "\u2009·\u2009Resumes Wed 12:59 PM (in 23h 59m)")):
+        for scale in (1.0, 1.25):
+            frame = frame_layout.drawn(lambda: SKIN.render_floating(model, THEME, VARIANT, scale, None))
+            texts = [run.text for run in frame.runs]
+            assert expect in texts and not any(text.endswith(CUT) for text in texts), (tag, clock, scale, texts)
 
 
 # ── The strip's tags ──────────────────────────────────────────────────────────

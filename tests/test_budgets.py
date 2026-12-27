@@ -143,9 +143,10 @@ _LEFT_OUT = "left out beside the tag's own HOLD 23H 59MIN"
 # draft's word could settle it (critic 14 of #95's plan); the budgets measure the pace's points with both signs.
 # Gates' (#96): its rooms in a language are its own tags' too (budgets.g_room, g_pill_room, g_badge_room). Each row
 # names the tags that write it and says whether a draft's word could settle it (critic 15 of #96's plan).
-_HOLD = ("the guard footer's rest after Guard holding, beside a 12-hour day clock, is cut at its end (186 px), as "
-         "English's own widest is (KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole; 24-hour tags fit; "
-         "a draft's shorter Guard holding or Resumes")
+# The guard footer's rest is never cut since #157 (gates.HOLD_GIVE_WAY): past its room beside the lead the dot's spaces
+# narrow, then the time left steps aside, so each language's row below is a give-way, not a cut.
+_STEPS_157 = ("past it the spaces round the dot narrow, then the time left steps aside (gates.HOLD_GIVE_WAY, #157): the "
+              "clock is never cut, and the hover card's guard bar shows the time left whole")
 _BADGE = ("{tags}: the share's, the value's and the badge's spaced percent (CLDR's) beside a scoped model's row at a "
           "100 % share leave the {surface} badge {room} px where English's has {limit:g}: it is left out (drawn only "
           "where it fits; the value's alert colour and the footer carry the hold); a draft's shorter share or weekly, "
@@ -173,9 +174,9 @@ _ES_CHIP = ("a Spanish tag's hold countdown after ESPERA (es-ES's narrow 23H 59M
             "hold's 6 DÍAS 23 H) needs up to 102.1 px of 93.4: the chip gives way to ESPERA alone "
             "(night_city.HEADER_GIVE_WAY); beside an English-width countdown (ESPERA 23H 59M, 85.2 px) it fits. Q3 (a): "
             "ESPERA kept, no shorter usual word for hold")
-_ES_HOLD = ("the guard footer's rest after the hold word, beside a 12-hour day clock, is cut at its end (182.6 px), as "
-            "English's own widest is (KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole; 24-hour tags fit. "
-            "Q3 (a): Hasta kept, the shortest usual word for until")
+_ES_HOLD = (f"the guard footer's rest after the hold word, beside a 12-hour day clock, is past its room (182.6 px), as "
+            f"English's own widest is (KNOWN_ENGLISH_OVERRUNS); {_STEPS_157}; 24-hour tags fit. Q3 (a): Hasta kept, the "
+            f"shortest usual word for until")
 _ES_BADGE = {surface: (f"the share's, the value's and the badge's spaced percent (CLDR's) beside a scoped model's row at a "
                        f"100 % share, with Spanish's name and tag (Claude Code semanal, Parte 100 %), leave the {surface} "
                        f"badge {room} px: it is left out (drawn only where it fits; the value's alert colour and the footer "
@@ -186,18 +187,17 @@ _ES_ROW_LINE = ("the row measured with English's share words standing in (OF 100
                 "qualifier (PARTE DE 100 %) is shorter. Q3 (a): semanal específico kept, as the other looks' names")
 # Turkish's (#106's draft): as Spanish's, each row says why the box gives way and, under the owner's Q3 (a), the
 # natural word kept.
-_TR_HOLD = ("the guard footer's rest after Devam, beside the hold's countdown in the Turkish reader's units (23sa 59dk "
-            "sonra, #106), needs more than its 178.6 px: it is cut at its end, as English's own widest is "
-            "(KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole. Q3 (a): Devam kept, the shortest usual "
-            "word for resumes, and the reader's units kept")
+_TR_HOLD = (f"the guard footer's rest after Devam, beside the hold's countdown in the Turkish reader's units (23sa 59dk "
+            f"sonra, #106), needs more than its 178.6 px, as English's own widest does (KNOWN_ENGLISH_OVERRUNS); "
+            f"{_STEPS_157}. Q3 (a): Devam kept, the shortest usual word for resumes, and the reader's units kept")
 # French's (#104's draft): each row says why the box gives way and, under the owner's Q3 (a) (2026-12-10), the natural word
 # kept and the shorter one not taken; a row the draft's word alone causes says so and is in docs/l10n/fr.md's questions.
 _FR_CA_ROW = ("fr-CA's 12-hour day clock (129.4 px), 1.1 px past the room beside SESSION: the floating row leaves its "
               "reset out (a weekday is shown only for a session that resets on another day) and the hover card shows "
               "it whole; RAZ is already French's short form for the reset")
-_FR_HOLD = ("the guard footer's rest after the hold word is cut at its end, as English's own widest is "
-            "(KNOWN_ENGLISH_OVERRUNS); the hover card's guard bar shows it whole; French's Reprise is shorter than "
-            "Resumes, and a 24-hour tag's French countdown (dans 23h 59m) runs past too")
+_FR_HOLD = (f"the guard footer's rest after the hold word is past its room, as English's own widest is "
+            f"(KNOWN_ENGLISH_OVERRUNS); {_STEPS_157}; French's Reprise is shorter than Resumes, and a 24-hour tag's "
+            f"French countdown (dans 23h 59m) runs past too")
 _FR_BADGE = {surface: (f"beside a scoped model's row at a 100 % share, French's longer name and tag (Claude Code "
                        f"hebdomadaire, Part 100 %) and CLDR's spaced percents leave the {surface} badge {room} px where "
                        f"English's has {limit:g}: it is left out (drawn only where it fits; the value's alert colour and "
@@ -1885,6 +1885,45 @@ def test_a_sign_in_step_past_its_room_is_reported_as_its_lead_left_out(capsys: p
     for row in rows:
         assert f"\n  gives {row.box.id}: " in out and f"\n  cut   {row.box.id}: " not in out, row.box.id
         assert "(the lead left out; the step drawn whole)" in out
+
+
+def test_every_guard_footer_rest_the_budgets_report_is_drawn_whole() -> None:
+    """#157: beside its lead the guard footer's rest is never cut. Every rest the budgets report past its room (English's
+    in KNOWN_ENGLISH_OVERRUNS, French's, Spanish's and Turkish's in ACCEPTED_CUTS) is one a format tag's model draws at
+    its clock and countdown, and the skin's _footer_plan draws it with the lead and the clock whole and fits the footer:
+    the dot's spaces narrow, then the time left steps aside (gates.HOLD_GIVE_WAY). The box says it gives way, and its
+    keys' note that the resume time is never cut."""
+    from widget_words import sweep_locales
+
+    box = budgets.BOX["gates.floating.hold_rest"]
+    assert box.gives == "the time left steps aside; the clock drawn whole"
+    assert "the resume time is never cut" in budgets.notes()["_budget.widget.gates.guard.resumes"]
+    reported = {(i18n.DEFAULT, text) for where, text in budgets.KNOWN_ENGLISH_OVERRUNS if where == box.id}
+    reported |= {(language, text) for language in ("fr", "es", "tr") for where, text in ACCEPTED_CUTS[language]
+                 if where == box.id}
+    assert len(reported) == 13, sorted(reported)
+    ink = _g_ink()
+    faces = {weight: ink.face(ink.fonts.body, g.SIZE_FOOT, weight) for weight in (400, 600)}
+    times = (*budgets._NC_AT, datetime(2026, 7, 13, 10, 0))
+    seen = set()
+    for language in sorted({language for language, _text in reported}):
+        for locale in [i18n.dev_locale(language)] if language == i18n.DEFAULT else sweep_locales(language):
+            model = dump.sample_model("guard_hold_session", locale=locale)
+            clocks = {formats.clock(at, locale) for at in times} | {
+                formats.day_clock(at + timedelta(days=day), locale) for at in times for day in range(7)}
+            for clock in clocks:
+                for seconds in (*budgets._HEADER_COUNTDOWNS, 20 * 3600 + 20 * 60):
+                    held = replace(model, guard=replace(model.guard, resume_clock=clock, resume_seconds=seconds))
+                    rest = g._hold_runs(held)[1][0]
+                    if (language, rest) not in reported:
+                        continue
+                    seen.add((language, rest))
+                    plan = g._footer_plan(ink, held)
+                    where = (language, rest, plan)
+                    assert plan.gave_way and plan.runs[0] == g._hold_runs(held)[0] and clock in plan.runs[1][0], where
+                    assert sum(ink.advance(text, faces[weight]) for text, weight, _role in plan.runs) \
+                        <= g.TRACK_W + g.FIT_SLACK, where
+    assert seen == reported, sorted(reported - seen)
 
 
 def test_gates_cap_badge_room_is_its_rows_beside_the_languages_words(monkeypatch: pytest.MonkeyPatch,

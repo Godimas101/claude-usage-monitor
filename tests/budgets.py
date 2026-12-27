@@ -1407,8 +1407,8 @@ def _g_row_boxes(surface: str) -> tuple[Box, ...]:
 
 def _g_footer_boxes() -> tuple[Box, ...]:
     """The floating widget's footer (the hover card draws it too while not live), by kind: each sign-in footer's lead,
-    its step after the lead and alone (Q3); the leads whose rest is cut (rate limited, a live pace, the guard holding)
-    and their rests; and the one-run footers."""
+    its step after the lead and alone (Q3); the leads whose rest is cut (rate limited, a live pace) and their rests; the
+    guard holding's lead and its rest, never cut (#157: gates.HOLD_GIVE_WAY); and the one-run footers."""
     found: list[Box] = []
     for kind, (lead, step) in _G_STEP_KEYS.items():
         found += [
@@ -1432,9 +1432,14 @@ def _g_footer_boxes() -> tuple[Box, ...]:
         _g_plan_box(_GF + "pace_reset", "ellipsis", kinds=("clock",), templates=(" · Resets {}", " · Resets Wed {}"),
                     keys=_g_keys("resets.at"), compose=_g_composed("pace")),
         _g_plan_box(_GF + "hold_lead", "ellipsis", keys=_g_keys("guard.holding")),
+        # Beside its lead the resume is never cut (#157): past this room the dot's spaces narrow, then the time left
+        # steps aside, so the report says so.
         _g_plan_box(_GF + "hold_rest", "ellipsis", kinds=("clock", "duration"),
                     templates=(" · Resumes {} (in 23h 59m)",), keys=_g_keys("guard.resumes", "guard.time_left"),
-                    compose=_g_composed("hold")),
+                    compose=_g_composed("hold"), gives="the time left steps aside; the clock drawn whole",
+                    note=f"{_g_limit(_GF + 'hold_rest'):g} px ({_GF}hold_rest): beside its lead; past it the spaces "
+                         f"round the dot narrow, then the time left steps aside (gates.HOLD_GIVE_WAY, #157); the "
+                         f"resume time is never cut, so the sentence must read without {{time_left}}"),
         _g(_GF + "footer_line", g.TRACK_W, "a footer of one run, from LEFT to RIGHT, cut at its end", "ellipsis",
            english=("No connection. Retrying every minute.", "Paused. Resume to keep usage live.",
                     "Fetching your usage.", "Waiting for your first reading.", "No reset time yet.",
@@ -1484,7 +1489,9 @@ def _g_lines() -> tuple[Line, ...]:
     for kind, plan in G_CUTS.items():
         found.append(Line(
             f"{_GF}{kind}_footer", plan.room, "the lead (the news) from LEFT, whole, and the rest after it cut to the "
-            "room left (_footer)", "ellipsis", plan.slots, plan.added, english[kind], nc_gives_way(plan)))
+            "room left (_footer)" if kind != "hold" else "the lead from LEFT, whole, and the resume after it; while "
+            "over, the spaces round the dot narrow, then the time left steps aside (gates.HOLD_GIVE_WAY, #157): never "
+            "cut", "ellipsis", plan.slots, plan.added, english[kind], nc_gives_way(plan)))
     return tuple(found)
 
 
@@ -2059,10 +2066,10 @@ KNOWN_ENGLISH_OVERRUNS: frozenset[tuple[str, str]] = frozenset({
     ("gates.tooltip.status_pill", "RATE LIMITED · 6 min"),
     ("gates.tooltip.status_pill", "RATE LIMITED · 44 min"),
     ("gates.tooltip.status_pill", "RATE LIMITED · 59 min"),
-    ("gates.floating.hold_footer", "Guard holding | · Resumes Mon 10:00 AM (in 20h 20m)"),     # the rest is cut
-    ("gates.floating.hold_footer", "Guard holding | · Resumes Wed 12:59 PM (in 23h 59m)"),
-    ("gates.floating.hold_rest", " · Resumes Mon 10:00 AM (in 20h 20m)"),                    # (#96: by footer kind)
-    ("gates.floating.hold_rest", " · Resumes Wed 12:59 PM (in 23h 59m)"),
+    ("gates.floating.hold_footer", "Guard holding | · Resumes Mon 10:00 AM (in 20h 20m)"),     # the whole rest; it is
+    ("gates.floating.hold_footer", "Guard holding | · Resumes Wed 12:59 PM (in 23h 59m)"),     # never cut since #157:
+    ("gates.floating.hold_rest", " · Resumes Mon 10:00 AM (in 20h 20m)"),                    # its steps give it room
+    ("gates.floating.hold_rest", " · Resumes Wed 12:59 PM (in 23h 59m)"),                    # (gates.HOLD_GIVE_WAY)
 } | {
     # fmtUsdTile and fmtUsdHero write more than six characters for these amounts (what they write in brackets):
     # about $99.995 to $99.999 ($100.00), $99,950 to $999,999 ($100.0K to $1000.0K), from about $99.95M ($100.0M),

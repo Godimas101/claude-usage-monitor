@@ -22,19 +22,71 @@ import skin_words
 
 RECORDED: dict[str, Any] = skin_words.recorded()
 
+# The owner's change of #157 (Chris 2026-12-26, a bug fix for v2.4 in every language, English included): the guard footer's
+# words after the hold word are never cut (gates.HOLD_GIVE_WAY). In Gates' record that is the floating widget's footer in the
+# two holds whose resume English cut, at 1.0 and 1.25, 4 runs: Mon 10:00 AM's time left steps aside (the hover card's guard
+# bar shows it whole), and Wed 12:59 PM keeps its time left whole between thin spaces round the dot. Each run changes its
+# text and its advance alone. Derived here, as test_webui.py's approved_82 derives #82's: the record itself is never
+# re-recorded.
+APPROVED_157: dict[str, tuple[tuple[str, float], tuple[str, float]]] = {
+    "guard_hold/resume_mon_10am": ((" · Resumes Mon 10:00 AM (in 20h 20…", 183.62), (" · Resumes Mon 10:00 AM", 124.4)),
+    "guard_hold/resume_wed_1259pm": ((" · Resumes Wed 12:59 PM (in 23h 59…", 182.64),
+                                     ("\u2009·\u2009Resumes Wed 12:59 PM (in 23h 59m)", 185.77)),
+}
+APPROVED_157_SURFACES = ("floating@1", "floating@1.25")
+
+
+def approved_157(skin: str, state: str, words: dict[str, Any]) -> dict[str, Any]:
+    """A state of the record as the owner's change of #157 makes it (APPROVED_157); every other state as recorded."""
+    if skin != "gates" or state not in APPROVED_157:
+        return words
+    (old, old_advance), (new, new_advance) = APPROVED_157[state]
+    runs = dict(words["runs"])
+    for surface in APPROVED_157_SURFACES:
+        found = [index for index, run in enumerate(runs[surface]) if run[0] == old]
+        assert len(found) == 1 and runs[surface][found[0]][-1] == old_advance, (state, surface, found)
+        runs[surface] = [[new, *run[1:-1], new_advance] if index == found[0] else run
+                         for index, run in enumerate(runs[surface])]
+    return {**words, "runs": runs}
+
 
 # ── English stays what it was (#94 step 0) ────────────────────────────────────
 
 @pytest.mark.parametrize("skin", sorted(RECORDED))
 def test_the_english_skin_words_are_the_recorded_ones(skin: str) -> None:
     """Every helper's text and every drawn run (text, place, face, size, tracking, advance), byte for byte, as they
-    were before the skin's words moved into the catalog."""
-    now, was = skin_words.collect(skin), RECORDED[skin]
+    were before the skin's words moved into the catalog; and the owner's change of #157 (approved_157): Gates' guard
+    footer no longer cuts the words after its lead, in the two holds whose resume English cut."""
+    now = skin_words.collect(skin)
+    was = {state: approved_157(skin, state, words) for state, words in RECORDED[skin].items()}
     assert sorted(now) == sorted(was)
     changed = {state: {part: (was[state][part], now[state][part]) for part in was[state]
                        if was[state][part] != now[state][part]}
                for state in was if now[state] != was[state]}
     assert not changed, json.dumps(dict(list(changed.items())[:3]), ensure_ascii=False)[:6000]
+
+
+def test_the_owners_guard_footer_change_names_its_runs_exactly() -> None:
+    """#157's derived change to Gates' record (approved_157) moves 4 runs, the floating footer's rest in the two holds
+    whose resume English cut, at both scales: each was cut ("…") and now is not; each keeps the lead's words and the clock
+    whole ("Resumes Mon 10:00 AM"); only the text and the advance change. No other state, surface or skin moves."""
+    moved = []
+    for skin, states in RECORDED.items():
+        for state, words in states.items():
+            new = approved_157(skin, state, words)
+            if new == words:
+                continue
+            assert new["helpers"] == words["helpers"], state
+            for surface, runs in words["runs"].items():
+                for old_run, new_run in zip(runs, new["runs"][surface]):
+                    if old_run == new_run:
+                        continue
+                    moved.append((skin, state, surface))
+                    assert old_run[1:-1] == new_run[1:-1] and len(old_run) == len(new_run), (state, surface)
+                    assert old_run[0].endswith("…") and not new_run[0].endswith("…"), (state, surface)
+                    clock = old_run[0].split(" (", 1)[0].removeprefix(" · ")
+                    assert clock.startswith("Resumes ") and clock in new_run[0], (state, surface, clock)
+    assert sorted(moved) == sorted(("gates", state, surface) for state in APPROVED_157 for surface in APPROVED_157_SURFACES)
 
 
 def test_every_recorded_skin_is_worked_out_and_its_record_is_whole() -> None:
@@ -152,7 +204,7 @@ def test_gates_record_is_whole() -> None:
     assert {"No sign-in found.", " Open the dashboard for help."} <= _drawn(held, "floating@1")
     for name in ("guard_hold/resume_mon_10am", "guard_hold/resume_wed_1259pm"):
         cut = [text for text in _drawn(gates[name], "floating@1") if text.endswith("…")]
-        assert cut and cut[0].startswith(" · Resumes "), (name, cut)                 # English's own cut
+        assert cut and cut[0].startswith(" · Resumes "), (name, cut)   # English's own cut (drawn whole since #157)
 
 
 def test_the_gates_record_does_not_hang_on_the_glyph_cache() -> None:
@@ -856,11 +908,19 @@ def _gates_mark(text: str, pieces: dict[str, str], data: set[str]) -> str:
     return re.sub("\x00(\\d+)\x00", lambda m: kept[int(m.group(1))], text)
 
 
+def _hold_bare(text: str) -> str:
+    """A guard footer's rest with its dot's usual spaces and without its time left (#157's steps undone)."""
+    return re.sub(r" \([^()]*\)$", "", text.replace("\u2009·\u2009", " · "))
+
+
 def _gates_same(english: str, marked: str, pieces: dict[str, str], data: set[str]) -> bool:
     """Whether ``marked`` is ``english`` with its pieces marked; where either is cut ("…"), whether the one is the
-    other's start: a marked word is wider or narrower, so a cut falls elsewhere."""
+    other's start: a marked word is wider or narrower, so a cut falls elsewhere. The guard footer's rest takes #157's
+    steps (gates.HOLD_GIVE_WAY) by its width, so a marked one may take others: the two are the same without them."""
     want = _gates_mark(english, pieces, data)
     if want == marked:
+        return True
+    if "esumes " in want and "esumes " in marked and _hold_bare(want) == _hold_bare(marked):
         return True
     if not (english.endswith("…") or marked.endswith("…")):
         return False
@@ -940,9 +1000,10 @@ def test_gates_takes_every_word_from_the_catalog_as_written() -> None:
     and 1.25 (_GATES_MARKED, at the record's clock). Each run is held to the run English draws in its place: English's
     with each of Gates' pieces marked and its data as it is (the view model's status word, a kind's label in sentence
     case, a guard's label), so a literal, a key read for another or a catalog text cased again fails. Gates' faces are
-    proportional, so a marked word is wider or narrower: where a run is cut ("…", English's two wide resumes) the one
-    need only start the other, and where the hover card's guard bar breaks its lines elsewhere its words, in order,
-    are held instead. The skin reads every one of its keys and no other."""
+    proportional, so a marked word is wider or narrower: where a run is cut ("…") the one need only start the other,
+    and where the hover card's guard bar breaks its lines elsewhere its words, in order, are held instead. Since #157
+    no run is cut, English's two wide resumes among them (approved_157). The skin reads every one of its keys and no
+    other."""
     from usage_monitor import i18n
 
     english = i18n.load_catalog("en").english()
@@ -954,9 +1015,10 @@ def test_gates_takes_every_word_from_the_catalog_as_written() -> None:
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert done.returncode == 0, done.stderr[-3000:]
     found = json.loads(done.stdout)
-    assert found["english"] == {name: words["runs"] for name, words in RECORDED["gates"].items()}    # the record's
+    assert found["english"] == {name: approved_157("gates", name, words)["runs"]           # the record's, with #157's
+                                for name, words in RECORDED["gates"].items()}
     data = set(found["data"]) - {""}
-    wrong, rewrapped, cut, marks = [], [], [], 0
+    wrong, rewrapped, cut, stepped, marks = [], [], [], [], 0
     for name, surfaces in found["marked"].items():
         for surface in surfaces:
             was = [run[0] for run in _resolved(found["english"][name], surface)]
@@ -964,7 +1026,8 @@ def test_gates_takes_every_word_from_the_catalog_as_written() -> None:
             if len(was) == len(now) and all(_gates_same(a, b, pieces, data) for a, b in zip(was, now)):
                 for a, b in zip(was, now):
                     marks += a != b
-                    cut += [(name, surface, a, b)] if _gates_mark(a, pieces, data) != b else []
+                    if _gates_mark(a, pieces, data) != b:
+                        (cut if a.endswith("…") or b.endswith("…") else stepped).append((name, surface, a, b))
                 continue
             rewrapped.append((name, surface))                  # the guard bar's lines break elsewhere: its words
             if " ".join(_gates_mark(text, pieces, data) for text in was).split() != " ".join(now).split():
@@ -973,10 +1036,10 @@ def test_gates_takes_every_word_from_the_catalog_as_written() -> None:
     assert set(found["read"]) == set(own), sorted(set(found["read"]) ^ set(own))
     assert marks > 3000
     assert {surface.split("@")[0] for _name, surface in rewrapped} == {"tooltip"}
-    assert {(name, surface) for name, surface, _a, _b in cut} >= {
+    assert cut == [], cut                       # #157: the guard footer's resume, English's last cut, is drawn whole
+    assert {(name, surface) for name, surface, _a, _b in stepped} <= {
         (f"guard_hold/{wide}", f"floating@{scale}") for wide in ("resume_mon_10am", "resume_wed_1259pm")
-        for scale in ("1", "1.25")}, cut
-    assert all(a.endswith("…") or b.endswith("…") for _name, _surface, a, b in cut), cut
+        for scale in ("1", "1.25")}, stepped
 
 
 def test_gates_english_footers_are_the_catalogs() -> None:

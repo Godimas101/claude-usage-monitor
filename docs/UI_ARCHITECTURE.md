@@ -1255,9 +1255,11 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
     off it, takes its short form (its signed points, in its colour), then is left out; On pace has no short form.
   - The sign-in footers (`_footer_plan`, `FOOTER_GIVE_WAY`, Q3, an owner default; `STEP_FOOTERS`: a stale reading's
     and a missing sign-in's): when the lead and the step do not fit together the lead is left out and the step drawn
-    whole from LEFT, without the space that followed the lead; only a step too long for the line is cut. The other
-    footers keep their cut: the lead is the news, the rest is cut to the room it leaves, as English's own widest guard
-    footer is.
+    whole from LEFT, without the space that followed the lead; only a step too long for the line is cut. The guard
+    footer (`_hold_plan`, `HOLD_GIVE_WAY`, #157) never cuts its resume: while it does not fit beside its lead the spaces
+    round the dot narrow to thin spaces, then the time left steps aside (the hover card's guard bar shows it whole) and
+    the dot has its usual spaces again; English's widest lines take these steps too. The other footers keep their cut:
+    the lead is the news, the rest is cut to the room it leaves.
   - The strip's window tags (`_strip_tag`) shrink from 11 px to 9 px in half pixels (`STRIP_TAG_SIZES`), keeping
     `STRIP_TAG_AIR` (2 px) off the rail, then are left out; any two capitals or figures fit at 11 px.
   - Marks (Q1, an owner default Chris may overturn): the filled pill and cap badge hold every mark, so no box grows. On
@@ -1434,7 +1436,7 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   day, which the band leaves out beside its widest cause; and Gates' (#96): es-CO's spaced day, beside which the pill
   leaves its age out; French's and Spanish's spaced percent (every French tag but fr-CH; es-ES, es-EA, es-GQ, es-IC
   and es-PH), beside which a full share's row leaves its cap badge out; and most French and Spanish tags' 12-hour day
-  clocks (fr-CA's and es-CO's the widest), whose guard footer's rest is cut at its end as English's widest is. French's
+  clocks (fr-CA's and es-CO's the widest), beside which the guard footer's rest takes its steps (#157). French's
   rows (#104) are measured with French's own words: the guard footer's rest, a full share's badge, tag and name, the
   hold chip's narrow minute, and two the words alone cause (Nostromo's header age beside the 13-letter state words, and
   Gates' status pill, which keeps its word and leaves its age out beside a narrow minute); each row's reason names the
@@ -1445,7 +1447,7 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   footer's rest), the CLDR ages the status pill and the headers leave out, Night City's hold chip after ESPERA, a
   full share's badge beside Tope, and Nostromo's row with English's share words standing in; and one the word alone
   causes (Gates' status pill, which keeps Obsoleto and leaves its age out beside English's 59m too). Turkish's one
-  row (#106) is Gates' guard footer's rest after Devam beside a 12-hour clock, cut at its end as English's widest is;
+  row (#106) is Gates' guard footer's rest after Devam beside a 12-hour clock, which takes its steps (#157);
   Night City's row reset is BİTİŞ, since SIFIRLAMA runs past the row even beside English's own clock.
   `python tests/budgets.py --tooltips` prints each language's
   longest tooltip, which `test_budgets.py` pins as `TOOLTIPS` (en 113, fr 126, es 120, tr 117, pseudo 127 units today;
