@@ -793,8 +793,12 @@ html .nm-screen.is-stale #guard-live:has(.nm-chip.is-crit) .nm-kv-grid > .nm-kv:
   .nm-odo-row { grid-template-columns: minmax(0, 1fr); }
   .nm-compare { border-left: 0; padding-left: 0; }
 }
+/* #158: under 1001 px the side panel's health box is hidden, so the bar is the only place the data age can be read. In
+   English Federation's and Republic's bars hold it in every window, the guard armed or holding too (Federation's also outside
+   English, below); Empire's and Dominion's have no room for it here, nor Republic's outside English: a question for Chris */
 @media (max-width: 800px) {
-  .nm-brand em, #data-age { display: none; }
+  .nm-brand em { display: none; }
+  :root:is([data-variant="empire"], [data-variant="dominion"]) #data-age { display: none; }
 }
 @media (max-width: 720px) {
   .nm-main { padding: 12px 14px 12px; }
@@ -3583,6 +3587,16 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    writes it first, so its 4 px come after it */
 :root:not(:lang(en)) :is([data-variant="federation"] :is([data-limit] .nm-big, .nm-kpi > .nm-big.m) > small) { margin-left: 0; }
 :root:lang(tr) :is([data-variant="federation"] :is([data-limit] .nm-big, .nm-kpi > .nm-big.m) > small) { margin: 0 4px 0 0; }
+/* #158: under 1001 px, where the side panel's health box is hidden, the data age keeps its place in the bar: Federation's bar
+   (its name on a row of its own) holds it in every language */
+@media (max-width: 1000px) {
+  :root:not(:lang(en)) :is([data-variant="federation"] #data-age) { display: block; }
+}
+/* and where the row is tightest its coloured blocks give way first (#152's first step): orange, peach and rose may shrink to
+   nothing before the link's words take a second line (Spanish SIN CONEXIÓN written twice, beside GUARD, at 704 px) */
+@media (max-width: 760px) {
+  :root:not(:lang(en)) :is([data-variant="federation"] .nm-bar-r)::before { min-width: 0; }
+}
 
 /* ── empire ── */
 /* a nav name has 116 px (4.7). Nothing shrinks outside English (#98), so a one-word name longer than that first gives up its

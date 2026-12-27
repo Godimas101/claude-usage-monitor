@@ -604,10 +604,13 @@ def test_an_overview_limit_cards_facts_make_room_beside_or_under_its_figure() ->
 
 def test_nostromo_keeps_refresh_on_screen_in_a_720_px_window() -> None:
     """The title bar is one row that does not wrap, and at 720 px it was 55 px too long: REFRESH, the only manual
-    control, was cut off. At 800 px and below the caption after the title and the data age leave it (the uplink pill
-    still says whether the data is live). Measured in a browser: REFRESH ends at 708 of 720 px, and at 789 of 801 px
-    with everything shown."""
-    assert re.search(r"@media \(max-width: 800px\) \{\s*\.nm-brand em, #data-age \{ display: none; \}\s*\}", CSS)
+    control, was cut off. At 800 px and below the caption after the title leaves it. The data age stays (#158: there the
+    side panel's health box is hidden, so the bar is the only place it can be read): measured in a browser at a 704 px
+    page (a 720 px window), REFRESH ends at 692 px and the name's words end 68 px or more before the link. Outside English
+    the age gives way first, under 1101 px."""
+    assert re.search(r"@media \(max-width: 800px\) \{\s*\.nm-brand em \{ display: none; \}\s*\}", CSS)
+    assert not re.search(r"@media \(max-width: 800px\) \{[^}]*#data-age", CSS)          # #158: the age stays in English
+    assert re.search(r"@media \(max-width: 1100px\) \{\s*:root:not\(:lang\(en\)\) #data-age \{ display: none; \}\s*\}", CSS)
     assert re.search(r"<em\b", INDEX) and 'id="data-age"' in INDEX and 'id="uplink"' in INDEX     # the rule names real elements
 
 

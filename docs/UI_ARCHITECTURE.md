@@ -1040,9 +1040,11 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   to its translator; the CSS is not changed to fit it. The header's link words have no px room (they share the row with
   the data age and Refresh), and a sentence line's note asks for no shorthand.
   The data age cannot be read at all where the header hides it and the sidebar's health box is hidden too (every look
-  hides the box under 1001 px, where the nav is a row): in Nostromo under 801 px in every language, as at c05f45d, and
-  under 1001 px outside English; in Night City and Edgerun under 801 px outside English. Recorded (`AGE_GAPS` in
-  `page_probe.js`), not fixed here. English keeps its own overflows, which
+  hides the box under 1001 px, where the nav is a row). Since #158 Nostromo keeps it in the bar in English, Starbase's
+  Federation in every language and Republic in English, and Empire keeps it beside its guard's plate from 801 px (#154).
+  What is left is a question for Chris (#158): Nostromo under 1001 px outside English, Night City and Edgerun under 801 px
+  outside English, Empire and Dominion under 801 px, and Republic, Empire and Dominion under 1001 px outside English.
+  Recorded (`AGE_GAPS` in `page_probe.js`). English keeps its own overflows, which
   `tests/fixtures/page_overflow_english.json` names element by element, each with the owner's decision that keeps it
   (`owner`), as Chris made them on #98 (owner question 3 on 2026-11-26, then all of them looked at one by one on
   2026-11-27): Night City's page heading (its slanted cursor runs 3 px past the box; nothing is cut), "decided, kept (Chris

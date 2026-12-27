@@ -3315,12 +3315,13 @@ function writeCostRecord() {
 // question 1: the 704 px check). below: the page widths under it; langs: 'all', or 'not-en' (outside English the header
 // hides the data age at wider widths); guard and codes (#140), where given: only with the guard in that state and those link
 // words.
+// #158: Nostromo in English, Federation in every language and Republic in English keep the age in the bar where the health box
+// is hidden; what is left is a question for Chris (the bar has no room for it there without something else giving way).
 const AGE_GAPS = [
-  { looks: ['nostromo'], langs: 'all', below: 801 },                     // as at c05f45d: Nostromo hides the data age under 801 px
   { looks: ['nostromo'], langs: 'not-en', below: 1001 },                 // outside English it goes under 1101 px
   { looks: ['night_city', 'edgerun'], langs: 'not-en', below: 801 },     // outside English it goes under 801 px
-  { looks: STARBASE_LOOKS, langs: 'all', below: 801 },                   // #73: Starbase's four as Nostromo, under 801 px
-  { looks: STARBASE_LOOKS, langs: 'not-en', below: 1001 },               // and outside English under 1001 px
+  { looks: ['starbase-empire', 'starbase-dominion'], langs: 'all', below: 801 },     // #73: as Nostromo was, under 801 px
+  { looks: ['starbase-republic', 'starbase-empire', 'starbase-dominion'], langs: 'not-en', below: 1001 },   // outside English
   // #154: Empire's age no longer gives way to its GUARD plate, nor to the hold's, from 801 to 1000 px (Chris's choice B)
 ];
 const ageGap = (look, lang, width, guard = 'off', code = '') => AGE_GAPS.some((g) => g.looks.includes(look) &&

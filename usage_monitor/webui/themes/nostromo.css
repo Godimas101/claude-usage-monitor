@@ -464,10 +464,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .nm-head:has(> .nm-subtabs) > .nm-sub { flex-basis: 100%; }
 }
 /* The window can be 720 px wide. The title bar is one row that does not wrap, and at that width it was 55 px too long:
-   REFRESH, the only manual control, was cut off. The caption after the title and the data age go (the uplink pill
-   already says whether the data is live), which frees about 155 px. */
+   REFRESH, the only manual control, was cut off. The caption after the title goes. The data age stays (#158: under 1001 px
+   the side panel's health box is hidden, so the bar is the only place it can be read); in English the bar still holds it,
+   the name's words 68 px or more clear of the link at a 704 px page. Outside English it gives way first (below). */
 @media (max-width: 800px) {
-  .nm-brand em, #data-age { display: none; }
+  .nm-brand em { display: none; }
 }
 /* mid-width windows: three across becomes two, and the wide pairs stack */
 @media (max-width: 1200px) {
