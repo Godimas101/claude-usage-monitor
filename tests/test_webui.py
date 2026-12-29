@@ -10806,15 +10806,17 @@ def test_the_data_age_can_be_read_in_every_look_language_and_window() -> None:
     there too, where the bar has no room for it: the age could be read nowhere. Now each look keeps it in the bar, or stands the
     health box's UPDATED row at the end of the tabs (Chris's option 2): the tabs join the nav's own row (.nm-menu is contents),
     the box keeps a width so a longer age never moves the page, and of its rows only UPDATED shows. Where it stands there the
-    bar's own age is hidden, so it is never said twice. (The guard's plates and the drawn boxes are the header step's,
+    bar's own age is hidden, so it is never said twice. In a page under 704 px (Windows' larger text size) the age in the bar of
+    Nostromo, Federation and Republic pushed REFRESH out of the window: there the row stands at the tabs in English too, and in Gates up to 640 px, whose bar has always dropped the age there. (The guard's plates and the drawn boxes are the header step's,
     tests/browser/page_probe.js.)"""
     row = {"nostromo": [("fr", 1000)], "night_city": [("fr", 800)], "federation": [], "empire": [("en", 800), ("fr", 1000)],
            "republic": [("fr", 1000)], "dominion": [("en", 800), ("fr", 1000)]}
     for theme, variant in AGE_LOOKS:
         beside = row.get(variant if theme == "starbase" else theme, [])
         for lang in ("en", "fr", "es", "tr"):
-            upto = max([width for code, width in beside if code == lang or code == "fr" and lang != "en"], default=0)
-            for width in (704, 760, 800, 801, 900, 1000, 1001, 1100, 1101, 1200):
+            upto = max([width for code, width in beside if code == lang or code == "fr" and lang != "en"],
+                       default={"nostromo": 703, "starbase": 703, "gates": 640}.get(theme, 0))
+            for width in (469, 563, 640, 641, 703, 704, 760, 800, 801, 900, 1000, 1001, 1100, 1101, 1200):
                 sheet = css_cascade.Sheet(THEME_CSS[theme], {}, width, 760, page_lang=lang)
                 root = [css_node("html", lang=lang, data_theme=theme, **({"data_variant": variant} if variant else {})), css_node("body"),
                         css_node("div#screen.nm-screen"), css_node("div.nm-content")]
@@ -10831,6 +10833,8 @@ def test_the_data_age_can_be_read_in_every_look_language_and_window() -> None:
                     assert panel and not bar, where
                     assert [sheet.value(box + [r], "display") == "none" for r in rows] == [True, True, False, True, True], where
                     margin = "4px 0 4px auto" if variant == "empire" else "0 0 0 auto"      # Empire's tabs reach 4 px past their row
+                    if width < 704:                     # a few px flatter, for a row of its own above a long status line
+                        margin = {"empire": "1px 0 0 auto", "republic": "-2px 0 -3px auto"}.get(variant or "", margin)
                     assert (sheet.value(box, "margin"), sheet.value(box, "align-self"), sheet.value(box, "justify-content")) == (margin, "center", "flex-end"), where
                     assert re.fullmatch(r"\d+px", sheet.value(box, "min-width") or ""), where
                     assert sheet.value(box + [rows[2]], "white-space") == "nowrap" and sheet.value(nav, "align-items") == "stretch", where
@@ -10877,6 +10881,9 @@ def test_overseers_health_screens_keep_their_collars_and_give_way_outside_englis
     assert (french.value(cell("fr"), "min-width"), french.value(cell("fr"), "height"), french.value(cell("fr"), "justify-content")) == (
         "min-content", "58px", "center")
     assert french.value(cell("fr") + [css_node("span")], "white-space") == "normal"
+    # #153: a screen is never narrower than its collar's two end pieces, and the cells stand 4 px apart to give it the room
+    assert (french.value(cell("fr") + [css_node("b")], "min-width"), french.value(row, "column-gap")) == ("66px", "4px")
+    assert (english.value(screen, "min-width"), english.value(cell("en")[:-1], "column-gap")) == (None, None)
 
 
 def test_overseers_error_line_reads_at_4_5_to_1_in_every_colour() -> None:

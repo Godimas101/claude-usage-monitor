@@ -794,13 +794,15 @@ html .nm-screen.is-stale #guard-live:has(.nm-chip.is-crit) .nm-kv-grid > .nm-kv:
   .nm-compare { border-left: 0; padding-left: 0; }
 }
 /* #158: under 1001 px the side panel's health box is hidden, so the bar is the only place the data age can be read. In
-   English Federation's and Republic's bars hold it in every window, the guard armed or holding too (Federation's also outside
+   English Federation's and Republic's bars hold it from 704 px, the guard armed or holding too (Federation's also outside
    English, below). Empire's and Dominion's have no room for it here, nor Republic's outside English with the guard: there the
    side panel's UPDATED row stands at the right end of the tabs' last row, or on a row of its own where the tabs fill that one
    (Chris's option 2; the bar stays as it is). The tabs join the nav's own row (contents); each variant draws the row in its
-   own section and keeps its box as wide as the widest age, so an age that grows never moves the page under it. A page under
-   704 px is the smallest window on a display at 125 or 150 %, as short as 294 px: there the row is a few px flatter, so on a
-   row of its own it leaves a control reached with Tab its room above a long status line (the pin step) */
+   own section and keeps its box as wide as the widest age in the app's four languages, so an age that grows never moves the
+   page under it (es-AR's and es-CO's longest ages widen it by up to 12 px). A page under 704 px (Windows' larger text size makes
+   one, as short as 294 px) has no room in any variant's bar, REFRESH would leave the window: the row stands at the tabs in all
+   four, a few px flatter, so on a row of its own it leaves a control reached with Tab its room above a long status line (the
+   pin step) */
 @media (max-width: 1000px) {
   .nm-health { align-self: center; justify-content: flex-end; }
   .nm-health > :not(:nth-child(3)) { display: none; }
@@ -812,6 +814,11 @@ html .nm-screen.is-stale #guard-live:has(.nm-chip.is-crit) .nm-kv-grid > .nm-kv:
   :root:is([data-variant="empire"], [data-variant="dominion"]) .nm-nav { align-items: stretch; }
   :root:is([data-variant="empire"], [data-variant="dominion"]) .nm-menu { display: contents; }
   :root:is([data-variant="empire"], [data-variant="dominion"]) .nm-health { display: flex; }
+}
+@media (max-width: 703px) {
+  :root:is([data-variant="federation"], [data-variant="republic"]) #data-age { display: none; }
+  :root:is([data-variant="federation"], [data-variant="republic"]) .nm-menu { display: contents; }
+  :root:is([data-variant="federation"], [data-variant="republic"]) .nm-health { display: flex; }
 }
 @media (max-width: 720px) {
   .nm-main { padding: 12px 14px 12px; }
@@ -1394,6 +1401,12 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root[data-variant="federation"] .nm-main { padding: 8px 8px 10px 36px; }
   :root[data-variant="federation"] .nm-main { --pin-b: 10px; }
   :root[data-variant="federation"] .nm-grid { grid-template-rows: none; }
+}
+/* #158: the UPDATED row, one line tall, its panel's coloured end beside its words */
+@media (max-width: 703px) {
+  :root[data-variant="federation"] .nm-nav { align-items: stretch; }
+  :root[data-variant="federation"] .nm-health { min-width: 176px; margin: 0 0 0 auto; padding: 0; border: 0; }
+  :root[data-variant="federation"] .nm-health > .nm-kv { padding-left: 10px; border-left: 8px solid var(--sb-border); }
 }
 
 /* History's odometer: each digit on an unlit block, in the text tone; the facts' figures in it too */
@@ -2827,7 +2840,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root[data-variant="republic"] .nm-brand::after { display: none; }
 }
 @media (max-width: 703px) {
-  :root[data-variant="republic"] .nm-health { margin: -3px 0 -3px auto; }
+  :root[data-variant="republic"] .nm-nav { align-items: stretch; }
+  :root[data-variant="republic"] .nm-health { margin: -2px 0 -3px auto; }
   :root[data-variant="republic"] .nm-health > .nm-kv,
   :root[data-variant="republic"] .nm-health > .nm-kv b { line-height: 18px; }
 }
@@ -3641,9 +3655,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    writes it first, so its 4 px come after it */
 :root:not(:lang(en)) :is([data-variant="federation"] :is([data-limit] .nm-big, .nm-kpi > .nm-big.m) > small) { margin-left: 0; }
 :root:lang(tr) :is([data-variant="federation"] :is([data-limit] .nm-big, .nm-kpi > .nm-big.m) > small) { margin: 0 4px 0 0; }
-/* #158: under 1001 px, where the side panel's health box is hidden, the data age keeps its place in the bar: Federation's bar
-   (its name on a row of its own) holds it in every language */
-@media (max-width: 1000px) {
+/* #158: from 704 to 1000 px, where the side panel's health box is hidden, the data age keeps its place in the bar: Federation's
+   bar (its name on a row of its own) holds it in every language */
+@media (min-width: 704px) and (max-width: 1000px) {
   :root:not(:lang(en)) :is([data-variant="federation"] #data-age) { display: block; }
 }
 /* and where the row is tightest its coloured blocks give way first (#152's first step): orange, peach and rose may shrink to

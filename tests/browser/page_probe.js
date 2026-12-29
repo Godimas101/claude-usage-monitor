@@ -105,7 +105,9 @@
 //           usage guard, every link word again with the guard armed (headerGuards: the probe answers the state so); in
 //           Dominion, whose name's wings give way to them then (Chris's call 3, A), the words take one line, two only in the
 //           test language. #154: in Empire again with the guard holding (HOLD 2H 14M), its age keeping its place beside the
-//           plate from 801 px; what that pass found below 801 px that was there before it is HEADER_KNOWN (notes).
+//           plate from 801 px, before Refresh (chosen, option B); what that pass found at 704 px that was there before it is
+//           HEADER_KNOWN (notes). In a page under 704 px (NARROW_WIDTHS: Windows' larger text size makes one) only the age is
+//           held: readable, and in Nostromo, Gates and Starbase's looks at the end of the tabs, where it takes no room from Refresh.
 //   tabs    #155: every page of the sidebar opened in turn in each language and look, so that its own tab is the open one, at
 //           each size: the page's tab is the open one (a.on), and no tab's words, nor what its look draws beside them (its words'
 //           element, where Dominion's open tab holds its wings), reach past the tab's content box (navTabs(), TAB_TOLERANCE).
@@ -3324,8 +3326,9 @@ function judgeNavAge(at, a) {
     fail(`${at}: the data age ${a.shares ? 'shares the tabs\' last row' : 'has a row of its own'}, which has ${a.room} px for its ${a.w}`);
   }
 }
-// An age that grows (48 s, 48 min, 47 h) moves nothing: each look's box is as wide as the widest age of the languages the app
-// ships, so the row does not come and go under the page. (The test language's longer label may take more.)
+// An age that grows (48 s, 48 min, 47 h) moves nothing: each look's box is as wide as the widest age in the app's four
+// languages, so the row does not come and go under the page. (The test language's longer label may take more, and so may es-AR's
+// and es-CO's longest ages, by up to 14 px: a region's own units are not run here.)
 const NAV_AGES = [48e3, 48 * 60e3, 47 * 3600e3];
 async function navAgeGrows(page, at) {
   const was = await page.evaluate(CHECKS.navAge);
@@ -3342,6 +3345,10 @@ async function navAgeGrows(page, at) {
   await page.clock.setFixedTime(new Date(MOMENT));
 }
 const HEADER_WIDTHS = [704, 744, 784, 801, 820, 840, 860, 880, 900, 920, 940, 960, 980, 1000, 1020, 1044, 1064, 1084, 1104, 1124, 1144, 1164, 1184];
+// A 720 px window's page with Windows' text size at 125 and 150 % (the web view adds it to the display's scale; the window's
+// smallest size follows the display's scale alone). What else has no room in a bar there was so before #158 and is not judged.
+const NARROW_WIDTHS = [563, 469];
+const NARROW_AT_TABS = ['nostromo', 'gates-dark', 'gates-light'].concat(STARBASE_LOOKS);
 const LINK_STATES = ['live', 'loading', 'stale', 'offline', 'rate_limited', 'no_credentials', 'paused', 'lost'];
 const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', paused: 'Paused', loading: 'Loading usage',
   stale: 'The sign-in has expired. Claude Code renews it when you use it.' };
@@ -3354,20 +3361,22 @@ const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', p
 // with their longer words, below 801 px: a question for Chris, not run here.)
 const headerGuards = (look) => (look === 'starbase-empire' ? ['off', 'armed', 'holding'] : STARBASE_LOOKS.includes(look) ? ['off', 'armed'] : ['off']);
 const HOLD_FOR = (2 * 60 + 14) * 60000;
-// #154: what the holding pass found in Empire that was so before it (at c385b33), below 801 px, where the age is not in its bar
-// and #158 leaves the bar as it is (the age stands at the end of the tabs): a question for Chris. A judgment (what: cut,
-// lines) in a language, link word (codes; a doubled word's pass is its own: long) and window below the width passes as a note
-// (headerKnown), and must be seen, or the step fails (judgeHeaderKnown)
+// #154: what the holding pass found in Empire that was so before it (at c385b33), at 704 px, where the age is not in its bar
+// and #158 leaves the bar as it is (the age stands at the end of the tabs): a question for Chris. A judgment (what: cut, of
+// the one element at by px at most; lines, at most by of them, past the bar) in a language, link word (codes; a doubled
+// word's pass is its own: long) and window below the width passes as a note (headerKnown), and must be seen, or the step fails
+// (judgeHeaderKnown)
 const HEADER_KNOWN = [
-  { looks: ['starbase-empire'], langs: ['en'], guard: 'holding', codes: ['no_credentials'], below: 801, what: 'cut',
+  { looks: ['starbase-empire'], langs: ['en'], guard: 'holding', codes: ['no_credentials'], below: 705, what: 'cut', at: '.nm-brand', by: 11,
     why: "Empire's name is cut by up to 11 px: NO ACCESS, the hold's plate and Refresh leave it 356 px of its 367 at 704 px" },
-  { looks: ['starbase-empire'], langs: ['pseudo'], guard: 'holding', codes: ['offline', 'no_credentials', 'lost'], below: 801, what: 'lines',
-    why: "the test language's link words take three lines beside the hold's plate at 704 px" },
-  { looks: ['starbase-empire'], langs: ['pseudo', 'fr'], guard: 'holding', codes: ['long'], below: 801, what: 'lines',
-    why: "the doubled link words take three or four lines beside the hold's plate at 704 px" },
+  { looks: ['starbase-empire'], langs: ['pseudo'], guard: 'holding', codes: ['offline', 'no_credentials', 'lost'], below: 705, what: 'lines', by: 3,
+    why: "the test language's link words take three lines, past the bar, beside the hold's plate at 704 px" },
+  { looks: ['starbase-empire'], langs: ['pseudo', 'fr'], guard: 'holding', codes: ['long'], below: 705, what: 'lines', by: 4,
+    why: "the doubled link words take three or four lines, past the bar, beside the hold's plate at 704 px" },
 ];
-const headerKnown = (look, lang, guard, code, width, what) => HEADER_KNOWN.find((k) => k.looks.includes(look) && k.langs.includes(lang) &&
-  k.guard === guard && k.codes.includes(code) && width < k.below && k.what === what);
+const headerKnown = (look, lang, guard, code, width, what, found) => HEADER_KNOWN.find((k) => k.looks.includes(look) && k.langs.includes(lang) &&
+  k.guard === guard && k.codes.includes(code) && width < k.below && k.what === what && (what === 'lines' ? found <= k.by :
+    found.every((c) => { const m = /^(.+) (\d+)>(\d+)$/.exec(c); return !!m && m[1] === k.at && m[2] - m[3] <= k.by; })));
 
 /* #154: each HEADER_KNOWN entry the run could see (its look and one of its languages run) was seen; one no longer seen goes */
 function judgeHeaderKnown() {
@@ -3379,9 +3388,10 @@ function judgeHeaderKnown() {
 
 /* One reading of the header's row (page_checks.js's header()): the bar inside the window, Refresh inside it, nothing cut in
  * the bar, the brand's words clear of the right-hand group and the link's words on at most lines lines inside the bar. Each
- * problem has a name (sw, refresh, cut, overlap, lines) for known(what, why), which is true for one HEADER_KNOWN holds (#154). */
+ * problem has a name (sw, refresh, cut, overlap, lines) for known(what, why, found), which is true for one HEADER_KNOWN holds
+ * (#154; found: the cuts, or the number of lines). */
 function judgeHeaderRow(at, h, lines = 2, known = () => false) {
-  const problem = (what, why) => { if (!known(what, why)) { fail(`${at}: ${why}`); } };
+  const problem = (what, why, found) => { if (!known(what, why, found)) { fail(`${at}: ${why}`); } };
   // #150: Overseer's drawn metal (OVERSEER_DRAWN), as the widths step judges it since #145. The bar runs past the window
   // by its metal alone when every one of its elements' boxes and words stays inside it (parts) and it runs past by no
   // more than the furthest metal drawn by it or in it reaches (metal: the mud on its ledge, drawn out to the window's edges);
@@ -3396,7 +3406,7 @@ function judgeHeaderRow(at, h, lines = 2, known = () => false) {
     }
   }
   if (h.refresh !== null && h.refresh > h.vw + 0.5) { problem('refresh', `Refresh ends at ${h.refresh}, past the window's ${h.vw} ("${h.link}")`); }
-  if (h.cut.length) { problem('cut', `cut in the bar: ${h.cut.join(', ')}`); }
+  if (h.cut.length) { problem('cut', `cut in the bar: ${h.cut.join(', ')}`, h.cut); }
   for (const item of h.drawn || []) {
     // its words and its parts' boxes held together (a gauge has no words, only its dial), as the widths step holds words
     const inside = [item.words, item.parts].filter((v) => v !== null && v !== undefined);
@@ -3409,7 +3419,7 @@ function judgeHeaderRow(at, h, lines = 2, known = () => false) {
       `and its parts ${item.parts} px past its box)`);
   }
   if (h.overlap !== null && h.overlap > 0.5) { problem('overlap', `the brand's words run ${h.overlap} px into the bar's right-hand group`); }
-  if (h.lines > lines || !h.inBar) { problem('lines', `the link's words take ${h.lines} lines${h.inBar ? '' : ', past the bar'} ("${h.link}")`); }
+  if (h.lines > lines || !h.inBar) { problem('lines', `the link's words take ${h.lines} lines${h.inBar ? '' : ', past the bar'} ("${h.link}")`, h.lines); }
 }
 
 async function headerLook(browser, server, lang, look) {
@@ -3455,8 +3465,8 @@ async function headerView(browser, server, lang, look, guard, code) {
     // give way to them, on one, two only for the test language's longest words (the doubled words below keep two)
     const most = armed && look === 'starbase-dominion' && lang !== 'pseudo' ? 1 : 2;
     // #154: what HEADER_KNOWN names for this view passes as a note
-    const judgeHeader = (at, h, lines = 2, width = 0, word = code) => judgeHeaderRow(at, h, lines, (what, why) => {
-      const known = headerKnown(look, lang, guard, word, width, what);
+    const judgeHeader = (at, h, lines = 2, width = 0, word = code) => judgeHeaderRow(at, h, lines, (what, why, found) => {
+      const known = (what === 'cut' || what === 'lines') && headerKnown(look, lang, guard, word, width, what, found);
       if (known) { (result.headerKnown = result.headerKnown || []).push({ at, why, known: HEADER_KNOWN.indexOf(known) }); }
       return !!known;
     });
@@ -3469,12 +3479,32 @@ async function headerView(browser, server, lang, look, guard, code) {
       judgeHeader(at, h, most, width);
       // the data age readable somewhere: in the header, or in the health box's UPDATED row
       if (!h.ageShown && !h.healthShown) { fail(`${at}: the data age is in neither the header nor the health box`); }
+      // #154, option B: beside the guard's plate Empire's age keeps the place it has with no guard, before Refresh
+      if (look === 'starbase-empire' && guarded && h.ageShown && width <= 1000) {
+        const [mark, age, refresh] = await page.evaluate(() => ['guard-mark', 'data-age', 'refresh'].map((id) => {
+          const b = document.getElementById(id).getBoundingClientRect();
+          return b.width ? [b.left, b.right] : null;
+        }));
+        if (mark && !(mark[1] <= age[0] + 0.5 && age[1] <= refresh[0] + 0.5)) {
+          fail(`${at}: the data age (${age.map(Math.round).join(' to ')} px) is not between the guard's plate (${mark.map(Math.round).join(' to ')}) and Refresh (from ${Math.round(refresh[0])})`);
+        }
+      }
       const beside = await page.evaluate(CHECKS.navAge);
       if (beside) {
         judgeNavAge(at, beside);
         result.navAges[`${lang}/${look}`] = (result.navAges[`${lang}/${look}`] || 0) + 1;
         if (code === 'live' && guard === 'off' && lang !== 'pseudo' && (width === 704 || width === 1000)) { await navAgeGrows(page, at); }
       }
+    }
+    for (const width of NARROW_WIDTHS) {
+      await page.setViewportSize({ width, height: 601 });
+      await page.waitForTimeout(120);
+      const h = await page.evaluate(CHECKS.header, HEADER_LISTS);
+      const beside = await page.evaluate(CHECKS.navAge);
+      seen.push([width, h.sw, h.refresh, h.ageShown, h.healthShown]);
+      if (!h.ageShown && !h.healthShown) { fail(`${where}/${width}: the data age is in neither the header nor the health box`); }
+      if (NARROW_AT_TABS.includes(look) && (h.ageShown || !beside)) { fail(`${where}/${width}: the data age is not at the end of the tabs, so it takes Refresh's room in the bar`); }
+      if (beside) { judgeNavAge(`${where}/${width}`, beside); }
     }
     result.header[where] = seen;
     // outside English, the link's words far longer than any (the longest written twice): they wrap inside the bar, and the

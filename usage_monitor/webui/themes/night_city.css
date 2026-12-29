@@ -947,7 +947,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 @media (max-width: 800px) { :root:not(:lang(en)) #data-age { display: none; } }
 /* #158 (Chris's option 2): there the side panel is hidden too, so its UPDATED row stands at the right end of the tabs' last row,
    on the panel's own hairline; where the tabs fill that row it takes one of its own. The tabs join the nav's own row
-   (contents); the box keeps 158 px, the widest age of the shipped languages, so an age that grows never moves the page */
+   (contents); the box keeps 158 px, the widest age in the app's four languages, so an age that grows never moves the page
+   (es-AR's and es-CO's longest ages widen it by up to 12 px) */
 @media (max-width: 800px) {
   :root:not(:lang(en)) .nm-nav { align-items: stretch; gap: 4px; }
   :root:not(:lang(en)) .nm-menu { display: contents; }

@@ -1100,9 +1100,10 @@ function navStress() {
   return out;
 }
 
-/* #155: each shown nav tab, the open one (the page's own, a.on) marked: how far its words' element (its border box, which
- * holds what a look draws beside the words: Dominion's open tab's wings) and the words' own runs reach past the tab's content
- * box on the left and on the right (px; past it when more than 0), and on how many lines the words stand. The stand-in's tabs
+/* #155: each shown nav tab, the open one (the page's own, a.on) marked: how far its words' element (its border box, and past
+ * its right edge what it holds that has no room in it: Dominion's open tab's wings stand in it beside the words, and it is held
+ * to the tab, so wings that did not give way would run out of it, scrollWidth over clientWidth) and the words' own runs reach
+ * past the tab's content box on the left and on the right (px; past it when more than 0), and on how many lines the words stand. The stand-in's tabs
  * step opens each page's tab in every language and fails a tab word, or its wings, past its tab. */
 function navTabs() {
   var out = [];
@@ -1114,6 +1115,8 @@ function navTabs() {
     var left = b.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
     var right = b.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
     var s = span.getBoundingClientRect();
+    var spill = span.clientWidth ? span.scrollWidth - span.clientWidth : 0;     // two whole numbers: 1 px of it may be rounding
+    if (spill <= 1) { spill = 0; }
     var range = document.createRange();
     range.selectNodeContents(span);
     var wl = Infinity, wr = -Infinity, tops = [];
@@ -1124,7 +1127,7 @@ function navTabs() {
       if (!tops.some(function (t) { return Math.abs(t - q.top) < 2; })) { tops.push(q.top); }
     });
     out.push({ page: a.getAttribute("data-page"), on: a.classList.contains("on"), text: span.textContent,
-      box: [r1(left - s.left), r1(s.right - right)], words: tops.length ? [r1(left - wl), r1(wr - right)] : [0, 0], lines: tops.length });
+      box: [r1(left - s.left), r1(s.right + spill - right)], words: tops.length ? [r1(left - wl), r1(wr - right)] : [0, 0], lines: tops.length });
   });
   return out;
 }

@@ -985,7 +985,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
     112 px in `nostromo`.
   - The header's link words: the data age gives way first (Nostromo's below 1101 px and then its brand mark below 901 px,
     Night City's below 801 px; a pseudo-locale bar with its longest link word needs 1048 px, and 860 px without the data
-    age; under 801 px every language hides Nostromo's data age and brand mark), then the words wrap to a second line
+    age; under 801 px every language hides Nostromo's brand mark, and under 704 px its data age: #158, below), then the
+    words wrap to a second line
     (`.nm-uplink`; two lines fit each bar, Gates' pill grows). They are never cut.
   - Chips: a card's title row wraps, so a chip moves below its title; a chip's own word never wraps. Night City's chips and
     its framed pace verdict grow past their 14 px line, so an accented capital or a cedilla clears the 1 px frame.
@@ -1046,8 +1047,12 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   Dominion under 801 px, and Republic, Empire and Dominion under 1001 px outside English), the bar stays as it is and the
   health box's UPDATED row stands at the right end of the tabs' last row, drawn in the look's own style, or on a row of its
   own where the tabs fill that one (Chris's option 2, 2026-12-26). There `.nm-menu` is `display: contents`, so the tabs and
-  the box share the nav's own flex row, and the box is as wide as the widest age of the shipped languages, so an age that
-  grows never moves the page (`navAge()` and `judgeNavAge` in the header step). English keeps its own overflows, which
+  the box share the nav's own flex row, and the box is as wide as the widest age in the app's four languages, so an age that
+  grows never moves the page (`navAge()` and `judgeNavAge` in the header step; es-AR's and es-CO's longest ages widen the box
+  by up to 14 px). A page narrower than 704 px, the 720 px window's own, comes with Windows' larger text size, which the web
+  view adds to the display's scale (the window's smallest size follows the display's scale alone), or in a browser: there no
+  bar of Nostromo or Starbase's looks has room for the age in any language, nor Gates' from 640 px down, and the row stands
+  at the tabs in all of them (the header step's `NARROW_WIDTHS`). English keeps its own overflows, which
   `tests/fixtures/page_overflow_english.json` names element by element, each with the owner's decision that keeps it
   (`owner`), as Chris made them on #98 (owner question 3 on 2026-11-26, then all of them looked at one by one on
   2026-11-27): Night City's page heading (its slanted cursor runs 3 px past the box; nothing is cut), "decided, kept (Chris
@@ -1556,8 +1561,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   an ellipsis cut by a third of a px is one item, its `by` under 1 px). The header step also fails where the
   data age is in neither the header nor the health box's UPDATED row (in Starbase's looks also with the guard armed, #140,
   and in Empire holding, #154), and where that row beside the tabs (#158) runs past its box, covers a tab, or moves the page
-  as the age grows; what the holding pass found in Empire below 801 px that was there before it is `HEADER_KNOWN`, a question
-  for Chris. Outside English it writes the link's words twice as long: they wrap to at
+  as the age grows; what the holding pass found in Empire at 704 px that was there before it is `HEADER_KNOWN`, a question
+  for Chris. Beside its guard's plate Empire's age must stand before Refresh (#154). Outside English it writes the link's words twice as long: they wrap to at
   most two lines inside the bar. In Overseer (#150) the header step reads the look's drawn metal as the widths step does
   (`OVERSEER_DRAWN`, with the header's own: the mud on the bar's ledge drawn out to the window's edges, 19 px past the
   bar, the bare header's marks, the gauges' collars): the bar passes running past its box when all its parts and words
@@ -2963,7 +2968,8 @@ default browser instead, and the exit code says so (below).
   sixth more than the default window gives it), so a maximised window's extra height stays page and the cards
   keep their height. Night City shows its navigation decoration only where it fits the column (the reticle from
   720 px of window height; the code matrix from 735 px with two rows, in full from 786 px). Nostromo drops the
-  caption after the title and the data age at 800 px and below, so REFRESH stays on screen. A sidebar taller than the
+  caption after the title at 800 px and below and the data age below 704 px (it then stands at the end of the tabs, #158),
+  so REFRESH stays on screen. A sidebar taller than the
   window scrolls up and down, never sideways: `night_city`'s tabs (186 px) narrow to 177 px while its 10 px scrollbar
   shows, so the hover jitter's 3 px step stays inside, their right padding then 10 px rather than 16 so English's
   longest words keep about 6 px, and its sidebar clips sideways (`overflow: hidden auto`, #124).

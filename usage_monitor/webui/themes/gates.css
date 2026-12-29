@@ -785,6 +785,15 @@ html[data-g-swatches] .nm-variants .nm-btn[aria-pressed="true"]::before { box-sh
   .nm-brand span, #data-age { display: none; }
   .nm-main { padding-left: 12px; padding-right: 12px; }
   .nm-hazard { margin: -16px -12px 1px; }
+  /* #158: here (Windows' larger text size makes a page this narrow) the bar has no room for the data age and the side panel is
+     hidden, so the panel's Updated row stands at the right end of the tabs' last row, or on a row of its own where they fill
+     that one. The tabs join the nav's own row (contents); the box keeps 172 px, the widest age in the app's four languages,
+     so an age that grows never moves the page */
+  .nm-nav { align-items: stretch; gap: 2px; }
+  .nm-menu { display: contents; }
+  .nm-health { display: flex; align-self: center; justify-content: flex-end; min-width: 172px; margin: 0 0 0 auto; padding: 0; border: 0; background: none; box-shadow: none; }
+  .nm-health > :not(:nth-child(3)) { display: none; }
+  .nm-health > .nm-kv { white-space: nowrap; }
 }
 
 /* Windows contrast themes: the system palette replaces ours, so bars, switches and marks are drawn in system colours */

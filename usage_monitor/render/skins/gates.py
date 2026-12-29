@@ -1602,7 +1602,7 @@ def _row(ink: Ink, pal: Palette, model: WidgetModel, row: Row, top: float, *, ex
 
 def _footer(ink: Ink, pal: Palette, model: WidgetModel, top: float) -> None:
     """The state line: a semibold lead in the status colour, then regular text, as _footer_plan fits a sign-in footer
-    (FOOTER_GIVE_WAY); each run is cut to the room left."""
+    (FOOTER_GIVE_WAY) and the guard's (HOLD_GIVE_WAY, #157: never cut); each run is cut to the room left."""
     fonts = ink.fonts
     x = float(LEFT)
     runs = _footer_plan(ink, model).runs

@@ -470,6 +470,17 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 @media (max-width: 800px) {
   .nm-brand em { display: none; }
 }
+/* A page under 704 px (Windows' larger text size makes one: the web view adds it to the display's scale): there the bar has no
+   room for the age in English either, REFRESH would leave the window. The panel's UPDATED row stands at the end of the tabs, as
+   it does outside English under 1001 px (below: the two blocks draw one row) */
+@media (max-width: 703px) {
+  #data-age { display: none; }
+  .nm-nav { align-items: stretch; }
+  .nm-menu { display: contents; }
+  .nm-health { display: flex; align-self: center; justify-content: flex-end; min-width: 208px; margin: 0 0 0 auto; padding: 0; border: 0; background: none; }
+  .nm-health > :not(:nth-child(3)) { display: none; }
+  .nm-health > .nm-kv { align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--edge); background: var(--crt-2); white-space: nowrap; }
+}
 /* mid-width windows: three across becomes two, and the wide pairs stack */
 @media (max-width: 1200px) {
   .nm-pgrid > .span-3, .nm-pgrid > .span-4 { grid-column: span 6; }
@@ -740,7 +751,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    wide): in a refusal, and since #102 in a note (the guard card's boxes show Python's setup lines) */
 /* the header's one row: the data age gives way first, below the width where longer words leave Refresh no room (#98's
    review: a pseudo-locale bar needs 1048 px with its longest link word), then the brand mark (a pseudo-locale bar with no
-   data age needs 860 px); under 800 px every language hides both already. Past that the link's words wrap (two lines fit
+   data age needs 860 px); under 801 px every language hides the mark already. Past that the link's words wrap (two lines fit
    the 36 px bar); they are never cut */
 @media (max-width: 1100px) {
   :root:not(:lang(en)) #data-age { display: none; }
@@ -752,7 +763,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* #158 (Chris's option 2): under 1001 px, where the bar has no room for the age and the side panel is hidden, the panel's
    UPDATED row stands at the right end of the tabs' last row, on a small screen of the panel's own; where the tabs fill that
    row it takes one of its own. The tabs join the nav's own row (contents), so the two share one line; the box keeps
-   208 px, the widest age of the shipped languages, so an age that grows never moves the row or the page under it */
+   208 px, the widest age in the app's four languages, so an age that grows never moves the row or the page under it (two
+   Spanish regions write a few longer ones, es-CO's "28 días": there the box grows by up to 14 px) */
 @media (max-width: 1000px) {
   :root:not(:lang(en)) .nm-nav { align-items: stretch; }
   :root:not(:lang(en)) .nm-menu { display: contents; }
