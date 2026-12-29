@@ -11,6 +11,7 @@ What they hold the skins to:
 * a stale frame is drawn flat: the header carries the guard and no row is marked;
 * a mark never runs into what it sits beside, at any scale, in any status, and gives way in the order the code says;
 * the colours come from the variant's tokens, and the marks do not blink.
+* no theme cuts a hold's words, in any language, and the hover card says when it resumes and the time left whole (#157).
 
 Pixel checks look at where things are; text is checked through the runs the skin draws (positions and widths), so
 they hold with whatever font the machine has.
@@ -19,8 +20,9 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import re
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import lru_cache
 from typing import Any
 
@@ -28,11 +30,13 @@ import pytest
 from PIL import Image, ImageChops
 
 import starbase_looks
+import widget_words
+from usage_monitor import formats
 from usage_monitor.agent import guard
 from usage_monitor.data.models import ApiStatus, Limit
 from usage_monitor.i18n import ENGLISH
 from usage_monitor.render import dump, engine
-from usage_monitor.render.model import WidgetModel, build_model
+from usage_monitor.render.model import WidgetModel, build_model, format_countdown
 from usage_monitor.render.skins import SKIN_CLASSES, RenderOptions, gates, get_skin, night_city, nostromo
 from usage_monitor.render.skins.starbase import common as starbase_common
 
@@ -993,6 +997,76 @@ def test_the_guard_marks_do_not_blink_the_alive_mark_does_what_it_did(theme_id, 
 
 def replace_blink(model: WidgetModel, on: bool) -> WidgetModel:
     return dataclasses.replace(model, blink_on=on)
+
+
+# ── No theme cuts a hold's words, and the hover card says them all (#157) ─────
+
+HOLD_COUNTDOWNS = (23 * 3600 + 59 * 60, 6 * 86400 + 23 * 3600)          # the widest of each shape: "23h 59m", "6d 23h"
+
+
+def bare(text: str) -> str:
+    """``text`` as every theme draws it: without its spaces and joiners, and with one case (Turkish's two i's too)."""
+    return re.sub(r"[\s\u00a0\u202f\u2060]+", "", text).casefold().replace("i\u0307", "i").replace("\u0131", "i")
+
+
+def widest_holds(language: str) -> list[WidgetModel]:
+    """The hold at the widest resume clocks and countdowns ``language`` writes: of its clocks on any day, in each format tag, on a
+    12-hour and a 24-hour clock, the three widest as Gates' footer sets them, and the narrowest."""
+    ink = gates.Ink(gates.CARD_W, gates.CARD_H, 1.0, gates._fonts(theme_of("gates")))
+    face = ink.face(ink.fonts.body, gates.SIZE_FOOT, 400)
+    clocks: dict[str, Any] = {}
+    for locale in widget_words.sweep_locales(language):
+        for at in (datetime(2026, 7, 13 + day, hour, minute) for day in range(7) for hour, minute in ((16, 12), (12, 59), (10, 0))):
+            for clock in (formats.clock(at, locale), formats.day_clock(at, locale)):
+                clocks.setdefault(clock, locale)
+    by_width = sorted(clocks, key=lambda clock: (-ink.advance(clock, face), clock))
+    models = [(clock, dump.sample_model("guard_hold_session", locale=clocks[clock])) for clock in (*by_width[:3], by_width[-1])]
+    return [replace(model, guard=replace(model.guard, resume_clock=clock, resume_seconds=seconds))
+            for clock, model in models for seconds in HOLD_COUNTDOWNS]
+
+
+@pytest.mark.parametrize("language", ("en", "fr", "es", "tr"))
+@pytest.mark.parametrize("theme_id", THEME_IDS)
+def test_no_theme_cuts_a_holds_words_and_the_hover_card_says_them_all(theme_id, language, monkeypatch):
+    """#157: Gates' guard footer cut its resume time, in English too. At the widest clock and countdown each language writes, no
+    theme cuts a word on the widget, the strip or the hover card that it draws whole with the guard off; and since a crowded
+    widget may leave the time left out (#152's rule: only what can be read one hover away), the hover card says the resume
+    time and the time left whole, every time."""
+    cut: set[tuple[str, str]] = set()
+    drawn: list[str] = []
+
+    def hears(owner: Any, name: str) -> None:
+        real = getattr(owner, name)
+
+        def fitted(first: Any, text: str, *rest: Any, **kwargs: Any) -> str:
+            out = real(first, text, *rest, **kwargs)
+            if out != text:
+                cut.add((text, out))
+            return out
+        monkeypatch.setattr(owner, name, fitted)
+    for owner, name in ((gates, "_fit"), (nostromo, "_cut"), (night_city, "_cut"), (starbase_common.Board, "cut")):
+        hears(owner, name)
+    real_layer, real_queue, real_board = engine.Canvas.text_layer, gates.Ink._draw_text, starbase_common.Board.text
+    monkeypatch.setattr(engine.Canvas, "text_layer", lambda self, text, *a, **k: (drawn.append(str(text)), real_layer(self, text, *a, **k))[1])
+    monkeypatch.setattr(gates.Ink, "_draw_text", lambda self, out: (drawn.extend(str(run[0]) for run in self._texts), real_queue(self, out))[1])
+    monkeypatch.setattr(starbase_common.Board, "text", lambda self, text, *a, **k: (drawn.append(str(text)), real_board(self, text, *a, **k))[1])
+
+    def words(variant: Any, model: WidgetModel, surface: str) -> tuple[set[tuple[str, str]], str]:
+        cut.clear()
+        drawn.clear()
+        draw(theme_id, variant, model, 1.0, surface)
+        return set(cut), bare("".join(drawn))
+
+    variants = variants_of(theme_id) if theme_id == "starbase" else variants_of(theme_id)[:1]
+    for variant in variants:
+        for model in widest_holds(language):
+            for surface in ("floating", "taskbar", "tooltip"):
+                where = (variant.id, surface, model.locale.format, model.guard.resume_clock, model.guard.resume_seconds)
+                got, said = words(variant, model, surface)
+                assert not got - words(variant, replace(model, guard=None), surface)[0], (where, got)
+                if surface == "tooltip":
+                    assert bare(model.guard.resume_clock) in said, (where, said)
+                    assert bare(format_countdown(model.guard.resume_seconds, model.locale)) in said, (where, said)
 
 
 # ── The pointer response still works on a frame that carries the guard ────────
