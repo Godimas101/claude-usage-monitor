@@ -1,5 +1,5 @@
 {
- "note": "The photo sets build_parts.py cuts the wear from. All are CC0: no credit is needed. Put each file at <folder>/<file>. They are the 2K JPG downloads, unaltered, renamed <id>_<Map>.jpg.",
+ "note": "The photo sets build_parts.py cuts the wear from. All are CC0: no credit is needed. Put each file at <folder>/<file>. Four sets are the 2K JPG downloads. The other six (Metal021, Metal005, SurfaceImperfections016, Leaking001, Rust001 and Rust005) are ambientCG's web preview copies, which its licence covers too. Every file is unaltered, only renamed <id>_<Map>.jpg.",
  "sets": [
   {
    "id": "PaintedMetal004",
