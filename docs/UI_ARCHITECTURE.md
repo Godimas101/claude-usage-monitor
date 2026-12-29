@@ -1561,8 +1561,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   an ellipsis cut by a third of a px is one item, its `by` under 1 px). The header step also fails where the
   data age is in neither the header nor the health box's UPDATED row (in Starbase's looks also with the guard armed, #140,
   and in Empire holding, #154), and where that row beside the tabs (#158) runs past its box, covers a tab, or moves the page
-  as the age grows; what the holding pass found in Empire at 704 px that was there before it is `HEADER_KNOWN`, a question
-  for Chris. Beside its guard's plate Empire's age must stand before Refresh (#154). Outside English it writes the link's words twice as long: they wrap to at
+  as the age grows; what the holding pass found in Empire at 704 px that was there before it, the test language's and the doubled
+  link words on three or four lines, is `HEADER_KNOWN`. Beside its guard's plate Empire's age must stand before Refresh (#154). Outside English it writes the link's words twice as long: they wrap to at
   most two lines inside the bar. In Overseer (#150) the header step reads the look's drawn metal as the widths step does
   (`OVERSEER_DRAWN`, with the header's own: the mud on the bar's ledge drawn out to the window's edges, 19 px past the
   bar, the bare header's marks, the gauges' collars): the bar passes running past its box when all its parts and words
@@ -2770,7 +2770,8 @@ default browser instead, and the exit code says so (below).
   last part, and nothing in a card sets a z-index outside the card's own stacking context (`night_city`'s corner marks sit
   in the card's, which its `clip-path` makes), measured in every look; no pointer state raises anything. While it shows,
   `app.js` keeps the bar's height on `#main` (`--pin-h`, from a ResizeObserver on the line's border box), which each look's
-  `scroll-padding-bottom` reads with 8 px more, so a control Tab or `focus()` reaches stays above the bar however many lines
+  `scroll-padding-bottom` reads with 8 px more (in Starbase's looks with none in a page under 704 px, #161: there the 8 px
+  pushed a control that just fits out at the top), so a control Tab or `focus()` reaches stays above the bar however many lines
   the line takes; PageDown and Space page by that much less. Each time a line is written, `app.js` also sets `--pin-h` at
   once and, if the bar covers the control in use (the focused one in `#main`, else the one the change or press came from; a
   switch by its whole switch), scrolls it just above the bar (`keepStatusOffControl`: `scrollIntoView`, nearest, instant):

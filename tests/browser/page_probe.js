@@ -3362,21 +3362,18 @@ const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', p
 const headerGuards = (look) => (look === 'starbase-empire' ? ['off', 'armed', 'holding'] : STARBASE_LOOKS.includes(look) ? ['off', 'armed'] : ['off']);
 const HOLD_FOR = (2 * 60 + 14) * 60000;
 // #154: what the holding pass found in Empire that was so before it (at c385b33), at 704 px, where the age is not in its bar
-// and #158 leaves the bar as it is (the age stands at the end of the tabs): a question for Chris. A judgment (what: cut, of
-// the one element at by px at most; lines, at most by of them, past the bar) in a language, link word (codes; a doubled
-// word's pass is its own: long) and window below the width passes as a note (headerKnown), and must be seen, or the step fails
-// (judgeHeaderKnown)
+// and #158 leaves the bar as it is (the age stands at the end of the tabs): the stress test's words alone, #159's kind (English's
+// own entry, its name cut by 11 px beside NO ACCESS, went with the closer letters Chris chose on 2026-12-29). A judgment (what:
+// lines, at most by of them, past the bar) in a language, link word (codes; a doubled word's pass is its own: long) and window
+// below the width passes as a note (headerKnown), and must be seen, or the step fails (judgeHeaderKnown)
 const HEADER_KNOWN = [
-  { looks: ['starbase-empire'], langs: ['en'], guard: 'holding', codes: ['no_credentials'], below: 705, what: 'cut', at: '.nm-brand', by: 11,
-    why: "Empire's name is cut by up to 11 px: NO ACCESS, the hold's plate and Refresh leave it 356 px of its 367 at 704 px" },
   { looks: ['starbase-empire'], langs: ['pseudo'], guard: 'holding', codes: ['offline', 'no_credentials', 'lost'], below: 705, what: 'lines', by: 3,
     why: "the test language's link words take three lines, past the bar, beside the hold's plate at 704 px" },
   { looks: ['starbase-empire'], langs: ['pseudo', 'fr'], guard: 'holding', codes: ['long'], below: 705, what: 'lines', by: 4,
     why: "the doubled link words take three or four lines, past the bar, beside the hold's plate at 704 px" },
 ];
 const headerKnown = (look, lang, guard, code, width, what, found) => HEADER_KNOWN.find((k) => k.looks.includes(look) && k.langs.includes(lang) &&
-  k.guard === guard && k.codes.includes(code) && width < k.below && k.what === what && (what === 'lines' ? found <= k.by :
-    found.every((c) => { const m = /^(.+) (\d+)>(\d+)$/.exec(c); return !!m && m[1] === k.at && m[2] - m[3] <= k.by; })));
+  k.guard === guard && k.codes.includes(code) && width < k.below && k.what === what && found <= k.by);
 
 /* #154: each HEADER_KNOWN entry the run could see (its look and one of its languages run) was seen; one no longer seen goes */
 function judgeHeaderKnown() {
@@ -3389,7 +3386,7 @@ function judgeHeaderKnown() {
 /* One reading of the header's row (page_checks.js's header()): the bar inside the window, Refresh inside it, nothing cut in
  * the bar, the brand's words clear of the right-hand group and the link's words on at most lines lines inside the bar. Each
  * problem has a name (sw, refresh, cut, overlap, lines) for known(what, why, found), which is true for one HEADER_KNOWN holds
- * (#154; found: the cuts, or the number of lines). */
+ * (#154; found: the number of lines). */
 function judgeHeaderRow(at, h, lines = 2, known = () => false) {
   const problem = (what, why, found) => { if (!known(what, why, found)) { fail(`${at}: ${why}`); } };
   // #150: Overseer's drawn metal (OVERSEER_DRAWN), as the widths step judges it since #145. The bar runs past the window
@@ -3406,7 +3403,7 @@ function judgeHeaderRow(at, h, lines = 2, known = () => false) {
     }
   }
   if (h.refresh !== null && h.refresh > h.vw + 0.5) { problem('refresh', `Refresh ends at ${h.refresh}, past the window's ${h.vw} ("${h.link}")`); }
-  if (h.cut.length) { problem('cut', `cut in the bar: ${h.cut.join(', ')}`, h.cut); }
+  if (h.cut.length) { problem('cut', `cut in the bar: ${h.cut.join(', ')}`); }
   for (const item of h.drawn || []) {
     // its words and its parts' boxes held together (a gauge has no words, only its dial), as the widths step holds words
     const inside = [item.words, item.parts].filter((v) => v !== null && v !== undefined);
@@ -3466,7 +3463,7 @@ async function headerView(browser, server, lang, look, guard, code) {
     const most = armed && look === 'starbase-dominion' && lang !== 'pseudo' ? 1 : 2;
     // #154: what HEADER_KNOWN names for this view passes as a note
     const judgeHeader = (at, h, lines = 2, width = 0, word = code) => judgeHeaderRow(at, h, lines, (what, why, found) => {
-      const known = (what === 'cut' || what === 'lines') && headerKnown(look, lang, guard, word, width, what, found);
+      const known = what === 'lines' && headerKnown(look, lang, guard, word, width, what, found);
       if (known) { (result.headerKnown = result.headerKnown || []).push({ at, why, known: HEADER_KNOWN.indexOf(known) }); }
       return !!known;
     });
@@ -6024,7 +6021,7 @@ const result = { out: OUT, widths: {}, header: {}, tabs: {}, clip: {}, caps: {},
       `(${Object.entries(byLook).map(([look, n]) => `${look} ${n}`).join(', ')})`);
   }
   if (Object.keys(result.navAges).length) { console.log('data age beside the tabs (#158), views:', JSON.stringify(result.navAges)); }
-  if (result.headerKnown) { console.log('header, known since #154 (HEADER_KNOWN, a question for Chris):', result.headerKnown.length); }
+  if (result.headerKnown) { console.log('header, known since #154 (HEADER_KNOWN, words of the stress test):', result.headerKnown.length); }
   if (STEPS.includes('header') && PAGES.includes('overview')) { judgeHeaderKnown(); }                    // #154
   notes.forEach((n) => console.log('NOTE', n));
   result.seconds = Math.round((Date.now() - t0) / 1000);

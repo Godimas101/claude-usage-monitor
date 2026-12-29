@@ -8452,7 +8452,8 @@ def test_the_status_line_is_pinned_while_it_shows_in_every_theme(theme_id: str) 
     padding on --pin-b, #main's bottom padding; margin-top the negative of padding-top, so its words sit where they sat;
     flex: none, so it never shrinks under its words; an opaque band from a token with a hairline above; no z-index: it is
     #main's last part and paints over the cards, critic 9), and while it shows #main's scroll padding is the bar's height
-    (--pin-h, which app.js keeps) and a little, so Tab or focus() leaves a control above it (critic 2). No rule of a page sheet
+    (--pin-h, which app.js keeps) and a little, so Tab or focus() leaves a control above it (critic 2); in Starbase's pages
+    under 704 px, without the little (#161: it pushed a control that just fits out at the top). No rule of a page sheet
     that names the line moves it (animation, transition, a transform, opacity, @starting-style): it appears in place. app.js
     builds it as #main's last part, after the cards."""
     rules = pin_rules(theme_id)
@@ -8469,8 +8470,10 @@ def test_the_status_line_is_pinned_while_it_shows_in_every_theme(theme_id: str) 
     base = [r for r in rules if r.header == ".nm-main" and r.ancestors == () and "--pin-b" in r.body]
     assert len(base) == 1 and re.fullmatch(r"--pin-b: \d+px", base[0].body.strip().rstrip(";")), theme_id
     room = [r for r in rules if "#set-status" in r.header and r.header != "#set-status:not(:empty)"]
-    assert [(r.header, r.ancestors) for r in room] == [(".nm-main:has(> #set-status:not(:empty))", ())], theme_id
+    narrow = [(".nm-main:has(> #set-status:not(:empty))", ("@media (max-width: 703px)",))] if theme_id == "starbase" else []
+    assert [(r.header, r.ancestors) for r in room] == [(".nm-main:has(> #set-status:not(:empty))", ())] + narrow, theme_id
     assert re.fullmatch(r"scroll-padding-bottom: calc\(var\(--pin-h, 0px\) \+ \d+px\)", room[0].body.strip().rstrip(";")), theme_id
+    assert all(r.body.strip().rstrip(";") == "scroll-padding-bottom: var(--pin-h, 0px)" for r in room[1:]), theme_id
     for sheet in PIN_SHEETS:
         for rule in test_motion.css_rules(read(sheet)):
             if rule.header.startswith("@starting-style"):
@@ -8515,6 +8518,23 @@ def test_the_pin_reaches_mains_bottom_edge_in_every_window(theme_id: str) -> Non
         here = [i for i, r in enumerate(rules) if r.ancestors == block]
         first_pin = min(i for i in here if "--pin-b" in rules[i].body)
         assert any("padding" in rules[i].body for i in here if i < first_pin), (theme_id, block)
+
+
+def test_the_pin_is_mains_bottom_padding_in_each_of_starbases_looks() -> None:
+    """#161: Starbase's four looks set #main's padding and --pin-b in rules of their own, over the shared ones the test above
+    reads: as the page works them out, in every window, --pin-b is #main's bottom padding there too. Empire's was 6 px over a
+    padding of 4, so its status line ended 2 px past #main."""
+    for variant in ("federation", "empire", "republic", "dominion"):
+        for width in (469, 563, 704, 720, 760, 800, 1000, 1001, 1100, 1184, 1500):
+            for height in (294, 441, 601, 741, 900):
+                sheet = css_cascade.Sheet(THEME_CSS["starbase"], {}, width, height)
+                main = [css_node("html", lang="en", data_theme="starbase", data_variant=variant), css_node("body"),
+                        css_node("div#screen.nm-screen"), css_node("div.nm-content"), css_node("div.nm-app"), css_node("main#main.nm-main")]
+                parts = (sheet.value(main, "padding") or "").split()
+                assert parts, (variant, width, height)
+                foot = parts[2] if len(parts) > 2 else parts[0]
+                assert float((sheet.value(main, "--pin-b") or "").removesuffix("px")) == float(foot.removesuffix("px")), (
+                    variant, width, height, foot, sheet.value(main, "--pin-b"))
 
 
 # Settings' status line clears itself (#123, the owner's answer to Q1): tests/webui_checks.js's statusClear, a page of its own
