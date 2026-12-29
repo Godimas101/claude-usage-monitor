@@ -895,8 +895,9 @@ def shell(variant_id: str, page: str, main: str, *, status: str = "live", age: s
     dials = "".join(f'<div class="dg"><span class="lip os-gauge"><span class="scr t3 scr-dial">{gauge(value)}</span></span>'
                     f'<span class="pr dg-k os-print" style="{WEAR[f"g{k}"]}">{cap}</span></div>'
                     for k, (cap, value) in enumerate(zip(("5H", "7D", "FABLE 7D"), gauges)))
-    nav = ('<i class="ico"></i>' + "".join(f'<a class="{"on" if name == page else ""}"><b>{i:02d}</b><span>{escape(name)}</span></a>'
-                                          for i, name in enumerate(NAV, 1)) + '<i class="ico"></i>')
+    end = trefoil(14, "ico")                     # a mark of the row, not of a reading (Chris, 2026-12-23, #138)
+    nav = (end + "".join(f'<a class="{"on" if name == page else ""}"><b>{i:02d}</b><span>{escape(name)}</span></a>'
+                         for i, name in enumerate(NAV, 1)) + end)
     mark = thumb() if all_normal else ""          # beside the word, centred in the room it leaves on its screen (overseer.css)
     cells = [("LINK", f'<b class="live">{word}</b>{mark}'), ("UPDATED", f"<b>{age} AGO</b>"),
              ("SOURCES", "<b>4,210 OK</b>"), ("UNPRICED", "<b>0</b>")]

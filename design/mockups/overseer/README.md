@@ -32,7 +32,7 @@ words leave, with 6 px at each side; every
 text stands out 4.5:1 from what is
 behind its ink (3:1 from 24 px), with no slack under the floor, a faded one (not live) composited as the browser draws it, over the
 brightest pixel of its screen too; the palette's rules hold, and its `screen_hi` is the brightest pixel the screens draw; the trefoil
-marks critical alone; each row of the tray figure is, to the pixel, its sample's link at its sample's reading, and the tray's states
+marks critical alone, but for the one at each end of the dashboard's tab row; each row of the tray figure is, to the pixel, its sample's link at its sample's reading, and the tray's states
 differ at any reading (paused against live too, in each severity's colour), and so do the
 strip's stale, no link, rate limited and paused (the app's rule, at 1x and 2x); every lamp (the widget's, the hover card's, the
 strip's and the dashboard's) is lit in the colour of its reading's plate, or `ok` with no plate, as the browser paints them, and the

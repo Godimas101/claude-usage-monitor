@@ -812,7 +812,8 @@ follow since 2026-12-24 (14.8). What his answers did not settle is still his to 
 11. **`text_fx` and `transparent_bg`** (3.10): the guide proposed the lips and backings; `text_fx` off taking the texture away is new.
 12. **Names in the theme file** (13): the case's `ink` and `ink_dim` are `print` and `print_dim`, and the plate's ink is `plate_ink`. The frame's
     CSS reads `--ink` as the colour of its print, so a theme token called `ink` would print the labels dark. The case gains `inside`
-    #0a0908, the frame's hollow. The guide's codes (BOY, PIP, RKT, ROD, TSL) are left out: the app's sidebar takes the first three letters of each id.
+    #0a0908, the frame's hollow. The guide's codes (BOY, PIP, RKT, ROD, TSL) are left out: the app's colour keys show the
+    full names (BOY, PIP, ROCKET, HOT ROD, TESLA; #82).
 13. **The fonts** are in `fonts/` until ticket #76 brings them to the app.
 14. **The knob's lit tick is `ok`**, not `accent` (4): Rocket's accent is under 3:1 on the frame grey. The tick still takes the chosen key's colour.
 15. **Rocket's tones and two `screen_hi`** (13): Boy's and Rocket's brightest points measured again with the grain; Rocket's words and fills
@@ -940,12 +941,10 @@ The opening's three rounds of frames (#81, #84), as built:
 
 | # | The question | Answer | What changed |
 |---|---|---|---|
-| 1 | The small square at each end of the dashboard's tab row, which the name and IP check (#84) asked about with a picture of both: keep or drop | swap them for small radiation symbols | each end is the plate's trefoil, 14 px in `border`, where the square stood (#138; 3.6, 7, 12); `tests/test_webui.py` holds the two in every colour and under a contrast theme |
+| 1 | The small square at each end of the dashboard's tab row, which the name and IP check (#84) asked about with a picture of both: keep or drop | swap them for small radiation symbols | each end is the plate's trefoil, 14 px in `border`, where the square stood (#138; 3.6, 7, 12); `tests/test_webui.py` holds the two in every colour and under a contrast theme. These figures and the frame's `demo.html` draw them since 2026-12-29 (#83), and `check.py` finds the two on every Overview |
 
 ## 15. Left open
 
-- **The kit's figures** (`frame/dashboard/demo.css`, `.d-nav .ico`) still end the tab row in squares; the app draws the trefoils (#138,
-  14.9). `check.py` reads the figures, so it still finds the trefoil on the plates alone.
 - **For Chris to look at:** the thumb in the middle of its cell's empty room (7; 14.4, answer 1), and the header's LINK screen, which
   moved by the same rule though he named only the widget (14, item 21).
 - **Approved by Chris on 2026-12-18:** the pause icon that replaces the bolt while paused (11), every lamp in its reading's plate

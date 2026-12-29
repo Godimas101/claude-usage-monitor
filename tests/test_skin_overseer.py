@@ -340,7 +340,8 @@ def test_the_trefoil_means_critical_and_nothing_else(variant: str) -> None:
 def test_the_kits_figures_lay_no_trefoil_on_a_gauge_either() -> None:
     """#131 (Chris, 2026-12-24: the kit follows the app): the approved figures (design/mockups/overseer/kit.py) draw the trefoil
     on plates alone, as the skin does. The widget's PEAK gauge and the dashboard's three gauges carry none in any state or model
-    the kit's rules are asked on, and a critical plate keeps its own (a plate's mark is kit.trefoil(10, "tref"))."""
+    the kit's rules are asked on, and a critical plate keeps its own (a plate's mark is kit.trefoil(10, "tref")). The two at the
+    ends of the dashboard's tab row are the row's, not a reading's (#138): the first and the last thing in it, in every state."""
     kit = _kit()
     uses = lambda html: html.count('href="#ov-trefoil"')          # noqa: E731
     for name, shown in _swept(kit).items():
@@ -353,7 +354,9 @@ def test_the_kits_figures_lay_no_trefoil_on_a_gauge_either() -> None:
         gauges = re.findall(r'<svg class="gauge".*?</svg>', html)
         assert len(gauges) == 3 and not [gauge for gauge in gauges if "ov-trefoil" in gauge], kind
         critical = sum(card[-1] == "critical" for card in kit.samples.LIMIT_CARDS[kind])
-        assert uses(html) == html.count('<svg class="tref"') == critical, kind
+        nav = re.search(r'<nav class="d-nav">(.*?)</nav>', html)
+        assert nav and nav[1].startswith(kit.trefoil(14, "ico") + "<a ") and nav[1].endswith("</a>" + kit.trefoil(14, "ico")), kind
+        assert html.count('<svg class="tref"') == critical and uses(html) == critical + 2, kind
     assert sum(card[-1] == "critical" for card in kit.samples.LIMIT_CARDS["severity"]) == 1
 
 

@@ -96,7 +96,7 @@ html, body { height: 100%; background: #0a0908; }
 .d-lip > .scr-dash { border-radius: 14px; }
 .d-nav { display: flex; justify-content: space-between; align-items: stretch; margin: 0 -16px; padding: 0 16px;
   border-bottom: 1px solid var(--border); }
-.d-nav .ico { align-self: center; flex: none; width: 14px; height: 14px; border: 1px solid var(--border); }
+.d-nav .ico { display: block; align-self: center; flex: none; fill: var(--border); }
 .d-nav a { position: relative; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
   font: 600 12px/1 var(--txt); letter-spacing: .08em; color: var(--text); }
 .d-nav a b { font: 500 11px/1 var(--num); color: var(--text-dim); }

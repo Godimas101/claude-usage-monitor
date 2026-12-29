@@ -148,10 +148,12 @@ def paused_icons(vid: str, size: int, icons: dict) -> list[str]:
 def trefoils(vid: str) -> list[str]:
     """Where a figure shows the trefoil, something on it is critical; where nothing is, it shows none. It stands on a plate
     alone, never on a gauge's face (Chris, 2026-12-23, #131: the faint one came off; the kit follows the app, 2026-12-24). A
-    grey widget keeps an old critical row's word and its trefoil, in grey; a grey strip shows the link's word."""
+    grey widget keeps an old critical row's word and its trefoil, in grey; a grey strip shows the link's word. The one other
+    use is no reading's: one at each end of the dashboard's tab row, in every state (Chris, 2026-12-23, #138)."""
     bad = []
     uses = lambda html: html.count('href="#ov-trefoil"')            # noqa: E731
     off_plate = lambda html: uses(html) - html.count('<svg class="tref"')     # noqa: E731  (a plate's mark: trefoil(10, "tref"))
+    row_ends = lambda html: len(re.findall(r'<nav class="d-nav">(<svg class="ico" .*?</svg>)<a .*</a>\1</nav>', html))  # noqa: E731
     for name in samples.WIDGET_STATES:
         model = samples.model(name)
         want = any(kit.severity(model, row) == "critical" for row in model.rows)
@@ -174,9 +176,9 @@ def trefoils(vid: str) -> list[str]:
     for kind in ("normal", "severity", "stale"):
         html, cards = kit.overview(vid, kind), samples.LIMIT_CARDS[kind]
         want = sum(card[-1] == "critical" for card in cards)                                     # its card's plate
-        if uses(html) != want or off_plate(html):
+        if row_ends(html) != 1 or off_plate(html) != 2 or uses(html) != want + 2:
             bad.append(f"the overview {kind}: {uses(html)} trefoils, {off_plate(html)} off a plate, not {want} (one per critical "
-                       "card, none on a gauge)")
+                       "card, none on a gauge) and the tab row's two ends")
     return bad
 
 
