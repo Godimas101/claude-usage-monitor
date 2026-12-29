@@ -10797,6 +10797,45 @@ def test_overseers_lamp_is_at_half_while_the_guard_holds() -> None:
                 assert sheet.value(path, "opacity") is None and sheet.value(path, "opacity", "::before") is None, where
 
 
+AGE_LOOKS = [("nostromo", None), ("night_city", "blackwall"), ("night_city", "edgerun"), ("gates", None), ("starbase", "federation"),
+             ("starbase", "empire"), ("starbase", "republic"), ("starbase", "dominion"), ("overseer", "boy"), ("overseer", "pip")]
+
+
+def test_the_data_age_can_be_read_in_every_look_language_and_window() -> None:
+    """#158: every look hides the side panel's health box in a narrow window (up to 1000 px), and some hide the header's data age
+    there too, where the bar has no room for it: the age could be read nowhere. Now each look keeps it in the bar, or stands the
+    health box's UPDATED row at the end of the tabs (Chris's option 2): the tabs join the nav's own row (.nm-menu is contents),
+    the box keeps a width so a longer age never moves the page, and of its rows only UPDATED shows. Where it stands there the
+    bar's own age is hidden, so it is never said twice. (The guard's plates and the drawn boxes are the header step's,
+    tests/browser/page_probe.js.)"""
+    row = {"nostromo": [("fr", 1000)], "night_city": [("fr", 800)], "federation": [], "empire": [("en", 800), ("fr", 1000)],
+           "republic": [("fr", 1000)], "dominion": [("en", 800), ("fr", 1000)]}
+    for theme, variant in AGE_LOOKS:
+        beside = row.get(variant if theme == "starbase" else theme, [])
+        for lang in ("en", "fr", "es", "tr"):
+            upto = max([width for code, width in beside if code == lang or code == "fr" and lang != "en"], default=0)
+            for width in (704, 760, 800, 801, 900, 1000, 1001, 1100, 1101, 1200):
+                sheet = css_cascade.Sheet(THEME_CSS[theme], {}, width, 760, page_lang=lang)
+                root = [css_node("html", lang=lang, data_theme=theme, **({"data_variant": variant} if variant else {})), css_node("body"),
+                        css_node("div#screen.nm-screen"), css_node("div.nm-content")]
+                nav = root + [css_node("div.nm-app"), css_node("nav.nm-nav")]
+                box = nav + [css_node("div#health.nm-health")]
+                rows = [css_cascade.Node("div", "", (name,), index=i) for i, name in enumerate(("nm-kick", "nm-kv", "nm-kv", "nm-kv", "nm-kv"), 1)]
+                bar = sheet.value(root + [css_node("header.nm-bar"), css_node("div.nm-bar-r"), css_node("span#data-age")], "display") != "none"
+                panel = sheet.value(box, "display") != "none" and sheet.value(box + [rows[2]], "display") != "none"
+                where = (theme, variant, lang, width)
+                assert bar or panel, where
+                at_the_tabs = sheet.value(nav + [css_node("ol#menu.nm-menu")], "display") == "contents"
+                assert at_the_tabs == (width <= upto), where
+                if at_the_tabs:
+                    assert panel and not bar, where
+                    assert [sheet.value(box + [r], "display") == "none" for r in rows] == [True, True, False, True, True], where
+                    margin = "4px 0 4px auto" if variant == "empire" else "0 0 0 auto"      # Empire's tabs reach 4 px past their row
+                    assert (sheet.value(box, "margin"), sheet.value(box, "align-self"), sheet.value(box, "justify-content")) == (margin, "center", "flex-end"), where
+                    assert re.fullmatch(r"\d+px", sheet.value(box, "min-width") or ""), where
+                    assert sheet.value(box + [rows[2]], "white-space") == "nowrap" and sheet.value(nav, "align-items") == "stretch", where
+
+
 def test_overseers_old_cards_draw_their_charts_in_the_stale_grey() -> None:
     """#80 (review B5; DESIGN_NOTES 12): on a page whose readings are not live, the limit cards are grey, their charts too:
     the --chart-* colours the charts draw with are pointed at the grey again on those cards (a custom property is inherited

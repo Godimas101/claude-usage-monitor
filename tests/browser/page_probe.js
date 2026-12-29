@@ -97,9 +97,10 @@
 //           no_credentials, paused, and lost: the monitor stops answering), at every page width from 704 to 1184 px (most
 //           20 px apart): the bar's one row never runs past the window (its scroll width), Refresh's right edge stays inside
 //           it, nothing in the bar is cut, and the brand's words never run into the right-hand group (#98's review: outside
-//           English the data age gives way first). Where the header hides the data age and the sidebar's health box (its
-//           UPDATED row) is hidden too, the age cannot be read at all: AGE_GAPS names where that is so today (a gap found
-//           elsewhere fails). Outside English the link's words are then written twice as long as the longest: they wrap to at
+//           English the data age gives way first). The data age can be read at every width: in the header, or in the health
+//           box's UPDATED row. Where the header has no room for it and the side panel is hidden, that row stands at the end of
+//           the tabs (#158: judgeNavAge holds it to one line in its box at the nav's right end, clear of every tab, in the
+//           tabs' last row where it fits; and an age that grows moves nothing). Outside English the link's words are then written twice as long as the longest: they wrap to at
 //           most two lines inside the bar, and the bar still holds its row. #140: in Starbase's looks, whose header marks the
 //           usage guard, every link word again with the guard armed (headerGuards: the probe answers the state so); in
 //           Dominion, whose name's wings give way to them then (Chris's call 3, A), the words take one line, two only in the
@@ -2829,11 +2830,12 @@ const OVERVIEW_SHIFT_KNOWN = [
   { look: 'starbase-empire', lang: 'fr', size: '720x480', cards: ['burn'], h: [112, 112], top: [1895.9, 1904.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
   { look: 'starbase-empire', lang: 'pseudo', size: '1060x640', cards: ['cost', 'efficiency'], h: [320.4, 329.1], top: [409.8, 409.8], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
   { look: 'starbase-empire', lang: 'pseudo', size: '1060x640', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [142, 142], top: [742.1, 750.8], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
-  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['cost'], h: [523.6, 532.3], top: [827.3, 827.3], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
-  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['efficiency'], h: [239, 239], top: [1362.9, 1371.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
-  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['models'], h: [140, 140], top: [1613.9, 1622.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
-  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['surfaces'], h: [118, 118], top: [1765.9, 1774.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
-  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['burn'], h: [112, 112], top: [1895.9, 1904.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  // #158: the same moves in the test language, every card 29 px lower: its tabs fill their last row, so the data age has one of its own
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['cost'], h: [523.6, 532.3], top: [856.3, 856.3], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['efficiency'], h: [239, 239], top: [1391.9, 1400.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['models'], h: [140, 140], top: [1642.9, 1651.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['surfaces'], h: [118, 118], top: [1794.9, 1803.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
+  { look: 'starbase-empire', lang: 'pseudo', size: '720x480', cards: ['burn'], h: [112, 112], top: [1924.9, 1933.6], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
   { look: 'starbase-empire', lang: 'tr', size: '1200x780', cards: ['cost', 'efficiency'], h: [275, 283.7], top: [302.8, 302.8], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
   { look: 'starbase-empire', lang: 'tr', size: '1200x780', cards: OVERVIEW_SHIFT_LOWER_CARDS, h: [142, 142], top: [589.8, 598.5], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
   { look: 'starbase-empire', lang: 'tr', size: '720x480', cards: ['cost'], h: [523.6, 532.3], top: [827.3, 827.3], why: OVERVIEW_SHIFT_EMPIRE_RATIO },
@@ -3310,22 +3312,35 @@ function writeCostRecord() {
 
 // ── step header: the header's one row at every width, with every link word ───────────────────────────────────────────
 
-// Where the data age cannot be read at all today: the header hides it and the sidebar's health box (its UPDATED row) is
-// hidden too (every look hides the health box under 1001 px, where the nav is a row). Recorded, not fixed here (#98's owner
-// question 1: the 704 px check). below: the page widths under it; langs: 'all', or 'not-en' (outside English the header
-// hides the data age at wider widths); guard and codes (#140), where given: only with the guard in that state and those link
-// words.
-// #158: Nostromo in English, Federation in every language and Republic in English keep the age in the bar where the health box
-// is hidden; what is left is a question for Chris (the bar has no room for it there without something else giving way).
-const AGE_GAPS = [
-  { looks: ['nostromo'], langs: 'not-en', below: 1001 },                 // outside English it goes under 1101 px
-  { looks: ['night_city', 'edgerun'], langs: 'not-en', below: 801 },     // outside English it goes under 801 px
-  { looks: ['starbase-empire', 'starbase-dominion'], langs: 'all', below: 801 },     // #73: as Nostromo was, under 801 px
-  { looks: ['starbase-republic', 'starbase-empire', 'starbase-dominion'], langs: 'not-en', below: 1001 },   // outside English
-  // #154: Empire's age no longer gives way to its GUARD plate, nor to the hold's, from 801 to 1000 px (Chris's choice B)
-];
-const ageGap = (look, lang, width, guard = 'off', code = '') => AGE_GAPS.some((g) => g.looks.includes(look) &&
-  (g.langs === 'all' || lang !== 'en') && width < g.below && (!g.guard || g.guard === guard) && (!g.codes || g.codes.includes(code)));
+// #158: the data age can be read at every width in every look: in the header, or in the health box's UPDATED row, which in a
+// narrow window whose header has no room for the age stands at the end of the tabs (page_checks.js's navAge()). Held here: the
+// row on one line inside its box, the box at the nav's right end and clear of every tab, in the tabs' last row where that has
+// the room and on a row of its own where not.
+function judgeNavAge(at, a) {
+  if (a.lines !== 1 || a.past > 0.5) { fail(`${at}: the data age beside the tabs ("${a.text}") takes ${a.lines} lines and runs ${a.past} px past its box`); }
+  if (Math.abs(a.end) > 1) { fail(`${at}: the data age ends ${a.end} px from the nav's right end`); }
+  if (a.over > 0.5) { fail(`${at}: the data age covers a tab by ${a.over} px`); }
+  if (a.shares !== (a.room >= a.w - 0.5)) {
+    fail(`${at}: the data age ${a.shares ? 'shares the tabs\' last row' : 'has a row of its own'}, which has ${a.room} px for its ${a.w}`);
+  }
+}
+// An age that grows (48 s, 48 min, 47 h) moves nothing: each look's box is as wide as the widest age of the languages the app
+// ships, so the row does not come and go under the page. (The test language's longer label may take more.)
+const NAV_AGES = [48e3, 48 * 60e3, 47 * 3600e3];
+async function navAgeGrows(page, at) {
+  const was = await page.evaluate(CHECKS.navAge);
+  if (!was) { return; }
+  for (const ms of NAV_AGES) {
+    const said = await page.evaluate(() => document.querySelector('#health [data-updated]').textContent);
+    await page.clock.setFixedTime(new Date(Date.parse(MOMENT) + ms));
+    await page.waitForFunction((t) => document.querySelector('#health [data-updated]').textContent !== t, said, { timeout: 8000 });
+    const now = await page.evaluate(CHECKS.navAge);
+    if (!now || now.w !== was.w || now.nav !== was.nav || now.shares !== was.shares) {
+      fail(`${at}: an age of "${now && now.text}" moves the nav: its box ${was.w} to ${now && now.w} px, the nav ${was.nav} to ${now && now.nav} px`);
+    }
+  }
+  await page.clock.setFixedTime(new Date(MOMENT));
+}
 const HEADER_WIDTHS = [704, 744, 784, 801, 820, 840, 860, 880, 900, 920, 940, 960, 980, 1000, 1020, 1044, 1064, 1084, 1104, 1124, 1144, 1164, 1184];
 const LINK_STATES = ['live', 'loading', 'stale', 'offline', 'rate_limited', 'no_credentials', 'paused', 'lost'];
 const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', paused: 'Paused', loading: 'Loading usage',
@@ -3339,15 +3354,16 @@ const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', p
 // with their longer words, below 801 px: a question for Chris, not run here.)
 const headerGuards = (look) => (look === 'starbase-empire' ? ['off', 'armed', 'holding'] : STARBASE_LOOKS.includes(look) ? ['off', 'armed'] : ['off']);
 const HOLD_FOR = (2 * 60 + 14) * 60000;
-// #154: what the holding pass found in Empire that was so before it (at c385b33), below 801 px, where the age is not in its bar:
-// a question for Chris. A judgment (what: cut, lines) in a language, link word (codes; a doubled word's pass is its own:
-// long) and window below the width passes as a note (headerKnown), and must be seen, or the step fails (judgeHeaderKnown)
+// #154: what the holding pass found in Empire that was so before it (at c385b33), below 801 px, where the age is not in its bar
+// and #158 leaves the bar as it is (the age stands at the end of the tabs): a question for Chris. A judgment (what: cut,
+// lines) in a language, link word (codes; a doubled word's pass is its own: long) and window below the width passes as a note
+// (headerKnown), and must be seen, or the step fails (judgeHeaderKnown)
 const HEADER_KNOWN = [
   { looks: ['starbase-empire'], langs: ['en'], guard: 'holding', codes: ['no_credentials'], below: 801, what: 'cut',
     why: "Empire's name is cut by up to 11 px: NO ACCESS, the hold's plate and Refresh leave it 356 px of its 367 at 704 px" },
   { looks: ['starbase-empire'], langs: ['pseudo'], guard: 'holding', codes: ['offline', 'no_credentials', 'lost'], below: 801, what: 'lines',
     why: "the test language's link words take three lines beside the hold's plate at 704 px" },
-  { looks: ['starbase-empire'], langs: ['pseudo', 'fr', 'es', 'tr'], guard: 'holding', codes: ['long'], below: 801, what: 'lines',
+  { looks: ['starbase-empire'], langs: ['pseudo', 'fr'], guard: 'holding', codes: ['long'], below: 801, what: 'lines',
     why: "the doubled link words take three or four lines beside the hold's plate at 704 px" },
 ];
 const headerKnown = (look, lang, guard, code, width, what) => HEADER_KNOWN.find((k) => k.looks.includes(look) && k.langs.includes(lang) &&
@@ -3452,8 +3468,12 @@ async function headerView(browser, server, lang, look, guard, code) {
       const at = `${where}/${width}`;
       judgeHeader(at, h, most, width);
       // the data age readable somewhere: in the header, or in the health box's UPDATED row
-      if (!h.ageShown && !h.healthShown) {
-        if (ageGap(look, lang, width, guard, code)) { result.ageGaps.push(at); } else { fail(`${at}: the data age is in neither the header nor the health box`); }
+      if (!h.ageShown && !h.healthShown) { fail(`${at}: the data age is in neither the header nor the health box`); }
+      const beside = await page.evaluate(CHECKS.navAge);
+      if (beside) {
+        judgeNavAge(at, beside);
+        result.navAges[`${lang}/${look}`] = (result.navAges[`${lang}/${look}`] || 0) + 1;
+        if (code === 'live' && guard === 'off' && lang !== 'pseudo' && (width === 704 || width === 1000)) { await navAgeGrows(page, at); }
       }
     }
     result.header[where] = seen;
@@ -5715,7 +5735,7 @@ async function trialStep(browser, t0) {
 // ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const result = { out: OUT, widths: {}, header: {}, tabs: {}, clip: {}, caps: {}, record: {}, update: {}, motion: {}, rooms: {}, charts: {}, shift: {},
-  chartLangs: {}, cuts: [], drawn: {}, headerDrawn: {}, clipDrawn: {}, marksLater: [], ageGaps: [], forms: {}, guard: {}, words: {} };
+  chartLangs: {}, cuts: [], drawn: {}, headerDrawn: {}, clipDrawn: {}, marksLater: [], navAges: {}, forms: {}, guard: {}, words: {} };
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -5973,7 +5993,7 @@ const result = { out: OUT, widths: {}, header: {}, tabs: {}, clip: {}, caps: {},
     console.log(`#136's marks touching the frame of a chip, plate or key (counted, not failed, until #136): ${result.marksLater.length} ` +
       `(${Object.entries(byLook).map(([look, n]) => `${look} ${n}`).join(', ')})`);
   }
-  if (result.ageGaps.length) { console.log('data age gaps (AGE_GAPS, recorded):', result.ageGaps.length); }
+  if (Object.keys(result.navAges).length) { console.log('data age beside the tabs (#158), views:', JSON.stringify(result.navAges)); }
   if (result.headerKnown) { console.log('header, known since #154 (HEADER_KNOWN, a question for Chris):', result.headerKnown.length); }
   if (STEPS.includes('header') && PAGES.includes('overview')) { judgeHeaderKnown(); }                    // #154
   notes.forEach((n) => console.log('NOTE', n));

@@ -1039,12 +1039,15 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   label 112 px. A string over its room goes back
   to its translator; the CSS is not changed to fit it. The header's link words have no px room (they share the row with
   the data age and Refresh), and a sentence line's note asks for no shorthand.
-  The data age cannot be read at all where the header hides it and the sidebar's health box is hidden too (every look
-  hides the box under 1001 px, where the nav is a row). Since #158 Nostromo keeps it in the bar in English, Starbase's
-  Federation in every language and Republic in English, and Empire keeps it beside its guard's plate from 801 px (#154).
-  What is left is a question for Chris (#158): Nostromo under 1001 px outside English, Night City and Edgerun under 801 px
-  outside English, Empire and Dominion under 801 px, and Republic, Empire and Dominion under 1001 px outside English.
-  Recorded (`AGE_GAPS` in `page_probe.js`). English keeps its own overflows, which
+  The data age can be read in every look, language and window (#158). Every look hides the sidebar's health box under
+  1001 px, where the nav is a row; there Nostromo keeps the age in the bar in English, Starbase's Federation in every
+  language and Republic in English, and Empire keeps it beside its guard's plate from 801 px (#154). Where the bar has no
+  room for it (Nostromo under 1001 px outside English, Night City and Edgerun under 801 px outside English, Empire and
+  Dominion under 801 px, and Republic, Empire and Dominion under 1001 px outside English), the bar stays as it is and the
+  health box's UPDATED row stands at the right end of the tabs' last row, drawn in the look's own style, or on a row of its
+  own where the tabs fill that one (Chris's option 2, 2026-12-26). There `.nm-menu` is `display: contents`, so the tabs and
+  the box share the nav's own flex row, and the box is as wide as the widest age of the shipped languages, so an age that
+  grows never moves the page (`navAge()` and `judgeNavAge` in the header step). English keeps its own overflows, which
   `tests/fixtures/page_overflow_english.json` names element by element, each with the owner's decision that keeps it
   (`owner`), as Chris made them on #98 (owner question 3 on 2026-11-26, then all of them looked at one by one on
   2026-11-27): Night City's page heading (its slanted cursor runs 3 px past the box; nothing is cut), "decided, kept (Chris
@@ -1551,9 +1554,10 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   overflow the record names for a view must be measured there (#98's third review: a record entry the page, or the
   measure, no longer shows fails), and before the step `measure()` is checked on a page of its own (`measureSelfCheck`:
   an ellipsis cut by a third of a px is one item, its `by` under 1 px). The header step also fails where the
-  data age is in neither the header nor the health box but the gaps `AGE_GAPS` records (in Starbase's looks also with the
-  guard armed, #140, and in Empire holding, #154; what the holding pass found below 801 px that was there before it is
-  `HEADER_KNOWN`, a question for Chris), and outside English it writes the link's words twice as long: they wrap to at
+  data age is in neither the header nor the health box's UPDATED row (in Starbase's looks also with the guard armed, #140,
+  and in Empire holding, #154), and where that row beside the tabs (#158) runs past its box, covers a tab, or moves the page
+  as the age grows; what the holding pass found in Empire below 801 px that was there before it is `HEADER_KNOWN`, a question
+  for Chris. Outside English it writes the link's words twice as long: they wrap to at
   most two lines inside the bar. In Overseer (#150) the header step reads the look's drawn metal as the widths step does
   (`OVERSEER_DRAWN`, with the header's own: the mud on the bar's ledge drawn out to the window's edges, 19 px past the
   bar, the bare header's marks, the gauges' collars): the bar passes running past its box when all its parts and words

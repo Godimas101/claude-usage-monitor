@@ -48,6 +48,9 @@
  *                      real-web-view tests do
  *   navTabs()          #155: each nav tab, the open one marked: how far its words' element (with what a look draws beside
  *                      the words) and the words' runs reach past the tab's content box, and their lines
+ *   navAge()           #158: the side panel's UPDATED row where it stands at the end of the tabs (a narrow window whose header
+ *                      has no room for the data age): its box, its words' lines, how far they run past it, its right end, the
+ *                      tabs it touches, and whether it shares the tabs' last row; null where the tabs do not make room for it
  *   rooms()            the room each constrained text has in the window: px, and about how many capitals fit
  *   chartText(tol)     each chart text in #main (#99) that runs past its chart or its card's content box, or over another
  *                      text of its chart, by more than CHART_TOLERANCE (its advance box: decision 1): [{chart, card, text,
@@ -766,7 +769,7 @@ function header(lists) {
   }
   var b = bar.getBoundingClientRect();
   return { vw: innerWidth, sw: bar.scrollWidth, cw: bar.clientWidth, refresh: r ? +r.right.toFixed(1) : null,
-    ageShown: shown(age), healthShown: shown(document.querySelector(".nm-health")),
+    ageShown: shown(age), healthShown: shown(document.querySelector(".nm-health [data-updated]")),
     link: text ? text.textContent : "", lines: tops.length, inBar: !tops.length || (top >= b.top - 0.5 && bottom <= b.bottom + 0.5), cut: cut,
     overlap: group && words ? +(words - group.left).toFixed(1) : null, drawn: drawn,
     parts: isFinite(parts) ? +parts.toFixed(2) : null, metal: metal === null ? null : +metal.toFixed(2) };
@@ -1124,6 +1127,35 @@ function navTabs() {
       box: [r1(left - s.left), r1(s.right - right)], words: tops.length ? [r1(left - wl), r1(wr - right)] : [0, 0], lines: tops.length });
   });
   return out;
+}
+
+/* #158: the UPDATED row at the end of the tabs, which only a look whose narrow header has no room for the data age draws (its
+ * tabs then stand in the nav's own row: .nm-menu's display is contents): the box's width (w), the nav's height (nav), the words'
+ * lines, how far they run past the box (past), how far the box ends from the nav's content edge (end), how far it covers a
+ * tab (over), the room after the last tab in its row (room) and whether the box stands in that row (shares). Null elsewhere. */
+function navAge() {
+  var nav = document.querySelector(".nm-nav"), menu = document.querySelector(".nm-menu"), box = document.querySelector(".nm-health");
+  var words = box && box.querySelector("[data-updated]"), row = words && words.closest(".nm-kv");
+  if (!nav || !menu || !row || !row.getClientRects().length || getComputedStyle(menu).display !== "contents") { return null; }
+  var r1 = function (v) { return Math.round(v * 10) / 10; };
+  var ns = getComputedStyle(nav), n = nav.getBoundingClientRect(), b = box.getBoundingClientRect();
+  var edge = n.right - (parseFloat(ns.borderRightWidth) || 0) - (parseFloat(ns.paddingRight) || 0);
+  var range = document.createRange(), past = 0, tops = [];
+  range.selectNodeContents(row);
+  Array.prototype.forEach.call(range.getClientRects(), function (q) {
+    if (q.width <= 0) { return; }
+    past = Math.max(past, b.left - q.left, q.right - b.right, q.right - edge);
+    var mid = (q.top + q.bottom) / 2;
+    if (!tops.some(function (t) { return Math.abs(t - mid) < 6; })) { tops.push(mid); }
+  });
+  var over = 0, items = menu.querySelectorAll("li"), last = items[items.length - 1].getBoundingClientRect();
+  Array.prototype.forEach.call(menu.querySelectorAll("a"), function (a) {
+    var t = a.getBoundingClientRect();
+    over = Math.max(over, Math.min(Math.min(t.right, b.right) - Math.max(t.left, b.left), Math.min(t.bottom, b.bottom) - Math.max(t.top, b.top)));
+  });
+  var mid = (b.top + b.bottom) / 2;
+  return { text: words.textContent, w: r1(b.width), nav: r1(n.height), lines: tops.length, past: r1(past), end: r1(edge - b.right), over: r1(over),
+    room: r1(edge - last.right - (parseFloat(ns.columnGap) || 0)), shares: mid > last.top && mid < last.bottom };
 }
 
 /* The first limit card's sentences on the page (its pace line, its verdict, its forecast) each written as one word far longer
@@ -2688,7 +2720,7 @@ if (typeof module !== "undefined") {
   module.exports = { settled: settled, DESIGNED_CUTS: DESIGNED_CUTS, NEVER_CUT: NEVER_CUT, BAR_FLOOR: BAR_FLOOR, measure: measure,
     regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, CAPS_STATE_BOUND: CAPS_STATE_BOUND,
     CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, CAPS_STATE_BOUND_FORMS: CAPS_STATE_BOUND_FORMS, writeLines: writeLines,
-    readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, navTabs: navTabs,
+    readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, navTabs: navTabs, navAge: navAge,
     sentenceStress: sentenceStress, GUARD_WORD: GUARD_WORD, guardStress: guardStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
     EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS,
     ROW_WORDS_MIN: ROW_WORDS_MIN, formChecks: formChecks,

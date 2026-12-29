@@ -749,6 +749,17 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root:not(:lang(en)) .nm-brand em { display: none; }
 }
 :root:not(:lang(en)) .nm-uplink { white-space: normal; }
+/* #158 (Chris's option 2): under 1001 px, where the bar has no room for the age and the side panel is hidden, the panel's
+   UPDATED row stands at the right end of the tabs' last row, on a small screen of the panel's own; where the tabs fill that
+   row it takes one of its own. The tabs join the nav's own row (contents), so the two share one line; the box keeps
+   208 px, the widest age of the shipped languages, so an age that grows never moves the row or the page under it */
+@media (max-width: 1000px) {
+  :root:not(:lang(en)) .nm-nav { align-items: stretch; }
+  :root:not(:lang(en)) .nm-menu { display: contents; }
+  :root:not(:lang(en)) .nm-health { display: flex; align-self: center; justify-content: flex-end; min-width: 208px; margin: 0 0 0 auto; padding: 0; border: 0; background: none; }
+  :root:not(:lang(en)) .nm-health > :not(:nth-child(3)) { display: none; }
+  :root:not(:lang(en)) .nm-health > .nm-kv { align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--edge); background: var(--crt-2); white-space: nowrap; }
+}
 /* the Overview grid's rows grow with what their cards hold in every language (#118, above); outside English the burn card's
    too, so a wrapped line never cuts it off */
 @media (min-width: 1001px) {

@@ -795,10 +795,23 @@ html .nm-screen.is-stale #guard-live:has(.nm-chip.is-crit) .nm-kv-grid > .nm-kv:
 }
 /* #158: under 1001 px the side panel's health box is hidden, so the bar is the only place the data age can be read. In
    English Federation's and Republic's bars hold it in every window, the guard armed or holding too (Federation's also outside
-   English, below); Empire's and Dominion's have no room for it here, nor Republic's outside English: a question for Chris */
+   English, below). Empire's and Dominion's have no room for it here, nor Republic's outside English with the guard: there the
+   side panel's UPDATED row stands at the right end of the tabs' last row, or on a row of its own where the tabs fill that one
+   (Chris's option 2; the bar stays as it is). The tabs join the nav's own row (contents); each variant draws the row in its
+   own section and keeps its box as wide as the widest age, so an age that grows never moves the page under it. A page under
+   704 px is the smallest window on a display at 125 or 150 %, as short as 294 px: there the row is a few px flatter, so on a
+   row of its own it leaves a control reached with Tab its room above a long status line (the pin step) */
+@media (max-width: 1000px) {
+  .nm-health { align-self: center; justify-content: flex-end; }
+  .nm-health > :not(:nth-child(3)) { display: none; }
+  .nm-health > .nm-kv { white-space: nowrap; }
+}
 @media (max-width: 800px) {
   .nm-brand em { display: none; }
   :root:is([data-variant="empire"], [data-variant="dominion"]) #data-age { display: none; }
+  :root:is([data-variant="empire"], [data-variant="dominion"]) .nm-nav { align-items: stretch; }
+  :root:is([data-variant="empire"], [data-variant="dominion"]) .nm-menu { display: contents; }
+  :root:is([data-variant="empire"], [data-variant="dominion"]) .nm-health { display: flex; }
 }
 @media (max-width: 720px) {
   .nm-main { padding: 12px 14px 12px; }
@@ -2052,10 +2065,24 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root[data-variant="empire"] .nm-menu { gap: 3px 6px; }
   :root[data-variant="empire"] .nm-nav .nm-menu a { min-height: 34px; margin: -4px -4.62px; padding: 4px 14.62px 4px 15.62px; gap: 7px; font-size: 12px; }
   :root[data-variant="empire"] .nm-menu a::before { width: 10px; height: 12px; }
+  /* #158: the UPDATED row on one step of the health box's 60 degree rail; as tall as a tab's row with its margins, so on a row of
+     its own it stands clear of the tabs above, whose plates reach 4 px past theirs */
+  :root[data-variant="empire"] .nm-nav { gap: 3px 6px; }
+  :root[data-variant="empire"] .nm-health { min-width: 184px; margin: 4px 0 4px auto; }
+  :root[data-variant="empire"] .nm-health::before { display: none; }
+  :root[data-variant="empire"] .nm-health > .nm-kv:nth-child(3) { position: relative; margin-left: 0; }
+  :root[data-variant="empire"] .nm-health > .nm-kv:nth-child(3)::before { content: ""; position: absolute; left: 0; top: 0; width: 12.7px; height: 18px; background: var(--sb-border);
+    clip-path: polygon(0 0, 2.31px 0, 100% 100%, calc(100% - 2.31px) 100%); }
   :root[data-variant="empire"] .nm-head { align-items: flex-start; }
   :root[data-variant="empire"] .nm-sub { margin-left: 0; text-align: left; }
   :root[data-variant="empire"] .nm-cost { grid-template-columns: minmax(0, 1fr); }
   :root[data-variant="empire"] .nm-grid .nm-mix { top: auto; margin-top: 6px; }
+}
+@media (max-width: 703px) {
+  :root[data-variant="empire"] .nm-health { margin: 1px 0 0 auto; }
+  :root[data-variant="empire"] .nm-health > .nm-kv:nth-child(3),
+  :root[data-variant="empire"] .nm-health > .nm-kv:nth-child(3) b { line-height: 16px; }
+  :root[data-variant="empire"] .nm-health > .nm-kv:nth-child(3)::before { height: 16px; }
 }
 
 /* the default window (a page about 741 px tall): the Overview's rows keep its cards whole without a scroll, so their insides
@@ -2785,11 +2812,24 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root[data-variant="republic"] .nm-nav { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 14px 10px; background: none; border-bottom: 1px solid var(--sb-border-dim); }
   :root[data-variant="republic"] .nm-menu { gap: 2px 10px; }
   :root[data-variant="republic"] .nm-menu a { height: 26px; }
+  /* #158: the UPDATED row in the health box's keystone outline, one row tall */
+  :root[data-variant="republic"] .nm-nav { gap: 2px 10px; }
+  :root[data-variant="republic"] .nm-health { min-width: 180px; margin: 0 0 0 auto; padding: 0; }
+  :root[data-variant="republic"] .nm-health::before { display: none; }
+  :root[data-variant="republic"] .nm-health > .nm-kv { position: relative; z-index: 0; padding: 0 16px 0 18px; }
+  :root[data-variant="republic"] .nm-health > .nm-kv::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--sb-border-dim);
+    clip-path: polygon(evenodd, 0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%, 0 0,
+      1px 1px, calc(100% - 1.5px) 1px, calc(100% - 10px) calc(100% - 1px), 10px calc(100% - 1px), 1px 1px); }
   :root[data-variant="republic"] .nm-main { padding: 12px 14px 14px; --pin-b: 14px; }
   :root[data-variant="republic"] .nm-head { align-items: flex-start; margin-left: 2px; }
   :root[data-variant="republic"] .nm-brand { letter-spacing: .16em; }
   /* this look's brand is wider than the shared one: its box cluster leaves the title bar from here */
   :root[data-variant="republic"] .nm-brand::after { display: none; }
+}
+@media (max-width: 703px) {
+  :root[data-variant="republic"] .nm-health { margin: -3px 0 -3px auto; }
+  :root[data-variant="republic"] .nm-health > .nm-kv,
+  :root[data-variant="republic"] .nm-health > .nm-kv b { line-height: 18px; }
 }
 @media (max-width: 800px) {
   :root[data-variant="republic"] .nm-bar { padding: 0 27px 0 36px; }
@@ -3503,6 +3543,13 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root[data-variant="dominion"] .nm-app { row-gap: 8px; }
   :root[data-variant="dominion"] .nm-menu a { height: 30px; padding: 0 14px 0 32px; }
   :root[data-variant="dominion"] .nm-menu a i { left: 12px; }
+  /* #158: the UPDATED row on a screen of its own as tall as a tab, a branch of the health box's circuit trace before it */
+  :root[data-variant="dominion"] .nm-health { min-width: 200px; margin: 0 0 0 auto; padding: 0 14px 0 15px; }
+  :root[data-variant="dominion"] .nm-health::before { display: none; }
+  :root[data-variant="dominion"] .nm-health > .nm-kv { height: 30px; background: none; }
+}
+@media (max-width: 703px) {
+  :root[data-variant="dominion"] .nm-health > .nm-kv { height: 26px; }
 }
 
 /* Outside English (#98, owner question 1), as the owner decided on #98: a line longer than its room wraps and its box grows; the
@@ -3516,6 +3563,13 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* the header's one row: the data age gives way first, then the link's words wrap; they are never cut */
 @media (max-width: 1100px) {
   :root:not(:lang(en)) #data-age { display: none; }
+}
+/* #158: under 1001 px, where the side panel is hidden too, its UPDATED row stands at the end of the tabs (drawn by each variant,
+   above); Federation's bar holds the age instead */
+@media (max-width: 1000px) {
+  :root:not(:lang(en)) :is(:is([data-variant="empire"], [data-variant="republic"], [data-variant="dominion"]) .nm-nav) { align-items: stretch; }
+  :root:not(:lang(en)) :is(:is([data-variant="empire"], [data-variant="republic"], [data-variant="dominion"]) .nm-menu) { display: contents; }
+  :root:not(:lang(en)) :is(:is([data-variant="empire"], [data-variant="republic"], [data-variant="dominion"]) .nm-health) { display: flex; }
 }
 :root:not(:lang(en)) .nm-uplink { white-space: normal; }
 /* a nav tab wraps to a second line and grows; it is never cut */
@@ -3654,6 +3708,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    value stay on one line where they can (a longer pair still wraps, as the shared rule lets it) */
 :root:not(:lang(en)) :is([data-variant="republic"] .nm-health) { padding-left: 12px; padding-right: 16px; }
 :root:not(:lang(en)) :is([data-variant="republic"] .nm-health .nm-kv, [data-variant="republic"] .nm-health .nm-kv b) { letter-spacing: .02em; }
+@media (max-width: 1000px) {
+  :root:not(:lang(en)) :is([data-variant="republic"] .nm-health) { padding: 0; }     /* at the end of the tabs (#158) the row is the box */
+}
 /* the header: the brand gives way first in every language (its own rule); outside English its two lines stand a little
    apart, and from 800 px down (where the box cluster and the data age have left) the short title and the name draw their
    letters closer, as the widget's head does (5.9) */
