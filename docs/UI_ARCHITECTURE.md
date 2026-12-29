@@ -58,6 +58,8 @@ usage_monitor/
     skins/<theme>.py      render_floating / render_taskbar / render_tooltip / render_tray_icon, and the optional
                           content_insets / hover_frames
     skins/starbase/       a skin as a package: common.py (what its four looks share) and one module per look
+    skins/overseer/       a skin as a package, one look in five colours: case.py (the metal, from parts/), screen.py,
+                          words.py, look.py (the widget and the hover card), strip.py and tray.py
   themes/
     __init__.py           load + validate theme JSON, variants, v1 migration, system accent
     colour.py             OKLCH, WCAG contrast and CIE76 distance in pure Python (the accent's lift)
@@ -133,6 +135,8 @@ usage_monitor/
     Republic's outline, Dominion's wall) brightens in two steps 60 ms apart (`common.HOVER_LIFTS`), held, and leaves by the
     first step. Nothing moves. The steps are the same drawing asked again with a brighter frame (`Ask.lit`), so they cover
     what the frame covers, letter for letter.
+  - Overseer's screens brighten and its metal, its lamp and its printed label do not (`look.HOVER_RISE`): each screen 10 % up
+    and its words one step, in two steps 60 ms apart, held, and it leaves by the first step, as Starbase does. Nothing moves.
   - `FloatingWidget` and `TaskbarWidget` take an optional `animations_enabled` callable (tests and the smoke run).
 - **Lock / screensaver:** `WTSRegisterSessionNotification` (lock/unlock events) plus the v1
   `should_pause()` check; while locked the data service is paused and animations stop.
@@ -291,16 +295,17 @@ inside the mark's box, at most 10 × scale px).
 | Night City tray | dim meter | X, in the stale colour | hourglass, in the stale colour | two columns of cells, level kept |
 | Gates strip lamp | filled disc | hollow ring | half disc | accent ring |
 | Gates tray | dashed ring | dashed ring with an X | dashed ring with three dots | ring at its level, dimmed |
+| Overseer strip | STALE in an outline, the lamp a ring | NO LINK in an outline, the lamp a ring with a bar | WAIT in an outline, the lamp a ring with its lower half lit | no word (a WARN or CRIT plate stays), the lamp a disc with a 2 px gap |
+| Overseer tray | the bolt in grey | the bolt in grey, struck through | the bolt in grey, an hourglass in its corner | a pause icon in the reading's colour |
 
 Night City's strip names the state in text on its plate, so it is unchanged. Gates draws `loading` like `offline` (a hollow
 ring) and `no_credentials` like `stale`, which is what the lamp kinds say. Starbase's four looks each have a lamp of their own
 (the drawing recipe's section 2.7: Federation's end cap whole, barred, cut, hollow or bitten; Empire's six triangles; Republic's
 key; Dominion's spine on the strip and the tray). Overseer's widget and hover card light a lamp in the case's 8 px hole
 (DESIGN_NOTES.md 3.7): live a disc, paused the disc with a 2 px gap, stale and loading a ring, offline the ring with a bar,
-limited the ring with its lower half lit (the ring as the approved figures draw the recipe's 1.5 px: 1 px, on whole device px); its
-strip lights the same lamp in its right cap and says stale, no link and rate limited in its slot as well (STALE, NO LINK, WAIT in
-an outline), since the 8 px lamp alone tells them apart by 4 to 10 px; its tray's bolt is grey for all three, struck through for no
-link and with an hourglass for rate limited, and paused is a pause icon in the reading's colour (#78). Over a critical reading Dominion's paused icon differs from its live one in
+limited the ring with its lower half lit (the ring as the approved figures draw the recipe's 1.5 px: 1 px, on whole device px). Its
+strip lights the same lamp in its right cap and says stale, no link and rate limited in its slot as well, since the 8 px lamp
+alone tells them apart by 4 to 10 px (#78). Over a critical reading Dominion's paused icon differs from its live one in
 the gap in its slot alone, 8 to 24 px, as approved; `tests/test_skin_starbase.py` holds every other pair to the margin above
 at any reading, 100 % too.
 
@@ -312,7 +317,7 @@ least 17.9 : 1).
 **Gates floating card.** It shows the session and weekly rows, then a row for every scoped limit the model carries, in
 every state, and the footer last: 128 logical px tall with two rows, 27 px more for each further row (at 150 % the
 frame, shadow margin included, is 264 px tall with two rows and 304 px with three). `content_insets` is `round(24 × scale)` on every side for the floating widget and
-the tooltip and zero for the strip; Nostromo and Night City have none.
+the tooltip and zero for the strip; the other themes have none.
 
 **Night City Relic and Mox** use the `relic_a` and `mox_a` palettes (ids, names and keys as before): the Relic signal is
 `#0b8eb9` (ink on it 5.16 : 1), the LIVE cyan `#7ddee7`, plates `#0b8eb9` and body text `#d7d4d0`; the stale colours are
@@ -344,6 +349,7 @@ lands just past each whole minute of the countdown (`tick_delay_ms`).
 | Gates floating | a bare shield in the dim tone, left of the status pill | the shield in a capsule tinted with the alert colour; while the status is LIVE the footer reads "Guard holding · Resumes 6:26 PM (in 2h 14m)" (another status keeps its own footer); a "Cap 95%" badge after each held row's name |
 | Gates strip | nothing | a small filled shield in the alert colour above the lamp |
 | Overseer floating | GUARD over ARMED in the band's third cell, in PLAN's place | the cell says HOLD and the time left on an alert plate (HOLD alone where the countdown has no room); a held row is critical, with a "CAP 95%" plate and a cap tick across its bar; the lamp lights alert at half its opacity |
+| Overseer strip | nothing | the CRIT plate in the slot, and the lamp in alert at half its opacity |
 | Hover card | "Guard armed: session 95%, weekly 90%" | "Guard holding: weekly 91% (cap 90%). Resumes Fri 7:12 PM (in 2d 3h)." |
 
 Each skin words the hover card in its own voice: Nostromo in capitals, Night City as "GUARD // HOLDING:", Gates as an
@@ -3112,13 +3118,13 @@ no overlay is active, never in `begin()` (#115: the language prompt waits for it
 needles rise at it when their entrance was parked). `FX.boot.forget()` removes every flag (each inside `try`), so a reload in
 place plays the opening again. A new look's opening must use `FX.boot` so the event fires.
 
-| | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent | Starbase: a starship's consoles, one per variant (more below) |
-|---|---|---|---|---|
-| Entrance | cards flicker on under a phosphor line (about 1.1 s, card *i* at 40 + 55 *i* ms), figures typed behind a block cursor, pips light cell by cell | cards tear on under a cyan scan line (about 0.9 s, 40 + 45 *i* ms), figures decode and lock left to right, RAM cells fill with a colour split that snaps clean | cards fade and rise 8 px (about 0.8 s, 30 + 30 *i* ms), figures roll up, bars fill on the decelerate curve, rails grow | each variant its own, card *i* at 30 + 30 *i* ms and all done by 1 s: Federation's cards fade in and light their segments, Empire's switch on in hard steps, Republic's are drawn on along their slant, Dominion's open from the spine; no figure types or rolls |
-| Placeholder | scanline block and blinking block cursor, unlit pips, "AWAITING DATA" on a chart | glyph noise at about 12 frames a second (only while shown), a scanning track on a bar, "SYNCING" on a chart | Fluent shimmer skeleton | held still, in the variant's `track` |
-| Arrival | typing and pips as in the entrance | decode and fill as in the entrance | roll and fill as in the entrance | bars, rails and charts fill as in the entrance; a figure wears `.fx-land` for 190 ms, which Federation and Republic fade in |
-| Hover (only where a pointer can hover) | the card brightens (a persistent look) and settles once (200 ms) | the card jitters and tears once (190 ms), figures and titles get a colour fringe | the card lifts 2 px on a spring (a persistent look) | the part each variant lights brightens (a persistent look that moves nothing) |
-| Boot | the typed boot log, then the tube collapses (3.65 s with its 700 ms collapse) | jack-in: a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, "access granted" (2.04 s and a 240 ms collapse) | a Windows 11 loading screen: a Mica-like surface from the theme tokens (dark and light), the app glyph, the name, five orbiting dots and "Getting your usage ready" (1.35 s and a 333 ms leave), crossfading into the page | the header's gauge glyph flies in over a starfield and snaps away in one flash (gone at 1.9 s), one opening for all four in the variant's colours |
+| | Nostromo: a CRT terminal that prints the page | Night City: a HUD that jacks in | Gates: Windows 11 Fluent | Starbase: a starship's consoles, one per variant (more below) | Overseer: a calm instrument case, alike in all five colours (more below) |
+|---|---|---|---|---|---|
+| Entrance | cards flicker on under a phosphor line (about 1.1 s, card *i* at 40 + 55 *i* ms), figures typed behind a block cursor, pips light cell by cell | cards tear on under a cyan scan line (about 0.9 s, 40 + 45 *i* ms), figures decode and lock left to right, RAM cells fill with a colour split that snaps clean | cards fade and rise 8 px (about 0.8 s, 30 + 30 *i* ms), figures roll up, bars fill on the decelerate curve, rails grow | each variant its own, card *i* at 30 + 30 *i* ms and all done by 1 s: Federation's cards fade in and light their segments, Empire's switch on in hard steps, Republic's are drawn on along their slant, Dominion's open from the spine; no figure types or rolls | the page head and every card fade in together (300 ms), bars fill once from the left (300 ms), and with the entrance that opens the dashboard the header's needles rise from 0; no figure types or rolls |
+| Placeholder | scanline block and blinking block cursor, unlit pips, "AWAITING DATA" on a chart | glyph noise at about 12 frames a second (only while shown), a scanning track on a bar, "SYNCING" on a chart | Fluent shimmer skeleton | held still, in the variant's `track` | held still, in the variant's `track` |
+| Arrival | typing and pips as in the entrance | decode and fill as in the entrance | roll and fill as in the entrance | bars, rails and charts fill as in the entrance; a figure wears `.fx-land` for 190 ms, which Federation and Republic fade in | bars and heat maps fill as in the entrance; a figure wears `.fx-land` for 190 ms and fades in over 150, and so does a card's number that changes in place |
+| Hover (only where a pointer can hover) | the card brightens (a persistent look) and settles once (200 ms) | the card jitters and tears once (190 ms), figures and titles get a colour fringe | the card lifts 2 px on a spring (a persistent look) | the part each variant lights brightens (a persistent look that moves nothing) | a screen's lines and a tab's word brighten one step (a persistent look that moves nothing); the metal stays as it is |
+| Boot | the typed boot log, then the tube collapses (3.65 s with its 700 ms collapse) | jack-in: a breach-protocol panel, a log that resolves, the RAM filling, one RGB split, "access granted" (2.04 s and a 240 ms collapse) | a Windows 11 loading screen: a Mica-like surface from the theme tokens (dark and light), the app glyph, the name, five orbiting dots and "Getting your usage ready" (1.35 s and a 333 ms leave), crossfading into the page | the header's gauge glyph flies in over a starfield and snaps away in one flash (gone at 1.9 s), one opening for all four in the variant's colours | the terminal hack, on the dashboard's own dark case: a memory dump on the main screen, three guesses at an access code on a small one and four lamps that count the tries (hand-over at 2.15 s, gone at 2.49 s) |
 
 **Starbase (#68)** (`starbase.js`, `starbase.motion.css`) moves each variant its own way (the style guide's 7.2), card *i*
 at 30 + 30 *i* ms: Federation's cards fade in and a bar's segments light 24 ms apart; Empire's cards and cells switch on in
@@ -3285,7 +3291,7 @@ about 0.42 of the size in JPEG (there the case less the boxes that change while 
 may not change). #81's recheck found the first 25 to 150 ms unseen: the keys' faces came in there.
 
 In every theme a heat map comes in as one unit, wiped on from the left a column at a time (4 ms a column, at most 400 ms, from
-`--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo, Night City and Starbase and on the decelerate curve with a
+`--fx-cn`): one `clip-path` animation on the map's svg, in steps in Nostromo, Night City, Starbase and Overseer and on the decelerate curve with a
 fade in Gates. It used to be one animation a cell (about 540 for a year of days, each with its own timeline and style write),
 which left History at 46 to 59 of 90 frames in its first 1.5 s at a 4x CPU slowdown, and gave Gates two 50 ms long tasks at full
 speed; one wipe keeps 77 to 83 frames and starts no long task at full speed. Gates uses Fluent's durations (167, 250 and 333 ms) with its decelerate curve `cubic-bezier(0.1, 0.9, 0.2, 1)`, its accelerate

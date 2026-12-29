@@ -35,7 +35,7 @@ A free Windows tray utility that keeps your **Claude Code plan usage** where you
 | 🧠 | **Efficiency:** cache hit rate, thinking share, context size, tool use, commits, pushes and pull requests, straight from your own transcripts. |
 | 🗓️ | **History that lasts:** a year of use as a heatmap, streaks, an all-time token odometer and CSV or JSON export. It outlives Claude Code's transcript cleanup. |
 | 🔔 | **Alerts** as Windows notifications at the levels you choose (80, 90 and 100% by default), when a limit resets, and when usage credits start being used. Quiet hours included. |
-| 🎨 | **Four themes**, switched live: Nostromo, Night City, Gates and Starbase, each with motion of its own. |
+| 🎨 | **Five themes**, switched live: Nostromo, Night City, Gates, Starbase and Overseer, each with motion of its own. |
 | 🌍 | **Four languages:** English, French, Spanish and Turkish, following Windows or [your own choice](#-languages). |
 | 🤖 | **Claude can check it too:** an MCP tool, `get_plan_usage`, and optional Claude Code hooks let a long run see how much of the plan is left. The usage guard tells working sessions when usage reaches a cap you set, so they can wrap up, and wakes the ones that wait when the limits allow work again. It pauses nothing. [Set it up](docs/AGENT_HOOK.md). |
 | 🔒 | **All local.** No account, no telemetry, no server of ours. The only network calls are listed [below](#-privacy). |
@@ -44,6 +44,8 @@ A free Windows tray utility that keeps your **Claude Code plan usage** where you
 ## 🎨 Themes
 
 Pick one in **Settings → Theme**. It changes everywhere at once (widgets, tooltip, tray icon and dashboard), with no restart. Each theme has its own look and its own voice; the numbers are the same.
+
+Several themes pay homage to games, films, TV shows and other software. This project is not affiliated with, endorsed by or sponsored by the owners of any of the brands or works they draw on.
 
 ### Nostromo (the default)
 
@@ -149,6 +151,30 @@ An original design inspired by the control panels of science-fiction starships. 
 
 </details>
 
+### Overseer
+
+An original design inspired by retro computers worn on the wrist. The widget, the strip, the hover tooltip and the dashboard share one weathered grey metal case, with labels printed on the metal and the readings on textured screens set into it. The screens come in five colours, and the metal stays grey: **Boy** (amber, the default), **Pip** (green), **Rocket** (red), **Hot Rod** (pink) and **Tesla** (blue). On the widget, a needle gauge shows your highest limit and a small lamp shows the link. A thumbs-up says every limit is normal, an orange plate with a triangle is a warning, and a yellow plate with a radiation symbol means critical in all five colours. The tray icon is a lightning bolt that fills with your session usage. Nothing blinks. The dashboard opens with a short hacking puzzle that solves itself: three guesses at an access code hidden in a screen of symbols (a click skips it). Then its pages fade in, their bars fill, and the needles in the header rise to your readings. Dark only.
+
+<p align="center">
+  <img src="docs/images/theme-overseer.webp" width="880" alt="Overseer in amber, the default: the floating widget, its hover tooltip, the lightning-bolt tray icon in four states and the taskbar strip" />
+</p>
+<p align="center">
+  <img src="docs/images/dashboard-overseer-overview.webp" width="880" alt="The Overseer dashboard overview page in amber" />
+</p>
+
+<details>
+<summary>More Overseer: widget states, all five colours and every dashboard page</summary>
+
+<p align="center"><img src="docs/images/states-overseer.webp" width="640" alt="Overseer floating widget in amber when normal, in warning, critical and signed out" /></p>
+<p align="center"><img src="docs/images/variants-overseer.webp" width="880" alt="Overseer in its five colours: amber (the default), green, red, pink and blue" /></p>
+<p align="center"><img src="docs/images/dashboard-overseer-limits.webp" width="880" alt="Overseer, Limits page" /></p>
+<p align="center"><img src="docs/images/dashboard-overseer-cost.webp" width="880" alt="Overseer, Cost and value page" /></p>
+<p align="center"><img src="docs/images/dashboard-overseer-efficiency.webp" width="880" alt="Overseer, Efficiency page" /></p>
+<p align="center"><img src="docs/images/dashboard-overseer-history.webp" width="880" alt="Overseer, History page" /></p>
+<p align="center"><img src="docs/images/dashboard-overseer-settings.webp" width="880" alt="Overseer, Settings page: the Usage guard card" /></p>
+
+</details>
+
 > The images are composites: invented demo data, with the widgets and dashboard rendered by the real app, placed on a mock-up desktop. The pictures of single dashboard pages are plain captures of the dashboard.
 
 ## 🪟 Widgets
@@ -158,9 +184,9 @@ An original design inspired by the control panels of science-fiction starships. 
 | **Floating widget** | Always on top, never steals focus and has no taskbar button. Drag it anywhere; it remembers its spot (the first time, it sits in the bottom-right corner above the tray). **Double-click** opens the dashboard, **right-click** opens the menu. Optional: transparent background, text effects, and **hide in fullscreen**. |
 | **Taskbar strip** | A compact `5H` and `7D` readout as tall as your taskbar, just left of the notification area. Click opens the dashboard, right-click opens the menu. Windows 11's taskbar cannot host real deskbands without extra tools, so the strip is a small window inside the taskbar itself (a child window of it), kept in place every 3 seconds and raised among the taskbar's own parts every half second. That way Start, Search and the tray flyouts no longer cover it, it stays in sight while you peek at a window from its taskbar preview, and nothing else needs installing. If Windows refuses that, the strip floats over the taskbar instead. It needs a horizontal taskbar that does not auto-hide, and it steps aside while a fullscreen app is in front. |
 | **Tray icon** | Draws your session usage. **Click** opens the dashboard; **right-click** gives the menu: open the dashboard, show or hide each widget, switch the usage guard on or off (and **Resume waiting sessions** while Claude sessions wait on it), refresh now, report a bug, update, exit. Launching the app a second time just opens the dashboard too. |
-| **Hover tooltip** | Rest the pointer on a widget for about 0.4 seconds to see the exact percentages, reset times and pace for every limit. The widget answers the pointer too, in its theme's own way: Nostromo and Starbase brighten, Night City glitches once, Gates lifts a little. **Reduce motion** and Windows' animation setting turn that off. |
+| **Hover tooltip** | Rest the pointer on a widget for about 0.4 seconds to see the exact percentages, reset times and pace for every limit. The widget answers the pointer too, in its theme's own way: Nostromo and Starbase brighten, as do Overseer's screens, Night City glitches once, Gates lifts a little. **Reduce motion** and Windows' animation setting turn that off. |
 
-Each usage bar comes with a thin **time line**: how much of that window has already passed. A bar ahead of its line means you are using the window faster than an even pace. The pace verdict is **on pace** while usage is within 10 points of the clock, **ahead** when it leads by more than that, and **behind** (some themes say *under pace*) when it trails by more. Bars turn to *warning* at 75% and *critical* at 90%, unless the usage API reports its own severity. A scoped limit (such as Fable) gets its own row once it is in use, and **Scoped rows** in Settings can force it on or off. (On Gates the floating widget grows by a row for each scoped limit it shows.) The strip and the tray icon mark every state apart: sign-in lost, offline, rate limited and paused each get a mark of their own in every theme.
+Each usage bar comes with a thin **time line**: how much of that window has already passed. A bar ahead of its line means you are using the window faster than an even pace. The pace verdict is **on pace** while usage is within 10 points of the clock, **ahead** when it leads by more than that, and **behind** (some themes say *under pace*) when it trails by more. Bars turn to *warning* at 75% and *critical* at 90%, unless the usage API reports its own severity. A scoped limit (such as Fable) gets its own row once it is in use, and **Scoped rows** in Settings can force it on or off. (The floating widget grows by a row for each scoped limit it shows.) The strip and the tray icon mark every state apart: sign-in lost, offline, rate limited and paused each get a mark of their own in every theme.
 
 With the usage guard on, the floating widget shows a quiet mark while it is armed. While it holds, the floating widget shows the time left and the strip a small mark, the hover card and the tray tooltip say when work can resume, and on the dashboard the card of each limit it holds on names the cap it reached.
 
@@ -344,6 +370,8 @@ Have an idea? [Request a feature →](https://github.com/Godimas101/claude-usage
 Built by **Chris Carpenter** with **Claude Code**: Claude Opus 5.5, with Sonnet 5.5 and Haiku 5.5 subagents. (Version 1 was built with Claude Sonnet 4.6.)
 
 Fonts, all under the SIL Open Font License 1.1: Michroma, IBM Plex Mono and VT323 (Nostromo); Chakra Petch, Rajdhani and Share Tech Mono (Night City); Antonio, Kufam, Oxanium, Titillium Web, Martian Mono and IBM Plex Mono (Starbase; its Antonio Digits is Antonio's own digits, each set in the width of the widest, so numbers do not shift as they change); Azeret Mono and IBM Plex Sans Condensed (Overseer). Gates uses fonts from your own Windows install (Segoe UI Variable, Segoe Fluent Icons and Cascadia Mono, with Segoe UI and Consolas as fallbacks) and bundles none. Night City draws the Turkish letters Share Tech Mono lacks (ğ, Ğ, ş, Ş and İ) from Consolas in your Windows install; where Consolas is missing, its widgets take them from the bundled IBM Plex Mono. Each licence text sits beside its font in `usage_monitor/webui/fonts`.
+
+The wear on Overseer's metal case is cut from photo sets by ambientCG and Poly Haven, all CC0 (public domain).
 
 Claude and Claude Code belong to Anthropic. This is an independent, unofficial tool.
 

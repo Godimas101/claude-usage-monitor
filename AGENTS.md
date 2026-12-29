@@ -70,12 +70,11 @@ Windows' own animation switch. A new effect that does not is a bug.
   fonts, never bundled.
 - **Starbase**: four variants, each a look of its own: Federation (default), Empire, Republic and
   Dominion. Dark only, a typeface per variant. Its skin is a package (`render/skins/starbase/`: one
-  module per look, `common.py` what they share), drawn by `design/mockups/starbase/DESIGN_NOTES.md`;
-  its dashboard sheet is still to come (#66), so the page shows Nostromo's sheet in its colours.
+  module per look, `common.py` what they share), drawn by `design/mockups/starbase/DESIGN_NOTES.md`.
 - **Overseer**: one look in five colours, Boy (default), Pip, Rocket, Hot Rod and Tesla: a weathered grey case with screens set
   into it, dark only. Its skin is a package (`render/skins/overseer/`: `case.py` the approved case from its `parts/`, `screen.py`
   the seeded screen texture, `look.py` the widget and the hover card, `strip.py` the taskbar strip, `tray.py` the tray's bolt),
-  drawn by `design/mockups/overseer/DESIGN_NOTES.md`. Its dashboard sheet is #80.
+  drawn by `design/mockups/overseer/DESIGN_NOTES.md`.
 
 ## Branches and releases
 
