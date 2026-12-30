@@ -24,7 +24,7 @@ NEWER = "2099-01-01"        # synthetic: newer than any bundled table will be
 BUNDLED = Pricing.load()
 BUNDLED_VERSION = BUNDLED.version
 
-# The rows of the official pricing page (the bundled table's `source`, checked 2026-12-25), one row per tuple:
+# The rows of the official pricing page (the bundled table's `source`, checked 2026-12-30), one row per tuple:
 # id, name, input, output, cache_read, fast, long-context. Sonnet 5.5 cache hits are $0.10 (0.05x input, footnote 2
 # of the page), not the $0.20 that Sonnet 5 charges: this table once carried 0.20 for it and the test repeated it.
 # Fable 5.2, Mythos 5.2, Opus 5.6 and Sonnet 5.6 joined with #142: before it their requests counted as unpriced.
@@ -189,7 +189,7 @@ class _FakeResponse(io.BytesIO):
 # ── bundled table ────────────────────────────────────────────────────────────────
 
 def test_bundled_file_header_and_row_count():
-    assert BUNDLED.version == "2026-12-25"
+    assert BUNDLED.version == "2026-12-30"
     assert BUNDLED.source == "https://platform.claude.com/docs/en/about-claude/pricing"
     assert BUNDLED.cache_write_multipliers == {"5m": 1.25, "1h": 2.0}
     assert [row.id for row in BUNDLED.rows] == [spec[0] for spec in SPEC_ROWS]
@@ -334,7 +334,7 @@ def test_rows_without_long_context_never_switch_tiers():
 
 
 def test_fable_52_rates_are_the_pricing_pages():
-    """#142: Fable 5.2 is priced from the page of 2026-12-25, not counted as unpriced: $8 in, $40 out, $0.20 a cache hit,
+    """#142: Fable 5.2 is priced from the page of 2026-12-30, not counted as unpriced: $8 in, $40 out, $0.20 a cache hit,
     $10 and $16 for the 5-minute and 1-hour cache writes, and $16 / $80 in fast mode."""
     c = BUNDLED.cost(rec("claude-fable-5-2", input_tokens=MILLION, output_tokens=MILLION, cache_read_tokens=MILLION,
                          cache_write_5m_tokens=MILLION, cache_write_1h_tokens=MILLION))
