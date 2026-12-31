@@ -948,10 +948,6 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-row2.is-base { align-items: flex-end; }
 .nm-big { font: 600 40px/.9 var(--ov-num); color: var(--text); white-space: nowrap; }
 .nm-big > small { font-size: 18px; margin-left: 2px; }
-/* the locale's own space before the sign (French "13 %", Spanish) is as wide as a digit of the big figure: narrowed, the sign stands
-   8 px off it; Turkish writes the sign first, so its 2 px go after it (#167) */
-:root:not(:lang(en)) .nm-big:has(> small) { word-spacing: -.5em; }
-:root:lang(tr) .nm-big > small { margin: 0 2px 0 0; }
 .nm-big.h { font-size: 46px; }
 .nm-big.m { font-size: 30px; }
 .nm-big.s { font-size: 15px; line-height: 1; }
@@ -1570,3 +1566,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root:lang(fr) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: calc(7ch + 6.16px); }
 :root:lang(fr) .nm-odo-facts > span:nth-child(3) b[data-pending] { min-width: calc(6.5ch + 6.16px); }
 :root:lang(tr) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: calc(8ch + 7.04px); }
+/* the locale's own space before the sign (French "13 %", Spanish) is as wide as a digit of the big figure: narrowed, the sign stands
+   8 px off it; Turkish writes the sign first, so its 2 px go after it (#167) */
+:root:not(:lang(en)) .nm-big:has(> small) { word-spacing: -.5em; }
+:root:lang(tr) .nm-big > small { margin: 0 2px 0 0; }

@@ -709,7 +709,9 @@ COST_ROOM_RULES = {
     "starbase": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
                  (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;"),
                  (":root:not(:lang(en)) .nm-cost .nm-hero", "flex-wrap: wrap; row-gap: 8px;"),
-                 (":root:not(:lang(en)) .nm-cost .nm-plan", "flex: 1 1 0; min-width: min-content;")],
+                 (":root:not(:lang(en)) .nm-cost .nm-plan", "flex: 1 1 0; min-width: min-content;"),
+                 # #167: no room rule: the space before the percent sign in Dominion's pink key, a digit wide in its face
+                 (':root:not(:lang(en)) :is([data-variant="dominion"] .nm-plan > .nm-big.m:has(> small))', "word-spacing: -.35em;")],
     # #80: Overseer's plan block is under the big figure in every language, so only the tiles take room outside English
     "overseer": [(":root:not(:lang(en)) .nm-tiles", "display: flex; flex-wrap: wrap; row-gap: 8px;"),
                  (":root:not(:lang(en)) .nm-tile", "flex: 1 1 0; min-width: min-content;")],
