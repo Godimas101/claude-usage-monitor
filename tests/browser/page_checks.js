@@ -1560,6 +1560,25 @@ function costCard() {
   var col = content(left);
   var inner = card.querySelector(".nm-card-in");
   var lowest = Math.max.apply(null, tileEls.map(function (t) { var f = t.querySelector(".nm-big"); return f ? f.getBoundingClientRect().bottom : -1e9; }));
+  // framed: the same against the card's own frame (its padding box's foot), for a look whose inner box clips nothing (#150,
+  // the stand-in's CLIP_FRAMED): what the inner box holds past the frame, the frame below the lowest figure, how far the
+  // glyph boxes of the figures inside the inner box run past its foot, and whether the inner box clips
+  var framed = null;
+  if (inner) {
+    var ib = inner.getBoundingClientRect();
+    var edge = k.bottom - parseFloat(getComputedStyle(card).borderBottomWidth);
+    var foot = ib.top + inner.clientTop + inner.clientHeight;
+    var glyphs = 0;
+    tileEls.forEach(function (t) {
+      var f = t.querySelector(".nm-big");
+      if (!f || f.getBoundingClientRect().bottom > foot + 0.5) { return; }
+      var range = document.createRange();
+      range.selectNodeContents(f);
+      Array.prototype.forEach.call(range.getClientRects(), function (q) { glyphs = Math.max(glyphs, q.bottom - foot); });
+    });
+    framed = { over: px(ib.top + inner.clientTop + inner.scrollHeight - edge), bottom: px(edge - lowest), glyphs: px(glyphs),
+      clips: getComputedStyle(inner).overflowY !== "visible" };
+  }
   var out = {
     vw: window.innerWidth, vh: window.innerHeight, lang: document.documentElement.lang,
     n: parseFloat(heroEl.style.getPropertyValue("--n")) || null, heroPx: parseFloat(getComputedStyle(heroEl).fontSize),
@@ -1567,7 +1586,8 @@ function costCard() {
     plan: facts ? text(facts) : null, planMin: null, planUnder: plan ? plan.getBoundingClientRect().top >= hb.bottom - 0.5 : null,
     heroBox: box(hb.left, hb.top, hb.right, hb.bottom), planBox: plan ? (function (q) { return box(q.left, q.top, q.right, q.bottom); })(plan.getBoundingClientRect()) : null,
     tiles: tiles, stacked: t1.top >= t0.bottom - 0.5, colGap: colGap, need: null, room: px(rc[1] - rc[0]), card: px(k.height),
-    clip: inner ? inner.scrollHeight - inner.clientHeight : null, bottom: inner ? px(inner.getBoundingClientRect().bottom - lowest) : null
+    clip: inner ? inner.scrollHeight - inner.clientHeight : null, bottom: inner ? px(inner.getBoundingClientRect().bottom - lowest) : null,
+    framed: framed
   };
   // the least widths last: each one sets a width for the moment it is read
   tileEls.forEach(function (t, i) { tiles[i].minW = least(t); });
