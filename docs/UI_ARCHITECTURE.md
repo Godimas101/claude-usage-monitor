@@ -1559,7 +1559,10 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   scenario at every window width from 1000 to 1200 px 10 apart (`FACTS_WIDTHS`, 640 px tall: #117's critic, finding 1), it
   reads each limit card at its widest (`factsStress()`: critical, 100 %, the week's widest reset time at 22:59, a chip
   with the widest of the language's six pace words, since #108; `judgeFacts`): its facts and chip inside the card, at least 2 px off the figure's box (its critical
-  highlight), the chip's word on one line in its frame, the card not cutting its content. An element cut with
+  highlight), the chip's word on one line in its frame, the card not cutting its content. In every view each figure reads as
+  one (`figureFaults()`, #167; the subtabs step reads the same on each tab): a number tile's figure on one line (a look's
+  `--n` rule must count on its own face's width a character: Dominion's is .6 em), and a percent's sign no further from its
+  figure than .3 of the figure's size, the locale's own space included. An element cut with
   an ellipsis counts as cut once its words run past its content box by more than Chromium's 1/64 px layout unit, which
   whole-px scroll widths do not show under about 1 px (`measure()` gives such a cut's `by` to 0.1 px). In English every
   overflow the record names for a view must be measured there (#98's third review: a record entry the page, or the

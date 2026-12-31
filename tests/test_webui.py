@@ -7545,6 +7545,20 @@ def test_the_odometer_row_rules_hold_in_every_sheet() -> None:
             assert "display: flex; justify-content: center;" in css_rule_body(css, ".nm-od-sep")[1], theme_id
 
 
+def test_a_long_figure_and_a_percents_sign_read_as_one_in_the_new_looks() -> None:
+    """#167, the rules the page probe's figureFaults() measures: Dominion's tiles count on its face's own width a character,
+    Republic's pink key draws the percent sign in the key's ink, and where the locale writes a space before the sign (French,
+    Spanish) Overseer and Dominion's key narrow it, a figure's full space being as wide as a digit; Turkish writes the sign first."""
+    starbase, overseer = read("themes/starbase.css"), read("themes/overseer.css")
+    for selector, characters, most in ((".nm-stat-v:not(.is-text)", 6, 26), (".nm-stat-v.is-big:not(.is-text)", 5, 36)):
+        rule = css_rule_body(starbase, f':root[data-variant="dominion"] {selector}')[1].strip()
+        assert rule == f"font-size: clamp(16px, calc(100cqw / (.62 * var(--n, {characters}))), {most}px);"
+    assert css_rule_body(starbase, ':root[data-variant="republic"] .nm-plan > .nm-big.m > small')[1].strip() == "color: inherit;"
+    assert ':is([data-variant="dominion"] .nm-plan > .nm-big.m:has(> small)) { word-spacing: -.35em; }' in starbase
+    assert css_rule_body(overseer, ":root:not(:lang(en)) .nm-big:has(> small)")[1].strip() == "word-spacing: -.5em;"
+    assert css_rule_body(overseer, ":root:lang(tr) .nm-big > small")[1].strip() == "margin: 0 2px 0 0;"
+
+
 def test_the_odometers_facts_wait_in_the_words_real_counts_take() -> None:
     """#164: before History's report lands its counts are 0, and French writes 0 with its singular ("0 requête"), some 10 px
     narrower than the plural that lands: each counted fact takes its words from a count of 2 until then."""

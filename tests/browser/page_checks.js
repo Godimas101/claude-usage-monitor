@@ -74,6 +74,9 @@
  *   header(lists)      the header bar's row at the window's width: {vw, sw, cw, refresh, ageShown, healthShown, link,
  *                      lines, inBar, cut, overlap, drawn, parts, metal}; lists.metal (#150): the elements whose look draws past
  *                      their box and how far ([{sel, reach}], page_probe.js's OVERSEER_DRAWN)
+ *   figureFaults()     #167: each figure in #main that does not read as one: a number tile's (.nm-stat-v, but words, is-text)
+ *                      on more lines than one, and a percent's sign (.nm-big > small) that stands further from its figure
+ *                      than .3 of the figure's size, or lies on it: [{kind: "lines" or "sign", text, size, by}]
  *   chips()            each chip in #main (.nm-chip, .nm-pace > b where a look frames it as one, and since #128 a limit card's
  *                      word after its title: Starbase's and Overseer's plate .nm-sev, a held card's cap .nm-cap): where its
  *                      words' ink sits
@@ -773,6 +776,33 @@ function header(lists) {
     link: text ? text.textContent : "", lines: tops.length, inBar: !tops.length || (top >= b.top - 0.5 && bottom <= b.bottom + 0.5), cut: cut,
     overlap: group && words ? +(words - group.left).toFixed(1) : null, drawn: drawn,
     parts: isFinite(parts) ? +parts.toFixed(2) : null, metal: metal === null ? null : +metal.toFixed(2) };
+}
+
+/* #167: each figure in #main that does not read as one (see the list at the top): a number tile's figure on more lines than one,
+ * and a percent's sign too far from its figure, or on it. A figure still waiting for its report is not read. */
+function figureFaults() {
+  var far = 0.3;                         // of the figure's size: the widest today, French's "13 %" with its space, is .23
+  var out = [];
+  var box = function (node) { var r = document.createRange(); r.selectNodeContents(node); return r; };
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-stat-v:not(.is-text):not([data-pending])"), function (v) {
+    var tops = [];
+    Array.prototype.forEach.call(box(v).getClientRects(), function (r) {
+      if (r.width > 0 && !tops.some(function (t) { return Math.abs(t - r.top) < r.height / 2; })) { tops.push(r.top); }
+    });
+    if (tops.length > 1) { out.push({ kind: "lines", text: v.textContent, size: parseFloat(getComputedStyle(v).fontSize), by: tops.length }); }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-big:not([data-pending]) > small"), function (s) {
+    var figure = Array.prototype.filter.call(s.parentElement.childNodes, function (n) { return n.nodeType === 3 && /\d/.test(n.data); })[0];
+    if (!figure || !s.getClientRects().length) { return; }
+    var digits = /\d(?:.*\d)?/.exec(figure.data), r = document.createRange();
+    r.setStart(figure, digits.index);
+    r.setEnd(figure, digits.index + digits[0].length);
+    var a = r.getBoundingClientRect(), b = box(s).getBoundingClientRect();
+    var gap = Math.round((b.left > a.left ? b.left - a.right : a.left - b.right) * 10) / 10;
+    var size = parseFloat(getComputedStyle(s.parentElement).fontSize);
+    if (gap > size * far || gap < 0) { out.push({ kind: "sign", text: s.parentElement.textContent, size: size, by: gap }); }
+  });
+  return out;
 }
 
 /* Each chip in #main (.nm-chip, and .nm-pace > b where a look frames the verdict as a chip; #128: a limit card's word after its
@@ -2735,7 +2765,7 @@ if (typeof module !== "undefined") {
   module.exports = { settled: settled, DESIGNED_CUTS: DESIGNED_CUTS, NEVER_CUT: NEVER_CUT, BAR_FLOOR: BAR_FLOOR, measure: measure,
     regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, CAPS_STATE_BOUND: CAPS_STATE_BOUND,
     CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, CAPS_STATE_BOUND_FORMS: CAPS_STATE_BOUND_FORMS, writeLines: writeLines,
-    readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, navTabs: navTabs, navAge: navAge,
+    readUpdate: readUpdate, header: header, figureFaults: figureFaults, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, navTabs: navTabs, navAge: navAge,
     sentenceStress: sentenceStress, GUARD_WORD: GUARD_WORD, guardStress: guardStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
     EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS,
     ROW_WORDS_MIN: ROW_WORDS_MIN, formChecks: formChecks,

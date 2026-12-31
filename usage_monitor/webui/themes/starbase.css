@@ -2475,6 +2475,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="republic"] .nm-plan { flex-direction: row; align-items: center; gap: 4px; margin-left: 6px; padding-bottom: 0; }
 :root[data-variant="republic"] .nm-plan > .nm-big.m { position: relative; z-index: 0; height: 28px; margin-left: -10px; padding: 0 22px 0 23px; color: var(--sb-ink); font-size: 20px; line-height: 28px; }
 :root[data-variant="republic"] .nm-plan > .nm-big.m::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 9.8px; right: 9.8px; background: var(--sb-accent); transform: skewX(var(--sb-rp-lean)); }
+/* the key's percent sign is written in the key's ink, not in the dim tone a figure on the page gives it (1.23:1 on the pink, #167) */
+:root[data-variant="republic"] .nm-plan > .nm-big.m > small { color: inherit; }
 :root[data-variant="republic"] .nm-plan .nm-facts { gap: 2px; font: var(--sb-fx) var(--sb-wh) 12px/1.3 var(--sb-f-text); letter-spacing: .12em; color: var(--sb-text); }
 :root[data-variant="republic"] .nm-plan .nm-facts > span + span { font-size: 11px; color: var(--sb-dim); }
 :root[data-variant="republic"] .nm-ratio { gap: 4px; height: 10px; margin: 10px 8px 8px 4px; transform: skewX(var(--sb-rp-lean)); }
@@ -3510,6 +3512,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="dominion"] .nm-dots button[aria-pressed="true"] { background: var(--sb-accent); }
 :root[data-variant="dominion"] .nm-dots button:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 :root[data-variant="dominion"] .nm-od-d { background: var(--sb-surface-2); }
+/* a figure fits its tile: this face writes every character .6 em wide, wider than the .55 the shared rule counts on, so a long figure takes a
+   smaller size before it would break onto a second line (#167) */
+:root[data-variant="dominion"] .nm-stat-v:not(.is-text) { font-size: clamp(16px, calc(100cqw / (.62 * var(--n, 6))), 26px); }
+:root[data-variant="dominion"] .nm-stat-v.is-big:not(.is-text) { font-size: clamp(16px, calc(100cqw / (.62 * var(--n, 5))), 36px); }
 /* the face draws a group sign right of the middle of its room: the padding brings it back between the two digits (#164) */
 :root[data-variant="dominion"] .nm-od-sep { padding-right: .11em; }
 :root[data-variant="dominion"] .nm-cmp-n { color: var(--sb-ok); }
@@ -3814,6 +3820,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* a reading's percent sign after a space (French "72 %"): the space is set in the 44 px digits, so it is narrowed to a thin
    one (with the 4 px gap beside it, about 8 px) */
 :root:not(:lang(en)) :is([data-variant="dominion"] :is([data-limit], #efficiency) .nm-big:has(> small)) { word-spacing: -.5em; }
+/* and in the plan's pink key, whose sign has no gap of its own: 5 px (#167) */
+:root:not(:lang(en)) :is([data-variant="dominion"] .nm-plan > .nm-big.m:has(> small)) { word-spacing: -.35em; }
 /* a card head's chip keeps its 16 px line, and the shared rule makes it 18 px tall: a px over the line and one under it, so its
    capitals stand in the middle (#73). The chip keeps the place it had on the title's baseline, a px over the head's top, so
    only its words move and the head keeps its height */

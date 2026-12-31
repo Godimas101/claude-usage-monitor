@@ -433,6 +433,10 @@
 //           its reports in stays within 0.5 px of where it settles (#117's critic, finding 9: a note typed into a row that
 //           grows must not hop between lines).
 //
+// #167 (the release checks of the looks added in v2.4):
+//   widths  also, in every view, each figure reads as one (figureFaults(), page_checks.js): a number tile's figure on one line,
+//           a percent's sign no further from its figure than .3 of the figure's size; the subtabs step reads the same on each tab.
+//
 // #117 gives Nostromo's limit facts their room (a label wraps over its time; where the time or the chip does not fit beside
 // the figure the facts move under it), and Gates' the same:
 //   widths  also, on the Overview in every language, look, state and size, each limit card at its widest (factsStress(),
@@ -807,6 +811,12 @@ function marksLater(item, lang) {
   return side(item.top, MARK_ABOVE) && side(item.bottom, MARK_BELOW);
 }
 
+/* #167: a page's figures each read as one, in every look and language: figureFaults() finds none. */
+function judgeFigures(where, faults) {
+  faults.forEach((f) => fail(`${where}: the figure "${f.text}" (${f.size} px) ` +
+    (f.kind === 'lines' ? `stands on ${f.by} lines` : `has its percent sign ${f.by} px away (under 0, over it)`)));
+}
+
 function judgeWidths(where, lang, look, state, page, size, m) {
   for (const item of m.over) {
     const metal = drawnMetal(item);
@@ -1099,6 +1109,7 @@ async function widthsView(browser, server, lang, look, state, routed) {
         // a chip's words clear of its frame, and inside its card (chipItems)
         chipItems(m, lang, await page.evaluate(CHECKS.chips));
         judgeWidths(where, lang, look, state, hash, size, m);
+        judgeFigures(where, await page.evaluate(CHECKS.figureFaults));                              // #167
         if (lang !== 'en' && hash === 'limits') {
           const label = await page.evaluate(() => { const k = document.querySelector('#main .nm-meter .nm-mrow .k'); return k ? k.textContent : null; });
           if (label) { judgeStress(where + '/long label', await page.evaluate(CHECKS.meterStress, (label + ' ').repeat(4).trim() + ' ' + 'W'.repeat(40))); }
@@ -1671,6 +1682,7 @@ async function subtabsLook(browser, server, lang, look) {
         await choose(scope);
         const got = await page.evaluate(CHECKS.subTabsRead, false);
         judge(got, scope);
+        judgeFigures(`${at}/${scope}`, await page.evaluate(CHECKS.figureFaults));                   // #167
         subtabLines(all, got, `${at}/${scope}`, lang, size);              // Chris's answer 6: each note keeps its line
         subtabFigure(all, got, `${at}/${scope}`);                         // ... and the cost card's figure, where its share is beside it
         if (lang === 'en' && scope === 'session' && sizeName(size) === '1200x780') { subtabPaceLive.set(look, await page.evaluate(CHECKS.subTabsPace)); }
