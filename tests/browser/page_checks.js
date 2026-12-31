@@ -72,7 +72,8 @@
  *   readUpdate()       Settings' update row and buttons, and the update banner's heading, sentence and buttons; and the
  *                      run's chips, sizes and status line where one shows (#58 on Settings, #114 in the banner)
  *   header(lists)      the header bar's row at the window's width: {vw, sw, cw, refresh, ageShown, healthShown, link,
- *                      lines, inBar, cut, overlap, drawn, parts, metal}; lists.metal (#150): the elements whose look draws past
+ *                      lines, inBar, cut, overlap, drawn, parts, metal, nameLines, linkTall}; lists.metal (#150): the
+ *                      elements whose look draws past
  *                      their box and how far ([{sel, reach}], page_probe.js's OVERSEER_DRAWN)
  *   chips()            each chip in #main (.nm-chip, .nm-pace > b where a look frames it as one, and since #128 a limit card's
  *                      word after its title: Starbase's and Overseer's plate .nm-sev, a held card's cap .nm-cap): where its
@@ -659,7 +660,9 @@ function readUpdate() {
  * the step to judge. And for the bar
  * itself: parts, how far the furthest of its elements' boxes and words reaches past its padding box's right edge (0 or less:
  * inside), and metal, how far the furthest metal of lists.metal, the bar's own or an element's in it, reaches past that edge
- * (null: none), each reach from its element's padding box, where a ::before or ::after placed absolutely is anchored. */
+ * (null: none), each reach from its element's padding box, where a ::before or ::after placed absolutely is anchored.
+ * #159: nameLines, how many lines the product's name takes (the brand's own words, not a mark or a big word beside them), and
+ * linkTall, how far the link's lines are taller than its own box (a key or a screen drawn there), in px: 0 or less is inside. */
 function header(lists) {
   var bar = document.querySelector(".nm-bar");
   var refresh = document.getElementById("refresh");
@@ -767,12 +770,25 @@ function header(lists) {
       bottom = Math.max(bottom, q.bottom);
     });
   }
+  // #159: the product's name (the brand's own text nodes), its lines; and the link's lines against the box that holds them
+  var nameTops = [];
+  Array.prototype.forEach.call(brand ? brand.childNodes : [], function (n) {
+    if (n.nodeType !== 3 || !n.nodeValue.trim()) { return; }
+    var nr = document.createRange();
+    nr.selectNodeContents(n);
+    Array.prototype.forEach.call(nr.getClientRects(), function (q) {
+      if (q.width > 0 && !nameTops.some(function (t) { return Math.abs(t - q.top) < 2; })) { nameTops.push(q.top); }
+    });
+  });
+  var link = document.getElementById("uplink");
+  var tall = text && tops.length ? text.getBoundingClientRect().height - link.getBoundingClientRect().height : null;
   var b = bar.getBoundingClientRect();
   return { vw: innerWidth, sw: bar.scrollWidth, cw: bar.clientWidth, refresh: r ? +r.right.toFixed(1) : null,
     ageShown: shown(age), healthShown: shown(document.querySelector(".nm-health [data-updated]")),
     link: text ? text.textContent : "", lines: tops.length, inBar: !tops.length || (top >= b.top - 0.5 && bottom <= b.bottom + 0.5), cut: cut,
     overlap: group && words ? +(words - group.left).toFixed(1) : null, drawn: drawn,
-    parts: isFinite(parts) ? +parts.toFixed(2) : null, metal: metal === null ? null : +metal.toFixed(2) };
+    parts: isFinite(parts) ? +parts.toFixed(2) : null, metal: metal === null ? null : +metal.toFixed(2),
+    nameLines: nameTops.length, linkTall: tall === null ? null : +tall.toFixed(2) };
 }
 
 /* Each chip in #main (.nm-chip, and .nm-pace > b where a look frames the verdict as a chip; #128: a limit card's word after its

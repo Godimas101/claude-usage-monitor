@@ -993,7 +993,14 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
     Night City's below 801 px; a pseudo-locale bar with its longest link word needs 1048 px, and 860 px without the data
     age; under 801 px every language hides Nostromo's brand mark, and under 704 px its data age: #158, below), then the
     words wrap to a second line
-    (`.nm-uplink`; two lines fit each bar, Gates' pill grows). They are never cut.
+    (`.nm-uplink`; two lines fit each bar, Gates' pill grows). They are never cut. Starbase's bars give way in #152's order
+    while the guard holds too (#159), when a link that is not live and the hold stand side by side. Federation's peach and
+    rose blocks shrink first. Republic's space before the keys narrows to 8 px, the product's name goes to two lines and
+    keeps them (a grid track as wide as CLAUDE USAGE is its floor), and only then does the link's key grow for a second line,
+    from 20 to 28 px. Empire's name has the same floor; up to 743 px its tab's and its link's letters close up and its gaps
+    narrow to 8 px. The floors hold from 704 px: in a smaller page (below) Refresh needs that room. English has one of these
+    steps: up to 747 px, holding beside a link that is neither live nor STALE, Republic's keys, short title and name draw
+    their letters closer, since the name took a third line there, across the keystone's inner lines.
   - Chips: a card's title row wraps, so a chip moves below its title; a chip's own word never wraps. Night City's chips and
     its framed pace verdict grow past their 14 px line, so an accented capital or a cedilla clears the 1 px frame.
   - An Overview card's meta that does not fit beside its title moves under it, right-aligned, and wraps there if it is
@@ -1566,10 +1573,13 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   measure, no longer shows fails), and before the step `measure()` is checked on a page of its own (`measureSelfCheck`:
   an ellipsis cut by a third of a px is one item, its `by` under 1 px). The header step also fails where the
   data age is in neither the header nor the health box's UPDATED row (in Starbase's looks also with the guard armed, #140,
-  and in Empire holding, #154), and where that row beside the tabs (#158) runs past its box, covers a tab, or moves the page
-  as the age grows; what the holding pass found in Empire at 704 px that was there before it, the test language's and the doubled
-  link words on three or four lines, is `HEADER_KNOWN`. Beside its guard's plate Empire's age must stand before Refresh (#154). Outside English it writes the link's words twice as long: they wrap to at
-  most two lines inside the bar. In Overseer (#150) the header step reads the look's drawn metal as the widths step does
+  and holding, #154 in Empire and #159 in all four), and where that row beside the tabs (#158) runs past its box, covers a
+  tab, or moves the page as the age grows. Beside its guard's plate Empire's age must stand before Refresh (#154). Outside
+  English it writes the link's words twice as long: they wrap to at most two lines inside the bar. It does so for the
+  no-link word in every look, and for every link word in Starbase's looks while the guard holds
+  (`doubledWord`, #159). In every look the product's name takes at most two lines, and the link's lines stand inside
+  the link's own box, a key or a screen (`header()`'s `nameLines` and `linkTall`, #159). In Overseer (#150) the header
+  step reads the look's drawn metal as the widths step does
   (`OVERSEER_DRAWN`, with the header's own: the mud on the bar's ledge drawn out to the window's edges, 19 px past the
   bar, the bare header's marks, the gauges' collars): the bar passes running past its box when all its parts and words
   stay inside it and it runs no further than that metal (`header()`'s `parts` and `metal`), and a part wider than its box

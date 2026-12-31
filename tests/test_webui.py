@@ -21,6 +21,7 @@ against the dev server (python -m usage_monitor.ui.devserver).
 from __future__ import annotations
 
 import ast
+import functools
 import hashlib
 import json
 import math
@@ -30,6 +31,7 @@ import shutil
 import subprocess
 import unicodedata
 import urllib.parse
+from collections.abc import Callable
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -10858,6 +10860,109 @@ def test_the_data_age_can_be_read_in_every_look_language_and_window() -> None:
                     assert (sheet.value(box, "margin"), sheet.value(box, "align-self"), sheet.value(box, "justify-content")) == (margin, "center", "flex-end"), where
                     assert re.fullmatch(r"\d+px", sheet.value(box, "min-width") or ""), where
                     assert sheet.value(box + [rows[2]], "white-space") == "nowrap" and sheet.value(nav, "align-items") == "stretch", where
+
+
+SB_LINK_STATES = ("live", "paused", "loading", "stale", "offline", "rate_limited", "no_credentials")
+
+
+@functools.lru_cache(maxsize=None)
+def sb_bar_sheet(width: int, lang: str) -> css_cascade.Sheet:
+    """Starbase's sheet in a window, of its rules those that name a part of the header (the sheet is long, and sb_bar asks much)."""
+    sheet = css_cascade.Sheet(THEME_CSS["starbase"], {}, width, 760, page_lang=lang)
+    sheet.rules = [rule for rule in sheet.rules if re.search(r"nm-bar|nm-brand|uplink|guard-mark", " ".join(rule.selectors))]
+    return sheet
+
+
+def sb_bar(variant: str, width: int, lang: str, guard: str = "off", status: str = "live") -> Callable[..., str | None]:
+    """Starbase's header as index.html and app.js lay it out (renderChrome, renderGuardMark: #screen's data-guard, the guard's
+    plate, #uplink's data-status), asked of the sheet's cascade: a part by its name, a property, and a pseudo-element."""
+    sheet = sb_bar_sheet(width, lang)
+    link = css_node("span#uplink.nm-uplink" + ("" if status == "live" else ".is-down"), data_status=status)
+    bar, right = css_node("header.nm-bar"), css_node("div.nm-bar-r")
+    screen = css_node("div#screen.nm-screen" + ("" if status in ("live", "paused") else ".is-stale"), **({} if guard == "off" else {"data_guard": guard}))
+    screen.inside = ((css_node("div.nm-content"), bar, right, link),)
+    page = [css_node("html", lang=lang, data_theme="starbase", data_variant=variant), css_node("body"), screen, css_node("div.nm-content"), bar]
+    parts = {"bar": page, "group": page + [right], "name": page + [css_node("div.nm-brand")], "link": page + [right, link],
+             "words": page + [right, link, css_node("span#uplink-text")], "hold": page + [right, css_node("span#guard-mark", data_guard=guard)]}
+    return lambda part, prop, pseudo=None: sheet.value(parts[part], prop, pseudo)
+
+
+def test_republics_name_keeps_its_two_lines_while_the_guard_holds() -> None:
+    """#159: while the guard holds beside a link that is not live, Republic's bar has two keys, and up to 736 px wide the name took
+    a third line, across the keystone's inner lines, in English and French. #152's first step: the two keys', the short title's
+    and the name's letters close up, and the name may stand 8 px from the keys, up to 747 px (the longest hold, 23H 59M). Nothing
+    else in English moves: not with the guard off or armed, not beside a live link (whose key the hold takes) or STALE, which
+    left the name two lines, and not above 747 px."""
+    wide = ("16px", ".16em", ".32em", ".14em", ".14em")
+    close = ("8px", ".08em", ".14em", ".06em", ".06em")
+    for width in (704, 736, 747, 748, 800):
+        for guard in ("off", "armed", "holding"):
+            for status in SB_LINK_STATES:
+                look = sb_bar("republic", width, "en", guard, status)
+                letters = [re.search(r"[\d.]+em", look(part, "letter-spacing", pseudo) or "").group(0)
+                           for part, pseudo in (("name", None), ("name", "::before"), ("link", None), ("hold", None))]
+                holds = guard == "holding" and status not in ("live", "stale") and width <= 747
+                assert (look("bar", "gap"), *letters) == (close if holds else wide), (width, guard, status)
+                # English's name, key and plate are laid out as they were
+                assert (look("name", "display"), look("name", "grid-template-columns"), look("name", "flex-shrink")) == ("flex", None, "1000")
+                assert (look("link", "height"), look("link", "margin-right"), look("link", "line-height"), look("words", "white-space")) == ("20px", None, None, "nowrap")
+                assert look("link", "right", "::before") == "7px", (width, guard, status)
+
+
+def test_republics_bar_gives_way_in_the_rules_order_outside_english() -> None:
+    """#159, #152's order in Republic's bar outside English, whatever the guard says: the space before the keys narrows to 8 px; the
+    name gives way before the keys (its flex-shrink), to two lines and no third: its floor is CLAUDE USAGE on one line, measured
+    91.5 px with the letters it has up to 800 px, 104 up to 1000 and 116.5 above; and only then the link's words take a second
+    line, their key growing with them (two lines of 14 px: 28, inside the keystone's inner 32) with 3 px of the gap after it for
+    the plate's lean. Under 704 px (Windows' larger text size) the name keeps no floor, so REFRESH has the room."""
+    for width, floor in ((563, None), (703, None), (704, 92), (800, 92), (801, 105), (1000, 105), (1001, 117), (1184, 117)):
+        for guard in ("off", "armed", "holding"):
+            for status in SB_LINK_STATES:
+                look, where = sb_bar("republic", width, "fr", guard, status), (width, guard, status)
+                assert (look("bar", "gap"), look("name", "flex-shrink"), look("name", "min-width")) == ("8px", "99999", "min-content"), where
+                assert look("name", "display") == ("grid" if floor else "flex"), where
+                assert look("name", "grid-template-columns") == (f"max-content minmax({floor}px, max-content)" if floor else None), where
+                assert look("words", "white-space") == "normal", where
+                assert [look("link", prop) for prop in ("height", "min-height", "line-height", "margin-right")] == ["auto", "20px", "14px", "-3px"], where
+                # the plate stands where English's does: 3 px of the key's own box at its right, taken back by the margin
+                assert look("link", "right", "::before") == "calc(7px + 3px)" and look("link", "left", "::before") == "7px", where
+                assert look("link", "padding-right") == ("20px" if status in ("stale", "no_credentials", "loading") else "22px"), where
+
+
+def test_empires_name_keeps_its_two_lines_beside_the_hold_outside_english() -> None:
+    """#159: in Empire outside English the name takes a second line and no third, which stood in the band over it (French, holding,
+    at 704 px): its floor is CLAUDE USAGE on one line, measured 113.1 px with the closer letters it has up to 800 px and 128.7
+    above. Up to 743 px, while the guard holds beside a link that is not live, the tab's and the link's letters close up, the
+    spaces after the tab, before the link and before Refresh narrow from 16 to 8 px (the plate keeps its 8 px from the link), and
+    the name goes to its second line before the link's words do. English has none of it."""
+    for lang in ("en", "fr"):
+        for width in (563, 703, 704, 743, 744, 800, 801, 1184):
+            for guard in ("off", "armed", "holding"):
+                for status in SB_LINK_STATES:
+                    look, where = sb_bar("empire", width, lang, guard, status), (lang, width, guard, status)
+                    floor = None if lang == "en" or width < 704 else 114 if width <= 800 else 129
+                    assert look("name", "grid-template-columns") == (f"max-content minmax({floor}px, max-content)" if floor else None), where
+                    assert look("name", "display") == ("grid" if floor else "flex"), where
+                    steps = lang != "en" and width <= 743 and guard == "holding" and status != "live"
+                    assert (look("bar", "gap"), look("group", "gap")) == (("8px", "8px") if steps else ("16px", "16px")), where
+                    assert look("name", "flex-shrink") == ("99999" if steps else None), where
+                    tab = ".08em" if steps else ".16em" if lang != "en" and width <= 800 else ".26em"
+                    assert look("name", "letter-spacing", "::before") == tab, where
+                    assert look("name", "margin-right", "::before") == ("8px" if steps else None), where
+                    assert look("link", "letter-spacing") == (".06em" if steps else ".14em"), where
+                    assert look("hold", "margin-left") == ("0" if steps else "-8px"), where
+
+
+def test_federations_blocks_give_way_to_the_link_while_the_guard_holds() -> None:
+    """#159, #152's first step: while the guard holds, the two coloured blocks left of it, peach and rose, shrink before the link's
+    words take a second line, which would push the name down, outside English. In English they keep their 89 px."""
+    for width in (704, 760, 800, 1184):
+        for guard in ("off", "armed", "holding"):
+            english, french = (sb_bar("federation", width, lang, guard) for lang in ("en", "fr"))
+            assert english("group", "flex-shrink", "::before") is None, (width, guard)
+            assert french("group", "flex-shrink", "::before") == ("99999" if guard == "holding" else None), (width, guard)
+            assert english("group", "flex", "::before") == french("group", "flex", "::before") == ("0 0 89px" if guard == "holding" else "523 1 0"), (width, guard)
+        assert sb_bar("federation", width, "fr", "holding")("group", "min-width", "::before") == "0", width
 
 
 def test_overseers_old_cards_draw_their_charts_in_the_stale_grey() -> None:

@@ -2181,7 +2181,8 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="republic"] .nm-uplink.is-down { padding: 0 17px 0 18px; color: var(--sb-stale); }
 :root[data-variant="republic"] .nm-uplink.is-down::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sb-stale); }
 :root[data-variant="republic"] .nm-uplink.is-down .nm-alive { display: none; }
-/* the key's plate holds one line (20 px), so its words never wrap, in any language */
+/* the key's plate holds one line (20 px), so its words never wrap in English (outside English they may, and the key grows:
+   the end of the sheet) */
 :root[data-variant="republic"] #uplink-text { white-space: nowrap; }
 :root[data-variant="republic"] #uplink[data-status="paused"] { padding: 0 19px 0 20px; color: var(--sb-ink); }
 :root[data-variant="republic"] #uplink[data-status="paused"]::before { background: var(--sb-accent-2); box-shadow: none; }
@@ -2205,6 +2206,16 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 :root[data-variant="republic"] #screen[data-guard="holding"] #guard-mark::before { background: var(--sb-alert); box-shadow: none; }
 :root[data-variant="republic"] #screen[data-guard="holding"] #uplink[data-status="live"] { display: none; }
 :root[data-variant="republic"] #screen[data-guard="holding"]:has(#uplink[data-status="live"]) #guard-mark { margin-right: 0; }
+/* #159: while the guard holds and the link is not live, the bar holds two keys, and in the smallest windows the name took a third
+   line, across the keystone's lines (English to 736 px wide, French too). #152's first step gives it the room: the two keys' words
+   draw their letters closer (.14 to .06 em), and so do the short title and the name (as outside English up to 800 px wide), and
+   the name may stand 8 px from the keys. To 747 px, for the longest hold (23H 59M). STALE left the name its two lines */
+@media (max-width: 747px) {
+  :root[data-variant="republic"] #screen[data-guard="holding"]:has(#uplink:not([data-status="live"], [data-status="stale"])) .nm-bar { gap: 8px; }
+  :root[data-variant="republic"] #screen[data-guard="holding"]:has(#uplink:not([data-status="live"], [data-status="stale"])) .nm-brand { letter-spacing: .08em; }
+  :root[data-variant="republic"] #screen[data-guard="holding"]:has(#uplink:not([data-status="live"], [data-status="stale"])) .nm-brand::before { letter-spacing: .14em; }
+  :root[data-variant="republic"] #screen[data-guard="holding"]:has(#uplink:not([data-status="live"], [data-status="stale"])) :is(#guard-mark, #uplink) { letter-spacing: .06em; }
+}
 :root[data-variant="republic"] #data-age { font: var(--sb-fx) var(--sb-w) 12px/1 var(--sb-f-text); letter-spacing: .14em; color: var(--sb-dim); }
 :root[data-variant="republic"] .nm-screen.is-stale #data-age { color: var(--sb-stale); }
 
@@ -3669,6 +3680,9 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 @media (max-width: 760px) {
   :root:not(:lang(en)) :is([data-variant="federation"] .nm-bar-r)::before { min-width: 0; }
 }
+/* and so do the two left of them while the guard holds (#159: HOLD stands in the orange one's place): peach and rose may shrink
+   to nothing before the link's words take a second line, which would push the name down */
+:root:not(:lang(en)) :is([data-variant="federation"] #screen[data-guard="holding"] .nm-bar-r)::before { flex-shrink: 99999; }
 
 /* ── empire ── */
 /* a nav name has 116 px (4.7). Nothing shrinks outside English (#98), so a one-word name longer than that first gives up its
@@ -3694,6 +3708,25 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
    gives way first below 1101 px, so the name keeps its tracking */
 @media (min-width: 801px) and (max-width: 839px) {
   :root:not(:lang(en)) :is([data-variant="empire"] #screen[data-guard="holding"] .nm-brand) { letter-spacing: .18em; }
+}
+/* #159: the name takes its second line and no third, which would stand in the band over it: its floor is CLAUDE USAGE on one
+   line (114 px, 129 with the wider letters). Under 704 px (Windows' larger text size) it keeps none: Refresh needs the room */
+@media (min-width: 704px) {
+  :root:not(:lang(en)) :is([data-variant="empire"] .nm-brand) { display: grid; grid-template-columns: max-content minmax(114px, max-content); }
+}
+@media (min-width: 801px) {
+  :root:not(:lang(en)) :is([data-variant="empire"] .nm-brand) { grid-template-columns: max-content minmax(129px, max-content); }
+}
+/* and in the smallest windows the hold's plate beside a link that is not live left the name a third line (French at
+   704 px), and the test language's link words three or four. #152's order again: the tab's word and the link's draw their
+   letters closer, the spaces after the tab, before the link and before Refresh narrow from 16 to 8 px (the plate keeps its 8 px
+   from the link), and the name goes to its two lines before the link's words take a second */
+@media (max-width: 743px) {
+  :root:not(:lang(en)) :is([data-variant="empire"] #screen[data-guard="holding"]:has(#uplink:not([data-status="live"])) :is(.nm-bar, .nm-bar-r)) { gap: 8px; }
+  :root:not(:lang(en)) :is([data-variant="empire"] #screen[data-guard="holding"]:has(#uplink:not([data-status="live"])) .nm-brand) { flex-shrink: 99999; }
+  :root:not(:lang(en)) :is([data-variant="empire"] #screen[data-guard="holding"]:has(#uplink:not([data-status="live"])) .nm-brand)::before { margin-right: 8px; letter-spacing: .08em; }
+  :root:not(:lang(en)) :is([data-variant="empire"] #screen[data-guard="holding"] #uplink:not([data-status="live"])) { letter-spacing: .06em; }
+  :root:not(:lang(en)) :is([data-variant="empire"] #screen[data-guard="holding"]:has(#uplink:not([data-status="live"])) #guard-mark) { margin-left: 0; }
 }
 /* the cost card's daily chart: a longer language's title and top amount take two lines over it, so its bars are 22 px shorter
    than English's (166 px, 158 in the default window) and the card is no taller than its left column makes it */
@@ -3737,6 +3770,27 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   :root:not(:lang(en)) :is([data-variant="republic"] .nm-brand) { letter-spacing: .08em; }
   :root:not(:lang(en)) :is([data-variant="republic"] .nm-brand)::before { letter-spacing: .14em; }
 }
+/* #159: and the row gives way in #152's order: the space before the keys narrows to 8 px (a key's plate stands 7 px further in);
+   the name takes its second line and no third (its floor is CLAUDE USAGE on one line, 92 px with these letters, 105 and 117 with
+   the wider ones); only then the link's words take a second line: their key grows from 20 to 28 px, inside the keystone's
+   inner line. Its plate leans further out then, so 3 px of the gap after it are the key's own box; the plate stands where it
+   stood. No word the four languages have takes that second line. (Under 704 px, Windows' larger text size, the name keeps no
+   floor: Refresh needs the room) */
+:root:not(:lang(en)) :is([data-variant="republic"] .nm-bar) { gap: 8px; }
+:root:not(:lang(en)) :is([data-variant="republic"] .nm-brand) { flex-shrink: 99999; }
+@media (min-width: 704px) {
+  :root:not(:lang(en)) :is([data-variant="republic"] .nm-brand) { display: grid; grid-template-columns: max-content minmax(92px, max-content); grid-auto-flow: column; grid-auto-columns: max-content; }
+}
+@media (min-width: 801px) {
+  :root:not(:lang(en)) :is([data-variant="republic"] .nm-brand) { grid-template-columns: max-content minmax(105px, max-content); }
+}
+@media (min-width: 1001px) {
+  :root:not(:lang(en)) :is([data-variant="republic"] .nm-brand) { grid-template-columns: max-content minmax(117px, max-content); }
+}
+:root:not(:lang(en)) :is([data-variant="republic"] #uplink) { height: auto; min-height: 20px; margin-right: -3px; padding-right: 22px; line-height: 14px; }
+:root:not(:lang(en)) :is([data-variant="republic"] #uplink:is([data-status="stale"], [data-status="no_credentials"], [data-status="loading"])) { padding-right: 20px; }
+:root:not(:lang(en)) :is([data-variant="republic"] #uplink)::before { right: calc(var(--sb-rp-s) + 3px); }
+:root:not(:lang(en)) :is([data-variant="republic"] #uplink-text) { white-space: normal; }
 /* Chris's answer 3 on #126 (2026-12-24): outside English, where the sentence beside the tabs takes more lines than the title,
    the title stands at the head's middle, so its contents stay centred as it grows, and the sentence stands on the head's foot,
    not on the title's baseline (from there its second line hung below the title and made the head 13 px taller: French's at
