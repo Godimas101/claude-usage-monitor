@@ -14,7 +14,7 @@
 A free Windows tray utility that keeps your **Claude Code plan usage** where you can see it: a floating widget, a strip beside the clock, a tray icon and a full dashboard. It asks Anthropic's usage API for your limits (with the sign-in Claude Code already has), reads Claude Code's own transcripts to show what your work would cost at API list prices, and never sends a single prompt to Claude.
 
 <p align="center">
-  <img src="docs/images/hero.png" width="880" alt="A mock-up Windows desktop: the Nostromo dashboard, the floating widget in Nostromo, Night City and Gates and the taskbar strip next to the tray icon" />
+  <img src="docs/images/hero.png" width="880" alt="A mock-up Windows desktop: the Nostromo dashboard, the floating widget in Night City, Gates, Starbase and Overseer, and the taskbar strip next to the tray icon" />
 </p>
 
 ## 🚀 Quick Start
