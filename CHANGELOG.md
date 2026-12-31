@@ -4,6 +4,17 @@ All notable changes to Claude Usage Monitor. Format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-30
+
+Claude Usage Monitor 2.4 brings two new themes, speaks French, Spanish and Turkish, and shows each limit's own cost on the Overview.
+
+### Highlights
+- **Two new themes:** **Starbase**, four starship consoles in one theme, and **Overseer**, a weathered metal case with screens in five colours. Pick them in **Settings → Theme**.
+- **Four languages:** the app, Setup and the uninstaller now speak French, Spanish and Turkish as well as English. **If your Windows is in one of these languages, the app will be too after this update.** Settings → Widgets & display → Language changes it. The new texts are first drafts, so please report anything that reads wrong.
+- **The Overview, one limit at a time:** new tabs beside the title (**All**, **5H**, **7D** and **Fable**) show the cost, the cache and the model mix of just that window.
+- **Updates you can watch:** the download, the check and the restart show as they happen, in your theme's own style.
+- **Costs for the newest models:** Fable 5.2, Mythos 5.2, Opus 5.6 and Sonnet 5.6 now count.
+
 ### Added
 - **A fourth theme, Starbase**: an original design inspired by the control panels of science-fiction starships. It comes in four variants, each a console of its own: **Federation** (the default, rounded colour blocks), **Empire** (red angled frames), **Republic** (cyan keystone frames) and **Dominion** (notched black screens). Each has its own typeface, widgets, tray icon and dashboard, and brings its pages in its own way, and the dashboard opens with a short flight over a starfield (a click skips it). Dark only. Pick it in **Settings → Theme** ([#110](https://github.com/Godimas101/claude-usage-monitor/issues/110)).
 - **A fifth theme, Overseer**: an original design inspired by retro computers worn on the wrist. The widget, the strip, the hover tooltip and the dashboard share one weathered grey metal case, with textured screens set into it, needle gauges and a lamp for the link. The screens come in five colours: **Boy** (amber, the default), **Pip** (green), **Rocket** (red), **Hot Rod** (pink) and **Tesla** (blue). The tray icon is a lightning bolt that fills with your session usage, and the dashboard opens with a short hacking puzzle that solves itself (a click skips it). Dark only. Pick it in **Settings → Theme** ([#110](https://github.com/Godimas101/claude-usage-monitor/issues/110)).
