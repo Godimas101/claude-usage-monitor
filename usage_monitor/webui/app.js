@@ -5463,14 +5463,17 @@
     // The odometer rolls when the real total arrives, and the comparison box has nothing to say about a placeholder.
     S.odoTotal = skel ? null : num(od.total_tokens) || 0;
     S.cmpList = skel ? null : comparisonList(od);
+    // Before the report lands each fact's words are the ones real counts take: French writes one form for 0 and another for
+    // 41 911, some 10 px longer, and the facts took a line more when it landed (#164).
+    var words = function (value) { return skel ? 2 : countOf(value); };
     cards.push(cardPart("odometer", state, [e], function () {
       return card({
         key: "odometer", title: tLine("history.odometer.title"), meta: tLine("history.odometer.meta"), cls: "wide", id: "odometer",
         body: '<div class="nm-odo-row"><div class="nm-odo-main">' + odometerHTML(od.total_tokens, skel) +
-          '<div class="nm-odo-facts"><span>' + tHtmlPlural("history.odometer.requests", countOf(od.requests), { count: boldFigure(fmtInt(od.requests)) }) +
-          "</span><span>" + tHtmlPlural("history.odometer.output", countOf(od.output_tokens), { count: boldFigure(fmtCount(od.output_tokens)) }) +
+          '<div class="nm-odo-facts"><span>' + tHtmlPlural("history.odometer.requests", words(od.requests), { count: boldFigure(fmtInt(od.requests)) }) +
+          "</span><span>" + tHtmlPlural("history.odometer.output", words(od.output_tokens), { count: boldFigure(fmtCount(od.output_tokens)) }) +
           "</span><span>" + tHtml("history.odometer.api_equivalent", { amount: boldFigure(fmtUsd(od.cost_usd)) }) +
-          "</span><span>" + tHtmlPlural("history.odometer.active_days", countOf(h.active_days), { count: boldFigure(fmtInt(h.active_days)) }) + "</span></div></div>" +
+          "</span><span>" + tHtmlPlural("history.odometer.active_days", words(h.active_days), { count: boldFigure(fmtInt(h.active_days)) }) + "</span></div></div>" +
           '<div class="nm-compare" id="compare" aria-live="off"></div></div>'
       });
     }));

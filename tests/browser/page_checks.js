@@ -1326,11 +1326,23 @@ function odometer(extra) {
     var facts = row.querySelector(".nm-odo-facts");
     var f = facts ? facts.getBoundingClientRect() : null;
     var one = function (sel) { return lines(cmp.querySelector(sel)); };
+    // #164: the room between a group sign's own ink and the digits' boxes beside it, the least of them all (a space has no ink)
+    var signs = null, pen = document.createElement("canvas").getContext("2d");
+    Array.prototype.forEach.call(odo.querySelectorAll(".nm-od-sep"), function (s) {
+      if (!s.textContent.trim() || !s.previousElementSibling || !s.nextElementSibling) { return; }
+      var words = document.createRange(), look = getComputedStyle(s);
+      words.selectNodeContents(s);
+      pen.font = look.fontStyle + " " + look.fontWeight + " " + look.fontSize + " " + look.fontFamily;
+      var ink = pen.measureText(s.textContent), at = words.getBoundingClientRect().left;
+      var room = Math.min(at - ink.actualBoundingBoxLeft - s.previousElementSibling.getBoundingClientRect().right,
+        s.nextElementSibling.getBoundingClientRect().left - at - ink.actualBoundingBoxRight);
+      signs = signs === null ? room : Math.min(signs, room);
+    });
     return {
       narrow: window.matchMedia("(max-width: 1000px)").matches, stacked: !(c.top < box.bottom && c.bottom > box.top),
       pending: odo.hasAttribute("data-pending"), n: odo.querySelectorAll(".nm-od-d").length, chars: parts.length,
       box: [px(box.left), px(box.top), px(box.width), px(box.height)], digits: px(last.right - first.left),
-      past: px(last.right - box.right), over: px(over),
+      past: px(last.right - box.right), over: px(over), signs: signs === null ? null : px(signs),
       cols: getComputedStyle(row).gridTemplateColumns, cmp: [px(c.left), px(c.top), px(c.width), px(c.height)],
       pad: parseFloat(cs.paddingLeft), border: parseFloat(cs.borderLeftWidth), shadow: cs.boxShadow !== "none",
       cmpPast: cmpPast === null ? null : px(cmpPast), cmpLines: [one(".nm-cmp-n"), one(".nm-cmp-u"), one(".nm-cmp-t")],

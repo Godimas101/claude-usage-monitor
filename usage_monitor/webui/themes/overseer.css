@@ -1205,7 +1205,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-od-d { position: relative; display: block; flex: none; width: .64em; height: 1.1em; overflow: hidden; border: 1px solid var(--border-dim); }
 .nm-od-d .strip { display: flex; flex-direction: column; transform: translateY(calc(var(--d, 0) * -1.1em)); }
 .nm-od-d .strip i { display: block; flex: none; height: 1.1em; line-height: 1.1em; text-align: center; font-style: normal; }
-.nm-od-sep { display: block; flex: none; align-self: flex-end; width: .3em; text-align: center; color: var(--text-dim); }
+/* #164: the sign stands at its cell's middle though the face gives it a wider room than the cell (centred text that is wider than its
+   line starts at the left edge, and ran over the next digit) */
+.nm-od-sep { display: flex; justify-content: center; flex: none; align-self: flex-end; width: .3em; color: var(--text-dim); }
 @media (max-width: 1100px) {
   .nm-odo-row:has(.nm-od-d:nth-child(13 of .nm-od-d)) { grid-template-columns: minmax(0, 1fr); }
   .nm-odo-row:has(.nm-od-d:nth-child(13 of .nm-od-d)) > .nm-compare { border-left: 0; padding-left: 0; }
@@ -1320,8 +1322,10 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .nm-table td[data-pending] { background: linear-gradient(var(--track), var(--track)) left center / 70% 10px no-repeat; color: transparent; }
 .nm-table td.r[data-pending] { background-position: right center; background-size: 55% 10px; }
 .nm-odo[data-pending] { opacity: .55; }
-.nm-odo-facts b[data-pending] { display: inline-block; min-width: 6ch; }
-.nm-odo-facts > span:last-child b[data-pending] { min-width: 3ch; }
+/* as wide as a real figure of six characters (the active days' three), the row's .88 px between its letters counted, so the facts
+   take as many lines before History's report lands as after and the odometer holds still (#122, #164) */
+.nm-odo-facts b[data-pending] { display: inline-block; min-width: calc(6ch + 5.28px); }
+.nm-odo-facts > span:last-child b[data-pending] { min-width: calc(3ch + 2.64px); }
 /* the numbers on screen are being refreshed and it is taking a while: the card's outline brightens */
 .nm-card[data-updating] { border-color: var(--text); }
 
@@ -1537,4 +1541,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 @media (min-width: 1001px) {
   :root:not(:lang(en)) .nm-grid > .nm-card { min-height: auto; }
 }
-:root:lang(tr) .nm-odo-facts b[data-pending] { min-width: calc(6ch + .12em); }
+/* the figures under History's odometer before its report lands: French's and Spanish's output tokens ("223,9 M") are a character
+   longer than English's and Turkish's two ("223,9 Mn"), and French's narrow space takes half a character (#164) */
+:root:lang(es) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: calc(7ch + 6.16px); }
+:root:lang(fr) .nm-odo-facts > span:nth-child(1) b[data-pending] { min-width: calc(5.5ch + 5.28px); }
+:root:lang(fr) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: calc(7ch + 6.16px); }
+:root:lang(fr) .nm-odo-facts > span:nth-child(3) b[data-pending] { min-width: calc(6.5ch + 6.16px); }
+:root:lang(tr) .nm-odo-facts > span:nth-child(2) b[data-pending] { min-width: calc(8ch + 7.04px); }
