@@ -1491,6 +1491,24 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
 /* a nav tab too long for its row wraps, and its tab grows with its two lines; the link's words wrap on their screen */
 :root:not(:lang(en)) .nm-menu a { height: auto; min-height: 36px; white-space: normal; }
 :root:not(:lang(en)) .nm-uplink { white-space: normal; }
+/* and the header gives them the room in #152's order (#160). First the bare metal round the gauges, down to 12 px at each side
+   of them (20 in English: the box reaches 8 px over the brand's margin and LINK's, and its marks take the 8 px back, so all
+   stands where it stood while there is room), then the 12 px between them (from 1101 px wide: half of it in each gauge's own
+   column, 84 px down to 72). Then the LINK screen narrows, no further than its longest word, and its words take a second line
+   on it (two lines of 15 px stand inside the screen's 32; one stands where it stood). What it stands among keeps its width:
+   the printed labels, DATA AGE and REFRESH. So the bar never runs past the window. No word the four languages have needs the
+   second line; the page check's doubled words do */
+:root:not(:lang(en)) .nm-gap { min-width: min-content; margin: 0 -8px; }
+:root:not(:lang(en)) .nm-gap::before { left: -52px; right: -12px; }
+@media (min-width: 1101px) {
+  :root:not(:lang(en)) .nm-gap { gap: 0; }
+  :root:not(:lang(en)) .nm-gap > span { flex: 0 1 84px; width: auto; min-width: 72px; }
+}
+:root:not(:lang(en)) .nm-bar-r { flex: 0 1 auto; min-width: min-content; }
+:root:not(:lang(en)) .nm-bar-r > :not(.nm-uplink) { flex: none; }
+:root:not(:lang(en)) #uplink-text { grid-template-columns: minmax(min-content, max-content) minmax(18px, 1fr); line-height: 15px; }
+/* beside LIVE the word leaves the thumb the 24 px it stands in, 8 of them the screen's padding */
+:root:not(:lang(en)) .nm-uplink[data-status="live"] #uplink-text { grid-template-columns: minmax(min-content, max-content) minmax(24px, 1fr); }
 /* DATA HEALTH's printed labels wrap over their screens at every width (two lines fit the footer), so the cells keep only their
    values' widths. A cell that still finds no room before the knob gives way as a whole, the last first (as the gauges and the
    health screens give way in a small window): the row wraps, and its second line lies below the window, under the case. A

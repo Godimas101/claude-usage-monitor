@@ -105,10 +105,10 @@
 //           usage guard, every link word again with the guard armed (headerGuards: the probe answers the state so); in
 //           Dominion, whose name's wings give way to them then (Chris's call 3, A), the words take one line, two only in the
 //           test language. #154: in Empire again with the guard holding (HOLD 2H 14M), its age keeping its place beside the
-//           plate from 801 px, before Refresh (chosen, option B); #159: and so in all four Starbase looks. There every
-//           link word is written twice in its turn, not only offline's (doubledWord). #159: in every look the product's name
-//           takes at most two lines (a third stood across Republic's keystone, in English too, and in Empire's band), and the
-//           link's lines stand inside the link's own box, a key or a screen (linkTall). In a page
+//           plate from 801 px, before Refresh (chosen, option B); #159: and so in all four Starbase looks. There, and in
+//           Overseer (#160), every link word is written twice in its turn, not only offline's (doubledWord). #159: in every
+//           look the product's name takes at most two lines (a third stood across Republic's keystone, in English too, and in
+//           Empire's band), and the link's lines stand inside the link's own box, a key or a screen (linkTall). In a page
 //           under 704 px (NARROW_WIDTHS: Windows' larger text size makes one) only the age is held: readable, and in Nostromo,
 //           Gates and Starbase's looks at the end of the tabs, where it takes no room from Refresh.
 //   tabs    #155: every page of the sidebar opened in turn in each language and look, so that its own tab is the open one, at
@@ -3364,8 +3364,8 @@ const LINK_DETAIL = { offline: DETAIL, rate_limited: 'Usage API rate limited', p
 const headerGuards = (look) => (STARBASE_LOOKS.includes(look) ? ['off', 'armed', 'holding'] : ['off']);
 const HOLD_FOR = (2 * 60 + 14) * 60000;
 // Which link words are written twice outside English: offline's in every look (#98's review), and every one where the bar has
-// steps of its own for them: in Starbase's looks while the guard holds (#159)
-const doubledWord = (guard, code) => code === 'offline' || guard === 'holding';
+// steps of its own for them: in Starbase's looks while the guard holds (#159) and in Overseer (#160)
+const doubledWord = (look, guard, code) => code === 'offline' || guard === 'holding' || look.startsWith('overseer');
 
 /* One reading of the header's row (page_checks.js's header()): the bar inside the window, Refresh inside it, nothing cut in
  * the bar, the brand's words clear of the right-hand group, the product's name on at most two lines (#159) and the link's
@@ -3485,7 +3485,7 @@ async function headerView(browser, server, lang, look, guard, code) {
     result.header[where] = seen;
     // outside English, the link's words far longer than any (doubledWord's, written twice): they wrap inside the bar, and the
     // bar holds its row at every width (#98's owner question 1: the status word wraps, never cut)
-    if (lang !== 'en' && doubledWord(guard, code)) {
+    if (lang !== 'en' && doubledWord(look, guard, code)) {
       await page.evaluate(`window.__probeHeader = ${CHECKS.header.toString()}`);
       for (const width of HEADER_WIDTHS) {
         await page.setViewportSize({ width, height: 601 });

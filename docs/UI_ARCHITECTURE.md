@@ -1001,6 +1001,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
     narrow to 8 px. The floors hold from 704 px: in a smaller page (below) Refresh needs that room. English has one of these
     steps: up to 747 px, holding beside a link that is neither live nor STALE, Republic's keys, short title and name draw
     their letters closer, since the name took a third line there, across the keystone's inner lines.
+    Overseer's header does it in the same order at every width (#160): the bare metal round the gauges goes first, then the
+    12 px between them, then the LINK screen narrows and its words take a second line on it; the printed labels, DATA AGE and
+    REFRESH keep their width.
   - Chips: a card's title row wraps, so a chip moves below its title; a chip's own word never wraps. Night City's chips and
     its framed pace verdict grow past their 14 px line, so an accented capital or a cedilla clears the 1 px frame.
   - An Overview card's meta that does not fit beside its title moves under it, right-aligned, and wraps there if it is
@@ -1576,8 +1579,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   and holding, #154 in Empire and #159 in all four), and where that row beside the tabs (#158) runs past its box, covers a
   tab, or moves the page as the age grows. Beside its guard's plate Empire's age must stand before Refresh (#154). Outside
   English it writes the link's words twice as long: they wrap to at most two lines inside the bar. It does so for the
-  no-link word in every look, and for every link word in Starbase's looks while the guard holds
-  (`doubledWord`, #159). In every look the product's name takes at most two lines, and the link's lines stand inside
+  no-link word in every look, and for every link word in Starbase's looks while the guard holds and in Overseer
+  (`doubledWord`, #159, #160). In every look the product's name takes at most two lines, and the link's lines stand inside
   the link's own box, a key or a screen (`header()`'s `nameLines` and `linkTall`, #159). In Overseer (#150) the header
   step reads the look's drawn metal as the widths step does
   (`OVERSEER_DRAWN`, with the header's own: the mud on the bar's ledge drawn out to the window's edges, 19 px past the

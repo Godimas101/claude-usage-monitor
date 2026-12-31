@@ -10965,6 +10965,42 @@ def test_federations_blocks_give_way_to_the_link_while_the_guard_holds() -> None
         assert sb_bar("federation", width, "fr", "holding")("group", "min-width", "::before") == "0", width
 
 
+def test_overseers_header_gives_way_in_the_rules_order_outside_english() -> None:
+    """#160, #152's order in Overseer's header outside English: LINK's words never wrapped (their column was max-content, and the
+    right-hand group flex: none), so words longer than their room pushed REFRESH out of the window. Now the bare metal round the
+    gauges goes first, down to 12 px at each side of them, then from 1101 px the 12 px between them (half in each one's column,
+    84 px down to 72); then the LINK screen narrows, never under its longest word, and its words take a second line of 15 px (two
+    stand inside its 32 px). The labels, DATA AGE and REFRESH keep their width, and beside LIVE the thumb its 24 px. The metal's
+    marks keep their place. English has none of it."""
+    def parts(lang: str, width: int, status: str) -> Callable[..., str | None]:
+        sheet = ov_sheet(width, lang=lang)
+        bar = ov_screen(status) + [css_node("div.nm-content"), css_node("header.nm-bar")]
+        right = bar + [css_node("div.nm-bar-r")]
+        link = right + [css_node("span#uplink.nm-uplink", data_status=status)]
+        where = {"metal": bar + [css_node("div.nm-gap")], "gauge": bar + [css_node("div.nm-gap"), css_node("span")], "group": right, "link": link,
+                 "words": link + [css_node("span#uplink-text")], "label": right + [css_node("span.nm-lbl", data_lbl="age")],
+                 "age": right + [css_node("span#data-age")], "refresh": right + [css_node("button#refresh.nm-refresh")]}
+        return lambda part, prop, pseudo=None: sheet.value(where[part], prop, pseudo)
+
+    for width in (704, 800, 1001, 1100, 1101, 1184):
+        for status in ("live", "paused", "offline"):
+            english, french = parts("en", width, status), parts("fr", width, status)
+            assert (english("metal", "min-width"), english("metal", "margin"), english("gauge", "width")) == ("0", None, "72px"), width
+            assert (english("group", "flex"), english("link", "white-space"), english("words", "line-height")) == ("none", "nowrap", None), width
+            assert english("words", "grid-template-columns") == "max-content minmax(18px, 1fr)", width
+            assert (french("metal", "min-width"), french("metal", "margin")) == ("min-content", "0 -8px"), width
+            # the box reaches 8 px further at each side, so its marks are drawn 8 px less past it: where they were
+            assert [english("metal", side, "::before") for side in ("left", "right")] == ["-60px", "-20px"], width
+            assert [french("metal", side, "::before") for side in ("left", "right")] == ["-52px", "-12px"], width
+            column = (french("metal", "gap"), french("gauge", "flex"), french("gauge", "width"), french("gauge", "min-width"))
+            assert column == (("0", "0 1 84px", "auto", "72px") if width >= 1101 else ("0", None, "72px", None)), width
+            assert (french("group", "flex"), french("group", "min-width"), french("link", "white-space")) == ("0 1 auto", "min-content", "normal"), width
+            assert [french(part, "flex") for part in ("label", "age", "refresh")] == ["none"] * 3 and french("link", "flex") is None, width
+            room = "24px" if status == "live" else "18px"
+            assert french("words", "grid-template-columns") == f"minmax(min-content, max-content) minmax({room}, 1fr)", (width, status)
+            assert french("words", "line-height") == "15px", width
+
+
 def test_overseers_old_cards_draw_their_charts_in_the_stale_grey() -> None:
     """#80 (review B5; DESIGN_NOTES 12): on a page whose readings are not live, the limit cards are grey, their charts too:
     the --chart-* colours the charts draw with are pointed at the grey again on those cards (a custom property is inherited
