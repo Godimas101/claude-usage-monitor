@@ -143,8 +143,9 @@
 //   rooms   English, the default window, every look: the room each constrained text has (rooms() in page_checks.js: a nav
 //           tab, an Overview card's meta, a limit card's facts and chip, the burn card's chip, a meter's label), in px and
 //           in capitals of its font; each key ROOM_KEYS names must say the narrowest look's room in its en.json note
-//           ("room about N px, about C capitals"), within 1 px and 1 capital. Run it with every look at once (one look at a
-//           time it cannot judge rooms); a nav tab or a cost tile that grows with its words gives no room (#141: Overseer's).
+//           ("room about N px, about C capitals"), within 1 px and 1 capital. It reads every look when --looks is left out, and
+//           judges only when it read them all (with some of them it prints their rooms and says so); a nav tab or a cost
+//           tile that grows with its words gives no room (#141: Overseer's).
 //   motion  With motion (not reduced), English and French: every element a theme's entrance takes on Overview and Limits
 //           (its director's selectors, the elements there when the entrance starts) is typed or decoded by the time it ends,
 //           which it can only be when its words are its own text (#98's critic 2: no inner span in an animated element; on the
@@ -314,8 +315,8 @@
 //           measure() in the sidebar; its end out of reach; a tab's words on two lines in English, three elsewhere, or into
 //           its padding; and wherever the record's view shows no scrollbar (every hidden view), a reading other than
 //           tests/fixtures/sidebar_layout.json's (SIDE_TOLERANCE), in English and the pseudo-locale only (RECORD_HOLDS, as
-//           the odometer's). It prints where a tab is narrower than the record's (its
-//           scrollbar shows). Then in the classic browser with motion, at SIDEBAR_JITTER_SIZES, each tab hovered by the
+//           the odometer's), with the data age's row at the end of the tabs where #158 put it (SIDEBAR_AGE). It prints
+//           where a tab is narrower than the record's (its scrollbar shows). Then in the classic browser with motion, at SIDEBAR_JITTER_SIZES, each tab hovered by the
 //           pointer, the sidebar read for 300 ms (navJitter): read in 5 frames or more, the tab moved, the sidebar's inner
 //           height never dropping (a sideways scrollbar for a moment), never wider inside than its inner width, the tab
 //           never past its inner edge (jitterProblem). Of the looks made after the record (#164) Overseer has no sidebar and
@@ -411,6 +412,10 @@
 //           state in: the tiles, the plan block and the card's height must not change (once with motion in Nostromo es).
 //           In es and fr, with motion (the openings counted as played), cost-widest read on every frame from the first whose
 //           figures show: the same.
+//           The looks made after the record (#73, #81) are judged by the rules alone, in English too (as shown and with the
+//           widest figure), each reading as its look draws the card (costAsDrawn: Overseer's own frame, Republic's big figure
+//           2 px left of its column). COST_KNOWN names what is left to #168, COST_MOVES_KNOWN the jump Chris kept (#139),
+//           COST_CARD_SHORTER the one view #126's heading made shorter than the record's.
 //
 // #117 and #118 add the Overview's layout as English drew it before them:
 //   layout  English, the Overview in every look, in the widths step's scenarios and routed states, at 1200 x 780 and
@@ -2613,6 +2618,10 @@ const SIDEBAR_KNOWN = [
   { look: 'starbase-federation', what: 'no-bar', to: { all: 640, pseudo: 700 }, why: "#166: Federation hides its sidebar's scrollbar" },
   { look: 'starbase-empire', what: 'two-lines', to: { en: 560 }, why: "#166: the scrollbar's room takes the Cost tab to two lines" },
 ];
+// #158: in a narrow window whose header has no room for the data age, the UPDATED row stands at the end of the tabs, which the
+// record was made before. In the pseudo-locale's longer words these looks show it at 720 x 480, and must; the header step
+// judges the row itself (judgeNavAge).
+const SIDEBAR_AGE = { looks: ['nostromo', 'night_city', 'edgerun'], lang: 'pseudo', size: '720x480' };
 const sidebarSeen = {};                  // a known fault's why: the views it was seen in (the step's report)
 const sidebarKnown = (key, what) => {
   const [mode, look, lang, size] = key.split('|');
@@ -2632,12 +2641,26 @@ function sidebarDiffers(got, want, at) {
   return got === want ? [] : [here];
 }
 
+/* The record's view as #158 has it (SIDEBAR_AGE): the tabs as they were, then the UPDATED row where the reading has it, and
+ * the box taller by the row and its gap (in the inner heights' whole px, the end by what is left of one). Any other view, and
+ * one that lost the row, is the record's own. */
+function sidebarWithAge(rec, key, v) {
+  const [, look, lang, size] = key.split('|');
+  const age = v.blocks[1];
+  if (!SIDEBAR_AGE.looks.includes(look) || lang !== SIDEBAR_AGE.lang || size !== SIDEBAR_AGE.size || !age) { return rec; }
+  const last = rec.tabs[rec.tabs.length - 1].li;
+  const more = age[1] + age[3] - (last[1] + last[3]);
+  return Object.assign({}, rec, { ch: rec.ch + Math.round(more), sh: rec.sh + Math.round(more), end: rec.end + more - Math.round(more),
+    blocks: rec.blocks.map((b, i) => (i === 1 ? age : b)) });
+}
+
 /* The sidebar step's judge (#124) for one view: the sidebar never wider inside than its inner width (no sideways scrollbar,
  * nothing cut) and no sideways scrollbar; in the classic browser a scrollbar wherever a column sidebar is taller than its box;
  * its end reachable; a tab's words on one line in English, two at most in another language, never into its padding (to
  * SIDE_TOLERANCE); the two faults of SIDEBAR_KNOWN where it names them, and nowhere else; nothing
  * of measure()'s in the sidebar (classic: items); and wherever the record's view shows no scrollbar (every hidden view, and a
- * classic one where the sidebar does not scroll), the reading equal to the record's (SIDE_TOLERANCE). */
+ * classic one where the sidebar does not scroll), the reading equal to the record's (SIDE_TOLERANCE), with #158's row where
+ * SIDEBAR_AGE has it (sidebarWithAge). */
 function judgeSidebar(where, key, mode, lang, v, items) {
   if (!v) { fail(`${where}: the sidebar was not read`); return; }
   if (v.sw > v.cw || v.hbar) { fail(`${where}: the sidebar is ${v.sw - v.cw} px wider inside than its inner width (${v.sw} / ${v.cw}, its scrollbar ${v.bar} px), a sideways scrollbar ${v.hbar} px`); }
@@ -2656,7 +2679,10 @@ function judgeSidebar(where, key, mode, lang, v, items) {
   (items || []).forEach((item) => fail(`${where}: measure() finds ${item.kind} in the sidebar: ${JSON.stringify(item).slice(0, 180)}`));
   const rec = RECORD_HOLDS.includes(lang) && SIDE_RECORD && SIDE_RECORD[key];
   if (rec && !rec.bar) {
-    const differs = sidebarDiffers(v, rec);
+    if (SIDEBAR_AGE.looks.includes(key.split('|')[1]) && lang === SIDEBAR_AGE.lang && key.endsWith('|' + SIDEBAR_AGE.size) && !v.blocks[1]) {
+      fail(`${where}: the data age is not at the end of the tabs (#158: SIDEBAR_AGE)`);
+    }
+    const differs = sidebarDiffers(v, sidebarWithAge(rec, key, v));
     if (differs.length) { fail(`${where}: where no scrollbar shows, ${differs.slice(0, 6).join(', ')} differ from the record`); }
   } else if (rec && v.tabs.some((tab, i) => tab.a[2] < rec.tabs[i].a[2] - SIDE_TOLERANCE)) {
     const at = key.split('|');
@@ -3095,6 +3121,44 @@ function judgeCost(r, look) {
   return problems;
 }
 
+/* A reading as its look draws the card, for judgeCost, whose rules are the first five looks' (and cost_problems'):
+ * - in a look of CLIP_FRAMED (Overseer) whose inner box clips nothing, the card's edge is the frame it draws: the cut and the
+ *   lowest figure's distance are read against it, and the inner box may be run past by its figures' glyph boxes only (#150);
+ * - in Republic the big figure starts COST_HERO_OUT px left of its column, by design (starbase.css: .nm-hero > .nm-big.h,
+ *   margin-left -2px, as its sheet sets the other big figures too), so exactly that much is taken off its left side. */
+const COST_HERO_OUT = { 'starbase-republic': 2 };
+function costAsDrawn(r, look) {
+  if (!r) { return r; }
+  const out = Object.assign({}, r);
+  if (CLIP_FRAMED[LOOK[look].settings.theme_id] && r.framed && !r.framed.clips) {
+    if (r.clip <= Math.ceil(r.framed.glyphs)) { out.clip = r.framed.over > 0.5 ? r.framed.over : 0; }
+    out.bottom = r.framed.bottom;
+  }
+  const by = COST_HERO_OUT[look];
+  if (by && r.hero && Math.abs(r.costL[0] - r.hero[0] - by) <= COST_TOLERANCE) { out.hero = [r.hero[0] + by, r.hero[1], r.hero[2] - by, r.hero[3]]; }
+  return out;
+}
+
+// What the step found in the looks made after #112 when it first read them, left as it is and named here: only in these
+// views, no further than by (px), and there in each of them, or the entry is to be taken off. In Republic, outside English,
+// in windows 1017 to 1030 px wide, the widest big figure and the plan's lines beside it run up to 7.7 px past the cost
+// column, into the 22 px between it and the chart, over nothing (#168).
+const COST_KNOWN = [{ look: 'starbase-republic', modes: ['widest', COST_EXTRA_MODE], sizes: ['1017x640', '1020x640', '1030x640'], by: 7.7,
+  what: /^(?:the big figure|the plan's lines) runs ([\d.]+) px past the cost column$/, why: '#168' }];
+const costSeen = {};                    // a COST_KNOWN entry's why: the views it was seen in (the step's report)
+
+/* A cost card reading outside English, or in English in a look the record does not hold, judged by the rules as its look draws
+ * the card (costAsDrawn), less what COST_KNOWN names. */
+function judgeCostView(at, key, reading, look, lang) {
+  const [mode, size] = key.split('|');
+  const known = lang === 'en' ? null : COST_KNOWN.find((k) => k.look === look && k.modes.includes(mode) && k.sizes.includes(size));
+  const named = (why) => { const m = known && known.what.exec(why); return !!m && Number(m[1]) <= known.by; };
+  const found = judgeCost(costAsDrawn(reading, look), look);
+  found.filter((why) => !named(why)).forEach((why) => fail(`${at} ${key}: ${why}`));
+  if (known && found.some(named)) { costSeen[known.why] = (costSeen[known.why] || 0) + 1; }
+  if (known && reading && !found.some(named)) { fail(`${at} ${key}: a known fault is gone: take it off COST_KNOWN (${known.why})`); }
+}
+
 /* judgeCost's self-check, before any page opens: on every shared case it finds what cost_problems must find (each want's
  * words, one problem each, none where want is empty); the cases where it does not, or [] when it does. */
 function costJudgeSelfCheck() {
@@ -3119,6 +3183,20 @@ const costTilePast = (r, i) => {
   const t = r.tiles[i];
   return !!t.figure.rect && (t.figure.rect[0] + t.figure.rect[2] > t.inner[1] + 0.5 || t.figure.sw > t.figure.cw + 1);
 };
+
+// #126: beside the sub-tabs' row the pseudo-locale's longer sentence takes a third line in Nostromo (the heading 54 px tall, 36
+// before), so in the one window of COST_SIZES tall enough for the cards to share out the page's spare height the cost card is
+// this much shorter than the record's (px), its tiles at its foot.
+const COST_CARD_SHORTER = { 'nostromo|pseudo|1400x900': 9.9 };
+function costRecorded(look, lang, key) {
+  const want = COST_RECORD[`${look}|${lang}|${key}`];
+  const by = COST_CARD_SHORTER[`${look}|${lang}|${key.split('|')[1]}`];
+  if (!want || !by) { return want; }
+  const up = (r) => (r ? [r[0], r[1] - by, r[2], r[3]] : r);
+  const words = (w) => (w ? Object.assign({}, w, { rect: up(w.rect) }) : w);
+  return Object.assign({}, want, { card: want.card - by,
+    tiles: want.tiles.map((t) => Object.assign({}, t, { box: up(t.box), label: words(t.label), figure: words(t.figure) })) });
+}
 
 /* The Overview in a look at each of COST_SIZES: costStress() in each of its modes, then as shown again (the put-back
  * check); in the widest mode the browser's figures against COST_WIDEST; with --record-cost each reading is kept for the
@@ -3168,12 +3246,18 @@ async function costLook(browser, server, lang, look) {
     (w ? `; 1200x780: column ${Math.round((w.costL[1] - w.costL[0]) * 10) / 10} px, tiles ${w.tiles.map((t) => Math.round((t.inner[1] - t.inner[0]) * 10) / 10).join(' + ')}, ` +
       `need ${w.need} of ${w.room}` : ''));
   if (RECORD_COST) { return; }
+  const held = !!COST_RECORD && Object.keys(COST_RECORD).some((key) => key.split('|')[0] === look);       // a look the record has
+  if (lang === 'en' && !held) {
+    // a look made after the record (#73, #81): English judged by the rules as shown and with the widest figure; its known
+    // "$1000.0K", which runs past its tile in the record's looks too, is read and not judged
+    for (const [key, reading] of Object.entries(got)) {
+      if (key.split('|')[0] !== 'known') { judgeCostView(at, key, reading, look, lang); }
+    }
+  }
   if (lang !== 'en') {
     // #112, stage b: outside English every reading is judged by the rules; at the narrowest two-column window the extra
     // reading (a figure longer than any real one) must stack in every look, so each look's rule is seen to work
-    for (const [key, reading] of Object.entries(got)) {
-      judgeCost(reading, look).forEach((why) => fail(`${at} ${key}: ${why}`));
-    }
+    for (const [key, reading] of Object.entries(got)) { judgeCostView(at, key, reading, look, lang); }
     const extra = got[`${COST_EXTRA_MODE}|1017x640`];
     if (COST_SIZES.some((size) => sizeName(size) === '1017x640') && !(extra && extra.stacked)) {
       fail(`${at}: the 1017 x 640 extra reading does not stack`);
@@ -3181,8 +3265,9 @@ async function costLook(browser, server, lang, look) {
   }
   if (!COST_COMPARED.includes(lang)) { return; }
   if (!COST_RECORD) { fail(`${at}: no record to hold the card to (${COST_RECORD_FILE})`); return; }
+  if (!held) { return; }
   for (const [key, reading] of Object.entries(got)) {
-    const want = COST_RECORD[`${look}|${lang}|${key}`];
+    const want = costRecorded(look, lang, key);
     // English: every view as the record has it. The pseudo-locale (whose words are English's): its shown views, and its
     // widest and beside views where the record shows them fitting (#112's rules find nothing in them); where the record's
     // figures ran past, the card makes room now and the rules judge it
@@ -3311,7 +3396,7 @@ async function costRoutedLook(browser, server, lang, look) {
         fail(`${at}: the routed state is not self-consistent (first shown ${shown.length ? JSON.stringify(shown[0].texts) : 'never'}, landed ${landed})`);
       }
       const reading = await costAsk(page, "costStress(['shown', 0])");
-      if (lang !== 'en') { judgeCost(reading, look).forEach((why) => fail(`${at}: ${why}`)); }
+      if (lang !== 'en') { judgeCost(costAsDrawn(reading, look), look).forEach((why) => fail(`${at}: ${why}`)); }
       const over = (await page.evaluate(CHECKS.measure, LISTS)).over;
       over.filter((o) => o.at.includes('nm-cost-l')).forEach((o) => fail(`${at}: in the cost card: ${JSON.stringify(o)}`));
       const outside = over.filter((o) => !o.at.includes('nm-cost-l'));
@@ -3327,9 +3412,25 @@ async function costRoutedLook(browser, server, lang, look) {
   }
 }
 
+// The jump of Empire's ratio row that Chris chose to keep (#139, answer B; OVERVIEW_SHIFT_EMPIRE_RATIO is the same row), here
+// the other way round: the waiting row holds 12 large triangles, 25.73 px, and this state's 99.9x lands as 20 small ones,
+// 17 px. Each view's card heights (px), waiting and landed (in French at 1200 x 780 the grid's row stays 282.8 px tall, so the
+// card gives back .9 px only); it must be there.
+const COST_MOVES_KNOWN = {
+  'cost/billing/es/starbase-empire/1060x640': [321.9, 313.2],
+  'cost/billing/fr/starbase-empire/1200x780': [283.7, 282.8],
+  'cost/billing/tr/starbase-empire/1200x780': [283.7, 275],
+  'cost/billing/tr/starbase-empire/1060x640': [332.7, 324],
+};
+const costMoveKnown = (at, why) => {
+  const m = /^the card ([\d.]+) px tall before it settles at ([\d.]+)$/.exec(why);
+  return !!m && !!COST_MOVES_KNOWN[at] && COST_MOVES_KNOWN[at].every((h, i) => Math.abs(Number(m[i + 1]) - h) <= 0.5);
+};
+
 /* The waiting card (cost-billing) and the entrance with motion (cost-widest): the card read on every animation frame, from
  * the first frame it is drawn with the page's state in (billing) or the first its figures show (motion) until it settles;
- * it fails where the tiles, the plan block's place or the card's height (0.5 px) change on the way. */
+ * it fails where the tiles, the plan block's place or the card's height (0.5 px) change on the way, but for the jump of
+ * COST_MOVES_KNOWN. */
 async function costFramesLook(browser, server, lang, look, kind, size, motion) {
   const at = `cost/${kind}/${lang}/${look}/${sizeName(size)}${motion ? '/motion' : ''}`;
   let release = null;
@@ -3346,7 +3447,9 @@ async function costFramesLook(browser, server, lang, look, kind, size, motion) {
       null, { timeout: 30000 });
     await settle(page, motion);
     const frames = await page.evaluate(() => window.__costFrames);
-    costMoves(frames, kind === 'billing' ? 'state' : 'shown').forEach((why) => fail(`${at}: ${why}`));
+    const moves = costMoves(frames, kind === 'billing' ? 'state' : 'shown');
+    moves.filter((why) => !costMoveKnown(at, why)).forEach((why) => fail(`${at}: ${why}`));
+    if (COST_MOVES_KNOWN[at] && !moves.some((why) => costMoveKnown(at, why))) { fail(`${at}: a known jump is gone: take it off COST_MOVES_KNOWN (#139)`); }
     (result.costFrames = result.costFrames || {})[at] = frames;
   } catch (e) {
     fail(`${at}: ${String(e).split('\n')[0]}`);
@@ -4228,8 +4331,9 @@ async function roomsLook(browser, server, look) {
 }
 
 /* Each ROOM_KEYS group's narrowest room over the looks that have it (px, and capitals), against the note of each of its keys. */
-function judgeRooms() {
+function judgeRooms(every) {
   const least = {};
+  const say = every ? fail : () => {};           // some of the looks: their rooms are printed, the notes not judged
   for (const [group, keys] of Object.entries(ROOM_KEYS)) {
     const items = [];
     for (const [look, found] of Object.entries(result.rooms)) {
@@ -4237,7 +4341,7 @@ function judgeRooms() {
         (found[part] || []).forEach((x) => items.push(Object.assign({ look }, x)));
       }
     }
-    if (!items.length) { fail(`rooms: nothing measured for ${group}`); continue; }
+    if (!items.length) { say(`rooms: nothing measured for ${group}`); continue; }
     const px = Math.floor(Math.min(...items.map((x) => x.room)));
     const caps = Math.min(...items.map((x) => x.caps));
     least[group] = { px, caps, pxLook: items.find((x) => x.room === Math.min(...items.map((y) => y.room))).look,
@@ -4245,14 +4349,15 @@ function judgeRooms() {
     for (const key of keys) {
       const note = EN_CATALOG['_note.' + key] || '';
       const m = ROOM_NOTE.exec(note);
-      if (!m) { fail(`rooms: the note of ${key} gives no room ("room about N px, about C capitals"); measured ${px} px, ${caps} capitals`); continue; }
+      if (!m) { say(`rooms: the note of ${key} gives no room ("room about N px, about C capitals"); measured ${px} px, ${caps} capitals`); continue; }
       if (Math.abs(Number(m[1]) - px) > 1 || Math.abs(Number(m[2]) - caps) > 1) {
-        fail(`rooms: the note of ${key} says ${m[1]} px, ${m[2]} capitals; measured ${px} px (${least[group].pxLook}), ${caps} capitals (${least[group].capsLook})`);
+        say(`rooms: the note of ${key} says ${m[1]} px, ${m[2]} capitals; measured ${px} px (${least[group].pxLook}), ${caps} capitals (${least[group].capsLook})`);
       }
     }
   }
   result.roomsLeast = least;
   console.log('rooms', JSON.stringify(least));
+  if (!every) { console.log("rooms: read, not judged: a note gives the narrowest room of every look (leave --looks out, or name them all)"); }
 }
 
 // ── step motion: every animated element is animated ──────────────────────────────────────────────────────────────────
@@ -5913,8 +6018,10 @@ const result = { out: OUT, widths: {}, header: {}, tabs: {}, clip: {}, caps: {},
       if (STEPS.includes('rooms') && lang === 'en') {
         const server = await startServer('normal', 'en');
         try {
-          for (const look of LOOKS) { await roomsLook(browser, server, look); }
-          judgeRooms();
+          const every = Object.keys(LOOK).filter((look) => !LOOK[look].kin);          // a note's room is the narrowest of them all
+          const looks = args.includes('--looks') ? LOOKS : every;
+          for (const look of looks) { await roomsLook(browser, server, look); }
+          judgeRooms(every.every((look) => looks.map(kin).includes(look)));
           console.log('rooms done', Math.round((Date.now() - t0) / 1000) + ' s');
         } finally {
           await stopServer(server);
@@ -6060,6 +6167,7 @@ const result = { out: OUT, widths: {}, header: {}, tabs: {}, clip: {}, caps: {},
   for (const [at, n] of Object.entries(result.headerDrawn)) {             // #150
     console.log(`Overseer's drawn metal in the header step, passed (its parts and words inside): ${at} ${n}`);
   }
+  for (const [why, n] of Object.entries(costSeen)) { console.log(`the cost step's known fault (${why}): seen in ${n} views`); }
   for (const [card, n] of Object.entries(result.clipDrawn)) {               // #150
     console.log(`the clip step's framed cards, past their inner box but inside their frame (CLIP_FRAMED): ${card} ${n}`);
   }

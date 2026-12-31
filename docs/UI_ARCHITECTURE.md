@@ -1598,7 +1598,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   rooms step (English, the default window;
   Cost's windows table and the tool mix's label column at the narrowest, #99) measures each constrained text's room
   (`rooms()`; the nav tabs as a page in another language lays them out, where Dominion's open tab's wings give way, #155)
-  and holds each key `ROOM_KEYS` names to its note. What it reads from the page is
+  and holds each key `ROOM_KEYS` names to its note, the narrowest of every look's: it reads them all when `--looks` is left
+  out, and with only some of them prints their rooms and judges nothing. What it reads from the page is
   `tests/browser/page_checks.js`, which the real-web-view tests evaluate in WebView2 too. The capitals of the elements only those states draw (the banners' headings, the verdicts
   and velocities the normal scenario does not show) are read in a browser by the stand-in alone; the real-web-view
   capitals test reads the normal scenario, and the static cascade (`tests/css_case.js`) covers the rest. Its limits: headless
@@ -1640,7 +1641,14 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   same as `test_server.py`'s `cost_problems`, both checked on `tests/fixtures/cost_judge_cases.json`): a figure or a
   label past its tile, anything past the cost column, the tiles' figures closer than their gap, stacked though they
   fit, Nostromo's plan block under though it fits beside, the plan block within 2 px of the big figure (beside it their
-  texts, under it their boxes), and a cut card. Two routed states: `cost-widest` (the state and the report agree on a
+  texts, under it their boxes), and a cut card. The looks made after the record are judged by the same rules, in English too
+  (as shown and with the widest figure; its known `$1000.0K` runs past its tile there as in the record's looks), once a
+  reading is taken as its look draws the card (`costAsDrawn`): Overseer's against the frame it draws (`CLIP_FRAMED`, as the
+  clip step's), Republic's big figure 2 px left of its column, which its sheet sets. `COST_KNOWN` names what is left to #168
+  (Republic, outside English, 1017 to 1030 px wide: the widest figure or the plan's lines up to 7.7 px past the column, over
+  nothing), `COST_MOVES_KNOWN` the jump of Empire's ratio row Chris kept (#139) and `COST_CARD_SHORTER` the one view where
+  the pseudo-locale's taller heading (#126) makes the card shorter than the record's; each passes only where it is named,
+  and one that is gone fails until it is taken off. Two routed states: `cost-widest` (the state and the report agree on a
   $200 plan, a $19,980 cycle and today and the week at $99,949) must show the texts that land from its first frame, and
   in Spanish, French and Turkish `cost-billing` (a billing day, the report held) and the entrance with motion must not
   move the card's tiles, plan block or height once the page has its state. Named edges: a request counted between the
@@ -1660,7 +1668,9 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   elsewhere, or into its padding; its tabs read as other than seven; an item of `measure()` in it (`measure()` reads
   the sidebar's own `scroll-x` since #124, so every overflow test sees it); and where the record's view shows no
   scrollbar, a reading other than `tests/fixtures/sidebar_layout.json`'s (the code at c07f51d, made with
-  `--record-sidebar`), in English and the pseudo-locale only (`RECORD_HOLDS`, as the odometer's). With motion, at 1060 x 640 and 1200 x 560, the pointer enters each tab and the sidebar is read
+  `--record-sidebar`), in English and the pseudo-locale only (`RECORD_HOLDS`, as the odometer's), with the data age's row
+  at the end of the tabs where #158 put it in that record's narrow window (`SIDEBAR_AGE`: the pseudo-locale in Nostromo,
+  Night City and Edgerun, where it must be). With motion, at 1060 x 640 and 1200 x 560, the pointer enters each tab and the sidebar is read
   for 300 ms (`navJitter()`): in 5 reads or more, the tab moved, the inner height never dropping, never wider inside,
   the tab never past the inner edge. Of the looks made after the record (#164) Overseer has no sidebar and is left out,
   Starbase's four are judged by the rules alone and their hover, which only changes a tab's colour, need not move it. Two
