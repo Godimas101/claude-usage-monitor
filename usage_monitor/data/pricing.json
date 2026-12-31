@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-25",
+  "version": "2026-12-30",
   "source": "https://platform.claude.com/docs/en/about-claude/pricing",
   "currency": "USD",
   "unit": "per_million_tokens",

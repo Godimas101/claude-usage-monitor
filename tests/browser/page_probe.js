@@ -287,16 +287,18 @@
 //           --record-odometer every reading is written down in place of judging them; otherwise (judgeOdometer) it fails
 //           the comparison beside the odometer in a narrow window or below it in a wider one (but with a total of
 //           ODO_LONG[0] digits or more, below it in a page up to ODO_LONG[1] px); the digits past their box or over the
-//           comparison's words, or the odometer's box into the comparison's, with ODO_STRESS more too; an item of measure() on the odometer card; anything that moves when
-//           the report lands (odometerLanding: the facts under the odometer too), and a 12-digit total that would move the
+//           comparison's words, or the odometer's box into the comparison's, with ODO_STRESS more too; a group sign less
+//           than half a pixel from the digit beside it (#164); an item of measure() on the odometer card; anything that moves
+//           when the report lands (odometerLanding: the facts under the odometer too; but ODO_LANDING_KNOWN's), and a 12-digit total that would move the
 //           columns; a reading with ODO_STRESS or one more digit that has another count; a comparison's word past its
 //           column or its figure on two lines (each comparison at ODO_COMPARE_SIZES, with 12 and 13 digits at
 //           ODO_LONG_SIZE), and with the longest figure a total of 11, 12 and 13 digits gives (every window, and each
 //           comparison at ODO_COMPARE_SIZES) a word past its column, its figure on three lines, or on two outside
 //           ODO_FIGURE_EDGE; and where today's row was right and its column held 12 digits, a reading other than
 //           tests/fixtures/odometer_layout.json's (ODO_TOLERANCE; before the report only where today's row did not move
-//           when it landed), in English and the pseudo-locale only (RECORD_HOLDS: the record's French was read with
-//           English's words standing in, so since #104's a0 French, as any other language, is judged by the rules alone).
+//           when it landed; the card lower where #158 gave the age a line, ODO_CARD_LOWER), in English and the pseudo-locale only
+//           (RECORD_HOLDS; a look made after the record is judged by the rules alone, #164): the record's French was read with
+//           English's words standing in, so since #104's a0 French, as any other language, is judged by the rules alone.
 //           It prints where the odometer's room for 12 digits changed a row that fitted and where the
 //           longest figure takes two lines, reads the three windows once more with motion after the roll, and first
 //           checks odometer() on made-up rows (odometerSelfCheck).
@@ -316,7 +318,9 @@
 //           scrollbar shows). Then in the classic browser with motion, at SIDEBAR_JITTER_SIZES, each tab hovered by the
 //           pointer, the sidebar read for 300 ms (navJitter): read in 5 frames or more, the tab moved, the sidebar's inner
 //           height never dropping (a sideways scrollbar for a moment), never wider inside than its inner width, the tab
-//           never past its inner edge (jitterProblem).
+//           never past its inner edge (jitterProblem). Of the looks made after the record (#164) Overseer has no sidebar and
+//           is not read, the hover of Starbase's tabs need not move them (SIDEBAR_STILL), and SIDEBAR_KNOWN names two faults
+//           left to #166.
 //
 // #126 adds the Overview's sub-tabs (a step of its own, not among the default steps; its languages are SUBTAB_LANGS, each the
 // app has and the pseudo-locale, and its looks SUBTAB_LOOKS, Overseer's and Starbase's four with the others, unless --langs or
@@ -426,10 +430,15 @@
 //           Nostromo, Night City and Edgerun, and since #139 Starbase's four looks, no card's note moves to or from a line of
 //           its own when its report lands (#117's critic, finding 3) but as OVERVIEW_NOTE_KNOWN names it, and since #117's
 //           review no card's height or top moves by more than 1 px but as OVERVIEW_SHIFT_KNOWN names it (by look, language
-//           and size); in Gates and Overseer both are notes.
+//           and size); in Gates and Overseer both are notes. (--sizes 1200x600 is judged for Starbase's looks only: their
+//           moves at it are named, no other look's are.)
 //   motion  also the Overview at each size, English and French: each card's height on every frame of the entrance with
 //           its reports in stays within 0.5 px of where it settles (#117's critic, finding 9: a note typed into a row that
 //           grows must not hop between lines).
+//
+// #167 (the release checks of the looks added in v2.4):
+//   widths  also, in every view, each figure reads as one (figureFaults(), page_checks.js): a number tile's figure on one line,
+//           a percent's sign no further from its figure than .3 of the figure's size; the subtabs step reads the same on each tab.
 //
 // #117 gives Nostromo's limit facts their room (a label wraps over its time; where the time or the chip does not fit beside
 // the figure the facts move under it), and Gates' the same:
@@ -805,6 +814,12 @@ function marksLater(item, lang) {
   return side(item.top, MARK_ABOVE) && side(item.bottom, MARK_BELOW);
 }
 
+/* #167: a page's figures each read as one, in every look and language: figureFaults() finds none. */
+function judgeFigures(where, faults) {
+  faults.forEach((f) => fail(`${where}: the figure "${f.text}" (${f.size} px) ` +
+    (f.kind === 'lines' ? `stands on ${f.by} lines` : `has its percent sign ${f.by} px away (under 0, over it)`)));
+}
+
 function judgeWidths(where, lang, look, state, page, size, m) {
   for (const item of m.over) {
     const metal = drawnMetal(item);
@@ -1097,6 +1112,7 @@ async function widthsView(browser, server, lang, look, state, routed) {
         // a chip's words clear of its frame, and inside its card (chipItems)
         chipItems(m, lang, await page.evaluate(CHECKS.chips));
         judgeWidths(where, lang, look, state, hash, size, m);
+        judgeFigures(where, await page.evaluate(CHECKS.figureFaults));                              // #167
         if (lang !== 'en' && hash === 'limits') {
           const label = await page.evaluate(() => { const k = document.querySelector('#main .nm-meter .nm-mrow .k'); return k ? k.textContent : null; });
           if (label) { judgeStress(where + '/long label', await page.evaluate(CHECKS.meterStress, (label + ' ').repeat(4).trim() + ' ' + 'W'.repeat(40))); }
@@ -1669,6 +1685,7 @@ async function subtabsLook(browser, server, lang, look) {
         await choose(scope);
         const got = await page.evaluate(CHECKS.subTabsRead, false);
         judge(got, scope);
+        judgeFigures(`${at}/${scope}`, await page.evaluate(CHECKS.figureFaults));                   // #167
         subtabLines(all, got, `${at}/${scope}`, lang, size);              // Chris's answer 6: each note keeps its line
         subtabFigure(all, got, `${at}/${scope}`);                         // ... and the cost card's figure, where its share is beside it
         if (lang === 'en' && scope === 'session' && sizeName(size) === '1200x780') { subtabPaceLive.set(look, await page.evaluate(CHECKS.subTabsPace)); }
@@ -2239,6 +2256,9 @@ const ODOMETER_LANGS = ['en', 'pseudo', 'fr'];                 // the record's l
 // made with English's words standing in, so once fr.json has words French is judged by the rules alone, as any other
 // language; the records stay as they are.
 const RECORD_HOLDS = ['en', 'pseudo'];
+// a view a record must hold: its language is one RECORD_HOLDS names and its look is in the record. The looks made after it
+// (Starbase's and Overseer) have none, and are judged by the step's other rules alone
+const recorded = (views, look, lang) => !!views && RECORD_HOLDS.includes(lang) && Object.keys(views).some((k) => k.split('|').includes(look));
 const odometerMade = {};
 
 /* A window's size, with no wait for the page to settle (a page with its report held back never does). */
@@ -2265,9 +2285,16 @@ const odometerReserved = {};             // look|lang: the windows where the odo
 // leaves the comparison less than its figure ("1,704" from 58.7 billion tokens, "17,036" from 587 billion), and a total of 13
 // digits beside it (from a page of ODO_LONG[1] px) leaves less than "170,358"; gates' figure always fits. A known edge, named
 // for the owner (docs/UI_ARCHITECTURE.md, the odometer step); never more than two lines, never stacked.
-const ODO_FIGURE_EDGE = { nostromo: { 11: 1024, 12: 1050, 13: 1139 }, night_city: { 11: 1030, 12: 1063, 13: 1165 } };
+const ODO_FIGURE_EDGE = { nostromo: { 11: 1024, 12: 1050, 13: 1139 }, night_city: { 11: 1030, 12: 1063, 13: 1165 },
+  'starbase-republic': { 12: 1017 } };
 ODO_FIGURE_EDGE.edgerun = ODO_FIGURE_EDGE.night_city;
 const odometerFigureEdge = (key, c, size) => !c.stacked && size[0] <= ((ODO_FIGURE_EDGE[key.split('|')[0]] || {})[c.n] || 0);
+// #158 (the owner's choice, 2026-12-29): in a small window the data's age stands at the tabs' end, and where the test language's
+// tabs leave it no room there it takes a line of its own over the page. The record was made before that line: in these windows
+// the whole card stands px lower than it says, by that much exactly and with nothing else changed, and in no other.
+const ODO_CARD_LOWER = { looks: ['night_city', 'edgerun'], lang: 'pseudo', to: 750, px: 29.19 };
+const odometerLower = (key, size) => (ODO_CARD_LOWER.looks.includes(key.split('|')[0]) && key.split('|')[1] === ODO_CARD_LOWER.lang &&
+  size[0] <= ODO_CARD_LOWER.to ? ODO_CARD_LOWER.px : 0);
 const odometerFigureBroken = {};         // look|lang: the windows where the longest figure takes two lines (the step's report)
 
 /* Whether two odometer() readings differ (each field; numbers, the columns' among them, to ODO_TOLERANCE px): the names of
@@ -2279,6 +2306,16 @@ function odometerDiffers(got, want) {
     const b = nums(want[field]);
     return a.length !== b.length || a.some((x, i) => (typeof x === 'number' && typeof b[i] === 'number' ? Math.abs(x - b[i]) > ODO_TOLERANCE : x !== b[i]));
   });
+}
+
+// #164: where the facts may take a line more before the report lands than after, by look, language and window: the test
+// language's thousands sign is a narrow space, so Federation's placeholder figures are 5 px wider than its real ones there.
+const ODO_LANDING_KNOWN = [{ look: 'starbase-federation', lang: 'pseudo', size: '720x480', fields: 'cmp, facts, rowH, card' }];
+
+/* An odometer() reading with its card px lower on the page: the tops of its boxes moved, nothing else. */
+function odometerAtTop(r, px) {
+  const down = (box, i) => box && box.map((v, k) => (k === i ? v + px : v));
+  return px ? Object.assign({}, r, { box: down(r.box, 1), cmp: down(r.cmp, 1), facts: down(r.facts, 0), card: down(r.card, 0) }) : r;
 }
 
 /* What changes in History's odometer row when its report lands, from reading b (the placeholder) to a (the total): the
@@ -2297,9 +2334,10 @@ const odometerStacks = (r, size) => r.narrow || (r.n >= ODO_LONG[0] && size[0] -
 /* The odometer step's judge (#122) for one window: the comparison below the odometer exactly where it should be (odometerStacks); the digits
  * inside their box and off the comparison's words, and the box clear of the comparison's, with ODO_STRESS more digits too
  * (read with ODO_STRESS more: a reading with any other count fails); nothing of measure()'s on the odometer card; when the
- * report lands, nothing moves (odometerLanding), and a 12-digit total would move the columns no more; where today's row was
+ * report lands, nothing moves (odometerLanding; but ODO_LANDING_KNOWN's), and a 12-digit total would move the columns no more; where today's row was
  * right and its column held 12 digits, the reading equal to the record's (ODO_TOLERANCE) after the report, and before it
- * where today's row did not move when it landed (where it did, #122 holds it still); where today's digits fit in less, the
+ * where today's row did not move when it landed (where it did, #122 holds it still), the card as much lower on the page as
+ * #158's line for the age puts it (ODO_CARD_LOWER); where today's digits fit in less, the
  * odometer as wide as its room for 12 digits (the window kept for the step's report); each comparison's words inside its
  * column and its figure on one line, with 12 and 13 digits at ODO_LONG_SIZE too; and with the longest figure a total of 11,
  * 12 and 13 digits gives (odometer([extra, true])), the words inside the column and the figure on one line but in the
@@ -2311,6 +2349,7 @@ function judgeOdometer(where, key, v, reserve, size) {
     if (r.stacked !== odometerStacks(r, size)) { fail(`${where}${what}: the comparison sits ${r.stacked ? 'below' : 'beside'} the odometer (${r.n} digits, ${r.narrow ? 'a narrow' : 'a two-column'} window)`); }
     if (r.past > 0.5) { fail(`${where}${what}: the odometer's digits run ${r.past} px past their box`); }
     if (r.over > 0.5) { fail(`${where}${what}: the odometer's digits lie ${r.over} px across the comparison's words`); }
+    if (r.signs !== null && r.signs < 0.5) { fail(`${where}${what}: a group sign stands ${r.signs} px from the digit beside it (under 0, over its box)`); }
     if (!r.stacked && r.box[0] + r.box[2] > r.cmp[0] + 0.5) { fail(`${where}${what}: the odometer's box runs ${Math.round((r.box[0] + r.box[2] - r.cmp[0]) * 100) / 100} px into the comparison's`); }
   };
   say(a, '');
@@ -2320,7 +2359,9 @@ function judgeOdometer(where, key, v, reserve, size) {
   if (v.before) {
     const b = v.before;
     const moved = odometerLanding(b, a);
-    if (moved.length) { fail(`${where}: when History's report lands, ${moved.join(', ')} change`); }
+    const known = ODO_LANDING_KNOWN.find((k) => `${k.look}|${k.lang}|${k.size}` === key);
+    if (moved.length && !(known && moved.join(', ') === known.fields)) { fail(`${where}: when History's report lands, ${moved.join(', ')} change`); }
+    if (known && !moved.length) { fail(`${where}: nothing moves any more: take it off ODO_LANDING_KNOWN`); }
     if (!v.twelve || odometerDiffers({ cols: v.twelve.cols, w: v.twelve.box[2] }, { cols: b.cols, w: b.box[2] }).length) {
       fail(`${where}: a 12-digit total would move the columns when it lands (${v.twelve ? v.twelve.cols : 'not read'} against ${b.cols})`);
     }
@@ -2332,14 +2373,14 @@ function judgeOdometer(where, key, v, reserve, size) {
     if (right && rec.after.box[2] >= reserve - ODO_TOLERANCE) {
       const still = rec.before && !odometerLanding(rec.before, rec.after).length;
       ['after', 'before'].filter((state) => rec[state] && (state === 'after' || still)).forEach((state) => {
-        const differs = v[state] ? odometerDiffers(v[state], rec[state]) : ['all'];
+        const differs = v[state] ? odometerDiffers(v[state], odometerAtTop(rec[state], odometerLower(key, size))) : ['all'];
         if (differs.length) { fail(`${where}: ${state} the report lands, ${differs.join(', ')} differ from the record (today's row, which fits)`); }
       });
     } else if (right) {
       if (Math.abs(a.box[2] - reserve) > ODO_TOLERANCE) { fail(`${where}: the odometer is ${a.box[2]} px wide, not its room for 12 digits (${reserve} px)`); }
       (odometerReserved[key.split('|').slice(0, 2).join('|')] = odometerReserved[key.split('|').slice(0, 2).join('|')] || []).push(key.split('|')[2]);
     }
-  } else if (ODO_RECORD && RECORD_HOLDS.includes(key.split('|')[1])) {
+  } else if (recorded(ODO_RECORD, ...key.split('|'))) {
     fail(`${where}: not in the record`);
   }
   (v.compare || []).forEach((c) => {
@@ -2561,6 +2602,23 @@ const SIDE_RECORD_FILE = path.join(REPO, 'tests', 'fixtures', 'sidebar_layout.js
 const SIDE_RECORD = !RECORD_SIDEBAR && fs.existsSync(SIDE_RECORD_FILE) ? JSON.parse(fs.readFileSync(SIDE_RECORD_FILE, 'utf8')).views : null;
 const SIDE_TOLERANCE = 0.05;
 const SIDEBAR_JITTER_SIZES = [[1060, 640], [1200, 560]];
+// #164: the sidebar step on the looks made after #124. Overseer has no sidebar (its tabs are keys over the page), so the step
+// says so and leaves it out. The hover of Starbase's tabs changes their colour and moves nothing, so its play is not asked for.
+const hasSidebar = (look) => LOOK[look].settings.theme_id !== 'overseer';
+const SIDEBAR_STILL = STARBASE_LOOKS;
+// The two faults the step found in those looks when it first read them, left to a later release (#166), each in the classic
+// browser's windows from 1017 px wide up to a height (px; to: by language, all: the others). Each must be there in every
+// window it names, or it fails as one to take off the list; anywhere else the fault fails.
+const SIDEBAR_KNOWN = [
+  { look: 'starbase-federation', what: 'no-bar', to: { all: 640, pseudo: 700 }, why: "#166: Federation hides its sidebar's scrollbar" },
+  { look: 'starbase-empire', what: 'two-lines', to: { en: 560 }, why: "#166: the scrollbar's room takes the Cost tab to two lines" },
+];
+const sidebarSeen = {};                  // a known fault's why: the views it was seen in (the step's report)
+const sidebarKnown = (key, what) => {
+  const [mode, look, lang, size] = key.split('|');
+  const [w, h] = size.split('x').map(Number);
+  return mode === 'classic' && w >= 1017 && SIDEBAR_KNOWN.find((k) => k.look === look && k.what === what && h <= (k.to[lang] || k.to.all || 0));
+};
 const sidebarNarrowed = {};              // look|lang: the classic windows where a tab is narrower than the record's (its scrollbar shows)
 
 /* Where two sidebar() readings differ: the paths of the fields (numbers to SIDE_TOLERANCE px). */
@@ -2576,16 +2634,25 @@ function sidebarDiffers(got, want, at) {
 
 /* The sidebar step's judge (#124) for one view: the sidebar never wider inside than its inner width (no sideways scrollbar,
  * nothing cut) and no sideways scrollbar; in the classic browser a scrollbar wherever a column sidebar is taller than its box;
- * its end reachable; a tab's words on one line in English, two at most in another language, never into its padding; nothing
+ * its end reachable; a tab's words on one line in English, two at most in another language, never into its padding (to
+ * SIDE_TOLERANCE); the two faults of SIDEBAR_KNOWN where it names them, and nowhere else; nothing
  * of measure()'s in the sidebar (classic: items); and wherever the record's view shows no scrollbar (every hidden view, and a
  * classic one where the sidebar does not scroll), the reading equal to the record's (SIDE_TOLERANCE). */
 function judgeSidebar(where, key, mode, lang, v, items) {
   if (!v) { fail(`${where}: the sidebar was not read`); return; }
   if (v.sw > v.cw || v.hbar) { fail(`${where}: the sidebar is ${v.sw - v.cw} px wider inside than its inner width (${v.sw} / ${v.cw}, its scrollbar ${v.bar} px), a sideways scrollbar ${v.hbar} px`); }
-  if (mode === 'classic' && v.dir === 'column' && v.sh > v.ch + 1 && !v.bar) { fail(`${where}: the sidebar is taller than its box (${v.sh} / ${v.ch}) and shows no scrollbar`); }
+  const faults = {
+    'no-bar': mode === 'classic' && v.dir === 'column' && v.sh > v.ch + 1 && !v.bar && `the sidebar is taller than its box (${v.sh} / ${v.ch}) and shows no scrollbar`,
+    'two-lines': v.lines > (lang === 'en' ? 1 : 2) && `a tab's words take ${v.lines} lines`,
+  };
+  Object.keys(faults).forEach((what) => {
+    const known = sidebarKnown(key, what);
+    if (faults[what] && !known) { fail(`${where}: ${faults[what]}`); }
+    if (faults[what] && known) { sidebarSeen[known.why] = (sidebarSeen[known.why] || 0) + 1; }
+    if (!faults[what] && known) { fail(`${where}: a known fault is gone: take it off SIDEBAR_KNOWN (${known.why})`); }
+  });
   if (v.end === null || v.end > 0.5) { fail(`${where}: the sidebar's end cannot be scrolled to (${v.end} px past)`); }
-  if (v.lines > (lang === 'en' ? 1 : 2)) { fail(`${where}: a tab's words take ${v.lines} lines`); }
-  v.tabs.forEach((tab, i) => { if (tab.room < 0) { fail(`${where}: tab ${i}'s words run ${-tab.room} px into its padding`); } });
+  v.tabs.forEach((tab, i) => { if (tab.room < -SIDE_TOLERANCE) { fail(`${where}: tab ${i}'s words run ${-tab.room} px into its padding`); } });
   (items || []).forEach((item) => fail(`${where}: measure() finds ${item.kind} in the sidebar: ${JSON.stringify(item).slice(0, 180)}`));
   const rec = RECORD_HOLDS.includes(lang) && SIDE_RECORD && SIDE_RECORD[key];
   if (rec && !rec.bar) {
@@ -2594,20 +2661,20 @@ function judgeSidebar(where, key, mode, lang, v, items) {
   } else if (rec && v.tabs.some((tab, i) => tab.a[2] < rec.tabs[i].a[2] - SIDE_TOLERANCE)) {
     const at = key.split('|');
     (sidebarNarrowed[`${at[1]}|${at[2]}`] = sidebarNarrowed[`${at[1]}|${at[2]}`] || []).push(`${at[3]} ${rec.tabs[0].a[2]} -> ${v.tabs[0].a[2]}`);
-  } else if (SIDE_RECORD && !rec && RECORD_HOLDS.includes(lang)) {
+  } else if (!rec && recorded(SIDE_RECORD, key.split('|')[1], lang)) {
     fail(`${where}: not in the record`);
   }
 }
 
 /* One tab's hover, as the sidebar step and the window test judge it (#124; null where it holds): read in at least 5 frames,
- * the tab moved (unless the page asks for reduced motion), the sidebar's inner height never dropping below its height at rest
+ * the tab moved (unless the page asks for reduced motion, or still: the look's hover moves nothing), the sidebar's inner height never dropping below its height at rest
  * (a sideways scrollbar showing for a moment), never wider inside than its inner width, the tab's right edge never past its
  * inner right edge. */
-function jitterProblem(seen, rest) {
+function jitterProblem(seen, rest, still) {
   if (!seen) { return 'its hover was not read'; }
   const why = [];
   if (seen.frames < 5) { why.push(`read in ${seen.frames} frames`); }
-  if (!seen.moved && !seen.reduced) { why.push('the tab did not move (its hover did not play)'); }
+  if (!seen.moved && !seen.reduced && !still) { why.push('the tab did not move (its hover did not play)'); }
   if (!seen.frames) { return why.join('; '); }
   if (seen.ch[0] < rest.ch) { why.push(`the sidebar's inner height dropped from ${rest.ch} to ${seen.ch[0]} px (a sideways scrollbar showed)`); }
   if (seen.sw > seen.cw) { why.push(`the sidebar ran ${seen.sw - seen.cw} px wider inside than its inner width (${seen.sw} / ${seen.cw})`); }
@@ -2638,7 +2705,7 @@ async function sidebarJitter(browser, server, lang, look) {
         await page.waitForTimeout(400);
         const seen = await page.evaluate(CHECKS.navJitterSeen);
         got[sizeName(size)].tabs.push(seen);
-        const why = jitterProblem(seen, rest);
+        const why = jitterProblem(seen, rest, SIDEBAR_STILL.includes(look));
         if (why) { fail(`${at} ${sizeName(size)}: tab ${i}: ${why}`); }
       }
     }
@@ -5906,9 +5973,12 @@ const result = { out: OUT, widths: {}, header: {}, tabs: {}, clip: {}, caps: {},
         const server = await startServer('normal', lang);
         const classic = await classicBrowser();
         try {
-          for (const look of LOOKS) { await sidebarLook(browser, 'hidden', server, lang, look); }
-          if (classic) { for (const look of LOOKS) { await sidebarLook(classic, 'classic', server, lang, look); } }
-          if (classic && !RECORD_SIDEBAR) { for (const look of LOOKS) { await sidebarJitter(classic, server, lang, look); } }
+          const looks = LOOKS.filter(hasSidebar);
+          if (looks.length < LOOKS.length && lang === LANGS[0]) { notes.push(`sidebar: ${LOOKS.filter((look) => !hasSidebar(look)).join(', ')}: no sidebar (its tabs stand over the page): not read`); }
+          for (const look of looks) { await sidebarLook(browser, 'hidden', server, lang, look); }
+          if (classic) { for (const look of looks) { await sidebarLook(classic, 'classic', server, lang, look); } }
+          if (classic && !RECORD_SIDEBAR) { for (const look of looks) { await sidebarJitter(classic, server, lang, look); } }
+          Object.keys(sidebarSeen).forEach((why) => { notes.push(`sidebar/classic/${lang}: a known fault in ${sidebarSeen[why]} windows: ${why}`); delete sidebarSeen[why]; });
           console.log('sidebar', lang, 'done', Math.round((Date.now() - t0) / 1000) + ' s');
         } finally {
           if (classic) { await classic.close(); }

@@ -1569,7 +1569,10 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   scenario at every window width from 1000 to 1200 px 10 apart (`FACTS_WIDTHS`, 640 px tall: #117's critic, finding 1), it
   reads each limit card at its widest (`factsStress()`: critical, 100 %, the week's widest reset time at 22:59, a chip
   with the widest of the language's six pace words, since #108; `judgeFacts`): its facts and chip inside the card, at least 2 px off the figure's box (its critical
-  highlight), the chip's word on one line in its frame, the card not cutting its content. An element cut with
+  highlight), the chip's word on one line in its frame, the card not cutting its content. In every view each figure reads as
+  one (`figureFaults()`, #167; the subtabs step reads the same on each tab): a number tile's figure on one line (a look's
+  `--n` rule must count on its own face's width a character: Dominion's is .6 em), and a percent's sign no further from its
+  figure than .3 of the figure's size, the locale's own space included. An element cut with
   an ellipsis counts as cut once its words run past its content box by more than Chromium's 1/64 px layout unit, which
   whole-px scroll widths do not show under about 1 px (`measure()` gives such a cut's `by` to 0.1 px). In English every
   overflow the record names for a view must be measured there (#98's third review: a record entry the page, or the
@@ -1606,7 +1609,8 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   and narrow windows once the report has landed, and from 1000 px up and in those two windows before it lands too, and
   fails: the comparison beside the odometer in a narrow window, or below it in a wider one but with a long total
   (`ODO_LONG`); the digits past their box or over the comparison's words, or the odometer's box into the comparison's,
-  with `ODO_STRESS` more digits too (a reading with another count fails); an item of `measure()` on the odometer card
+  with `ODO_STRESS` more digits too (a reading with another count fails); a group sign less than half a pixel from the
+  digit beside it (`signs`, #164); an item of `measure()` on the odometer card
   (`measure()` reads `.nm-odo` as a box since #122); anything that moves at landing, the facts under the odometer
   included (`odometerLanding`), or a 12-digit total that would move the columns; a comparison's word past its column or
   its figure on two lines (each comparison at 720, 1017 and 1060 px, and with 12 and 13 digits at 1017); with the
@@ -1615,7 +1619,10 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   row was right and its column held 12 digits, a reading other than `tests/fixtures/odometer_layout.json`'s (the code at
   c07f51d, made with `--record-odometer`, held by its sha256 in `test_webui.py`; before the report only where today's
   row did not move when it landed), in English and the pseudo-locale only (`RECORD_HOLDS`: the record's French was read
-  with English's words standing in, so since #104's a0 French is judged by the rules alone, as any other language). It
+  with English's words standing in, so since #104's a0 French is judged by the rules alone, as any other language). A look
+  made after the record (Starbase's four, Overseer) is judged by the rules alone (`recorded`, #164), and in the
+  pseudo-locale's windows up to 750 px in `night_city` and `edgerun` the whole card stands 29.19 px lower than the record
+  says, by exactly the line #158 gave the data's age (`ODO_CARD_LOWER`). It
   prints the windows where the 12-digit room changed a row that fitted and where
   the longest figure takes two lines, and first checks `odometer()` on made-up rows (`odometerSelfCheck`). The History
   overflow test in the real web view judges `odometer(ODO_STRESS)` and the longest figures the same way
@@ -1655,7 +1662,10 @@ How to add a string or a language, step by step: `CONTRIBUTING.md`, "Text and la
   scrollbar, a reading other than `tests/fixtures/sidebar_layout.json`'s (the code at c07f51d, made with
   `--record-sidebar`), in English and the pseudo-locale only (`RECORD_HOLDS`, as the odometer's). With motion, at 1060 x 640 and 1200 x 560, the pointer enters each tab and the sidebar is read
   for 300 ms (`navJitter()`): in 5 reads or more, the tab moved, the inner height never dropping, never wider inside,
-  the tab never past the inner edge.
+  the tab never past the inner edge. Of the looks made after the record (#164) Overseer has no sidebar and is left out,
+  Starbase's four are judged by the rules alone and their hover, which only changes a tab's colour, need not move it. Two
+  faults the step found in them are named in `SIDEBAR_KNOWN` with #166, which is to mend them: they pass only where it names them,
+  and a named one that is gone fails until it is taken off the list.
   `test_the_sidebar_scrolls_without_a_sideways_scrollbar_in_the_real_web_view` judges the same in WebView2
   (`sidebar_problems`; each tab's hover set as `motion.js` sets it), each look's sidebar scrolling in one window at
   least, and skips, saying so, where Windows reduces motion or every window is the narrow layout. `test_webui.py` holds
@@ -2639,7 +2649,8 @@ default browser instead, and the exit code says so (below).
   and a total of up to twelve digits take the same column. A placeholder's figure in the facts under the odometer is
   as wide as a real one of about six characters (`.nm-odo-facts b[data-pending]`: 6ch in `nostromo` and `gates`, whose
   figures are monospaced, 5ch in `night_city`; the active days' 3ch; two more for Turkish's output tokens, `216,2 Mn`,
-  #108), so with the dev server's figures ("41,911",
+  #108; in `starbase` 6ch too, in Federation, whose figures are narrower than its 0, what each one measures, and in
+  `overseer` 6ch and its letter spacing, each by language where its figures are longer, #164), so with the dev server's figures ("41,911",
   "216.2M", "$8,842", "233") the facts take as many lines before the report lands as after, and nothing moves at landing
   in any look, language or window the odometer step reads (before #122, in English, the facts moved the odometer half a
   line, or grew a one-column card, from 1130 px and at 720 x 480 in `night_city` and `edgerun`, from 1080 px in `gates`,
@@ -2655,7 +2666,11 @@ default browser instead, and the exit code says so (below).
   its figure (`overflow-wrap: anywhere`) takes two lines, in windows up to 1023 px (`nostromo`) and 1029 px (`night_city`,
   `edgerun`) once the britannica comparison reaches 1,000 (a total of 58.7 billion tokens), up to 1049 and 1062 px
   (1060 x 640 among them) from 10,000 (587 billion), and with a total of 13 digits beside the comparison (a page wider
-  than 1100 px) from 1117 px up to 1138 and 1164 px; `gates`' figure always fits.
+  than 1100 px) from 1117 px up to 1138 and 1164 px; `gates`' figure always fits. In Starbase's Republic it takes two
+  from 10,000 in the narrowest two-column window (1017 px); in its other three and in Overseer it always fits.
+  A group sign (`.nm-od-sep`) is narrower than the room its face gives the character, and centred text wider than its line
+  starts at the line's left edge, so in `starbase` and `overseer` the sign is centred as a flex item (#164): before, Dominion's
+  and Overseer's lay over the next digit's cell.
   `nostromo`'s narrow rules for the row now come after its plain ones, which undid them before. The Overview's
   cost, efficiency and model cards draw from the cost report like the Cost page does: while it is on its way they are pending,
   and when it fails they say so (`data-state="error"` and the page's `problem` banner) instead of staying pending for good.

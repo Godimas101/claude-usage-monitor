@@ -75,6 +75,9 @@
  *                      lines, inBar, cut, overlap, drawn, parts, metal, nameLines, linkTall}; lists.metal (#150): the
  *                      elements whose look draws past
  *                      their box and how far ([{sel, reach}], page_probe.js's OVERSEER_DRAWN)
+ *   figureFaults()     #167: each figure in #main that does not read as one: a number tile's (.nm-stat-v, but words, is-text)
+ *                      on more lines than one, and a percent's sign (.nm-big > small) that stands further from its figure
+ *                      than .3 of the figure's size, or lies on it: [{kind: "lines" or "sign", text, size, by}]
  *   chips()            each chip in #main (.nm-chip, .nm-pace > b where a look frames it as one, and since #128 a limit card's
  *                      word after its title: Starbase's and Overseer's plate .nm-sev, a held card's cap .nm-cap): where its
  *                      words' ink sits
@@ -791,6 +794,33 @@ function header(lists) {
     nameLines: nameTops.length, linkTall: tall === null ? null : +tall.toFixed(2) };
 }
 
+/* #167: each figure in #main that does not read as one (see the list at the top): a number tile's figure on more lines than one,
+ * and a percent's sign too far from its figure, or on it. A figure still waiting for its report is not read. */
+function figureFaults() {
+  var far = 0.3;                         // of the figure's size: the widest today, French's "13 %" with its space, is .23
+  var out = [];
+  var box = function (node) { var r = document.createRange(); r.selectNodeContents(node); return r; };
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-stat-v:not(.is-text):not([data-pending])"), function (v) {
+    var tops = [];
+    Array.prototype.forEach.call(box(v).getClientRects(), function (r) {
+      if (r.width > 0 && !tops.some(function (t) { return Math.abs(t - r.top) < r.height / 2; })) { tops.push(r.top); }
+    });
+    if (tops.length > 1) { out.push({ kind: "lines", text: v.textContent, size: parseFloat(getComputedStyle(v).fontSize), by: tops.length }); }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#main .nm-big:not([data-pending]) > small"), function (s) {
+    var figure = Array.prototype.filter.call(s.parentElement.childNodes, function (n) { return n.nodeType === 3 && /\d/.test(n.data); })[0];
+    if (!figure || !s.getClientRects().length) { return; }
+    var digits = /\d(?:.*\d)?/.exec(figure.data), r = document.createRange();
+    r.setStart(figure, digits.index);
+    r.setEnd(figure, digits.index + digits[0].length);
+    var a = r.getBoundingClientRect(), b = box(s).getBoundingClientRect();
+    var gap = Math.round((b.left > a.left ? b.left - a.right : a.left - b.right) * 10) / 10;
+    var size = parseFloat(getComputedStyle(s.parentElement).fontSize);
+    if (gap > size * far || gap < 0) { out.push({ kind: "sign", text: s.parentElement.textContent, size: size, by: gap }); }
+  });
+  return out;
+}
+
 /* Each chip in #main (.nm-chip, and .nm-pace > b where a look frames the verdict as a chip; #128: a limit card's word after its
  * title, Starbase's and Overseer's plate .nm-sev and the other looks' cap .nm-cap, each judged as a chip): where the ink of its
  * words sits against its border box, from the font's own metrics (a canvas's measureText at the chip's computed font), whether
@@ -1342,11 +1372,23 @@ function odometer(extra) {
     var facts = row.querySelector(".nm-odo-facts");
     var f = facts ? facts.getBoundingClientRect() : null;
     var one = function (sel) { return lines(cmp.querySelector(sel)); };
+    // #164: the room between a group sign's own ink and the digits' boxes beside it, the least of them all (a space has no ink)
+    var signs = null, pen = document.createElement("canvas").getContext("2d");
+    Array.prototype.forEach.call(odo.querySelectorAll(".nm-od-sep"), function (s) {
+      if (!s.textContent.trim() || !s.previousElementSibling || !s.nextElementSibling) { return; }
+      var words = document.createRange(), look = getComputedStyle(s);
+      words.selectNodeContents(s);
+      pen.font = look.fontStyle + " " + look.fontWeight + " " + look.fontSize + " " + look.fontFamily;
+      var ink = pen.measureText(s.textContent), at = words.getBoundingClientRect().left;
+      var room = Math.min(at - ink.actualBoundingBoxLeft - s.previousElementSibling.getBoundingClientRect().right,
+        s.nextElementSibling.getBoundingClientRect().left - at - ink.actualBoundingBoxRight);
+      signs = signs === null ? room : Math.min(signs, room);
+    });
     return {
       narrow: window.matchMedia("(max-width: 1000px)").matches, stacked: !(c.top < box.bottom && c.bottom > box.top),
       pending: odo.hasAttribute("data-pending"), n: odo.querySelectorAll(".nm-od-d").length, chars: parts.length,
       box: [px(box.left), px(box.top), px(box.width), px(box.height)], digits: px(last.right - first.left),
-      past: px(last.right - box.right), over: px(over),
+      past: px(last.right - box.right), over: px(over), signs: signs === null ? null : px(signs),
       cols: getComputedStyle(row).gridTemplateColumns, cmp: [px(c.left), px(c.top), px(c.width), px(c.height)],
       pad: parseFloat(cs.paddingLeft), border: parseFloat(cs.borderLeftWidth), shadow: cs.boxShadow !== "none",
       cmpPast: cmpPast === null ? null : px(cmpPast), cmpLines: [one(".nm-cmp-n"), one(".nm-cmp-u"), one(".nm-cmp-t")],
@@ -2739,7 +2781,7 @@ if (typeof module !== "undefined") {
   module.exports = { settled: settled, DESIGNED_CUTS: DESIGNED_CUTS, NEVER_CUT: NEVER_CUT, BAR_FLOOR: BAR_FLOOR, measure: measure,
     regions: regions, readCaps: readCaps, CSS_CAPS: CSS_CAPS, CAPS_STATE_BOUND: CAPS_STATE_BOUND,
     CAPS_STATE_BOUND_STATS: CAPS_STATE_BOUND_STATS, CAPS_STATE_BOUND_FORMS: CAPS_STATE_BOUND_FORMS, writeLines: writeLines,
-    readUpdate: readUpdate, header: header, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, navTabs: navTabs, navAge: navAge,
+    readUpdate: readUpdate, header: header, figureFaults: figureFaults, chips: chips, meterStress: meterStress, burnStress: burnStress, navStress: navStress, navTabs: navTabs, navAge: navAge,
     sentenceStress: sentenceStress, GUARD_WORD: GUARD_WORD, guardStress: guardStress, rooms: rooms, CHART_TOLERANCE: CHART_TOLERANCE, chartText: chartText, chartLabels: chartLabels,
     EXPORT_LINES: EXPORT_LINES, exportLines: exportLines, STATUS_LINES: STATUS_LINES, ACCENT_WIDTH: ACCENT_WIDTH, GATES_ACCENTS: GATES_ACCENTS,
     ROW_WORDS_MIN: ROW_WORDS_MIN, formChecks: formChecks,

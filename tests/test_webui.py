@@ -7497,7 +7497,8 @@ def css_rule_body(css: str, selector: str, media: str | None = None) -> tuple[in
 # six characters (measured against the dev server's "41,911", "216.2M", "$8,842": nostromo's and gates' figures are
 # monospaced, night_city's are not; #66: starbase's four faces' figures measure 5.2 to 6.1 of their 0's widths there, in
 # English and French, Dominion's monospaced ones 6)
-ODOMETER_PENDING_FIGURE = {"nostromo": "6ch", "night_city": "5ch", "gates": "6ch", "starbase": "6ch", "overseer": "6ch"}
+ODOMETER_PENDING_FIGURE = {"nostromo": "6ch", "night_city": "5ch", "gates": "6ch", "starbase": "6ch",
+                            "overseer": "calc(6ch + 5.28px)"}         # its row spaces the letters by .88 px, counted too (#164)
 
 
 def test_the_odometer_row_rules_hold_in_every_sheet() -> None:
@@ -7539,7 +7540,37 @@ def test_the_odometer_row_rules_hold_in_every_sheet() -> None:
         scope = ".nm-card " if theme_id == "gates" else ""
         pending = css_rule_body(css, f"{scope}.nm-odo-facts b[data-pending]")[1].strip()
         assert pending == f"display: inline-block; min-width: {ODOMETER_PENDING_FIGURE[theme_id]};", theme_id
-        assert css_rule_body(css, f"{scope}.nm-odo-facts > span:last-child b[data-pending]")[1].strip() == "min-width: 3ch;", theme_id
+        assert css_rule_body(css, f"{scope}.nm-odo-facts > span:last-child b[data-pending]")[1].strip() == (
+            "min-width: calc(3ch + 2.64px);" if theme_id == "overseer" else "min-width: 3ch;"), theme_id
+        # #164: a group sign stands at its cell's middle in the looks whose number face gives it a wider room than the cell
+        if theme_id in ("starbase", "overseer"):
+            assert "display: flex; justify-content: center;" in css_rule_body(css, ".nm-od-sep")[1], theme_id
+
+
+def test_a_long_figure_and_a_percents_sign_read_as_one_in_the_new_looks() -> None:
+    """#167, the rules the page probe's figureFaults() measures: Dominion's tiles count on its face's own width a character,
+    Republic's pink key draws the percent sign in the key's ink, and where the locale writes a space before the sign (French,
+    Spanish) Overseer and Dominion's key narrow it, a figure's full space being as wide as a digit; Turkish writes the sign first."""
+    starbase, overseer = read("themes/starbase.css"), read("themes/overseer.css")
+    for selector, characters, most in ((".nm-stat-v:not(.is-text)", 6, 26), (".nm-stat-v.is-big:not(.is-text)", 5, 36)):
+        rule = css_rule_body(starbase, f':root[data-variant="dominion"] {selector}')[1].strip()
+        assert rule == f"font-size: clamp(16px, calc(100cqw / (.62 * var(--n, {characters}))), {most}px);"
+    assert css_rule_body(starbase, ':root[data-variant="republic"] .nm-plan > .nm-big.m > small')[1].strip() == "color: inherit;"
+    assert ':is([data-variant="dominion"] .nm-plan > .nm-big.m:has(> small)) { word-spacing: -.35em; }' in starbase
+    assert css_rule_body(overseer, ":root:not(:lang(en)) .nm-big:has(> small)")[1].strip() == "word-spacing: -.5em;"
+    assert css_rule_body(overseer, ":root:lang(tr) .nm-big > small")[1].strip() == "margin: 0 2px 0 0;"
+
+
+def test_the_odometers_facts_wait_in_the_words_real_counts_take() -> None:
+    """#164: before History's report lands its counts are 0, and French writes 0 with its singular ("0 requête"), some 10 px
+    narrower than the plural that lands: each counted fact takes its words from a count of 2 until then."""
+    assert "var words = function (value) { return skel ? 2 : countOf(value); };" in APP
+    for fact, count in (("requests", "od.requests"), ("output", "od.output_tokens"), ("active_days", "h.active_days")):
+        assert f'tHtmlPlural("history.odometer.{fact}", words({count}), {{' in APP, fact
+    for lang in ("en", "es", "fr", "tr"):                   # the form 2 takes, and nearly every real count
+        table = json.loads((WEBUI / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        for fact in ("requests", "output", "active_days"):
+            assert "other" in table[f"history.odometer.{fact}"], (lang, fact)
 
 
 # ── The sidebar as laid out before #124 ───────────────────────────────────────────────────────────────────────────────

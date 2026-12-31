@@ -7740,7 +7740,8 @@ ODO_STRESS = 2                                                       # page_chec
 ODO_LONG = [13, 1100]               # page_checks.js's: a total of 13 digits or more sits above the comparison up to a 1100 px page
 # page_probe.js's: where the longest figure a total of 11, 12 or 13 digits gives may take two lines beside the odometer (a
 # window up to these widths, px, by look), the known edge #122's room for 12 digits leaves
-ODO_FIGURE_EDGE = {"nostromo": {11: 1024, 12: 1050, 13: 1139}, "night_city": {11: 1030, 12: 1063, 13: 1165}}
+ODO_FIGURE_EDGE = {"nostromo": {11: 1024, 12: 1050, 13: 1139}, "night_city": {11: 1030, 12: 1063, 13: 1165},
+                   "starbase-republic": {12: 1017}}
 ODO_FIGURE_EDGE["edgerun"] = ODO_FIGURE_EDGE["night_city"]
 
 
@@ -7748,8 +7749,8 @@ def odometer_problems(results: list[dict[str, Any]], look: str = "") -> list[str
     """What odometer() (tests/browser/page_checks.js, #122) read on History in ``results`` (each page at each size, the overflow
     mode's), as the stand-in's odometer step judges it: the comparison beside the odometer in a narrow window (up to 1000 px)
     or below it in a wider one (but with a total of ODO_LONG[0] digits or more, which sits above it in a page up to ODO_LONG[1]
-    px wide, measure()'s vw); the odometer's digits past their box or across the comparison's words, its box into the
-    comparison's (beside it), a word of the
+    px wide, measure()'s vw); the odometer's digits past their box or across the comparison's words, a group sign
+    less than half a pixel from the digit beside it (signs, #164; None: no sign), its box into the comparison's (beside it), a word of the
     comparison past its column, or its figure on more than one line (more than 0.5 px; with ODO_STRESS more digits too). A
     History result with no reading, or none with the longer total, is one too; the other pages are not read. Read with
     ODO_STRESS more digits, or with the longest figures (odometer([extra, true]): a total of the odometer's digits, one more
@@ -7789,6 +7790,8 @@ def odometer_problems(results: list[dict[str, Any]], look: str = "") -> list[str
             if read["past"] > 0.5 or read["over"] > 0.5:
                 problems.append(f"{where}{what}: the odometer's digits run {read['past']} px past their box and lie {read['over']} px "
                                 f"across the comparison's words")
+            if read.get("signs") is not None and read["signs"] < 0.5:
+                problems.append(f"{where}{what}: a group sign stands {read['signs']} px from the digit beside it (under 0, over its box)")
             if not read["stacked"] and read["box"][0] + read["box"][2] > read["cmp"][0] + 0.5:
                 problems.append(f"{where}{what}: the odometer's box runs {round(read['box'][0] + read['box'][2] - read['cmp'][0], 2)} px "
                                 f"into the comparison's")
@@ -7819,7 +7822,7 @@ def test_the_odometer_judge_finds_what_it_should() -> None:
     lines, or on two stacked or outside the look's ODO_FIGURE_EDGE fail once each.
     ODO_STRESS is page_checks.js's, ODO_FIGURE_EDGE page_probe.js's, and the probe's overflow mode reads odometer(ODO_STRESS)
     and the longest figures on History."""
-    fits = {"narrow": False, "stacked": False, "n": 11, "box": [262, 201, 528.31, 70.4], "past": -40.2, "over": 0,
+    fits = {"narrow": False, "stacked": False, "n": 11, "box": [262, 201, 528.31, 70.4], "past": -40.2, "over": 0, "signs": 2.1,
             "cmp": [818.31, 160, 197.69, 160], "cmpPast": -10.3, "cmpLines": [1, 2, 5]}
 
     figure = dict(fits, figure="1,704", stress=dict(fits, n=12, figure="17,036"))
@@ -7842,6 +7845,9 @@ def test_the_odometer_judge_finds_what_it_should() -> None:
     assert one(judge(dict(reading, narrow=True, stress=dict(fits, n=13, narrow=True, stacked=True))), "sits beside the odometer (11 digits, a narrow window)")
     assert one(judge(dict(reading, stacked=True)), "sits below the odometer (11 digits, a two-column window)")
     assert one(judge(dict(reading, past=0.6)), "run 0.6 px past their box") and one(judge(dict(reading, over=3.8)), "3.8 px across")
+    # #164: a group sign over the next digit's box, or almost on it; a total with no sign has none to read
+    assert one(judge(dict(reading, signs=-10)), "a group sign stands -10 px from the digit") and one(judge(dict(reading, signs=0.4)), "stands 0.4 px")
+    assert judge(dict(reading, signs=None)) == [] and one(judge(dict(reading, stress=dict(reading["stress"], signs=-2))), f"with {ODO_STRESS} more digits: a group sign")
     # the odometer's box wider than its column (its room for 12 digits on a column that does not take it) runs into the comparison
     assert one(judge(dict(reading, cmp=[747.1, 160, 268.9, 160])), "box runs 43.21 px into the comparison's")
     assert judge(dict(reading, stacked=True, narrow=True, cmp=[262, 300, 616, 160], stress=dict(fits, n=13, narrow=True, stacked=True,
@@ -7878,7 +7884,7 @@ def test_the_odometer_judge_finds_what_it_should() -> None:
     assert 'results[-1]["odometer"] = steady(window, "odometer(ODO_STRESS)")' in _PAGE_PROBE
     assert 'results[-1]["figures"] = steady(window, "[odometer([1, true]), odometer([ODO_STRESS, true])]")' in _PAGE_PROBE
     probe = (PAGE_CHECKS.parent / "page_probe.js").read_text(encoding="utf-8")
-    edge = re.search(r"^const ODO_FIGURE_EDGE = (\{.*\});$", probe, re.M).group(1)
+    edge = re.search(r"^const ODO_FIGURE_EDGE = (\{.*?\});$", probe, re.M | re.S).group(1).replace("'", '"')
     assert json.loads(re.sub(r"(\w+):", r'"\1":', edge)) == {look: {str(n): w for n, w in v.items()} for look, v in ODO_FIGURE_EDGE.items() if look != "edgerun"}
     assert "ODO_FIGURE_EDGE.edgerun = ODO_FIGURE_EDGE.night_city;" in probe
 
